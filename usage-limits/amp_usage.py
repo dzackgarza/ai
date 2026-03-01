@@ -27,6 +27,9 @@ class AmpProvider(UsageProvider):
     ntfy_topic = "usage-updates"
     ntfy_server = "http://localhost"
 
+    def provider_name(self) -> str:
+        return "Amp"
+
     def fetch_raw(self) -> dict:
         """Run `amp usage` and parse the text output."""
         result = subprocess.run(
@@ -128,6 +131,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Amp usage checker")
     parser.add_argument("--json", "-j", action="store_true", help="JSON output")
     parser.add_argument("--no-notify", action="store_true", help="Disable auto-notification")
+    parser.add_argument("--availability", "-a", action="store_true", help="Output availability data as JSON")
     args = parser.parse_args()
 
     AmpProvider().run(args)

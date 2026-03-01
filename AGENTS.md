@@ -152,6 +152,18 @@ WarpGrep examples: "How does the moderation appeals flow work?" Grep examples: `
 
 ---
 
+## Test Sandbox
+
+**All agent integration tests run from `/var/sandbox/`.** Run opencode from that directory so it becomes the agent's workspace — the agent can read and write freely without external_directory permissions, and no local AGENTS.md or config files interfere.
+
+```bash
+cd /var/sandbox && opencode run --agent Minimal "your test prompt"
+```
+
+Test artifacts (files created, modified) must be cleaned up by the test prompt itself or immediately after. Document any persistent state left in `/var/sandbox/`.
+
+---
+
 ## Engineering Rules
 
 - **Favor mature dependencies.** Do not reinvent wheels.

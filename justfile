@@ -74,3 +74,59 @@ amp-usage *ARGS="":
 # Usage: just antigravity-usage [--json] [--no-notify]
 antigravity-usage *ARGS="":
     @python {{repo}}/usage-limits/antigravity_usage.py {{ARGS}}
+
+# ─── Availability checks (JSON output with available_now + available_when) ─────
+
+# Check all availability and display as tab-separated tables
+# Usage: just availability
+availability:
+    @echo "=== Claude ==="
+    @python {{repo}}/usage-limits/claude_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+    @echo
+    @echo "=== Codex ==="
+    @python {{repo}}/usage-limits/codex_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+    @echo
+    @echo "=== Ollama ==="
+    @set -a && . ~/.envrc && set +a && python {{repo}}/usage-limits/ollama_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+    @echo
+    @echo "=== Amp ==="
+    @python {{repo}}/usage-limits/amp_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+    @echo
+    @echo "=== Antigravity ==="
+    @python {{repo}}/usage-limits/antigravity_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+
+# Individual provider availability
+availability-claude:
+    @python {{repo}}/usage-limits/claude_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+
+availability-codex:
+    @python {{repo}}/usage-limits/codex_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+
+availability-ollama:
+    @set -a && . ~/.envrc && set +a && python {{repo}}/usage-limits/ollama_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+
+availability-amp:
+    @python {{repo}}/usage-limits/amp_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+
+availability-antigravity:
+    @python {{repo}}/usage-limits/antigravity_usage.py -a | jq -r '.[] | [.name, (.available_now | tostring), (.available_when // "now")] | @tsv'
+
+# Raw JSON for all providers
+availability-json:
+    @echo '{"claude":' && python {{repo}}/usage-limits/claude_usage.py -a && echo ',"codex":' && python {{repo}}/usage-limits/codex_usage.py -a && echo ',"ollama":' && set -a && . ~/.envrc && set +a && python {{repo}}/usage-limits/ollama_usage.py -a && echo ',"antigravity":' && python {{repo}}/usage-limits/antigravity_usage.py -a && echo '}'
+
+# Test hourly availability post (manual run)
+test-availability-post:
+    @{{repo}}/usage-limits/hourly-availability.sh
+
+# Install hourly crontab for availability checks
+install-availability-cron:
+    @echo "Installing hourly availability check crontab..."
+    @(crontab -l 2>/dev/null || echo "") | grep -v "hourly-availability" | { cat; echo "0 * * * * {{repo}}/usage-limits/hourly-availability.sh >> /tmp/availability-check.log 2>&1"; } | crontab -
+    @echo "Crontab installed. Next run at the top of the next hour."
+
+# Remove hourly crontab
+remove-availability-cron:
+    @echo "Removing hourly availability check crontab..."
+    @(crontab -l 2>/dev/null || echo "") | grep -v "hourly-availability" | crontab -
+    @echo "Crontab removed."

@@ -86,7 +86,7 @@ class AntigravityProvider(UsageProvider):
                     pass
 
             rows.append(UsageRow(
-                identifier=f"Antigravity: {label}",
+                identifier=label,
                 pct_used=pct_used,
                 reset_at=reset_at,
             ))
@@ -134,7 +134,7 @@ class AntigravityProvider(UsageProvider):
             available_when = None if available_now else sample.reset_at
             
             result.append(ModelAvailability(
-                name=f"Antigravity: {bucket_name}",
+                name=bucket_name,
                 available_now=available_now,
                 available_when=available_when,
             ))

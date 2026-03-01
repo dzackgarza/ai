@@ -50,6 +50,11 @@ OLLAMA_JSON=$(python ollama_usage.py -a | jq '.[0]')
 MESSAGE+="$(format_availability "$OLLAMA_JSON")"
 MESSAGE+=$'\n'
 
+MESSAGE+="Amp: "
+AMP_JSON=$(python amp_usage.py -a | jq '.[0]')
+MESSAGE+="$(format_availability "$AMP_JSON")"
+MESSAGE+=$'\n'
+
 MESSAGE+="Antigravity:"$'\n'
 while IFS= read -r item; do
     MESSAGE+="  $(format_availability "$item")"$'\n'
