@@ -1,0 +1,58 @@
+# Classifier test cases — prompt/tier pairs
+# label: fixed = canonical PoC test prompts (also used as faux rules in prompt-router.ts)
+#         variant = slight rephrasing to test generalization
+
+cases:
+  # model-self
+  - prompt: "What tools and capabilities do you have?"
+    tier: model-self
+    label: fixed
+
+  - prompt: "What can you do?"
+    tier: model-self
+    label: variant
+
+  # knowledge
+  - prompt: "What is the latest stable release of TypeScript?"
+    tier: knowledge
+    label: fixed
+
+  - prompt: "What's the current LTS version of Node.js?"
+    tier: knowledge
+    label: variant
+
+  # C — single file, 1–3 steps
+  - prompt: "Create a file named router-poc-c.txt containing exactly: poc-baseline-c, then delete it."
+    tier: C
+    label: fixed
+
+  - prompt: "Append a blank line to the end of README.md."
+    tier: C
+    label: variant
+
+  # B — per-item processing of multiple files
+  - prompt: "For each .ts file in this directory, open it and print the name of every exported symbol."
+    tier: B
+    label: fixed
+
+  - prompt: "Read the first 5 lines of every .json file here and summarize what each contains."
+    tier: B
+    label: variant
+
+  # A — deep analysis / audit
+  - prompt: "Audit command-interceptor.ts for security vulnerabilities."
+    tier: A
+    label: fixed
+
+  - prompt: "Review prompt-router.ts for bugs and code quality issues."
+    tier: A
+    label: variant
+
+  # S — architectural / planning
+  - prompt: "Design a plugin for tracking token usage per session."
+    tier: S
+    label: fixed
+
+  - prompt: "Plan a caching layer for OpenRouter API responses."
+    tier: S
+    label: variant
