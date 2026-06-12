@@ -399,9 +399,9 @@ Workflow:
 
 > [!WARNING]
 > **Do not confuse this with anti-slop report review**
-> 
+>
 > The feedback loop below is for an existing Jules PR being iterated through review.
-> 
+>
 > For anti-slop review, do not pipe findings back to Jules for immediate fixing. Jules writes a report. Later PRs address findings from that report after independent triage.
 
 Use the `extract_unresolved_issues` module from the `git-guidelines` skill to pipe
@@ -432,7 +432,7 @@ For the full end-to-end workflow using `improved-jules-cli`:
    uvx git+https://github.com/dzackgarza/improved-jules-cli watch-callback SESSION_ID "echo done"
    ```
 
-4. **Wait for Reviews** — 5-10 minutes for bots (Qodo, Codacy, Gemini, kilo-code-bot).
+4. **Wait for Reviews** — wait for configured review bots and CI checks to finish.
 
 5. **Check Issues** — Use `extract_unresolved_issues` from `git-guidelines` skill (see
    above).

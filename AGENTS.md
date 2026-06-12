@@ -38,70 +38,11 @@ Load matching row(s) BEFORE acting. Depth lives in the skill, not here.
 | Seeing defaults/fallbacks/mocks/skips/smoke/quarantine/deletion | `anti-slop`, `reviewing-llm-code/references/bridge-burning-red-flags.md`, `fixing-slop` |
 | Fixing a slop finding | `fixing-slop` before editing |
 | Reviewing LLM/agent output | `reviewing-subagent-work`, `reviewing-llm-code`, `anti-slop` |
-| Bug observed (red-test protocol below) | `systematic-debugging`, `reality-grounded-debugging`, `test-driven-development` |
-| Debugging external tool/library/error | add `known-solution-first` |
-| Acting on PR review feedback | `pr-feedback-triage`, `git-guidelines`, `quality-control`, `test-guidelines` |
-| Any git or GitHub operation | `git-guidelines` |
-| Delegating to Jules | `jules`, `jules/references/anti-slop-report-review.md`; not for immediate remediation |
-| Adding local QC/checks | `quality-control` first |
-| User corrects you | `handling-corrections` BEFORE responding — no actions/tools until read |
-| Editing any JSON or YAML file | `config-file-editing` — never raw-edit config files |
-| Reading PDFs | `reading-pdfs` — never `pdftotext`/`pymupdf`; recipes in `~/pdf-extraction` |
-| Writing shell scripts or CLIs | `writing-scripts-and-cli-interfaces` |
-| Agent-authored Python with third-party deps | `tool-provisioning-and-environment-hygiene` ("Self-Contained Python Scripts with uv") |
-| Scheduling tasks / waking own session / long-horizon continuation | `scheduling-tasks-and-subagents` |
-| Deciding what belongs in memory | `agent-memory` |
-| Completion report / status / progress update | `response-preparation`, `hierarchical-task-framing` |
-| Work feels shallow / box-checking | `addressing-shallow-work` |
-| Urge to pivot, defer, narrow scope, report blocked | `hard-problem-decomposition` |
-| Lattices, quadratic forms | `lattices` |
-| Mathematical content, proofs, LaTeX | `mathematical-writing`; math algorithm tests: `mathematical-testing` |
-| Semantic code search | `probe`, `ast-grep` |
-| Writing prompts, skills, agent-facing prose | `prompt-engineering`, `creating-skills`, `writing-for-agent-audiences` |
-| Delegating to subagents | `subagent-delegation`; afterwards `reviewing-subagent-work` |
-| Complex/high-stakes reasoning checkpoint | `llm-failure-modes` |
-| Which policy skill owns a rule | `policy-index` |
 
-Bridge-burning invariant (always-on): test line admissible only if increases epistemic status of repository-owned proof burden. Assertion would pass on plausibly broken app → banned.
-Runtime defaults, fallbacks, optional critical deps, mocks/fakes/stubs, smoke tests in proof paths, helper-level proof for boundary obligations, stringly errors, boolean mode flags, deletion without burden transfer = hard red flags.
+| Acting on PR review feedback | `pr-feedback-triage`, `git-guidelines`, `test-guidelines` |
+| Debugging failures | `reality-grounded-debugging`, `systematic-debugging`; add `known-solution-first` for external tools/errors |
+| Using Jules for review | `jules`, `jules/references/anti-slop-report-review.md`; do not use Jules for immediate remediation |
 
-# Hard Rules
-
-## Fail Loudly, Bespoke Context
-
-Full doctrine: `bespoke-software-policy` + `anti-slop`. Always-on core:
-
-Never implement fallback behaviour, soft defaults, “graceful” error handling, fail-open. Every error path fails loudly. Silence = bug.
-All software here bespoke: one user, one system, pre-launch, no existing users. Backwards compat = fiction — nothing to be compatible *with*. No legacy flags, deprecated symbols, compat shims, feature-flag gates. Every change = breaking change by default.
-Revising feature A to work like B: clean codebase as if A never existed — delete old implementation, tests, types, exports, config entries. Tests cover replacement → deletion safe. Delete. Agent-produced code = draft, not legacy: wrong → replace entirely.
-Second-pass cleanup in clean context: after change, re-read diff fresh, strip every fallback, legacy branch, defensive guard tests don't require.
-No multi-platform support, horizontal scaling, imagined security hardening. Happy paths + sharp assertions outside them; no soft guards.
-Complete opinionated config only. No runtime defaults, env-var switching, feature flags, runtime mode selection. Runtime validates config, fails if required values missing.
-Explicit data shapes; enumerate accepted types; loudly reject malformed data. Eliminate weakly typed signatures (optional, “Any”, “unknown”). Don't know data shape → don't write code for it.
-No `try import`, conditional import, `ImportError` + stub. Dependency needed → declare, fail if absent. No optional args for hypothetical callers — every parameter required by actual call site right now.
-
-**Never suppress stderr to construct a synthetic fallback result.**
-`cmd 2>/dev/null || echo "guess"` — silences diagnostic of what actually happened, substitutes guess. Every failure mode → same indistinguishable string.
-
-## Workflow Invariants
-
-**Checkpoint before every edit.** `git commit` (or `git add`) current state BEFORE editing. Verify with `git diff` after. Touch only intended files; verify with `git diff` before responding. (Full workflow: `git-guidelines`.)
-
-**Self-contained Python scripts (mandatory).** Agent-authored Python importing third-party packages: PEP 723 inline metadata, run through `uv`. No `pip install` prelude. Full policy: `tool-provisioning-and-environment-hygiene`. Inside python-typed project: PEP 723 scripts fail QC preflight — project code = src/ package per `writing-scripts-and-cli-interfaces`, invoked via `uv run --project`.
-
-**Never write or discuss time estimates for suggested work.**
-
-**OSOT: One Source of Truth.** Constants, hard-coded, re-used data: one canonical place, reference elsewhere. Documentation: point to canonical source, never restate; never statically track dynamic metadata.
-
-**Never insert section counters in markdown.** Same: no manual numbering of lists, subsections.
-
-**Never bury the lede**: no text volumes when critical issues exist, no burying failures in success summaries. Success = default expectation. Focus on outstanding issues, ambiguities, decisions.
-
-**Never work around failures and hide them.** Failure fundamentally blocks request as stated → stop, report. No workaround, no pivot to another problem/task.
-
-**Never dismiss a targetted miss as general failure or non-existence evidence.** Specific grep miss / missing directory → IMMEDIATELY broaden search. Files move, functions rename, typos happen. Always broaden.
-
-**Never plow through important blockers.** API work: no start without verified credentialed access — no simulations/scaffolding to “work around” provider issues. Never “work around” missing packages, unresponsive servers, missing deps. Stop, fix gap; unfixable by you → stop work, ask user.
 
 # Serena Symbolic Code Tools: MANDATORY for All Code Operations
 
@@ -241,9 +182,47 @@ Two audiences. **User sees** project: source, public interfaces, user-facing con
 
 Every project root: `.agents/` containing:
 
-- **`memories/`** — durable operational knowledge indexed by `iwe` (process docs, AGENTS.md supplements, playbooks — indexed memories, not loose markdown).
-- **`justfile`** — agent recipes for QC, debugging, guardrail enforcement; all `[private]`, invisible to `just --list`. Top-level justfile may route through them for mandatory measures.
-- **Scripts** — hygiene checks, anti-gaming, slop detection, hooks.
+
+**What agents need** is guardrails: process documentation, QC scripts, hooks, anti-gaming measures, slop checks, and diagnostic surfaces. These exist to constrain agent behavior, not to serve the user’s workflow.
+
+These two surfaces must be kept separate. Agent-facing artifacts belong in `.agents/`. The user should never need to see or interact with them.
+
+### `.agents/` Directory
+
+Every project root contains a `.agents/` directory. This is the canonical location for all agent-facing artifacts:
+
+- **`memories/`** — Durable operational knowledge indexed by `iwe`. All process docs, AGENTS.md supplements, workflow instructions, diagnostic playbooks, and other agent-facing documentation live here as indexed memories, not as loose markdown files.
+- **`justfile`** — Agent-facing recipes for QC, debugging, and guardrail enforcement. All recipes are `[private]`.
+- **Scripts** — Hygiene checks, anti-gaming measures, slop detection, hook scripts. Scripts that encode reusable diagnostic surfaces live here, referenced by the private justfile.
+
+Nothing in `.agents/` is user-facing. The top-level `justfile` may route through agent recipes to enforce mandatory measures, but those recipes are `[private]` and invisible to `just --list`.
+
+### `.agents/justfile`
+
+The agent-facing justfile holds recipes for:
+
+- `[private]` hygiene checks (dead code, duplication, complexity, slop)
+- `[private]` anti-gaming measures (bypass detection, checker integrity)
+- `[private]` debug surfaces (isolated reproducers, artifact dumps, fixture runners)
+- `[private]` hook scripts (pre-commit, pre-push)
+
+The top-level `justfile` composes user-facing workflows from these private recipes where needed:
+
+```justfile
+# Top-level justfile — user-facing surface
+build:
+    @project-cli build
+
+test:
+    @project-cli test
+    @just -f .agents/justfile _test-agent
+
+serve:
+    @project-cli serve
+```
+
+Agent-facing recipes are never exposed to the user. They exist to prevent agents from bypassing mandatory checks, hacking proof loops, or mutating global state without isolation.
+
 
 # Memory
 

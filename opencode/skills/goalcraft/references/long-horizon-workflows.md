@@ -72,5 +72,53 @@ Use independent review when completion depends on judgment or a parent residue s
 
 Review prompt shape:
 ```text
-Read <contract-doc> and <phase-doc-or-ledger-branch>. Inspect <artifact paths>. Decide whether the completion witness is true. Lead with any request-witness fact that remains false and any attempted deferral of work. Treat the worker's summary only as a claim to verify.
+Read <contract-doc> and <phase-doc-or-ledger-branch>. Inspect <artifact paths>. Decide whether the completion, advancement, or parent-closure witness is true. Lead with any request-witness fact that remains false, any drift into artifact production, and any attempted deferral of work that the contract still requires. Treat the worker's summary only as a claim to verify.
+```
+
+## Large Routine Loops
+
+Scale is not difficulty. A large queue such as OCR over a corpus is usually a unit loop: choose the next unit from state, apply the required method, quality-check the unit, record the evidence, and advance the state.
+
+The completion witness is still about the whole queue. A sample proves the method, not completion of the user's request.
+
+If the required method is unavailable on the smallest representative unit after the access/tool boundary is verified, record that residue leaf. If the work is merely slow, large, or repetitive, keep the loop.
+
+For source-to-domain mapping queues, define the unit method before drafting the goal.
+The unit is not "source name exists" and not "row has an owner label." The unit method
+is:
+
+```text
+source body/docs/examples
+  -> behavior actually implemented
+  -> domain operation extracted from that behavior
+  -> vocabulary/hypotheses required by the operation
+  -> weakest owner or placement
+  -> source evidence and residue
+```
+
+The workflow state must include a finite generator for the source units and a rule for
+removing a unit from the frontier. Do not use porous scope terms such as "touches the
+subtree" unless they are compiled into source roots, traversal rules, admitted unit
+kinds, and an explicit exclusion lane.
+
+Keep distinct queues distinct. A domain-foundation queue, a source implementation
+inventory queue, and a compatibility/runtime/display/backend audit queue may inform one
+another, but completing one is not evidence that the others are complete. If the user's
+request is the domain foundation, compatibility surfaces count only when they block a
+named implementation or migration obligation.
+
+## Goal Skeleton
+
+```text
+/goal Destination: <request completion witness in one compact sentence>.
+
+Workflow: this goal text is the stable bootloader. At every continuation, load <pre-retrieval skills named here>, retrieve <state-key/path>, load the contract's always-on skills, read <contract-key/path> when advancing/reviewing/completing, reconcile state with artifacts, load only the active phase doc, load the skills named by that phase/state, and work the current sliver until its evidence/review condition passes.
+
+State surface: use <iwe keys or documented project state paths>. Resume with <retrieval command>. Update state through the canonical tool, not loose files or chat transcript.
+
+Preserve: <scope boundaries and non-regressions>.
+
+Completion: mark complete only when the contract witness is true in artifacts and required independent review passes. If a failed attempt occurs, enter DECOMPOSE: split the failed residue, record the active path if decomposition may span context, attempt smaller pieces, integrate solved pieces, subtract them from the parent residue, and reconcile back up the ledger before changing scope, reporting externally owned residue, or asking for follow-up work.
+
+Stop: <approval/destructive/access boundaries>.
 ```

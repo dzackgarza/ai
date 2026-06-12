@@ -235,4 +235,3 @@ All mathematical tests must strictly adhere to the [Test Guidelines](file:///hom
 - **No Mocks or Simulations:** Tests must operate on real mathematical objects and structures. MagicMock and other testing stubs are strictly prohibited.
 - **No Masking:** Never skip or xfail tests to bypass failing invariants.
 - **Bridge-Burning Red Flags:** Mathematical tests must not contain any red flags that silence validators or weaken mathematical proof obligations. For a comprehensive catalog of testing-specific and general red flags, see the [Bridge-Burning Red Flags Reference Catalog](file:///home/dzack/ai/opencode/skills/reviewing-llm-code/references/bridge-burning-red-flags.md) and the [Runtime Control-Flow Red Flags Catalog](file:///home/dzack/ai/opencode/skills/reviewing-llm-code/references/runtime-control-flow-red-flags.md).
-
