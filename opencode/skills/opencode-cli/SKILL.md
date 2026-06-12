@@ -140,6 +140,18 @@ uvx git+https://github.com/dzackgarza/opencode-manager.git ocm wait ses_123 --js
 uvx git+https://github.com/dzackgarza/opencode-manager.git ocm doctor --json
 ```
 
+**Trap — the uvx entrypoint may already BE `ocm`.** Depending on the deployed
+package version, `uvx git+….git ocm transcript ses_123` fails with
+`Unknown command "ocm". Available commands: one-shot, begin-session, chat, …` —
+the entrypoint consumed `ocm` as a subcommand name. When that happens, drop the
+`ocm` token and pass the subcommand directly:
+`uvx git+https://github.com/dzackgarza/opencode-manager.git transcript ses_123`.
+Try the documented form first; on that exact error, retry without `ocm` before
+diagnosing anything else. Also: the backend must be reachable — `ocm` surfaces a
+dead server as `httpx.ConnectError: Connection refused`; start a disposable
+repo-local `command opencode serve --hostname 127.0.0.1 --port <port>` and set
+`OPENCODE_BASE_URL` rather than touching the user service.
+
 **Command semantics:**
 
 - Session IDs and prompts are **positional arguments** (not `--session`/`--prompt`

@@ -105,6 +105,13 @@ iwe inline memory-key --reference "other-memory"
 iwe attach --to today -k memory-key
 ```
 
+**Trap — `iwe update -c` derives the title from the body's H1.** A replacement
+body without a leading `# Title` heading silently degrades the document title to
+its slug and drops it from `iwe tree` (and from title-based `iwe find` matches).
+Always start `-c` content with the memory's `# Title` line, and verify after any
+body update that the memory still appears in `iwe tree` under its proper title.
+`iwe update --set title=...` does not repair this; only the body H1 does.
+
 ### Browsing and inspecting
 
 ```bash
