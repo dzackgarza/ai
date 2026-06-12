@@ -99,42 +99,51 @@ _no-bypass:
 		case "$file" in
 			*/vendor/*|vendor/*|*/third_party/*|third_party/*) continue ;;
 		esac
-		if grep -n "# pragma: no cover" "$file" 2>/dev/null; then
+		# Derive extension for language-appropriate checks: language-specific
+		# bypass directives only apply to their source file types, not to docs.
+		ext="${file##*.}"
+		case ":$ext:" in
+			:py:)  python_file=1; ts_file=; js_file=      ;;
+			:ts:|:tsx:|:mts:|:cts:)  python_file=; ts_file=1; js_file=1 ;;
+			:js:|:jsx:|:mjs:|:cjs:)  python_file=; ts_file=;  js_file=1 ;;
+			*)     python_file=; ts_file=; js_file= ;;
+		esac
+		if [ "${python_file:-0}" = 1 ] && grep -n "# pragma: no cover" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '# pragma: no cover' — fix coverage, don't hide it"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -n "// istanbul ignore" "$file" 2>/dev/null; then
+		if [ "${js_file:-0}" = 1 ] && grep -n "// istanbul ignore" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '// istanbul ignore' — fix coverage, don't hide it"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -n "# noqa" "$file" 2>/dev/null; then
+		if [ "${python_file:-0}" = 1 ] && grep -n "# noqa" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '# noqa' — fix lint errors, don't hide them"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -n "# type: ignore" "$file" 2>/dev/null; then
+		if [ "${python_file:-0}" = 1 ] && grep -n "# type: ignore" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '# type: ignore' — fix type errors, don't hide them"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -nP 'as\s+(unknown|any|never)\s+as\s' "$file" 2>/dev/null; then
+		if [ "${ts_file:-0}" = 1 ] && grep -nP 'as\s+(unknown|any|never)\s+as\s' "$file" 2>/dev/null; then
 			echo "ERROR: $file contains a double-cast bypass (e.g., 'as unknown as') — use a proper type assertion or restructure the code"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -n "@ts-ignore" "$file" 2>/dev/null; then
+		if [ "${ts_file:-0}" = 1 ] && grep -n "@ts-ignore" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '@ts-ignore' — fix type errors, don't hide them"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -n "@ts-expect-error$" "$file" 2>/dev/null; then
+		if [ "${ts_file:-0}" = 1 ] && grep -n "@ts-expect-error$" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '@ts-expect-error' without justification — add a comment explaining why"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
 		fi
-		if grep -n "// eslint-disable" "$file" 2>/dev/null; then
+		if [ "${js_file:-0}" = 1 ] && grep -n "// eslint-disable" "$file" 2>/dev/null; then
 			echo "ERROR: $file contains '// eslint-disable' — fix lint errors, don't hide them"
 			"{{justfile_directory()}}/scripts/emit-triage-directive.sh"
 			exit 1
