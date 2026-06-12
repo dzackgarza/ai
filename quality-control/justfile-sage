@@ -178,6 +178,13 @@ test: _check-sage-project _sage-syntax _vulture
 	just -f "$python_qc_repo" "${python_qc_recipes[@]}"
 	echo "Sage QC checks completed"
 
+# public: commit-time checks. This chain has no CodeQL-class (multi-
+# minute) stage, so the pre-commit hook runs the full `test` chain.
+test-commit: test
+	#!/usr/bin/env bash
+	set -euo pipefail
+	echo "Commit-time quality checks completed"
+
 test-ci: test
 	#!/usr/bin/env bash
 	set -euo pipefail

@@ -11,11 +11,12 @@
 #   _clippy, _rustfmt, _cargo-test, _lizard, _codeql
 #
 # WORKFLOW:
-#   just test      — local quality checks (linting, static analysis, complexity)
-#   just test-ci  — test + live/isolated checks
+#   just test-commit — every check except CodeQL (pre-commit hook)
+#   just test        — test-commit + CodeQL (pre-push hook)
+#   just test-ci     — test + live/isolated checks
 #
-# HOOKS: pre-commit.hook blocks staged bypass comments; pre-push.hook blocks on
-# `just test`. Copy/symlink into .git/hooks/ to activate.
+# HOOKS: the global core.hooksPath hooks (~/.config/git/hooks) route
+# pre-commit to `test-commit` and pre-push to `test`.
 
 set no-cd
 
@@ -152,11 +153,19 @@ _lizard:
 		"${lizard_excludes[@]}" \
 		"${rust_files[@]}"
 
-# public: all static checks run locally
-test: _check-rust-project _clippy _rustfmt _cargo-test _jscpd _lizard _codeql
+# public: every check except CodeQL (~10 min: cargo clean + traced
+# rebuild + query suite). Pre-commit hook runs this; CodeQL runs at
+# pre-push via `test`.
+test-commit: _check-rust-project _clippy _rustfmt _cargo-test _jscpd _lizard
 	#!/usr/bin/env bash
 	set -euo pipefail
 	just -f {{justfile_directory()}}/justfile _check-envrc _no-bypass _check-no-local-qc-override _semgrep _ast-grep _vibecheck _slop
+	echo "Commit-time quality checks completed"
+
+# public: all static checks run locally (pre-push hook)
+test: test-commit _codeql
+	#!/usr/bin/env bash
+	set -euo pipefail
 	echo "Local quality checks completed"
 
 # public: test-ci = test + live/isolated checks

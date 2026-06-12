@@ -343,6 +343,13 @@ test: _check-ts-project _normalize _coverage _diff-cover _knip _biome _ast-grep 
 	just -f {{justfile_directory()}}/justfile _global-qc
 	echo "Local quality checks completed"
 
+# public: commit-time checks. This chain has no CodeQL-class (multi-
+# minute) stage, so the pre-commit hook runs the full `test` chain.
+test-commit: test
+	#!/usr/bin/env bash
+	set -euo pipefail
+	echo "Commit-time quality checks completed"
+
 # public: test-ci = test + live/isolated checks
 # Add project-specific live tests (needs docker, live server, etc.) here
 test-ci: test
