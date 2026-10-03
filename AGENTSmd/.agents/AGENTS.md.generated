@@ -1350,3 +1350,5 @@ serve:
 ```
 
 Agent-facing recipes are never exposed to the user. They exist to prevent agents from bypassing mandatory checks, hacking proof loops, or mutating global state without isolation.
+
+> Optimized tool-use workflow for agents: see [SDL.md](./SDL.md).

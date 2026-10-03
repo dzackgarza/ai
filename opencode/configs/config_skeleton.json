@@ -7,12 +7,9 @@
     "huggingface",
     "kaggle-ollama",
     "mistral",
-    "morph",
-    "openai"
+    "morph"
   ],
-  "instructions": [
-    "/home/dzack/.config/opencode/AGENTS.caveman.md"
-  ],
+  "instructions": ["/home/dzack/.config/opencode/AGENTS.caveman.md"],
   "permission": {
     "external_directory": {
       "*": "deny",
@@ -76,35 +73,15 @@
   },
   "formatter": {
     "ruff-check": {
-      "command": [
-        "uvx",
-        "ruff",
-        "check",
-        "--fix",
-        "$FILE"
-      ],
-      "extensions": [
-        ".py"
-      ]
+      "command": ["uvx", "ruff", "check", "--fix", "$FILE"],
+      "extensions": [".py"]
     },
     "ruff-format": {
-      "command": [
-        "uvx",
-        "ruff",
-        "format",
-        "$FILE"
-      ],
-      "extensions": [
-        ".py"
-      ]
+      "command": ["uvx", "ruff", "format", "$FILE"],
+      "extensions": [".py"]
     },
     "prettier": {
-      "command": [
-        "npx",
-        "prettier",
-        "--write",
-        "$FILE"
-      ],
+      "command": ["npx", "prettier", "--write", "$FILE"],
       "extensions": [
         ".js",
         ".ts",
@@ -118,29 +95,14 @@
       ]
     },
     "just": {
-      "command": [
-        "just",
-        "--unstable",
-        "--fmt",
-        "--justfile",
-        "$FILE"
-      ],
-      "extensions": [
-        "justfile"
-      ]
+      "command": ["just", "--unstable", "--fmt", "--justfile", "$FILE"],
+      "extensions": ["justfile"]
     }
   },
   "lsp": {
     "texlab": {
-      "command": [
-        "texlab"
-      ],
-      "extensions": [
-        ".tex",
-        ".sty",
-        ".cls",
-        ".bib"
-      ]
+      "command": ["texlab"],
+      "extensions": [".tex", ".sty", ".cls", ".bib"]
     }
   },
   "mcp": {
@@ -158,6 +120,7 @@
     "cc-safety-net@latest",
     "opencode-pty@latest",
     "@hueyexe/opencode-ensemble@0.13.3",
-    "context-mode"
+    "context-mode",
+    "oc-codex-multi-auth"
   ]
 }
