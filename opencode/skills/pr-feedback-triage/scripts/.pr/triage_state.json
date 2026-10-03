@@ -1,0 +1,561 @@
+{
+ "repo": "dzackgarza/h",
+ "pr": 1,
+ "counts": {
+  "CLOSED": 37,
+  "NEW": 3
+ },
+ "converged": false,
+ "records": [
+  {
+   "key": "ct:96c2b2312fad3780",
+   "thread_id": "PRRT_kwDOTdnGW86SzlqL",
+   "path": "h/schemas/annotation.py",
+   "line": null,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "ct:dc4c66cdcb52dd69",
+   "thread_id": "PRRT_kwDOTdnGW86SzlqS",
+   "path": "h/services/pdf_math.py",
+   "line": 222,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "fp:b489fa251c2da8d043d62952a124e7972ae3e5690ffae3ebf2c137f0c9355c94",
+   "thread_id": "PRRT_kwDOTdnGW86Szlsp",
+   "path": "h/schemas/annotation.py",
+   "line": null,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:a16670e48282325d30963842793337f21f5298cb074f9f3dcd37f4940a59f1de",
+   "thread_id": "PRRT_kwDOTdnGW86Szlsr",
+   "path": "h/services/pdf_math.py",
+   "line": 202,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:749d5fef9925e66c",
+   "thread_id": "PRRT_kwDOTdnGW86Sznfd",
+   "path": "h/services/normalization.py",
+   "line": 148,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "ct:2069fa16878b1619",
+   "thread_id": "PRRT_kwDOTdnGW86Sznfg",
+   "path": "h/services/pdf_math.py",
+   "line": 222,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "fp:112432d0ee67c3dcab01a6e87066b2abb6111db2a08d8cece23adddfa9ee1fa8",
+   "thread_id": "PRRT_kwDOTdnGW86Sznh8",
+   "path": "h/services/pdf_math.py",
+   "line": 202,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:28c1441557b6166642526d9cdf68362d0b8d52d5435a60f14c42d6e420ac142f",
+   "thread_id": "PRRT_kwDOTdnGW86SzniG",
+   "path": "h/services/normalization.py",
+   "line": 120,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:749d5fef9925e66c",
+   "thread_id": "PRRT_kwDOTdnGW86S1bX-",
+   "path": "h/services/normalization.py",
+   "line": 127,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:2069fa16878b1619",
+   "thread_id": "PRRT_kwDOTdnGW86S1bYJ",
+   "path": "h/services/pdf_math.py",
+   "line": 211,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "ct:7c6267fef5cb2c06",
+   "thread_id": "PRRT_kwDOTdnGW86S1c0_",
+   "path": "h/services/pdf_math.py",
+   "line": null,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "ct:37bb8dd7a32149a4",
+   "thread_id": "PRRT_kwDOTdnGW86S1c1G",
+   "path": "h/services/normalization.py",
+   "line": 262,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:2ca6adc888c431d4",
+   "thread_id": "PRRT_kwDOTdnGW86S1c1L",
+   "path": "h/services/normalization.py",
+   "line": 306,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:dc4c66cdcb52dd69",
+   "thread_id": "PRRT_kwDOTdnGW86S1c1R",
+   "path": "h/services/pdf_math.py",
+   "line": 211,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": null
+  },
+  {
+   "key": "fp:a61ca21757d430d571361428501218e2bc2dc3cd86328ad749697d2843e2ecb9",
+   "thread_id": "PRRT_kwDOTdnGW86S1c5S",
+   "path": "h/services/pdf_math.py",
+   "line": null,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:782eb70a1ef29ef7c1571c676c73a01fd2791d7fce02998f7c8ab531dbf49f46",
+   "thread_id": "PRRT_kwDOTdnGW86S1c5U",
+   "path": "h/services/normalization.py",
+   "line": 294,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:13725e983ed837f22246c8b3f8c109354713bc849384810452c44dad2f55a269",
+   "thread_id": "PRRT_kwDOTdnGW86S1c5X",
+   "path": "h/services/normalization.py",
+   "line": 233,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:7c6267fef5cb2c06",
+   "thread_id": "PRRT_kwDOTdnGW86S20zG",
+   "path": "h/services/pdf_math.py",
+   "line": 42,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:38ed9d344b213388",
+   "thread_id": "PRRT_kwDOTdnGW86S20zV",
+   "path": "h/services/pdf_math.py",
+   "line": 255,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:dc4c66cdcb52dd69",
+   "thread_id": "PRRT_kwDOTdnGW86S20zf",
+   "path": "h/services/pdf_math.py",
+   "line": 204,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:b20ffaaa722ea4f394387ce26c88a1ce452992a45a31681189985691fe2e0f13",
+   "thread_id": "PRRT_kwDOTdnGW86S203s",
+   "path": "h/services/pdf_math.py",
+   "line": 235,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:2069fa16878b1619",
+   "thread_id": "PRRT_kwDOTdnGW86S21Mg",
+   "path": "h/services/pdf_math.py",
+   "line": 204,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:9f0ef0c0dfcfebe2",
+   "thread_id": "PRRT_kwDOTdnGW86S21Mq",
+   "path": "tests/unit/h/services/normalization_test.py",
+   "line": 449,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:0509fbef0acdb761",
+   "thread_id": "PRRT_kwDOTdnGW86S21Mv",
+   "path": "h/scripts/html-normalize/index.mjs",
+   "line": null,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:6b64f6438c5641083833d469ab89100e2ade8a586c2352f848a3015aedaee8e8",
+   "thread_id": "PRRT_kwDOTdnGW86S21QS",
+   "path": "tests/unit/h/services/normalization_test.py",
+   "line": 417,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:3089571f1e0f97c6142430bdc8af71d9586cc2bc58279a34d55d1285a05aeb6b",
+   "thread_id": "PRRT_kwDOTdnGW86S21QU",
+   "path": "h/scripts/html-normalize/index.mjs",
+   "line": null,
+   "resolved": true,
+   "outdated": true,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "accepted",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:2ca6adc888c431d4",
+   "thread_id": "PRRT_kwDOTdnGW86S3EOg",
+   "path": "h/services/normalization.py",
+   "line": 296,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "rejected",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:8a268756da861f7c",
+   "thread_id": "PRRT_kwDOTdnGW86S3EOv",
+   "path": "h/services/pdf_math.py",
+   "line": 49,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "duplicate",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:99d3fec1200a2e715d49d8cd9d5659be267c3e95ea8edb24485ad420af3a5981",
+   "thread_id": "PRRT_kwDOTdnGW86S3ETw",
+   "path": "h/services/annotation_json.py",
+   "line": 91,
+   "resolved": false,
+   "outdated": false,
+   "state": "NEW",
+   "disp": null
+  },
+  {
+   "key": "fp:2dc5b6278786d9964d5da07aa169b06e96d0bee7ddfed3a20da5572c4e251b0c",
+   "thread_id": "PRRT_kwDOTdnGW86S3ET1",
+   "path": "h/services/pdf_math.py",
+   "line": 37,
+   "resolved": false,
+   "outdated": false,
+   "state": "NEW",
+   "disp": null
+  },
+  {
+   "key": "ct:7c6267fef5cb2c06",
+   "thread_id": "PRRT_kwDOTdnGW86S3ISN",
+   "path": "h/services/pdf_math.py",
+   "line": 49,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "duplicate",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:0509fbef0acdb761",
+   "thread_id": "PRRT_kwDOTdnGW86S3ISf",
+   "path": "h/scripts/html-normalize/index.mjs",
+   "line": 33,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "rejected",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:5875d17ea5218346cb60077e16a49fa4eddd00b9ed15ac104c511f001f76356d",
+   "thread_id": "PRRT_kwDOTdnGW86S3IXT",
+   "path": "h/services/pdf_math.py",
+   "line": 45,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "duplicate",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:2069fa16878b1619",
+   "thread_id": "PRRT_kwDOTdnGW86S4jvA",
+   "path": "h/services/pdf_math.py",
+   "line": 190,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "rejected",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:38ed9d344b213388",
+   "thread_id": "PRRT_kwDOTdnGW86S4llj",
+   "path": "h/services/pdf_math.py",
+   "line": 238,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "rejected",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:3c25b1b6a8dba9f8",
+   "thread_id": "PRRT_kwDOTdnGW86S4llr",
+   "path": "tests/unit/h/services/normalization_test.py",
+   "line": 132,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "duplicate",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:d564656f049e4cf2",
+   "thread_id": "PRRT_kwDOTdnGW86S4llv",
+   "path": "h/services/normalization.py",
+   "line": 133,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "duplicate",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "ct:dc4c66cdcb52dd69",
+   "thread_id": "PRRT_kwDOTdnGW86S4ll2",
+   "path": "h/services/pdf_math.py",
+   "line": 190,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "duplicate",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:10288a05825d8c04667749ff04db9151d526dadcc329728388a83bc306464592",
+   "thread_id": "PRRT_kwDOTdnGW86S4lpL",
+   "path": "tests/unit/h/services/normalization_test.py",
+   "line": 120,
+   "resolved": true,
+   "outdated": false,
+   "state": "CLOSED",
+   "disp": {
+    "verdict": "rejected",
+    "has_verification": false,
+    "commit": null,
+    "by": "dzackgarza"
+   }
+  },
+  {
+   "key": "fp:e71e4016f3ede5257b421e7685753f631d999bd07548f3b5bab22134f9af61e1",
+   "thread_id": "PRRT_kwDOTdnGW86S4lpM",
+   "path": "h/services/normalization.py",
+   "line": 133,
+   "resolved": false,
+   "outdated": false,
+   "state": "NEW",
+   "disp": null
+  }
+ ]
+}
