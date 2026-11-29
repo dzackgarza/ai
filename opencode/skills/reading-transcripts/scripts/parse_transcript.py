@@ -14,7 +14,16 @@ def main():
         "--harness",
         type=str,
         required=True,
-        choices=["claude", "opencode", "codex", "kilocode", "gemini", "qwen", "amp"],
+        choices=[
+            "claude",
+            "opencode",
+            "codex",
+            "kilocode",
+            "gemini",
+            "agy",
+            "qwen",
+            "amp",
+        ],
         help="Which agent CLI produced this transcript",
     )
     parser.add_argument("identifier", type=str, help="File path or ID to parse")
@@ -23,12 +32,12 @@ def main():
 
     scripts_dir = os.path.dirname(os.path.abspath(__file__))
 
-    # Map harnesses to their respective parser scripts
     script_map = {
         "claude": f"{scripts_dir}/parse_claude_log.py",
         "codex": f"{scripts_dir}/parse_codex_log.py",
         "kilocode": f"{scripts_dir}/parse_kilocode_log.py",
         "gemini": f"{scripts_dir}/parse_gemini_log.py",
+        "agy": f"{scripts_dir}/parse_agy_log.py",
         "qwen": f"{scripts_dir}/parse_qwen_log.py",
         "amp": f"{scripts_dir}/parse_amp_log.py",
     }
@@ -52,7 +61,6 @@ def main():
             subprocess.run(["python", script_map["amp"], args.identifier], check=True)
 
         else:
-            # File-based parsers read a path, or stdin when the identifier is "-"
             subprocess.run(
                 ["python", script_map[args.harness], args.identifier],
                 check=True,

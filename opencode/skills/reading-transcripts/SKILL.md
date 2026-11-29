@@ -117,7 +117,7 @@ script:
 python ~/.agents/skills/reading-transcripts/scripts/parse_transcript.py --harness <type> <identifier>
 ```
 
-Supported harnesses: `claude`, opencode, [[codex/SKILL|codex]], `kilocode`, `gemini`, `qwen`, `amp`
+Supported harnesses: `claude`, opencode, [[codex/SKILL|codex]], `kilocode`, `gemini`, `agy`, `qwen`, `amp`
 
 The parser script automatically extracts user prompts, assistant text, thinking blocks,
 tool calls, and truncated tool results, outputting them in a clean, chronological
@@ -229,6 +229,7 @@ These directories serve as the 100% provable source of truth.
 | **Qwen Code** | Flat JSONL per project | `~/.qwen/projects/<slugified-project-name>/chats/*.jsonl` |
 | **[[codex/SKILL|Codex]] CLI** | Hierarchical Date JSONL | `~/.codex/sessions/<YYYY>/<MM>/<DD>/rollout-*.jsonl` |
 | **Gemini CLI** | Flat JSON Array per project | `~/.gemini/tmp/<project-name>/chats/*.json` |
+| **Antigravity CLI (`agy`)** | Conversation database per session | The parser uses the official `agy acp` `session/load` history replay with the conversation ID |
 | **Kilocode** | Flat JSON Array per task | `~/.kilocode/cli/global/tasks/<taskId>/api_conversation_history.json` |
 | **OpenCode** | SQLite: `~/.local/share/opencode/opencode.db` (tables `session_v2`, `session_message` with `session_id`, `type`, `seq`, `time_created`, JSON `data`) | Delegated via `uvx --from git+https://github.com/dzackgarza/opencode-manager.git ocm transcript <session_id>`. |
 | **Amp CLI** | Abstracted Cloud/Local | Hidden *(Exported via CLI `amp threads markdown`)* |
