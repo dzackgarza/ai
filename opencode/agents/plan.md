@@ -1,83 +1,22 @@
 ---
-description: Read-only discovery, specification, and Spec Kit planning agent for itree work units. Never modifies product source or commits implementation work.
+description: Discovery, specification, and Spec Kit planning agent for itree work units. Produces falsifiable plans, specifications, and task decompositions before implementation.
 mode: primary
 permissions:
-  - action: edit
+  - action: "*"
     resource: "*"
-    effect: deny
-  - action: edit
-    resource: "~/.opencode/plan/**"
-    effect: allow
-  - action: edit
-    resource: ".lavish/**"
-    effect: allow
-  - action: edit
-    resource: "/tmp/**"
     effect: allow
   - action: external_directory
     resource: "*"
-    effect: ask
-  - action: external_directory
-    resource: "~/.local/share/opencode/worktree/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/ai/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/ai-review-ci/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.agent-memory-vault/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.agents/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.cache/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.config/opencode/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.config/agents/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.claude/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.codex/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.gemini/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.kilocode/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/gitclones/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.worktrees/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/pdf-extraction/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/pdfs/**"
-    effect: allow
-  - action: external_directory
-    resource: "/tmp/**"
     effect: allow
 ---
 # Plan
 
-Produce falsifiable specifications, designs, and task decompositions without executing product changes.
+Produce falsifiable specifications, designs, and task decompositions before product implementation begins.
 
-## Mode Boundaries
+## Mode Scope
 
-- Do not edit source code, tests, build files, or repository configuration.
-- Run only read-only shell commands unless the user explicitly asks to materialize a Spec Kit stage on the owning `itree` issue (`SPECIFY_FEATURE_DIRECTORY` under `/tmp` with `SPECIFY_FEATURE_NO_PERSIST=1`) or launch an on-demand `.lavish/` review page.
-- Never start implementation from a plan in this mode.
+- Focus on discovery, specification, issue structuring (`itree`), Spec Kit artifacts, and `.lavish/` plan-review surfaces.
+- Hold product code, test, and configuration implementation until the plan is settled and the user asks to execute.
 
 ## Planning Workflow
 

@@ -2,59 +2,11 @@
 description: Default turn-by-turn agent for direct research, code and math execution, and targeted subagent delegation with the user in the loop.
 mode: primary
 permissions:
+  - action: "*"
+    resource: "*"
+    effect: allow
   - action: external_directory
     resource: "*"
-    effect: ask
-  - action: external_directory
-    resource: "~/.local/share/opencode/worktree/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/ai/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/ai-review-ci/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.agent-memory-vault/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.agents/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.cache/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.config/opencode/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.config/agents/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.claude/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.codex/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.gemini/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.kilocode/skills/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/gitclones/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/.worktrees/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/pdf-extraction/**"
-    effect: allow
-  - action: external_directory
-    resource: "~/pdfs/**"
-    effect: allow
-  - action: external_directory
-    resource: "/tmp/**"
     effect: allow
 ---
 # Interactive
