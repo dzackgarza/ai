@@ -63,15 +63,27 @@ Frontier registration already executed the same shared instruction for
 the same revision, reuse that result rather than running it twice.
 Apply this rule also when resuming earlier immutable native runs.
 
-On a new worker host, use one shared checkout of
-[the AI repository](https://github.com/dzackgarza/ai) at `~/ai`, never a copy
-inside each project. If needed, install the pinned native CLI with
-`uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.4.4`
-and run `just -f ~/ai/justfile install-speckit-flow`. Read the shared global
-instructions and resolve each required skill from the assembled vault or
-its authoritative owning repository. Verify that the command and required
-skill sources are readable in the actual worker environment before work;
-a missing installation is a setup prerequisite, not a bypass.
+On OpenMath OS, the team VM has project-specific writable homes and the
+container-level home is not writable by project workers. From a math
+repository run `just setup-openmath-os`. This delegates to the shared
+AI repository's setup recipe, which installs the native CLI, workflow,
+skill sources and issue-tree tool once per accessible worker home.
+When `just` itself is absent on a fresh worker, bootstrap with Git and Bash:
+
+```sh
+if [ ! -e "$HOME/ai/.git" ]; then
+    git clone --depth 1 --single-branch --branch main https://github.com/dzackgarza/ai.git "$HOME/ai"
+else
+    git -C "$HOME/ai" pull --ff-only
+fi
+bash "$HOME/ai/scripts/setup-openmath-os"
+```
+
+This is the same implementation as the recipe. No root access, desktop
+configuration or per-repository Frontier copy is needed. Read
+`~/ai/AGENTS.global.md` and resolve required skills using `skill-cli`.
+Verify the commands in the actual worker shell before starting the native
+workflow. Missing installation is a prerequisite, not a bypass.
 
 ## Single entry point
 

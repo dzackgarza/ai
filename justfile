@@ -183,6 +183,10 @@ install-speckit-flow:
         fi
     done
 
+[doc("Install or refresh the OpenMath OS worker tools in its writable home.")]
+setup-openmath-os:
+    @bash "{{ repo }}/scripts/setup-openmath-os"
+
 [doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+export UV_TOOL_BIN_DIR="$HOME/.local/bin"
+mkdir -p "$HOME/.local/bin" "$HOME/gitclones"
+
+sync_repo() {
+    local name="$1" path="$2"
+    local url="https://github.com/dzackgarza/$name.git"
+    if [[ ! -e "$path" && ! -L "$path" ]]; then
+        git clone --depth 1 --single-branch --branch main "$url" "$path"
+    else
+        local origin
+        origin="$(git -C "$path" remote get-url origin)"
+        case "$origin" in
+            "$url"|"${url%.git}"|"git@github.com:dzackgarza/$name.git"|"git@github.com:dzackgarza/$name") ;;
+            *) printf 'Unexpected origin at %s: %s\n' "$path" "$origin" >&2; exit 1 ;;
+        esac
+        git -C "$path" pull --ff-only
+    fi
+}
+
+if ! command -v uv >/dev/null; then
+    curl -fsSL https://astral.sh/uv/0.11.17/install.sh | env UV_UNMANAGED_INSTALL="$HOME/.local/bin" sh
+fi
+if ! command -v just >/dev/null; then
+    uv tool install 'rust-just==1.46.0'
+fi
+
+ai="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if [[ ! -d "$HOME/ai" || "$(realpath "$HOME/ai")" != "$ai" ]]; then
+    printf 'Install the canonical AI checkout at ~/ai before running this script.\n' >&2
+    exit 1
+fi
+sync_repo ai-review-ci "$HOME/ai-review-ci"
+sync_repo automated-reviews "$HOME/gitclones/automated-reviews"
+sync_repo agent-memory "$HOME/gitclones/agent-memory"
+sync_repo taste-skill "$HOME/gitclones/taste-skill"
+sync_repo itree "$HOME/gitclones/itree"
+
+skills="$HOME/.local/share/openmath-os/skills"
+mkdir -p "$skills" "$HOME/.config/skill"
+
+for entry in "$ai"/opencode/skills/*; do
+    name="${entry##*/}"
+    target="$entry"
+    if [[ -L "$entry" ]]; then
+        link="$(readlink "$entry")"
+        if [[ "$link" == /home/dzack/* ]]; then
+            target="$HOME/${link#/home/dzack/}"
+        else
+            target="$(realpath "$entry")"
+        fi
+    fi
+    [[ -e "$target" ]] || { printf 'Missing skill source: %s\n' "$target" >&2; exit 1; }
+    ln -sfnT "$target" "$skills/$name"
+done
+
+python3 - "$ai/opencode/scripts/skill/config.toml" "$HOME/.config/skill/config.toml" "$skills" <<'PYTHON'
+from pathlib import Path
+import json
+import re
+import sys
+
+template, output, skills = map(Path, sys.argv[1:])
+config = output.read_text() if output.exists() else template.read_text()
+config, count = re.subn(r'^skills_dir\s*=.*$', 'skills_dir = ' + json.dumps(str(skills)), config, flags=re.M)
+if count != 1:
+    raise SystemExit(f'Expected one skills_dir in {output}')
+output.write_text(config)
+PYTHON
+
+REPO="$HOME/ai" just -f "$ai/justfile" _install-specify-cli
+REPO="$HOME/ai" just -f "$ai/justfile" _install-skill-cli
+REPO="$HOME/ai" just -f "$ai/justfile" install-speckit-flow
+itree_source="$(python3 -c 'import sys,tomllib; from pathlib import Path; s=tomllib.loads(Path(sys.argv[1]).read_text())["tool"]["uv"]["sources"]["specify-cli"]; print("specify-cli @ git+" + s["git"] + "@" + s["rev"])' "$HOME/gitclones/itree/pyproject.toml")"
+uv tool install --with "$itree_source" "$HOME/gitclones/itree"
+uv tool install --with "$HOME/gitclones/automated-reviews" "$HOME/ai-review-ci"
+
+mkdir -p "$HOME/.agents" "$HOME/.config/agents"
+ln -sfnT "$ai/AGENTS.global.md" "$HOME/.agents/AGENTS.md"
+ln -sfnT "$skills" "$HOME/.config/agents/skills"
+
+specify --version
+speckit-flow --help >/dev/null
+itree --help >/dev/null
+ai-review-ci --help >/dev/null
+for skill in speckit-plan speckit-converge frontier-simplify frontier-simplify-audit frontier-simplify-review test-guidelines policy-index; do
+    test -r "$(skill-cli get "$skill")"
+done
+printf 'OpenMath OS tools ready in %s. Read %s/AGENTS.global.md.\n' "$HOME/.local/bin" "$ai"
