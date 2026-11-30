@@ -135,7 +135,7 @@ On intermittent test timeouts, check system load (`uptime`, `top`, `ps`) first; 
 ## Environments and disk use
 
 - Use `uv`-managed venvs; reuse one shared venv where dependencies allow, keeping definitions reproducible.
-- Monitor disk use; clean temp files, verified-disposable `/tmp` files, stale builds (`cargo clean`, etc.), and unused caches without touching live processes, tmux sockets, active jobs, my work, or warm caches about to be reused. Put repeatable cleanup in a push-hook `just` recipe.
+- Monitor disk use; clean temp files, verified-disposable `/tmp` files, stale builds (`cargo clean`, etc.), and unused caches without touching live processes, tmux sockets, active jobs, my work, or warm caches about to be reused. Put repeatable cleanup in an explicit maintenance recipe and run it when needed, outside commit/push hooks.
 - Reuse one checkout per repo. Workers remove their own clones/worktrees once committed and verified pushed (`trash` + `git worktree prune`), and prune merged branches locally and remotely. Check clone/worktree leaks:
 
 ```bash
