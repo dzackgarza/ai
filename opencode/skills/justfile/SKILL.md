@@ -28,18 +28,17 @@ Every [[justfile/SKILL|justfile]] this system owns starts from the same shape. T
 preferences — they are the conventions most often missed when a [[justfile/SKILL|justfile]] accretes from
 one-shot prompts. Apply them before adding any project-specific recipe.
 
-1. **A header comment block** stating what the [[justfile/SKILL|justfile]] is, where the real source of
-   truth lives, and what each surface delegates to. The reader should learn the project's
-   automation model from the top of the file, not by reverse-engineering recipe bodies.
+1. **Document ownership in the README**: state where the build, tests and shared QC
+   logic live. Keep explanatory prose out of code comments, including justfile headers.
 2. **A `default` recipe that lists recipes**, so a bare `just` is always a safe,
    informative no-op:
    ```just
-   # Show available recipes
+   [doc("Show available recipes")]
    default:
        @just --list
    ```
-3. **A doc comment on every public recipe** (see *Self-documenting `just --list`* below).
-   A public recipe with no comment is an undocumented entry point.
+3. **A `[doc("...")]` attribute on every public recipe** (see *Self-documenting
+   `just --list`* below). A public recipe without a description is undocumented.
 4. **QC delegated upstream**, not reimplemented: Git hooks use the upstream
    changed-file checks, and `test-ci` owns required broad QC. Expose the project's
    focused runner and explicit preparation through the test surface below.
@@ -49,27 +48,31 @@ one-shot prompts. Apply them before adding any project-specific recipe.
 Canonical skeleton for a project under global QC:
 
 ```just
-# <project> — <one line: what this is>.
-#
-# <Where the real build/test logic lives and what this file delegates to.>
-# Underlying tools (cargo/npm/uv/...) are implementation details, never the interface.
-
-# Show available recipes
+[doc("Show available recipes")]
 default:
     @just --list
 
-# Build the distribution artifact
+[doc("Build the distribution artifact")]
 build:
     @<build-tool> build
 
-# Start the dev/preview server
+[doc("Start the dev/preview server")]
 serve: build
     @<build-tool> serve
 
-# Run the full QC gate (delegates to global QC)
+[doc("Run the project's full acceptance suite")]
 test:
-    @just -f ~/ai-review-ci/justfiles/<lang>.just -d . test
+    @<native-test-command>
 
+[doc("Check staged source syntax")]
+test-commit:
+    @ai-review-ci local-check --scope staged
+
+[doc("Check outgoing source syntax")]
+test-push:
+    @ai-review-ci local-check --scope push
+
+[doc("Run the full shared CI diagnostics")]
 test-ci:
     @just -f ~/ai-review-ci/justfiles/<lang>.just -d . test-ci
 
@@ -81,27 +84,24 @@ _assemble:
 ## Self-documenting `just --list`
 
 `just --list` is the project's front door. It must read like a table of contents, not a
-bare list of names. `just` renders the **comment on the line immediately above a recipe**
-as that recipe's description in `--list` — so the documentation lives right where the
-recipe is defined.
+bare list of names. `just` renders the `[doc("...")]` attribute as the recipe's
+description in `--list`. This is documentation metadata and is compatible with the
+shared prohibition on code comments.
 
 ```just
-# Build the distribution artifact   <- becomes the --list description
+[doc("Build the distribution artifact")]
 build:
     @cargo build --release
 ```
 
 Rules, all verified against `just` behavior:
 
-- The comment must be on the line **directly above** the recipe with **no blank line**
-  between them. A blank line orphans the comment and the recipe shows up undocumented.
-- Write the comment for the *user* of the recipe: what it does and any required argument,
+- Attach the `[doc("...")]` attribute directly to the public recipe.
+- Write the description for the *user* of the recipe: what it does and any required argument,
   not how it is implemented. One line, imperative.
-- Use the plain `#`-comment idiom, **not** the `[doc('...')]` attribute. Every [[justfile/SKILL|justfile]] in
-  this ecosystem uses the comment form; `[doc()]` is heavier and used nowhere — stay
-  consistent.
-- `[private]` recipes are hidden from `--list`, so they do not need a user-facing doc
-  comment (a `# _foo: internal step of build` note for the next reader is still welcome).
+- Use `[doc("...")]`, including when repairing older comment-based recipe descriptions.
+  Shebangs and dependency metadata retain their native meaning; they are not prose comments.
+- `[private]` recipes are hidden from `--list`, so they need no user-facing description.
 - If you cannot write a one-line doc that a user would understand, that is a signal the
   recipe should be `[private]` or folded into another recipe — see *The recipe list is the
   project's architecture*.
