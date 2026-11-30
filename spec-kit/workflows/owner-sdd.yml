@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 2.1.0
+  version: 2.2.0
   description: Evidence-based intake, reproduction-first repair, substantive convergence, contribution alignment
     and verified delivery
 requires:
@@ -342,13 +342,29 @@ steps:
         the explicit authorization; never weaken a requirement or test merely to pass. Use the repository''s required
         checks and independent evidence, including evidence for previously checked tasks and unrequested or contradictory
         changes. Reuse verified evidence for this same revision; passing CI alone does not establish semantic compliance.
-        For each violation identify the governing source and exact affected file/behavior, evidence and concrete
-        correction. Persist only actionable findings or concise revision-bound verification at their existing owner.
-        Do not create a duplicate audit tracker or merely justify, waive, downgrade or report known violations.
-        Return tasks_appended for ANY unresolved applicable violation or missing required evidence so execute corrects
-        it and convergence and alignment run again. Return aligned only after the complete current contribution
-        satisfies all applicable requirements. Use the existing blocker mechanism only for an indispensable decision
-        or genuine unmet external dependency. Do not request routine approval.'
+        For every introduced, modified, moved, weakened or removed test, load test-guidelines (including its required
+        policy-index and applicable references) in full and audit the actual test and affected implementation assertion
+        by assertion. Check the nontrivial repository-owned guarantee, real production/public boundary, representative
+        inputs, independent oracle and expected failure discrimination; reject mocks, masking, tautologies, helper-only
+        proof, dependency-owned tests, string/shape checks without semantics and redundant process tests. For mathematical
+        work require true mathematical assertions at the owning operation with a theorem, independent computation
+        or published example. Verify regression red/green evidence and unchanged proof burden; review any test cleanup
+        under the skill''s actual cleanup contract. Fix deficient tests without weakening or deleting their required
+        proof, and run the applicable real tests. Discover and read the current frontier-* skills, including frontier-simplify,
+        frontier-simplify-audit and frontier-simplify-review. Apply their applicable methods to the actual contribution:
+        remove invented process and unnecessary machinery, inspect measured support growth and churn when the audit''s
+        milestone or stall conditions apply, and substantiate defects with evidence, refutation/reproduction and
+        affected-sibling checks. Respect their scope and any actual PR review runner budget; do not evade it, confuse
+        exhausted review attempts with convergence, require a new runner, or remove owner-selected infrastructure,
+        real tests or required behavior. Every applicable test-quality or Frontier finding is a contribution defect
+        that must return to repair and fresh review; merely citing a skill or emitting an audit report is not evidence
+        of compliance. For each violation identify the governing source and exact affected file/behavior, evidence
+        and concrete correction. Persist only actionable findings or concise revision-bound verification at their
+        existing owner. Do not create a duplicate audit tracker or merely justify, waive, downgrade or report known
+        violations. Return tasks_appended for ANY unresolved applicable violation or missing required evidence so
+        execute corrects it and convergence and alignment run again. Return aligned only after the complete current
+        contribution satisfies all applicable requirements. Use the existing blocker mechanism only for an indispensable
+        decision or genuine unmet external dependency. Do not request routine approval.'
       options:
       - aligned
       - tasks_appended

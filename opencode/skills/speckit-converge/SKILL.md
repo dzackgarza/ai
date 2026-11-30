@@ -80,6 +80,15 @@ must cover earlier commits, staged and unstaged changes, affected paths and
 all applicable global/root/ancestor/nested AGENTS.md, contributing documents,
 constitution, specification, plan, tasks, contracts and acceptance. Do not
 approve a contribution merely because its final diff is small or tests pass.
+The contribution review requires reading `test-guidelines` and auditing all
+introduced, modified or removed tests against its full proof-quality rules,
+including its required references and unchanged proof burden. Discover and
+apply the current `frontier-*` skills (in particular `frontier-simplify`,
+`frontier-simplify-audit`, and `frontier-simplify-review`) according to the
+shared procedure. Use the actual source, findings, reproduction and review
+evidence, not the names of skills as proof. Treat every applicable violation
+as remaining corrective work; recheck the repairs. Do not generate a separate
+audit tracker or allow review-budget exhaustion to authorize delivery.
 
 ## Operating Constraints
 

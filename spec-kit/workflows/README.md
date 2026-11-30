@@ -109,6 +109,40 @@ research contributions.
    checks or mathematical justification when required). Reuse evidence
    already verified for the same contribution and governing revision rather
    than repeating identical checks.
+   Before accepting this evidence, perform the following required skill-based
+   reviews as part of the same checkpoint:
+
+   - **Test quality:** Read `test-guidelines` in full and load its required
+     policy-index and applicable references. Review every introduced, changed,
+     moved, weakened or removed test, including fixtures, helpers and affected
+     existing coverage. Judge each assertion against a nontrivial owned
+     guarantee, real public/production boundary, representative input,
+     independent oracle, and an actual defect it would detect. Reject mocks,
+     masking, tautologies, helper-only proof, dependency-owned checks,
+     content-free assertions and process meta-tests. For mathematical code
+     use true mathematical assertions at the owner with independent
+     mathematical evidence. Confirm real red/green regression evidence;
+     retain the required proof burden when cleaning tests under the skill's
+     cleanup procedure. Run the required real tests; no green count substitutes
+     for audit of the tests themselves.
+   - **Frontier:** Discover and read the current `frontier-*` skills; the shared
+     installation currently includes `frontier-simplify`,
+     `frontier-simplify-audit`, and `frontier-simplify-review`. Apply
+     simplification to introduced plans, documents, tooling and checks;
+     apply the audit's evidence-based machinery/churn analysis at its
+     milestones or when work stalls, including newly introduced support
+     machinery; apply the review's source-first defect/refutation/reproduction
+     method and sibling checks to the contribution. Keep the existing
+     authorization, required behavior, real tests and owner-selected
+     infrastructure. Do not add an approval workflow, invent independent
+     reviewers or bypass the actual optional PR runner's attempt limits.
+     Exhaustion of a runner budget is not substantive convergence. Reuse
+     same-revision evidence from already executed extension hooks.
+
+   Findings from either review are ordinary contribution findings: they
+   must be corrected, not waived or reduced to a report. Missing required
+   skills must be recovered from their owning source, not silently skipped.
+
 4. For each actual violation or missing required evidence, identify the
    specific governing source, affected path/behavior, evidence and concrete
    correction. Record only actionable obligations at the existing owner;

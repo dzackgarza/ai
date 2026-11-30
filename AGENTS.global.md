@@ -513,8 +513,14 @@ the complete attributable diff and resulting behavior, not merely the final
 commit or checkbox state. Reuse actual evidence for the same revision and
 check required tests/proofs and any changed instructions against their original
 authority. The native convergence loop includes an explicit contribution
-alignment checkpoint before delivery. Every finding returns to substantive
-repair, then convergence and alignment again. Never weaken a requirement,
+alignment checkpoint before delivery. Load `test-guidelines` and audit every
+introduced, modified or removed test and its proof burden. Discover and apply
+the current `frontier-*` skills, including `frontier-simplify`,
+`frontier-simplify-audit`, and `frontier-simplify-review`, within their actual
+scope. Follow the [contribution alignment procedure](spec-kit/workflows/README.md#contribution-alignment);
+fix deficient tests and substantive Frontier findings, not just report them.
+Every finding returns to substantive repair, then convergence and alignment
+again. Never weaken a requirement,
 waive a known defect, or invent an audit tracker to substitute for the correction.
 Recheck the final contribution if integration or delivery changes it. This rule
 also applies to existing workflow runs whose saved definition predates the
