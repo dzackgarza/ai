@@ -138,7 +138,7 @@
       }
     }
   },
-  "default_agent": "Interactive",
+  "default_agent": "interactive",
   "compaction": {
     "reserved": 10000
   },

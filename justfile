@@ -246,14 +246,21 @@ _validate-opencode-agents:
     agents_dir = Path("{{ opencode_dir }}") / "agents"
     agent_files = sorted(agents_dir.glob("*.md"))
     assert agent_files, f"no agent markdown files found in {agents_dir}"
+    legacy_keys = {"name", "permission", "tools", "prompt", "disable", "maxSteps", "temperature", "top_p"}
     for path in agent_files:
         text = path.read_text()
         match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
         assert match, f"missing YAML frontmatter: {path}"
         frontmatter = yaml.safe_load(match.group(1))
         assert isinstance(frontmatter, dict), f"frontmatter must be a mapping: {path}"
-        assert frontmatter.get("name"), f"missing agent name: {path}"
-        assert "permission" in frontmatter, f"manual permission block required: {path}"
+        stale = sorted(legacy_keys & set(frontmatter))
+        assert not stale, f"deprecated V1 frontmatter keys {stale} in {path}"
+        assert frontmatter.get("description"), f"missing agent description: {path}"
+        assert frontmatter.get("mode") in {"primary", "subagent", "all"}, f"invalid or missing mode: {path}"
+        perms = frontmatter.get("permissions")
+        assert isinstance(perms, list) and perms, f"native V2 permissions list required: {path}"
+        for rule in perms:
+            assert isinstance(rule, dict) and {"action", "resource", "effect"} <= set(rule), f"invalid permission rule in {path}: {rule}"
     print(f"validated {len(agent_files)} manually managed OpenCode agent files")
 
 providers-validate provider="":
