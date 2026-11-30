@@ -99,11 +99,20 @@ def run_workflow_test() -> None:
         advance("converge", "tasks_appended")
         advance("execute", "executed")
         advance("converge", "converged")
+        advance("audit-contribution", "aligned")
         first_delivery = advance("deliver", "tasks_appended")
         advance("execute", "executed")
         advance("converge", "converged")
+        advance("audit-contribution", "aligned")
         assert first_delivery != occurrence("deliver")
         invoke("advance", run_id, first_delivery, "delivered", succeeds=False)
+        advance("deliver", "tasks_appended")
+        advance("execute", "executed")
+        advance("converge", "converged")
+        advance("audit-contribution", "tasks_appended")
+        advance("execute", "executed")
+        advance("converge", "converged")
+        advance("audit-contribution", "aligned")
         advance("deliver", "delivered")
         assert state["status"] == "completed", state
         assert "gate" not in state
@@ -115,6 +124,7 @@ def run_workflow_test() -> None:
         advance("analyze", "consistent")
         advance("execute", "executed")
         advance("converge", "converged")
+        advance("audit-contribution", "aligned")
         advance("deliver", "delivered")
         assert state["status"] == "completed", state
 
@@ -142,6 +152,7 @@ def run_workflow_test() -> None:
         advance("converge", "tasks_appended")
         advance("execute", "executed")
         advance("converge", "converged")
+        advance("audit-contribution", "aligned")
         advance("deliver", "delivered")
         assert state["status"] == "completed", state
 
@@ -159,6 +170,7 @@ def run_workflow_test() -> None:
         assert state["execution_state"] == "ready"
         advance("execute", "executed")
         advance("converge", "converged")
+        advance("audit-contribution", "aligned")
         advance("deliver", "delivered")
         assert state["status"] == "completed"
         runs = invoke("list")["runs"]

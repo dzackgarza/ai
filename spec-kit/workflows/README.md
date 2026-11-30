@@ -65,10 +65,71 @@ planning-only request does not authorize product implementation.
 
 Feature analysis findings route to artifact repair and reanalysis. All
 applicable routes execute their own substantive work, verify convergence,
-and deliver the requested result. Convergence or delivery findings return to
-the applicable work, not to an unrelated feature-generation stage. The
-exceptional native loop guard fails the run if exhausted without verified
-delivery; no iteration count is acceptance evidence.
+review contribution alignment, and deliver the requested result. The native
+loop is:
+
+    execute -> converge -> audit-contribution -> deliver
+
+A finding at convergence, contribution alignment, or delivery returns to
+execution. In particular, functional convergence alone cannot reach delivery.
+A successful audit of an earlier iteration does not authorize a later
+iteration. The exceptional native loop guard fails the run if exhausted
+without verified delivery; no iteration count is acceptance evidence.
+
+## Contribution alignment
+
+This is an actual review of the complete contribution in the existing
+convergence loop, not a new task tracker, user approval or process-only
+checklist. It applies to every route, including source-only, bug repair and
+research contributions.
+
+1. At intake identify the actual starting revision, attributable changes,
+   affected worktrees and pre-existing unrelated changes. Keep this evidence
+   at the existing owner. At review inspect the entire attributable
+   contribution, including its earlier commits, staged and unstaged changes,
+   tests, documents, dependencies and generated results. Trace indirect
+   affected behavior; include changed paths, old and new locations of moved
+   files, and affected interfaces outside the original plan's file list.
+2. Discover and read in full the applicable current constitution,
+   contributing documents (including CONTRIBUTING.md and relevant
+   directory-specific rules), global instructions, root and all applicable
+   ancestor/nested AGENTS.md, and their required referenced policies or
+   skills. Read the owning specification, plan, tasks, contracts,
+   acceptance criteria, issue and owner instructions. Do not invent absent
+   documents for a non-feature route or review unrelated work merely because
+   it exists in the repository. Where a governing document is itself changed,
+   review that change against the pre-change authority and explicit
+   authorization.
+3. Compare every applicable obligation against the actual contribution and
+   resulting implementation, proofs, tests, documentation, and behavior.
+   Check forbidden/unrequested changes, required positive and negative
+   acceptance, existing tasks regardless of their checkbox, and required
+   project checks. Passing CI alone is not semantic compliance. Use the
+   repository's real authority and independent evidence (including live
+   checks or mathematical justification when required). Reuse evidence
+   already verified for the same contribution and governing revision rather
+   than repeating identical checks.
+4. For each actual violation or missing required evidence, identify the
+   specific governing source, affected path/behavior, evidence and concrete
+   correction. Record only actionable obligations at the existing owner;
+   reuse an existing open task instead of duplicating it. Return
+   `tasks_appended` for any unresolved violation. Execute the correction,
+   then rerun convergence and this review. Do not change the rules, narrow
+   the spec, weaken acceptance, or explain away a known violation to pass.
+   Return `aligned` only after all applicable obligations are met, with
+   concise evidence tied to the actual reviewed contribution.
+5. Deliver only that reviewed contribution. If integration, hook,
+   formatting, generated output, changed specifications or governing
+   requirements alter the result, repeat the affected review and acceptance
+   against the integrated result before declaring delivery. A new violation
+   or stale required evidence returns to execution and then both convergence
+   and alignment. Do not publish known nonconforming work or close an issue
+   without verified delivery.
+
+Existing native workflow runs retain their immutable graph. For a run started
+before the explicit alignment checkpoint, perform this review during its
+convergence and final delivery stages instead. This also governs standalone
+convergence. There is no routine owner permission to disregard a finding.
 
 ## Autonomous decisions and blockers
 

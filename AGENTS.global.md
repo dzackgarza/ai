@@ -501,9 +501,25 @@ Read the run with `speckit-flow next <run-id>`. Execute the indicated stage in
 this agent, including the relevant Spec Kit skill and required hooks. Persist
 the actual result to its existing owner, then submit the returned
 `speckit-flow advance <run-id> <occurrence-id> <result>` command. The native
-workflow selects the next stage, including analysis repair, convergence and
-delivery. Do not manually select the next skill, invent a completion result,
-launch another agent, or stop at an iteration count.
+workflow selects the next stage, including analysis repair, convergence,
+contribution alignment and delivery. Do not manually select the next skill,
+invent a completion result, launch another agent, or stop at an iteration count.
+
+Before any contribution is called complete, review the entire work unit against
+the current applicable constitution, contributing documents, every governing
+global/root/nested AGENTS.md and referenced requirement, the owning specification,
+plan, tasks, contracts, acceptance conditions and owner instructions. Inspect
+the complete attributable diff and resulting behavior, not merely the final
+commit or checkbox state. Reuse actual evidence for the same revision and
+check required tests/proofs and any changed instructions against their original
+authority. The native convergence loop includes an explicit contribution
+alignment checkpoint before delivery. Every finding returns to substantive
+repair, then convergence and alignment again. Never weaken a requirement,
+waive a known defect, or invent an audit tracker to substitute for the correction.
+Recheck the final contribution if integration or delivery changes it. This rule
+also applies to existing workflow runs whose saved definition predates the
+explicit checkpoint and to standalone convergence. See the contribution review
+in [the workflow guide](spec-kit/workflows/README.md).
 
 Resolve uncertainty throughout the work by reading evidence, existing
 contracts, literature, and owner instructions and by making delegated,

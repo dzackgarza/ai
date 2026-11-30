@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 2.0.0
-  description: Evidence-based intake, reproduction-first repair, autonomous execution and verified convergence
+  version: 2.1.0
+  description: Evidence-based intake, reproduction-first repair, substantive convergence, contribution alignment
+    and verified delivery
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -62,6 +63,9 @@ inputs:
   deliver_result:
     type: string
     default: ''
+  audit_contribution_result:
+    type: string
+    default: ''
 steps:
 - id: intake
   type: gate
@@ -78,7 +82,11 @@ steps:
     diagnosis only, no repair authorization. For a mixed feature/defect, bug takes precedence for the observed failure;
     preserve every authorized requirement. A GitHub issue is a source of work, not a route. Reuse existing obligations
     and evidence. Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner
-    input; persist and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+    input; persist and use speckit-flow block only for a genuine owner decision or unmet external dependency. Identify
+    the contribution''s actual starting revision and worktree/issue scope, including pre-existing changes; retain
+    this evidence in the existing owning issue or workstream handoff. Inspect all applicable global, root, ancestor
+    and nested AGENTS.md and contribution rules, the constitution and owning specifications before editing. The
+    final review covers the complete work unit, not just its last commit.'
   options:
   - feature
   - revise
@@ -270,7 +278,8 @@ steps:
     on_reject: retry
 - id: delivery-loop
   type: do-while
-  condition: '{{ steps.converge.output.choice != ''converged'' or steps.deliver.output.choice != ''delivered'' }}'
+  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned''
+    or steps.deliver.output.choice != ''delivered'' }}'
   max_iterations: 1000000
   steps:
   - id: execute
@@ -287,7 +296,10 @@ steps:
       a correction, commit its real failing regression before the fix (except direct instruction/policy source edits
       as provided by governing rules). Complete all authorized obligations and persist evidence before executed.
       Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist
-      and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+      and use speckit-flow block only for a genuine owner decision or unmet external dependency. On a return from
+      contribution alignment, correct each actual outstanding violation at its owner, preserve original requirements,
+      and reverify the corrected result. Do not substitute a policy amendment, waiver, new audit document or reduced
+      acceptance for remediation.'
     options:
     - executed
     - reject
@@ -309,9 +321,43 @@ steps:
     - tasks_appended
     - reject
     on_reject: retry
-  - id: deliver-if-converged
+  - id: audit-if-converged
     type: if
     condition: '{{ steps.converge.output.choice == ''converged'' }}'
+    then:
+    - id: audit-contribution
+      type: gate
+      verdict_input: audit_contribution_result
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform a source-first
+        contribution alignment review of the complete contribution, using the scope and starting revision established
+        at intake and actual committed, staged and unstaged changes plus affected behavior. Recover the full contribution
+        from its existing evidence if necessary; do not audit only HEAD''s last diff or assume unrelated concurrent
+        work belongs to this assignment. Read in full the current applicable constitution, CONTRIBUTING.md and other
+        contribution rules, global, root and every governing ancestor/nested AGENTS.md for affected paths (including
+        old and new paths of moves/deletions), their required referenced policies/skills, and the actual owning
+        specification, plan, tasks, contracts, acceptance criteria and owner instructions. Discover additional affected
+        paths rather than limiting the review to the plan''s file list. Do not invent absent policy or feature artifacts.
+        Check every applicable normative obligation against the actual diff, resulting source, documentation, tests,
+        proofs, dependencies and observable behavior. Check changed policy against its pre-change authority and
+        the explicit authorization; never weaken a requirement or test merely to pass. Use the repository''s required
+        checks and independent evidence, including evidence for previously checked tasks and unrequested or contradictory
+        changes. Reuse verified evidence for this same revision; passing CI alone does not establish semantic compliance.
+        For each violation identify the governing source and exact affected file/behavior, evidence and concrete
+        correction. Persist only actionable findings or concise revision-bound verification at their existing owner.
+        Do not create a duplicate audit tracker or merely justify, waive, downgrade or report known violations.
+        Return tasks_appended for ANY unresolved applicable violation or missing required evidence so execute corrects
+        it and convergence and alignment run again. Return aligned only after the complete current contribution
+        satisfies all applicable requirements. Use the existing blocker mechanism only for an indispensable decision
+        or genuine unmet external dependency. Do not request routine approval.'
+      options:
+      - aligned
+      - tasks_appended
+      - reject
+      on_reject: retry
+  - id: deliver-if-converged
+    type: if
+    condition: '{{ steps.converge.output.choice == ''converged'' and steps.audit-contribution.output.choice == ''aligned''
+      }}'
     then:
     - id: deliver
       type: gate
@@ -322,7 +368,12 @@ steps:
         implementation request. Verify the delivered result. Persist evidence at its existing owner. Return tasks_appended
         if any obligation remains, delivered only after verified delivery. Resolve delegated decisions from evidence
         and existing contracts. Never wait for routine owner input; persist and use speckit-flow block only for
-        a genuine owner decision or unmet external dependency.'
+        a genuine owner decision or unmet external dependency. Deliver only the revision/contribution that passed
+        the full alignment review. Before publication verify that the reviewed contribution and applicable requirements
+        have not changed. If merge, integration, formatter, hook, generated output, spec or governing rules change
+        the reviewed result, review the resulting contribution again against every applicable requirement and rerun
+        affected acceptance. Return tasks_appended on any new gap or stale evidence; never declare delivered on
+        unreviewed changes. Do not publish a known nonconforming contribution or close its issue before verification.'
       options:
       - delivered
       - tasks_appended
@@ -330,8 +381,10 @@ steps:
       on_reject: retry
 - id: delivery-not-complete
   type: if
-  condition: '{{ steps.converge.output.choice != ''converged'' or steps.deliver.output.choice != ''delivered'' }}'
+  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned''
+    or steps.deliver.output.choice != ''delivered'' }}'
   then:
   - id: delivery-not-complete-failure
     type: shell
-    run: printf '%s\n' 'Implementation and delivery did not converge; work is not complete' >&2; exit 1
+    run: printf '%s\n' 'Implementation, contribution alignment and delivery did not converge; work is not complete'
+      >&2; exit 1
