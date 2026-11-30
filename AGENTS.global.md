@@ -119,9 +119,9 @@ On intermittent test timeouts, check system load (`uptime`, `top`, `ps`) first; 
 
 ## Spec Kit workflows
 
-- Projects use `itree` to select work and Spec Kit (`speckit-flow`) to specify, plan, and execute it. The owning GitHub issue holds current requirements, plan, tasks, progress, and evidence; migrate older vault/tracker records preserving IDs, order, prerequisites, acceptance criteria, and evidence.
-- `itree`, Spec Kit, and `agent-memory` are chosen planning infrastructure, not bureaucracy — keep their scaffolds; simplify bespoke additions or bloated contents.
-- Start/resume authorized substantive work via [spec-kit/workflows/owner-sdd.yml](spec-kit/workflows/owner-sdd.yml): `speckit-flow start <stable-work-unit-identity>`, then `next`, `advance`, `block`, and `unblock`. Never manually select stages, invent verdicts, or bypass contribution alignment (`test-guidelines` + `frontier-*`). Full runbook, intake routes, alignment procedure, and constitution defaults: [spec-kit/workflows/README.md](spec-kit/workflows/README.md).
+- **Mandatory in every repository, for every work assignment.** Route all authorized work through the shared Spec Kit workflow, including features, bugs, research, reviews, refactors, small fixes, documentation, policy edits, and diagnosis. Initialize missing Spec Kit infrastructure before work; neither task size nor repository type is an exemption. Pure questions with no work assignment require only an answer.
+- Start or recover the run with `speckit-flow start <stable-work-unit-identity>`. Read the returned stage, execute its full instructions and required skills/hooks, and submit its evidence-backed result. Follow every stage of [owner-sdd](spec-kit/workflows/owner-sdd.yml) in the order it prescribes until verified delivery, including every required repair/convergence iteration and contribution alignment (`test-guidelines` + `frontier-*`). Never choose or skip stages yourself, work outside the run, or stop merely because code or tests appear done. Use the workflow's explicit blocker state only for genuine blockers. Read the [runbook](spec-kit/workflows/README.md) when starting or resuming work; it owns initialization, intake, stage execution, recovery, and acceptance.
+- Use itree to select issue-owned work; the owning issue retains requirements, plans, tasks, progress, and evidence. The workflow chooses the appropriate route; it does not require invented feature specs or issues for direct source edits. Spec Kit, itree, and agent-memory are chosen infrastructure, not optional bureaucracy. Preserve their scaffolds; simplify bespoke additions and bloated content.
 
 ## Environments and disk use
 
@@ -215,7 +215,7 @@ Step one for every reported bug or unwanted behaviour is reproduction — my obs
 
 Only then fix, rerun the unchanged test, and keep it. Applies even to obvious one-line fixes — never patch speculatively. Diagnosis-only stops at reproduction and diagnosis.
 
-Editing `AGENTS`, prompt, skill, directive, or policy text is a *source* change verified by meaning and diff — not a behavioural regression, test obligation, or plan/issue/PR trigger.
+Editing `AGENTS`, prompt, skill, directive, or policy text follows the mandatory workflow's *source* route: verify meaning and diff, without inventing a behavioural regression, test, feature plan, issue, or PR.
 
 ## Hard rules
 

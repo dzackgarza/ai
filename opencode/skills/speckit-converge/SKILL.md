@@ -74,8 +74,11 @@ requirements. Use the shared
 from the workflow guide. In the native graph that has an explicit
 `audit-contribution` checkpoint, perform the complete contribution review
 there before delivery; reuse same-revision evidence from this stage.
-For a standalone convergence or an existing run without that checkpoint,
-perform the contribution review here before declaring convergence. The review
+Every authorized work assignment must enter the shared native workflow;
+this skill is a stage, not an alternative entry point. For an existing run
+without the explicit alignment checkpoint, perform the contribution review
+here before declaring convergence. An explicitly requested inspection-only
+review does not authorize repair or delivery outside the workflow. The review
 must cover earlier commits, staged and unstaged changes, affected paths and
 all applicable global/root/ancestor/nested AGENTS.md, contributing documents,
 constitution, specification, plan, tasks, contracts and acceptance. Do not

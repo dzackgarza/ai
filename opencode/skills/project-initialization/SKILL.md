@@ -17,6 +17,7 @@ in, then continue with the user's task.
 
 Use this skill when repository-wide state can materially affect the requested work:
 
+- before any assigned repository work when native Spec Kit infrastructure is missing;
 - before substantive feature or architectural implementation in an unfamiliar project;
 - after cloning, creating, or switching to a project/worktree for such work;
 - when requested work depends on `.agents/`, memory, [[justfile/SKILL|justfile]], hooks, CI, or QC
@@ -24,12 +25,15 @@ Use this skill when repository-wide state can materially affect the requested wo
 - before work that will create or claim cross-session, multi-agent, public execution, or
   review state.
 
-Do not use this skill for direct answers, read-only inspection, data labeling, narrow
-research, one-off documentation or configuration edits, bounded scripts, direct commits,
-or throwaway probes whose result does not depend on repository-wide state.
-Repository presence alone is not a trigger.
-If the work is bounded and reversible, default to the lighter route; ask only when the
-classification changes the requested result or an irreversible action.
+Do not perform unrelated repository normalization for direct answers,
+read-only questions, data labeling, narrow research, one-off documentation
+or configuration edits, bounded scripts, direct commits, or throwaway probes.
+This limits the scope of normalization, not the mandatory Spec Kit workflow:
+every authorized repository work assignment must start or resume
+`speckit-flow`, including bounded edits and diagnosis. If native Spec Kit
+infrastructure is missing, perform its necessary initialization first.
+Repository presence alone does not require work on an unassigned project.
+Ask only for a genuine indispensable owner decision.
 
 ## Safety Rules
 
@@ -117,8 +121,9 @@ Load the repository's own instructions before editing.
 
 ### Native Spec Kit
 
-For substantive feature work, use the installed Specify CLI and the shared
-Frontier Simplify extension. In a project already initialized for Spec Kit:
+Every repository must use the shared native workflow for every authorized
+work assignment. Use the installed Specify CLI and the shared Frontier
+Simplify extension. In a project already initialized for Spec Kit:
 
 ```sh
 specify extension list
@@ -126,18 +131,29 @@ specify extension add --dev ~/ai/spec-kit/extensions/frontier-simplify
 ```
 
 Install only if absent; use the same native add command with `--force` to update
-the shared extension when needed. For new projects, add
-`--extension ~/ai/spec-kit/extensions/frontier-simplify` to `specify init`
-with the appropriate agent integration. Do not reinitialize an existing feature.
+the shared extension when needed. If native Spec Kit is missing, initialize
+the actual owning repository before starting the run. Use the installed
+CLI's `specify init --help` to select the appropriate agent integration and
+a noninteractive initialization, adding
+`--extension ~/ai/spec-kit/extensions/frontier-simplify`. In an existing
+repository, inspect what initialization will add and preserve existing files;
+do not blindly overwrite existing instructions or scaffolds. Repair partial
+initialization at its owner, not by reinitializing an existing feature.
+This prerequisite is mandatory even for direct source corrections, but
+does not require unrelated project normalization or invented feature artifacts.
 
 For an authorized assignment, call `speckit-flow start <stable-work-unit-identity>`
 from the initialized project. This recovers an existing run or starts intake;
 the agent classifies the actual assignment and existing artifacts. No user-selected
-entry mode. Use `speckit-flow next <run-id>` after recovery. Execute the indicated
-stage and mandatory hooks in the current agent, resolve delegated choices from
+entry mode. Use `speckit-flow next <run-id>` after recovery. Execute every
+indicated stage in the exact order selected by the graph, including required
+skills, hooks, and actual acceptance checks. Resolve delegated choices from
 evidence without interactive clarification, persist the actual result and use
-the returned advance command. An indispensable owner decision or unmet external
-dependency uses the workflow's block/unblock commands, not a false stage result.
+the returned advance command. Continue until verified delivery, including
+every repair/convergence iteration. Never skip stages, run a hand-selected
+substitute workflow, or treat task size as an exemption. An indispensable
+owner decision or unmet external dependency uses the workflow's block/unblock
+commands, not a false stage result.
 In a remote session, read and execute the installed hook command file directly if there is
 no slash-command harness. The native artifact prerequisites still apply.
 The shared `speckit-prerequisites` script only calls the upstream checker.

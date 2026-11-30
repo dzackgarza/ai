@@ -6,10 +6,36 @@ and resume state. Existing issues, feature artifacts and assignment handoffs
 own the substantive requirements and evidence. This is neither another task
 tracker nor an agent launcher.
 
-Install with `just install-speckit-flow` in the shared AI repository
-(also part of `just install`). Run from any initialized Spec Kit project
-(or set Spec Kit's `SPECIFY_INIT_DIR`). The global command uses the installed
-`specify` CLI and shared YAML, without copying a workflow into each repository.
+## Mandatory scope and initialization
+
+Every repository uses this workflow. Every authorized work assignment enters
+through `speckit-flow` before carrying out the assigned work. This includes new and
+existing features, bug repairs, research, refactoring, review and convergence
+work, diagnosis, documentation, policy or configuration edits, and even a
+one-line source correction. An assignment to update only one artifact still
+uses the source route; it does not authorize product implementation. A pure
+question without a work assignment requires an answer, not a workflow run.
+No agent may decide that an assignment or repository is too small, unusual,
+or insufficiently initialized to use Spec Kit.
+
+Install the shared command with `just install-speckit-flow` in `~/ai`
+(also part of `just install`). Run it from the owning project root or set
+Spec Kit's `SPECIFY_INIT_DIR`. The global command uses the installed
+`specify` CLI and shared YAML, without copying the owner-sdd graph into each
+repository. If the project lacks native Spec Kit infrastructure, first
+initialize it with the installed Specify CLI and the shared Frontier Simplify
+extension, following the Native Spec Kit section of
+[project-initialization](../../opencode/skills/project-initialization/SKILL.md).
+For an existing checkout, preserve its files and instructions and use the
+appropriate installed integration and noninteractive initialization. For a
+harness without project-local slash commands, the native generic integration
+accepts `--integration generic --integration-options="--commands-dir .specify/commands"`.
+Execute the installed stage instructions in the current agent. Repair only
+missing infrastructure in a partially initialized project. Never
+reinitialize an existing feature or replace its governing artifacts. Initializing
+Spec Kit is a prerequisite, not an exemption from the workflow or a mandate
+to invent a feature, issue, separate plan, or unrelated repository setup.
+
 Native gates are machine checkpoints: the already executing agent performs
 the stage, records its result, and advances. They are not prompts for a
 human operator.
@@ -23,14 +49,30 @@ speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
 speckit-flow list
 ```
 
-An agent starts or resumes the workflow for its authorized assignment without
-asking the owner to choose a mode. Use the canonical issue identity
+For every assignment, start or recover the native run before doing the
+assigned work. Read the returned gate or use `next`. Perform the complete
+stage in the current agent, including its applicable skill, referenced
+requirements, mandatory hooks, and actual verification; then advance only
+with the evidence-backed result that the current occurrence permits. Repeat
+for each stage selected by the native graph. The graph alone determines
+ordering, branching, reuse of completed artifacts, and convergence. Do not
+substitute a hand-picked sequence of Spec Kit commands, skip a required
+stage, declare a gate complete on an assertion, or carry out work outside
+the run. Missing setup, a small change, or an apparently successful test is
+not a bypass. Follow the graph through verified delivery; genuine blockers
+use its explicit blocked state and are resumed at the same stage.
+
+The agent starts or resumes the workflow without asking the owner to choose
+a mode. Use the canonical issue identity
 (`owner/repo#123` or its GitHub URL), an existing feature path, or the stable
 assignment identity in the existing workstream handoff. For a direct feature
 request, use the actual request as the requirements source; find its existing
 owner or use the current assignment identity. For itree-selected work, read
 the issue, comments, and dependencies. A GitHub issue is a source of work,
-not a type of work.
+not a type of work. The owning issue retains the actual requirements, plan,
+tasks, progress, and evidence. Migrate earlier vault or tracker records at
+their owner, preserving IDs, order, prerequisites, acceptance criteria, and
+evidence before retiring the old tracker.
 
 `start` reuses an existing run for the same identity, including a completed
 run. GitHub issue URL and shorthand normalize to the same key. A new run
@@ -162,8 +204,10 @@ research contributions.
 
 Existing native workflow runs retain their immutable graph. For a run started
 before the explicit alignment checkpoint, perform this review during its
-convergence and final delivery stages instead. This also governs standalone
-convergence. There is no routine owner permission to disregard a finding.
+convergence and final delivery stages instead. Do not use a standalone
+convergence invocation to bypass workflow routing. An explicitly requested
+inspection-only review does not authorize implementation or delivery outside
+the run. There is no routine owner permission to disregard a finding.
 
 ## Autonomous decisions and blockers
 
