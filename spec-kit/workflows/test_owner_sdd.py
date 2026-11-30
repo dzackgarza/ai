@@ -38,6 +38,7 @@ def run_workflow_test() -> None:
 
         state = invoke("start", "fixture issue")
         run_id = state["run_id"]
+        assert state["gate"]["step_id"] == "intake", state
 
         def occurrence(stage: str) -> str:
             assert state["status"] == "paused", state
