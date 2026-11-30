@@ -74,9 +74,8 @@ PYTHON
 REPO="$HOME/ai" just -f "$ai/justfile" _install-specify-cli
 REPO="$HOME/ai" just -f "$ai/justfile" _install-skill-cli
 REPO="$HOME/ai" just -f "$ai/justfile" install-speckit-flow
-itree_source="$(python3 -c 'import sys,tomllib; from pathlib import Path; s=tomllib.loads(Path(sys.argv[1]).read_text())["tool"]["uv"]["sources"]["specify-cli"]; print("specify-cli @ git+" + s["git"] + "@" + s["rev"])' "$HOME/gitclones/itree/pyproject.toml")"
-uv tool install --with "$itree_source" "$HOME/gitclones/itree"
-uv tool install --with "$HOME/gitclones/automated-reviews" "$HOME/ai-review-ci"
+uv tool install --force "$HOME/gitclones/itree"
+uv tool install --force "$HOME/ai-review-ci"
 
 mkdir -p "$HOME/.agents" "$HOME/.config/agents"
 ln -sfnT "$ai/AGENTS.global.md" "$HOME/.agents/AGENTS.md"
