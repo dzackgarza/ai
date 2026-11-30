@@ -202,7 +202,7 @@ At end of report, output a concise Next Actions block:
 
 ### 8. Offer Remediation
 
-Ask the user: "Would you like me to suggest concrete remediation edits for the top N issues?" (Do NOT apply them automatically.)
+Record actionable findings at the owning artifact. In an authorized autonomous workflow, submit the analysis result so the native graph routes to artifact repair and reanalysis; do not request routine permission. For an analysis-only request, report findings without extending its authorization.
 
 ### 9. Check for extension hooks
 

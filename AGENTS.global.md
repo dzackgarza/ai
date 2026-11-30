@@ -471,31 +471,65 @@ those systems, or unnecessary content placed inside their documents. The mere ex
 chosen scaffold is not a finding. Keep the workflow and its required artifacts; simplify their
 contents against the actual requirements.
 
-Feature work uses the shared native workflow in
+Authorized substantive work uses the shared native workflow in
 [spec-kit/workflows/owner-sdd.yml](spec-kit/workflows/owner-sdd.yml).
-Run `speckit-flow list` in the project root first. Start an authorized work unit with
-`speckit-flow start <owning-issue-or-feature-directory>` (add `--entry existing` only
-if the specification, plan, checklist and tasks already exist). Record the returned run ID
-in the owning issue or the existing workstream handoff. Resume the same run, not a new one:
-`speckit-flow next <run-id>` gives the exact stage occurrence, instructions and allowed results.
-Execute that stage in this agent, including its Spec Kit skill and required hooks.
-Persist the substantive result to its owner before running the returned
-`speckit-flow advance <run-id> <occurrence-id> <result>` command. The native workflow selects the
-next stage, including analysis repairs and implementation/convergence iterations. Do not
-manually pick the next skill, invent convergence, launch a second agent, or finish on a loop
-count. A replacement conversation uses the same project and run ID. See
-[the workflow guide](spec-kit/workflows/README.md).
-Specs keep *real* user stories; derive acceptance tests from them. The source-edit rule in
-**Bugs** applies to instruction and policy edits.
+Use one entry point, regardless of whether the assignment arrived as a feature
+request, bug report, GitHub issue, or research request:
 
-Select the work unit with itree first. When an upstream stage needs files, materialize
-the issue in a temporary feature directory and set `SPECIFY_FEATURE_DIRECTORY` to
-that directory and `SPECIFY_FEATURE_NO_PERSIST=1`. Use the official `specify` CLI,
-its native workflows and the corresponding `speckit-*` skills, including extension
-hooks. Install the shared Frontier Simplify extension as described in
-[[project-initialization/SKILL|project-initialization]]; it supplies planning and
-delivery reviews. Read the current issue before writing the stage result and
-confirm the result on the issue before advancing.
+    speckit-flow start <stable-work-unit-identity>
+
+Use the canonical owning issue or existing feature directory when there is one;
+otherwise use the existing authorized assignment/workstream identity. Do not
+create a new issue for a small direct correction, or treat an issue label as the
+nature of the work. For itree-selected work, inspect the issue and dependencies
+first. Preserve the assignment and current artifacts at their actual owner.
+The command recovers the existing run for that identity, including a completed
+run; use a new identity only for a genuinely new authorized assignment/revision.
+Record the returned run ID in the existing issue or workstream handoff.
+
+Intake determines whether the work needs a new spec, a revision to an existing
+spec, the earliest missing/stale planning stage, reproduction-first defect
+repair, research, direct source/artifact correction, or diagnosis only.
+A defect takes the reproduction-first route even when its issue is labelled a
+feature. Commit the meaningful failing regression before correcting the
+implementation; reuse independently verified red evidence where it already
+exists. Do not generate a fictitious feature specification for a bug or
+research problem. A question without an execution assignment is not a workflow;
+an artifact-only request does not authorize implementation of the feature.
+
+Read the run with `speckit-flow next <run-id>`. Execute the indicated stage in
+this agent, including the relevant Spec Kit skill and required hooks. Persist
+the actual result to its existing owner, then submit the returned
+`speckit-flow advance <run-id> <occurrence-id> <result>` command. The native
+workflow selects the next stage, including analysis repair, convergence and
+delivery. Do not manually select the next skill, invent a completion result,
+launch another agent, or stop at an iteration count.
+
+Resolve uncertainty throughout the work by reading evidence, existing
+contracts, literature, and owner instructions and by making delegated,
+reversible decisions. No mandatory interactive clarify phase, routine
+questionnaire, or permission to proceed despite known defects. The standalone
+interactive clarify skill is for an explicitly requested clarification session.
+Only an indispensable owner decision or genuinely unmet external dependency
+may block an autonomous stage. Record the exact reason and evidence at its
+existing owner and use the returned `speckit-flow block` command. The
+`execution_state` distinguishes ready stages, blocked_owner, blocked_dependency,
+native engine failure/interruption and completion. A blocked run remains at
+its current stage; after real resolution use `speckit-flow unblock` with
+evidence. The orchestrator may allocate other authorized work instead of
+repeatedly prompting a blocked unit. Replacement conversations use the same
+project, work unit, and run ID.
+
+Specs keep real user stories and derive acceptance from them. The source-edit
+and diagnosis-only rules in **Bugs** continue to apply. When an issue-owned
+Spec Kit stage requires local files, materialize the existing issue in its
+feature directory and set `SPECIFY_FEATURE_DIRECTORY` and
+`SPECIFY_FEATURE_NO_PERSIST=1`; preserve that directory identity throughout
+the run. Use the official `specify` CLI, native workflows and relevant skills
+with their required extension hooks. Install the shared Frontier Simplify
+extension as described in [[project-initialization/SKILL|project-initialization]].
+Read the current owning issue before recording a stage result and confirm
+the result at its owner. See [the workflow guide](spec-kit/workflows/README.md).
 
 A Spec Kit constitution should normally include:
 

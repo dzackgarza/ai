@@ -25,20 +25,23 @@ def run_workflow_test() -> None:
         }))
         env = {**os.environ, "SPECIFY_INIT_DIR": str(root)}
 
-        def invoke(*args: str, succeeds: bool = True) -> dict:
+        def invoke(*args: str, succeeds: bool = True, error: str = "Stale or invalid stage occurrence") -> dict:
             proc = subprocess.run([str(COMMAND), *args], cwd=root, env=env,
                                   text=True, capture_output=True, check=False)
             assert (proc.returncode == 0) == succeeds, (args, proc.returncode, proc.stdout, proc.stderr)
             if not succeeds:
-                assert "Stale or invalid stage occurrence" in proc.stderr, proc.stderr
+                assert error in proc.stderr, proc.stderr
                 return {}
             data = json.loads(proc.stdout)
             print(data.get("status"), data.get("occurrence_id"), flush=True)
             return data
 
-        state = invoke("start", "fixture issue")
+        state = invoke("start", "https://github.com/fixture/project/issues/12")
         run_id = state["run_id"]
         assert state["gate"]["step_id"] == "intake", state
+        assert state["execution_state"] == "ready"
+        assert invoke("start", "fixture/project#12")["run_id"] == run_id
+        assert invoke("next", run_id)["occurrence_id"] == state["occurrence_id"]
 
         def occurrence(stage: str) -> str:
             assert state["status"] == "paused", state
@@ -54,8 +57,8 @@ def run_workflow_test() -> None:
             return previous
 
         for stage, result in (
+            ("intake", "feature"),
             ("specify", "specified"),
-            ("clarify", "clarified"),
             ("plan", "planned"),
             ("checklist", "checked"),
             ("tasks", "tasked"),
@@ -68,33 +71,82 @@ def run_workflow_test() -> None:
         invoke("advance", run_id, first_repair, "repaired", succeeds=False)
         advance("repair-artifacts", "repaired")
         advance("analyze", "consistent")
-        first_implementation = advance("implement", "implemented")
+        first_implementation = advance("execute", "executed")
         advance("converge", "tasks_appended")
-        current = occurrence("implement")
+        current = occurrence("execute")
         assert first_implementation != current
         invoke("advance", run_id, first_implementation, "implemented", succeeds=False)
         state = invoke("next", run_id)
-        assert occurrence("implement") == current
-        advance("implement", "implemented")
+        assert occurrence("execute") == current
+        advance("execute", "executed")
         advance("converge", "tasks_appended")
-        advance("implement", "implemented")
+        advance("execute", "executed")
         advance("converge", "converged")
         first_delivery = advance("deliver", "tasks_appended")
-        advance("implement", "implemented")
+        advance("execute", "executed")
         advance("converge", "converged")
         assert first_delivery != occurrence("deliver")
         invoke("advance", run_id, first_delivery, "delivered", succeeds=False)
         advance("deliver", "delivered")
         assert state["status"] == "completed", state
         assert "gate" not in state
-        state = invoke("start", "fixture existing feature", "--entry", "existing")
+        assert invoke("start", "fixture/project#12")["run_id"] == run_id
+        state = invoke("start", "fixture existing feature")
         run_id = state["run_id"]
+        advance("intake", "analyze")
         occurrence("analyze")
         advance("analyze", "consistent")
-        advance("implement", "implemented")
+        advance("execute", "executed")
         advance("converge", "converged")
         advance("deliver", "delivered")
         assert state["status"] == "completed", state
+
+        def new_case(name: str, route: str) -> None:
+            nonlocal state, run_id
+            state = invoke("start", f"fixture {name}")
+            run_id = state["run_id"]
+            advance("intake", route)
+
+        new_case("bug issue", "bug")
+        repro = occurrence("reproduce")
+        invoke("advance", run_id, repro, "executed", succeeds=False, error="Invalid result")
+        state = invoke("block", run_id, repro, "dependency", "fixture unavailable test service")
+        assert state["execution_state"] == "blocked_dependency", state
+        assert state["occurrence_id"] == repro, state
+        assert invoke("start", "fixture bug issue")["execution_state"] == "blocked_dependency"
+        assert invoke("next", run_id)["block"]["reason"] == "fixture unavailable test service"
+        invoke("advance", run_id, repro, "red_committed", succeeds=False, error="This stage is blocked")
+        state = invoke("unblock", run_id, repro, "fixture service restored")
+        assert state["execution_state"] == "ready"
+        assert state["occurrence_id"] == repro
+        advance("reproduce", "red_committed")
+        advance("plan-repair", "planned")
+        advance("execute", "executed")
+        advance("converge", "tasks_appended")
+        advance("execute", "executed")
+        advance("converge", "converged")
+        advance("deliver", "delivered")
+        assert state["status"] == "completed", state
+
+        for route, first in (("revise", "revise-spec"), ("plan", "plan"),
+                             ("checklist", "checklist"), ("tasks", "tasks"),
+                             ("research", "frame-research"), ("source", "execute"),
+                             ("diagnose", "execute")):
+            new_case(route, route)
+            occurrence(first)
+        diagnose = occurrence("execute")
+        state = invoke("block", run_id, diagnose, "owner", "fixture indispensable authorization")
+        assert state["execution_state"] == "blocked_owner"
+        assert state["occurrence_id"] == diagnose
+        state = invoke("unblock", run_id, diagnose, "fixture owner decision supplied")
+        assert state["execution_state"] == "ready"
+        advance("execute", "executed")
+        advance("converge", "converged")
+        advance("deliver", "delivered")
+        assert state["status"] == "completed"
+        runs = invoke("list")["runs"]
+        assert any(r["work_unit"] == "fixture/project#12" and r["execution_state"] == "completed" for r in runs)
+        assert any(r["work_unit"] == "fixture source" and r["execution_state"] == "ready" for r in runs)
 
 
 if __name__ == "__main__":

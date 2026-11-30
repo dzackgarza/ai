@@ -1,25 +1,32 @@
 schema_version: '1.0'
 workflow:
   id: owner-sdd
-  name: Complete Spec Kit work unit
-  version: 1.0.0
-  description: Agent-executed Spec Kit stages, durable native checkpoints, analysis repair and evidence-driven implementation/convergence/delivery
-    loops
+  name: Autonomous Spec Kit work unit
+  version: 2.0.0
+  description: Evidence-based intake, reproduction-first repair, autonomous execution and verified convergence
 requires:
   speckit_version: '>=1.4.4'
 inputs:
   work_unit:
     type: string
     required: true
-    prompt: Owning itree issue URL or existing feature directory
-  entry:
+    prompt: Stable owning issue, feature path or authorized assignment identity
+  block_kind:
     type: string
-    default: full
-    prompt: full or existing (complete existing spec/plan/checklist/tasks; starts at analyze)
+    default: ''
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  intake_result:
+    type: string
+    default: ''
   specify_result:
     type: string
     default: ''
-  clarify_result:
+  revise_spec_result:
     type: string
     default: ''
   plan_result:
@@ -37,7 +44,16 @@ inputs:
   repair_artifacts_result:
     type: string
     default: ''
-  implement_result:
+  reproduce_result:
+    type: string
+    default: ''
+  plan_repair_result:
+    type: string
+    default: ''
+  frame_research_result:
+    type: string
+    default: ''
+  execute_result:
     type: string
     default: ''
   converge_result:
@@ -47,120 +63,247 @@ inputs:
     type: string
     default: ''
 steps:
-- id: validate-entry
+- id: intake
+  type: gate
+  verdict_input: intake_result
+  message: 'Work unit: {{ inputs.work_unit }}. Read the actual authorized assignment, owning issue and discussion
+    (if any), dependencies, constitution, existing feature artifacts, code and relevant evidence. Do not create
+    a second issue or replace existing artifacts. Select the earliest applicable path, not a label: feature = new
+    requirements not yet specified; revise = amend an existing spec for changed requirements; plan = valid spec,
+    missing/stale plan; checklist = valid spec and plan, requirements review needed; tasks = valid preceding artifacts,
+    missing/stale tasks; analyze = complete current artifacts. bug = any requested repair of an observed defect
+    or failed acceptance, even if filed as a feature issue (reproduction before correction); research = substantive
+    research, proof or investigation; source = an explicitly bounded source or artifact-only correction (including
+    spec/plan-only work) that does not authorize product implementation, with no behavioral defect; diagnose = requested
+    diagnosis only, no repair authorization. For a mixed feature/defect, bug takes precedence for the observed failure;
+    preserve every authorized requirement. A GitHub issue is a source of work, not a route. Reuse existing obligations
+    and evidence. Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner
+    input; persist and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+  options:
+  - feature
+  - revise
+  - plan
+  - checklist
+  - tasks
+  - analyze
+  - bug
+  - research
+  - source
+  - diagnose
+  - reject
+  on_reject: retry
+- id: new-spec
   type: if
-  condition: '{{ inputs.entry != ''full'' and inputs.entry != ''existing'' }}'
-  then:
-  - id: invalid-entry
-    type: shell
-    run: printf '%s\n' 'entry must be full or existing' >&2; exit 1
-- id: author-artifacts
-  type: if
-  condition: '{{ inputs.entry == ''full'' }}'
+  condition: '{{ steps.intake.output.choice == ''feature'' }}'
   then:
   - id: specify
     type: gate
     verdict_input: specify_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-specify. Preserve the owning issue and all requirements;
-      persist the specification and evidence before reporting specified.'
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-specify for new requirements; preserve the owning
+      issue. Use the exact request, not the work-unit identifier as the feature description. Resolve ambiguity autonomously,
+      check requirements, and persist the spec. No mandatory interactive clarify stage. Resolve delegated decisions
+      from evidence and existing contracts. Never wait for routine owner input; persist and use speckit-flow block
+      only for a genuine owner decision or unmet external dependency.'
     options:
     - specified
     - reject
     on_reject: retry
-  - id: clarify
+- id: revise-existing-spec
+  type: if
+  condition: '{{ steps.intake.output.choice == ''revise'' }}'
+  then:
+  - id: revise-spec
     type: gate
-    verdict_input: clarify_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-clarify. Resolve material ambiguity; do not report
-      clarified while a necessary owner decision remains open.'
+    verdict_input: revise_spec_result
+    message: 'Work unit: {{ inputs.work_unit }}. Revise the existing governing specification in place to meet the
+      changed requirements. Retain compatible obligations, task identities and prior evidence; invalidate only affected
+      downstream assertions. Do not generate a second feature or erase the existing work. Resolve delegated decisions
+      from evidence and existing contracts. Never wait for routine owner input; persist and use speckit-flow block
+      only for a genuine owner decision or unmet external dependency.'
     options:
-    - clarified
+    - revised
     - reject
     on_reject: retry
+- id: prepare-plan
+  type: if
+  condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
+    == ''plan'' }}'
+  then:
   - id: plan
     type: gate
     verdict_input: plan_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan, including mandatory hooks. Persist the research,
-      architecture and plan for this exact work unit.'
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual specification.
+      Reuse valid existing research and plan portions, repair missing or stale obligations. Persist the plan. Resolve
+      delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist and
+      use speckit-flow block only for a genuine owner decision or unmet external dependency.'
     options:
     - planned
     - reject
     on_reject: retry
+- id: review-requirements
+  type: if
+  condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
+    == ''plan'' or steps.intake.output.choice == ''checklist'' }}'
+  then:
   - id: checklist
     type: gate
     verdict_input: checklist_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-checklist and resolve checklist findings against
-      the requirements. Do not mark unchecked requirements as satisfied.'
+    message: 'Work unit: {{ inputs.work_unit }}. Review the existing requirements checklist with speckit-checklist;
+      generate only missing required review artifacts. Fix actual deficiencies at their source; verify the checks
+      rather than marking them complete. No interactive questions or approval gates for routine choices. Resolve
+      delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist and
+      use speckit-flow block only for a genuine owner decision or unmet external dependency.'
     options:
     - checked
     - reject
     on_reject: retry
+- id: prepare-tasks
+  type: if
+  condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
+    == ''plan'' or steps.intake.output.choice == ''checklist'' or steps.intake.output.choice == ''tasks'' }}'
+  then:
   - id: tasks
     type: gate
     verdict_input: tasks_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks. Persist the ordered complete task list and
-      acceptance conditions.'
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered
+      task list, retaining stable task IDs and verified progress. Include full acceptance obligations and real dependencies.
+      Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist
+      and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
     options:
     - tasked
     - reject
     on_reject: retry
-- id: analysis-loop
-  type: do-while
-  condition: '{{ steps.analyze.output.choice == ''repair'' }}'
-  max_iterations: 1000000
-  steps:
-  - id: analyze
-    type: gate
-    verdict_input: analyze_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-analyze on the current artifacts, including mandatory
-      hooks. Return consistent only if no actionable inconsistency remains; otherwise return repair.'
-    options:
-    - consistent
-    - repair
-    - reject
-    on_reject: retry
-  - id: repair-if-needed
-    type: if
+- id: feature-analysis
+  type: if
+  condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
+    == ''plan'' or steps.intake.output.choice == ''checklist'' or steps.intake.output.choice == ''tasks'' or steps.intake.output.choice
+    == ''analyze'' }}'
+  then:
+  - id: analysis-loop
+    type: do-while
     condition: '{{ steps.analyze.output.choice == ''repair'' }}'
-    then:
-    - id: repair-artifacts
+    max_iterations: 1000000
+    steps:
+    - id: analyze
       type: gate
-      verdict_input: repair_artifacts_result
-      message: 'Work unit: {{ inputs.work_unit }}. Correct all analysis findings in their owning artifacts, preserve
-        original obligations, and persist the corrected specification, plan, checklist and tasks. The next stage
-        re-runs analysis.'
+      verdict_input: analyze_result
+      message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-analyze with required hooks. Check all current
+        artifacts against actual requirements. Report consistent only when all actionable discrepancies are resolved;
+        otherwise repair. Do not ask whether to propose or apply authorized remediation. Resolve delegated decisions
+        from evidence and existing contracts. Never wait for routine owner input; persist and use speckit-flow block
+        only for a genuine owner decision or unmet external dependency.'
       options:
-      - repaired
+      - consistent
+      - repair
       - reject
       on_reject: retry
-- id: analysis-not-complete
+    - id: repair-if-needed
+      type: if
+      condition: '{{ steps.analyze.output.choice == ''repair'' }}'
+      then:
+      - id: repair-artifacts
+        type: gate
+        verdict_input: repair_artifacts_result
+        message: 'Work unit: {{ inputs.work_unit }}. Correct the actual analysis findings in their owning artifacts
+          without reducing scope or erasing completed evidence. Resolve inconsistencies, then reanalyze. Resolve
+          delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist
+          and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+        options:
+        - repaired
+        - reject
+        on_reject: retry
+  - id: analysis-not-complete
+    type: if
+    condition: '{{ steps.analyze.output.choice != ''consistent'' }}'
+    then:
+    - id: analysis-not-complete-failure
+      type: shell
+      run: printf '%s\n' 'Analysis did not converge; work is not complete' >&2; exit 1
+- id: defect-first
   type: if
-  condition: '{{ steps.analyze.output.choice != ''consistent'' }}'
+  condition: '{{ steps.intake.output.choice == ''bug'' }}'
   then:
-  - id: analysis-limit
-    type: shell
-    run: printf '%s\n' 'Analysis did not converge; the work unit is not complete' >&2; exit 1
+  - id: reproduce
+    type: gate
+    verdict_input: reproduce_result
+    message: 'Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation
+      through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify
+      the intended failure, and commit that red proof BEFORE any implementation correction. Existing independently
+      verified red evidence may be reused. For an already repaired report, verify historical reproduction and current
+      passing behavior or equivalent decisive evidence; never manufacture a red failure. If not reproduced, continue
+      investigating; do not move on merely because a test is green. Resolve delegated decisions from evidence and
+      existing contracts. Never wait for routine owner input; persist and use speckit-flow block only for a genuine
+      owner decision or unmet external dependency.'
+    options:
+    - red_committed
+    - already_fixed
+    - reject
+    on_reject: retry
+  - id: plan-repair
+    type: gate
+    verdict_input: plan_repair_result
+    message: 'Work unit: {{ inputs.work_unit }}. Use the reproduced failure and actual root cause to establish the
+      focused repair and acceptance plan in the existing owning issue/feature. Preserve the real regression and
+      all authorized requirements; use existing valid plan/tasks if any. No artificial new feature specification.
+      If the repair is already present, plan verification rather than an unnecessary correction. Resolve delegated
+      decisions from evidence and existing contracts. Never wait for routine owner input; persist and use speckit-flow
+      block only for a genuine owner decision or unmet external dependency.'
+    options:
+    - planned
+    - reject
+    on_reject: retry
+- id: research-framing
+  type: if
+  condition: '{{ steps.intake.output.choice == ''research'' }}'
+  then:
+  - id: frame-research
+    type: gate
+    verdict_input: frame_research_result
+    message: 'Work unit: {{ inputs.work_unit }}. Establish the actual research question, precise definitions, existing
+      results, source-first method and proof/verification obligations. Reuse existing research notes and issue;
+      no artificial software user stories. Resolve delegated decisions from evidence and existing contracts. Never
+      wait for routine owner input; persist and use speckit-flow block only for a genuine owner decision or unmet
+      external dependency.'
+    options:
+    - framed
+    - reject
+    on_reject: retry
 - id: delivery-loop
   type: do-while
   condition: '{{ steps.converge.output.choice != ''converged'' or steps.deliver.output.choice != ''delivered'' }}'
   max_iterations: 1000000
   steps:
-  - id: implement
+  - id: execute
     type: gate
-    verdict_input: implement_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-implement for all open tasks, with required hooks
-      and real evidence. Persist completed work; do not advance while a task remains unimplemented. The next stage
-      independently checks convergence.'
+    verdict_input: execute_result
+    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform the authorized
+      substantive work. For feature/revise/plan/checklist/tasks/analyze, execute speckit-implement on the current
+      tasks and required hooks; repair any real checklist deficiencies before proceeding. For bug, repair the root
+      cause only after the recorded red proof, then rerun the unchanged regression; if intake established a prior
+      repair, verify it instead. For research, carry out the framed investigation/proof/computation. For source,
+      edit the governing source or specifically requested artifact directly; use relevant spec skills only for the
+      requested artifacts, with no invented feature artifacts or unauthorized product implementation. For diagnose,
+      reproduce and diagnose only; do not repair or make unauthorized changes. Whenever an observed defect requires
+      a correction, commit its real failing regression before the fix (except direct instruction/policy source edits
+      as provided by governing rules). Complete all authorized obligations and persist evidence before executed.
+      Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist
+      and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
     options:
-    - implemented
+    - executed
     - reject
     on_reject: retry
   - id: converge
     type: gate
     verdict_input: converge_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-converge, including all required hooks. Compare
-      implementation against the complete specification, plan, tasks, constitution and independent acceptance evidence.
-      Return tasks_appended for every substantive gap; return converged only for full convergence. Persist evidence
-      and tasks to the owning issue.'
+    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Check the completed work
+      against the original authorization and all applicable acceptance conditions. For feature routes execute speckit-converge
+      and hooks. For bug check the original failing regression now passes unchanged and the root cause is fixed;
+      for research verify the actual claims/proofs, calculations and sources; for source compare intended meaning
+      and diff; for diagnosis verify the reproduction and causal evidence without expanding scope. Record real remaining
+      work in its existing owner, not a new tracker. Return tasks_appended for any substantive gap; converged only
+      when the requested work is fully verified. No iteration count, test count, or agent assertion substitutes
+      for evidence. Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner
+      input; persist and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
     options:
     - converged
     - tasks_appended
@@ -173,9 +316,13 @@ steps:
     - id: deliver
       type: gate
       verdict_input: deliver_result
-      message: 'Work unit: {{ inputs.work_unit }}. Perform the owning project''s actual delivery and acceptance
-        contract (including integration/merge or deployment where required). Verify the integrated result and persist
-        evidence. If further substantive work is required, append tasks and return tasks_appended instead of delivered.'
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform the authorized
+        delivery contract: commit/push, integrate, close the owning issue or deploy only where required and authorized.
+        For diagnosis or research-only work deliver the requested findings and evidence; do not turn them into an
+        implementation request. Verify the delivered result. Persist evidence at its existing owner. Return tasks_appended
+        if any obligation remains, delivered only after verified delivery. Resolve delegated decisions from evidence
+        and existing contracts. Never wait for routine owner input; persist and use speckit-flow block only for
+        a genuine owner decision or unmet external dependency.'
       options:
       - delivered
       - tasks_appended
@@ -185,6 +332,6 @@ steps:
   type: if
   condition: '{{ steps.converge.output.choice != ''converged'' or steps.deliver.output.choice != ''delivered'' }}'
   then:
-  - id: delivery-limit
+  - id: delivery-not-complete-failure
     type: shell
-    run: printf '%s\n' 'Implementation and delivery did not converge; the work unit is not complete' >&2; exit 1
+    run: printf '%s\n' 'Implementation and delivery did not converge; work is not complete' >&2; exit 1

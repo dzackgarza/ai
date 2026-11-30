@@ -1,19 +1,30 @@
 import json
 import subprocess
 import unittest
-
-
-WORKSPACE = "/home/dzack/gitclones/openmath-status/.scratch/wt-retire-integrate-0834"
+import tempfile
+from pathlib import Path
 
 
 class OwnerWorkflowGateTest(unittest.TestCase):
     def test_native_start_and_next_return_the_retry_gate(self):
+        temp = tempfile.TemporaryDirectory(prefix="owner-sdd-gate-test-")
+        self.addCleanup(temp.cleanup)
+        workspace = Path(temp.name)
+        subprocess.run(["git", "init", "-q", str(workspace)], check=True)
+        spec = workspace / ".specify"
+        spec.mkdir()
+        (spec / "integration.json").write_text(json.dumps({
+            "version": "1.4.4", "integration_state_schema": 1,
+            "installed_integrations": ["claude"],
+            "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
+            "integration": "claude", "default_integration": "claude",
+        }))
         completed = subprocess.run(
-            ["speckit-flow", "start", "dzackgarza/research#827"],
+            ["speckit-flow", "start", "fixture/project#827"],
             capture_output=True,
             text=True,
             check=False,
-            cwd=WORKSPACE,
+            cwd=workspace,
             timeout=30,
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)
@@ -25,7 +36,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             capture_output=True,
             text=True,
             check=False,
-            cwd=WORKSPACE,
+            cwd=workspace,
             timeout=30,
         )
         self.assertEqual(continued.returncode, 0, continued.stderr)
@@ -42,7 +53,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             capture_output=True,
             text=True,
             check=False,
-            cwd=WORKSPACE,
+            cwd=workspace,
             timeout=30,
         )
         self.assertEqual(completed.returncode, 0, completed.stderr)

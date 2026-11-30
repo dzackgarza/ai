@@ -130,11 +130,14 @@ the shared extension when needed. For new projects, add
 `--extension ~/ai/spec-kit/extensions/frontier-simplify` to `specify init`
 with the appropriate agent integration. Do not reinitialize an existing feature.
 
-Use `speckit-flow list` and resume the owning run with `speckit-flow next <run-id>`.
-For a new authorized work unit, use `speckit-flow start <owning-issue-or-feature-directory>`.
-Use `--entry existing` only when the spec, plan, checklist and tasks already exist.
-The shared native workflow returns the exact stage and allowed outcomes; execute its skill
-and required hooks in the current agent, persist the result, then use its advance command.
+For an authorized assignment, call `speckit-flow start <stable-work-unit-identity>`
+from the initialized project. This recovers an existing run or starts intake;
+the agent classifies the actual assignment and existing artifacts. No user-selected
+entry mode. Use `speckit-flow next <run-id>` after recovery. Execute the indicated
+stage and mandatory hooks in the current agent, resolve delegated choices from
+evidence without interactive clarification, persist the actual result and use
+the returned advance command. An indispensable owner decision or unmet external
+dependency uses the workflow's block/unblock commands, not a false stage result.
 In a remote session, read and execute the installed hook command file directly if there is
 no slash-command harness. The native artifact prerequisites still apply.
 The shared `speckit-prerequisites` script only calls the upstream checker.
