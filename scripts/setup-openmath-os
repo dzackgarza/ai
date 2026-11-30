@@ -28,6 +28,33 @@ if ! command -v just >/dev/null; then
     uv tool install 'rust-just==1.46.0'
 fi
 
+if ! command -v gh >/dev/null; then
+    python3 - "$HOME/.local/bin/gh" <<'PYTHON'
+from pathlib import Path
+import hashlib
+import io
+import platform
+import subprocess
+import sys
+import tarfile
+
+version = "2.96.0"
+architecture = {"x86_64": "amd64", "aarch64": "arm64"}[platform.machine()]
+stem = f"gh_{version}_linux_{architecture}"
+base = f"https://github.com/cli/cli/releases/download/v{version}"
+archive = subprocess.check_output(["curl", "-fsSL", f"{base}/{stem}.tar.gz"])
+checksums = subprocess.check_output(["curl", "-fsSL", f"{base}/gh_{version}_checksums.txt"], text=True)
+expected = next(line.split()[0] for line in checksums.splitlines() if line.split()[-1].lstrip("*") == stem + ".tar.gz")
+if hashlib.sha256(archive).hexdigest() != expected:
+    raise SystemExit("GitHub CLI release checksum mismatch")
+with tarfile.open(fileobj=io.BytesIO(archive)) as release:
+    executable = release.extractfile(f"{stem}/bin/gh").read()
+target = Path(sys.argv[1])
+target.write_bytes(executable)
+target.chmod(0o755)
+PYTHON
+fi
+
 ai="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if [[ ! -d "$HOME/ai" || "$(realpath "$HOME/ai")" != "$ai" ]]; then
     printf 'Install the canonical AI checkout at ~/ai before running this script.\n' >&2
@@ -81,6 +108,7 @@ mkdir -p "$HOME/.agents" "$HOME/.config/agents"
 ln -sfnT "$ai/AGENTS.global.md" "$HOME/.agents/AGENTS.md"
 ln -sfnT "$skills" "$HOME/.config/agents/skills"
 
+gh --version | head -1
 specify --version
 speckit-flow --help >/dev/null
 itree --help >/dev/null

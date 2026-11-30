@@ -67,7 +67,9 @@ On OpenMath OS, the team VM has project-specific writable homes and the
 container-level home is not writable by project workers. From a math
 repository run `just setup-openmath-os`. This delegates to the shared
 AI repository's setup recipe, which installs the native CLI, workflow,
-skill sources and issue-tree tool once per accessible worker home.
+skill sources, GitHub CLI, issue-tree tool and QC tools once per accessible
+worker home. Use the existing GitHub authorization; installation does not
+create or export credentials.
 When `just` itself is absent on a fresh worker, bootstrap with Git and Bash:
 
 ```sh
