@@ -130,11 +130,13 @@ the shared extension when needed. For new projects, add
 `--extension ~/ai/spec-kit/extensions/frontier-simplify` to `specify init`
 with the appropriate agent integration. Do not reinitialize an existing feature.
 
-Use `specify workflow run speckit --input spec="..."` for a complete new-feature
-workflow when a supported agent integration is available. For work already
-underway, follow the native skill for the current step and its configured hooks;
-in a remote session, read and execute the installed hook command file directly
-if there is no slash-command harness. The native artifact prerequisites still apply.
+Use `speckit-flow list` and resume the owning run with `speckit-flow next <run-id>`.
+For a new authorized work unit, use `speckit-flow start <owning-issue-or-feature-directory>`.
+Use `--entry existing` only when the spec, plan, checklist and tasks already exist.
+The shared native workflow returns the exact stage and allowed outcomes; execute its skill
+and required hooks in the current agent, persist the result, then use its advance command.
+In a remote session, read and execute the installed hook command file directly if there is
+no slash-command harness. The native artifact prerequisites still apply.
 The shared `speckit-prerequisites` script only calls the upstream checker.
 The extension owns the review instructions; no separate review workflow or
 approval gate is needed.

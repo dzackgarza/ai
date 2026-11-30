@@ -471,10 +471,22 @@ those systems, or unnecessary content placed inside their documents. The mere ex
 chosen scaffold is not a finding. Keep the workflow and its required artifacts; simplify their
 contents against the actual requirements.
 
-Feature work uses the `speckit-*` skills: constitutions, specs,
-clarification, plans, tasks, analysis, implementation, convergence. Specs keep *real* user
-stories, and acceptance tests are derived from them. The source-edit rule in **Bugs** applies
-to instruction and policy edits.
+Feature work uses the shared native workflow in
+[spec-kit/workflows/owner-sdd.yml](spec-kit/workflows/owner-sdd.yml).
+Run `speckit-flow list` in the project root first. Start an authorized work unit with
+`speckit-flow start <owning-issue-or-feature-directory>` (add `--entry existing` only
+if the specification, plan, checklist and tasks already exist). Record the returned run ID
+in the owning issue or the existing workstream handoff. Resume the same run, not a new one:
+`speckit-flow next <run-id>` gives the exact stage occurrence, instructions and allowed results.
+Execute that stage in this agent, including its Spec Kit skill and required hooks.
+Persist the substantive result to its owner before running the returned
+`speckit-flow advance <run-id> <step-id> <result>` command. The native workflow selects the
+next stage, including analysis repairs and implementation/convergence iterations. Do not
+manually pick the next skill, invent convergence, launch a second agent, or finish on a loop
+count. A replacement conversation uses the same project and run ID. See
+[the workflow guide](spec-kit/workflows/README.md).
+Specs keep *real* user stories; derive acceptance tests from them. The source-edit rule in
+**Bugs** applies to instruction and policy edits.
 
 Select the work unit with itree first. When an upstream stage needs files, materialize
 the issue in a temporary feature directory and set `SPECIFY_FEATURE_DIRECTORY` to

@@ -141,6 +141,7 @@ install:
     just --justfile {{ repo }}/justfile _update-shell-rc
     just --justfile {{ repo }}/justfile _install-skill-cli
     just --justfile {{ repo }}/justfile _install-specify-cli
+    just --justfile {{ repo }}/justfile install-speckit-flow
     just --justfile {{ repo }}/justfile install-plugins
 
     echo "✓ Environment installed"
@@ -167,6 +168,10 @@ _install-skill-cli:
 [private]
 _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/github/spec-kit.git@{{ specify_cli_release }}"
+
+install-speckit-flow:
+    mkdir -p "{{ home }}/.local/bin"
+    ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 install-plugins:

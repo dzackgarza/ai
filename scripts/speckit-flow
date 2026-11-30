@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import subprocess
+import sys
+from contextlib import contextmanager
+from pathlib import Path
+from collections.abc import Iterator
+
+WORKFLOW = Path(__file__).resolve().parents[1] / "spec-kit/workflows/owner-sdd.yml"
+
+
+def native(*args: str) -> dict:
+    result = subprocess.run(
+        ["specify", "workflow", *args, "--json"],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    try:
+        value = json.loads(result.stdout)
+    except json.JSONDecodeError as exc:
+        raise SystemExit(f"Spec Kit returned no valid JSON (exit {result.returncode}).") from exc
+    if result.returncode and "run_id" not in value:
+        raise SystemExit(result.returncode)
+    return value
+
+
+def output(value: dict) -> None:
+    print(json.dumps(value, indent=2, ensure_ascii=False))
+    if value.get("status") in {"failed", "aborted"}:
+        raise SystemExit(1)
+
+
+def current(run_id: str) -> dict:
+    state = native("status", run_id)
+    if state.get("workflow_id") != "owner-sdd":
+        raise SystemExit("Not an owner-sdd workflow run.")
+    return state
+
+
+def definition(run_id: str) -> dict:
+    return native("definition", run_id)["definition"]
+
+
+def gates(steps: list[dict]) -> Iterator[dict]:
+    for step in steps:
+        if step.get("type") == "gate":
+            yield step
+        for key in ("steps", "then", "else"):
+            yield from gates(step.get(key, []))
+
+
+@contextmanager
+def lock() -> Iterator[None]:
+    path = Path(".specify/workflows")
+    if not Path(".specify").is_dir() or Path(".specify").is_symlink():
+        raise SystemExit("Run from the root of an initialized Spec Kit project.")
+    path.mkdir(exist_ok=True)
+    if path.is_symlink():
+        raise SystemExit("Refusing a symlinked workflow directory.")
+    with (path / ".owner-sdd.lock").open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+
+
+def next_state(run_id: str) -> dict:
+    state = current(run_id)
+    gate = state.get("gate")
+    if state["status"] == "paused" and gate:
+        state["advance_command"] = [
+            "speckit-flow", "advance", run_id, gate["step_id"], "<one of gate.options>"
+        ]
+    return state
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Drive the shared native Spec Kit workflow in the current agent; the workflow owns all transitions."
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    start = commands.add_parser("start", help="Start one workflow for an owning issue or feature.")
+    start.add_argument("work_unit")
+    start.add_argument("--entry", choices=("full", "existing"), default="full",
+                       help="existing: spec, plan, checklist and tasks already exist; analyze first.")
+    commands.add_parser("list", help="List native workflow runs in the current project.")
+    inspect = commands.add_parser("next", help="Return the exact pending stage and permitted outcomes.")
+    inspect.add_argument("run_id")
+    advance = commands.add_parser("advance", help="Record the completed current occurrence and stop at the next stage.")
+    advance.add_argument("run_id")
+    advance.add_argument("step_id")
+    advance.add_argument("result")
+    recover = commands.add_parser("resume", help="Resume a failed native engine step without submitting a stage verdict.")
+    recover.add_argument("run_id")
+    args = parser.parse_args()
+
+    if args.command == "list":
+        output(native("status"))
+        return
+    if args.command == "next":
+        output(next_state(args.run_id))
+        return
+
+    with lock():
+        if args.command == "start":
+            if not args.work_unit.strip():
+                raise SystemExit("An owning work-unit identity is required.")
+            state = native("run", str(WORKFLOW), "--input", f"work_unit={args.work_unit}",
+                           "--input", f"entry={args.entry}")
+            output(next_state(state["run_id"]))
+            return
+        state = current(args.run_id)
+        stage_gates = list(gates(definition(args.run_id)["steps"]))
+        inputs = {stage["verdict_input"]: "" for stage in stage_gates}
+        if args.command == "advance":
+            gate = state.get("gate")
+            if state["status"] != "paused" or not gate or gate["step_id"] != args.step_id:
+                raise SystemExit("Stale or invalid stage occurrence. Read speckit-flow next again.")
+            if args.result not in gate["options"]:
+                raise SystemExit(f"Invalid result; expected one of {gate['options']}.")
+            matches = [
+                stage for stage in stage_gates
+                if stage["id"] == args.step_id or stage["id"] in args.step_id.split(":")
+            ]
+            if len(matches) != 1:
+                raise SystemExit("Cannot resolve the pending native gate uniquely.")
+            inputs[matches[0]["verdict_input"]] = args.result
+        elif state["status"] != "failed":
+            raise SystemExit("Only a failed engine step may be resumed without a stage verdict.")
+        options = [part for name, value in inputs.items() for part in ("--input", f"{name}={value}")]
+        native("resume", args.run_id, *options)
+        output(next_state(args.run_id))
+
+
+if __name__ == "__main__":
+    main()

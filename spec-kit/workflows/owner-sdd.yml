@@ -1,0 +1,190 @@
+schema_version: '1.0'
+workflow:
+  id: owner-sdd
+  name: Complete Spec Kit work unit
+  version: 1.0.0
+  description: Agent-executed Spec Kit stages, durable native checkpoints, analysis repair and evidence-driven implementation/convergence/delivery
+    loops
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+    prompt: Owning itree issue URL or existing feature directory
+  entry:
+    type: string
+    default: full
+    prompt: full or existing (complete existing spec/plan/checklist/tasks; starts at analyze)
+  specify_result:
+    type: string
+    default: ''
+  clarify_result:
+    type: string
+    default: ''
+  plan_result:
+    type: string
+    default: ''
+  checklist_result:
+    type: string
+    default: ''
+  tasks_result:
+    type: string
+    default: ''
+  analyze_result:
+    type: string
+    default: ''
+  repair_artifacts_result:
+    type: string
+    default: ''
+  implement_result:
+    type: string
+    default: ''
+  converge_result:
+    type: string
+    default: ''
+  deliver_result:
+    type: string
+    default: ''
+steps:
+- id: validate-entry
+  type: if
+  condition: '{{ inputs.entry != ''full'' and inputs.entry != ''existing'' }}'
+  then:
+  - id: invalid-entry
+    type: shell
+    run: printf '%s\n' 'entry must be full or existing' >&2; exit 1
+- id: author-artifacts
+  type: if
+  condition: '{{ inputs.entry == ''full'' }}'
+  then:
+  - id: specify
+    type: gate
+    verdict_input: specify_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-specify. Preserve the owning issue and all requirements;
+      persist the specification and evidence before reporting specified.'
+    options:
+    - specified
+    - reject
+    on_reject: retry
+  - id: clarify
+    type: gate
+    verdict_input: clarify_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-clarify. Resolve material ambiguity; do not report
+      clarified while a necessary owner decision remains open.'
+    options:
+    - clarified
+    - reject
+    on_reject: retry
+  - id: plan
+    type: gate
+    verdict_input: plan_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan, including mandatory hooks. Persist the research,
+      architecture and plan for this exact work unit.'
+    options:
+    - planned
+    - reject
+    on_reject: retry
+  - id: checklist
+    type: gate
+    verdict_input: checklist_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-checklist and resolve checklist findings against
+      the requirements. Do not mark unchecked requirements as satisfied.'
+    options:
+    - checked
+    - reject
+    on_reject: retry
+  - id: tasks
+    type: gate
+    verdict_input: tasks_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks. Persist the ordered complete task list and
+      acceptance conditions.'
+    options:
+    - tasked
+    - reject
+    on_reject: retry
+- id: analysis-loop
+  type: do-while
+  condition: '{{ steps.analyze.output.choice == ''repair'' }}'
+  max_iterations: 1000000
+  steps:
+  - id: analyze
+    type: gate
+    verdict_input: analyze_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-analyze on the current artifacts, including mandatory
+      hooks. Return consistent only if no actionable inconsistency remains; otherwise return repair.'
+    options:
+    - consistent
+    - repair
+    - reject
+    on_reject: retry
+  - id: repair-if-needed
+    type: if
+    condition: '{{ steps.analyze.output.choice == ''repair'' }}'
+    then:
+    - id: repair-artifacts
+      type: gate
+      verdict_input: repair_artifacts_result
+      message: 'Work unit: {{ inputs.work_unit }}. Correct all analysis findings in their owning artifacts, preserve
+        original obligations, and persist the corrected specification, plan, checklist and tasks. The next stage
+        re-runs analysis.'
+      options:
+      - repaired
+      - reject
+      on_reject: retry
+- id: analysis-not-complete
+  type: if
+  condition: '{{ steps.analyze.output.choice != ''consistent'' }}'
+  then:
+  - id: analysis-limit
+    type: shell
+    run: printf '%s\n' 'Analysis did not converge; the work unit is not complete' >&2; exit 1
+- id: delivery-loop
+  type: do-while
+  condition: '{{ steps.converge.output.choice != ''converged'' or steps.deliver.output.choice != ''delivered'' }}'
+  max_iterations: 1000000
+  steps:
+  - id: implement
+    type: gate
+    verdict_input: implement_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-implement for all open tasks, with required hooks
+      and real evidence. Persist completed work; do not advance while a task remains unimplemented. The next stage
+      independently checks convergence.'
+    options:
+    - implemented
+    - reject
+    on_reject: retry
+  - id: converge
+    type: gate
+    verdict_input: converge_result
+    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-converge, including all required hooks. Compare
+      implementation against the complete specification, plan, tasks, constitution and independent acceptance evidence.
+      Return tasks_appended for every substantive gap; return converged only for full convergence. Persist evidence
+      and tasks to the owning issue.'
+    options:
+    - converged
+    - tasks_appended
+    - reject
+    on_reject: retry
+  - id: deliver-if-converged
+    type: if
+    condition: '{{ steps.converge.output.choice == ''converged'' }}'
+    then:
+    - id: deliver
+      type: gate
+      verdict_input: deliver_result
+      message: 'Work unit: {{ inputs.work_unit }}. Perform the owning project''s actual delivery and acceptance
+        contract (including integration/merge or deployment where required). Verify the integrated result and persist
+        evidence. If further substantive work is required, append tasks and return tasks_appended instead of delivered.'
+      options:
+      - delivered
+      - tasks_appended
+      - reject
+      on_reject: retry
+- id: delivery-not-complete
+  type: if
+  condition: '{{ steps.converge.output.choice != ''converged'' or steps.deliver.output.choice != ''delivered'' }}'
+  then:
+  - id: delivery-limit
+    type: shell
+    run: printf '%s\n' 'Implementation and delivery did not converge; the work unit is not complete' >&2; exit 1
