@@ -60,11 +60,11 @@ _test-skill-cli:
 
 [doc("Check staged syntax and task-directory layout without builds or network access.")]
 test-commit: check-plan-task-dirs
-    @just -d . -f ~/ai-review-ci/justfiles/docs-and-configs.just test-commit
+    @ai-review-ci local-check --scope staged
 
 [doc("Check outgoing syntax without rebuilding or rerunning the vault tests.")]
 test-push:
-    @just -d . -f ~/ai-review-ci/justfiles/docs-and-configs.just test-push
+    @ai-review-ci local-check --scope push
 
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
 test-ci: build check-plan-task-dirs test
