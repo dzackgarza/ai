@@ -72,7 +72,7 @@ the unbounded install. Local plugin directories separate installation from start
 ### Layout
 
 - `agents/`: manually managed OpenCode markdown agents consumed at runtime. Edit the
-  prompt body, frontmatter, and `permission` block here.
+  prompt body, frontmatter, and `permissions` ruleset here.
 
 - `configs/config_skeleton.json`: top-level defaults merged into `opencode.json`.
 
@@ -96,7 +96,7 @@ the unbounded install. Local plugin directories separate installation from start
   one-off LLM execution through `just run-microagent`.
 
 - If a runtime OpenCode agent needs different behavior, edit the corresponding markdown
-  file in `agents/` and keep its `permission` block explicit in that file.
+  file in `agents/` and keep its `permissions` ruleset explicit in that file.
 
 ### Build Behavior
 
@@ -107,8 +107,8 @@ the unbounded install. Local plugin directories separate installation from start
   `configs/providers/*.json` through `scripts/build_config.py` and writes
   `opencode.json`.
 
-- `just build-agents` validates that every tracked OpenCode markdown agent has
-  frontmatter, a `name`, and an explicit manual `permission` block. It does not generate
+- `just build-agents` validates that every tracked OpenCode markdown agent has V2
+  frontmatter (`description`, `mode`, and an explicit `permissions` ruleset). It does not generate
   or rewrite agent files.
 
 * * *

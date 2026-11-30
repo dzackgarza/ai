@@ -54,7 +54,14 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
-The text the user typed after `$speckit-specify` in the triggering message **is** the feature description. Assume you always have it available in this conversation even if `$ARGUMENTS` appears literally below. Do not ask the user to repeat it unless they provided an empty command.
+Use the actual authorized feature description from the triggering assignment,
+owning issue and discussion. Do not treat a work-unit identifier or workflow
+gate text as the feature description. In an autonomous workflow, resolve
+ambiguity using source evidence, contracts, and delegated decisions. Do not
+wait for a routine response or invoke the interactive clarification skill.
+If a genuinely indispensable owner decision remains, record it and use the
+workflow's block command; never fabricate an answer. An existing spec is
+revised in place rather than overwritten.
 
 Given that feature description, do this:
 
@@ -93,7 +100,7 @@ Given that feature description, do this:
    **Create the directory and spec file**:
    - Run `.specify/scripts/bash/resolve-template.sh spec-template --json` from the repository root and parse `TEMPLATE_CONTENT` as the active `spec-template`. The shared resolver composes project overrides, preset layers, and extension layers over the core template, including `append`, `prepend`, and `wrap` strategies. If it fails, stop and report the resolution error; do not continue with only one contributing template layer.
    - `mkdir -p SPECIFY_FEATURE_DIRECTORY`
-   - Write `TEMPLATE_CONTENT` to `SPECIFY_FEATURE_DIRECTORY/spec.md` as the starting point. Do not copy a template file from disk instead: when a preset composes `spec-template`, no single file holds the full template.
+   - For a new feature with no specification, write `TEMPLATE_CONTENT` to `SPECIFY_FEATURE_DIRECTORY/spec.md` as the starting point. If the spec already exists, read and revise it in place, preserving compatible requirements, stable identities and evidence. Do not copy a template file from disk instead: when a preset composes `spec-template`, no single file holds the full template.
    - Set `SPEC_FILE` to `SPECIFY_FEATURE_DIRECTORY/spec.md`
    - Persist the resolved path to `.specify/feature.json`:
      ```json
@@ -178,7 +185,7 @@ Given that feature description, do this:
 
       ## Notes
 
-      - Items marked incomplete require spec updates before `$speckit-clarify` or `$speckit-plan`
+      - Items marked incomplete require source corrections before planning; no mandatory interactive clarification stage.
       ```
 
    b. **Run Validation Check**: Review the spec against each checklist item:
@@ -192,43 +199,13 @@ Given that feature description, do this:
       - **If items fail (excluding [NEEDS CLARIFICATION])**:
         1. List the failing items and specific issues
         2. Update the spec to address each issue
-        3. Re-run validation until all items pass (max 3 iterations)
-        4. If still failing after 3 iterations, document remaining issues in checklist notes and warn user
+        3. Re-run validation and correct the remaining actual deficiencies until the specification satisfies the requirements. Do not accept an iteration cap as completion.
 
       - **If [NEEDS CLARIFICATION] markers remain**:
-        1. Extract all [NEEDS CLARIFICATION: ...] markers from the spec
-        2. **LIMIT CHECK**: If more than 3 markers exist, keep only the 3 most critical (by scope/security/UX impact) and make informed guesses for the rest
-        3. For each clarification needed (max 3), present options to user in this format:
-
-           ```markdown
-           ## Question [N]: [Topic]
-
-           **Context**: [Quote relevant spec section]
-
-           **What we need to know**: [Specific question from NEEDS CLARIFICATION marker]
-
-           **Suggested Answers**:
-
-           | Option | Answer | Implications |
-           |--------|--------|--------------|
-           | A      | [First suggested answer] | [What this means for the feature] |
-           | B      | [Second suggested answer] | [What this means for the feature] |
-           | C      | [Third suggested answer] | [What this means for the feature] |
-           | Custom | Provide your own answer | [Explain how to provide custom input] |
-
-           **Your choice**: _[Wait for user response]_
-           ```
-
-        4. **CRITICAL - Table Formatting**: Ensure markdown tables are properly formatted:
-           - Use consistent spacing with pipes aligned
-           - Each cell should have spaces around content: `| Content |` not `|Content|`
-           - Header separator must have at least 3 dashes: `|--------|`
-           - Test that the table renders correctly in markdown preview
-        5. Number questions sequentially (Q1, Q2, Q3 - max 3 total)
-        6. Present all questions together before waiting for responses
-        7. Wait for user to respond with their choices for all questions (e.g., "Q1: A, Q2: Custom - [details], Q3: B")
-        8. Update the spec by replacing each [NEEDS CLARIFICATION] marker with the user's selected or provided answer
-        9. Re-run validation after all clarifications are resolved
+        1. Read the owning request, issue, existing contracts, code, and relevant evidence.
+        2. Resolve all delegated implementation and design choices, recording the actual rationale and assumptions.
+        3. Distinguish any indispensable owner decision from an ordinary research task. In an autonomous run, persist the concrete decision required and use the workflow block command; continue any independent authorized work. Do not wait for a routine user response, make up an owner answer, or discard ambiguity markers to pass the checklist.
+        4. Revalidate the specification before reporting completion. Only use interactive questions in an explicitly requested interactive clarification session.
 
    d. **Update Checklist**: After each validation iteration, update the checklist file with current pass/fail status
 
@@ -273,7 +250,7 @@ Report completion to the user with:
 - `SPECIFY_FEATURE_DIRECTORY` — the feature directory path
 - `SPEC_FILE` — the spec file path
 - Checklist results summary
-- Readiness for the next phase (`$speckit-clarify` or `$speckit-plan`)
+- Readiness for the next stage selected by the workflow
 
 **NOTE:** Branch creation is handled by the `before_specify` hook (git extension). Spec directory and file creation are always handled by this core command.
 
@@ -294,13 +271,10 @@ Report completion to the user with:
 
 When creating this spec from a user prompt:
 
-1. **Make informed guesses**: Use context, industry standards, and common patterns to fill gaps
-2. **Document assumptions**: Record reasonable defaults in the Assumptions section
-3. **Limit clarifications**: Maximum 3 [NEEDS CLARIFICATION] markers - use only for critical decisions that:
-   - Significantly impact feature scope or user experience
-   - Have multiple reasonable interpretations with different implications
-   - Lack any reasonable default
-4. **Prioritize clarifications**: scope > security/privacy > user experience > technical details
+1. **Resolve from evidence**: Use the actual request, project contracts, established conventions and relevant sources.
+2. **Document assumptions**: Record delegated choices with their rationale, without inventing owner requirements.
+3. **Indispensable decisions**: Preserve material unresolved choices that only the owner can make; use the explicit blocker mechanism in an autonomous run.
+4. **Resolve ordinary ambiguity autonomously**: Do not impose arbitrary clarification quotas or routine approval waits.
 5. **Think like a tester**: Every vague requirement should fail the "testable and unambiguous" checklist item
 6. **Common areas needing clarification** (only if no reasonable default exists):
    - Feature scope and boundaries (include/exclude specific use cases)

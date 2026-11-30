@@ -1,0 +1,218 @@
+# Shared autonomous Spec Kit workflow
+
+`owner-sdd.yml` is the single shared native Spec Kit graph for authorized
+work. Spec Kit owns its run, immutable definition, transitions, stage results
+and resume state. Existing issues, feature artifacts and assignment handoffs
+own the substantive requirements and evidence. This is neither another task
+tracker nor an agent launcher.
+
+Install with `just install-speckit-flow` in the shared AI repository
+(also part of `just install`). Run from any initialized Spec Kit project
+(or set Spec Kit's `SPECIFY_INIT_DIR`). The global command uses the installed
+`specify` CLI and shared YAML, without copying a workflow into each repository.
+Native gates are machine checkpoints: the already executing agent performs
+the stage, records its result, and advances. They are not prompts for a
+human operator.
+
+## Single entry point
+
+```sh
+speckit-flow start WORK_UNIT
+speckit-flow next RUN_ID
+speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
+speckit-flow list
+```
+
+An agent starts or resumes the workflow for its authorized assignment without
+asking the owner to choose a mode. Use the canonical issue identity
+(`owner/repo#123` or its GitHub URL), an existing feature path, or the stable
+assignment identity in the existing workstream handoff. For a direct feature
+request, use the actual request as the requirements source; find its existing
+owner or use the current assignment identity. For itree-selected work, read
+the issue, comments, and dependencies. A GitHub issue is a source of work,
+not a type of work.
+
+`start` reuses an existing run for the same identity, including a completed
+run. GitHub issue URL and shorthand normalize to the same key. A new run
+requires a genuinely new authorized work unit or revision (use its distinct
+stable identity). Do not create a new run just because a conversation
+ended. If multiple existing runs make identity ambiguous, inspect evidence
+and select the authoritative run ID explicitly.
+
+Intake classifies the actual requirements and current evidence:
+
+| Intake result | Next stage and obligations |
+| --- | --- |
+| `feature` | Specify new requirements, then plan, checklist, tasks and analysis. |
+| `revise` | Revise the existing specification in place, then update affected downstream artifacts. |
+| `plan` | Complete missing/stale plan; reuse the valid spec. |
+| `checklist` | Complete required requirements review; reuse valid spec and plan. |
+| `tasks` | Complete missing/stale tasks; reuse valid preceding artifacts. |
+| `analyze` | Analyze complete current feature artifacts. |
+| `bug` | Reproduce the observed failure and commit its meaningful red regression before correction. Then establish the focused repair and acceptance plan. |
+| `research` | Establish the research question, literature, definitions, and proof/verification obligations. |
+| `source` | Perform the authorized source or artifact correction directly; no manufactured feature or implementation authorization. |
+| `diagnose` | Reproduce and diagnose only; no repair or scope expansion. |
+
+A reported defect or failed acceptance takes the bug route regardless of its
+issue label; a mixed request retains every authorized requirement. Already
+verified red evidence can be reused, and an already repaired defect requires
+decisive evidence of the repair, not a manufactured failing test. The
+unchanged regression must pass after the real fix. A direct text/policy
+correction without a behavioral defect does not require an artificial red
+test. A pure question is not an execution assignment, and a spec-only or
+planning-only request does not authorize product implementation.
+
+Feature analysis findings route to artifact repair and reanalysis. All
+applicable routes execute their own substantive work, verify convergence,
+review contribution alignment, and deliver the requested result. The native
+loop is:
+
+    execute -> converge -> audit-contribution -> deliver
+
+A finding at convergence, contribution alignment, or delivery returns to
+execution. In particular, functional convergence alone cannot reach delivery.
+A successful audit of an earlier iteration does not authorize a later
+iteration. The exceptional native loop guard fails the run if exhausted
+without verified delivery; no iteration count is acceptance evidence.
+
+## Contribution alignment
+
+This is an actual review of the complete contribution in the existing
+convergence loop, not a new task tracker, user approval or process-only
+checklist. It applies to every route, including source-only, bug repair and
+research contributions.
+
+1. At intake identify the actual starting revision, attributable changes,
+   affected worktrees and pre-existing unrelated changes. Keep this evidence
+   at the existing owner. At review inspect the entire attributable
+   contribution, including its earlier commits, staged and unstaged changes,
+   tests, documents, dependencies and generated results. Trace indirect
+   affected behavior; include changed paths, old and new locations of moved
+   files, and affected interfaces outside the original plan's file list.
+2. Discover and read in full the applicable current constitution,
+   contributing documents (including CONTRIBUTING.md and relevant
+   directory-specific rules), global instructions, root and all applicable
+   ancestor/nested AGENTS.md, and their required referenced policies or
+   skills. Read the owning specification, plan, tasks, contracts,
+   acceptance criteria, issue and owner instructions. Do not invent absent
+   documents for a non-feature route or review unrelated work merely because
+   it exists in the repository. Where a governing document is itself changed,
+   review that change against the pre-change authority and explicit
+   authorization.
+3. Compare every applicable obligation against the actual contribution and
+   resulting implementation, proofs, tests, documentation, and behavior.
+   Check forbidden/unrequested changes, required positive and negative
+   acceptance, existing tasks regardless of their checkbox, and required
+   project checks. Passing CI alone is not semantic compliance. Use the
+   repository's real authority and independent evidence (including live
+   checks or mathematical justification when required). Reuse evidence
+   already verified for the same contribution and governing revision rather
+   than repeating identical checks.
+   Before accepting this evidence, perform the following required skill-based
+   reviews as part of the same checkpoint:
+
+   - **Test quality:** Read `test-guidelines` in full and load its required
+     policy-index and applicable references. Review every introduced, changed,
+     moved, weakened or removed test, including fixtures, helpers and affected
+     existing coverage. Judge each assertion against a nontrivial owned
+     guarantee, real public/production boundary, representative input,
+     independent oracle, and an actual defect it would detect. Reject mocks,
+     masking, tautologies, helper-only proof, dependency-owned checks,
+     content-free assertions and process meta-tests. For mathematical code
+     use true mathematical assertions at the owner with independent
+     mathematical evidence. Confirm real red/green regression evidence;
+     retain the required proof burden when cleaning tests under the skill's
+     cleanup procedure. Run the required real tests; no green count substitutes
+     for audit of the tests themselves.
+   - **Frontier:** Discover and read the current `frontier-*` skills; the shared
+     installation currently includes `frontier-simplify`,
+     `frontier-simplify-audit`, and `frontier-simplify-review`. Apply
+     simplification to introduced plans, documents, tooling and checks;
+     apply the audit's evidence-based machinery/churn analysis at its
+     milestones or when work stalls, including newly introduced support
+     machinery; apply the review's source-first defect/refutation/reproduction
+     method and sibling checks to the contribution. Keep the existing
+     authorization, required behavior, real tests and owner-selected
+     infrastructure. Do not add an approval workflow, invent independent
+     reviewers or bypass the actual optional PR runner's attempt limits.
+     Exhaustion of a runner budget is not substantive convergence. Reuse
+     same-revision evidence from already executed extension hooks.
+
+   Findings from either review are ordinary contribution findings: they
+   must be corrected, not waived or reduced to a report. Missing required
+   skills must be recovered from their owning source, not silently skipped.
+
+4. For each actual violation or missing required evidence, identify the
+   specific governing source, affected path/behavior, evidence and concrete
+   correction. Record only actionable obligations at the existing owner;
+   reuse an existing open task instead of duplicating it. Return
+   `tasks_appended` for any unresolved violation. Execute the correction,
+   then rerun convergence and this review. Do not change the rules, narrow
+   the spec, weaken acceptance, or explain away a known violation to pass.
+   Return `aligned` only after all applicable obligations are met, with
+   concise evidence tied to the actual reviewed contribution.
+5. Deliver only that reviewed contribution. If integration, hook,
+   formatting, generated output, changed specifications or governing
+   requirements alter the result, repeat the affected review and acceptance
+   against the integrated result before declaring delivery. A new violation
+   or stale required evidence returns to execution and then both convergence
+   and alignment. Do not publish known nonconforming work or close an issue
+   without verified delivery.
+
+Existing native workflow runs retain their immutable graph. For a run started
+before the explicit alignment checkpoint, perform this review during its
+convergence and final delivery stages instead. This also governs standalone
+convergence. There is no routine owner permission to disregard a finding.
+
+## Autonomous decisions and blockers
+
+There is no mandatory interactive clarification stage. Resolve uncertainties
+through actual source evidence, contracts, literature, and delegated
+reversible decisions. The standalone interactive clarification skill remains
+available for a specifically requested interactive session. A failing
+requirements checklist calls for correction at its owner, not permission to
+ignore the problem. Required hooks still execute within the authorized stage.
+
+An indispensable decision reserved for the owner, or a genuinely unmet
+external dependency, is a blocked state, not a successful stage. Persist the
+specific evidence at the existing owner and run the command returned by
+`next`:
+
+```sh
+speckit-flow block RUN_ID OCCURRENCE_ID owner 'Specific indispensable decision and evidence'
+speckit-flow block RUN_ID OCCURRENCE_ID dependency 'Specific unmet prerequisite and evidence'
+speckit-flow unblock RUN_ID OCCURRENCE_ID 'Evidence that the prerequisite was resolved'
+```
+
+Only unblock after the actual resolution; this reopens the same stage.
+The wrapper reports the native run status plus an `execution_state`: ready,
+blocked_owner, blocked_dependency, engine_paused, failed, running, created,
+completed, or aborted. `list` exposes each work unit and its state so a
+scheduler can select ready work instead of repeatedly prompting blocked
+work. A blocked stage cannot advance. Failed or interrupted native steps can
+be retried with `speckit-flow resume RUN_ID` when the native engine permits
+resumption; no status is converted into a success verdict.
+
+## Durable identity
+
+Keep the returned run ID in the owning issue or existing workstream handoff.
+Use the same project/worktree and run after conversation replacement. For
+issue-owned local materialization use the established
+`SPECIFY_FEATURE_DIRECTORY` mechanism and preserve that directory identity.
+Native state lives under `.specify/workflows/runs/`; the installer excludes
+native run state and the command lock from Git. Do not commit private inputs
+or run logs.
+
+`next` returns Spec Kit's exact gate, instruction, and occurrence ID
+(including nested loop scope). `advance` validates that occurrence and its
+permitted result, clears previous gate verdicts, and resumes the native
+graph. Substantive stage results are assertions by the executing agent backed
+by evidence in the owning artifacts, not an automatic proof from a checkbox.
+Never submit a successful result merely to move the pipeline forward.
+Do not call raw native resume with saved gate verdicts.
+
+Native inspection remains available with `specify workflow status RUN_ID --json`
+and `specify workflow definition RUN_ID --json`. The shared graph uses native
+gate, conditional, and do-while primitives; the command stores no parallel
+transition ledger. Blocker inputs are persisted in the same native run.

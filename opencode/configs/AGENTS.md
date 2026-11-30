@@ -15,7 +15,7 @@ config lives at `~/.config/opencode`, symlinked to `/home/dzack/ai/opencode`.
 ### Edit OpenCode Agents Directly
 
 Runtime OpenCode agents are manually managed in `../agents/*.md`. Their prompt bodies,
-frontmatter, model settings, and `permission` blocks are source code in this repo.
+frontmatter, model settings, and `permissions` rulesets are source code in this repo.
 Do not introduce generated prompt-slug paths or external compiler paths for these files.
 
 ### Keep Config Sources Separate
@@ -82,9 +82,9 @@ configs/
 
 ## Manual Agent Permissions
 
-Every file in `opencode/agents/*.md` must carry its own YAML frontmatter and explicit
-`permission` block. That frontmatter is the durable source for OpenCode runtime agent
-permissions.
+Every file in `opencode/agents/*.md` must carry its own V2 YAML frontmatter (`description`,
+`mode`) and explicit `permissions` ruleset. That frontmatter is the durable source for OpenCode
+runtime agent permissions.
 
 `just build-agents` validates the manual files; it does not synthesize permissions,
 fetch prompt text, or rewrite agent markdown.
@@ -95,7 +95,7 @@ fetch prompt text, or rewrite agent markdown.
 | --- | --- |
 | Editing `opencode.json` directly | Gets overwritten next time `scripts/build_config.py` runs |
 | Adding generated agent fragments | Creates a second source of truth beside `agents/*.md` |
-| Removing an agent `permission` block | Breaks the manual permission ownership contract |
+| Removing an agent `permissions` ruleset | Breaks the manual permission ownership contract |
 | Forgetting to run `just build-config` | Provider/default config changes do not appear in `opencode.json` |
 | Committing only `opencode.json` | The tracked config source that produced it is missing |
 

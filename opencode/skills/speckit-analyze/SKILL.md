@@ -66,7 +66,7 @@ Identify inconsistencies, duplications, ambiguities, and underspecified items ac
 
 ### 1. Initialize Analysis Context
 
-Run `~/ai/scripts/speckit-prerequisites --step analyze --json` once from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
+Run `~/ai/scripts/speckit-prerequisites --json --require-spec --require-tasks --include-tasks` once from repo root and parse JSON for FEATURE_DIR and AVAILABLE_DOCS. Derive absolute paths:
 
 - SPEC = FEATURE_DIR/spec.md
 - PLAN = FEATURE_DIR/plan.md
@@ -202,7 +202,7 @@ At end of report, output a concise Next Actions block:
 
 ### 8. Offer Remediation
 
-Ask the user: "Would you like me to suggest concrete remediation edits for the top N issues?" (Do NOT apply them automatically.)
+Record actionable findings at the owning artifact. In an authorized autonomous workflow, submit the analysis result so the native graph routes to artifact repair and reanalysis; do not request routine permission. For an analysis-only request, report findings without extending its authorization.
 
 ### 9. Check for extension hooks
 

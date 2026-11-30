@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "model": "openmathos/moonshotai/kimi-k3.1-pro",
   "snapshot": false,
   "disabled_providers": [
     "anthropic",
@@ -197,7 +198,7 @@
       }
     }
   },
-  "default_agent": "Interactive",
+  "default_agent": "interactive",
   "compaction": {
     "reserved": 10000
   },

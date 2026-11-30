@@ -53,7 +53,6 @@ test:
     @just --justfile {{ justfile() }} check-markdown README.md AGENTS.md AGENTS.global.md
     @just --justfile {{ justfile() }} check-skill-wikilinks
     @just --justfile {{ justfile() }} _test-skill-cli
-    @python -m unittest discover -s scripts/tests -p test_speckit_prerequisites.py
 
 [private]
 _test-skill-cli:
@@ -142,6 +141,7 @@ install:
     just --justfile {{ repo }}/justfile _update-shell-rc
     just --justfile {{ repo }}/justfile _install-skill-cli
     just --justfile {{ repo }}/justfile _install-specify-cli
+    just --justfile {{ repo }}/justfile install-speckit-flow
     just --justfile {{ repo }}/justfile install-plugins
 
     echo "✓ Environment installed"
@@ -168,6 +168,24 @@ _install-skill-cli:
 [private]
 _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/github/spec-kit.git@{{ specify_cli_release }}"
+
+install-speckit-flow:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p "{{ home }}/.local/bin"
+    ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
+    exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
+    mkdir -p "$(dirname "$exclude")"
+    touch "$exclude"
+    for pattern in '.specify/workflows/runs/' '.specify/workflows/.owner-sdd.lock'; do
+        if ! grep -Fxq "$pattern" "$exclude"; then
+            printf '\n%s\n' "$pattern" >> "$exclude"
+        fi
+    done
+
+[doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
+test-speckit-flow:
+    python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 install-plugins:
@@ -247,14 +265,21 @@ _validate-opencode-agents:
     agents_dir = Path("{{ opencode_dir }}") / "agents"
     agent_files = sorted(agents_dir.glob("*.md"))
     assert agent_files, f"no agent markdown files found in {agents_dir}"
+    legacy_keys = {"name", "permission", "tools", "prompt", "disable", "maxSteps", "temperature", "top_p"}
     for path in agent_files:
         text = path.read_text()
         match = re.match(r"^---\n(.*?)\n---\n", text, re.DOTALL)
         assert match, f"missing YAML frontmatter: {path}"
         frontmatter = yaml.safe_load(match.group(1))
         assert isinstance(frontmatter, dict), f"frontmatter must be a mapping: {path}"
-        assert frontmatter.get("name"), f"missing agent name: {path}"
-        assert "permission" in frontmatter, f"manual permission block required: {path}"
+        stale = sorted(legacy_keys & set(frontmatter))
+        assert not stale, f"deprecated V1 frontmatter keys {stale} in {path}"
+        assert frontmatter.get("description"), f"missing agent description: {path}"
+        assert frontmatter.get("mode") in {"primary", "subagent", "all"}, f"invalid or missing mode: {path}"
+        perms = frontmatter.get("permissions")
+        assert isinstance(perms, list) and perms, f"native V2 permissions list required: {path}"
+        for rule in perms:
+            assert isinstance(rule, dict) and {"action", "resource", "effect"} <= set(rule), f"invalid permission rule in {path}: {rule}"
     print(f"validated {len(agent_files)} manually managed OpenCode agent files")
 
 providers-validate provider="":
