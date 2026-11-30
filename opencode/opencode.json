@@ -1,5 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "model": "openmathos/moonshotai/kimi-k3.1-pro",
   "snapshot": false,
   "disabled_providers": [
     "anthropic",
@@ -731,6 +732,9 @@
           "status": "deprecated"
         },
         "inclusionai/ling-3.1-flash-1019": {
+          "status": "deprecated"
+        },
+        "inclusionai/ling-3.2-flash": {
           "status": "deprecated"
         },
         "inclusionai/ling-3.2-flash:free": {
@@ -4472,6 +4476,9 @@
           "status": "deprecated"
         },
         "inclusionai/ling-3.1-flash": {
+          "status": "deprecated"
+        },
+        "inclusionai/ling-3.2-flash": {
           "status": "deprecated"
         },
         "inclusionai/lingsante-3.1-air-vl": {
