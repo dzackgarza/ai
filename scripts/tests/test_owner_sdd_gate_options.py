@@ -7,7 +7,7 @@ WORKSPACE = "/home/dzack/gitclones/openmath-status/.scratch/wt-retire-integrate-
 
 
 class OwnerWorkflowGateTest(unittest.TestCase):
-    def test_native_start_accepts_the_shared_workflow(self):
+    def test_native_start_and_next_return_the_retry_gate(self):
         completed = subprocess.run(
             ["speckit-flow", "start", "dzackgarza/research#827"],
             capture_output=True,
@@ -29,8 +29,24 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(continued.returncode, 0, continued.stderr)
-        gate = json.loads(continued.stdout)["gate"]
-        self.assertIn("abort", gate["options"])
+        current = json.loads(continued.stdout)
+        self.assertIn("reject", current["gate"]["options"])
+        completed = subprocess.run(
+            [
+                "speckit-flow",
+                "advance",
+                state["run_id"],
+                current["occurrence_id"],
+                "reject",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=WORKSPACE,
+            timeout=30,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(json.loads(completed.stdout)["status"], "paused")
 
 
 if __name__ == "__main__":
