@@ -480,7 +480,7 @@ in the owning issue or the existing workstream handoff. Resume the same run, not
 `speckit-flow next <run-id>` gives the exact stage occurrence, instructions and allowed results.
 Execute that stage in this agent, including its Spec Kit skill and required hooks.
 Persist the substantive result to its owner before running the returned
-`speckit-flow advance <run-id> <step-id> <result>` command. The native workflow selects the
+`speckit-flow advance <run-id> <occurrence-id> <result>` command. The native workflow selects the
 next stage, including analysis repairs and implementation/convergence iterations. Do not
 manually pick the next skill, invent convergence, launch a second agent, or finish on a loop
 count. A replacement conversation uses the same project and run ID. See

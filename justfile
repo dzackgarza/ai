@@ -170,8 +170,22 @@ _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/github/spec-kit.git@{{ specify_cli_release }}"
 
 install-speckit-flow:
+    #!/usr/bin/env bash
+    set -euo pipefail
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
+    exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
+    mkdir -p "$(dirname "$exclude")"
+    touch "$exclude"
+    for pattern in '.specify/workflows/runs/' '.specify/workflows/.owner-sdd.lock'; do
+        if ! grep -Fxq "$pattern" "$exclude"; then
+            printf '\n%s\n' "$pattern" >> "$exclude"
+        fi
+    done
+
+[doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
+test-speckit-flow:
+    python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 install-plugins:

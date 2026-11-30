@@ -6,7 +6,6 @@ import fcntl
 import json
 import os
 import subprocess
-import sys
 from contextlib import contextmanager
 from pathlib import Path
 from collections.abc import Iterator
@@ -59,8 +58,6 @@ def gates(steps: list[dict]) -> Iterator[dict]:
 @contextmanager
 def lock() -> Iterator[None]:
     path = Path(".specify/workflows")
-    if not Path(".specify").is_dir() or Path(".specify").is_symlink():
-        raise SystemExit("Run from the root of an initialized Spec Kit project.")
     path.mkdir(exist_ok=True)
     if path.is_symlink():
         raise SystemExit("Refusing a symlinked workflow directory.")
@@ -69,12 +66,17 @@ def lock() -> Iterator[None]:
         yield
 
 
-def next_state(run_id: str) -> dict:
-    state = current(run_id)
+def occurrence(gate: dict) -> str:
+    return "/".join([*(str(part) for part in gate.get("scope_path", [])), gate["step_id"]])
+
+
+def describe(state: dict) -> dict:
+    run_id = state["run_id"]
     gate = state.get("gate")
     if state["status"] == "paused" and gate:
+        state["occurrence_id"] = occurrence(gate)
         state["advance_command"] = [
-            "speckit-flow", "advance", run_id, gate["step_id"], "<one of gate.options>"
+            "speckit-flow", "advance", run_id, state["occurrence_id"], "<one of gate.options>"
         ]
     return state
 
@@ -93,17 +95,23 @@ def main() -> None:
     inspect.add_argument("run_id")
     advance = commands.add_parser("advance", help="Record the completed current occurrence and stop at the next stage.")
     advance.add_argument("run_id")
-    advance.add_argument("step_id")
+    advance.add_argument("occurrence_id")
     advance.add_argument("result")
     recover = commands.add_parser("resume", help="Resume a failed native engine step without submitting a stage verdict.")
     recover.add_argument("run_id")
     args = parser.parse_args()
+    root_override = os.environ.get("SPECIFY_INIT_DIR")
+    if root_override:
+        os.chdir(Path(root_override).resolve(strict=True))
+        os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
+    if not Path(".specify").is_dir() or Path(".specify").is_symlink():
+        raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
     if args.command == "list":
         output(native("status"))
         return
     if args.command == "next":
-        output(next_state(args.run_id))
+        output(describe(current(args.run_id)))
         return
 
     with lock():
@@ -112,20 +120,20 @@ def main() -> None:
                 raise SystemExit("An owning work-unit identity is required.")
             state = native("run", str(WORKFLOW), "--input", f"work_unit={args.work_unit}",
                            "--input", f"entry={args.entry}")
-            output(next_state(state["run_id"]))
+            output(describe(state))
             return
         state = current(args.run_id)
         stage_gates = list(gates(definition(args.run_id)["steps"]))
         inputs = {stage["verdict_input"]: "" for stage in stage_gates}
         if args.command == "advance":
             gate = state.get("gate")
-            if state["status"] != "paused" or not gate or gate["step_id"] != args.step_id:
+            if state["status"] != "paused" or not gate or occurrence(gate) != args.occurrence_id:
                 raise SystemExit("Stale or invalid stage occurrence. Read speckit-flow next again.")
             if args.result not in gate["options"]:
                 raise SystemExit(f"Invalid result; expected one of {gate['options']}.")
             matches = [
                 stage for stage in stage_gates
-                if stage["id"] == args.step_id or stage["id"] in args.step_id.split(":")
+                if stage["id"] == gate["step_id"] or stage["id"] in gate["step_id"].split(":")
             ]
             if len(matches) != 1:
                 raise SystemExit("Cannot resolve the pending native gate uniquely.")
@@ -133,8 +141,7 @@ def main() -> None:
         elif state["status"] != "failed":
             raise SystemExit("Only a failed engine step may be resumed without a stage verdict.")
         options = [part for name, value in inputs.items() for part in ("--input", f"{name}={value}")]
-        native("resume", args.run_id, *options)
-        output(next_state(args.run_id))
+        output(describe(native("resume", args.run_id, *options)))
 
 
 if __name__ == "__main__":

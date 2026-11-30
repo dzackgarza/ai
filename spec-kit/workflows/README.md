@@ -8,8 +8,9 @@ The owning itree issue and feature artifacts own the substantive work.
 Install the global command with `just install-speckit-flow` in the shared AI
 repository (also part of `just install`). It uses the installed `specify` CLI
 and the central YAML by absolute path, so it needs no copy or workflow
-registry edit in each project. Run from the root of an initialized Spec Kit
-project. An already active agent executes each stage itself; gate steps pause
+registry edit in each project. The installer excludes native run state and the
+command lock from Git globally. Run from the root of an initialized Spec Kit
+project (or set Spec Kit’s `SPECIFY_INIT_DIR`). An already active agent executes each stage itself; gate steps pause
 the native engine and return the next instruction as JSON, rather than
 spawning a CLI agent.
 
@@ -17,7 +18,7 @@ spawning a CLI agent.
 speckit-flow list
 speckit-flow start 'https://github.com/OWNER/REPO/issues/123'
 speckit-flow next RUN_ID
-speckit-flow advance RUN_ID STEP_ID RESULT
+speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
 ```
 
 For a feature with a complete existing spec, plan, checklist and task list,
@@ -38,8 +39,8 @@ also return to implementation; only verified delivery completes the run.
 The engine requires a finite loop limit; the exceptional 1,000,000-iteration
 guard fails the run if still unconverged and cannot mark work complete.
 
-`next` reads Spec Kit's actual structured status, including the unique
-occurrence ID for repeated stages. `advance` validates the current occurrence
+`next` reads Spec Kit's actual structured status, including the scope path and step ID, combined into a unique
+occurrence ID even for nested repeated stages. `advance` validates the current occurrence
 and result, clears previous gate verdicts and resumes the native run; do not
 call raw resume with a saved verdict. Each result is the executing agent's
 substantive assertion, not a proof inferred from a checkbox or a timer. A
