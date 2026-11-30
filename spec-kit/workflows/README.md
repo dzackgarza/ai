@@ -23,8 +23,8 @@ Install the shared command with `just install-speckit-flow` in `~/ai`
 Spec Kit's `SPECIFY_INIT_DIR`. The global command uses the installed
 `specify` CLI and shared YAML, without copying the owner-sdd graph into each
 repository. If the project lacks native Spec Kit infrastructure, first
-initialize it with the installed Specify CLI and the shared Frontier Simplify
-extension, following the Native Spec Kit section of
+initialize it with the installed Specify CLI, following the Native Spec Kit
+section of
 [project-initialization](../../opencode/skills/project-initialization/SKILL.md).
 For an existing checkout, preserve its files and instructions and use the
 appropriate installed integration and noninteractive initialization. For a
@@ -39,6 +39,39 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 Native gates are machine checkpoints: the already executing agent performs
 the stage, records its result, and advances. They are not prompts for a
 human operator.
+
+## Global Frontier hooks
+
+There is one shared Frontier extension and skill installation, owned by
+`~/ai/spec-kit/extensions/frontier-simplify/`. The shared workflow executes
+its command instructions at the matching stages, regardless of whether the
+owning project has an extension registry. Do not install separate copies of
+Frontier in each repository.
+
+| Native stage | Required shared command |
+| --- | --- |
+| Before plan | `commands/speckit.frontier-simplify.plan.md` |
+| After tasks | `commands/speckit.frontier-simplify.plan.md` |
+| Before implement | `commands/speckit.frontier-simplify.audit.md` |
+| Before converge | `commands/speckit.frontier-simplify.audit.md` |
+
+Read and apply the command in the current agent; respect its stated scope.
+These are instructions within existing stages, not extra gates. The final
+contribution audit applies all relevant Frontier skills and test-guidelines.
+Run other registered mandatory project hooks too. If an existing local
+Frontier registration already executed the same shared instruction for
+the same revision, reuse that result rather than running it twice.
+Apply this rule also when resuming earlier immutable native runs.
+
+On a new worker host, use one shared checkout of
+[the AI repository](https://github.com/dzackgarza/ai) at `~/ai`, never a copy
+inside each project. If needed, install the pinned native CLI with
+`uv tool install specify-cli --from git+https://github.com/github/spec-kit.git@v1.4.4`
+and run `just -f ~/ai/justfile install-speckit-flow`. Read the shared global
+instructions and resolve each required skill from the assembled vault or
+its authoritative owning repository. Verify that the command and required
+skill sources are readable in the actual worker environment before work;
+a missing installation is a setup prerequisite, not a bypass.
 
 ## Single entry point
 
@@ -69,7 +102,10 @@ assignment identity in the existing workstream handoff. For a direct feature
 request, use the actual request as the requirements source; find its existing
 owner or use the current assignment identity. For itree-selected work, read
 the issue, comments, and dependencies. A GitHub issue is a source of work,
-not a type of work. The owning issue retains the actual requirements, plan,
+not a type of work. An independent review has its own stable assignment
+identity tied to the issue and exact reviewed result, rather than advancing
+the implementation worker's run. Review-only authorization does not grant
+permission to repair or publish the subject. The owning issue retains the actual requirements, plan,
 tasks, progress, and evidence. Migrate earlier vault or tracker records at
 their owner, preserving IDs, order, prerequisites, acceptance criteria, and
 evidence before retiring the old tracker.
@@ -244,8 +280,7 @@ Keep the returned run ID in the owning issue or existing workstream handoff.
 Use the same project/worktree and run after conversation replacement. For
 issue-owned local materialization use the established
 `SPECIFY_FEATURE_DIRECTORY` mechanism with `SPECIFY_FEATURE_NO_PERSIST=1` and
-preserve that directory identity throughout the run. Install the shared
-Frontier Simplify extension as described in `project-initialization`. Read the
+preserve that directory identity throughout the run. Use the shared global Frontier hooks described above. Read the
 current owning issue before recording a stage result and confirm the result at
 its owner.
 Native state lives under `.specify/workflows/runs/`; the installer excludes

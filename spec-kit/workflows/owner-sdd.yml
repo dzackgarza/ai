@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 2.2.0
+  version: 2.3.0
   description: Evidence-based intake, reproduction-first repair, substantive convergence, contribution alignment
     and verified delivery
 requires:
@@ -86,7 +86,10 @@ steps:
     the contribution''s actual starting revision and worktree/issue scope, including pre-existing changes; retain
     this evidence in the existing owning issue or workstream handoff. Inspect all applicable global, root, ancestor
     and nested AGENTS.md and contribution rules, the constitution and owning specifications before editing. The
-    final review covers the complete work unit, not just its last commit.'
+    final review covers the complete work unit, not just its last commit. Resolve the canonical globally installed
+    stage skills and the shared Frontier extension before proceeding. Use the shared workflow runbook''s Global
+    Frontier hooks procedure; a project-local extension copy or registry is not required. Read the owning repository
+    rules and runbook, including the correct scope of independent reviews.'
   options:
   - feature
   - revise
@@ -143,7 +146,10 @@ steps:
     message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual specification.
       Reuse valid existing research and plan portions, repair missing or stale obligations. Persist the plan. Resolve
       delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist and
-      use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+      use speckit-flow block only for a genuine owner decision or unmet external dependency. Before planning, execute
+      the global before_plan hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
+      Use its actual instructions in the current agent, even if the project has no local extensions registry. Reuse
+      the same-revision result if a native local registration already executed it.'
     options:
     - planned
     - reject
@@ -176,7 +182,9 @@ steps:
     message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered
       task list, retaining stable task IDs and verified progress. Include full acceptance obligations and real dependencies.
       Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist
-      and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+      and use speckit-flow block only for a genuine owner decision or unmet external dependency. After producing
+      the tasks, execute the global after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
+      Apply the result before advancing; do not duplicate an already executed same-revision hook.'
     options:
     - tasked
     - reject
@@ -299,7 +307,11 @@ steps:
       and use speckit-flow block only for a genuine owner decision or unmet external dependency. On a return from
       contribution alignment, correct each actual outstanding violation at its owner, preserve original requirements,
       and reverify the corrected result. Do not substitute a policy amendment, waiver, new audit document or reduced
-      acceptance for remediation.'
+      acceptance for remediation. For implementation/convergence work, execute the global before_implement hook
+      from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
+      at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when no
+      local extension is registered; reuse an already executed same-revision result. Other mandatory project hooks
+      still apply.'
     options:
     - executed
     - reject
@@ -315,7 +327,12 @@ steps:
       work in its existing owner, not a new tracker. Return tasks_appended for any substantive gap; converged only
       when the requested work is fully verified. No iteration count, test count, or agent assertion substitutes
       for evidence. Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner
-      input; persist and use speckit-flow block only for a genuine owner decision or unmet external dependency.'
+      input; persist and use speckit-flow block only for a genuine owner decision or unmet external dependency.
+      For implementation/convergence work, execute the global before_converge hook from the shared Frontier Simplify
+      extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md at the
+      corresponding stage, honoring its milestone/stall applicability. Use the global command even when no local
+      extension is registered; reuse an already executed same-revision result. Other mandatory project hooks still
+      apply.'
     options:
     - converged
     - tasks_appended

@@ -3,8 +3,8 @@ description: Review product delivery and supporting machinery at milestones or w
 ---
 
 Read and apply the installed upstream skills
-`.specify/extensions/frontier-simplify/skills/frontier-simplify/SKILL.md` and
-`.specify/extensions/frontier-simplify/skills/frontier-simplify-audit/SKILL.md`.
+`~/ai/spec-kit/extensions/frontier-simplify/skills/frontier-simplify/SKILL.md` and
+`~/ai/spec-kit/extensions/frontier-simplify/skills/frontier-simplify-audit/SKILL.md`.
 Use a current review if it covers the work. At milestones and during prolonged
 implementation, inspect actual delivery rather than relying on completion claims.
 Review sooner when a design repeatedly fails or process prevents delivery.
@@ -21,7 +21,7 @@ actual test behavior, not a commit message or a promised future use.
 Run the upstream read-only helper with disjoint path expressions for this tree:
 
 ```sh
-sh .specify/extensions/frontier-simplify/skills/frontier-simplify-audit/scripts/measure.sh '<support-path-regex>' '<product-path-regex>'
+sh ~/ai/spec-kit/extensions/frontier-simplify/skills/frontier-simplify-audit/scripts/measure.sh '<support-path-regex>' '<product-path-regex>'
 git log --first-parent --numstat --since='24 hours ago'
 ```
 

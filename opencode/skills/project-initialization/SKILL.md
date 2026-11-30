@@ -121,26 +121,18 @@ Load the repository's own instructions before editing.
 
 ### Native Spec Kit
 
-Every repository must use the shared native workflow for every authorized
-work assignment. Use the installed Specify CLI and the shared Frontier
-Simplify extension. In a project already initialized for Spec Kit:
+Every repository uses the shared native workflow for every authorized
+work assignment. Install the shared command and Frontier skills once in the
+agent's environment; follow the [shared workflow runbook](../../../spec-kit/workflows/README.md).
+The workflow invokes the global Frontier hooks directly. Do not add a
+Frontier extension copy or registry to each project.
 
-```sh
-specify extension list
-specify extension add --dev ~/ai/spec-kit/extensions/frontier-simplify
-```
-
-Install only if absent; use the same native add command with `--force` to update
-the shared extension when needed. If native Spec Kit is missing, initialize
-the actual owning repository before starting the run. Use the installed
-CLI's `specify init --help` to select the appropriate agent integration and
-a noninteractive initialization, adding
-`--extension ~/ai/spec-kit/extensions/frontier-simplify`. In an existing
-repository, inspect what initialization will add and preserve existing files;
-do not blindly overwrite existing instructions or scaffolds. Repair partial
-initialization at its owner, not by reinitializing an existing feature.
-This prerequisite is mandatory even for direct source corrections, but
-does not require unrelated project normalization or invented feature artifacts.
+If native Spec Kit is missing, initialize the owning repository with the
+installed CLI and the appropriate agent integration, noninteractively.
+Preserve existing files and feature pointers. Repair missing infrastructure
+without reinitializing an existing feature. This prerequisite is mandatory
+even for a direct source correction; it does not authorize unrelated project
+normalization or invented feature artifacts.
 
 For an authorized assignment, call `speckit-flow start <stable-work-unit-identity>`
 from the initialized project. This recovers an existing run or starts intake;
