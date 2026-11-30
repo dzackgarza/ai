@@ -73,7 +73,7 @@ requirements. Use the shared
 [contribution alignment procedure](../../../spec-kit/workflows/README.md#contribution-alignment)
 from the workflow guide. In the native graph that has an explicit
 `audit-contribution` checkpoint, perform the complete contribution review
-there before delivery; reuse same-revision evidence from this stage.
+there before delivery; reuse evidence for unchanged relevant inputs from this stage.
 Every authorized work assignment must enter the shared native workflow;
 this skill is a stage, not an alternative entry point. For an existing run
 without the explicit alignment checkpoint, perform the contribution review
@@ -174,6 +174,14 @@ Convergence phase: completion claims are not evidence. Verify current behavior a
 the spec, plan, tasks, and constitution; for corrective task chains, assess the resulting
 behavior, not superseded implementation details. Check both unmet obligations and
 implementation that contradicts, exceeds, or falls outside the stated intent.
+
+Assess every obligation; do not rerun every test. Reuse retained results when the tested
+code, tests, fixtures, configuration, dependencies, and required environment are unchanged.
+State which actual input invalidates a result before rerunning it. Documentation-only
+changes, a new commit or turn, and formatter edits outside the tested dependency path
+do not invalidate unrelated evidence. Run the affected exact case/file first; full
+acceptance remains at its required milestone/CI boundary. Never reconstruct a suite
+through file batches, regex unions, parallel workers, or repeated trials.
 
 For each item in the intent inventory, inspect the current code in scope and produce a
 `Finding` only where there is a gap. Classify every finding by **gap type**:

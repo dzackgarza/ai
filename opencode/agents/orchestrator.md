@@ -30,11 +30,13 @@ Drive authorized work end-to-end from current repository and issue state to veri
 3. **Dispatch bounded slices:** Give each subagent:
    - the exact behavioral objective and acceptance criteria,
    - the target paths and required repo skills (`test-driven-development`, `test-guidelines`, language style skills),
-   - the targeted boundary verification command,
+   - one exact case/file verification command, a 60-second default process bound,
+   - one red and one post-fix run, the full log path, and the instruction to inspect the first failure before another attempt,
+   - explicit ownership and budgets for any required build, installation, live-service test, or CI observation,
    - explicit scope limits and an instruction not to commit or push.
 4. **Audit before integration:** On every subagent return:
    - read `git diff` and `git status` directly,
-   - run or confirm the real boundary proof (reproducing red test before fix on bug reports),
+   - inspect and reuse the real boundary proof while its code/test/fixture/environment inputs are unchanged (retain the original meaningful red evidence for bugs),
    - reject scope drift, fallbacks, compatibility shims, code comments, mocks at owned boundaries, or unbacked completion claims, and repair or re-dispatch before advancing.
 5. **Integrate and publish:** Commit each verified unit on `main` with a rationale-bearing commit body, push at milestones and completion, and update the owning issue state when applicable.
 

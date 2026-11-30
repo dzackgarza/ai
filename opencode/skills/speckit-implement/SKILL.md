@@ -54,6 +54,14 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Outline
 
+Keep the edit loop on one exact case or one small relevant file. Use the repository's
+focused recipe, with a 60-second default process bound and complete saved output.
+Run the red proof once and the post-fix proof once; inspect the first failure before
+changing inputs or rerunning. A file list, regex union, story loop, parallel suite
+fan-out, or repeated flake hunt is a broader campaign and belongs only in an explicit
+acceptance plan. Preparation, builds, provisioning, and live-service tests have
+separate named owners and measured bounds; imports/preloads do none of them.
+
 1. Run `~/ai/scripts/speckit-prerequisites --json --require-spec --require-tasks --include-tasks` from repo root and parse FEATURE_DIR and AVAILABLE_DOCS list. All paths must be absolute. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
 2. **Check checklists status** (if FEATURE_DIR/checklists/ exists):
@@ -152,7 +160,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Respect dependencies**: Run sequential tasks in order, parallel tasks [P] can run together
    - **Follow TDD approach**: Execute test tasks before their corresponding implementation tasks
    - **File-based coordination**: Tasks affecting the same files must run sequentially
-   - **Validation checkpoints**: Verify each phase completion before proceeding
+   - **Validation checkpoints**: Verify the phase's changed behavior with its focused proof. Reuse unaffected evidence; a phase boundary does not imply a new full-suite or coverage run.
 
 7. Implementation execution rules:
    - **Setup first**: Initialize project structure, dependencies, configuration
@@ -172,7 +180,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 9. Completion validation:
    - Verify all required tasks are completed
    - Check that implemented features match the original specification
-   - Validate that tests pass and coverage meets requirements
+   - Validate focused regressions and every specified acceptance condition. Run required broader suites/coverage once at the delivery milestone or in CI; do not invent coverage requirements or repeat unchanged checks.
    - Confirm the implementation follows the technical plan
 
 Note: This command assumes a complete task breakdown exists in tasks.md. If tasks are incomplete or missing, suggest running `$speckit-tasks` first to regenerate the task list.

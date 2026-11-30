@@ -74,6 +74,19 @@ Period.
 
 ## Red-Green-Refactor Cycle
 
+Use the focused execution contract in `AGENTS.global.md` and
+[[test-guidelines/SKILL|test-guidelines]]. Select one exact case or one small relevant
+file with `just test-file FILE [CASE]`; inspect the recipe and preload before running.
+Dependency installation, builds, and live-service preparation are explicit prerequisites,
+not per-test side effects. The default process budget is 60 seconds. Record a measured
+reason and bound for a required slower scenario in the existing plan.
+
+Run once red, then once after the fix. Read the complete saved failure before another
+attempt; change the code, input, or diagnostic based on that evidence. Do not broaden
+selection, repeat a flake hunt, or fan out suites to compensate for a failed focused run.
+Run broader required acceptance once at the milestone or in CI, with its own explicit
+scope and budget. Hooks are not behavioral proof and are not extra manual test steps.
+
 ### RED — Write Failing Test
 
 Write one minimal test showing what should happen.
@@ -123,8 +136,7 @@ Vague name, tests mock not real code.
 **MANDATORY. Never skip.**
 
 ```bash
-# Use terminal tool to run the specific test
-uv run pytest tests/test_feature.py::test_specific_behavior -v
+just test-file tests/test_feature.py test_specific_behavior
 ```
 
 Confirm:
@@ -178,25 +190,23 @@ We’ll fix it in REFACTOR.
 **MANDATORY.**
 
 ```bash
-# Run the specific test
-uv run pytest tests/test_feature.py::test_specific_behavior -v
-
-# Then run ALL tests to check for regressions
-# (Final completion proof must use global QC: just test)
-uv run pytest tests/ -q
+just test-file tests/test_feature.py test_specific_behavior
 ```
 
 Confirm:
 
 - Test passes
 
-- Other tests still pass
+- The selected regression actually ran; a zero-test success is not a pass
 
 - Output pristine (no errors, warnings)
 
 **Test fails?** Fix the code, not the test.
 
-**Other tests fail?** Fix regressions now.
+**Another failure appears?** Preserve its complete evidence and establish the cause.
+Repair regressions and required acceptance failures before delivery. Keep the focused
+repair loop on the failing behavior; do not launch an unrelated sweep. A pre-existing
+failure outside the authorized contract belongs to its owner and does not replace this task.
 
 ### REFACTOR — Clean Up
 
@@ -341,7 +351,7 @@ Start over with TDD.**
 
 Before marking work complete:
 
-- [ ] Every new function/method has a test
+- [ ] Every changed required behavior has a meaningful test at its public boundary
 
 - [ ] Watched each test fail before implementing
 
@@ -349,7 +359,7 @@ Before marking work complete:
 
 - [ ] Wrote minimal code to pass each test
 
-- [ ] All tests pass (final proof via `just test` — global QC)
+- [ ] Focused regressions pass and the required milestone/CI acceptance is verified
 
 - [ ] Output pristine (no errors, warnings)
 
@@ -376,14 +386,10 @@ You skipped TDD. Start over.
 Use the `terminal` tool to run tests at each step:
 
 ```python
-# RED — verify failure
-terminal("uv run pytest tests/test_feature.py::test_name -v")
+terminal("just test-file tests/test_feature.py test_name")
 
-# GREEN — verify pass
-terminal("uv run pytest tests/test_feature.py::test_name -v")
-
-# Full suite — verify no regressions
-terminal("uv run pytest tests/ -q")
+# After the implementation change, rerun the same selector once.
+terminal("just test-file tests/test_feature.py test_name")
 ```
 
 ### With delegate_task
@@ -404,11 +410,16 @@ delegate_task(
 
     Testing epistemology: test-guidelines (no mocks, substantive assertions).
     Tooling: tool-provisioning (uv, PEP 723).
-    Final verification: quality-control global just test/test-ci.
+    Final verification: coordinator owns the required milestone/CI acceptance once.
     Debugging: reality-grounded-debugging.
     External-tool uncertainty: known-solution-first.
 
-    Project test command (during red/green isolation): uv run pytest tests/ -q
+    Project test command: just test-file [exact file] [exact case]
+    Budget: one red run, one post-fix run; 60 seconds per process.
+    Failure: preserve/read the complete log before changing a hypothesis or rerunning.
+    Log destination: [existing ignored test-log path]
+    Build/install owner: [coordinator or named worker]; prepare only invalidated inputs.
+    Do not run suites, batches, repeated trials, installs, builds, or publication gates.
     Project structure: [describe relevant files]
     """,
     toolsets=['terminal', 'file']

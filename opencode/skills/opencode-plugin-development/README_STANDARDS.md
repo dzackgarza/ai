@@ -49,12 +49,13 @@ Every package must have a `justfile` with at minimum these recipes:
 | Recipe | Purpose |
 | --- | --- |
 | `just install` | Install all dependencies (npm/uv/etc.) |
-| `just typecheck` | Run the type checker only |
-| `just test` | Run the test suite only |
-| `just check` | Run `typecheck` + `test` together |
+| `just test-file FILE [CASE]` | Run one selected file or exact case with complete logs and a bounded process |
+| `just test-prepare [TARGET]` | Explicitly prepare only required changed dependencies/assets |
+| `just test-ci` | Run complete required acceptance at the milestone/CI boundary |
 
-Additional recipes as needed (e.g. `just mcp-test`, `just reddit-live-verify`), but the
-four above are the canonical surface.
+Reuse existing equivalent recipes; declare live verification and preparation separately.
+Commit/push recipes delegate cheap changed-file checks and do not install, build, or
+run suites. Add a missing selector instead of routing a focused check to a broad gate.
 All CI, documentation, and agent instructions route through `just` — never raw
 `bun test`, `bunx tsc`, `uv run pytest`, etc.
 
@@ -809,8 +810,6 @@ just check
 For targeted runs, use the canonical `justfile` entrypoints:
 
 ```bash
-just typecheck
-just test
 just test-file tests/path/to/file.ts 'test name'
 ```
 

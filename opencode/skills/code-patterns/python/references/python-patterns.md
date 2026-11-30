@@ -634,7 +634,7 @@ result = "".join(str(item) for item in items)
 | Environment | `uv venv`, always |
 | Project config | In `pyproject.toml`; QC config (lint/typecheck/coverage) belongs in global QC |
 | Dev commands | All in `justfile`, run via `just` |
-| QC (fmt/lint/typecheck/test/coverage) | Delegated to global QC — use `just test` and see the `quality-control` skill |
+| QC | Focused `just test-file FILE [CASE]` during editing; shared bounded hooks and required milestone/CI acceptance |
 | Target Python | Latest (3.13+), no backwards compat |
 
 ## Anti-Patterns to Avoid
@@ -676,9 +676,9 @@ except Exception:
 # Bad: Config in setup.cfg, tox.ini, .pylintrc, etc.
 # All config belongs in pyproject.toml
 
-# Bad: Running tools directly
-# ruff check .        # use: just test (all QC delegated)
-# pytest              # use: just test
+# During editing, select the affected input through its focused recipe.
+# just check-file src/changed.py
+# just test-file tests/test_feature.py test_behavior
 
 # Bad: Bare except or broad except
 try:
@@ -814,6 +814,7 @@ For example, an exception allowing a fallback provider is only allowed if the pr
 
 **Remember**: Fail fast.
 Type everything. Use pydantic.
-Run `just test` (all QC, delegated to global QC) before committing.
-No exceptions without evidence of a specific observed failure.
+Run the affected case/file during editing and let Git invoke bounded syntax hooks.
+Run required complete QC once at the milestone/CI boundary. Read complete failure
+logs before rerunning; do not replace a missing focused recipe with the full suite.
 No variadics, no `Any`, no silent `None` on deterministic paths.

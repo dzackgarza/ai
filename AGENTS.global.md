@@ -109,7 +109,16 @@ Forward-looking only — never list chores (commits, passing specimens, worker s
 
 ## A shared, constrained machine
 
-Limited CPU, memory, and disk are shared across workstreams. Keep local loops targeted; trust commit/push hooks for QC gates and leave heavy suites for milestones/CI. Check repo wiring:
+Limited CPU, memory, and disk are shared across workstreams. During editing, run one named case or one small relevant test file through the repository's focused recipe. A list of files, regex union, story loop, parallel suite fan-out, or repeated run is a broader test campaign even when called "targeted". Plan broader acceptance once at the delivery milestone or in CI; do not reconstruct it inside the edit loop.
+
+- Use `just test-file FILE [CASE]` (or the repository's existing focused equivalent). Add the missing selector at its owner instead of substituting the full gate. Keep dependency preparation, builds, installs, live-service checks, and corpus scans explicit and separate from test discovery/preloads.
+- Budget each focused process at 60 seconds by default. A slower required scenario needs its measured cause, explicit bound, and necessary setup in the existing plan. A timeout means inspect retained logs and load, then repair setup or the scenario; it never licenses retries, wider selection, increased timeouts, or a skipped assertion.
+- Run the regression once red and once after the fix. After a failure, read the complete log, trace, and screenshot before choosing the next changed input or diagnostic. Preserve stdout, stderr, exit status, elapsed time, and the exact selector; never pipe away the only failure evidence.
+- Delegate with the exact case/file, process bound, run budget, log path, and build/install ownership. Parent and workers share one build/test resource budget per checkout. Reuse a worker's valid evidence; do not repeat it merely to obtain parent-owned output.
+- Commit/push hooks perform their declared cheap checks; syntax success establishes syntax only. Run required behavioral acceptance separately once. Do not manually stack hook recipes around Git operations or start a new audit after a push with no relevant change.
+- Evidence remains valid while the tested code, tests, fixtures, configuration, dependencies, and required environment are unchanged. Recheck the affected obligations after a change; a documentation edit, checkbox, formatter change outside the dependency path, new commit ID, or new chat turn does not invalidate unrelated proof. Required delivery/CI checks still run at their specified boundary.
+
+Check repo wiring:
 
 ```bash
 uvx --from git+https://github.com/dzackgarza/ai-review-ci ai-review-ci doctor --target . --json
@@ -147,7 +156,7 @@ git -C <repo> worktree list
 - KISS: no abstraction, wrapper, generic, or config knob until a second real caller exists. Flat over nested, early returns, clear names.
 - Fix root causes (check whether a more foundational system needs to change); removing functionality or silencing errors is not a fix.
 - No debris: no temp files, dead code, commented-out blocks, or orphaned experiments.
-- Tests assert intended end-to-end behaviour through real paths; tier 1 > 5 min is a defect (longer runs belong at milestones).
+- Tests assert intended end-to-end behaviour through real paths. Focused feedback should take seconds; investigate any run exceeding 60 seconds. Larger acceptance suites belong at planned milestones/CI and retain all required assertions.
 - Mathematical code is accepted by *true assertions about the mathematics* at the owner of each operation — never by consumer integration tests, ports, or migration contracts.
 - Preserve native authored source (LaTeX, TikZ) rather than replacing it with generated output.
 - Significant architecture starts with alternatives and a recommendation; implement what I choose unless planned elsewhere.

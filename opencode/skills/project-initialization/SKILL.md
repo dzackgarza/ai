@@ -232,9 +232,8 @@ The top-level [[justfile/SKILL|justfile]] is the project API.
 
 - Load the [[justfile/SKILL|justfile]] skill before creating or changing recipes.
 - Run `just --list` to understand the public surface.
-- Public recipes should be small and user-facing: usually `build`, `test`,
-  `test-ci` under global QC, `serve`, `run`, `setup`, or `clean` when genuinely
-  useful.
+- Public recipes include the focused `test-file FILE [CASE]` surface and explicit
+  preparation where needed, alongside build/run and milestone/CI acceptance.
 - Internal diagnostics, slop checks, hook helpers, and anti-gaming surfaces belong
   in `.agents/justfile` as `[private]` recipes.
 - If a global-QC project has no usable [[justfile/SKILL|justfile]], install or adapt the
@@ -250,8 +249,9 @@ should stay thin.
 
 Normal global-QC shape:
 
-- top-level [[justfile/SKILL|justfile]] delegates public `test` and `test-ci` to the relevant
-  `~/ai-review-ci/justfiles/<language>.just` with caller-root semantics;
+- top-level [[justfile/SKILL|justfile]] delegates `test-commit`, `test-push`, and
+  `test-ci` to the relevant `~/ai-review-ci/justfiles/<language>.just` with caller-root
+  semantics; focused recipes select a case/file without installing or building;
 - target repos do not copy generic QC configs, tool pins, hook scripts, or
   replacement lint/type/test stacks;
 - repo-local project checks are private recipes composed after the global gate;
@@ -273,11 +273,12 @@ Then verify from the target project:
 
 ```bash
 just --list
-just test
+just test-file <one-existing-test-file> <exact-case>
 ```
 
-Run `just test-ci` when preparing push/CI or when the user's task requires the
-full push-tier gate.
+Verify the focused runner selects the intended test and preserves its output and exit
+status. Run required complete acceptance once at the installation/delivery milestone
+or in CI. Push hooks stay cheap; a push alone does not require another broad suite.
 
 ### Environment
 

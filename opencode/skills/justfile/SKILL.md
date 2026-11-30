@@ -12,13 +12,15 @@ any repo:
 
 - **Always look for an existing [[justfile/SKILL|justfile]] first** and use its recipes. Run `just --list` to
   discover the available workflows before doing anything by hand.
-- **Never bypass it.** Do not run tests, type-checking, builds, publishing, or other
-  workflows manually (`cargo test`, `npm run build`, `python -m pytest`, `make`, raw
-  `git`/CLI invocations) when a recipe exists — route them through `just`.
-- If a needed workflow has no recipe, add or extend one (see the authoring rules below)
-  rather than running the raw command ad hoc.
-
-There are no exceptions: one place to look, one command to run.
+- Use the recipe matching the actual operation and scope. During editing, select
+  one case or one small relevant file with `just test-file FILE [CASE]` or the
+  existing focused equivalent. A full-suite recipe is not a substitute for a
+  missing focused recipe.
+- Add or extend the focused recipe when absent. A runner's help or discovery
+  command can establish its selector syntax; do not turn that investigation into
+  another permanent test interface.
+- Keep preparation, focused feedback, cheap Git hooks, and final acceptance separate.
+  Apply the execution budget and evidence-reuse rules in `AGENTS.global.md`.
 
 ## Required baseline form
 
@@ -38,9 +40,9 @@ one-shot prompts. Apply them before adding any project-specific recipe.
    ```
 3. **A doc comment on every public recipe** (see *Self-documenting `just --list`* below).
    A public recipe with no comment is an undocumented entry point.
-4. **QC delegated upstream**, not reimplemented: `test`/`test-ci` route to
-   `~/ai-review-ci` (see *Single `test` recipe under global QC*). A [[justfile/SKILL|justfile]] that hand-rolls
-   `lint`, `typecheck`, `coverage`, etc. is duplicating the global QC system.
+4. **QC delegated upstream**, not reimplemented: Git hooks use the upstream
+   changed-file checks, and `test-ci` owns required broad QC. Expose the project's
+   focused runner and explicit preparation through the test surface below.
 5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). The
    public surface is the designed interface; everything else is hidden.
 
@@ -171,37 +173,40 @@ The result is a [[justfile/SKILL|justfile]] whose public surface is the complete
 The fix is not to avoid adding recipes — it's to **stop and read the existing surface** before adding another one.
 If the new behavior is a sub-step of an existing recipe, it should be `[private]` or inlined.
 
-### Single `test` recipe under global QC
+### Focused feedback and acceptance
 
-For projects governed by `~/ai-review-ci`, the public QC surface is exactly `test`
-and `test-ci`, both delegating to the global QC [[justfile/SKILL|justfile]]. No public `lint`, `fmt`,
-`typecheck`, `coverage`, `check`, `test-unit`, `test-integration`, or other generic QC
-recipes exist at the project level.
+Keep these independently useful operations discoverable. Reuse existing equivalent
+names instead of adding aliases for each test framework or story.
 
-```just
-test:
-    @just -f ~/ai-review-ci/justfiles/python.just test
+| Recipe | Scope |
+| --- | --- |
+| `test-file FILE [CASE]` | One explicit file or exact case; reject missing targets and zero tests. |
+| `check-file FILE` | A needed static check of the selected source; state any dependency analysis. |
+| `test-prepare [TARGET]` | Explicit dependency/asset preparation, only when required inputs change. |
+| `test-commit` | Bounded checks of staged files, delegated to shared QC. |
+| `test-push` | Bounded checks of outgoing changes, delegated to shared QC. |
+| `test` / `test-ci` | Required broader acceptance at a milestone or CI, with an explicit budget. |
 
-test-ci:
-    @just -f ~/ai-review-ci/justfiles/python.just test-ci
-```
+A selector is a first-class recipe parameter. Keep the selected runner's actual
+fixture/configuration behavior; never implement focus by skipping a required
+assertion, using stale assets, or changing the expected result. Reject directories,
+multiple-file batches, and regex unions in the focused entry point. Native runner
+discovery must select at least one intended test.
 
-**CI uses the same public recipes as local development.**
-If CI needs different behavior, the CI config passes arguments or sets environment
-variables — it does not get a third public recipe.
+Use the shared focused runner when it supports the repository's framework. Its
+default process budget is 60 seconds, it preserves full output and exit status, and
+it serializes resource use per checkout. Give a necessary slower scenario an explicit
+measured bound. Preloads and collection must not install dependencies or rebuild the
+application. Reuse a prepared debug binary or asset until its actual inputs change;
+document-only changes do not force a release build or provisioning.
 
-All sub-tasks — unit tests, integration tests, visual regression, snapshot generation,
-linting, type-checking, hygiene checks — are `[private]` recipes that `test` composes,
-or they are owned by the global QC system. The [[justfile/SKILL|justfile]] is not a test-discovery
-interface. If a developer needs to run a subset locally, they run the CLI tool directly
-(`npx vitest --run tests/unit`), not a public just recipe.
-
-**Exception: projects not under global QC** follow the standard rule: exactly one public
-`test` recipe, no `test-ci`.
+Keep full acceptance in CI and the documented delivery milestone. Run it once for
+the accepted inputs, then repeat only affected checks after repairs. Do not add
+builds, cache sweeps, installs, or full suites to every checkpoint hook.
 
 ### One entry point per concern
 
-Beyond `test`, a project might expose one or two other entry points:
+Alongside the focused test surface, expose the project operations people actually run:
 
 ```
 just build     # compile + assemble (configurable output)
@@ -209,7 +214,7 @@ just test      # full QC gate (typecheck, unit, integration, snapshots)
 just serve     # dev preview server
 ```
 
-Everything else — `assemble`, `sync`, `check-hygiene`, `generate-macros`, `preview`, `preview-open`, `test-release`, `test-staging`, `update-snapshots` — is an internal step of one of these three, or belongs in a CLI.
+Keep implementation substeps private. Preparation and focused test selection remain public because they are independently useful operations.
 
 ### Progressive disclosure via CLI, not recipe proliferation
 
@@ -242,8 +247,8 @@ The [[justfile/SKILL|justfile]] is the **surface**; the CLI is the **depth**.
 Group recipes by who runs them:
 
 - **User** (runs the project's output): `build`, `serve`
-- **Developer** (works on the project): `test`, `setup`, `clean`
-- **CI** (automated pipelines): the same `test` recipe — CI should never have its own recipe that duplicates or narrows the developer's test path (exception: under global QC regime, see §Exception: Global QC Regime)
+- **Developer** (works on the project): focused tests, explicit preparation, and milestone acceptance
+- **CI** (automated pipelines): the documented complete acceptance recipe, reusing the same underlying tests and configuration
 
 Recipes that don't fit one of these three categories are suspect.
 `update-snapshots` and `test-staging` are operations that should happen automatically (as part of the test gate) or on demand via a CLI subcommand, not as distinct recipes a user must know about.
@@ -282,8 +287,9 @@ The [[justfile/SKILL|justfile]]'s job is **composition and defaults**, not imple
 
 - Verbs, not nouns: `build`, not `builder` or `build-process`
 - Consistent tense: `build`, `test`, `deploy`, `serve` — imperative, present tense
-- If a name requires a hyphen to be clear (`check-hygiene`, `generate-macros`, `test-release`), it is describing an implementation detail, not a user-facing operation.
-  The user doesn't care about hygiene or macros or release variants — they care about `test`.
+- Name the operation and scope clearly. `test-file`, `test-prepare`, `test-commit`,
+  `test-push`, and `test-ci` distinguish real workflows; do not hide them merely
+  because their names contain a hyphen.
 
 * * *
 
@@ -446,7 +452,7 @@ repo := env_var_or_default("REPO", env_var("HOME") / "myproject")
 build target="debug":
   cargo build --{{target}}
 
-# Variadic parameter (avoid for test — use private recipes composed under single test gate)
+# Variadic parameters are useful for non-test file processing.
 run *files:
   ./process {{files}}
 ```
@@ -503,9 +509,7 @@ run:
 
 ## Groups
 
-Groups organize private recipes for display.
-They are acceptable for internal composition but must never expose generic QC operations
-as public sub-recipes.
+Groups can organize the public focused-test, preparation, and acceptance recipes. Keep their internal substeps private.
 
 ```just
 [group('build')]

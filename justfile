@@ -58,16 +58,16 @@ test:
 _test-skill-cli:
     @uv run --project {{ skill_cli_dir }} --with pytest pytest -q {{ skill_cli_dir }}/tests/test_cli.py
 
-[doc("Reformat Markdown and structured configuration before commit.")]
-test-commit: build check-plan-task-dirs
+[doc("Check staged syntax and task-directory layout without builds or network access.")]
+test-commit: check-plan-task-dirs
     @just -d . -f ~/ai-review-ci/justfiles/docs-and-configs.just test-commit
 
-[doc("Validate documentation links before push.")]
-test-push: test
+[doc("Check outgoing syntax without rebuilding or rerunning the vault tests.")]
+test-push:
     @just -d . -f ~/ai-review-ci/justfiles/docs-and-configs.just test-push
 
-[doc("Run local Markdown checks and documentation-link validation in CI.")]
-test-ci: test
+[doc("Build configuration and run complete documentation and skill validation in CI.")]
+test-ci: build check-plan-task-dirs test
     @just -d . -f ~/ai-review-ci/justfiles/docs-and-configs.just test-ci
 
 [doc("Install all symlinks and environment variables")]

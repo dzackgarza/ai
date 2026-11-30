@@ -26,15 +26,14 @@ Each old location remains as a redirect stub.
 
 ## The Edit Workflow (Mandatory)
 
-**Read → Checkpoint Commit → Edit → Commit**
+**Read → Preserve the starting state → Edit a coherent change → Commit**
 
 1. **Read** the file
 
-2. **Checkpoint commit** the current target-file state before touching it.
-   If the target file is clean, `HEAD` is the checkpoint.
-   If the target file already has uncommitted changes, commit those changes first or stop
-   and ask how to proceed.
-   Staging is not a checkpoint.
+2. **Preserve the starting state.** `HEAD` is the checkpoint for clean files.
+   Inspect existing dirty changes and their ownership; never commit another worker's
+   changes as your checkpoint. Use disjoint paths or an isolated index/worktree when
+   necessary. A checkpoint records a coherent change, not every individual file write.
 
 3. **Edit** the file
 
@@ -42,21 +41,14 @@ Each old location remains as a redirect stub.
    completion, starting a risky follow-up edit, or leaving work to another session.
    Do not leave real work only in the index or working tree.
 
-This applies to **every edit** — one-liners, multi-file changes, everything.
-No exceptions.
+Keep meaningful red and green commits separate. Run their focused behavioral proofs;
+let Git invoke its cheap hooks once. Do not surround a checkpoint with manual
+`test-commit`, `test-push`, builds, installs, or full-suite runs.
 
 ## Red Flags — Stop and Checkpoint First
 
-You are about to violate the workflow if:
-
-- You are writing an Edit/Write tool call and the target file has uncommitted changes
-  that are not already committed as the pre-edit checkpoint
-
-- You are “just fixing a typo” (still requires checkpoint)
-
-- You plan to commit “later” after accumulating multiple independent changes
-
-- You are bundling unrelated edits across files into one checkpoint
+Inspect ownership before editing dirty files. Do not leave a coherent completed change
+uncommitted, mix unrelated work into its commit, or create empty per-edit checkpoints.
 
 Each coherent change gets its own checkpoint commit.
 Bundling unrelated work is not cleaner history — it is missing provenance.
@@ -331,16 +323,16 @@ an already-handled item that still appears.
 **All checks, warnings, and notices must be resolved before the PR can be accepted.**
 This includes low-severity notices from automated tools.
 
-**Loop until the check clears:**
+**Observe the exact CI run with a bounded wait:**
 ```bash
-while true; do
-    gh pr checks <N> --repo <owner>/<repo>
-    uv run --directory ~/ai/opencode/skills/git-guidelines/scripts/extract_unresolved_issues \
-        -m extract_unresolved_issues issues <owner>/<repo>#<N>
-    sleep 90
-done
+gh pr checks <N> --repo <owner>/<repo>
+gh run view <RUN_ID> --repo <owner>/<repo> --log-failed
 ```
-Stop only when `gh pr checks` shows all green and `issues` reports `NOT RESOLVED: 0`.
+Preserve the run ID and diagnose the first failure from its retained logs. Give delegated
+CI observation a wall-clock bound and a maximum number of status checks; use the host's
+existing completion notification/continuation mechanism for a still-running job. Do not
+start an unbounded watch, repeatedly rebuild locally, or treat pending CI as success.
+Completion still requires all applicable checks and findings to be resolved.
 
 ### Publish review guidance before submission
 
@@ -483,6 +475,6 @@ they are not bugs.
 
 | Excuse | Reality |
 | --- | --- |
-| “The edit is tiny, no checkpoint needed” | Size is irrelevant. Checkpoint first. |
-| “Bundling files makes history cleaner” | Each file needs its own safety net. Checkpoint each one. |
+| “The edit is tiny, no commit needed” | Commit every coherent substantive change. |
+| “Each file needs its own checkpoint” | Preserve provenance for the coherent change; clean `HEAD` already supplies the starting checkpoint. |
 | “git add -A is faster” | Faster is not safer. Stage specific files. |

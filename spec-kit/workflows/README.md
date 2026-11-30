@@ -60,7 +60,7 @@ These are instructions within existing stages, not extra gates. The final
 contribution audit applies all relevant Frontier skills and test-guidelines.
 Run other registered mandatory project hooks too. If an existing local
 Frontier registration already executed the same shared instruction for
-the same revision, reuse that result rather than running it twice.
+unchanged relevant inputs, reuse that result rather than running it twice.
 Apply this rule also when resuming earlier immutable native runs.
 
 On OpenMath OS, the team VM has project-specific writable homes and the
@@ -170,6 +170,33 @@ without verified delivery; no iteration count is acceptance evidence.
 
 ## Contribution alignment
 
+### Focused feedback and evidence reuse
+
+Select one exact case or one small relevant file during implementation. Use the
+repository's focused recipe with complete logs and a 60-second default process bound.
+Plan any necessary slower scenario from its measured setup/runtime cost. Give each
+worker the selector, process bound, one red and one post-fix run, log path, and explicit
+build/install ownership. Inspect the first failure before another changed hypothesis.
+File batches, regex unions, story loops, fan-out, and repeated flake trials are broader
+campaigns, even if described as focused. Keep them in the explicit milestone/CI plan.
+
+Every acceptance obligation must have valid evidence. Preserve evidence at its existing
+owner while the tested code, tests, fixtures, configuration, dependencies, and required
+environment remain unchanged. Record the command, exact selector, result/log and tested
+inputs there; no separate evidence registry is needed. Review the actual diff to decide
+which results a change invalidates. A new commit, chat turn, checkbox, unrelated prose,
+or formatter change does not by itself require a rerun. A changed shared dependency can
+invalidate several cases; rerun those affected cases and required final acceptance.
+
+Preparation runs only when its real inputs change. Use development binaries and native
+incremental builds for local proof; verify installed/release artifacts at the required
+delivery boundary. Commit/push hooks run their declared bounded checks once and state
+their scope. A syntax-only hook is not a behavioral test. Required complete acceptance
+still runs at its specified milestone/CI boundary; reuse that result across workflow
+stages when its inputs remain valid.
+
+### Review procedure
+
 This is an actual review of the complete contribution in the existing
 convergence loop, not a new task tracker, user approval or process-only
 checklist. It applies to every route, including source-only, bug repair and
@@ -199,8 +226,8 @@ research contributions.
    project checks. Passing CI alone is not semantic compliance. Use the
    repository's real authority and independent evidence (including live
    checks or mathematical justification when required). Reuse evidence
-   already verified for the same contribution and governing revision rather
-   than repeating identical checks.
+   already verified for unchanged relevant inputs and governing requirements rather
+   than repeating identical checks. Apply the evidence rule above to each obligation.
    Before accepting this evidence, perform the following required skill-based
    reviews as part of the same checkpoint:
 
@@ -229,7 +256,7 @@ research contributions.
      infrastructure. Do not add an approval workflow, invent independent
      reviewers or bypass the actual optional PR runner's attempt limits.
      Exhaustion of a runner budget is not substantive convergence. Reuse
-     same-revision evidence from already executed extension hooks.
+     evidence for unchanged relevant inputs from already executed extension hooks.
 
    Findings from either review are ordinary contribution findings: they
    must be corrected, not waived or reduced to a report. Missing required
@@ -318,8 +345,8 @@ transition ledger. Blocker inputs are persisted in the same native run.
 
 A Spec Kit constitution should normally include:
 
-- **Test tiers.** Tier 1 is the smallest set that establishes correctness through the happy
-  paths and the branches that matter, and it runs in seconds or minutes. Fix slow-feedback
+- **Test tiers.** Focused feedback selects one case or one small file and should run in seconds,
+  with a 60-second default process bound. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
   papercuts immediately. Higher tiers add evidence; tier N is the long tail of examples,
   permutations, edge cases, and weird combinations.
 - **Test design.** Follow `test-guidelines` and the applicable code style skills, and keep
@@ -333,9 +360,10 @@ A Spec Kit constitution should normally include:
   contribution and, wherever possible, shows a concrete bad contribution next to its good
   replacement. E.g. `TEST001`: setting an internal completion flag and asserting it is set =>
   perform the user action and assert the resulting observable output.
-- **Feedback cadence.** Minimize feedback loops of ten minutes or more. Long runs are for
-  milestones, like finishing a batch of work. If pushes trigger long checks, push only at
-  milestones and lean on fast commit-time checks.
+- **Feedback cadence.** Keep builds, installs, live-service campaigns, full suites and corpus
+  scans out of focused loops and checkpoint hooks. Prepare invalidated inputs explicitly;
+  run required broader acceptance once at the planned milestone or in CI. Diagnose slow
+  setup and retained failure output before rerunning. Repair expensive hooks at their owner.
 - **Platform scope.** Multiple platforms only when explicitly requested.
 - **Logging.** Detailed application logging from the start. Test runs produce durable logs
   you can review historically.

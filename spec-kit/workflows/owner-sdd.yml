@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 2.3.0
+  version: 2.4.0
   description: Evidence-based intake, reproduction-first repair, substantive convergence, contribution alignment
     and verified delivery
 requires:
@@ -149,7 +149,7 @@ steps:
       use speckit-flow block only for a genuine owner decision or unmet external dependency. Before planning, execute
       the global before_plan hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
       Use its actual instructions in the current agent, even if the project has no local extensions registry. Reuse
-      the same-revision result if a native local registration already executed it.'
+      the result for unchanged relevant inputs if a native local registration already executed it.'
     options:
     - planned
     - reject
@@ -184,7 +184,7 @@ steps:
       Resolve delegated decisions from evidence and existing contracts. Never wait for routine owner input; persist
       and use speckit-flow block only for a genuine owner decision or unmet external dependency. After producing
       the tasks, execute the global after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
-      Apply the result before advancing; do not duplicate an already executed same-revision hook.'
+      Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs.'
     options:
     - tasked
     - reject
@@ -310,8 +310,8 @@ steps:
       acceptance for remediation. For implementation/convergence work, execute the global before_implement hook
       from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
       at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when no
-      local extension is registered; reuse an already executed same-revision result. Other mandatory project hooks
-      still apply.'
+      local extension is registered; reuse an already executed result for unchanged relevant inputs. Other mandatory project hooks
+      still apply. Apply the focused-feedback and evidence-reuse procedure in the shared runbook: one exact case or small file, a 60-second default process bound, one red and one post-fix run, full retained logs, and explicit build/install ownership. Inspect failure evidence before another attempt. Broader acceptance runs once at its planned milestone or in CI; never reconstruct it with batches, regex unions, fan-out, or repeated trials.'
     options:
     - executed
     - reject
@@ -331,7 +331,7 @@ steps:
       For implementation/convergence work, execute the global before_converge hook from the shared Frontier Simplify
       extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md at the
       corresponding stage, honoring its milestone/stall applicability. Use the global command even when no local
-      extension is registered; reuse an already executed same-revision result. Other mandatory project hooks still
+      extension is registered; reuse an already executed result for unchanged relevant inputs. Other mandatory project hooks still
       apply.'
     options:
     - converged
@@ -358,7 +358,7 @@ steps:
         proofs, dependencies and observable behavior. Check changed policy against its pre-change authority and
         the explicit authorization; never weaken a requirement or test merely to pass. Use the repository''s required
         checks and independent evidence, including evidence for previously checked tasks and unrequested or contradictory
-        changes. Reuse verified evidence for this same revision; passing CI alone does not establish semantic compliance.
+        changes. Reuse verified evidence while its relevant code, tests, fixtures, configuration, dependencies, environment and requirements remain unchanged. A new commit or turn alone does not invalidate it; passing CI alone does not establish semantic compliance.
         For every introduced, modified, moved, weakened or removed test, load test-guidelines (including its required
         policy-index and applicable references) in full and audit the actual test and affected implementation assertion
         by assertion. Check the nontrivial repository-owned guarantee, real production/public boundary, representative
@@ -404,8 +404,7 @@ steps:
         a genuine owner decision or unmet external dependency. Deliver only the revision/contribution that passed
         the full alignment review. Before publication verify that the reviewed contribution and applicable requirements
         have not changed. If merge, integration, formatter, hook, generated output, spec or governing rules change
-        the reviewed result, review the resulting contribution again against every applicable requirement and rerun
-        affected acceptance. Return tasks_appended on any new gap or stale evidence; never declare delivered on
+        the reviewed result, inspect the changed inputs, preserve unaffected proof, and repeat the affected review and acceptance. Documentation-only and unrelated formatter changes do not trigger whole-suite or build reruns. Return tasks_appended on any new gap or stale evidence; never declare delivered on
         unreviewed changes. Do not publish a known nonconforming contribution or close its issue before verification.'
       options:
       - delivered

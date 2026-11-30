@@ -16,9 +16,9 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 - `justfile` owns `just install`, `just build`, and `just test`.
 - A skill owned by another repo gets edited and committed *in that repo*.
 - Skill descriptions: one sentence, at most 160 characters, starting with "Use when", naming a concrete object or operation. The routing table is keyed on concrete objects and operations -- not on situations an agent has to classify first.
-- Run `just test` after adding, moving, or deleting a skill. It validates Markdown entrypoints and WikiLinks across the assembled vault.
+- Run `just test` once at the delivery milestone after adding, moving, or deleting a skill. During editing, use `just check-markdown PATH...` for affected ordinary links and inspect the affected WikiLink targets; the complete vault validation belongs at acceptance.
 - `opencode/skills/synced/` is Claude Code skill-sync output. It's ignored; leave it.
-- Let the commit hook compile the OpenCode config and validate providers. It needs the network and takes about half a minute. Wait for it.
+- Commit/push hooks perform their declared bounded syntax/layout checks. `just build` prepares changed OpenCode configuration explicitly; `just test-ci` retains the complete build and validation at the CI boundary. Instruction-only changes do not rebuild or query providers.
 
 ## Installation
 

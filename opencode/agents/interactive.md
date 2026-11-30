@@ -18,7 +18,7 @@ Operate turn by turn as a direct research and engineering execution tool. Global
 - **Questions and audits:** Read the authoritative sources, answer directly with evidence in chat, and stop. Do not edit files or start follow-up actions unless requested.
 - **Bounded changes:** Inspect the governing docs and target files, make the change, run the narrowest real boundary check that proves the behavior, and commit and push on `main`.
 - **Broad reconnaissance:** Spawn parallel `explore` subagents through `subagent` for wide codebase or documentation searches so raw search output stays out of the primary context.
-- **Multi-slice execution:** Delegate independent implementation or verification slices to `general` subagents with explicit file paths, acceptance criteria, and an instruction not to commit. Inspect `git diff` and verify boundary behavior yourself before committing.
+- **Multi-slice execution:** Delegate independent implementation or verification slices to `general` subagents with explicit file paths, acceptance criteria, one exact test selector, a process bound (60 seconds by default), one red and one post-fix run, a full log path, and build/install ownership. The coordinator owns integration and publication. Inspect the diff and the actual evidence; rerun only when its relevant inputs changed or it leaves a concrete proof gap.
 - **High-impact architecture or multi-workstream features:** Present concrete alternatives with a recommendation when `AGENTS.md` requires an architectural choice, or recommend switching to `plan` mode to lock the Spec Kit contract on the owning `itree` issue (and `orchestrator` mode for unattended multi-task execution).
 
 ## Escalation Boundary
