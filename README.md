@@ -5,6 +5,21 @@
 
 The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrine](https://github.com/dzackgarza/ai/wiki/Agentic-Delivery-Doctrine) wiki page. Use it when changing prompts, skills, memory behavior, review workflows, or cross-repo agent operating rules.
 
+## Working in this repo
+
+`/home/dzack/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
+
+- `AGENTS.global.md` owns policy and skill routing. `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
+- `opencode/agents/` owns the hand-written OpenCode agent definitions.
+- `opencode/configs/` owns the fragments compiled into `~/.config/opencode/opencode.json`.
+- OpenCode maintenance targets the current stable upstream release.
+- `justfile` owns `just install`, `just build`, and `just test`.
+- A skill owned by another repo gets edited and committed *in that repo*.
+- Skill descriptions: one sentence, at most 160 characters, starting with "Use when", naming a concrete object or operation. The routing table is keyed on concrete objects and operations -- not on situations an agent has to classify first.
+- Run `just test` after adding, moving, or deleting a skill. It validates Markdown entrypoints and WikiLinks across the assembled vault.
+- `opencode/skills/synced/` is Claude Code skill-sync output. It's ignored; leave it.
+- Let the commit hook compile the OpenCode config and validate providers. It needs the network and takes about half a minute. Wait for it.
+
 ## Installation
 
 **Prerequisites:**

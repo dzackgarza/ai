@@ -15,6 +15,13 @@ The connection goes through a Cloudflare Tunnel (handled by `~/.ssh/config` —
 `ProxyCommand cloudflared access ssh`), but that’s irrelevant to *using* it.
 Just `ssh` and it works.
 
+### Laptop (`bahamut`) and `rack`
+
+From the laptop (`bahamut`), use `ssh dzack@rack` to log in to `rack`.
+From `rack`, use `ssh -F ~/.config/bahamut-login/client.conf bahamut` to log in to the laptop as `dzack`.
+
+The laptop's `bahamut-rack-forward.service` user unit keeps the reverse tunnel open. It forwards `rack`'s `127.0.0.1:22223` to the laptop's SSH server at `127.0.0.1:22222`. The client configuration on `rack` selects its dedicated login key and checks the laptop's pinned host key.
+
 ## Pattern: Named Tmux Sessions
 
 Start a long job in a named tmux session so it survives disconnects and can be checked

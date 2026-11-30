@@ -199,7 +199,11 @@ resumption; no status is converted into a success verdict.
 Keep the returned run ID in the owning issue or existing workstream handoff.
 Use the same project/worktree and run after conversation replacement. For
 issue-owned local materialization use the established
-`SPECIFY_FEATURE_DIRECTORY` mechanism and preserve that directory identity.
+`SPECIFY_FEATURE_DIRECTORY` mechanism with `SPECIFY_FEATURE_NO_PERSIST=1` and
+preserve that directory identity throughout the run. Install the shared
+Frontier Simplify extension as described in `project-initialization`. Read the
+current owning issue before recording a stage result and confirm the result at
+its owner.
 Native state lives under `.specify/workflows/runs/`; the installer excludes
 native run state and the command lock from Git. Do not commit private inputs
 or run logs.
@@ -216,3 +220,42 @@ Native inspection remains available with `specify workflow status RUN_ID --json`
 and `specify workflow definition RUN_ID --json`. The shared graph uses native
 gate, conditional, and do-while primitives; the command stores no parallel
 transition ledger. Blocker inputs are persisted in the same native run.
+
+## Constitution defaults
+
+A Spec Kit constitution should normally include:
+
+- **Test tiers.** Tier 1 is the smallest set that establishes correctness through the happy
+  paths and the branches that matter, and it runs in seconds or minutes. Fix slow-feedback
+  papercuts immediately. Higher tiers add evidence; tier N is the long tail of examples,
+  permutations, edge cases, and weird combinations.
+- **Test design.** Follow `test-guidelines` and the applicable code style skills, and keep
+  rechecking tests against them as development goes. Test externally observable, end-to-end
+  behaviour through real user stories. Minimize or remove mocks, unit tests of internals, and
+  tests that poke internals to skip the path a user actually takes -- but keep the intended
+  behavioural coverage through the real path. For mathematical libraries, test mathematical
+  assertions through the public operations, at the owner of each operation.
+- **Contribution lessons.** `CONTRIBUTING.md` is a record of lessons from past mistakes.
+  Policies get stable alphanumeric IDs grouped by category. Each one covers a general class of
+  contribution and, wherever possible, shows a concrete bad contribution next to its good
+  replacement. E.g. `TEST001`: setting an internal completion flag and asserting it is set =>
+  perform the user action and assert the resulting observable output.
+- **Feedback cadence.** Minimize feedback loops of ten minutes or more. Long runs are for
+  milestones, like finishing a batch of work. If pushes trigger long checks, push only at
+  milestones and lean on fast commit-time checks.
+- **Platform scope.** Multiple platforms only when explicitly requested.
+- **Logging.** Detailed application logging from the start. Test runs produce durable logs
+  you can review historically.
+- **Timing history.** Record timing for every test and computation from day one -- setup,
+  fixtures, construction, nested work. Keep the records durably and ship them with the repo.
+  Include enough run, revision, environment, and input context to compare measurements.
+- **Timing triage.** For any timing problem, measure first and keep a triage burndown table
+  before optimizing anything: operation, cost per call, multiplicative factors, aggregate
+  cost, priority, proposed remedy, remaining measured cost. Price work as cost per call times
+  calls, examples, fixtures, repetitions, and every other real multiplier. Go after small
+  costs that compound badly and costs that are objectively huge on their own. Pick work from
+  this table, not from micro-optimization hunches.
+- **Mathematical construction.** Constructing a mathematical object should be close to
+  instant. Defer expensive computation until it's queried, unless an explicit flag asks for
+  eager computation. Internal setup must not dominate computational cost; when it does, run
+  timing triage.
