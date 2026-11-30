@@ -36,6 +36,23 @@ def run_workflow_test() -> None:
             print(data.get("status"), data.get("occurrence_id"), flush=True)
             return data
 
+        audit_run = invoke("start", "fixture contribution policy")
+        audit_id = audit_run["run_id"]
+        for verdict in ("source", "executed", "converged"):
+            audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], verdict)
+        assert audit_run["gate"]["step_id"] == "audit-contribution", audit_run
+        first_audit = audit_run["occurrence_id"]
+        audit_run = invoke("advance", audit_id, first_audit, "tasks_appended")
+        assert audit_run["gate"]["step_id"].split(":")[-2] == "execute", audit_run
+        for verdict in ("executed", "converged"):
+            audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], verdict)
+        assert "audit-contribution" in audit_run["gate"]["step_id"].split(":"), audit_run
+        invoke("advance", audit_id, first_audit, "aligned", succeeds=False)
+        audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], "aligned")
+        assert audit_run["gate"]["step_id"] == "deliver", audit_run
+        audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], "delivered")
+        assert audit_run["status"] == "completed", audit_run
+
         state = invoke("start", "https://github.com/fixture/project/issues/12")
         run_id = state["run_id"]
         assert state["gate"]["step_id"] == "intake", state
