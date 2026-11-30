@@ -129,7 +129,13 @@
     "jev-1.13-free",
     "nemotron-3.5-lightning-free",
     "nemotron-3.5-super-vl-free",
-    "flint-40b-free"
+    "flint-40b-free",
+    "gpt-transcribe",
+    "grok-imagine-video-1.5",
+    "grok-imagine-video-1.5-lite",
+    "grok-voice-transcribe-2.0",
+    "jev-1.14",
+    "kimi-k3.1-pro"
   ],
   "models": {
     "big-pickle": {
@@ -159,11 +165,8 @@
     "iceman-free": {
       "name": "[40] Iceman"
     },
-    "longcat-2.5-free": {
-      "name": "[35] LongCat 2.5"
-    },
-    "tidepool-alpha-free": {
-      "name": "[40] Tidepool Alpha"
+    "seaglass-alpha-free": {
+      "name": "[40] Seaglass Alpha"
     }
   },
   "whitelist": [
@@ -173,7 +176,6 @@
     "mimo-v2.6-flash-free",
     "hy4-flash-free",
     "iceman-free",
-    "longcat-2.5-free",
-    "tidepool-alpha-free"
+    "seaglass-alpha-free"
   ]
 }

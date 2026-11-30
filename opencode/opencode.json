@@ -733,6 +733,9 @@
         "inclusionai/ling-3.1-flash-1019": {
           "status": "deprecated"
         },
+        "inclusionai/ling-3.2-flash": {
+          "status": "deprecated"
+        },
         "inclusionai/ling-3.2-flash:free": {
           "status": "deprecated"
         },
@@ -2179,6 +2182,9 @@
         "~moonshotai/kimi-latest": {
           "status": "deprecated"
         },
+        "~moonshotai/kimi-pro-latest": {
+          "status": "deprecated"
+        },
         "~openai/gpt-astra-latest": {
           "status": "deprecated"
         },
@@ -3111,11 +3117,8 @@
         "iceman-free": {
           "name": "[40] Iceman"
         },
-        "longcat-2.5-free": {
-          "name": "[35] LongCat 2.5"
-        },
-        "tidepool-alpha-free": {
-          "name": "[40] Tidepool Alpha"
+        "seaglass-alpha-free": {
+          "name": "[40] Seaglass Alpha"
         },
         "bge-m3": {
           "status": "deprecated"
@@ -3378,6 +3381,9 @@
         "gpt-live-1.1": {
           "status": "deprecated"
         },
+        "gpt-transcribe": {
+          "status": "deprecated"
+        },
         "grok-4.5": {
           "status": "deprecated"
         },
@@ -3396,6 +3402,15 @@
         "grok-imagine-image-2.0": {
           "status": "deprecated"
         },
+        "grok-imagine-video-1.5": {
+          "status": "deprecated"
+        },
+        "grok-imagine-video-1.5-lite": {
+          "status": "deprecated"
+        },
+        "grok-voice-transcribe-2.0": {
+          "status": "deprecated"
+        },
         "hy3-free": {
           "status": "deprecated"
         },
@@ -3409,6 +3424,9 @@
           "status": "deprecated"
         },
         "jev-1.13-free": {
+          "status": "deprecated"
+        },
+        "jev-1.14": {
           "status": "deprecated"
         },
         "kimi-k2": {
@@ -3457,6 +3475,9 @@
           "status": "deprecated"
         },
         "longcat-2.0-free": {
+          "status": "deprecated"
+        },
+        "longcat-2.5-free": {
           "status": "deprecated"
         },
         "longcat-2.5-preview-free": {
@@ -3564,9 +3585,6 @@
         "ring-2.6-1t-free": {
           "status": "deprecated"
         },
-        "seaglass-alpha-free": {
-          "status": "deprecated"
-        },
         "space-bunny-free": {
           "status": "deprecated"
         },
@@ -3577,6 +3595,9 @@
           "status": "deprecated"
         },
         "text-embedding-3-small": {
+          "status": "deprecated"
+        },
+        "tidepool-alpha-free": {
           "status": "deprecated"
         },
         "trinity-large-preview-free": {
@@ -3659,13 +3680,10 @@
       "name": "OpenRouter",
       "models": {
         "openrouter/free": {
-          "name": "[21] OpenRouter Free router"
+          "name": "[18] OpenRouter Free router"
         },
         "baidu/ernie-5.5-flash-preview:free": {
           "name": "[35] ERNIE 5.5 Flash Preview"
-        },
-        "inclusionai/ling-3.2-flash:free": {
-          "name": "[47] Ling 3.2 Flash"
         },
         "particle-ai/particle-1:free": {
           "name": "[42] Particle 1"
@@ -4465,13 +4483,13 @@
         "inclusionai/ling-3.0-flash-vl:free": {
           "status": "deprecated"
         },
-        "inclusionai/ling-3.0-tiny": {
-          "status": "deprecated"
-        },
         "inclusionai/ling-3.0-tiny:free": {
           "status": "deprecated"
         },
         "inclusionai/ling-3.1-flash": {
+          "status": "deprecated"
+        },
+        "inclusionai/ling-3.2-flash": {
           "status": "deprecated"
         },
         "inclusionai/lingsante-3.1-air-vl": {
@@ -5081,9 +5099,6 @@
           "status": "deprecated"
         },
         "nvidia/nemotron-3-ultra-550b-a55b:free": {
-          "status": "deprecated"
-        },
-        "nvidia/nemotron-3.5-content-safety": {
           "status": "deprecated"
         },
         "nvidia/nemotron-3.5-content-safety:free": {
@@ -6526,6 +6541,9 @@
           "status": "deprecated"
         },
         "gemini-4-neon": {
+          "status": "deprecated"
+        },
+        "gemini-4-neon-fast": {
           "status": "deprecated"
         },
         "glm-5.1": {

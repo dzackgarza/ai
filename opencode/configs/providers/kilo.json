@@ -669,7 +669,14 @@
     "recursive/flint-v1.0:free",
     "baidu/ernie-5.5-flash-preview:free",
     "inclusionai/ling-3.2-flash:free",
-    "kilo-auto/free"
+    "kilo-auto/free",
+    "google/gemini-4-neon-fast",
+    "inclusionai/ling-3.2-flash",
+    "inclusionai/lingsante-3.1-air-vl",
+    "upstage/solar-mini-4-5",
+    "upstage/solar-pro-4-contributor",
+    "xiaomi/mimo-v2.6-flash-mopd",
+    "~moonshotai/kimi-pro-latest"
   ],
   "models": {
     "stealth/glyph-cluster": {

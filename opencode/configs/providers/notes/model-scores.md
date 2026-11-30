@@ -173,7 +173,6 @@ Snapshot: 2026-11-25.
 | 50 | DeepSeek V4.1 Flash | `ollama-cloud/deepseek-v4.1-flash`, `opencode/deepseek-v4.1-flash-free`, `openmathos/deepseek/deepseek-v4.1-flash`, `tokenharbor/deepseek-v4.1-flash:free` | anchor: AA v5.0.1 32.40 (1017, max) |
 | 49 | GLM 5.3 | `ollama-cloud/glm-5.3`, `openmathos/z-ai/glm-5.3` | AA v5.0.1 31.55 (max) |
 | 47 | Inkling 2 Small | `ollama-cloud/inkling-2-small`, `openmathos/thinkingmachines/inkling-2-small` | AA v5.0.1 30.68 |
-| 47 | Ling 3.2 Flash | `openrouter/inclusionai/ling-3.2-flash:free` | no AA row. Predecessor Ling 3.1 Flash: AA v5.0.1 29.65 (map: 46) |
 | 46 | MiMo V2.6 Pro | `ollama-cloud/mimo-v2.6-pro` | AA v5.0.1 29.94 |
 | 45 | MiniMax M3.1 Flash | `nvidia/minimaxai/minimax-m3.1-flash`, `ollama-cloud/minimax-m3.1-flash` | AA v5.0.1 29.06 |
 | 44 | Step 5 Preview | `nvidia/stepfun-ai/step-5-preview` | AA v5.0.1 28.52 |
@@ -185,12 +184,11 @@ Snapshot: 2026-11-25.
 | 40 | Big Pickle | `opencode/big-pickle` | placeholder (stealth); the compaction agent uses it |
 | 40 | Glyph Cluster | `kilo/stealth/glyph-cluster` | placeholder (stealth) |
 | 40 | Iceman | `opencode/iceman-free` | placeholder (stealth) |
-| 40 | Tidepool Alpha | `opencode/tidepool-alpha-free` | placeholder (stealth) |
+| 40 | Seaglass Alpha | `opencode/seaglass-alpha-free` | placeholder (stealth) |
 | 38 | Muse Spark Open | `ollama-cloud/muse-spark-open`, `openmathos/meta/muse-spark-open` | AA v5.0.1 24.88 (xhigh) |
 | 35 | DeepSeek V4 Pro (0813) | `ollama-cloud/deepseek-v4-pro:0813` | AA v5.0.1 23.06 (DeepSeek V4 Pro, max). Older generation than the anchor |
-| 35 | LongCat 2.5 | `opencode/longcat-2.5-free` | no AA row. Predecessor LongCat 2.0: AA v4.3.2 19.11, bridged 9.0 (map: 12). Vendor: Terminal-Bench 4.0 38.5 (Sonnet 5.5: 64.14). One generation step on this board has added up to about 38 points (DeepSeek V4 Flash 0420 → V4.1 Flash 1017) |
 | 35 | ERNIE 5.5 Flash Preview | `openrouter/baidu/ernie-5.5-flash-preview:free` | no AA row. OpenRouter: 4.4T tokens, 95% from agentic coding apps; about 470B outside Kilo Code, which promotes it (Hermes Agent 186B against MiMo V2.6 Flash 349B and Ling 3.2 Flash 24B). The served model works in agent loops, so it is not the base checkpoint. Predecessor ERNIE 5.0 (thinking): AA v4.3.2 14.26, bridged 3.5 (map: 4) |
 | 29 | MiniMax M3 | `ollama-cloud/minimax-m3` | AA v5.0.1 19.05 |
 | 26 | Beam | `ollama-cloud/beam`, `opencode/beam-free`, `kilo/reflection/beam-free` | AA v5.0.1 17.66. Vendor claims (Terminal-Bench 2.1 80.1, SWE-bench Pro 66.1) are not confirmed |
-| 21 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 11 OpenRouter free models. Mean of their scores: Ling 3.2 Flash 47, Particle 1 42, Flint 40 (placeholder), ERNIE 5.5 Flash Preview 35; on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
+| 18 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 10 OpenRouter free chat models. Mean of their scores: Particle 1 42, Flint 40 (placeholder), ERNIE 5.5 Flash Preview 35; on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
 | 17 | MiMo V2.5 | `tokenharbor/mimo-v2.5:free` | AA v4.3.2 21.82, bridged 12.1 |
