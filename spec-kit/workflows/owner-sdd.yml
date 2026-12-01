@@ -2,9 +2,8 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 2.4.0
-  description: Evidence-based intake, reproduction-first repair, substantive convergence, contribution alignment
-    and verified delivery
+  version: 3.0.0
+  description: Evidence-based execution, independent contribution review and verified delivery
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -66,7 +65,17 @@ inputs:
   audit_contribution_result:
     type: string
     default: ''
+    enum:
+    - ''
 steps:
+- id: review-baseline
+  type: shell
+  strict: true
+  env:
+    OWNER_SDD_RUN_ID: '{{ context.run_id }}'
+  run: exec speckit-flow _baseline "$OWNER_SDD_RUN_ID"
+  output_format: json
+  timeout: 30
 - id: intake
   type: gate
   verdict_input: intake_result
@@ -286,8 +295,9 @@ steps:
     on_reject: retry
 - id: delivery-loop
   type: do-while
-  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned''
-    or steps.deliver.output.choice != ''delivered'' }}'
+  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.data.verdict !=
+    ''aligned'' or steps.deliver.output.choice != ''delivered'' or steps.review-delivery.output.data.verdict !=
+    ''aligned'' }}'
   max_iterations: 1000000
   steps:
   - id: execute
@@ -310,8 +320,12 @@ steps:
       acceptance for remediation. For implementation/convergence work, execute the global before_implement hook
       from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
       at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when no
-      local extension is registered; reuse an already executed result for unchanged relevant inputs. Other mandatory project hooks
-      still apply. Apply the focused-feedback and evidence-reuse procedure in the shared runbook: one exact case or small file, a 60-second default process bound, one red and one post-fix run, full retained logs, and explicit build/install ownership. Inspect failure evidence before another attempt. Broader acceptance runs once at its planned milestone or in CI; never reconstruct it with batches, regex unions, fan-out, or repeated trials.'
+      local extension is registered; reuse an already executed result for unchanged relevant inputs. Other mandatory
+      project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared runbook:
+      one exact case or small file, a 60-second default process bound, one red and one post-fix run, full retained
+      logs, and explicit build/install ownership. Inspect failure evidence before another attempt. Broader acceptance
+      runs once at its planned milestone or in CI; never reconstruct it with batches, regex unions, fan-out, or
+      repeated trials.'
     options:
     - executed
     - reject
@@ -331,8 +345,8 @@ steps:
       For implementation/convergence work, execute the global before_converge hook from the shared Frontier Simplify
       extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md at the
       corresponding stage, honoring its milestone/stall applicability. Use the global command even when no local
-      extension is registered; reuse an already executed result for unchanged relevant inputs. Other mandatory project hooks still
-      apply.'
+      extension is registered; reuse an already executed result for unchanged relevant inputs. Other mandatory project
+      hooks still apply.'
     options:
     - converged
     - tasks_appended
@@ -343,54 +357,17 @@ steps:
     condition: '{{ steps.converge.output.choice == ''converged'' }}'
     then:
     - id: audit-contribution
-      type: gate
-      verdict_input: audit_contribution_result
-      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform a source-first
-        contribution alignment review of the complete contribution, using the scope and starting revision established
-        at intake and actual committed, staged and unstaged changes plus affected behavior. Recover the full contribution
-        from its existing evidence if necessary; do not audit only HEAD''s last diff or assume unrelated concurrent
-        work belongs to this assignment. Read in full the current applicable constitution, CONTRIBUTING.md and other
-        contribution rules, global, root and every governing ancestor/nested AGENTS.md for affected paths (including
-        old and new paths of moves/deletions), their required referenced policies/skills, and the actual owning
-        specification, plan, tasks, contracts, acceptance criteria and owner instructions. Discover additional affected
-        paths rather than limiting the review to the plan''s file list. Do not invent absent policy or feature artifacts.
-        Check every applicable normative obligation against the actual diff, resulting source, documentation, tests,
-        proofs, dependencies and observable behavior. Check changed policy against its pre-change authority and
-        the explicit authorization; never weaken a requirement or test merely to pass. Use the repository''s required
-        checks and independent evidence, including evidence for previously checked tasks and unrequested or contradictory
-        changes. Reuse verified evidence while its relevant code, tests, fixtures, configuration, dependencies, environment and requirements remain unchanged. A new commit or turn alone does not invalidate it; passing CI alone does not establish semantic compliance.
-        For every introduced, modified, moved, weakened or removed test, load test-guidelines (including its required
-        policy-index and applicable references) in full and audit the actual test and affected implementation assertion
-        by assertion. Check the nontrivial repository-owned guarantee, real production/public boundary, representative
-        inputs, independent oracle and expected failure discrimination; reject mocks, masking, tautologies, helper-only
-        proof, dependency-owned tests, string/shape checks without semantics and redundant process tests. For mathematical
-        work require true mathematical assertions at the owning operation with a theorem, independent computation
-        or published example. Verify regression red/green evidence and unchanged proof burden; review any test cleanup
-        under the skill''s actual cleanup contract. Fix deficient tests without weakening or deleting their required
-        proof, and run the applicable real tests. Discover and read the current frontier-* skills, including frontier-simplify,
-        frontier-simplify-audit and frontier-simplify-review. Apply their applicable methods to the actual contribution:
-        remove invented process and unnecessary machinery, inspect measured support growth and churn when the audit''s
-        milestone or stall conditions apply, and substantiate defects with evidence, refutation/reproduction and
-        affected-sibling checks. Respect their scope and any actual PR review runner budget; do not evade it, confuse
-        exhausted review attempts with convergence, require a new runner, or remove owner-selected infrastructure,
-        real tests or required behavior. Every applicable test-quality or Frontier finding is a contribution defect
-        that must return to repair and fresh review; merely citing a skill or emitting an audit report is not evidence
-        of compliance. For each violation identify the governing source and exact affected file/behavior, evidence
-        and concrete correction. Persist only actionable findings or concise revision-bound verification at their
-        existing owner. Do not create a duplicate audit tracker or merely justify, waive, downgrade or report known
-        violations. Return tasks_appended for ANY unresolved applicable violation or missing required evidence so
-        execute corrects it and convergence and alignment run again. Return aligned only after the complete current
-        contribution satisfies all applicable requirements. Use the existing blocker mechanism only for an indispensable
-        decision or genuine unmet external dependency. Do not request routine approval.'
-      options:
-      - aligned
-      - tasks_appended
-      - reject
-      on_reject: retry
+      type: shell
+      strict: true
+      env:
+        OWNER_SDD_RUN_ID: '{{ context.run_id }}'
+      run: exec speckit-flow _review "$OWNER_SDD_RUN_ID"
+      output_format: json
+      timeout: 330
   - id: deliver-if-converged
     type: if
-    condition: '{{ steps.converge.output.choice == ''converged'' and steps.audit-contribution.output.choice == ''aligned''
-      }}'
+    condition: '{{ steps.converge.output.choice == ''converged'' and steps.audit-contribution.output.data.verdict
+      == ''aligned'' }}'
     then:
     - id: deliver
       type: gate
@@ -404,17 +381,35 @@ steps:
         a genuine owner decision or unmet external dependency. Deliver only the revision/contribution that passed
         the full alignment review. Before publication verify that the reviewed contribution and applicable requirements
         have not changed. If merge, integration, formatter, hook, generated output, spec or governing rules change
-        the reviewed result, inspect the changed inputs, preserve unaffected proof, and repeat the affected review and acceptance. Documentation-only and unrelated formatter changes do not trigger whole-suite or build reruns. Return tasks_appended on any new gap or stale evidence; never declare delivered on
-        unreviewed changes. Do not publish a known nonconforming contribution or close its issue before verification.'
+        the reviewed result, inspect the changed inputs, preserve unaffected proof, and repeat the affected review
+        and acceptance. Documentation-only and unrelated formatter changes do not trigger whole-suite or build reruns.
+        Return tasks_appended on any new gap or stale evidence; never declare delivered on unreviewed changes. Do
+        not publish a known nonconforming contribution or close its issue before verification. Immediately before
+        final publication, after any integration or hook changes, run speckit-flow review {{ context.run_id }}.
+        Proceed only with its current independent aligned result. The command invokes the reviewer; you cannot supply
+        its verdict. A read-only reviewer does not repair or publish the contribution.'
       options:
       - delivered
       - tasks_appended
       - reject
       on_reject: retry
+    - id: review-delivered-result
+      type: if
+      condition: '{{ steps.deliver.output.choice == ''delivered'' }}'
+      then:
+      - id: review-delivery
+        type: shell
+        strict: true
+        env:
+          OWNER_SDD_RUN_ID: '{{ context.run_id }}'
+        run: exec speckit-flow _review "$OWNER_SDD_RUN_ID"
+        output_format: json
+        timeout: 330
 - id: delivery-not-complete
   type: if
-  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned''
-    or steps.deliver.output.choice != ''delivered'' }}'
+  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.data.verdict !=
+    ''aligned'' or steps.deliver.output.choice != ''delivered'' or steps.review-delivery.output.data.verdict !=
+    ''aligned'' }}'
   then:
   - id: delivery-not-complete-failure
     type: shell
