@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 class OwnerWorkflowGateTest(unittest.TestCase):
-    def test_native_start_and_next_return_the_retry_gate(self):
+    def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="owner-sdd-gate-test-")
         self.addCleanup(temp.cleanup)
         workspace = Path(temp.name)
@@ -19,6 +19,34 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
             "integration": "claude", "default_integration": "claude",
         }))
+        self.workspace = workspace
+
+    def test_author_cannot_supply_the_independent_review_verdict(self):
+        started = subprocess.run(
+            ["speckit-flow", "start", "fixture independent contribution review"],
+            cwd=self.workspace, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        run_id = json.loads(started.stdout)["run_id"]
+        completed = subprocess.run(
+            ["specify", "workflow", "resume", run_id,
+             "--input", "intake_result=source",
+             "--input", "execute_result=executed",
+             "--input", "converge_result=converged",
+             "--input", "audit_contribution_result=aligned",
+             "--input", "deliver_result=delivered", "--json"],
+            cwd=self.workspace, capture_output=True, text=True, timeout=30,
+        )
+        self.assertNotEqual(completed.returncode, 0, completed.stdout)
+        inspected = subprocess.run(
+            ["speckit-flow", "next", run_id],
+            cwd=self.workspace, capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(inspected.returncode, 0, inspected.stderr)
+        self.assertNotEqual(json.loads(inspected.stdout)["status"], "completed")
+
+    def test_native_start_and_next_return_the_retry_gate(self):
+        workspace = self.workspace
         completed = subprocess.run(
             ["speckit-flow", "start", "fixture/project#827"],
             capture_output=True,
