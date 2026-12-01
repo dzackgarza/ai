@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import subprocess
 import unittest
 import tempfile
@@ -28,6 +30,48 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             )
         )
         self.workspace = workspace
+
+    def test_convergence_delegates_to_native_subagent_without_codex_cli(self):
+        tools = self.workspace / "native-tools"
+        tools.mkdir()
+        for name in ("speckit-flow", "specify", "python3", "git", "sh", "bash"):
+            executable = shutil.which(name)
+            self.assertIsNotNone(executable, f"Required native command is unavailable: {name}")
+            (tools / name).symlink_to(Path(executable).resolve())
+        env = {**os.environ, "PATH": str(tools), "SPECIFY_INIT_DIR": str(self.workspace)}
+        self.assertIsNone(shutil.which("codex", path=env["PATH"]))
+        started = subprocess.run(
+            ["speckit-flow", "start", "fixture native subagent contribution review"],
+            cwd=self.workspace,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        state = json.loads(started.stdout)
+        for stage, result in (("intake", "source"), ("execute", "executed"),
+                              ("converge", "converged")):
+            self.assertEqual(state["status"], "paused", state)
+            self.assertIn(stage, state["gate"]["step_id"].split(":"), state)
+            advanced = subprocess.run(
+                ["speckit-flow", "advance", state["run_id"], state["occurrence_id"], result],
+                cwd=self.workspace,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(advanced.returncode, 0, advanced.stdout + advanced.stderr)
+            state = json.loads(advanced.stdout)
+        self.assertEqual(state["status"], "paused", state)
+        self.assertEqual(state["execution_state"], "ready", state)
+        self.assertIn("audit-contribution", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(set(state["gate"]["options"]), {"aligned", "tasks_appended", "reject"})
+        instructions = " ".join(state["gate"]["message"].casefold().split())
+        for requirement in ("native", "subagent", "independent", "non-author"):
+            self.assertIn(requirement, instructions)
+        self.assertRegex(instructions, r"\b(?:delegate|delegation|spawn)\b")
 
     def test_author_cannot_supply_the_independent_review_verdict(self):
         started = subprocess.run(
