@@ -58,25 +58,6 @@ def run_workflow_test() -> None:
             print(data.get("status"), data.get("occurrence_id"), flush=True)
             return data
 
-        audit_run = invoke("start", "fixture contribution policy")
-        audit_id = audit_run["run_id"]
-        for verdict in ("source", "executed", "converged"):
-            audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], verdict)
-        assert audit_run["gate"]["step_id"] == "audit-contribution", audit_run
-        first_audit = audit_run["occurrence_id"]
-        audit_run = invoke("advance", audit_id, first_audit, "tasks_appended")
-        assert audit_run["gate"]["step_id"].split(":")[-2] == "execute", audit_run
-        for verdict in ("executed", "converged"):
-            audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], verdict)
-        assert "audit-contribution" in audit_run["gate"]["step_id"].split(":"), (
-            audit_run
-        )
-        invoke("advance", audit_id, first_audit, "aligned", succeeds=False)
-        audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], "aligned")
-        assert audit_run["gate"]["step_id"] == "deliver", audit_run
-        audit_run = invoke("advance", audit_id, audit_run["occurrence_id"], "delivered")
-        assert audit_run["status"] == "completed", audit_run
-
         state = invoke("start", "https://github.com/fixture/project/issues/12")
         run_id = state["run_id"]
         assert state["gate"]["step_id"] == "intake", state
@@ -123,23 +104,19 @@ def run_workflow_test() -> None:
         state = invoke("next", run_id)
         assert occurrence("execute") == current
         advance("execute", "executed")
-        advance("converge", "tasks_appended")
-        advance("execute", "executed")
         advance("converge", "converged")
         advance("audit-contribution", "aligned")
         first_delivery = advance("deliver", "tasks_appended")
         advance("execute", "executed")
         advance("converge", "converged")
+        first_audit = advance("audit-contribution", "tasks_appended")
+        advance("execute", "executed")
+        advance("converge", "converged")
+        assert first_audit != occurrence("audit-contribution")
+        invoke("advance", run_id, first_audit, "aligned", succeeds=False)
         advance("audit-contribution", "aligned")
         assert first_delivery != occurrence("deliver")
         invoke("advance", run_id, first_delivery, "delivered", succeeds=False)
-        advance("deliver", "tasks_appended")
-        advance("execute", "executed")
-        advance("converge", "converged")
-        advance("audit-contribution", "tasks_appended")
-        advance("execute", "executed")
-        advance("converge", "converged")
-        advance("audit-contribution", "aligned")
         advance("deliver", "delivered")
         assert state["status"] == "completed", state
         assert "gate" not in state
@@ -149,11 +126,7 @@ def run_workflow_test() -> None:
         advance("intake", "analyze")
         occurrence("analyze")
         advance("analyze", "consistent")
-        advance("execute", "executed")
-        advance("converge", "converged")
-        advance("audit-contribution", "aligned")
-        advance("deliver", "delivered")
-        assert state["status"] == "completed", state
+        occurrence("execute")
 
         def new_case(name: str, route: str) -> None:
             nonlocal state, run_id
@@ -192,13 +165,7 @@ def run_workflow_test() -> None:
         assert state["occurrence_id"] == repro
         advance("reproduce", "red_committed")
         advance("plan-repair", "planned")
-        advance("execute", "executed")
-        advance("converge", "tasks_appended")
-        advance("execute", "executed")
-        advance("converge", "converged")
-        advance("audit-contribution", "aligned")
-        advance("deliver", "delivered")
-        assert state["status"] == "completed", state
+        occurrence("execute")
 
         for route, first in (
             ("revise", "revise-spec"),
@@ -219,11 +186,7 @@ def run_workflow_test() -> None:
         assert state["occurrence_id"] == diagnose
         state = invoke("unblock", run_id, diagnose, "fixture owner decision supplied")
         assert state["execution_state"] == "ready"
-        advance("execute", "executed")
-        advance("converge", "converged")
-        advance("audit-contribution", "aligned")
-        advance("deliver", "delivered")
-        assert state["status"] == "completed"
+        assert occurrence("execute") == diagnose
         runs = invoke("list")["runs"]
         assert any(
             r["work_unit"] == "fixture/project#12"

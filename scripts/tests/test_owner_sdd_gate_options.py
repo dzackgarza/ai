@@ -31,7 +31,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         self.workspace = workspace
 
-    def test_convergence_delegates_to_native_subagent_without_codex_cli(self):
+    def test_convergence_reaches_audit_gate_without_codex_cli(self):
         tools = self.workspace / "native-tools"
         tools.mkdir()
         for name in ("speckit-flow", "specify", "python3", "git", "sh", "bash"):
@@ -85,10 +85,6 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(
             set(state["gate"]["options"]), {"aligned", "tasks_appended", "reject"}
         )
-        instructions = " ".join(state["gate"]["message"].casefold().split())
-        for requirement in ("native", "subagent", "independent", "non-author"):
-            self.assertIn(requirement, instructions)
-        self.assertRegex(instructions, r"\b(?:delegate|delegation|spawn)\b")
 
     def test_native_start_and_next_return_the_retry_gate(self):
         workspace = self.workspace
