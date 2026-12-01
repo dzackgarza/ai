@@ -25,6 +25,8 @@ REVIEW_DISABLED_FEATURES = (
     "browser_use_full_cdp_access",
     "computer_use",
     "in_app_browser",
+    "multi_agent",
+    "multi_agent_v2",
 )
 
 
@@ -220,6 +222,14 @@ def review_directory(run_id: str) -> Path:
 
 
 def review_baseline(run_id: str) -> dict:
+    state = json.loads((review_directory(run_id) / "state.json").read_text())
+    if (
+        state["current_step_id"] != "review-baseline"
+        or "intake" in state["step_results"]
+    ):
+        raise SystemExit(
+            "Only the initial native baseline occurrence can capture a baseline."
+        )
     reference = f"refs/speckit/{run_id}/baseline"
     existing = git("for-each-ref", "--format=%(objectname)", reference)
     if existing:
@@ -297,20 +307,24 @@ def review_inputs(run_id: str) -> dict:
     )
     if baseline is None:
         reference = f"refs/speckit/{run_id}/baseline"
-        tree = git("for-each-ref", "--format=%(objectname)", reference)
-        if not tree:
-            commit = git(
-                "rev-list",
-                "--first-parent",
-                "--max-count=1",
-                f"--before={state['created_at']}",
-                "HEAD",
+        existing = git("for-each-ref", "--format=%(objectname)", reference)
+        commit = git(
+            "rev-list",
+            "--first-parent",
+            "--max-count=1",
+            f"--before={state['created_at']}",
+            "HEAD",
+        )
+        if not commit:
+            raise SystemExit(
+                "The original contribution baseline cannot be recovered; retain the existing run and recover its intake evidence."
             )
-            if not commit:
-                raise SystemExit(
-                    "The original contribution baseline cannot be recovered; retain the existing run and recover its intake evidence."
-                )
-            tree = git("rev-parse", f"{commit}^{{tree}}")
+        tree = git("rev-parse", f"{commit}^{{tree}}")
+        if existing and existing != tree:
+            raise SystemExit(
+                "The legacy baseline reference does not match the recovered intake baseline."
+            )
+        if not existing:
             git("update-ref", reference, tree, "")
         baseline = {"tree": tree}
     git("cat-file", "-e", f"{baseline['tree']}^{{tree}}")
@@ -698,6 +712,7 @@ def independent_review(run_id: str) -> dict:
         restrictions = [
             part for name in REVIEW_DISABLED_FEATURES for part in ("--disable", name)
         ]
+        restrictions.extend(("-c", "agents.enabled=false"))
         servers = json.loads(
             subprocess.check_output(
                 ["codex", *restrictions, "mcp", "list", "--json"], text=True, timeout=30
