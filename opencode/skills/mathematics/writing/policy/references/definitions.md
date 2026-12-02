@@ -1772,8 +1772,8 @@ class over which the definition ranges.
   the literature's object. The standard name, symbol, and formulation
   are used with their citation (`TERM-20`).
 - The data differ. The object is the author's. The definition stays as
-  the author states it, the term is marked as the document's own
-  (`DEF-26`), and the literature's notion enters after it as a
+  the author states it, the definition says that the term is the document's
+  own (`TERM-20`), and the literature's notion enters after it as a
   proposition or an example: the case that the new definition recovers,
   with a proof, or recorded as a claim to prove.
 

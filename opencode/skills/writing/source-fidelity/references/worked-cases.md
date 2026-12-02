@@ -61,8 +61,9 @@ complete plan is the table of contents of a textbook on complex geometry, and
 the chapter above is what that plan gives.
 
 **`SOURCE004`, the reading.** The notes give each structure a definition and a
-name, use the names in later statements, and put them in the headings. Three of
-the four facts hold; one is enough. The departure from the manifold setting is
+name, use the names in later statements, put them in the headings, and say that
+the material generalizes a standard treatment. The owner's request described the
+notes by these structures. All five facts hold; one is enough. The departure from the manifold setting is
 a choice.
 
 **`SOURCE006`, the verdict.** The audit document says "mixture". The rule asks
@@ -102,7 +103,7 @@ placed on a different underlying object, define a different notion. The name
 structure combines …"). The reader of the book is given a judgement of the
 author's project in the author's voice.
 
-**`SOURCE008`, the gaps.** Two questions are open in the notes: which statement
+**`SOURCE008`, the gaps.** Two questions about the setting of the notes are open: which statement
 replaces the Newlander–Nirenberg theorem for a scheme, and what positivity
 means away from real points. The delivery closed both by a retreat to smooth
 manifolds, where the textbook answers them. They are the research questions of

@@ -125,8 +125,8 @@ Three authorities answer three different questions.
 Do not use one authority to answer another's question.
 
 - For a notion that the author introduces, the source is the only authority on
-  what the notion is. A definition attaches a name to a referent and cannot be
-  false. A reference can show that the author's object is not the reference's
+  what the notion is. A definition attaches a name to a referent. It cannot be
+  false; it can fail to define (`SOURCE008`). A reference can show that the author's object is not the reference's
   object. That is a fact about two objects, and both exist.
 - For standard background that the source recalls or cites, the reference is
   the authority (`SOURCE009`). For a mathematical document,
@@ -262,10 +262,10 @@ These are not errors, and none of them supplies item 2:
   one (`SOURCE008`).
 - The source is short, informal, or unfinished.
 
-An identification that the author makes, such as "treat $(M, C^\infty_M)$ as a
-scheme over $\operatorname{Spec}\mathbb R$", is a definition or a claim. A
-definition cannot be false. A claim is tested by item 2. In neither case is it
-a conflation.
+An identification that the author makes between two kinds of object, such as a
+group read as a category with one object, is a definition or a claim. A
+definition is tested for whether it defines (`SOURCE008`). A claim is tested by
+item 2. In neither case is it a conflation.
 
 ## A correction keeps the object
 
@@ -334,8 +334,10 @@ destination defines the structure for smooth manifolds.
 **Preferred.** The destination defines the structure on the author's class of
 spaces, and records: "Open: an analogue of the theorem for this class."
 
-A definition that presupposes an existence or uniqueness statement which a
-counterexample refutes has an exhibited error. It goes through `SOURCE006` and
+A definition fails to define when its value depends on a choice that it does not
+fix, or when it presupposes an existence or uniqueness statement that a
+counterexample refutes. Two choices with different values, or the
+counterexample, exhibit the error. It goes through `SOURCE006` and
 `SOURCE007`, and it is reported like every other change.
 
 ## References supply background, checks, and special cases
