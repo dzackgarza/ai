@@ -154,6 +154,8 @@ workflow, and that a blocker can be recorded and resolved on the writing run.
 - **FR-007**: The independent review stage MUST require a fresh reader who did
   not write the text, who reads the same skills and the source, and whose
   returned verdict the coordinating agent records without change.
+  On the review route, the fresh reader checks each finding of the review
+  against the text and against the rule that the finding cites.
 - **FR-008**: The delivery stage MUST require a report of every unit of the
   source that was not kept and MUST require that the source stays in place.
 - **FR-009**: On the review route, the stage instructions MUST state that the
