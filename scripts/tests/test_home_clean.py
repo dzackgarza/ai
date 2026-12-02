@@ -71,13 +71,20 @@ class SageCleanupTest(unittest.TestCase):
             pytest = scratch / f"pytest-of-{pwd.getpwuid(os.getuid()).pw_name}" / "pytest-1"
             subprocess.run(["git", "init", "-q", pytest / "test_fixture/consumer"], check=True)
             old = time.time() - 2 * 86400
-            for tree in (stale, recent, locked, pytest):
+            standalone = scratch / "job/.lake/packages/project"
+            bare = scratch / "cache/mirror"
+            subprocess.run(["git", "init", "-q", standalone], check=True)
+            (standalone / "untracked").write_text("scratch")
+            subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+            for tree in (stale, recent, locked, pytest, standalone, bare):
                 for path in (*tree.rglob("*"), tree):
                     os.utime(path, (old, old))
             os.utime(recent / "untracked", None)
             env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
             subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
                            env=env, check=True)
+            self.assertFalse(standalone.exists())
+            self.assertFalse(bare.exists())
             self.assertFalse(repo_scratch.exists())
             self.assertFalse(hourly.exists())
             self.assertFalse(stale.exists())
