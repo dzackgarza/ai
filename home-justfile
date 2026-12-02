@@ -5,6 +5,7 @@ repo := env_var_or_default("REPO", env_var("HOME") / "ai")
 
 # Sync centralized MCP config with ~/.envrc loaded through direnv.
 # Usage: just --justfile ~/ai/home-justfile install-mcps [--dry-run] [--harness codex]
+[private]
 install-mcps *ARGS="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -13,10 +14,12 @@ install-mcps *ARGS="":
 
 # Show available recipes
 # Usage: just
+[private]
 default:
     @just --list
 
 # Reclaim space from host and Sage caches and list extra Git worktrees.
+[private]
 clean:
     @python3 "{{ repo }}/scripts/home-clean"
 
@@ -26,11 +29,13 @@ clean:
 
 # Check all registered providers with canonical usage-limits commands
 # Usage: just usage-limits
+[private]
 usage-limits *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --notify --anchor {{ ARGS }}
 
 # Collect all registered providers as structured JSON
 # Usage: just usage-limits-json
+[private]
 usage-limits-json *ARGS="":
     @uvx --from git+https://github.com/dzackgarza/usage-limits.git usage-limits --json {{ ARGS }}
 
@@ -41,18 +46,22 @@ usage-limits-json *ARGS="":
 _opencode-rebuild:
     @just --justfile {{ repo }}/justfile rebuild
 
+[private]
 opencode-rebuild: _opencode-rebuild _opencode-clear-cache opencode-restart
 
 _opencode-build-permissions:
     @just --justfile {{ repo }}/justfile permissions-apply
 
+[private]
 opencode-build-permissions: _opencode-build-permissions _opencode-clear-cache
 
 _opencode-build-config:
     @just --justfile {{ repo }}/justfile config-build
 
+[private]
 opencode-build-config: _opencode-build-config _opencode-clear-cache
 
+[private]
 opencode-restart:
     systemctl --user restart opencode-serve
     sleep 2

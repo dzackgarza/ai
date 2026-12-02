@@ -1,5 +1,7 @@
-test:
+[private]
+test: typecheck
     uv run pytest
 
+[private]
 typecheck:
     uv run basedpyright .

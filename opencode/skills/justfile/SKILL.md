@@ -34,6 +34,7 @@ one-shot prompts. Apply them before adding any project-specific recipe.
    informative no-op:
    ```just
    [doc("Show available recipes")]
+   [private]
    default:
        @just --list
    ```
@@ -41,40 +42,50 @@ one-shot prompts. Apply them before adding any project-specific recipe.
    `just --list`* below). A public recipe without a description is undocumented.
 4. **QC delegated upstream**, not reimplemented: Git hooks use the upstream
    changed-file checks, and `test-ci` owns required broad QC. Expose the project's
-   focused runner and explicit preparation through the test surface below.
-5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). The
-   public surface is the designed interface; everything else is hidden.
+   focused runner. Keep preparation private.
+5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). Only a test that runs one case or one small file is public.
 
 Canonical skeleton for a project under global QC:
 
 ```just
 [doc("Show available recipes")]
+[private]
 default:
     @just --list
 
 [doc("Build the distribution artifact")]
+[private]
 build:
     @<build-tool> build
 
 [doc("Start the dev/preview server")]
+[private]
 serve: build
     @<build-tool> serve
 
 [doc("Run the project's full acceptance suite")]
+[private]
 test:
     @<native-test-command>
 
 [doc("Check staged source syntax")]
+[private]
 test-commit:
     @ai-review-ci local-check --scope staged
 
 [doc("Check outgoing source syntax")]
+[private]
 test-push:
     @ai-review-ci local-check --scope push
 
 [doc("Run the full shared CI diagnostics")]
+[private]
 test-ci:
     @just -f ~/ai-review-ci/justfiles/<lang>.just -d . test-ci
+
+[doc("Run one Python test file or exact case.")]
+test-file file case="":
+    @ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}}
 
 [private]
 _assemble:
@@ -89,9 +100,9 @@ description in `--list`. This is documentation metadata and is compatible with t
 shared prohibition on code comments.
 
 ```just
-[doc("Build the distribution artifact")]
-build:
-    @cargo build --release
+[doc("Run one Python test file or exact case.")]
+test-file file case="":
+    @ai-test-focus --runner pytest --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}}
 ```
 
 Rules, all verified against `just` behavior:
@@ -103,65 +114,13 @@ Rules, all verified against `just` behavior:
   Shebangs and dependency metadata retain their native meaning; they are not prose comments.
 - `[private]` recipes are hidden from `--list`, so they need no user-facing description.
 - If you cannot write a one-line doc that a user would understand, that is a signal the
-  recipe should be `[private]` or folded into another recipe — see *The recipe list is the
-  project's architecture*.
+  recipe should be private.
 
 ## Interface Design — What Belongs in a Justfile
 
 ### The universal convention: all workflows through just
 
-`just` is the project-management API for every repository on this system. A user should be
-able to clone any project, run `just`, and see the same set of familiar recipes —
-regardless of language, framework, or build tooling. `just run` always starts the app.
-`just test` always runs the test suite. `just build` always produces the artifact.
-
-There are no exceptions. A Rust project does not route `cargo run` directly as the user
-interface. A Node project does not expose `npm run dev` as the canonical entry point.
-These are underlying implementations. The user never needs to know them. They run `just
-run`. The [[justfile/SKILL|justfile]] calls `cargo` or `npm` internally.
-
-Routing workflows directly through language-specific build tools — `cargo run`, `npm run
-build`, `python -m pytest`, `make` — spreads sources of truth across disparate tooling and
-forces the user to do archaeology before interacting with the project. The [[justfile/SKILL|justfile]]
-centralizes the project interface into one place, one command.
-
-### The recipe list is the project's architecture
-
-Every recipe in `just --list` communicates to every future reader: **"this is a distinct, independently useful operation."** If a recipe is not independently useful, exposing it is architectural debt — it pollutes the surface, signals wrong ownership, and normalizes accretion by one-shot prompts.
-
-A recipe should be public only if:
-
-- A human would independently run it (`just build`, `just test`, `just deploy`)
-- It is a necessary composition of private steps that must be documented (e.g., `just release` which builds, tags, publishes)
-- It is genuinely user-facing for the project's audience (e.g., `just serve` for a static site owner)
-
-A recipe should **not** be public if:
-
-- It is only called as a dependency of another recipe (make it `[private]`)
-- It exists because one-shot agents stacked it onto the file without removing or refactoring the recipe it duplicates
-- It does one thing that is a sub-step of a well-known operation (e.g., `assemble` when `build` exists, `sync` when `deploy` exists)
-- It is a one-time setup step presented as a permanent recipe (`setup-hooks`, `init-config` — these belong in documentation, not in `--list`)
-- It wraps a single CLI command with no composition, configuration, or cross-platform abstraction — the CLI command itself is the interface
-
-### Public vs private discipline
-
-Use the `[private]` attribute for any recipe that is an implementation detail:
-
-```just
-[private]
-_generate-manifest:
-    node scripts/generate-manifest.cjs
-
-[private]
-_assemble-assets:
-    rsync -a dist/ {{output_dir}}/assets/
-
-build: _generate-manifest _assemble-assets
-    @echo "Built to {{output_dir}}"
-```
-
-The rule of thumb: **if a recipe name has to be explained to understand when to run it, it probably shouldn't be public.** `just build` is self-explanatory.
-`just assemble`, `just sync`, `just check-hygiene`, `just generate-macros` all require the reader to understand the pipeline's internals — they are internal steps masquerading as entry points.
+`just` is the project-management API for every repository on this system. People and automation can invoke private recipes by name. Agents use `just --list` to find focused tests. A public recipe must select one small test file or one exact case and preserve the runner's assertions. Mark every other recipe and every alias to it `[private]`, including installation, builds, lint, formatting, suite runs, Git hooks and CI. Hook and CI callers continue to invoke their recipes by name.
 
 ### The fossil record problem
 
@@ -175,8 +134,7 @@ If the new behavior is a sub-step of an existing recipe, it should be `[private]
 
 ### Focused feedback and acceptance
 
-Keep these independently useful operations discoverable. Reuse existing equivalent
-names instead of adding aliases for each test framework or story.
+Expose the focused test. Keep preparation, static analysis, and acceptance recipes private.
 
 | Recipe | Scope |
 | --- | --- |
@@ -206,15 +164,7 @@ builds, cache sweeps, installs, or full suites to every checkpoint hook.
 
 ### One entry point per concern
 
-Alongside the focused test surface, expose the project operations people actually run:
-
-```
-just build     # compile + assemble (configurable output)
-just test      # full QC gate (typecheck, unit, integration, snapshots)
-just serve     # dev preview server
-```
-
-Keep implementation substeps private. Preparation and focused test selection remain public because they are independently useful operations.
+Keep the native runner and its setup in one place. Git hooks and CI call private recipes for their assigned checks.
 
 ### Progressive disclosure via CLI, not recipe proliferation
 
@@ -222,15 +172,19 @@ When a project has many granular operations, the [[justfile/SKILL|justfile]] sho
 
 ```just
 # Thin justfile over a CLI
+[private]
 default:
     @opx --help
 
+[private]
 build:
     @opx build
 
+[private]
 test:
     @opx test
 
+[private]
 serve:
     @opx serve
 ```
@@ -339,6 +293,7 @@ When just sees `#!/usr/bin/env X` as the first line of a recipe body, it writes 
 
 ```just
 # Bash with strict mode
+[private]
 deploy:
   #!/usr/bin/env bash
   set -euxo pipefail
@@ -347,6 +302,7 @@ deploy:
 # Python — recipe body IS Python, no heredoc, no subprocess
 # For stdlib-only scripts, #!/usr/bin/env python3 is acceptable.
 # For scripts with dependencies, use the [script] attribute with uv run --script:
+[private]
 analyze:
   #!/usr/bin/env -S uv run --script
   # /// script
@@ -360,6 +316,7 @@ analyze:
   # ✅ uv auto-installs dependencies into an isolated environment
 
 # Node
+[private]
 gen-config:
   #!/usr/bin/env node
   const fs = require('fs')
@@ -378,6 +335,7 @@ When a recipe needs both shell commands AND another language, **split into inter
 
 ```just
 # ✅ Correct: separate recipes, one calls the other
+[private]
 install:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -399,7 +357,7 @@ _write-rc-vars:
 
 Internal recipes:
 
-- Are listed in `just --list` unless you use `[private]`
+- Use `[private]` or a leading underscore to keep the recipe out of `just --list`
 
 - Can be any language
 
@@ -424,12 +382,14 @@ Without a shebang, each recipe line is a separate shell invocation — variables
 
 ```just
 # ❌ Fails — 'fi' runs in a different shell from 'if'
+[private]
 conditional:
   if true; then
     echo 'True!'
   fi
 
 # ✅ Works — shebang makes the whole body a single script
+[private]
 conditional:
   #!/usr/bin/env bash
   if true; then
@@ -449,10 +409,12 @@ version := "1.0.0"
 repo := env_var_or_default("REPO", env_var("HOME") / "myproject")
 
 # Recipe parameter with default
+[private]
 build target="debug":
   cargo build --{{target}}
 
 # Variadic parameters are useful for non-test file processing.
+[private]
 run *files:
   ./process {{files}}
 ```
@@ -468,6 +430,7 @@ By default just prints each command before running it.
 
 ```just
 # Prints the command, then runs it
+[private]
 build:
   cargo build
 
@@ -476,6 +439,7 @@ build:
   cargo build
 
 # Per-line silence in non-shebang recipes
+[private]
 setup:
   @echo "Setting up..."
   mkdir -p dist
@@ -494,13 +458,16 @@ To share state:
 # ✅ Use just variables (evaluated at parse time)
 config_dir := env_var("HOME") / ".config/myapp"
 
+[private]
 install:
   mkdir -p {{config_dir}}
 
+[private]
 clean:
   rm -rf {{config_dir}}
 
 # ✅ Use dependency recipes + uv direct execution
+[private]
 run:
   uv run main.py
 ```
@@ -509,10 +476,11 @@ run:
 
 ## Groups
 
-Groups can organize the public focused-test, preparation, and acceptance recipes. Keep their internal substeps private.
+Groups can organize focused test recipes. Preparation and acceptance recipes remain private.
 
 ```just
 [group('build')]
+[private]
 build:
   cargo build
 
@@ -536,6 +504,7 @@ just --groups     # show group names only
 set script-interpreter := ['uv', 'run', '--script']
 
 [script]
+[private]
 analyze:
   # /// script
   # requires-python = ">=3.11"
@@ -556,12 +525,14 @@ building blocks.
 
 ```just
 # Require a variable to be set
+[private]
 deploy:
   #!/usr/bin/env bash
   : ${DEPLOY_TARGET:?DEPLOY_TARGET must be set}
   echo "Deploying to $DEPLOY_TARGET"
 
 # Confirm before destructive action
+[private]
 drop-db:
   #!/usr/bin/env bash
   read -p "Drop database? [y/N] " confirm

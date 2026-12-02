@@ -16,7 +16,7 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 - `justfile` owns `just install`, `just build`, and `just test`.
 - A skill owned by another repo gets edited and committed *in that repo*.
 - Skill descriptions: one sentence, at most 160 characters, starting with "Use when", naming a concrete object or operation. The routing table is keyed on concrete objects and operations -- not on situations an agent has to classify first.
-- Run `just test` once at the delivery milestone after adding, moving, or deleting a skill. During editing, use `just check-markdown PATH...` for affected ordinary links and inspect the affected WikiLink targets; the complete vault validation belongs at acceptance.
+- Use `just test-skill-cli [CASE]` to check the skill CLI. CI runs the Markdown and skill-vault checks.
 - `opencode/skills/synced/` is Claude Code skill-sync output. It's ignored; leave it.
 - Commit/push hooks perform their declared bounded syntax/layout checks. `just build` prepares changed OpenCode configuration explicitly; `just test-ci` retains the complete build and validation at the CI boundary. Instruction-only changes do not rebuild or query providers.
 
@@ -69,6 +69,9 @@ See [Cursor CLI announcement](https://cursor.com/blog/cli) for details.
 # Set up symlinks and environment variables
 just install
 
+# Register the private Just recipe check and both Stop hooks for Claude Code and Codex
+python3 hooks/install-just-privacy.py
+
 # Build OpenCode config and materialize agents (required)
 just build
 
@@ -83,6 +86,11 @@ agy
 opencode
 kilo
 ```
+
+In Codex, use `/hooks` to review and trust the user `Stop` handlers for
+`unfinished-work.py` and `process-narration.py`, and the `PreToolUse` handler
+for `just-privacy.py`. The latter checks direct shell calls against the selected
+justfile. Git hooks and public recipes can invoke their private helpers.
 
 ## Harnesses
 
