@@ -61,10 +61,9 @@ complete plan is the table of contents of a textbook on complex geometry, and
 the chapter above is what that plan gives.
 
 **`SOURCE004`, the reading.** The notes give each structure a definition and a
-name, use the names in later statements, put them in the headings, and say that
-the material generalizes a standard treatment. The owner's request described the
-notes by these structures. All five facts hold; one is enough. The departure from the manifold setting is
-a choice.
+name, use the names in later statements, and put them in the headings. Three of
+the five facts hold; one is enough. The departure from the manifold setting is a
+choice.
 
 **`SOURCE006`, the verdict.** The audit document says "mixture". The rule asks
 for two items. Item 1, the quoted statement of the notes: the audit gives line
