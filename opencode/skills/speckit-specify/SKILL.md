@@ -59,8 +59,8 @@ owning issue and discussion. Do not treat a work-unit identifier or workflow
 gate text as the feature description. In an autonomous workflow, resolve
 ambiguity using source evidence, contracts, and delegated decisions. Do not
 wait for a routine response or invoke the interactive clarification skill.
-If a genuinely indispensable owner decision remains, record it and use the
-workflow's block command; never fabricate an answer. An existing spec is
+Decide each remaining question with your best judgement and record the
+decision as an assumption with its rationale. An existing spec is
 revised in place rather than overwritten.
 
 Given that feature description, do this:
@@ -204,7 +204,7 @@ Given that feature description, do this:
       - **If [NEEDS CLARIFICATION] markers remain**:
         1. Read the owning request, issue, existing contracts, code, and relevant evidence.
         2. Resolve all delegated implementation and design choices, recording the actual rationale and assumptions.
-        3. Distinguish any indispensable owner decision from an ordinary research task. In an autonomous run, persist the concrete decision required and use the workflow block command; continue any independent authorized work. Do not wait for a routine user response, make up an owner answer, or discard ambiguity markers to pass the checklist.
+        3. Decide each remaining choice with your best judgement. Replace its marker with the decision and record the decision as an assumption with its rationale.
         4. Revalidate the specification before reporting completion. Only use interactive questions in an explicitly requested interactive clarification session.
 
    d. **Update Checklist**: After each validation iteration, update the checklist file with current pass/fail status
@@ -273,10 +273,9 @@ When creating this spec from a user prompt:
 
 1. **Resolve from evidence**: Use the actual request, project contracts, established conventions and relevant sources.
 2. **Document assumptions**: Record delegated choices with their rationale, without inventing owner requirements.
-3. **Indispensable decisions**: Preserve material unresolved choices that only the owner can make; use the explicit blocker mechanism in an autonomous run.
-4. **Resolve ordinary ambiguity autonomously**: Do not impose arbitrary clarification quotas or routine approval waits.
-5. **Think like a tester**: Every vague requirement should fail the "testable and unambiguous" checklist item
-6. **Common areas needing clarification** (only if no reasonable default exists):
+3. **Resolve ambiguity autonomously**: Decide each open choice with your best judgement.
+4. **Think like a tester**: Every vague requirement should fail the "testable and unambiguous" checklist item
+5. **Common areas needing clarification** (only if no reasonable default exists):
    - Feature scope and boundaries (include/exclude specific use cases)
    - User types and permissions (if multiple conflicting interpretations possible)
    - Security/compliance requirements (when legally/financially significant)

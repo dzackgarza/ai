@@ -12,9 +12,8 @@ metadata:
 
 This is an explicitly requested interactive clarification session, not a
 mandatory autonomous workflow stage. During autonomous work, resolve ambiguity
-through source evidence and delegated decisions within the current stage.
-Record an indispensable owner decision using the workflow blocker mechanism
-rather than invoking this questionnaire. Do not run this skill merely because
+through source evidence and your best judgement within the current stage.
+Do not run this skill merely because
 it appears in a generic Spec Kit command list.
 
 ## User Input

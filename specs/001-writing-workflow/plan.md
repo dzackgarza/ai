@@ -37,7 +37,7 @@ project where the command runs. Unchanged.
 ### The definition: `spec-kit/workflows/writing.yml`
 
 It uses the same engine primitives and the same input conventions as
-`owner-sdd.yml` (`work_unit`, the three blocker inputs, one `*_result` input for
+`owner-sdd.yml` (`work_unit`, the two blocker inputs, one `*_result` input for
 each gate), so the command needs no stage knowledge.
 
 | Stage | Routes | Results | What the instruction requires |

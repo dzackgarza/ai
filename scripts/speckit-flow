@@ -98,18 +98,18 @@ def describe(state: dict) -> dict:
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
-    block_kind = inputs.get("block_kind", "")
+    block_reason = inputs.get("block_reason", "")
     state["execution_state"] = (
         ("ready" if gate else "engine_paused")
         if state["status"] == "paused"
         else state["status"]
     )
-    if block_kind and state["status"] == "paused" and gate:
-        state["execution_state"] = f"blocked_{block_kind}"
-        state["block"] = {"kind": block_kind, "reason": inputs["block_reason"]}
+    if block_reason and state["status"] == "paused" and gate:
+        state["execution_state"] = "blocked_dependency"
+        state["block"] = {"reason": block_reason}
     if state["status"] == "paused" and gate:
         state["occurrence_id"] = occurrence(gate)
-        if block_kind:
+        if block_reason:
             state["unblock_command"] = [
                 "speckit-flow",
                 "unblock",
@@ -125,18 +125,17 @@ def describe(state: dict) -> dict:
                 state["occurrence_id"],
                 "<one of gate.options>",
             ]
-            if "block_kind" in inputs:
+            if "block_reason" in inputs:
                 state["block_command"] = [
                     "speckit-flow",
                     "block",
                     run_id,
                     state["occurrence_id"],
-                    "<owner|dependency>",
-                    "<specific blocking evidence>",
+                    "<specific unmet external dependency and evidence>",
                 ]
         if gate["step_id"] == "clarify":
             gate["message"] += (
-                " Resolve ambiguity autonomously from existing evidence and delegated decisions; do not invoke interactive questioning for routine matters. An indispensable unresolved owner decision remains pending."
+                " Resolve ambiguity autonomously, with your best judgement, from existing evidence; do not invoke interactive questioning."
             )
 
     return state
@@ -173,11 +172,10 @@ def main() -> None:
     advance.add_argument("occurrence_id")
     advance.add_argument("result")
     blocked = commands.add_parser(
-        "block", help="Record an actual owner/dependency blocker without advancing."
+        "block", help="Record an unmet external dependency without advancing."
     )
     blocked.add_argument("run_id")
     blocked.add_argument("occurrence_id")
-    blocked.add_argument("kind", choices=("owner", "dependency"))
     blocked.add_argument("reason")
     unblock = commands.add_parser(
         "unblock", help="Reopen the same stage after the recorded blocker is resolved."
@@ -263,36 +261,34 @@ def main() -> None:
             if len(matches) != 1:
                 raise SystemExit("Cannot resolve the pending native gate uniquely.")
             verdict = matches[0]["verdict_input"]
-            kind = saved_inputs.get("block_kind", "")
+            blocked_reason = saved_inputs.get("block_reason", "")
             if args.command == "block":
-                if "block_kind" not in saved_inputs:
+                if "block_reason" not in saved_inputs:
                     raise SystemExit(
                         "This run predates explicit blocker state; retain its pending stage and record the blocker at its owner."
                     )
-                if kind:
+                if blocked_reason:
                     raise SystemExit(
                         "This stage is already blocked; resolve that blocker first."
                     )
                 if not args.reason.strip():
                     raise SystemExit("Specific blocking evidence is required.")
                 inputs.update(
-                    block_kind=args.kind,
                     block_reason=args.reason.strip(),
                     block_resolution="",
                 )
                 inputs[verdict] = "reject"
             elif args.command == "unblock":
-                if not kind or not args.evidence.strip():
+                if not blocked_reason or not args.evidence.strip():
                     raise SystemExit(
                         "An existing blocker and specific resolution evidence are required."
                     )
                 inputs.update(
-                    block_kind="",
                     block_reason="",
                     block_resolution=args.evidence.strip(),
                 )
             else:
-                if kind:
+                if blocked_reason:
                     raise SystemExit(
                         "This stage is blocked. Record the actual resolution with speckit-flow unblock before advancing."
                     )

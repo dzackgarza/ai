@@ -90,7 +90,7 @@ separate named owners and measured bounds; imports/preloads do none of them.
    - **If any checklist has unchecked items**:
      - Display the table with unchecked item counts
      - Investigate each unchecked item and correct the underlying specification, plan, task or implementation deficiency at its owner. Re-run the appropriate requirements review and record its actual verdict.
-     - Do not request routine permission to ignore deficiencies or stop on a checkbox count. Continue authorized repair; use an explicit workflow blocker only for a genuine external prerequisite or indispensable owner decision.
+     - Do not request routine permission to ignore deficiencies or stop on a checkbox count. Continue authorized repair; use an explicit workflow blocker only for an unmet external dependency.
 
    - **If all checklists are checked**:
      - Display the table showing all checklists passed

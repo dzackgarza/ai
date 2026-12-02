@@ -33,7 +33,6 @@ every authorized repository work assignment must start or resume
 `speckit-flow`, including bounded edits and diagnosis. If native Spec Kit
 infrastructure is missing, perform its necessary initialization first.
 Repository presence alone does not require work on an unassigned project.
-Ask only for a genuine indispensable owner decision.
 
 ## Safety Rules
 
@@ -143,9 +142,9 @@ skills, hooks, and actual acceptance checks. Resolve delegated choices from
 evidence without interactive clarification, persist the actual result and use
 the returned advance command. Continue until verified delivery, including
 every repair/convergence iteration. Never skip stages, run a hand-selected
-substitute workflow, or treat task size as an exemption. An indispensable
-owner decision or unmet external dependency uses the workflow's block/unblock
-commands, not a false stage result.
+substitute workflow, or treat task size as an exemption. An unmet external
+dependency uses the workflow's block/unblock commands, not a false stage
+result.
 In a remote session, read and execute the installed hook command file directly if there is
 no slash-command harness. The native artifact prerequisites still apply.
 The shared `speckit-prerequisites` script only calls the upstream checker.
