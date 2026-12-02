@@ -103,7 +103,8 @@ class SageCleanupTest(unittest.TestCase):
 
     def test_home_recipe_clears_container_owned_build(self) -> None:
         project = Path(__file__).resolve().parents[2]
-        namespace = ["unshare", "--user", "--map-auto", "--map-root-user"]
+        pid = Path(f"/run/user/{os.getuid()}/dockerd-rootless/child_pid").read_text().strip()
+        namespace = ["nsenter", "--target", pid, "--user"]
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             repo = root / "gitclones/project"
