@@ -14,15 +14,16 @@ assignment handoffs own the substantive requirements and evidence. The
 Every repository uses these workflows. Every authorized work assignment enters
 through `speckit-flow` before carrying out the assigned work. This includes new and
 existing features, bug repairs, research, refactoring, review and convergence
-work, diagnosis, documentation, policy or configuration edits, and even a
-one-line source correction. A prose deliverable enters the writing workflow;
+work, diagnosis, documentation, and policy or configuration edits. A trivial
+task, as the global instructions define it, takes no run and no reviewer; its
+commit declares it with `SPECKIT_TRIVIAL=1 git commit`. A prose deliverable enters the writing workflow;
 the rest of this runbook, except where it names the writing workflow,
 describes `owner-sdd`. Under `owner-sdd`, an assignment to update only one
 artifact still uses the source route; it does not authorize product
 implementation. A pure
 question without a work assignment requires an answer, not a workflow run.
-No agent may decide that an assignment or repository is too small, unusual,
-or insufficiently initialized to use Spec Kit.
+No agent may decide that a repository is too unusual or insufficiently
+initialized to use Spec Kit.
 
 Install the shared command with `just install-speckit-flow` in `~/ai`
 (also part of `just install`). Run it from the owning project root or set
