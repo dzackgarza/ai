@@ -203,7 +203,7 @@ steps:
   - id: analysis-loop
     type: do-while
     condition: '{{ steps.analyze.output.choice == ''repair'' }}'
-    max_iterations: 1000000
+    max_iterations: 10
     steps:
     - id: analyze
       type: gate
@@ -291,9 +291,9 @@ steps:
     on_reject: retry
 - id: delivery-loop
   type: do-while
-  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned''
-    or steps.deliver.output.choice != ''delivered'' }}'
-  max_iterations: 1000000
+  condition: '{{ steps.converge.output.choice != ''converged'' or (steps.audit-contribution.output.choice != ''aligned''
+    and steps.audit-contribution.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered'' }}'
+  max_iterations: 10
   steps:
   - id: execute
     type: gate
@@ -354,7 +354,10 @@ steps:
     - id: audit-contribution
       type: gate
       verdict_input: audit_contribution_result
-      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Use the running agent''s
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when an earlier review of this run returned
+        findings and the correction since then only applied those findings as the reviewer stated them (a deletion
+        or the stated change) and added nothing else, start no review and submit findings_applied. In every other
+        case use the running agent''s
         native subagent mechanism to delegate this audit to a fresh, independent, non-author subagent. The implementation
         agent coordinates this stage; it must not audit or approve its own work. The reviewer''s whole prompt is
         the Reviewer prompt block of ~/ai/spec-kit/workflows/README.md, with the repository path, this run''s id
@@ -370,19 +373,24 @@ steps:
         findings with evidence and an aligned or tasks_appended verdict. It must not edit, repair, publish, advance
         this run, start another workflow, or delegate another audit. Wait for the reviewer''s completed answer,
         record its actual findings at their existing owner, and submit its unchanged verdict with speckit-flow advance.
-        The author corrects findings through the existing execution and convergence loop before independent re-review.
-        Reuse actual independent review only while its relevant contribution, requirements and evidence remain unchanged.
+        A review after a correction that added anything is a follow-up: list the paths of the earlier reviews
+        below the prompt. When the reviewer returns findings, count the findings of each review of this run. Use
+        speckit-flow block and give those counts when this review returned more findings than the review before
+        it, or when it is the third review of this run that returned findings; the owner decides how the work continues.
+        Otherwise the author corrects the findings through the existing execution and convergence loop.
+        Except under findings_applied, reuse actual independent review only while its relevant contribution, requirements and evidence remain unchanged.
         Missing, incomplete or stale independent review cannot pass; use the existing blocker state for a genuine
         unavailable review capability instead of self-approval.'
       options:
       - aligned
+      - findings_applied
       - tasks_appended
       - reject
       on_reject: retry
   - id: deliver-if-converged
     type: if
-    condition: '{{ steps.converge.output.choice == ''converged'' and steps.audit-contribution.output.choice == ''aligned''
-      }}'
+    condition: '{{ steps.converge.output.choice == ''converged'' and (steps.audit-contribution.output.choice == ''aligned''
+      or steps.audit-contribution.output.choice == ''findings_applied'') }}'
     then:
     - id: deliver
       type: gate
@@ -394,7 +402,7 @@ steps:
         if any obligation remains, delivered only after verified delivery. Resolve delegated decisions from evidence
         and existing contracts. Never wait for routine owner input; persist and use speckit-flow block only for
         a genuine owner decision or unmet external dependency. Deliver only the revision/contribution that passed
-        the full independent alignment review. Before publication verify that the reviewed contribution and applicable
+        the full independent alignment review; a correction that findings_applied covers belongs to it. Before publication verify that the reviewed contribution and applicable
         requirements have not changed. If merge, integration, formatter, hook, generated output, spec or governing
         rules change the reviewed result, inspect the changed inputs, preserve unaffected proof, and obtain independent
         re-review through the running agent''s native subagent mechanism and repeat affected acceptance. Documentation-only
@@ -408,8 +416,8 @@ steps:
       on_reject: retry
 - id: delivery-not-complete
   type: if
-  condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned''
-    or steps.deliver.output.choice != ''delivered'' }}'
+  condition: '{{ steps.converge.output.choice != ''converged'' or (steps.audit-contribution.output.choice != ''aligned''
+    and steps.audit-contribution.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered'' }}'
   then:
   - id: delivery-not-complete-failure
     type: shell

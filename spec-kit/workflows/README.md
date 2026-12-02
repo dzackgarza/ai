@@ -180,9 +180,9 @@ loop is:
 A finding at convergence, contribution alignment, or delivery returns to
 execution. In particular, functional convergence alone cannot reach delivery.
 An earlier audit remains usable only while its relevant contribution and
-requirement bytes remain unchanged. The exceptional native loop guard fails
-the run if exhausted without verified delivery; no iteration count is
-acceptance evidence.
+requirement bytes remain unchanged. The native loop guard fails the run
+after 10 passes without verified delivery; no iteration count is acceptance
+evidence.
 
 ## Writing workflow
 
@@ -345,6 +345,26 @@ valid evidence while the reviewed contribution, governing requirements and
 affected dependencies remain unchanged; a new commit or chat turn alone
 does not invalidate it. Scope cannot discard an attributable change or
 required proof.
+
+### Corrections and the end of the review loop
+
+A review that returns findings does not start an unbounded series of reviews.
+
+- **A correction that only applies the findings takes no new review.** When
+  the author applies each finding as the reviewer stated it (a deletion or
+  the stated change) and adds nothing else, the author submits
+  `findings_applied` at the review gate. The run goes on to delivery.
+- **A correction that adds anything gets a follow-up review.** The author
+  lists the paths of the earlier reviews under the prompt. The reviewer marks
+  each earlier finding closed or open and reviews only the diff of the
+  correction.
+- **The run blocks for the owner when the reviews do not converge.** After a
+  review that returns findings, the author counts the findings of each review
+  of the run. The author uses `speckit-flow block`, with those counts, when
+  the review returned more findings than the review before it, or when it is
+  the third review of the run that returned findings. A rising count shows
+  that the corrections make the defects. Another review does not repair that;
+  the owner decides how the work continues.
 
 ### Focused feedback and evidence reuse
 
