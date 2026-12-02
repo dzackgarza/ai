@@ -130,10 +130,13 @@ steps:
       written, against the assignment and against what you read. transfer: compare the destination with the source
       unit by unit, give each unit of your list one disposition, and check the names mechanically (`SOURCE011`,
       steps 2 and 3). Every route: check the text against the policy index of each skill that the skills stage required.
-      review: check each finding against the text and against the rule that it cites. Return tasks_appended for
-      any gap; return converged only when no gap remains. The number of passes and the writer''s confidence are
-      not evidence. Decide routine questions from the assignment, the source and the repository rules. Use speckit-flow
-      block only for a decision that only the owner can make or for an external dependency that is not met.'
+      Mathematical text: check the mathematics that you wrote or changed. Read each statement against its hypotheses
+      and each proof step by step. Check each correction of the source against the error that you give for it, and
+      read each cited result at its locator in the cited source. review: check each finding against the text and
+      against the rule that it cites. Return tasks_appended for any gap; return converged only when no gap remains.
+      The number of passes and the writer''s confidence are not evidence. Decide routine questions from the assignment,
+      the source and the repository rules. Use speckit-flow block only for a decision that only the owner can make
+      or for an external dependency that is not met.'
     options:
     - converged
     - tasks_appended
@@ -155,9 +158,11 @@ steps:
         The standard is the request file recorded at intake, the repository''s rules and specifications at the starting
         revision, and the skills; you do not restate it. If no request file was recorded at intake, do not write
         one now: say so below the prompt, and the reviewer takes the owner''s words from the session record or the
-        owning issue. Wait for the reader''s completed answer and submit its verdict without change with speckit-flow
-        advance. A missing or incomplete review cannot pass, and neither can a review of a text that changed afterwards.
-        Use the blocker state when no independent reader is available.'
+        owning issue. Wait for the reader''s completed answer and record its conclusion without change with speckit-flow
+        advance. For a mathematical text the reader also checks the mathematics that the writer wrote or changed;
+        when the answer does not cover it, the review is not done. A missing or incomplete review cannot pass, and
+        neither can a review of a text that changed afterwards. Use the blocker state when no independent reader
+        is available.'
       options:
       - aligned
       - tasks_appended

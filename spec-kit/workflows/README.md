@@ -212,8 +212,8 @@ run as they do on an `owner-sdd` run.
 | `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; `source-fidelity` when a source exists; `mathematical-writing-policy` and the repository's writing conventions for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. |
 | `read-source` | `transfer`, `review` | Reads the whole source. For a transfer it names the operation, states what the source does that the standard treatment does not, and lists the units of the source. |
 | `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. |
-| `compare` | all | Compares the destination with the source unit by unit and checks the text against the policy indexes of the skills read. |
-| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. |
+| `compare` | all | Compares the destination with the source unit by unit and checks the text against the policy indexes of the skills read. For mathematical text, checks the mathematics that it wrote or changed. |
+| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. For mathematical text, the reader also checks the mathematics. |
 | `deliver` | all | Reports each unit of the source that is corrected or not kept, leaves the source in place, and publishes as the repository requires. |
 
 The native loop is:
@@ -231,7 +231,15 @@ destination, which it finds from the request file and the contribution. For a tr
 makes its own list of the units of the source, then answers for each unit where
 it is in the destination and whether it is the same. On the review route it
 checks each finding against the text and against the rule that the finding
-cites.
+cites. When the text is mathematical, the reader also checks the mathematics
+that the writer wrote or changed: each statement against its hypotheses, each
+proof step by step, each correction of the source against the error that the
+writer gives for it, and each cited result at its locator in the cited source.
+It reports each error with the step that fails or a counterexample, and it
+names each statement, proof and citation that it did not check. A statement,
+proof or citation that is wrong or not checked is work that remains. This
+check is part of the reading of a text; the rule against a local bug review
+is about code.
 
 ## Contribution alignment
 
@@ -296,8 +304,8 @@ evidence for each point. For each departure, name the sentence of the
 owner's request, the rule or the skill policy. End with your conclusion:
 whether work remains for the author, and which work.
 
-Inspect only. Do not search for bugs: a defect is a finding only when the
-output of a compiler, a type checker or a linter reports it.
+Inspect only. Do not search code for bugs: a defect in code is a finding
+only when the output of a compiler, a type checker or a linter reports it.
 ```
 
 Wait for the reviewer's actual completed response, and keep it at the
