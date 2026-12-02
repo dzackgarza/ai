@@ -24,6 +24,7 @@ if any(snippet in output for snippet in snippets):
         "hookEventName": "Stop",
         "additionalContext": (
             "It looks like you ended your turn with work you know you should finish. "
-            "Reconsider what you can finish now. Do that work before reporting loose ends or progress."
+            "Continue working until the requested task is complete. "
+            "Do not stop to narrate progress or list unfinished tasks."
         ),
     }}))
