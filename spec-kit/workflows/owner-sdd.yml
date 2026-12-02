@@ -74,26 +74,27 @@ steps:
     is this run''s run_id), with the output of `git rev-parse HEAD` and of `git status --short` at this moment.
     Append each later message of the owner about this work, word for word, when it arrives. Never rewrite, shorten
     or summarize this file. The independent reviewer judges the work against it, and you state no acceptance criteria
-    at review time. Git excludes the run directory; do not commit the file or copy it to an issue. Read the actual
-    authorized assignment, owning issue and discussion (if any), dependencies, constitution, existing feature artifacts,
-    code and relevant evidence. Do not create a second issue or replace existing artifacts. Select the earliest
-    applicable path, not a label: feature = new requirements not yet specified; revise = amend an existing spec
-    for changed requirements; plan = valid spec, missing/stale plan; checklist = valid spec and plan, requirements
-    review needed; tasks = valid preceding artifacts, missing/stale tasks; analyze = complete current artifacts.
-    bug = any requested repair of an observed defect or failed acceptance, even if filed as a feature issue (reproduction
-    before correction); research = substantive research, proof or investigation; source = an explicitly bounded
-    source or artifact-only correction (including spec/plan-only work) that does not authorize product implementation,
-    with no behavioral defect; diagnose = requested diagnosis only, no repair authorization. For a mixed feature/defect,
-    bug takes precedence for the observed failure; preserve every authorized requirement. A GitHub issue is a source
-    of work, not a route. Reuse existing obligations and evidence. Resolve delegated decisions from evidence and
-    existing contracts. Never wait for routine owner input; persist and use speckit-flow block only for a genuine
-    owner decision or unmet external dependency. Identify the contribution''s actual starting revision and worktree/issue
-    scope, including pre-existing changes; retain this evidence in the existing owning issue or workstream handoff.
-    Inspect all applicable global, root, ancestor and nested AGENTS.md and contribution rules, the constitution
-    and owning specifications before editing. The final review covers the complete work unit, not just its last
-    commit. Resolve the canonical globally installed stage skills and the shared Frontier extension before proceeding.
-    Use the shared workflow runbook''s Global Frontier hooks procedure; a project-local extension copy or registry
-    is not required. Read the owning repository rules and runbook, including the correct scope of independent reviews.'
+    at review time. Never commit the file or copy it to an issue: before you write it, confirm with `git check-ignore`
+    that Git excludes it, and add the run directory to `.git/info/exclude` when it does not. Read the actual authorized
+    assignment, owning issue and discussion (if any), dependencies, constitution, existing feature artifacts, code
+    and relevant evidence. Do not create a second issue or replace existing artifacts. Select the earliest applicable
+    path, not a label: feature = new requirements not yet specified; revise = amend an existing spec for changed
+    requirements; plan = valid spec, missing/stale plan; checklist = valid spec and plan, requirements review needed;
+    tasks = valid preceding artifacts, missing/stale tasks; analyze = complete current artifacts. bug = any requested
+    repair of an observed defect or failed acceptance, even if filed as a feature issue (reproduction before correction);
+    research = substantive research, proof or investigation; source = an explicitly bounded source or artifact-only
+    correction (including spec/plan-only work) that does not authorize product implementation, with no behavioral
+    defect; diagnose = requested diagnosis only, no repair authorization. For a mixed feature/defect, bug takes
+    precedence for the observed failure; preserve every authorized requirement. A GitHub issue is a source of work,
+    not a route. Reuse existing obligations and evidence. Resolve delegated decisions from evidence and existing
+    contracts. Never wait for routine owner input; persist and use speckit-flow block only for a genuine owner decision
+    or unmet external dependency. Identify the contribution''s actual starting revision and worktree/issue scope,
+    including pre-existing changes; retain this evidence in the existing owning issue or workstream handoff. Inspect
+    all applicable global, root, ancestor and nested AGENTS.md and contribution rules, the constitution and owning
+    specifications before editing. The final review covers the complete work unit, not just its last commit. Resolve
+    the canonical globally installed stage skills and the shared Frontier extension before proceeding. Use the shared
+    workflow runbook''s Global Frontier hooks procedure; a project-local extension copy or registry is not required.
+    Read the owning repository rules and runbook, including the correct scope of independent reviews.'
   options:
   - feature
   - revise

@@ -50,7 +50,8 @@ steps:
     is this run''s run_id), with the output of `git rev-parse HEAD` and of `git status --short` at this moment.
     Append each later message of the owner about this work, word for word, when it arrives. Never rewrite, shorten
     or summarize this file. The independent reviewer judges the work against it, and you state no acceptance criteria
-    at review time. Git excludes the run directory; do not commit the file or copy it to an issue. Read the assignment,
+    at review time. Never commit the file or copy it to an issue: before you write it, confirm with `git check-ignore`
+    that Git excludes it, and add the run directory to `.git/info/exclude` when it does not. Read the assignment,
     its owning issue (if any) and the repository''s rules for writing. This workflow is for a prose deliverable:
     a paper, a chapter, notes, a documentation page, a report, or a review of one of these. An edit of AGENTS, prompt,
     skill, directive or policy text is prose and uses this workflow: verify its meaning and its diff. Start code,
