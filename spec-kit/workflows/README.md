@@ -308,9 +308,10 @@ select from it or reinterpret it. It cannot manufacture the response, adopt
 a reviewer persona to approve its own work, or advance before review
 finishes. If native subagents are unavailable, obtain genuine external
 independent review and wait for its actual result. Missing, incomplete,
-invalid, or stale review evidence blocks delivery. A response is incomplete
-when its conclusion does not rest on a reading of the texts. Do not record
-it; give the review to another fresh reviewer.
+invalid, or stale review evidence blocks delivery. When the reviewer says
+that it did not do a part of the review, the review is not done. Do not
+record it. Send the reviewer back to do that part, or give the review to
+another fresh reviewer.
 
 The reviewer reads the request file and the governing sources directly.
 When no request file exists, the reviewer finds the owner's text in the

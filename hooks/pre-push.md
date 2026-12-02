@@ -1,6 +1,6 @@
 # Push publication directive
 
-Let the push hook run its declared bounded checks once. Read their actual scope:
+The push hook has run its declared bounded checks. Do not repeat them by hand. Read their actual scope:
 syntax checks do not establish behavioral correctness.
 
 The shared Spec Kit contribution-alignment stage owns the substantive review before
