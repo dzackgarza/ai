@@ -101,6 +101,28 @@ class SageCleanupTest(unittest.TestCase):
             self.assertIn(f"worktree {locked}\n", registrations)
             subprocess.run([*git, "show-ref", "--verify", "refs/heads/stale"], check=True)
 
+    def test_home_recipe_clears_container_owned_build(self) -> None:
+        project = Path(__file__).resolve().parents[2]
+        namespace = ["unshare", "--user", "--map-auto", "--map-root-user"]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            repo = root / "gitclones/project"
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            build = repo / ".scratch/worktree/.lake/build"
+            build.mkdir(parents=True)
+            (build / "Syntax.ir").touch()
+            subprocess.run([*namespace, "chown", "-R", "1001:1001", build], check=True)
+            scratch = root / "tmp"
+            scratch.mkdir()
+            env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
+            try:
+                subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
+                               env=env, check=True)
+                self.assertFalse(build.exists())
+                self.assertEqual(list(root.glob(".clean-*")), [])
+            finally:
+                subprocess.run([*namespace, "chown", "-Rh", "0:0", root], check=True)
+
     def test_sage_cleanup(self) -> None:
         script = Path(__file__).resolve().parents[1] / "home-clean"
         docker = Path.home() / "bin/docker"
