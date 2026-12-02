@@ -322,6 +322,10 @@ outside the standard case. These gaps are the research questions of the source.
   records open questions.
 - Do not close a gap by a retreat to the case where a textbook closes it. That
   is a restriction (`SOURCE007`).
+- A true observation about the foundations of the author's setting ("this
+  object is not a scheme in the standard sense", "this step is analytic") is a
+  question about the setting. Record it with the others. It does not remove the
+  setting.
 
 **Banned.** The source defines a structure on a class of spaces. A theorem
 needed for one of its properties is proved only for smooth manifolds. The
