@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import pwd
 import shutil
 import subprocess
 import tarfile
@@ -42,6 +43,47 @@ class SageCleanupTest(unittest.TestCase):
             subprocess.run([just, "-f", project / "home-justfile", "clean"], env=env, check=True)
             self.assertTrue((repo / ".ruff_cache/entries").is_file())
             self.assertFalse((repo / ".pytest_cache").exists())
+
+    def test_home_recipe_expires_inactive_temporary_checkouts(self) -> None:
+        project = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            scratch = root / "tmp"
+            scratch.mkdir()
+            repo = root / "gitclones/project"
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            git = ["git", "-C", repo]
+            subprocess.run([*git, "-c", "core.hooksPath=/dev/null", "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                            "commit", "-qm", "Initial", "--allow-empty"], check=True)
+            stale = scratch / "stale"
+            recent = scratch / "recent"
+            nested = recent / "nested"
+            locked = scratch / "locked"
+            for tree in (stale, recent, nested, locked):
+                subprocess.run([*git, "worktree", "add", "-qb", tree.name, tree], check=True)
+                (tree / "untracked").write_text("scratch")
+            subprocess.run([*git, "worktree", "lock", locked], check=True)
+            pytest = scratch / f"pytest-of-{pwd.getpwuid(os.getuid()).pw_name}" / "pytest-1"
+            subprocess.run(["git", "init", "-q", pytest / "test_fixture/consumer"], check=True)
+            old = time.time() - 2 * 86400
+            for tree in (stale, recent, locked, pytest):
+                for path in (*tree.rglob("*"), tree):
+                    os.utime(path, (old, old))
+            os.utime(recent / "untracked", None)
+            env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
+            subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
+                           env=env, check=True)
+            self.assertFalse(stale.exists())
+            self.assertFalse(nested.exists())
+            self.assertFalse(pytest.exists())
+            self.assertTrue(recent.exists())
+            self.assertTrue(locked.exists())
+            registrations = subprocess.check_output([*git, "worktree", "list", "--porcelain"], text=True)
+            self.assertNotIn(f"worktree {stale}\n", registrations)
+            self.assertNotIn(f"worktree {nested}\n", registrations)
+            self.assertIn(f"worktree {recent}\n", registrations)
+            self.assertIn(f"worktree {locked}\n", registrations)
+            subprocess.run([*git, "show-ref", "--verify", "refs/heads/stale"], check=True)
 
     def test_sage_cleanup(self) -> None:
         script = Path(__file__).resolve().parents[1] / "home-clean"
