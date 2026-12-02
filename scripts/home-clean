@@ -42,30 +42,6 @@ for proc in Path("/proc").glob("[0-9]*"):
             raise
 
 
-def disposable_clone(path, canonical):
-    """Accept only a worker publish clone whose entire history is on published main."""
-    def git(*args):
-        return subprocess.check_output(["git", "-C", path, *args]).strip()
-
-    if not (path / ".git").is_dir() or (path / ".git").is_symlink():
-        return False
-    try:
-        origin = subprocess.check_output(["git", "-C", canonical, "remote", "get-url", "origin"]).strip()
-        if git("remote", "get-url", "origin") != origin or git("remote") != b"origin":
-            return False
-        if git("status", "--porcelain", "--untracked-files=all", "--ignored", "--ignore-submodules=none"):
-            return False
-        records = git("worktree", "list", "--porcelain", "-z").split(b"\0\0")
-        if len([record for record in records if record]) != 1:
-            return False
-        tip = subprocess.check_output(["git", "-C", canonical, "ls-remote", "--exit-code",
-                                      "origin", "refs/heads/main"]).split()[0]
-        return (not git("rev-list", "--all", "--reflog", "HEAD", "--not", tip)
-                and not git("fsck", "--full", "--unreachable"))
-    except subprocess.CalledProcessError:
-        return False
-
-
 def matches_review_archive(tree, archive):
     """Compare an extracted source tree to its sibling tarball without extracting it."""
     if tree.is_symlink() or not tree.is_dir() or archive.is_symlink() or not archive.is_file():
@@ -316,24 +292,30 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
 
     reported = set()
     for directory, children, files in os.walk(scratch):
-        if ".git" in children or ".git" in files:
-            path = Path(directory)
-            marker = path / ".git"
-            if path != scratch and path.resolve() == path and not marker.is_symlink():
-                if marker.is_file() and expired_tree(path):
+        path = Path(directory)
+        if path == scratch:
+            continue
+        marker = path / ".git"
+        bare = ".git" not in children and "HEAD" in files and "objects" in children and "refs" in children
+        if bare or ".git" in children or ".git" in files:
+            gitdir = path if bare else marker
+            if path.resolve() == path and not gitdir.is_symlink() and expired_tree(path):
+                if gitdir.is_file():
                     discard_worktree(path)
-                elif marker.is_dir() and path.parent == scratch:
-                    name, separator, suffix = path.name.rpartition("-publish-")
-                    canonical = (Path("/repos") if sage else home / "gitclones") / name
-                    if (separator and suffix and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name)
-                            and canonical.is_dir() and expired_tree(path) and disposable_clone(path, canonical)):
+                elif gitdir.is_dir():
+                    result = subprocess.run(["git", "--git-dir", gitdir, "rev-parse", "--is-bare-repository"],
+                                            capture_output=True)
+                    registrations = gitdir / "worktrees"
+                    if (result.returncode == 0 and (not bare or result.stdout.strip() == b"true")
+                            and not (registrations.is_dir() and any(registrations.iterdir()))):
                         discard(path)
             if not path.exists():
                 children.clear()
                 continue
             print(f"Temporary Git checkout: {directory}")
             reported.add(path)
-        children[:] = [name for name in children if name not in (".git", "node_modules", ".venv", ".lake")]
+        if ".git" in children:
+            children.remove(".git")
 
     checkouts = home / "gitclones"
     volumes = home / ".local/share/docker/volumes"
