@@ -46,8 +46,10 @@ steps:
   type: gate
   verdict_input: intake_result
   message: 'Work unit: {{ inputs.work_unit }}. First, before any other act, record the acceptance standard. Write
-    the owner''s messages that assign this work, word for word, to `.specify/workflows/runs/RUN_ID/request.md` (RUN_ID
+    the owner''s messages that assign this work, from every session that holds one, word for word, to `.specify/workflows/runs/RUN_ID/request.md` (RUN_ID
     is this run''s run_id), with the output of `git rev-parse HEAD` and of `git status --short` at this moment.
+    Search the session records of every agent tool and every machine that the owner used for this work, and list
+    in the file the records that you searched.
     Append each later message of the owner about this work, word for word, when it arrives. Never rewrite, shorten
     or summarize this file. The independent reviewer judges the work against it, and you state no acceptance criteria
     at review time. Never commit the file or copy it to an issue: before you write it, confirm with `git check-ignore`
