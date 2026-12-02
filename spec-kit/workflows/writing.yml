@@ -47,13 +47,14 @@ steps:
   verdict_input: intake_result
   message: 'Work unit: {{ inputs.work_unit }}. Read the assignment, its owning issue (if any) and the repository''s
     rules for writing. This workflow is for a prose deliverable: a paper, a chapter, notes, a documentation page,
-    a report, skill or instruction text, or a review of one of these. Start code, test, configuration and tooling
-    work with the owner-sdd workflow. Select the route by the deliverable. draft = new prose with no source text.
-    transfer = a copy-edit, edit, rewrite, migration or synthesis of an existing text. review = inspection of a
-    text, with findings as the only deliverable. For a transfer, name the operation in the word that the assignment
-    uses; the operation fixes what may change. Identify the starting revision of the text. Decide routine questions
-    from the assignment, the source and the repository rules. Use speckit-flow block only for a decision that only
-    the owner can make or for an external dependency that is not met.'
+    a report, or a review of one of these. Start code, test, configuration and tooling work, and an edit of AGENTS,
+    prompt, skill, directive or policy text, with the owner-sdd workflow. Select the route by the deliverable. draft
+    = new prose with no source text; a text that has a source is never a draft. transfer = a copy-edit, edit, rewrite,
+    migration or synthesis of an existing text. review = inspection of a text, with findings as the only deliverable.
+    For a transfer, name the operation in the word that the assignment uses; the operation fixes what may change.
+    Identify the starting revision of the text. Decide routine questions from the assignment, the source and the
+    repository rules. Use speckit-flow block only for a decision that only the owner can make or for an external
+    dependency that is not met.'
   options:
   - draft
   - transfer
@@ -170,10 +171,11 @@ steps:
         that passed the independent review. If the text changed after that review, return tasks_appended. transfer:
         the delivery message lists first, by name, each unit of the source that is corrected or not kept (`SOURCE012`),
         and the source stays in place (`SOURCE013`). review: deliver the findings; the text under review is unchanged.
-        Commit and publish as the repository''s rules require, and verify the result. Return tasks_appended if an
-        obligation remains; return delivered only after verified delivery. Decide routine questions from the assignment,
-        the source and the repository rules. Use speckit-flow block only for a decision that only the owner can
-        make or for an external dependency that is not met.'
+        Commit and publish as the repository''s rules require, and verify the result. Repair a publication failure
+        at this stage when the text is unchanged; it is not a tasks_appended result. Return tasks_appended if an
+        obligation for the text remains; return delivered only after verified delivery. Decide routine questions
+        from the assignment, the source and the repository rules. Use speckit-flow block only for a decision that
+        only the owner can make or for an external dependency that is not met.'
       options:
       - delivered
       - tasks_appended

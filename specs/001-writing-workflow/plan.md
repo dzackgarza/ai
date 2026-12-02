@@ -93,6 +93,12 @@ writing run. The disposable-project setup that `test_owner_sdd.py` has moves to
 a shared module, `spec-kit/workflows/flow_project.py`, because it now has two
 callers. `just test-speckit-flow` takes the workflow name and runs its file.
 
+Each call of the command starts the Spec Kit CLI, so the time of an exercise is
+its number of calls. The existing exercise took 86 s before this feature and
+82 s after it: it was over the 60-second focused budget before, and this
+feature does not change its number of calls. The writing exercise took 57 s on
+a loaded host and is run with a 60-second bound.
+
 ### The instructions
 
 - `spec-kit/workflows/README.md`: the opening and the scope section name two

@@ -17,8 +17,9 @@ existing features, bug repairs, research, refactoring, review and convergence
 work, diagnosis, documentation, policy or configuration edits, and even a
 one-line source correction. A prose deliverable enters the writing workflow;
 the rest of this runbook, except where it names the writing workflow,
-describes `owner-sdd`. An assignment to update only one artifact still
-uses the source route; it does not authorize product implementation. A pure
+describes `owner-sdd`. Under `owner-sdd`, an assignment to update only one
+artifact still uses the source route; it does not authorize product
+implementation. A pure
 question without a work assignment requires an answer, not a workflow run.
 No agent may decide that an assignment or repository is too small, unusual,
 or insufficiently initialized to use Spec Kit.
@@ -133,8 +134,11 @@ tasks, progress, and evidence. Migrate earlier vault or tracker records at
 their owner, preserving IDs, order, prerequisites, acceptance criteria, and
 evidence before retiring the old tracker.
 
-`start` reuses an existing run of the selected workflow for the same identity,
-including a completed run. One identity can have a run in each workflow. GitHub issue URL and shorthand normalize to the same key. A new run
+Every `.yml` file in this directory is a shared workflow; its file stem is the
+identifier that `--workflow` accepts. `start` reuses an existing run of the
+selected workflow for the same identity, including a completed run. One
+identity can have a run in each workflow. GitHub issue URL and shorthand
+normalize to the same key. A new run
 requires a genuinely new authorized work unit or revision (use its distinct
 stable identity). Do not create a new run just because a conversation
 ended. If multiple existing runs make identity ambiguous, inspect evidence
@@ -181,9 +185,9 @@ acceptance evidence.
 ## Writing workflow
 
 Use `writing` when the deliverable is prose for a reader: a paper, a chapter,
-notes, a documentation page, a report, skill or instruction text, or a review
-of one of these. Code, tests, configuration, tooling and computation use
-`owner-sdd`. An assignment with a deliverable of each kind runs each part under
+notes, a documentation page, a report, or a review of one of these. Code,
+tests, configuration, tooling and computation use `owner-sdd`; so does an edit
+of `AGENTS`, prompt, skill, directive or policy text, on its source route. An assignment with a deliverable of each kind runs each part under
 its own workflow. The workflow has no specification, plan or task stages: the
 assignment and the source text are the specification of a piece of writing.
 
@@ -297,7 +301,9 @@ stages when its inputs remain valid.
 
 ### Review procedure
 
-The independent auditor applies this procedure to the complete contribution.
+The independent auditor applies this procedure to the complete contribution
+of an `owner-sdd` run. The independent reader of a `writing` run applies the
+procedure of the [Writing workflow](#writing-workflow) section.
 The author supplies the existing requirements and evidence, then corrects
 findings through the same convergence loop.
 

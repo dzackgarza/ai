@@ -187,15 +187,17 @@ workflow, and that a blocker can be recorded and resolved on the writing run.
   writing stage.
 - **SC-003**: An agent starts a writing run with one command and one added
   argument.
-- **SC-004**: The existing workflow's exercise passes unchanged after the
-  change to the shared command.
+- **SC-004**: The existing workflow's exercise keeps every assertion and passes
+  after the change to the shared command.
 
 ## Assumptions
 
 - An assignment uses the writing workflow when its deliverable is prose for a
-  reader: a paper, a chapter, notes, a documentation page, a report, skill or
-  instruction text, or a review of one of these. Code, tests, configuration,
-  tooling and computation use the existing workflow. An assignment with a
+  reader: a paper, a chapter, notes, a documentation page, a report, or a
+  review of one of these. Code, tests, configuration, tooling and computation
+  use the existing workflow. So does an edit of `AGENTS`, prompt, skill,
+  directive or policy text: the global instruction file assigns it to the
+  source route of the existing workflow. An assignment with a
   deliverable of each kind runs each part under its own workflow.
 - A start command that names no workflow starts the existing workflow, so every
   documented invocation keeps its meaning.

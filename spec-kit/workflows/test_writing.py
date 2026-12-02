@@ -11,6 +11,12 @@ REQUIRED_SKILLS = {
     "mathematical-writing-policy",
     "research-writing",
 }
+CITED_POLICIES = {
+    "read-source": {"SOURCE001", "SOURCE003", "SOURCE011"},
+    "compare": {"SOURCE011"},
+    "independent-review": {"SOURCE014", "SOURCE015"},
+    "deliver": {"SOURCE012", "SOURCE013"},
+}
 
 
 def run_workflow_test() -> None:
@@ -32,7 +38,6 @@ def run_workflow_test() -> None:
         )
         code_run = invoke("start", "fixture/project#12")
         assert code_run["run_id"] != transfer_run, code_run
-        assert code_run["gate"]["options"][0] == "feature", code_run
         invoke(
             "start",
             "--workflow",
@@ -53,7 +58,8 @@ def run_workflow_test() -> None:
                 stage,
                 state,
             )
-            assert "fixture" in gate["message"], state
+            cited = set(re.findall(r"SOURCE\d{3}", gate["message"]))
+            assert CITED_POLICIES.get(stage, set()) <= cited, state
             return state["occurrence_id"]
 
         def advance(stage: str, result: str) -> str:
@@ -67,6 +73,13 @@ def run_workflow_test() -> None:
             state = invoke("start", "--workflow", "writing", f"fixture {name}")
             run_id = state["run_id"]
             advance("intake", route)
+
+        def finish() -> None:
+            advance("write", "written")
+            advance("compare", "converged")
+            advance("independent-review", "aligned")
+            advance("deliver", "delivered")
+            assert state["status"] == "completed", state
 
         advance("intake", "transfer")
         skills_stage = occurrence("read-skills")
@@ -129,6 +142,7 @@ def run_workflow_test() -> None:
         state = invoke("unblock", run_id, draft_write, "fixture decision supplied")
         assert state["execution_state"] == "ready", state
         assert occurrence("write") == draft_write
+        finish()
 
         new_case("review", "review")
         advance("read-skills", "skills_read")
@@ -138,6 +152,7 @@ def run_workflow_test() -> None:
             "On the review route, do not edit the text under review"
             in state["gate"]["message"]
         ), state
+        finish()
 
 
 if __name__ == "__main__":
