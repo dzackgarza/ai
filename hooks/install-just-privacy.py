@@ -11,10 +11,12 @@ if uv is None:
     raise SystemExit("Install uv before registering the Just hook.")
 command = shlex.join([uv, "run", "--locked", "--script", str(script)])
 stop_command = shlex.join(["python3", str(script.with_name("unfinished-work.py"))])
+narration_command = shlex.join(["python3", str(script.with_name("process-narration.py"))])
 for relative, event, matcher, hook_command in (
     (".claude/settings.json", "PreToolUse", "Bash", command),
     (".codex/hooks.json", "PreToolUse", "Bash|exec_command|shell_command|local_shell|shell", command),
     (".claude/settings.json", "Stop", "", stop_command),
+    (".claude/settings.json", "Stop", "", narration_command),
 ):
     path = (Path.home() / relative).resolve()
     settings = json.loads(path.read_text()) if path.exists() else {}

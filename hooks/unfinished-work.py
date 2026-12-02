@@ -1,5 +1,4 @@
-import json
-import sys
+from stop_feedback import prompt_on_match
 
 snippets = (
     "i stopped", "i've stopped", "i have stopped", "stopping here", "i paused", "i halted",
@@ -18,13 +17,9 @@ snippets = (
     "did not restart it", "didn't restart it",
 )
 
-output = (json.load(sys.stdin).get("last_assistant_message") or "").casefold().replace("’", "'")
-if any(snippet in output for snippet in snippets):
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "Stop",
-        "additionalContext": (
-            "It looks like you ended your turn with work you know you should finish. "
-            "Continue working until the requested task is complete. "
-            "Do not stop to narrate progress or list unfinished tasks."
-        ),
-    }}))
+prompt_on_match(
+    snippets,
+    "It looks like you ended your turn with work you know you should finish. "
+    "Continue working until the requested task is complete. "
+    "Do not stop to narrate progress or list unfinished tasks.",
+)
