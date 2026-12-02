@@ -349,7 +349,6 @@ _write-rc-vars:
   from pathlib import Path
   rc = Path.home() / '.bashrc'
   text = rc.read_text()
-  [private]
   if 'MY_APP_HOME' not in text:
       rc.write_text(text + '\nexport MY_APP_HOME=' + str(Path.home() / '.config/myapp') + '\n')
 ```
