@@ -9,9 +9,16 @@ description: "Use when revising an existing scholarly manuscript or integrating 
 Read the root document, affected includes, and adjacent argument before editing.
 Establish the audience, requested change, document class, bibliography, macro files,
 and build command from the project. Ask only for information these sources cannot
-settle. Keep the existing genre, organization, voice, notation, and claims except
-where the requested revision requires a change. Creation templates and proof-format
+settle. Keep the existing genre, organization, voice, notation, definitions, and claims
+except where the requested revision requires a change. Creation templates and proof-format
 defaults do not authorize restructuring an existing manuscript.
+
+The manuscript is the source of the revision. Apply
+[[writing/source-fidelity/source-fidelity|working from a source]]: name the operation
+that the request asks for (`SOURCE001`), and state what the manuscript does that
+the standard treatment does not (`SOURCE003`). A notion that the manuscript
+defines is the manuscript's. A reference shows what the literature's notion is; it
+does not show that the manuscript's notion is wrong (`SOURCE002`).
 
 Match the revision to the request. A local correction stays local. Do not impose a
 survey format, graduate tutorial, length target, section scheme, title formula,
@@ -26,6 +33,10 @@ scope, check the derivation, domain of validity, dimensions or units where relev
 and supporting citation. Retain qualifications and distinctions during compression.
 Repair established gaps within the authorized scope; otherwise identify the passage,
 the missing justification, and a possible correction with its remaining uncertainty.
+A repair is a correction in the sense of `SOURCE007`: it has an exhibited error, and
+it keeps the object, its name, and its generality. A manuscript's own definition that
+no theorem yet supports has an open question, not a gap to repair (`SOURCE008`). Do
+not restrict the definition to the case that a reference covers.
 Use examples or expanded derivations when they resolve a real reader difficulty.
 
 When integrating supplied material:
@@ -66,4 +77,6 @@ pages, including changed equations, references, and page breaks. Rebuild after t
 last source edit. A successful build establishes typesetting, not mathematical truth.
 Build helpers must preserve the project's conventions; page bounds require an actual
 task constraint. Deliver the requested source and output, with verification and any
-material unresolved limits stated accurately.
+material unresolved limits stated accurately. The delivery message names each
+definition, claim, or passage of the manuscript that the revision did not keep
+(`SOURCE012`).

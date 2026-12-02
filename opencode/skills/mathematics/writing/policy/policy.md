@@ -287,7 +287,7 @@ that decide the position.
 | Counting | a count, or a set of representatives, with no classifying structure under it | a groupoid named and then counted by hand; "groupoid cardinality" for a plain count | the groupoid as a construction; embeddings, comparison morphisms, and classes distinguished; the class set as $\pi_0$, the class number as its cardinality, the mass as the groupoid cardinality | `DEF-43`, `DEF-40`, `NOT-4`, `TERM-7` |
 | Ontology | the set-level statement with no derived object | "homotopy pullback" or "derived" with the projections and coherence absent | the derived or higher-categorical object with its projections and coherence; the classical statement as its truncation | `DEF-9`, `DEF-36`, `DEF-32`, `STR-4` |
 | Coordinates | the form as a matrix; properties of the form as determinant conditions; a codomain coarser than the construction determines | "intrinsic" asserted over an argument that computes in a basis | the form as a morphism; the Gram matrix after a basis is chosen; properties through the adjoint and its sequence; the codomain the construction determines, with the monomorphism into the coarse object named | `DEF-39`, `PR-58`, `PR-61`, `SYM-16`, `EV-10` |
-| Fluency | a local term, symbol, or adjective where the document or the literature already has one; a first-principles definition of a notion the literature names; a hypothesis named by an undefined term; an established object re-described in prose | a local name recorded beside the standard one | the established term and symbol, with its citation, and the document's definition as its instance; the document's own symbol at every occurrence, including every later statement; the hypothesis written as its condition; semantic macros with their operands | `TERM-16`, `TERM-17`, `TERM-19`, `TERM-20`, `TERM-7`, `MA-19`, `NOT-4`, `NOT-6`, `NOT-7` |
+| Fluency | a local term, symbol, or adjective where the document or the literature already has one; a first-principles definition of a notion the literature names; a hypothesis named by an undefined term; an established object re-described in prose | a local name recorded beside the standard one; the literature's notion in the place of a notion that the author defines with different data | the established term and symbol, with its citation, and the document's definition as its instance; the author's own notion under the author's name, with the standard notion as the case it recovers; the document's own symbol at every occurrence, including every later statement; the hypothesis written as its condition; semantic macros with their operands | `TERM-16`, `TERM-17`, `TERM-19`, `TERM-20`, `TERM-7`, `MA-19`, `NOT-4`, `NOT-6`, `NOT-7`, `DEF-51` |
 | Architecture | a catch-all chapter; a fact filed where it was first needed; classical background exposed at the document's own level | chapters named after theories whose bodies are lists of facts | general pairings, bilinear modules, lattices, discriminant forms, then the definite, indefinite, hyperbolic, embedding, and arithmetic theories; Eichler and Miranda–Morrison theory as developments of their own; classical notions cited at first use | `SEC-9`, `SEC-12`, `SEC-13`, `SEC-14`, `SEC-15`, `SEC-19` |
 | Blocks | a Proposition as a container for a definition, a computation, and a remark; a claim inside a definition; a definition inside an example; a result inside a remark; the claim or the defined term after a paragraph of constructions | typed blocks with the wrong types: a Theorem for a computation, a Lemma for a definition's consequence | one lede per block, first after its hypotheses; the block type as the logical status of its content; claim and hypotheses in the block, the construction in the proof; a definition's consequences as a proposition after it; a computation as an example; a failed implication as a counterexample; a characterization as a proposition, not the definition; the equality or containment of two defined objects as a proposition, not a "comparison" remark or table; every sentence between blocks that has the form of a claim as a labelled statement | `DEF-44`, `SEC-11`, `SEC-7`, `SEC-16`, `SEC-18`, `SEC-22`, `SEC-23`, `DEF-16`, `DEF-22`, `EX-2`, `PR-64` |
 | Commentary | a sentence about the mathematics in place of the mathematics: that a notion is standard, carries more information, differs from another, is defined independently of another, or behaves additively; a causal metaphor for an implication | the commentary kept with a formula appended | the statement with its hypotheses and citation; the equations; the map that separates the two notions; the comparison of two objects with the hypotheses of equality and the separating element; the implication in logical vocabulary | `PR-51`, `PR-52`, `PR-74`, `PR-78`, `PR-79`, `EV-11`, `CITE-4`, `SEC-17` |
@@ -376,6 +376,16 @@ adopts. That mathematics comes from the sources the document draws on and from
 its house conventions. A quoted source statement, such as an exam problem,
 keeps the source's wording and notation.
 
+When the copy is made from the author's own source (notes, a draft, an
+earlier manuscript), that source decides the definitions, their names, and
+their generality. [[writing/source-fidelity/source-fidelity|working from a source]]
+governs what the transfer changes, and it applies before the rules below. A
+rule here that prefers the literature's term or formulation applies to a notion
+of the author's source only when that notion is the literature's notion
+(`DEF-51`). A notion that the author defines differently from the textbook is the
+content of the document. It is not a defect of terminology, precision, or
+rigour, and no rule of this policy replaces it with the textbook's.
+
 ## House conventions
 
 Each repository's `CONTRIBUTING.md` fixes what depends on its medium and
@@ -452,6 +462,10 @@ failure that produced them.
   transformation scope, and its level and consumer are recorded first.
 - Never write a definition or a citation from memory. Read the source and
   transcribe from it (`DEF-2`, `CITE-1`).
+- The source of a notion is the place that defines it: the author's notes for
+  a notion that the author introduces, the literature for a notion of the
+  literature. Transcribe each from its own source. A textbook is not the
+  source of the author's notion (`DEF-51`).
 - The [[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] also
   apply to every artifact that this policy governs.
 
@@ -508,7 +522,9 @@ A change to this policy requires the same work it demands of other writing.
   support it.
 - Ground every preferred form in a standard formulation, structure, or
   convention found by reading textbooks and papers. Read the standard source
-  and transcribe from it. Do not invent the preferred form from memory.
+  and transcribe from it. Do not invent the preferred form from memory. For a
+  notion that the document's author introduces, the author's source is the
+  ground of the preferred form (`DEF-51`).
 - When a later correction shows that an earlier rule has the wrong model,
   rewrite or delete the earlier rule. An appended stronger rule that leaves
   the contradiction authoritative keeps the defect.
