@@ -284,7 +284,13 @@ commit, a report or a message to you. None of these is a standard.
 Write down each requirement from the owner's text before you read the
 author's account. Then read "Contribution alignment" in
 ~/ai/spec-kit/workflows/README.md and apply the procedure that it gives for
-the WORKFLOW workflow.
+the WORKFLOW workflow. For a writing run, that procedure is the last
+paragraph of "Writing workflow" in the same file: read the skills, the
+whole source and the whole destination.
+
+Alignment is a judgment of meaning. Make it by reading the texts and
+comparing what they say. A count of names, terms, files or commits is not
+a comparison. Neither is a search hit, or the author's record of the work.
 
 Inspect only. Do not search for bugs: a defect is a finding only when the
 output of a compiler, a type checker or a linter reports it. Each finding
@@ -292,6 +298,13 @@ names the sentence of the owner's request, the rule or the skill policy
 that the contribution breaks. Return findings with
 evidence and one verdict for each request of the owner: aligned or
 tasks_appended.
+
+Start your answer with the list of the texts that you read in full. For a
+writing run with a source, then give your own list of the units of the
+source and, for each unit, its place in the destination and whether the
+statement there says the same. An answer without these, or one that says
+a part of the procedure was not done, is not a review and gives no
+verdict.
 ```
 
 Wait for the reviewer's actual completed response. It returns findings and
@@ -302,7 +315,10 @@ occurrence. The coordinating agent cannot manufacture the response, adopt a
 reviewer persona to approve its own work, or advance before review finishes.
 If native subagents are unavailable, obtain genuine external independent
 review and wait for its actual result. Missing, incomplete, invalid, or stale
-review evidence blocks delivery.
+review evidence blocks delivery. A response is incomplete when it lacks what
+the last paragraph of the prompt requires, or when its verdict rests on a
+count or a search and not on the texts. Do not record a verdict from it;
+give the review to another fresh reviewer.
 
 The reviewer reads the request file and the governing sources directly.
 When no request file exists, the reviewer finds the owner's text in the
