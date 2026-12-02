@@ -8,6 +8,11 @@ For claims about the source, authorship, or novelty of a result or method,
 apply [[mathematics/writing/policy/references/citations|CITE-10]].
 Search beyond the local collection and credit the argument actually used.
 
+When notes, a draft, or a manuscript is the input, apply
+[[writing/source-fidelity/source-fidelity|working from a source]] before the subskill. The
+author's definitions, claims, and questions are the research; the literature is
+their background and their check, and does not replace them.
+
 - [[research-writing/revision/revision|revision]] — revise an existing manuscript or integrate supplied sources while preserving its scope and conventions.
 
 - [[research-writing/synthesis/synthesis|synthesis]] — combine evidence-linked sources.

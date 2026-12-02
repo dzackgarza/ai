@@ -114,7 +114,7 @@ def run_workflow_test() -> None:
         advance("converge", "converged")
         assert first_audit != occurrence("audit-contribution")
         invoke("advance", run_id, first_audit, "aligned", succeeds=False)
-        advance("audit-contribution", "aligned")
+        advance("audit-contribution", "findings_applied")
         assert first_delivery != occurrence("deliver")
         invoke("advance", run_id, first_delivery, "delivered", succeeds=False)
         advance("deliver", "delivered")

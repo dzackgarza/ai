@@ -527,6 +527,11 @@ coin a paraphrase for a notion that representation theory, lattice
 theory, or another established field already names; do not introduce new
 letters for objects with standard symbols.
 
+The rule governs the name of an object that the literature has. An object
+that the author defines with different defining data is not that object,
+and the author's term for it is not a synonym to remove. `DEF-51` gives the
+comparison that decides.
+
 **Banned:** "a lattice with no repeated constituents" for *simple /
 completely reducible*; a project coinage for what the literature calls
 reducible, indecomposable, or semisimple; renaming $\widetilde\Orth(L)$
@@ -777,6 +782,13 @@ literature. When it does, the standard form is used with its citation at
 first occurrence and the document's own definition is written as an
 instance of it. When it does not, the coinage is defined once
 (`DEF-26`) and the definition says that the term is the document's own.
+
+"The literature already has one" is a statement about the object, not
+about the word. A definition of the author whose defining data differ
+from the standard definition is not a re-derivation of the standard
+object, even when it reuses the standard word. The standard notion is
+then cited as the case that the author's definition recovers, and the
+author's definition stays (`DEF-51`).
 
 Observed in `dzackgarza/research` (working tree over `57c8eb1cb0`):
 `research/lattice-theory/discriminant-forms-and-genus.md`, the

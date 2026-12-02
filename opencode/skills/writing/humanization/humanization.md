@@ -127,7 +127,10 @@ When given text to humanize:
 
 2. **Rewrite problematic sections** — replace AI-isms with natural alternatives.
 
-3. **Preserve meaning** — keep the core message intact.
+3. **Preserve meaning** — keep every term the author defines, every claim with its
+   scope, and every qualification. Humanization is an edit: it changes sentences
+   and changes no content ([[writing/source-fidelity/source-fidelity|working from a source]],
+   `SOURCE001`).
 
 4. **Maintain voice** — match the intended tone (formal, casual, technical, etc.). If a
    voice sample was provided, match it specifically.

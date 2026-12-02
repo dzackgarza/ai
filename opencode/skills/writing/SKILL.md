@@ -23,8 +23,15 @@ a different rule. New policies must be indexed here and in their owning file.
 | `AGENT001`–`AGENT023` | [[writing/agent-audiences/agent-audiences#policy-index|Agent-audience policy index]] |
 | `HUMAN001`–`HUMAN030` | [[writing/humanization/humanization#policy-index|Humanization policy index]] |
 | `COPY001`–`COPY014` | [[writing/technical-copy/technical-copy#policy-index|Technical-copy policy index]] |
+| `SOURCE001`–`SOURCE015` | [[writing/source-fidelity/source-fidelity#policy-index|Source-fidelity policy index]] |
 
 ## Routing
+
+When the task takes an existing text as its input (a rewrite, an edit, a
+copy-edit, a migration, a synthesis), apply
+[[writing/source-fidelity/source-fidelity|working from a source]] first. It fixes what the
+operation may change, what a correction is, and what the delivery reports. Then
+apply the specialist for the kind of prose.
 
 For scholarly prose and reports about research, apply `CITE-10` before
 assigning credit for a result, proof, or method.
@@ -38,6 +45,7 @@ For an existing scholarly manuscript, use
 pass, use [[llm-failure-modes/scholarly-prose|scholarly prose patterns]] to distinguish
 an evidenced editorial defect from a useful rhetorical or technical construction.
 
+- [[writing/source-fidelity/source-fidelity|source fidelity]] — rewrite, edit, copy-edit, migrate, or synthesize an existing text without loss of what its author put there.
 - [[writing/documentation/documentation|documentation]] — technical documentation and runbooks.
 - [[writing/agent-audiences/agent-audiences|agent audiences]] — prompts, instructions, and skill bodies.
 - [[writing/clarity/clarity|clarity]] — concise, readable prose.

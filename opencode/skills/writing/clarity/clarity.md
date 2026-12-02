@@ -96,6 +96,12 @@ contextual editorial pass. Demonstrate redundancy, vagueness, or overstatement b
 changing a rhetorical construction. Useful contrast, parallelism, and precise
 technical terms take precedence over mechanical simplification.
 
+A clarity pass over another person's text is an edit. It keeps each term the
+author defines, each claim with its scope, and each qualification
+([[writing/source-fidelity/source-fidelity|working from a source]], `SOURCE001`). A term
+that the author defines and repeats is not clutter. "A reader could misread this"
+does not license a change of meaning (`SOURCE005`, `SOURCE006`).
+
 ### Avoid Pseudo-Explanation
 
 **Policy: [[writing/technical-copy/technical-copy#explain-dont-perform-explanation|COPY002]]**

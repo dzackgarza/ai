@@ -33,8 +33,15 @@ use the notion it defines.
 
 ## `DEF-3`: Correct at the defining occurrence
 
-If the document's definition conflicts with the literature, correct it at the
-defining occurrence and repair its dependents. Do not shadow it locally.
+If the document's definition of a notion of the literature misstates that
+notion, correct it at the defining occurrence and repair its dependents. Do not
+shadow it locally.
+
+The rule applies when the document takes the notion from the literature: it
+cites the literature for the definition, or uses the literature's theorems about
+it. A definition that the document's author introduces, with defining data that
+differ from the literature's, does not conflict with the literature. It defines
+a different object, and it stands (`DEF-51`).
 
 ## `DEF-4`: Statements are numbered blocks
 
@@ -1743,3 +1750,76 @@ statement "$\Orth^+(L)=\Orth(L)\cap\ker\sigma_+$" for every lattice
 $L$; and the proposition "if $L$ is negative definite, then
 $\Orth^+(L)=\Orth(L)$; if $L$ is positive definite, then
 $\Orth^+(L)=\SO_\bR(L)$", with its proof.
+
+## `DEF-51`: A definition of the author with different defining data defines a different object
+
+The document, or the author's source for it, can define a notion whose
+defining data differ from those of the nearest notion of the literature:
+a different underlying object, a different structure, a different
+condition, a wider class. That definition does not misstate the
+literature's notion. It defines another object. The author's definition
+is its defining occurrence, under the author's name for it, at the
+author's generality.
+
+The rules that prefer the literature's term, symbol, and formulation
+(`DEF-3`, `DEF-41`, `TERM-16`, `TERM-20`, and the Fluency gradient)
+apply to a notion of the document when it is the literature's notion.
+The test is a comparison. Write the defining data of the two definitions
+side by side: the underlying object, the structure, the conditions, the
+class over which the definition ranges.
+
+- The data agree, or an equivalence is proved or cited. The object is
+  the literature's object. The standard name, symbol, and formulation
+  are used with their citation (`TERM-20`).
+- The data differ. The object is the author's. The definition stays as
+  the author states it, the definition says that the term is the document's
+  own (`TERM-20`), and the literature's notion enters after it as a
+  proposition or an example: the case that the new definition recovers,
+  with a proof, or recorded as a claim to prove.
+
+Three things are not grounds for the first branch when the data differ.
+
+- The author uses a word of the literature ("scheme", "lattice",
+  "Kähler") for the wider notion. The reuse of a word by an author who
+  defines it is a definition.
+- A theorem of the literature has hypotheses that do not cover the
+  author's setting. The theorem stays a theorem about its own setting. A
+  hypothesis that the defining expression does not use belongs to a
+  theorem, not to the definition (`DEF-50`).
+- The author's notion is unfinished: a property that the standard notion
+  has is not proved for it. That is an open question about the new
+  object, and it is recorded where the house records open questions.
+
+A substitution of the literature's object for the author's passes every
+other rule of this policy. The result has a cited definition, standard
+terminology, and complete proofs. Only the comparison with the author's
+source shows the defect, so make the comparison whenever a definition is
+written or revised from a source of the author
+([[writing/source-fidelity/source-fidelity|working from a source]],
+`SOURCE007`, `SOURCE009`).
+
+Observed in `dzackgarza/research` at `8afc9b1f77`:
+`writing/calculus-on-schemes.md`, heading "The algebraic analogue" and
+the definition `def:calculus-kahler`, and
+`docs/calculus-source-audit.md`. The author's notes define a "Kähler
+scheme". The chapter defines a Kähler structure on a smooth manifold,
+with textbook citations, and the term "Kähler scheme" does not occur in
+it. The audit document records the change as "a correction of the
+setting, not a claim that the original generality was established".
+
+**Banned:** the manifold definition in the place of the author's
+definition, with the sentence "The Newlander–Nirenberg conclusion
+concerns smooth manifolds. In particular, replacing
+$\mathcal O_{X_{\mathbb C}}$ by a kernel of a projected derivation does
+not, by that theorem, produce an algebraic scheme"; and the table row
+"Kähler condition | One can state the tensor equations for algebraic
+$J,g,\omega$. | The Kähler structure combines integrability, positivity,
+and $d\omega=0$."
+
+**Preferred:** the definition of a Kähler scheme as the author's notes
+state it; then a proposition that, for a smooth manifold $M$, a Kähler
+structure on $(M,C^\infty_M)$ in the sense of that definition is a
+Kähler structure on $M$ in the sense of the cited textbook, with its
+proof or recorded as a claim to prove; then the open question: the
+statement that takes the place of the Newlander–Nirenberg theorem in
+the author's setting.

@@ -83,7 +83,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(state["execution_state"], "ready", state)
         self.assertIn("audit-contribution", state["gate"]["step_id"].split(":"), state)
         self.assertEqual(
-            set(state["gate"]["options"]), {"aligned", "tasks_appended", "reject"}
+            set(state["gate"]["options"]), {"aligned", "findings_applied", "tasks_appended", "reject"}
         )
 
     def test_native_start_and_next_return_the_retry_gate(self):

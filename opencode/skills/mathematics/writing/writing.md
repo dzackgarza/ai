@@ -11,6 +11,12 @@ the defaults below do not authorize a conversion. Check exposition with
 [[llm-failure-modes/scholarly-prose|scholarly prose patterns]], preserving precise
 mathematical language and the qualifications on every claim.
 
+When the content comes from the author's own notes or draft, apply
+[[writing/source-fidelity/source-fidelity|working from a source]] before the defaults below.
+The notes decide the definitions, their names, and their generality. A notion of
+the notes that differs from the textbook notion is the author's object, not an
+error ([[mathematics/writing/policy/references/definitions|`DEF-51`]]).
+
 ## Philosophy
 
 Mathematical writing is the economical, logically organized presentation of

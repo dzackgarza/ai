@@ -11,7 +11,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from collections.abc import Iterator
 
-WORKFLOW = Path(__file__).resolve().parents[1] / "spec-kit/workflows/owner-sdd.yml"
+DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
+WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
 
 
 def native(*args: str) -> dict:
@@ -41,8 +42,8 @@ def output(value: dict) -> None:
 
 def current(run_id: str) -> dict:
     state = native("status", run_id)
-    if state.get("workflow_id") != "owner-sdd":
-        raise SystemExit("Not an owner-sdd workflow run.")
+    if state.get("workflow_id") not in WORKFLOWS:
+        raise SystemExit("Not a run of a shared workflow.")
     return state
 
 
@@ -143,15 +144,22 @@ def describe(state: dict) -> dict:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Drive the shared native Spec Kit workflow in the current agent; the workflow owns all transitions."
+        description="Drive a shared native Spec Kit workflow in the current agent; the workflow owns all transitions."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     start = commands.add_parser(
-        "start", help="Start one workflow for an owning issue or feature."
+        "start",
+        help="Start one run of a shared workflow for an owning issue, feature or assignment.",
+    )
+    start.add_argument(
+        "--workflow",
+        choices=sorted(WORKFLOWS),
+        default="owner-sdd",
+        help="Shared workflow to run: owner-sdd for code, tests, configuration and tooling; writing for prose. Default: owner-sdd.",
     )
     start.add_argument("work_unit")
     commands.add_parser(
-        "list", help="List native workflow runs in the current project."
+        "list", help="List the runs of every shared workflow in the current project."
     )
     inspect = commands.add_parser(
         "next", help="Return the exact pending stage and permitted outcomes."
@@ -193,10 +201,10 @@ def main() -> None:
     with lock():
         if args.command in {"list", "start"}:
             runs = native("status")["runs"]
-            owner_runs = [r for r in runs if r["workflow_id"] == "owner-sdd"]
+            shared_runs = [r for r in runs if r["workflow_id"] in WORKFLOWS]
             if args.command == "list":
                 summaries = []
-                for row in owner_runs:
+                for row in shared_runs:
                     summary = describe(current(row["run_id"]))
                     summaries.append({**row, **summary})
                 output({"runs": summaries})
@@ -204,8 +212,9 @@ def main() -> None:
             identity = work_identity(args.work_unit)
             matches = [
                 r
-                for r in owner_runs
-                if work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
+                for r in shared_runs
+                if r["workflow_id"] == args.workflow
+                and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
             ]
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
@@ -219,7 +228,12 @@ def main() -> None:
             if matches:
                 output(describe(current(matches[0]["run_id"])))
                 return
-            state = native("run", str(WORKFLOW), "--input", f"work_unit={identity}")
+            state = native(
+                "run",
+                str(WORKFLOWS[args.workflow]),
+                "--input",
+                f"work_unit={identity}",
+            )
             output(describe(state))
             return
 
