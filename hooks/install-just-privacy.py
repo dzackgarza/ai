@@ -10,14 +10,16 @@ uv = shutil.which("uv")
 if uv is None:
     raise SystemExit("Install uv before registering the Just hook.")
 command = shlex.join([uv, "run", "--locked", "--script", str(script)])
-for relative, matcher in (
-    (".claude/settings.json", "Bash"),
-    (".codex/hooks.json", "Bash|exec_command|shell_command|local_shell|shell"),
+stop_command = shlex.join(["python3", str(script.with_name("unfinished-work.py"))])
+for relative, event, matcher, hook_command in (
+    (".claude/settings.json", "PreToolUse", "Bash", command),
+    (".codex/hooks.json", "PreToolUse", "Bash|exec_command|shell_command|local_shell|shell", command),
+    (".claude/settings.json", "Stop", "", stop_command),
 ):
     path = (Path.home() / relative).resolve()
     settings = json.loads(path.read_text()) if path.exists() else {}
-    groups = settings.setdefault("hooks", {}).setdefault("PreToolUse", [])
-    entry = {"matcher": matcher, "hooks": [{"type": "command", "command": command}]}
+    groups = settings.setdefault("hooks", {}).setdefault(event, [])
+    entry = {"matcher": matcher, "hooks": [{"type": "command", "command": hook_command}]}
     if entry not in groups:
         groups.append(entry)
         path.parent.mkdir(parents=True, exist_ok=True)

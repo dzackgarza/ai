@@ -69,7 +69,7 @@ See [Cursor CLI announcement](https://cursor.com/blog/cli) for details.
 # Set up symlinks and environment variables
 just install
 
-# Register the private Just recipe check for Claude Code and Codex
+# Register the private Just recipe check and Claude Code's unfinished-work Stop hook
 python3 hooks/install-just-privacy.py
 
 # Build OpenCode config and materialize agents (required)
