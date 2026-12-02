@@ -162,6 +162,7 @@ git -C <repo> worktree list
 - No debris: no temp files, dead code, commented-out blocks, or orphaned experiments.
 - Tests assert intended end-to-end behaviour through real paths. Focused feedback should take seconds; investigate any run exceeding 60 seconds. Larger acceptance suites belong at planned milestones/CI and retain all required assertions.
 - Mathematical code is accepted by *true assertions about the mathematics* at the owner of each operation — never by consumer integration tests, ports, or migration contracts.
+- **Never write a state machine or a graph as prose.** Anything with the structure of a state machine or graph (e.g. decision procedures, workflows, dependency relationships) goes in a language or data structure that expresses it — never Markdown prose or tables, which can't be checked for errors, analyzed, or audited. Pick a language built for the structure: TLA+ model-checked with TLC for state machines; DOT/Graphviz, networkx, or a graph language for (di)graphs.
 - Preserve native authored source (LaTeX, TikZ) rather than replacing it with generated output.
 - Significant architecture starts with alternatives and a recommendation; implement what I choose unless planned elsewhere.
 - A directive authorizes changing what it names plus what that strictly requires. Anything you can't prove you created this session is my work — preserve it.
