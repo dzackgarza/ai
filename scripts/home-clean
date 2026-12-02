@@ -4,6 +4,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import pwd
 import re
 import shutil
 import stat
@@ -46,7 +47,7 @@ def disposable_clone(path, canonical):
     def git(*args):
         return subprocess.check_output(["git", "-C", path, *args]).strip()
 
-    if path.joinpath(".git").is_symlink():
+    if not (path / ".git").is_dir() or (path / ".git").is_symlink():
         return False
     try:
         origin = subprocess.check_output(["git", "-C", canonical, "remote", "get-url", "origin"]).strip()
@@ -55,23 +56,10 @@ def disposable_clone(path, canonical):
         if git("status", "--porcelain", "--untracked-files=all", "--ignored", "--ignore-submodules=none"):
             return False
         records = git("worktree", "list", "--porcelain", "-z").split(b"\0\0")
-        linked = (path / ".git").is_file()
-        if linked:
-            common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
-            if Path(os.fsdecode(common)).resolve() != (canonical / ".git").resolve():
-                return False
-            record = next((r for r in records if r.split(b"\0")[0] == b"worktree " + os.fsencode(path)), b"")
-            if not record or any(f.startswith(b"locked") for f in record.split(b"\0")):
-                return False
-            if any(b"\0prunable" in r for r in records):
-                return False
-        elif len([r for r in records if r]) != 1:
+        if len([record for record in records if record]) != 1:
             return False
         tip = subprocess.check_output(["git", "-C", canonical, "ls-remote", "--exit-code",
                                       "origin", "refs/heads/main"]).split()[0]
-        if linked:
-            history = git("reflog", "show", "--format=%H", "HEAD").splitlines()
-            return not git("rev-list", "HEAD", *history, "--not", tip)
         return (not git("rev-list", "--all", "--reflog", "HEAD", "--not", tip)
                 and not git("fsck", "--full", "--unreachable"))
     except subprocess.CalledProcessError:
@@ -141,6 +129,47 @@ def recently_used_cache(path: Path) -> bool:
         print(f"Cache changed during cleanup: {path}", flush=True)
         return True
     return False
+
+
+def expired_tree(path):
+    def expired(entry):
+        info = entry.lstat()
+        return info.st_uid == uid and info.st_dev == device and info.st_mtime < cutoff
+
+    def fail(error):
+        raise error
+
+    try:
+        device = home.stat().st_dev
+        if not expired(path):
+            return False
+        for base, directories, files in os.walk(path, onerror=fail):
+            for name in directories + files:
+                entry = Path(base) / name
+                if not expired(entry):
+                    return False
+                if name == ".git" and entry != path / ".git" and name in files:
+                    return False
+    except OSError:
+        return False
+    return True
+
+
+def worktree_registration(path):
+    result = subprocess.run(
+        ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-dir"],
+        capture_output=True,
+    )
+    if result.returncode != 0 or len(result.stdout.splitlines()) != 2:
+        return None
+    common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
+    if (registration.parent != common / "worktrees" or registration.resolve() != registration
+            or registration.stat().st_dev != home.stat().st_dev or registration.stat().st_uid != uid
+            or (registration / "locked").exists()):
+        return None
+    if (registration / "gitdir").read_bytes() != os.fsencode(path / ".git") + b"\n":
+        return None
+    return registration, registration.stat()
 
 
 for tool in (("trash", "trash-empty", "git") if sage else ("trash", "trash-empty", "git", "lsof")):
@@ -241,22 +270,45 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
     if cron_log.is_file() and cron_log.stat().st_mtime < cutoff:
         discard(cron_log)
 
+    pytest_root = scratch / f"pytest-of-{pwd.getpwuid(uid).pw_name}"
+    if pytest_root.is_dir() and not pytest_root.is_symlink() and pytest_root.stat().st_uid == uid:
+        for run in pytest_root.iterdir():
+            if (re.fullmatch(r"pytest-[0-9]+", run.name) and run.is_dir()
+                    and not run.is_symlink() and expired_tree(run)):
+                discard(run)
+
+    reported = set()
     for directory, children, files in os.walk(scratch):
         if ".git" in children or ".git" in files:
             path = Path(directory)
-            name, separator, suffix = path.name.rpartition("-publish-")
-            canonical = (Path("/repos") if sage else home / "gitclones") / name
-            if (separator and suffix and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name) and path.parent == scratch and path.stat().st_mtime < cutoff
-                    and canonical.is_dir() and disposable_clone(path, canonical)):
-                linked = (path / ".git").is_file()
-                discard(path)
-                if linked and not path.exists():
-                    subprocess.run(["git", "-C", canonical, "worktree", "prune", "--expire", "now"], check=True)
-            else:
-                print(f"Temporary Git checkout: {directory}")
-            children.clear()
-            continue
-        children[:] = [name for name in children if name not in ("node_modules", ".venv", ".lake")]
+            marker = path / ".git"
+            if path != scratch and path.resolve() == path and not marker.is_symlink():
+                if marker.is_file() and expired_tree(path):
+                    try:
+                        record = worktree_registration(path)
+                    except OSError:
+                        record = None
+                    if record is not None:
+                        registration, identity = record
+                        discard(path)
+                        if not path.exists():
+                            try:
+                                if registration.stat() == identity and not (registration / "locked").exists():
+                                    discard(registration)
+                            except FileNotFoundError:
+                                pass
+                elif marker.is_dir() and path.parent == scratch:
+                    name, separator, suffix = path.name.rpartition("-publish-")
+                    canonical = (Path("/repos") if sage else home / "gitclones") / name
+                    if (separator and suffix and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name)
+                            and canonical.is_dir() and expired_tree(path) and disposable_clone(path, canonical)):
+                        discard(path)
+            if not path.exists():
+                children.clear()
+                continue
+            print(f"Temporary Git checkout: {directory}")
+            reported.add(path)
+        children[:] = [name for name in children if name not in (".git", "node_modules", ".venv", ".lake")]
 
     checkouts = home / "gitclones"
     volumes = home / ".local/share/docker/volumes"
@@ -270,8 +322,9 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
         trees = subprocess.check_output(["git", "-C", repo, "worktree", "list", "--porcelain", "-z"])
         paths = [Path(os.fsdecode(field[9:])) for field in trees.split(b"\0") if field.startswith(b"worktree ")]
         for tree in paths:
-            if tree != repo:
+            if tree != repo and tree not in reported:
                 print(f"Linked checkout: {tree}")
+                reported.add(tree)
             if not tree.is_dir() or tree.stat().st_dev != home.stat().st_dev:
                 continue
             in_sage_volume = any(tree.resolve().is_relative_to(root) for root in sage_sources)
