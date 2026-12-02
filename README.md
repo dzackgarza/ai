@@ -69,6 +69,9 @@ See [Cursor CLI announcement](https://cursor.com/blog/cli) for details.
 # Set up symlinks and environment variables
 just install
 
+# Register the private Just recipe check for Claude Code and Codex
+python3 hooks/install-just-privacy.py
+
 # Build OpenCode config and materialize agents (required)
 just build
 
@@ -83,6 +86,10 @@ agy
 opencode
 kilo
 ```
+
+In Codex, use `/hooks` to trust the user `PreToolUse` handler for
+`hooks/just-privacy.py`. The hook checks direct shell calls against the selected
+justfile. Git hooks and public recipes can invoke their private helpers.
 
 ## Harnesses
 
