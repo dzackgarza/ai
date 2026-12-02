@@ -286,8 +286,10 @@ author's account. Then read "Contribution alignment" in
 ~/ai/spec-kit/workflows/README.md and apply the procedure that it gives for
 the WORKFLOW workflow.
 
-Inspect only. Each finding names the sentence of the owner's request, the
-rule or the skill policy that the contribution breaks. Return findings with
+Inspect only. Do not search for bugs: a defect is a finding only when the
+output of a compiler, a type checker or a linter reports it. Each finding
+names the sentence of the owner's request, the rule or the skill policy
+that the contribution breaks. Return findings with
 evidence and one verdict for each request of the owner: aligned or
 tasks_appended.
 ```
@@ -359,9 +361,15 @@ procedure of the [Writing workflow](#writing-workflow) section.
 The author supplies evidence, then corrects findings through the same
 convergence loop.
 
-The audit is first a review of alignment and quality. Convergence has
-already checked that the requested behavior works. The auditor examines the
-work beneath that behavior against three sources:
+The audit is a review of alignment and quality. It is not a bug review.
+A local agent does no bug review, in development or in review. A defect is
+a finding only when a deterministic tool reports it: a compiler, a type
+checker or a linter. A search for bugs by a model is the work of CI and of
+remote auditing agents. They report as GitHub issues, and triage is done
+there.
+
+Convergence has already checked that the requested behavior works. The
+auditor examines the work beneath that behavior against three sources:
 the owner's request, `CONTRIBUTING.md` and the other repository rules, and
 the owner's skills. The purpose is to find slop, manufactured complexity and
 breaks of style and policy while that debt is small. Code, checks and tests
@@ -426,37 +434,16 @@ more of them.
    - **Bespoke software:** Read `bespoke-software-policy` in full. Apply its
      Verification Rule and its Out of Scope list to each candidate finding
      before you report it, and to each correction that you propose.
-   - **Frontier:** Discover and read the current `frontier-*` skills; the
-     shared installation currently includes `frontier-simplify`,
-     `frontier-simplify-audit` and `frontier-simplify-review`. Assess the
-     introduced plans, documents, tooling, checks and tests against the
-     simplification criteria: ceremony, machinery, pins, meta-tests and
-     circular rules. Apply the audit's machinery and churn analysis at its
-     milestones or when work stalls, including newly introduced support
-     machinery. Apply the review skill as it is written, with the rules
-     that bound its search:
-     - Before you report a candidate, make its falsification pass: can the
-       behavior be reached, does an upstream guard prevent it, is it an
-       explicit requirement.
-     - Report a contract defect one time, as its invariant with the sites
-       that share the cause.
-     - A defect that also reproduces at the starting revision and is outside
-       the contract of the change goes to a separate issue. It does not
-       block.
-     - A later review in the same run is a follow-up under the Round 2
-       rules of the skill. The author lists the paths of the earlier
-       reviews as evidence. The reviewer marks each earlier finding closed
-       or open and reads the correction for regressions. It does not start
-       a new search of unchanged code; a blocker that it meets there by
-       chance is a miss of the first review, reported as such.
-
-     The author performs missing checks and repairs. Keep the existing
-     authorization, required behavior, real tests and owner-selected
-     infrastructure. The optional Frontier PR runner has its own
-     authorization and attempt limits; it does not replace this required
-     repository audit. Do not bypass its limits or treat budget exhaustion
-     as convergence. Reuse evidence for unchanged relevant inputs from
-     already executed extension hooks.
+   - **Frontier:** Read the current `frontier-*` skills: `frontier-simplify`,
+     `frontier-simplify-audit` and `frontier-simplify-review`. Apply the
+     review skill to the contribution: its table of findings, its defect
+     rule and its follow-up rule. For a follow-up, the author lists the
+     paths of the earlier reviews as evidence. Apply the audit's machinery
+     and churn analysis at its milestones or when work stalls, including
+     newly introduced support machinery. Keep the existing authorization,
+     required behavior, real tests and owner-selected infrastructure. Reuse
+     evidence for unchanged relevant inputs from already executed extension
+     hooks.
    - **Other skills:** For each changed object, read the skill that the
      Skills table of the global instructions names for it (e.g. `justfile`,
      `writing-scripts-and-cli-interfaces`, `mathematics/objects-in-code`),

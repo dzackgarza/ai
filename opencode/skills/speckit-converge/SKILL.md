@@ -119,10 +119,11 @@ including its required references and unchanged proof burden. Discover and
 apply the current `frontier-*` skills (in particular `frontier-simplify`,
 `frontier-simplify-audit`, and `frontier-simplify-review`) according to the
 shared procedure, with its slop, bespoke-software and other skill reviews.
-Use the actual source, findings, reproduction and review
-evidence, not the names of skills as proof. Treat every applicable violation
-as remaining corrective work; recheck the repairs. Do not generate a separate
-audit tracker or allow review-budget exhaustion to authorize delivery.
+The review is not a bug review: a defect is a finding only when a
+compiler, a type checker or a linter reports it. Use the actual source,
+findings and review evidence, not the names of skills as proof. Treat every
+applicable violation as remaining corrective work; recheck the repairs. Do
+not generate a separate audit tracker.
 
 ## Operating Constraints
 
