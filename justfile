@@ -45,10 +45,12 @@ kilocode_home := home / ".kilocode"
 opencode_root := home / ".opencode"
 
 
+[private]
 default:
     @just --list
 
 [doc("Validate repository Markdown entrypoints and installed-skill WikiLinks.")]
+[private]
 test:
     @just --justfile {{ justfile() }} check-markdown README.md AGENTS.md AGENTS.global.md
     @just --justfile {{ justfile() }} check-skill-wikilinks
@@ -59,18 +61,22 @@ _test-skill-cli:
     @uv run --project {{ skill_cli_dir }} --with pytest pytest -q {{ skill_cli_dir }}/tests/test_cli.py
 
 [doc("Check staged syntax and task-directory layout without builds or network access.")]
+[private]
 test-commit: check-plan-task-dirs
     @ai-review-ci local-check --scope staged
 
 [doc("Check outgoing syntax without rebuilding or rerunning the vault tests.")]
+[private]
 test-push:
     @ai-review-ci local-check --scope push
 
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
+[private]
 test-ci: build check-plan-task-dirs test
-    @just -d . -f ~/ai-review-ci/justfiles/docs-and-configs.just test-ci
+    @python3 ~/ai-review-ci/scripts/ci-triage.py docs-and-configs --caller-check python-lint lint-python --caller-check typescript-lint lint-js --caller-check python-types mypy
 
 [doc("Install all symlinks and environment variables")]
+[private]
 install:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -169,6 +175,7 @@ _install-skill-cli:
 _install-specify-cli:
     uv tool install --force specify-cli --from "git+https://github.com/github/spec-kit.git@{{ specify_cli_release }}"
 
+[private]
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -184,18 +191,22 @@ install-speckit-flow:
     done
 
 [doc("Install or refresh the OpenMath OS worker tools in its writable home.")]
+[private]
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
 [doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
+[private]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
+[private]
 install-plugins:
     @bun add --cwd {{ opencode_dir }} opencode-pty@latest @hueyexe/opencode-ensemble@latest context-mode@latest
 
 [doc("Sync MCP server definitions into each configured harness.")]
+[private]
 sync-mcp-configs *args:
     @cd {{ repo }} && uv run --script mcp/sync_mcp_configs.py {{ args }}
 
@@ -227,10 +238,12 @@ _update-shell-rc:
         rc_path.write_text(text.rstrip("\n") + "\n")
 
 
+[private]
 create-sandbox:
     @{{ repo }}/scripts/scaffold-sandbox.sh
 
 
+[private]
 reset-sandbox:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -241,17 +254,21 @@ reset-sandbox:
     {{ repo }}/scripts/scaffold-sandbox.sh
 
 [doc("Run a named OpenCode microagent with additional arguments.")]
+[private]
 run-microagent *args:
     @cd {{ repo }}/opencode && uv run --python .venv/bin/python llm-run {{ args }}
 
 [doc("Build the full OpenCode pipeline in canonical order.")]
+[private]
 build: build-config build-agents
 
 [doc("Build only the compiled OpenCode config pipeline.")]
+[private]
 build-config:
     @just --justfile {{ justfile() }} _build-opencode-config-compile
 
 [doc("Validate manually managed OpenCode agent markdown files.")]
+[private]
 build-agents:
     @just --justfile {{ justfile() }} _validate-opencode-agents
 
@@ -286,6 +303,7 @@ _validate-opencode-agents:
             assert isinstance(rule, dict) and {"action", "resource", "effect"} <= set(rule), f"invalid permission rule in {path}: {rule}"
     print(f"validated {len(agent_files)} manually managed OpenCode agent files")
 
+[private]
 providers-validate provider="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -297,36 +315,45 @@ providers-validate provider="":
     fi
 
 [doc("Show provider partition diagnostics for one provider without failing.")]
+[private]
 providers-debug provider:
     @cd {{ opencode_dir }} && uv run --python .venv/bin/python scripts/build_config.py --validate-only --provider {{ provider }}
 
 
 [doc("Count tokens in any file using tiktoken (cl100k_base).")]
+[private]
 count-tokens file:
     @uvx --with tiktoken python -c 'import sys, tiktoken; from pathlib import Path; path = Path(sys.argv[1]); text = path.read_text(); count = len(tiktoken.get_encoding("cl100k_base").encode(text)); print(f"{path}: {count} tokens")' {{ file }}
 
 
 [doc("Python Linting (ruff check)")]
+[private]
 lint-python *args:
-    uvx ruff check {{ args }}
+    uvx ruff check --config ~/ai-review-ci/tool-configs/ruff-global.toml {{ if args == "" { "scripts hooks mcp opencode/scripts" } else { args } }}
 
 [doc("Python Formatting (ruff format)")]
+[private]
 fmt-python *args:
     uvx ruff format {{ args }}
 
 [doc("Python Type Checking (mypy)")]
+[private]
 mypy *args:
-    uvx mypy {{ args }}
+    uvx mypy {{ if args == "" { "scripts hooks mcp" } else { args } }}
 
 [doc("JS/TS Linting (eslint)")]
+[private]
 lint-js *args:
-    npx eslint {{ args }}
+    @just -f ~/ai-review-ci/justfiles/bun.just -d . _eslint-deps
+    @~/ai-review-ci/scripts/run-eslint-batched.sh ~/ai-review-ci/tool-configs/node_modules/.bin/eslint ~/ai-review-ci/tool-configs/eslint.config.js {{ if args == "" { "scripts opencode/scripts" } else { args } }}
 
 [doc("JS/TS Formatting (prettier)")]
+[private]
 fmt-js *args:
     npx prettier --write {{ args }}
 
 
+[private]
 broken-symlinks:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -400,6 +427,7 @@ broken-symlinks:
         fi
     done | sort
 
+[private]
 check-plan-task-dirs:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -407,6 +435,7 @@ check-plan-task-dirs:
     [[ -z "$bad" ]] || { echo "plan-level task directory (tasks belong under a phase):" >&2; echo "$bad" >&2; exit 1; }
 
 [doc("Check markdown files for broken local file references.")]
+[private]
 check-skill-wikilinks:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -421,6 +450,7 @@ check-skill-wikilinks:
         --base-url "$vault/skills" --fallback-extensions md \
         --include '/SKILL' "${skill_files[@]}"
 
+[private]
 check-markdown *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -460,3 +490,7 @@ check-markdown *args:
 
     ((${#markdown_files[@]} > 0))
     lychee --offline --no-progress --root-dir "$repo_root" "${markdown_files[@]}"
+
+[doc("Run the skill CLI test file or one exact case in it.")]
+test-skill-cli case="":
+    @uv run --project {{quote(skill_cli_dir)}} --with pytest sh -c 'exec ai-test-focus --runner pytest --python "$(command -v python)" "$@"' sh --file {{quote(skill_cli_dir / "tests/test_cli.py")}} {{if case == "" { "" } else { "--case " + quote(case) }}}

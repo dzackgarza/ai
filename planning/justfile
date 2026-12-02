@@ -3,10 +3,12 @@ set script-interpreter := ['uvx', '--with', 'pyyaml', '--with', 'jsonschema', 'p
 default_schema_dir := justfile_directory() / "schemas"
 default_status_catalog := justfile_directory() / "status-catalog.yaml"
 
+[private]
 default:
   @just --list
 
 [script]
+[private]
 install-schemas dest=".nimbalyst/trackers" status_catalog=default_status_catalog:
   from pathlib import Path
 
@@ -63,6 +65,7 @@ install-schemas dest=".nimbalyst/trackers" status_catalog=default_status_catalog
       print(f"Wrote {target}")
 
 [script]
+[private]
 derive-tags target="plans/features":
   import re
   from pathlib import Path
@@ -183,6 +186,7 @@ derive-tags target="plans/features":
 
   print(f"Updated tags in {changed} card(s).")
 
+[private]
 check-schema target="plans/features" schema_dir=default_schema_dir status_catalog=default_status_catalog:
   @just --justfile {{justfile()}} derive-tags {{target}}
   @just --justfile {{justfile()}} _check-schema {{target}} {{schema_dir}} {{status_catalog}}
@@ -908,6 +912,7 @@ _check-schema target="plans/features" schema_dir=default_schema_dir status_catal
 
   raise SystemExit(main())
 
+[private]
 dag target="plans/features" out="plans/plan-dag.md" schema_dir=default_schema_dir status_catalog=default_status_catalog:
   @just --justfile {{justfile()}} check-schema {{target}} {{schema_dir}} {{status_catalog}}
   @just --justfile {{justfile()}} _dag-render {{target}} {{out}} {{status_catalog}}
@@ -1114,5 +1119,6 @@ _dag-render target="plans/features" out="plans/plan-dag.md" status_catalog=defau
   out_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
   print(f"Wrote DAG to {out_path}")
 
+[private]
 validate target="plans/features" schema_dir=default_schema_dir out="plans/plan-dag.md" status_catalog=default_status_catalog:
   @just --justfile {{justfile()}} dag {{target}} {{out}} {{schema_dir}} {{status_catalog}}
