@@ -59,9 +59,14 @@ class SageCleanupTest(unittest.TestCase):
             recent = scratch / "recent"
             nested = recent / "nested"
             locked = scratch / "locked"
-            for tree in (stale, recent, nested, locked):
+            repo_scratch = repo / ".scratch"
+            repo_scratch.mkdir()
+            build = repo_scratch / "wt244-red"
+            hourly = repo.parent / "hourly-issue-project-42-20261202"
+            for tree in (stale, recent, nested, locked, build, hourly):
                 subprocess.run([*git, "worktree", "add", "-qb", tree.name, tree], check=True)
                 (tree / "untracked").write_text("scratch")
+            (repo_scratch / "build-artifact").write_text("scratch")
             subprocess.run([*git, "worktree", "lock", locked], check=True)
             pytest = scratch / f"pytest-of-{pwd.getpwuid(os.getuid()).pw_name}" / "pytest-1"
             subprocess.run(["git", "init", "-q", pytest / "test_fixture/consumer"], check=True)
@@ -73,12 +78,16 @@ class SageCleanupTest(unittest.TestCase):
             env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
             subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
                            env=env, check=True)
+            self.assertFalse(repo_scratch.exists())
+            self.assertFalse(hourly.exists())
             self.assertFalse(stale.exists())
             self.assertFalse(nested.exists())
             self.assertFalse(pytest.exists())
             self.assertTrue(recent.exists())
             self.assertTrue(locked.exists())
             registrations = subprocess.check_output([*git, "worktree", "list", "--porcelain"], text=True)
+            self.assertNotIn(f"worktree {build}\n", registrations)
+            self.assertNotIn(f"worktree {hourly}\n", registrations)
             self.assertNotIn(f"worktree {stale}\n", registrations)
             self.assertNotIn(f"worktree {nested}\n", registrations)
             self.assertIn(f"worktree {recent}\n", registrations)
