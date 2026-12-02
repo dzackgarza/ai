@@ -488,6 +488,13 @@ Replace a permissive phrase before you pass it on. "Fix what is wrong",
 become: "Correct each statement that you can show to be false, and list each
 correction with its evidence. Change no definition."
 
+A brief for a reviewer also gives the owner's request word for word, or the
+place where the reviewer can read it: the owning issue or the session record.
+The reviewer judges the text against that request as the owner wrote it, the
+repository's contribution rules and specifications, and the skills. The
+writer's statement of the task is part of what the reviewer checks. It is not
+the standard.
+
 ## Worked cases
 
 [Worked cases](references/worked-cases.md) applies the rules to a published
