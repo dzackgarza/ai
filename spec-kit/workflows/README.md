@@ -1,18 +1,23 @@
-# Shared autonomous Spec Kit workflow
+# Shared autonomous Spec Kit workflows
 
-`owner-sdd.yml` is the single shared native Spec Kit graph for authorized
-work. Spec Kit owns its run, immutable definition, transitions, stage results
-and resume state. Existing issues, feature artifacts and assignment handoffs
-own the substantive requirements and evidence. The `audit-contribution` gate
-instructs the coordinating agent to obtain independent review.
+Two shared native Spec Kit graphs own authorized work. `writing.yml` is for an
+assignment whose deliverable is prose for a reader; see
+[Writing workflow](#writing-workflow). `owner-sdd.yml` is for every other
+assignment. Spec Kit owns each run, its immutable definition, transitions,
+stage results and resume state. Existing issues, feature artifacts and
+assignment handoffs own the substantive requirements and evidence. The
+`audit-contribution` gate of `owner-sdd` and the `independent-review` gate of
+`writing` instruct the coordinating agent to obtain independent review.
 
 ## Mandatory scope and initialization
 
-Every repository uses this workflow. Every authorized work assignment enters
+Every repository uses these workflows. Every authorized work assignment enters
 through `speckit-flow` before carrying out the assigned work. This includes new and
 existing features, bug repairs, research, refactoring, review and convergence
 work, diagnosis, documentation, policy or configuration edits, and even a
-one-line source correction. An assignment to update only one artifact still
+one-line source correction. A prose deliverable enters the writing workflow;
+the rest of this runbook, except where it names the writing workflow,
+describes `owner-sdd`. An assignment to update only one artifact still
 uses the source route; it does not authorize product implementation. A pure
 question without a work assignment requires an answer, not a workflow run.
 No agent may decide that an assignment or repository is too small, unusual,
@@ -21,7 +26,7 @@ or insufficiently initialized to use Spec Kit.
 Install the shared command with `just install-speckit-flow` in `~/ai`
 (also part of `just install`). Run it from the owning project root or set
 Spec Kit's `SPECIFY_INIT_DIR`. The global command uses the installed
-`specify` CLI and shared YAML, without copying the owner-sdd graph into each
+`specify` CLI and shared YAML, without copying a shared graph into each
 repository. If the project lacks native Spec Kit infrastructure, first
 initialize it with the installed Specify CLI, following the Native Spec Kit
 section of
@@ -93,6 +98,7 @@ workflow. Missing installation is a prerequisite, not a bypass.
 
 ```sh
 speckit-flow start WORK_UNIT
+speckit-flow start --workflow writing WORK_UNIT
 speckit-flow next RUN_ID
 speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
 speckit-flow list
@@ -127,8 +133,8 @@ tasks, progress, and evidence. Migrate earlier vault or tracker records at
 their owner, preserving IDs, order, prerequisites, acceptance criteria, and
 evidence before retiring the old tracker.
 
-`start` reuses an existing run for the same identity, including a completed
-run. GitHub issue URL and shorthand normalize to the same key. A new run
+`start` reuses an existing run of the selected workflow for the same identity,
+including a completed run. One identity can have a run in each workflow. GitHub issue URL and shorthand normalize to the same key. A new run
 requires a genuinely new authorized work unit or revision (use its distinct
 stable identity). Do not create a new run just because a conversation
 ended. If multiple existing runs make identity ambiguous, inspect evidence
@@ -171,6 +177,54 @@ An earlier audit remains usable only while its relevant contribution and
 requirement bytes remain unchanged. The exceptional native loop guard fails
 the run if exhausted without verified delivery; no iteration count is
 acceptance evidence.
+
+## Writing workflow
+
+Use `writing` when the deliverable is prose for a reader: a paper, a chapter,
+notes, a documentation page, a report, skill or instruction text, or a review
+of one of these. Code, tests, configuration, tooling and computation use
+`owner-sdd`. An assignment with a deliverable of each kind runs each part under
+its own workflow. The workflow has no specification, plan or task stages: the
+assignment and the source text are the specification of a piece of writing.
+
+```sh
+speckit-flow start --workflow writing WORK_UNIT
+```
+
+`next`, `advance`, `block`, `unblock`, `resume` and `list` work on a writing
+run as they do on an `owner-sdd` run.
+
+| Intake result | Assignment |
+| --- | --- |
+| `draft` | New prose with no source text. |
+| `transfer` | A copy-edit, edit, rewrite, migration or synthesis of an existing text. |
+| `review` | Inspection of a text. Findings are the only deliverable; the text is not edited. |
+
+| Stage | Routes | The agent |
+| --- | --- | --- |
+| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; `source-fidelity` when a source exists; `mathematical-writing-policy` and the repository's writing conventions for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. |
+| `read-source` | `transfer`, `review` | Reads the whole source. For a transfer it names the operation, states what the source does that the standard treatment does not, and lists the units of the source. |
+| `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. |
+| `compare` | all | Compares the destination with the source unit by unit and checks the text against the policy indexes of the skills read. |
+| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's verdict without change. |
+| `deliver` | all | Reports each unit of the source that is corrected or not kept, leaves the source in place, and publishes as the repository requires. |
+
+The native loop is:
+
+    write -> compare -> independent-review -> deliver
+
+A finding at comparison, review or delivery returns to `write`. The skills own
+the rules; a stage instruction names a skill and the act that it requires.
+
+The rules of [Independent execution](#independent-execution) apply to the
+reader at `independent-review`. The reader of a text does not apply the test
+and Frontier reviews of the [Review procedure](#review-procedure). It reads the
+skills that the `read-skills` stage required and the whole source and
+destination. For a transfer it applies `SOURCE014` of `source-fidelity`: it
+makes its own list of the units of the source, then answers for each unit where
+it is in the destination and whether it is the same. On the review route it
+checks each finding against the text and against the rule that the finding
+cites.
 
 ## Contribution alignment
 
