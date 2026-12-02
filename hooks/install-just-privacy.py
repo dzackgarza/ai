@@ -17,6 +17,8 @@ for relative, event, matcher, hook_command in (
     (".codex/hooks.json", "PreToolUse", "Bash|exec_command|shell_command|local_shell|shell", command),
     (".claude/settings.json", "Stop", "", stop_command),
     (".claude/settings.json", "Stop", "", narration_command),
+    (".codex/hooks.json", "Stop", "", stop_command + " --codex"),
+    (".codex/hooks.json", "Stop", "", narration_command + " --codex"),
 ):
     path = (Path.home() / relative).resolve()
     settings = json.loads(path.read_text()) if path.exists() else {}
