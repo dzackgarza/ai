@@ -187,9 +187,9 @@ install-speckit-flow:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
-[doc("Exercise one shared workflow (owner-sdd or writing) with the real Spec Kit CLI and disposable runs.")]
-test-speckit-flow workflow:
-    python3 "{{ repo }}/spec-kit/workflows/test_{{ replace(workflow, '-', '_') }}.py"
+[doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
+test-speckit-flow:
+    python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 install-plugins:

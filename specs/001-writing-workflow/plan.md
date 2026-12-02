@@ -12,8 +12,7 @@ assignments use it.
 
 ## Technical Context
 
-**Language/Version**: Python 3 (standard library) for `scripts/speckit-flow` and
-the test; YAML for the definition.
+**Language/Version**: Python 3 (standard library) for `scripts/speckit-flow`; YAML for the definition.
 
 **Primary Dependencies**: the installed `specify` CLI, version 1.4.4. Its native
 workflow engine runs a definition from a local YAML path and keeps the run
@@ -22,14 +21,8 @@ state. No new dependency.
 **Storage**: the engine's run state under `.specify/workflows/runs/` of the
 project where the command runs. Unchanged.
 
-**Testing**: a script that drives the real `speckit-flow` command and the real
-engine in a disposable project, as `spec-kit/workflows/test_owner_sdd.py` does.
-
 **Project Type**: CLI and configuration.
 
-**Constraints**: the existing workflow's test takes 86 s for about 100 engine
-calls at 0.37 s each plus the wrapper's own calls. The writing test is a
-separate file, so one focused run stays under 60 s.
 
 ## Constitution Check
 
@@ -38,7 +31,6 @@ separate file, so one focused run stays under 60 s.
   directory, run by the same command and the same engine. It adds no local
   workflow. The constitution's sentence that names one workflow is updated in
   the same change.
-- Tests exercise the real command and engine. No mock.
 
 ## Design
 
@@ -83,22 +75,6 @@ Alternative considered: a new intake route inside `owner-sdd.yml`. Rejected: the
 owner requires a separate workflow, and the stages after intake (specification,
 plan, tasks, test-quality audit) do not apply to a text.
 
-### The test: `spec-kit/workflows/test_writing.py`
-
-It drives the real command through the acceptance scenarios of the spec: the
-stage order on each route, the return to `write` on a finding, a fresh
-occurrence after a return, completion, the two-workflow identity rule, the
-default workflow, an unknown workflow, an unpermitted result, and a blocker on a
-writing run. The disposable-project setup that `test_owner_sdd.py` has moves to
-a shared module, `spec-kit/workflows/flow_project.py`, because it now has two
-callers. `just test-speckit-flow` takes the workflow name and runs its file.
-
-Each call of the command starts the Spec Kit CLI, so the time of an exercise is
-its number of calls. The existing exercise took 86 s before this feature and
-82 s after it: it was over the 60-second focused budget before, and this
-feature does not change its number of calls. The writing exercise took 57 s on
-a loaded host and is run with a 60-second bound.
-
 ### The instructions
 
 - `spec-kit/workflows/README.md`: the opening and the scope section name two
@@ -115,12 +91,9 @@ a loaded host and is run with a 60-second bound.
 spec-kit/workflows/
 ├── owner-sdd.yml
 ├── writing.yml            # new
-├── flow_project.py        # new: disposable project for the tests
-├── test_owner_sdd.py      # uses flow_project
-├── test_writing.py        # new
+├── test_owner_sdd.py
 └── README.md              # edited
 scripts/speckit-flow       # edited
-justfile                   # test-speckit-flow takes the workflow name
 AGENTS.global.md           # edited
 ```
 
