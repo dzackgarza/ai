@@ -115,13 +115,12 @@ auditor's role, or choose its result. Do not
 approve a contribution merely because its final diff is small or tests pass.
 The contribution review requires reading `test-guidelines` and auditing all
 introduced, modified or removed tests against its full proof-quality rules,
-including its required references and unchanged proof burden. Discover and
-apply the current `frontier-*` skills (in particular `frontier-simplify`,
-`frontier-simplify-audit`, and `frontier-simplify-review`) according to the
-shared procedure. Use the actual source, findings, reproduction and review
+including its required references and unchanged proof burden. It also
+applies the slop, bespoke-software, simplification and other skill reviews
+of the shared procedure. Use the actual source, findings and review
 evidence, not the names of skills as proof. Treat every applicable violation
 as remaining corrective work; recheck the repairs. Do not generate a separate
-audit tracker or allow review-budget exhaustion to authorize delivery.
+audit tracker.
 
 ## Operating Constraints
 

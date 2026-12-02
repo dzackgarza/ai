@@ -65,7 +65,8 @@ Frontier in each repository.
 Read and apply each command for an author stage in the current agent;
 respect its stated scope.
 These are instructions within existing stages, not extra gates. The final
-contribution audit applies all relevant Frontier skills and test-guidelines.
+contribution audit applies the skill reviews of the
+[Review procedure](#review-procedure).
 Run other registered mandatory project hooks too. If an existing local
 Frontier registration already executed the same shared instruction for
 unchanged relevant inputs, reuse that result rather than running it twice.
@@ -285,8 +286,10 @@ author's account. Then read "Contribution alignment" in
 ~/ai/spec-kit/workflows/README.md and apply the procedure that it gives for
 the WORKFLOW workflow.
 
-Inspect only. Return findings with evidence and one verdict for each
-request of the owner: aligned or tasks_appended.
+Inspect only. Each finding names the sentence of the owner's request, the
+rule or the skill policy that the contribution breaks. Return findings with
+evidence and one verdict for each request of the owner: aligned or
+tasks_appended.
 ```
 
 Wait for the reviewer's actual completed response. It returns findings and
@@ -356,6 +359,16 @@ procedure of the [Writing workflow](#writing-workflow) section.
 The author supplies evidence, then corrects findings through the same
 convergence loop.
 
+The audit is a review of alignment and quality. It is not a search for
+defects. Convergence has already checked that the requested behavior works.
+The auditor examines the work beneath that behavior against three sources:
+the owner's request, `CONTRIBUTING.md` and the other repository rules, and
+the owner's skills. The purpose is to find slop, manufactured complexity and
+breaks of style and policy while that debt is small. Code, checks and tests
+for cases that the request, the rules and the skills do not require are part
+of that debt. The auditor reports them for deletion and does not ask for
+more of them.
+
 1. Use the actual starting revision and contribution scope established at
    intake, including affected worktrees and pre-existing unrelated changes.
    At review inspect the entire attributable
@@ -399,29 +412,44 @@ convergence loop.
      skill's cleanup procedure. The author runs the required real tests; the auditor
      checks their results and identifies missing proof. A green count does not
      substitute for audit of the tests themselves.
-   - **Frontier:** Discover and read the current `frontier-*` skills; the shared
-     installation currently includes `frontier-simplify`,
-     `frontier-simplify-audit`, and `frontier-simplify-review`. Assess
-     introduced plans, documents, tooling and checks under their simplification
-     criteria. Apply the audit's evidence-based machinery/churn analysis at its
-     milestones or when work stalls, including newly introduced support
-     machinery; apply the review's source-first defect/refutation method and
-     require its reproduction and sibling-check evidence. The author performs
-     missing checks and repairs. Keep the existing authorization, required
-     behavior, real tests and owner-selected
-     infrastructure. The optional Frontier PR runner has its own authorization
-     and attempt limits; it does not replace this required repository audit.
-     Do not bypass its limits or treat budget exhaustion as convergence. Reuse
-     evidence for unchanged relevant inputs from already executed extension hooks.
+   - **Slop:** Read `reviewing-llm-code` in full, with the background that it
+     requires: `anti-slop`, `policy-index` and their references. Apply its
+     procedure to the changed code, tests, checks and documents. Its targets
+     include patch accretion, dead control flow, fallbacks, a hand-written
+     replacement of a dependency, and proof laundering. A design choice of
+     the owner is a premise, not a finding. Its section "This Is Bespoke
+     Software" names additions that are findings when the request, the rules
+     and the skills do not require them: graceful degradation, squishy input
+     shapes, over-generalization to other platforms or users, and
+     enterprise-grade edge-case handling. A check or a test that exists only
+     for such a case is the same finding. The correction is deletion.
+   - **Bespoke software:** Read `bespoke-software-policy` in full. Apply its
+     Verification Rule and its Out of Scope list to each candidate finding
+     before you report it, and to each correction that you propose.
+   - **Simplification:** Read `frontier-simplify` and
+     `frontier-simplify-audit`. Assess the introduced plans, documents,
+     tooling, checks and tests against their criteria: ceremony, machinery,
+     pins, meta-tests and circular rules. Apply the audit's machinery and
+     churn analysis at its milestones or when work stalls, including newly
+     introduced support machinery. Keep the existing authorization, required
+     behavior, real tests and owner-selected infrastructure. Reuse evidence
+     for unchanged relevant inputs from already executed extension hooks.
+   - **Other skills:** For each changed object, read the skill that the
+     Skills table of the global instructions names for it (e.g. `justfile`,
+     `writing-scripts-and-cli-interfaces`, `mathematics/objects-in-code`),
+     and check the object against the rules of that skill.
 
-   The author must correct findings from either review, not waive them or
+   The author must correct findings from these reviews, not waive them or
    reduce them to a report, and recover missing required skills from their
    owning source. The reviewer reports unavailable required material and
    withholds acceptance until it can complete the required review.
 
 4. For each actual violation or missing required evidence, identify the
    specific governing source, affected path/behavior, evidence and concrete
-   correction. The author records actionable obligations at the existing
+   correction. The governing source is a sentence of the owner's request, a
+   rule of the repository with its ID (e.g. `TEST001`), or a policy of a
+   skill (e.g. a `POLICY.*` code). A concern that has no such source is not
+   a finding. The author records actionable obligations at the existing
    owner and reuses an open task instead of duplicating it. The reviewer
    returns `tasks_appended` for any unresolved violation. The author executes
    the correction, then reruns convergence and this review. Do not change the rules, narrow
