@@ -1,6 +1,6 @@
 # Commit checkpoint directive
 
-Read this at every commit.
+Follow the Spec Kit workflow run of this work through each stage to `deliver`. A commit does not finish the run. `speckit-flow list` shows the runs of this project, and `speckit-flow next RUN_ID` gives the stage that is due. If this work has no run, start one before the next edit: `speckit-flow start WORK_UNIT`.
 
 Remove all code comments from each changed file before committing. Keep design rationale in the specification.
 
