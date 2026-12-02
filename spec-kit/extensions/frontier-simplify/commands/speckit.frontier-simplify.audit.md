@@ -28,7 +28,9 @@ git log --first-parent --numstat --since='24 hours ago'
 Compare the standing machinery-to-product LOC ratio and its trend, recent
 support-only commit density, and actual delivered behavior. Approximate significant
 mixed files; distinguish imported tooling and inherited acceptance specimens.
-Do not credit an unsubstantiated classification as product.
+Do not credit an unsubstantiated classification as product. For substantial
+implementation reviews, use the installed upstream frontier-simplify-review
+skill; its optional runner is not a prerequisite.
 
 If machinery rivals the product, support dominates recent work, or repeated
 repairs fail to deliver, challenge the design, delete unnecessary machinery or
