@@ -380,7 +380,12 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                    and p.stat().st_mtime < cutoff and p not in active]
         for start in range(0, len(modules), 128):
             subprocess.run(["trash", "--trash-dir", disposable, "--", *modules[start:start + 128]], check=True)
-    subprocess.run(["trash-empty", "--trash-dir", disposable, "-f"], check=True)
+    empty = ["trash-empty", "--trash-dir", disposable, "-f"]
+    rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
+    if not sage and rootless_pid.is_file():
+        pid = rootless_pid.read_text().strip()
+        empty = ["nsenter", "--target", pid, "--user", "--", *empty]
+    subprocess.run(empty, check=True)
 
 if sage:
     for repo in sorted(Path("/repos").iterdir()):
