@@ -92,6 +92,10 @@ In Codex, use `/hooks` to review and trust the user `Stop` handlers for
 for `just-privacy.py`. The latter checks direct shell calls against the selected
 justfile. Git hooks and public recipes can invoke their private helpers.
 
+Edit the Stop hook phrases and prompts in [unfinished-work.json](hooks/unfinished-work.json)
+and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
+read these files each time the hooks run.
+
 ## Harnesses
 
 | Harness | Global Context File | Project Context File | System Prompt Override | Skills Directories | Source |

@@ -1,12 +1,15 @@
 import json
 import sys
+from pathlib import Path
 
 
-def prompt_on_match(snippets: tuple[str, ...], prompt: str) -> None:
+def prompt_on_match(rules_file: str) -> None:
+    rules = json.loads(Path(__file__).with_name(rules_file).read_text(encoding="utf-8"))
     message = json.load(sys.stdin).get("last_assistant_message") or ""
     output = message.casefold().replace("’", "'")
-    if not any(snippet in output for snippet in snippets):
+    if not any(snippet in output for snippet in rules["snippets"]):
         return
+    prompt = rules["prompt"]
     if "--codex" in sys.argv[1:]:
         print(json.dumps({"decision": "block", "reason": prompt}))
     else:
