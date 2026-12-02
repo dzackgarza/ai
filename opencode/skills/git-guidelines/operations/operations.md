@@ -233,15 +233,25 @@ Commit immediately after:
 Do not wait for explicit user approval to commit ordinary task progress.
 Do not let hours of work accumulate only in the index or working tree.
 
+**Dangling work** is uncommitted work that you find in a repository where you work:
+modified, deleted, staged, or untracked files that you did not make.
+Stage and commit it before you report completion.
+It gets its own commit, apart from your change, with a body that describes it from its
+diff.
+
+Example: you add a scaffold to a repository whose working tree holds a provider file
+that an earlier session modified. Commit the scaffold. Then commit the provider change
+with a body that says what it changes.
+
 **DO NOT** commit:
 
 - read-only investigation;
 
 - secrets or credential material;
 
-- unrelated dirty files you did not touch;
+- dangling work inside the commit of your own change;
 
-- changes you do not understand well enough to describe in the commit body.
+- your own changes that you do not understand well enough to describe in the commit body.
 
 **NEVER** commit files that may contain secrets: `.env`, `credentials.json`, keys.
 
