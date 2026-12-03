@@ -55,7 +55,7 @@ test:
     @just --justfile {{ justfile() }} check-markdown README.md AGENTS.md AGENTS.global.md
     @just --justfile {{ justfile() }} check-skill-wikilinks
     @just --justfile {{ justfile() }} _test-skill-cli
-    @python3 "{{ repo }}/opencode/scripts/tests/test_rate_limit_fallback.py"
+    @python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback.py"
 
 [private]
 _test-skill-cli:
