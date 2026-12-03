@@ -96,7 +96,10 @@ Edit the Stop hook phrases and prompts in [unfinished-work.json](hooks/unfinishe
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
 read these files each time the hooks run.
 
-The two hooks have opposite purposes, so their prompts share no text:
+Both hooks exist to keep the agent on the requested work until it is finished.
+No hook text permits the end of a turn while an item is open: not a list of open
+items, and not a status. The two hooks act on different replies, so their prompts
+share no text:
 
 - `unfinished-work` fires on a reply that names open work. Its prompt tells the
   agent to continue. It contains no reply that ends the turn.
