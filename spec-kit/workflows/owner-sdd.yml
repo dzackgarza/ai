@@ -118,7 +118,14 @@ steps:
       issue. Use the exact request, not the work-unit identifier as the feature description. Resolve ambiguity autonomously,
       check requirements, and persist the spec. No mandatory interactive clarify stage. Decide every open question
       yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for
-      an unmet external dependency.'
+      an unmet external dependency. The specification is complete only when an implementer can build and test each
+      user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify
+      over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence
+      and write the answer in the specification. For each story with an interface, state each screen, its elements,
+      their arrangement and each of its states. A rule that points to an external source (another program, a standard,
+      a document) is not an answer: state the content in the specification and cite the source file or section at
+      a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled
+      default.'
     options:
     - specified
     - reject
@@ -134,7 +141,14 @@ steps:
       changed requirements. Retain compatible obligations, task identities and prior evidence; invalidate only affected
       downstream assertions. Do not generate a second feature or erase the existing work. Decide every open question
       yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for
-      an unmet external dependency.'
+      an unmet external dependency. The specification is complete only when an implementer can build and test each
+      user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify
+      over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence
+      and write the answer in the specification. For each story with an interface, state each screen, its elements,
+      their arrangement and each of its states. A rule that points to an external source (another program, a standard,
+      a document) is not an answer: state the content in the specification and cite the source file or section at
+      a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled
+      default.'
     options:
     - revised
     - reject
@@ -317,7 +331,8 @@ steps:
       one exact case or small file, a 60-second default process bound, one red and one post-fix run, full retained
       logs, and explicit build/install ownership. Inspect failure evidence before another attempt. Broader acceptance
       runs once at its planned milestone or in CI; never reconstruct it with batches, regex unions, fan-out, or
-      repeated trials.'
+      repeated trials. When the work needs a decision that the specification does not state, write that decision
+      in the specification before the code that depends on it.'
     options:
     - executed
     - reject

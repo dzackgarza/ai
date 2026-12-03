@@ -528,6 +528,10 @@ does not authorize repair or publication.
 
 The run is autonomous. The agent decides every open question itself, with its
 best judgement, from the request, source evidence, contracts and literature.
+A decision exists only when the specification states it: the specification is
+complete when an implementer can build and test each user story without a
+decision that it does not state. A rule that points to an external source is
+not a decision until the specification states the content of that source.
 There is no mandatory interactive clarification stage. The standalone
 interactive clarification skill remains available for a specifically
 requested interactive session. A failing
