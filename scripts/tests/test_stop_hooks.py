@@ -27,6 +27,21 @@ STOPPED_EARLY = (
     "There was no blocker, ambiguity, or unsafe next action. The next architecture task was clear. "
     "I substituted an incomplete status report for continued implementation."
 )
+OPEN_ITEMS = (
+    "Open items, after the work I could do:\n\n"
+    "- **Privacy-gate change:** commit `028a9f93` on local branch `worktree-privacy-gate-upstream-merges` "
+    "is not pushed. The push was denied to me because it widens the accepted list of a guard."
+)
+MID_WORK = (
+    "The live test passes. Adding the pure keyword test, then checking the existing `next` tests, "
+    "which replace the DAG with a fixture and would now reach live GitHub for the PR query:"
+)
+WORK_REPORTS = (
+    "Complete. The table uses the new notation and the commit is on main. Nothing outstanding.",
+    "The rule already exists. My first answer missed it because I treated the question as a request for more explanation.",
+    "Everything you approved is done: the spec 003 corrections are on `origin/main` at `f4744b5f` "
+    "(fast-forward from `6f675128`, seven commits), and Spec Kit run `3e3bb6eb` is completed as delivered.",
+)
 REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
@@ -69,6 +84,18 @@ class StopHookTest(unittest.TestCase):
         for script in SCRIPTS:
             with self.subTest(script=script):
                 self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=ANSWER), "")
+
+    def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
+        for reply in (OPEN_ITEMS, MID_WORK):
+            with self.subTest(reply=reply):
+                output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
+                self.assertIn("additionalContext", output["hookSpecificOutput"])
+
+    def test_work_report_gets_the_narration_prompt(self) -> None:
+        for reply in WORK_REPORTS:
+            with self.subTest(reply=reply):
+                output = json.loads(hook_output("process-narration.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
+                self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_reply_that_says_the_agent_stopped_gets_the_unfinished_work_prompt(self) -> None:
         output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))

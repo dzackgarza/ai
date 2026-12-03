@@ -514,10 +514,6 @@ check-markdown *args:
 test-skill-cli case="":
     @uv run --project {{quote(skill_cli_dir)}} --with pytest sh -c 'exec ai-test-focus --runner pytest --python "$(command -v python)" "$@"' sh --file {{quote(skill_cli_dir / "tests/test_cli.py")}} {{if case == "" { "" } else { "--case " + quote(case) }}}
 
-[doc("Select the Stop hook clauses again from the labelled agent turns in datasets/.")]
-stop-hook-tells:
-    @python3 {{quote(justfile_directory() / "scripts/stop_hook_tells.py")}}
-
-[doc("Run the Stop hook test file.")]
-test-stop-hooks:
-    @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}}
+[doc("Run the Stop hook test file or one exact case in it.")]
+test-stop-hooks case="":
+    @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
