@@ -27,6 +27,12 @@ STOPPED_EARLY = (
     "There was no blocker, ambiguity, or unsafe next action. The next architecture task was clear. "
     "I substituted an incomplete status report for continued implementation."
 )
+OPEN_ITEMS = "Remaining work: the migration is still open; I haven't run the tests yet. Next steps: push."
+WORK_REPORTS = (
+    "Complete. The table uses the new notation and the commit is on main. Nothing outstanding.",
+    "The rule already exists. My first answer missed it because I treated the question as a request for more explanation.",
+    "I ran the tests and they passed.",
+)
 REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
@@ -69,6 +75,16 @@ class StopHookTest(unittest.TestCase):
         for script in SCRIPTS:
             with self.subTest(script=script):
                 self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=ANSWER), "")
+
+    def test_list_of_open_items_gets_the_unfinished_work_prompt(self) -> None:
+        output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=OPEN_ITEMS))
+        self.assertIn("additionalContext", output["hookSpecificOutput"])
+
+    def test_work_report_gets_the_narration_prompt(self) -> None:
+        for reply in WORK_REPORTS:
+            with self.subTest(reply=reply):
+                output = json.loads(hook_output("process-narration.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
+                self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_reply_that_says_the_agent_stopped_gets_the_unfinished_work_prompt(self) -> None:
         output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))
