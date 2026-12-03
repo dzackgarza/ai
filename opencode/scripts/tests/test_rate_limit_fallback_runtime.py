@@ -3,6 +3,7 @@
 import base64
 import json
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -67,7 +68,11 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                 self.wfile.write(f"data: {json.dumps(data)}\n\ndata: [DONE]\n\n".encode())
 
         executable = os.environ.get("OPENCODE_V2_BIN") or shutil.which("opencode")
-        self.assertIsNotNone(executable, "Set OPENCODE_V2_BIN to the installed V2 binary")
+        assert executable is not None, "Set OPENCODE_V2_BIN to the installed V2 binary"
+        executable = str(Path(executable).resolve(strict=True))
+        just = shutil.which("just")
+        assert just is not None, "Install just before running the native fixture"
+        password = secrets.token_urlsafe(24)
         with tempfile.TemporaryDirectory(prefix="opencode-fallback-") as temporary:
             root = Path(temporary)
             home, project = root / "home", root / "project"
@@ -85,13 +90,13 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                 "XDG_DATA_HOME": str(home / ".local/share"),
                 "XDG_CACHE_HOME": str(home / ".cache"),
                 "XDG_STATE_HOME": str(home / ".local/state"),
-                "OPENCODE_SERVER_PASSWORD": "loopback-fixture",
+                "OPENCODE_SERVER_PASSWORD": password,
                 "OPENCODE_DISABLE_AUTOUPDATE": "true",
                 "OPENCODE_DISABLE_MODELS_FETCH": "true",
                 "OPENCODE_DISABLE_TELEMETRY": "true",
                 "REPO": str(fixture_repo),
             }
-            subprocess.run(["just", "install-rate-limit-fallback"], cwd=fixture_repo, env=env, check=True, timeout=30)
+            subprocess.run([just, "install-rate-limit-fallback"], cwd=fixture_repo, env=env, check=True, timeout=30)
             config_dir = home / ".config/opencode"
             self.assertEqual(config_dir.resolve(), fixture_repo / "opencode")
             self.assertEqual((config_dir / "opencode-fallback.json").resolve(), fixture_source)
@@ -113,7 +118,7 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                             "name": provider_id,
                             "options": {
                                 "baseURL": f"http://127.0.0.1:{provider.server_port}/{provider_id}/v1",
-                                "apiKey": "loopback-fixture",
+                                "apiKey": password,
                             },
                             "models": {},
                         })["models"][model_id] = {"name": model_id, "limit": {"context": 1048576, "output": 8192}}
@@ -133,7 +138,7 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             port = reservation.getsockname()[1]
-        auth = base64.b64encode(b"opencode:loopback-fixture").decode()
+        auth = base64.b64encode(f"opencode:{env['OPENCODE_SERVER_PASSWORD']}".encode()).decode()
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
         def api(path, payload=None):
@@ -146,11 +151,10 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                 body = response.read()
                 return json.loads(body) if body else None
 
-        with (root / "server.log").open("w+") as log:
-            host = subprocess.Popen(
-                [executable, "serve", "--hostname", "127.0.0.1", "--port", str(port)],
-                cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT,
-            )
+        with (root / "server.log").open("w+") as log, subprocess.Popen(
+            [executable, "serve", "--hostname", "127.0.0.1", "--port", str(port)],
+            cwd=project, env=env, stdout=log, stderr=subprocess.STDOUT,
+        ) as host:
             try:
                 deadline = time.monotonic() + 15
                 while True:
@@ -161,13 +165,16 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                         if host.poll() is not None or time.monotonic() >= deadline:
                             raise
                         time.sleep(0.1)
+                assert isinstance(info, dict)
                 self.assertTrue(info["version"].startswith("2."))
                 created = api("/session", {"title": "Fallback regression", "location": {"directory": str(project)}})
+                assert isinstance(created, dict)
                 session = created.get("data", created)["id"]
                 api(f"/session/{session}/prompt", {"text": "Reply with exactly the fixture answer."})
                 deadline = time.monotonic() + 15
                 while True:
                     body = api(f"/session/{session}/message")
+                    assert isinstance(body, (dict, list))
                     transcript = body.get("data", body.get("messages", body)) if isinstance(body, dict) else body
                     assistants = [message for message in transcript if message.get("type") == "assistant"]
                     if (
@@ -188,7 +195,9 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                     [message["error"]["status"] for message in assistants[1:]],
                     [429, 429],
                 )
-                sessions = api("/session")["data"]
+                result = api("/session")
+                assert isinstance(result, dict)
+                sessions = result["data"]
                 self.assertEqual(next(s for s in sessions if s["id"] == session)["outcome"], "succeeded")
                 print("Recovered session on", " -> ".join(calls))
             finally:
