@@ -106,6 +106,9 @@ The two hooks have opposite purposes, so their prompts share no text:
 
 Each hook continues a turn one time. Claude Code and Codex set `stop_hook_active`
 when a Stop hook already continued the turn, and neither hook fires then.
+One exception: when the reply to a hook prompt repeats the reply that the hook
+matched, the narration hook sends the `repeat_prompt` of
+[process-narration.json](hooks/process-narration.json), one time for a turn.
 
 Neither hook fires on a reply that contains the tag `[math]`.
 [AGENTS.md](AGENTS.md#writing) puts that tag on each reply that addresses substantive

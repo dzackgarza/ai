@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+import tempfile
 import unittest
 import uuid
 from pathlib import Path
@@ -11,6 +13,7 @@ HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 SCRIPTS = ("process-narration.py", "unfinished-work.py")
 REPEAT = "The tests passed when I ran them. The push failed and is not done yet."
 REPORT = "I ran the tests and they passed. The push failed and is not done."
+STATE = tempfile.TemporaryDirectory()
 
 
 def hook_output(script: str, session: str, stop_hook_active: bool, reply: str = REPORT) -> str:
@@ -18,6 +21,7 @@ def hook_output(script: str, session: str, stop_hook_active: bool, reply: str = 
     result = subprocess.run(
         [sys.executable, str(HOOKS / script)],
         input=json.dumps(payload),
+        env=os.environ | {"TMPDIR": STATE.name},
         capture_output=True,
         text=True,
         check=True,
