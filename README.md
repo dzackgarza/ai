@@ -104,6 +104,10 @@ The two hooks have opposite purposes, so their prompts share no text:
   the one permitted final reply. Text that permits the end of a turn goes in this
   prompt only.
 
+Neither hook fires on a reply that contains the tag `[math]`.
+[AGENTS.md](AGENTS.md#writing) puts that tag on each reply that addresses substantive
+mathematics.
+
 ## Harnesses
 
 | Harness | Global Context File | Project Context File | System Prompt Override | Skills Directories | Source |

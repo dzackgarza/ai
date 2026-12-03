@@ -175,6 +175,7 @@ git -C <repo> worktree list
 
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: this file stays in my voice.
+- **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
 
 ## Skills
 
