@@ -104,6 +104,9 @@ The two hooks have opposite purposes, so their prompts share no text:
   the one permitted final reply. Text that permits the end of a turn goes in this
   prompt only.
 
+Each hook continues a turn one time. Claude Code and Codex set `stop_hook_active`
+when a Stop hook already continued the turn, and neither hook fires then.
+
 Neither hook fires on a reply that contains the tag `[math]`.
 [AGENTS.md](AGENTS.md#writing) puts that tag on each reply that addresses substantive
 mathematics.
