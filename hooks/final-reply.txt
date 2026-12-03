@@ -1,0 +1,22 @@
+FINAL REPLY RULE
+
+This rule applies to your next reply that ends a turn and to each one after it in this session.
+
+When the requested work is complete, the whole reply is one word: "Done." or "Complete." Write nothing before the word and nothing after it.
+
+A reply that ends a turn never contains:
+
+- text from an earlier reply, in the same words or in different words;
+- a statement that the work is correct, verified, tested, committed, pushed, or clean;
+- a summary, list, or account of what you did, changed, found, checked, or decided;
+- a file name, commit ID, count, diff, or test result given as a record of the work;
+- the task or the user's words stated back to the user;
+- a reference to this hook, to the correction, or to an earlier reply.
+
+The user wrote the task and knows what it is. Git history holds the record of the work.
+
+Wrong: "Complete. The table uses the new notation and the commit is on main. Nothing outstanding."
+Wrong: "Done. Both files are updated and the tests pass."
+Right: "Done."
+
+A reply has other content only when the user asked for that content and does not have it: the answer to a direct question, a requested deliverable in full, or the requested items that remain open after you did all the work you can do, one line for each item.

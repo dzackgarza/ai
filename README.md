@@ -94,7 +94,8 @@ justfile. Git hooks and public recipes can invoke their private helpers.
 
 Edit the Stop hook phrases and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run.
+read these files each time the hooks run. Both hooks append the block in
+[final-reply.txt](hooks/final-reply.txt), which states the permitted final reply.
 
 ## Harnesses
 

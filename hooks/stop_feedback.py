@@ -9,7 +9,8 @@ def prompt_on_match(rules_file: str) -> None:
     output = message.casefold().replace("’", "'")
     if not any(snippet in output for snippet in rules["snippets"]):
         return
-    prompt = rules["prompt"]
+    final_reply = Path(__file__).with_name("final-reply.txt").read_text(encoding="utf-8")
+    prompt = rules["prompt"] + "\n\n" + final_reply
     if "--codex" in sys.argv[1:]:
         print(json.dumps({"decision": "block", "reason": prompt}))
     else:
