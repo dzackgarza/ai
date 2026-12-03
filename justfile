@@ -55,6 +55,7 @@ test:
     @just --justfile {{ justfile() }} check-markdown README.md AGENTS.md AGENTS.global.md
     @just --justfile {{ justfile() }} check-skill-wikilinks
     @just --justfile {{ justfile() }} _test-skill-cli
+    @python3 "{{ repo }}/opencode/scripts/tests/test_rate_limit_fallback.py"
 
 [private]
 _test-skill-cli:
@@ -93,7 +94,7 @@ install:
     echo "✓ All repository targets exist."
 
     mkdir -p "{{ claude_home }}" "{{ codex_home }}" "{{ gemini_home }}" \
-             "{{ qoder_home }}" "{{ opencode_home }}" "{{ kilo_home }}" \
+             "{{ qoder_home }}" "{{ home }}/.config" "{{ kilo_home }}" \
              "{{ agents_home }}" "{{ kilocode_home }}" "{{ opencode_root }}"
 
     ln -snf "{{ agents_md }}" "{{ claude_home }}/CLAUDE.md"
@@ -102,8 +103,7 @@ install:
     ln -snf "{{ agents_md }}" "{{ kilo_home }}/AGENTS.md"
     ln -snf "{{ agents_md }}" "{{ home }}/.config/AGENTS.md"
     ln -snf "{{ agents_md }}" "{{ gemini_home }}/AGENTS.md"
-    ln -snf "{{ opencode_dir }}" "{{ opencode_home }}"
-    ln -snf "{{ opencode_dir }}/rate-limit-fallback.json" "{{ opencode_root }}/rate-limit-fallback.json"
+    ln -snfT "{{ opencode_dir }}" "{{ opencode_home }}"
 
     ln -snf "{{ tmux_conf }}" "{{ home }}/.tmux.conf"
     mkdir -p "{{ home }}/.config/tmux-powerline/themes"
@@ -202,8 +202,14 @@ test-speckit-flow:
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 [private]
-install-plugins:
+install-plugins: install-rate-limit-fallback
     @bun add --cwd {{ opencode_dir }} opencode-pty@latest @hueyexe/opencode-ensemble@latest context-mode@latest
+
+[private]
+install-rate-limit-fallback:
+    @bun add --cwd {{ opencode_dir }} opencode-runtime-fallback@0.3.1
+    @mkdir -p "{{ opencode_home }}"
+    @ln -snf "{{ opencode_dir }}/configs/rate-limit-fallback.json" "{{ opencode_home }}/opencode-fallback.json"
 
 [doc("Sync MCP server definitions into each configured harness.")]
 [private]

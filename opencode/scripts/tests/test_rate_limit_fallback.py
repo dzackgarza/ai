@@ -27,11 +27,9 @@ class RateLimitFallbackTest(unittest.TestCase):
                     scores[model] = int(cells[1])
 
         config = json.loads((CONFIGS / "rate-limit-fallback.json").read_text())
-        chain = [
-            f"{entry['providerID']}/{entry['modelID']}"
-            for entry in config["fallbackModels"]
-        ]
+        chain = config["fallback_models"]
         self.assertTrue(config["enabled"])
+        self.assertGreaterEqual(config["max_fallback_attempts"], len(chain) - 1)
         self.assertEqual(len(chain), len(set(chain)))
         self.assertEqual(set(chain), whitelisted)
         self.assertTrue(whitelisted <= scores.keys())
