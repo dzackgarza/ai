@@ -96,6 +96,14 @@ Edit the Stop hook phrases and prompts in [unfinished-work.json](hooks/unfinishe
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
 read these files each time the hooks run.
 
+The two hooks have opposite purposes, so their prompts share no text:
+
+- `unfinished-work` fires on a reply that names open work. Its prompt tells the
+  agent to continue. It contains no reply that ends the turn.
+- `process-narration` fires on a reply that reports on the work. Its prompt states
+  the one permitted final reply. Text that permits the end of a turn goes in this
+  prompt only.
+
 ## Harnesses
 
 | Harness | Global Context File | Project Context File | System Prompt Override | Skills Directories | Source |

@@ -46,7 +46,7 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 Native gates are machine checkpoints: the coordinating agent performs the
 stage instructions and records the result through `speckit-flow advance`. At
 `audit-contribution`, it delegates the review and waits for the reviewer
-before recording the returned verdict. No routine human approval is required.
+before recording the returned verdict. No human approval is required.
 
 ## Global Frontier hooks
 
@@ -117,8 +117,8 @@ ordering, branching, reuse of completed artifacts, and convergence. Do not
 substitute a hand-picked sequence of Spec Kit commands, skip a required
 stage, declare a gate complete on an assertion, or carry out work outside
 the run. Missing setup, a small change, or an apparently successful test is
-not a bypass. Follow the graph through verified delivery; genuine blockers
-use its explicit blocked state and are resumed at the same stage.
+not a bypass. Follow the graph through verified delivery; an unmet external
+dependency uses its explicit blocked state and is resumed at the same stage.
 
 The agent starts or resumes the workflow without asking the owner to choose
 a mode. Use the canonical issue identity
@@ -358,13 +358,13 @@ A review that returns findings does not start an unbounded series of reviews.
   lists the paths of the earlier reviews under the prompt. The reviewer marks
   each earlier finding closed or open and reviews only the diff of the
   correction.
-- **The run blocks for the owner when the reviews do not converge.** After a
-  review that returns findings, the author counts the findings of each review
-  of the run. The author uses `speckit-flow block`, with those counts, when
-  the review returned more findings than the review before it, or when it is
-  the third review of the run that returned findings. A rising count shows
-  that the corrections make the defects. Another review does not repair that;
-  the owner decides how the work continues.
+- **The author decides how the work continues when the reviews do not
+  converge.** The reviews do not converge when a review returned more
+  findings than the review before it, or when it is the third review of the
+  run that returned findings. A rising count shows that the corrections make
+  the defects. Repeating the same correction does not repair that. The
+  author decides with its best judgement how the work continues, and
+  continues the run.
 
 ### Focused feedback and evidence reuse
 
@@ -526,27 +526,26 @@ does not authorize repair or publication.
 
 ## Autonomous decisions and blockers
 
-There is no mandatory interactive clarification stage. Resolve uncertainties
-through actual source evidence, contracts, literature, and delegated
-reversible decisions. The standalone interactive clarification skill remains
-available for a specifically requested interactive session. A failing
+The run is autonomous. The agent decides every open question itself, with its
+best judgement, from the request, source evidence, contracts and literature.
+There is no mandatory interactive clarification stage. The standalone
+interactive clarification skill remains available for a specifically
+requested interactive session. A failing
 requirements checklist calls for correction at its owner, not permission to
 ignore the problem. Required hooks still execute within the authorized stage.
 
-An indispensable decision reserved for the owner, or a genuinely unmet
-external dependency, is a blocked state, not a successful stage. Persist the
-specific evidence at the existing owner and run the command returned by
-`next`:
+A genuinely unmet external dependency is a blocked state, not a successful
+stage. Persist the specific evidence at the existing owner and run the
+command returned by `next`:
 
 ```sh
-speckit-flow block RUN_ID OCCURRENCE_ID owner 'Specific indispensable decision and evidence'
-speckit-flow block RUN_ID OCCURRENCE_ID dependency 'Specific unmet prerequisite and evidence'
+speckit-flow block RUN_ID OCCURRENCE_ID 'Specific unmet prerequisite and evidence'
 speckit-flow unblock RUN_ID OCCURRENCE_ID 'Evidence that the prerequisite was resolved'
 ```
 
 Only unblock after the actual resolution; this reopens the same stage.
 The wrapper reports the native run status plus an `execution_state`: ready,
-blocked_owner, blocked_dependency, engine_paused, failed, running, created,
+blocked_dependency, engine_paused, failed, running, created,
 completed, or aborted. `list` exposes each work unit and its state so a
 scheduler can select ready work instead of repeatedly prompting blocked
 work. A blocked stage cannot advance. Failed or interrupted native steps can

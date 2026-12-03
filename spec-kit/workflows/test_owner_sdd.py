@@ -140,7 +140,7 @@ def run_workflow_test() -> None:
             "advance", run_id, repro, "executed", succeeds=False, error="Invalid result"
         )
         state = invoke(
-            "block", run_id, repro, "dependency", "fixture unavailable test service"
+            "block", run_id, repro, "fixture unavailable test service"
         )
         assert state["execution_state"] == "blocked_dependency", state
         assert state["occurrence_id"] == repro, state
@@ -178,15 +178,6 @@ def run_workflow_test() -> None:
         ):
             new_case(route, route)
             occurrence(first)
-        diagnose = occurrence("execute")
-        state = invoke(
-            "block", run_id, diagnose, "owner", "fixture indispensable authorization"
-        )
-        assert state["execution_state"] == "blocked_owner"
-        assert state["occurrence_id"] == diagnose
-        state = invoke("unblock", run_id, diagnose, "fixture owner decision supplied")
-        assert state["execution_state"] == "ready"
-        assert occurrence("execute") == diagnose
         runs = invoke("list")["runs"]
         assert any(
             r["work_unit"] == "fixture/project#12"

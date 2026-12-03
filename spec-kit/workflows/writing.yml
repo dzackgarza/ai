@@ -11,9 +11,6 @@ inputs:
     type: string
     required: true
     prompt: Stable owning issue, document path or authorized assignment identity
-  block_kind:
-    type: string
-    default: ''
   block_reason:
     type: string
     default: ''
@@ -46,22 +43,23 @@ steps:
   type: gate
   verdict_input: intake_result
   message: 'Work unit: {{ inputs.work_unit }}. First, before any other act, record the acceptance standard. Write
-    the owner''s messages that assign this work, word for word, to `.specify/workflows/runs/RUN_ID/request.md` (RUN_ID
-    is this run''s run_id), with the output of `git rev-parse HEAD` and of `git status --short` at this moment.
-    Append each later message of the owner about this work, word for word, when it arrives. Never rewrite, shorten
-    or summarize this file. The independent reviewer judges the work against it, and you state no acceptance criteria
-    at review time. Never commit the file or copy it to an issue: before you write it, confirm with `git check-ignore`
-    that Git excludes it, and add the run directory to `.git/info/exclude` when it does not. Read the assignment,
-    its owning issue (if any) and the repository''s rules for writing. This workflow is for a prose deliverable:
-    a paper, a chapter, notes, a documentation page, a report, or a review of one of these. An edit of AGENTS, prompt,
-    skill, directive or policy text is prose and uses this workflow: verify its meaning and its diff. Start code,
-    test, configuration and tooling work with the owner-sdd workflow. Select the route by the deliverable. draft
-    = new prose with no source text; a text that has a source is never a draft. transfer = a copy-edit, edit, rewrite,
-    migration or synthesis of an existing text. review = inspection of a text, with findings as the only deliverable.
-    For a transfer, name the operation in the word that the assignment uses; the operation fixes what may change.
-    Identify the starting revision of the text. Decide routine questions from the assignment, the source and the
-    repository rules. Use speckit-flow block only for a decision that only the owner can make or for an external
-    dependency that is not met.'
+    the owner''s messages that assign this work, from every session that holds one, word for word, to `.specify/workflows/runs/RUN_ID/request.md`
+    (RUN_ID is this run''s run_id), with the output of `git rev-parse HEAD` and of `git status --short` at this
+    moment. Search the session records of every agent tool and every machine that the owner used for this work,
+    and list in the file the records that you searched. Append each later message of the owner about this work,
+    word for word, when it arrives. Never rewrite, shorten or summarize this file. The independent reviewer judges
+    the work against it, and you state no acceptance criteria at review time. Never commit the file or copy it to
+    an issue: before you write it, confirm with `git check-ignore` that Git excludes it, and add the run directory
+    to `.git/info/exclude` when it does not. Read the assignment, its owning issue (if any) and the repository''s
+    rules for writing. This workflow is for a prose deliverable: a paper, a chapter, notes, a documentation page,
+    a report, or a review of one of these. An edit of AGENTS, prompt, skill, directive or policy text is prose and
+    uses this workflow: verify its meaning and its diff. Start code, test, configuration and tooling work with the
+    owner-sdd workflow. Select the route by the deliverable. draft = new prose with no source text; a text that
+    has a source is never a draft. transfer = a copy-edit, edit, rewrite, migration or synthesis of an existing
+    text. review = inspection of a text, with findings as the only deliverable. For a transfer, name the operation
+    in the word that the assignment uses; the operation fixes what may change. Identify the starting revision of
+    the text. Decide every open question yourself, with your best judgement, from the assignment, the source and
+    the repository rules. Use speckit-flow block only for an external dependency that is not met.'
   options:
   - draft
   - transfer
@@ -105,7 +103,8 @@ steps:
 - id: writing-loop
   type: do-while
   condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice != ''aligned''
-    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered'' }}'
+    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered''
+    }}'
   max_iterations: 10
   steps:
   - id: write
@@ -117,8 +116,8 @@ steps:
       of it needs what `SOURCE006` and `SOURCE007` require. On the review route, do not edit the text under review;
       write findings only, each with its location, the rule that it cites and the evidence. On a return from comparison,
       review or delivery, correct each recorded finding in the text and keep every requirement of the assignment.
-      Decide routine questions from the assignment, the source and the repository rules. Use speckit-flow block
-      only for a decision that only the owner can make or for an external dependency that is not met.'
+      Decide every open question yourself, with your best judgement, from the assignment, the source and the repository
+      rules. Use speckit-flow block only for an external dependency that is not met.'
     options:
     - written
     - reject
@@ -134,9 +133,9 @@ steps:
       and each proof step by step. Check each correction of the source against the error that you give for it, and
       read each cited result at its locator in the cited source. review: check each finding against the text and
       against the rule that it cites. Return tasks_appended for any gap; return converged only when no gap remains.
-      The number of passes and the writer''s confidence are not evidence. Decide routine questions from the assignment,
-      the source and the repository rules. Use speckit-flow block only for a decision that only the owner can make
-      or for an external dependency that is not met.'
+      The number of passes and the writer''s confidence are not evidence. Decide every open question yourself, with
+      your best judgement, from the assignment, the source and the repository rules. Use speckit-flow block only
+      for an external dependency that is not met.'
     options:
     - converged
     - tasks_appended
@@ -149,28 +148,27 @@ steps:
     - id: independent-review
       type: gate
       verdict_input: independent_review_result
-      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when an earlier review of this run returned
-        findings and the correction since then only applied those findings as the reviewer stated them (a deletion
-        or the stated change) and added nothing else, start no review and submit findings_applied. In every other
-        case use the running agent''s
-        native subagent mechanism to give this review to a fresh reader who did not write the text. The writer coordinates
-        this stage and does not review or approve its own text. The reviewer''s whole prompt is the Reviewer prompt
-        block of ~/ai/spec-kit/workflows/README.md, with the repository path, this run''s id and the workflow name
-        filled in. Below it, list only the paths of logs and other evidence. Do not state the task, the requirements,
-        the scope, the acceptance criteria or your conclusions to the reviewer, in the prompt or in a later message.
-        The standard is the request file recorded at intake, the repository''s rules and specifications at the starting
-        revision, and the skills; you do not restate it. If no request file was recorded at intake, do not write
-        one now: say so below the prompt, and the reviewer takes the owner''s words from the session record or the
-        owning issue. Wait for the reader''s completed answer and record its conclusion without change with speckit-flow
-        advance. A review after a correction that added anything is a follow-up: list the paths of the earlier reviews
-        below the prompt. When the reviewer returns findings, count the findings of each review of this run. Use
-        speckit-flow block and give those counts when this review returned more findings than the review before
-        it, or when it is the third review of this run that returned findings; the owner decides how the work continues.
-        Otherwise the writer corrects the findings at the write stage.
-        For a mathematical text the reader also checks the mathematics that the writer wrote or changed;
-        when the answer does not cover it, the review is not done. A missing or incomplete review cannot pass, and
-        neither can a review of a text that changed afterwards, except under findings_applied. Use the blocker state when no independent reader
-        is available.'
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when an earlier
+        review of this run returned findings and the correction since then only applied those findings as the reviewer
+        stated them (a deletion or the stated change) and added nothing else, start no review and submit findings_applied.
+        In every other case use the running agent''s native subagent mechanism to give this review to a fresh reader
+        who did not write the text. The writer coordinates this stage and does not review or approve its own text.
+        The reviewer''s whole prompt is the Reviewer prompt block of ~/ai/spec-kit/workflows/README.md, with the
+        repository path, this run''s id and the workflow name filled in. Below it, list only the paths of logs and
+        other evidence. Do not state the task, the requirements, the scope, the acceptance criteria or your conclusions
+        to the reviewer, in the prompt or in a later message. The standard is the request file recorded at intake,
+        the repository''s rules and specifications at the starting revision, and the skills; you do not restate
+        it. If no request file was recorded at intake, do not write one now: say so below the prompt, and the reviewer
+        takes the owner''s words from the session record or the owning issue. Wait for the reader''s completed answer
+        and record its conclusion without change with speckit-flow advance. A review after a correction that added
+        anything is a follow-up: list the paths of the earlier reviews below the prompt. When the reviewer returns
+        findings, the writer corrects them at the write stage. When the reviews do not converge (this review returned
+        more findings than the review before it, or it is the third review of this run that returned findings),
+        repeating the same correction does not repair that: decide with your best judgement how the work continues,
+        and continue the run. For a mathematical text the reader also checks the mathematics that the writer wrote
+        or changed; when the answer does not cover it, the review is not done. A missing or incomplete review cannot
+        pass, and neither can a review of a text that changed afterwards, except under findings_applied. Use the
+        blocker state when no independent reader is available.'
       options:
       - aligned
       - findings_applied
@@ -186,14 +184,15 @@ steps:
       type: gate
       verdict_input: deliver_result
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Deliver only the text
-        that passed the independent review. If the text changed after that review, except by a correction that findings_applied covers, return tasks_appended. transfer:
-        the delivery message lists first, by name, each unit of the source that is corrected or not kept (`SOURCE012`),
-        and the source stays in place (`SOURCE013`). review: deliver the findings; the text under review is unchanged.
-        Commit and publish as the repository''s rules require, and verify the result. Repair a publication failure
-        at this stage when the text is unchanged; it is not a tasks_appended result. Return tasks_appended if an
-        obligation for the text remains; return delivered only after verified delivery. Decide routine questions
-        from the assignment, the source and the repository rules. Use speckit-flow block only for a decision that
-        only the owner can make or for an external dependency that is not met.'
+        that passed the independent review. If the text changed after that review, except by a correction that findings_applied
+        covers, return tasks_appended. transfer: the delivery message lists first, by name, each unit of the source
+        that is corrected or not kept (`SOURCE012`), and the source stays in place (`SOURCE013`). review: deliver
+        the findings; the text under review is unchanged. Commit and publish as the repository''s rules require,
+        and verify the result. Repair a publication failure at this stage when the text is unchanged; it is not
+        a tasks_appended result. Return tasks_appended if an obligation for the text remains; return delivered only
+        after verified delivery. Decide every open question yourself, with your best judgement, from the assignment,
+        the source and the repository rules. Use speckit-flow block only for an external dependency that is not
+        met.'
       options:
       - delivered
       - tasks_appended
@@ -202,7 +201,8 @@ steps:
 - id: writing-not-complete
   type: if
   condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice != ''aligned''
-    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered'' }}'
+    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered''
+    }}'
   then:
   - id: writing-not-complete-failure
     type: shell
