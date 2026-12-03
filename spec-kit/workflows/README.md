@@ -45,8 +45,8 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 Native gates are machine checkpoints: the coordinating agent performs the
 stage instructions and records the result through `speckit-flow advance`. At
-`audit-contribution`, it delegates the review and waits for the reviewer
-before recording the returned verdict. No human approval is required.
+`analyze` and at `audit-contribution`, it delegates the review to a fresh
+subagent and waits for it before recording the returned verdict. No human approval is required.
 
 ## Global Frontier hooks
 

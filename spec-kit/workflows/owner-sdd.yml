@@ -221,11 +221,15 @@ steps:
     - id: analyze
       type: gate
       verdict_input: analyze_result
-      message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-analyze with required hooks. Check all current
-        artifacts against actual requirements. Report consistent only when all actionable discrepancies are resolved;
-        otherwise repair. Do not ask whether to propose or apply authorized remediation. Decide every open question
-        yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for
-        an unmet external dependency.'
+      message: 'Work unit: {{ inputs.work_unit }}. You wrote these artifacts, so you do not analyze them. Use the
+        running agent''s native subagent mechanism to delegate the analysis to a fresh subagent that wrote none
+        of them. Its whole prompt is the repository path, the feature directory, and the instruction to execute
+        speckit-analyze with required hooks, read-only, against the actual requirements, and to return its findings
+        table. State no description of the artifacts and none of your conclusions to it. Wait for its completed
+        answer. Submit consistent only when it returns no actionable finding; otherwise submit repair with its findings
+        unchanged. Do not ask whether to propose or apply authorized remediation. Decide every open question yourself,
+        with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet
+        external dependency.'
       options:
       - consistent
       - repair
