@@ -3,8 +3,8 @@
 A clause stays in a hook's list when it occurs in turns of at least SESSIONS
 sessions of the hook's positive dataset and at least RATIO times as often there
 as in the completed turns. The candidates are the clauses now in the list and
-each run of two to four words that contains a first-person word. A clause of
-function words only is not a candidate.
+each run of two to four words that starts with a first-person word. A clause of
+two function words is not a candidate.
 """
 from __future__ import annotations
 
@@ -32,14 +32,14 @@ def turns(dataset: str) -> list[tuple[str, str]]:
 def first_person_clauses(text: str) -> set[str]:
     words = text.split()
     runs = (words[start:start + size] for size in (2, 3, 4) for start in range(len(words) - size + 1))
-    return {f" {' '.join(run)} " for run in runs if FIRST_PERSON & set(run)}
+    return {f" {' '.join(run)} " for run in runs if run[0] in FIRST_PERSON}
 
 
 def tells(listed: list[str], positive: list[tuple[str, str]], completed: list[tuple[str, str]], sessions: int, ratio: int) -> list[str]:
     candidates = {normalized(clause) for clause in listed if len(clause.split()) > 1}
     for _, text in positive:
         candidates |= first_person_clauses(text)
-    candidates = {clause for clause in candidates if set(clause.split()) - FUNCTION_WORDS}
+    candidates = {clause for clause in candidates if len(clause.split()) > 2 or set(clause.split()) - FUNCTION_WORDS}
     selected = set()
     for clause in candidates:
         found = len({source for source, text in positive if clause in text})

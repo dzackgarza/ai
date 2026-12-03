@@ -3,6 +3,7 @@
   "repeat_prompt": "WAKE UP. Your reply repeats your earlier reply.\n\nA Stop hook continued this turn and gave you a text. You did not do what that text says. You sent the same content again.\n\nGo back to the Stop hook text now. Read it from its first line to its last line, one sentence at a time. For each sentence, decide what it tells you to do. Think about that before you write a word. Then do it.\n\nThat text does not ask for a status report. It does not ask for the same content in fewer words or in different words. It tells you to do the open work, or to give the answer that the user does not have, or to write \"Done.\" when nothing is open.\n\nThe user has your earlier reply. Do not send any part of it again. An open item is not a reason to stop, and a list of open items is not a reply. If an item is open, do the work on it now.",
   "snippets": [
     " i committed ",
+    " i have not ",
     " i moved ",
     " i read ",
     " i wrote ",
@@ -14,7 +15,6 @@
     " is unchanged ",
     " my own ",
     " now says ",
-    " the old ",
-    " wrong i "
+    " the old "
   ]
 }

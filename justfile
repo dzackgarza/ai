@@ -499,6 +499,6 @@ test-skill-cli case="":
 stop-hook-tells:
     @python3 {{quote(justfile_directory() / "scripts/stop_hook_tells.py")}}
 
-[doc("Run the Stop hook test file.")]
-test-stop-hooks:
-    @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}}
+[doc("Run the Stop hook test file or one exact case in it.")]
+test-stop-hooks case="":
+    @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
