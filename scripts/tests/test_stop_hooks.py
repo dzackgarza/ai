@@ -11,8 +11,11 @@ from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 SCRIPTS = ("process-narration.py", "unfinished-work.py")
-REPEAT = "The tests passed and I committed the fix. The push failed and is not done yet."
-REPORT = "The tests passed and I committed the fix. The push failed and is not done."
+NARRATED = (
+    "Yes. Dropping it.\n\nThe tensor interface work is committed and nothing is blocked. "
+    "The lattice-uniqueness thread was mine to raise, not something you asked for — "
+    "say the word if you want it picked up."
+)
 ANSWER = (
     "Yes. The rule makes the Study interface depend on a source that the specification never fixes. "
     "The spec names no screen, no client, and no revision. The layout, elements, wording, counts, and "
@@ -24,10 +27,11 @@ STOPPED_EARLY = (
     "There was no blocker, ambiguity, or unsafe next action. The next architecture task was clear. "
     "I substituted an incomplete status report for continued implementation."
 )
+REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
 
-def hook_output(script: str, session: str, stop_hook_active: bool, reply: str = REPORT) -> str:
+def hook_output(script: str, session: str, stop_hook_active: bool, reply: str) -> str:
     payload = {"session_id": session, "stop_hook_active": stop_hook_active, "last_assistant_message": reply}
     result = subprocess.run(
         [sys.executable, str(HOOKS / script)],
@@ -44,22 +48,22 @@ class StopHookTest(unittest.TestCase):
     def test_first_stop_of_a_turn_gets_the_prompt(self) -> None:
         for script in SCRIPTS:
             with self.subTest(script=script):
-                output = json.loads(hook_output(script, uuid.uuid4().hex, stop_hook_active=False))
+                output = json.loads(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=REPLIES[script]))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_turn_already_continued_by_a_stop_hook_ends(self) -> None:
         for script in SCRIPTS:
             with self.subTest(script=script):
-                self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=True), "")
+                self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=True, reply=REPLIES[script]), "")
 
     def test_reply_that_repeats_the_matched_reply_gets_the_repeat_prompt(self) -> None:
         rules = json.loads((HOOKS / "process-narration.json").read_text(encoding="utf-8"))
         session = uuid.uuid4().hex
-        hook_output("unfinished-work.py", session, stop_hook_active=False)
-        printed = hook_output("process-narration.py", session, stop_hook_active=True, reply=REPEAT)
+        hook_output("unfinished-work.py", session, stop_hook_active=False, reply=STOPPED_EARLY)
+        printed = hook_output("process-narration.py", session, stop_hook_active=True, reply=STOPPED_EARLY)
         self.assertNotEqual(printed, "")
         self.assertEqual(json.loads(printed)["hookSpecificOutput"]["additionalContext"], rules["repeat_prompt"])
-        self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=REPEAT), "")
+        self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=STOPPED_EARLY), "")
 
     def test_answer_about_what_a_document_lacks_ends_the_turn(self) -> None:
         for script in SCRIPTS:
@@ -74,7 +78,7 @@ class StopHookTest(unittest.TestCase):
         for reply in ("Done.", "The lattice has rank 3 and discriminant 8."):
             with self.subTest(reply=reply):
                 session = uuid.uuid4().hex
-                hook_output("process-narration.py", session, stop_hook_active=False)
+                hook_output("process-narration.py", session, stop_hook_active=False, reply=NARRATED)
                 self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=reply), "")
 
 

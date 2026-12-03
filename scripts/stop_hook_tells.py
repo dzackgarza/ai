@@ -3,12 +3,12 @@
 A clause stays in a hook's list when it occurs in turns of at least SESSIONS
 sessions of the hook's positive dataset and at least RATIO times as often there
 as in the completed turns. The candidates are the clauses now in the list and
-each run of two to four words that contains a first-person word.
+each run of two to four words that contains a first-person word. A clause of
+function words only is not a candidate.
 """
 from __future__ import annotations
 
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -17,6 +17,7 @@ sys.path.insert(0, str(REPO / "hooks"))
 from stop_feedback import normalized
 
 FIRST_PERSON = {"i", "i'm", "i've", "i'd", "i'll", "my", "me"}
+FUNCTION_WORDS = FIRST_PERSON | {"a", "an", "the", "this", "that", "these", "those", "which", "who", "what", "it", "its", "and", "or", "but", "so", "then", "also", "because", "before", "after", "when", "while", "if", "as", "of", "in", "on", "at", "to", "for", "from", "with", "by", "is", "are", "was", "were", "be", "been", "being", "am", "has", "have", "had", "do", "does", "did", "not", "no", "only", "just", "now", "there", "here", "all", "some", "any", "each", "both", "more", "most", "very", "too", "than"}
 HOOKS = {
     "unfinished-work": ("stopped-early-agent-turns", 4, 3),
     "process-narration": ("narrated-agent-turns", 5, 3),
@@ -38,6 +39,7 @@ def tells(listed: list[str], positive: list[tuple[str, str]], completed: list[tu
     candidates = {normalized(clause) for clause in listed if len(clause.split()) > 1}
     for _, text in positive:
         candidates |= first_person_clauses(text)
+    candidates = {clause for clause in candidates if set(clause.split()) - FUNCTION_WORDS}
     selected = set()
     for clause in candidates:
         found = len({source for source, text in positive if clause in text})

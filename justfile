@@ -497,7 +497,7 @@ test-skill-cli case="":
 
 [doc("Select the Stop hook clauses again from the labelled agent turns in datasets/.")]
 stop-hook-tells:
-    @python3 {{quote(justfile_directory() / "scripts/stop-hook-tells.py")}}
+    @python3 {{quote(justfile_directory() / "scripts/stop_hook_tells.py")}}
 
 [doc("Run the Stop hook test file.")]
 test-stop-hooks:

@@ -1,23 +1,17 @@
 {
   "snippets": [
-    " because i ",
     " by hand ",
-    " did not do ",
-    " i also ",
+    " closure which i ",
     " i checked ",
     " i meant ",
     " i moved ",
     " i should ",
     " i stopped ",
-    " i then ",
     " i tried ",
     " not complete ",
     " not done ",
     " not fully ",
-    " still missing ",
-    " that i ",
-    " then i ",
-    " which i "
+    " still missing "
   ],
   "prompt": "It looks like you ended your turn with work you know you should finish. Continue working until the requested task is complete. Do not stop to narrate progress or list unfinished tasks."
 }
