@@ -283,13 +283,11 @@ A PR-scoped task is not complete until:
 
 - the branch is pushed and the PR body or claim map is current;
 - the PR is no longer draft (`gh pr ready <PR_NUMBER>`);
-- the automated review loop has been explicitly triggered (`gh pr comment <PR_NUMBER>
-  --body '@codex review'`, or the repo's documented equivalent);
 - returned review and check feedback has been scanned with `extract_unresolved_issues`
   and routed through [[pr-feedback-triage/SKILL|pr-feedback-triage]], or a real blocker has been reported.
 
 Do not write a completion report while any of those remain undone. Report the missing
-PR-state or review-loop step as incomplete required work.
+PR-state step as incomplete required work.
 
 ### extract_unresolved_issues: scan all PR feedback first
 
@@ -325,8 +323,8 @@ uv run --directory ~/ai/opencode/skills/git-guidelines/scripts/extract_unresolve
     "Accepted in commit 1234abc. Reason: <why this satisfies the review concern>."
 ```
 
-**The output is never stale.** Automated bots (Gemini, kilo-code-bot, and CI checks) update
-comments in place when new commits land. Open threads stay listed until "Resolve
+**The output is never stale.** CI checks update their results
+when new commits land. Open threads stay listed until "Resolve
 Conversation" is clicked. Every item requires disposition — there is no such thing as
 an already-handled item that still appears.
 
@@ -343,36 +341,6 @@ CI observation a wall-clock bound and a maximum number of status checks; use the
 existing completion notification/continuation mechanism for a still-running job. Do not
 start an unbounded watch, repeatedly rebuild locally, or treat pending CI as success.
 Completion still requires all applicable checks and findings to be resolved.
-
-### Publish review guidance before submission
-
-Before opening a PR, updating a PR for review, or tagging automated reviewers, ensure
-the target repo’s local `AGENTS.md` contains the canonical review guidance from
-the [Review Guidelines](https://github.com/dzackgarza/ai/wiki/Review-Guidelines) wiki page.
-
-The [Review Guidelines](https://github.com/dzackgarza/ai/wiki/Review-Guidelines) wiki page is the durable source of truth.
-The repo-local `AGENTS.md` copy is a required distribution copy because [[codex/SKILL|Codex]] and other
-review agents read the target repo’s local guidance.
-Do not replace it with a link, summary, or paraphrase.
-
-Required handling:
-
-- If the target repo has no local `AGENTS.md`, create one containing the canonical
-  `# Review Guidelines` section from the [Review Guidelines](https://github.com/dzackgarza/ai/wiki/Review-Guidelines) wiki page.
-
-- If local `AGENTS.md` already has a top-level `# Review Guidelines` section, replace
-  that section with the current contents of the [Review Guidelines](https://github.com/dzackgarza/ai/wiki/Review-Guidelines) wiki page.
-
-- If local `AGENTS.md` lacks that section, append the current contents of
-  the [Review Guidelines](https://github.com/dzackgarza/ai/wiki/Review-Guidelines) wiki page.
-
-- Do not create duplicate `# Review Guidelines` sections.
-
-- Verify with `git diff` that the section is present, current, and the only local
-  `AGENTS.md` change unless the user requested other edits.
-
-If repo policy or permissions prevent updating local `AGENTS.md`, do not request review
-yet. Report the blocker and the exact repo policy or permission issue.
 
 ### Returned PR feedback
 
