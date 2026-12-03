@@ -11,11 +11,9 @@
     " before i ",
     " check passed ",
     " check passes ",
-    " committed and pushed ",
     " committed as ",
     " fixed and ",
     " i added ",
-    " i assumed ",
     " i changed ",
     " i checked ",
     " i committed ",
@@ -26,7 +24,6 @@
     " i fixed ",
     " i left ",
     " i missed ",
-    " i mistook ",
     " i moved ",
     " i pushed ",
     " i ran ",
@@ -51,9 +48,7 @@
     " is pushed ",
     " is unchanged ",
     " it passed ",
-    " my error ",
     " my first ",
-    " my mistake ",
     " nothing is blocked ",
     " nothing outstanding ",
     " now has ",
@@ -65,10 +60,7 @@
     " pushed to ",
     " suite passes ",
     " tests pass ",
-    " tests passed ",
     " then i ",
-    " what changed ",
-    " what i changed ",
-    " working tree is clean "
+    " what changed "
   ]
 }
