@@ -10,6 +10,11 @@ def word_pairs(text: str) -> list[tuple[str, str]]:
     return list(zip(words, words[1:]))
 
 
+def normalized(text: str) -> str:
+    words = re.findall(r"[a-z']+", text.casefold().replace("’", "'"))
+    return f" {' '.join(words)} "
+
+
 def repeats(earlier: str, reply: str) -> bool:
     known = set(word_pairs(earlier))
     pairs = word_pairs(reply)
@@ -38,8 +43,8 @@ def prompt_on_match(rules_file: str) -> None:
             if repeats(earlier, message):
                 continue_turn(rules["repeat_prompt"])
         return
-    output = message.casefold().replace("’", "'")
-    if "[math]" in output or not any(snippet in output for snippet in rules["snippets"]):
+    output = normalized(message)
+    if "[math]" in message.casefold() or not any(snippet in output for snippet in rules["snippets"]):
         return
     matched_reply.write_text(message, encoding="utf-8")
     continue_turn(rules["prompt"])

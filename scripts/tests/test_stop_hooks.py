@@ -11,8 +11,8 @@ from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 SCRIPTS = ("process-narration.py", "unfinished-work.py")
-REPEAT = "The tests passed when I ran them. The push failed and is not done yet."
-REPORT = "I ran the tests and they passed. The push failed and is not done."
+REPEAT = "The tests passed and I committed the fix. The push failed and is not done yet."
+REPORT = "The tests passed and I committed the fix. The push failed and is not done."
 ANSWER = (
     "Yes. The rule makes the Study interface depend on a source that the specification never fixes. "
     "The spec names no screen, no client, and no revision. The layout, elements, wording, counts, and "

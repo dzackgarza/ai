@@ -92,9 +92,21 @@ In Codex, use `/hooks` to review and trust the user `Stop` handlers for
 for `just-privacy.py`. The latter checks direct shell calls against the selected
 justfile. Git hooks and public recipes can invoke their private helpers.
 
-Edit the Stop hook phrases and prompts in [unfinished-work.json](hooks/unfinished-work.json)
+The Stop hook clauses and prompts are in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run.
+read these files each time the hooks run. Edit the prompts there.
+
+`just stop-hook-tells` selects the clauses from the labelled agent turns in
+[datasets](datasets). A clause is in a list only when it occurs in the turns
+that the owner rejected and seldom in
+[completed-agent-turns](datasets/completed-agent-turns/README.md). The rejected
+turns of `unfinished-work` are in
+[stopped-early-agent-turns](datasets/stopped-early-agent-turns/README.md); those
+of `process-narration` are in
+[narrated-agent-turns](datasets/narrated-agent-turns/README.md). To add a clause,
+add it to the list and run the recipe: the recipe keeps it if the turns support
+it. To change what a hook matches, add labelled turns. `just test-stop-hooks`
+runs the hook tests.
 
 Both hooks exist to keep the agent on the requested work until it is finished.
 No hook text permits the end of a turn while an item is open: not a list of open
