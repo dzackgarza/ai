@@ -170,7 +170,9 @@ correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
 
-Feature analysis findings route to artifact repair and reanalysis. All
+Feature analysis findings route to artifact repair and reanalysis. A finding
+whose only remedy is to do an open task of the task list belongs to the
+execute stage and does not hold the analysis loop open. All
 applicable routes execute their own substantive work, verify convergence,
 review contribution alignment, and deliver the requested result. The native
 loop is:
