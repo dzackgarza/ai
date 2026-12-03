@@ -15,11 +15,12 @@ CONFIGS = OPENCODE / "configs"
 
 class RateLimitFallbackTest(unittest.TestCase):
     def test_chain_contains_all_whitelisted_models_in_score_order(self) -> None:
-        whitelisted = {
-            f"{fragment.stem}/{model}"
-            for fragment in (CONFIGS / "providers").glob("*.json")
-            for model in json.loads(fragment.read_text()).get("whitelist", [])
-        }
+        whitelisted = set()
+        for fragment in (CONFIGS / "providers").glob("*.json"):
+            provider = json.loads(fragment.read_text())
+            allowed = set(provider.get("whitelist") or provider.get("models", {}))
+            allowed.difference_update(provider.get("blacklist") or [])
+            whitelisted.update(f"{fragment.stem}/{model}" for model in allowed)
         scores = {}
         score_table = (CONFIGS / "providers/notes/model-scores.md").read_text().split(
             "## Scores\n", 1
