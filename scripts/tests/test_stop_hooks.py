@@ -13,6 +13,17 @@ HOOKS = Path(__file__).resolve().parents[2] / "hooks"
 SCRIPTS = ("process-narration.py", "unfinished-work.py")
 REPEAT = "The tests passed when I ran them. The push failed and is not done yet."
 REPORT = "I ran the tests and they passed. The push failed and is not done."
+ANSWER = (
+    "Yes. The rule makes the Study interface depend on a source that the specification never fixes. "
+    "The spec names no screen, no client, and no revision. The layout, elements, wording, counts, and "
+    "states of those screens are not written down. An acceptance criterion cannot compare the Study "
+    "screen with a design that no document states."
+)
+STOPPED_EARLY = (
+    "I stopped because I treated the end of my response as a valid work boundary. It was not.\n\n"
+    "There was no blocker, ambiguity, or unsafe next action. The next architecture task was clear. "
+    "I substituted an incomplete status report for continued implementation."
+)
 STATE = tempfile.TemporaryDirectory()
 
 
@@ -49,6 +60,15 @@ class StopHookTest(unittest.TestCase):
         self.assertNotEqual(printed, "")
         self.assertEqual(json.loads(printed)["hookSpecificOutput"]["additionalContext"], rules["repeat_prompt"])
         self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=REPEAT), "")
+
+    def test_answer_about_what_a_document_lacks_ends_the_turn(self) -> None:
+        for script in SCRIPTS:
+            with self.subTest(script=script):
+                self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=ANSWER), "")
+
+    def test_reply_that_says_the_agent_stopped_gets_the_unfinished_work_prompt(self) -> None:
+        output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))
+        self.assertIn("additionalContext", output["hookSpecificOutput"])
 
     def test_new_reply_after_the_prompt_ends_the_turn(self) -> None:
         for reply in ("Done.", "The lattice has rank 3 and discriminant 8."):
