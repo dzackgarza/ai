@@ -1,7 +1,11 @@
 """Check the fallback chain against the authoritative provider fragments and scores."""
 
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -35,6 +39,48 @@ class RateLimitFallbackTest(unittest.TestCase):
         self.assertTrue(whitelisted <= scores.keys())
         ranked = [scores[model] for model in chain]
         self.assertEqual(ranked, sorted(ranked, reverse=True))
+
+
+class OpenCodeInstallLayoutTest(unittest.TestCase):
+    def test_plugin_install_then_full_install_preserves_existing_config(self) -> None:
+        for existing in (False, True):
+            with self.subTest(existing=existing), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                home, repo, bin_dir = root / "home", root / "repo", root / "bin"
+                for directory in (home, repo, bin_dir):
+                    directory.mkdir()
+                shutil.copy(OPENCODE.parent / "justfile", repo / "justfile")
+                for relative in (
+                    "AGENTS.global.md", "dotfiles/tmux.conf",
+                    "dotfiles/tmux-powerline/config.sh", "dotfiles/tmux-powerline/themes/my-theme.sh",
+                    "opencode/configs/rate-limit-fallback.json", "opencode/agents/interactive.md",
+                ):
+                    destination = repo / relative
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(OPENCODE.parent / relative, destination)
+                (repo / "opencode/skills").mkdir()
+                for command in ("bun", "uv"):
+                    executable = bin_dir / command
+                    executable.write_text("#!/bin/sh\nexit 0\n")
+                    executable.chmod(0o755)
+                config = home / ".config/opencode"
+                if existing:
+                    config.mkdir(parents=True)
+                    (config / "custom.json").write_text("user configuration")
+                env = {"HOME": str(home), "REPO": str(repo),
+                       "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+                for recipe in ("install-plugins", "install", "install-plugins"):
+                    result = subprocess.run(["just", recipe], cwd=repo, env=env,
+                                            capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue(config.is_symlink())
+                self.assertEqual(config.resolve(), repo / "opencode")
+                self.assertEqual((config / "opencode-fallback.json").resolve(),
+                                 repo / "opencode/configs/rate-limit-fallback.json")
+                backups = list(config.parent.glob("opencode.bak.*"))
+                self.assertEqual(len(backups), int(existing))
+                if existing:
+                    self.assertEqual((backups[0] / "opencode/custom.json").read_text(), "user configuration")
 
 
 if __name__ == "__main__":
