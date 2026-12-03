@@ -128,10 +128,12 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 - Flag vague adjectives (fast, scalable, secure, intuitive, robust) lacking measurable criteria
 - Flag unresolved placeholders (TODO, TKTK, ???, `<placeholder>`, etc.)
+- Flag each rule that gives its content by reference to an external source (the behaviour of another program, a standard, a document, "as X does") and does not state that content. Check the spec, its clarifications, and the constitution. A constitution rule of this kind does not excuse the spec: the finding is resolved when the spec states the content and cites the source file or section at a fixed revision.
 
 #### C. Underspecification
 
 - Requirements with verbs but missing object or measurable outcome
+- Parts of a user story that an implementer must decide and that no requirement states. For a story with an interface: the screens, the elements of each screen, their arrangement, and their states.
 - User stories missing acceptance criteria alignment
 - Tasks referencing files or components not defined in spec/plan
 
@@ -158,7 +160,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 Use this heuristic to prioritize findings:
 
 - **CRITICAL**: Violates constitution MUST, missing core spec artifact, or requirement with zero coverage that blocks baseline functionality
-- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion
+- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, content given only by reference to an external source, user-story part that no requirement states
 - **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 
