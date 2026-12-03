@@ -7,7 +7,7 @@
     503,
     504
   ],
-  "max_fallback_attempts": 38,
+  "max_fallback_attempts": 41,
   "cooldown_seconds": 60,
   "timeout_seconds": 0,
   "fallback_models": [
@@ -18,6 +18,7 @@
     "ollama-cloud/deepseek-v4.1-flash",
     "opencode/deepseek-v4.1-flash-free",
     "openmathos/deepseek/deepseek-v4.1-flash",
+    "tokenharbor/deepseek-v4.1-flash:free",
     "ollama-cloud/glm-5.3",
     "openmathos/z-ai/glm-5.3",
     "ollama-cloud/inkling-2-small",
@@ -33,6 +34,7 @@
     "openrouter/particle-ai/particle-1:free",
     "ollama-cloud/mimo-v2.6-flash",
     "opencode/mimo-v2.6-flash-free",
+    "tokenharbor/mimo-v2.6-flash:free",
     "nvidia/mistralai/mistral-large-4-1t-a52b",
     "ollama-cloud/mistral-large-4",
     "openmathos/mistralai/mistral-large-4-0",
@@ -48,6 +50,7 @@
     "ollama-cloud/beam",
     "opencode/beam-free",
     "kilo/reflection/beam-free",
-    "openrouter/openrouter/free"
+    "openrouter/openrouter/free",
+    "tokenharbor/mimo-v2.5:free"
   ]
 }
