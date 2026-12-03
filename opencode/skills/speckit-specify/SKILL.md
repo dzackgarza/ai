@@ -138,6 +138,7 @@ Given that feature description, do this:
     5. Generate Functional Requirements
        Each requirement must be testable
        Use reasonable defaults for unspecified details (document assumptions in Assumptions section)
+       State each default as its concrete content. "Industry standard", "standard expectations" and "as X does" state no content
     6. Define Success Criteria
        Create measurable, technology-agnostic outcomes
        Include both quantitative metrics (time, performance, volume) and qualitative measures (user satisfaction, task completion)
@@ -258,6 +259,8 @@ Report completion to the user with:
 
 - Focus on **WHAT** users need and **WHY**.
 - Avoid HOW to implement (no tech stack, APIs, code structure).
+- What the user sees and does is WHAT. For each story with an interface, state each screen, its elements, their arrangement, and each of its states.
+- The specification is complete when an implementer can build and test each user story without a decision that the specification does not state.
 - Written for business stakeholders, not developers.
 - DO NOT create any checklists that are embedded in the spec. That will be a separate command.
 
@@ -280,13 +283,10 @@ When creating this spec from a user prompt:
    - User types and permissions (if multiple conflicting interpretations possible)
    - Security/compliance requirements (when legally/financially significant)
 
-**Examples of reasonable defaults** (don't ask about these):
+**Reasonable defaults** (decide these; do not ask): data retention, performance targets, error handling, authentication method, integration patterns. Write the value that you chose in the specification:
 
-- Data retention: Industry-standard practices for the domain
-- Performance targets: Standard web/mobile app expectations unless specified
-- Error handling: User-friendly messages with appropriate fallbacks
-- Authentication method: Standard session-based or OAuth2 for web apps
-- Integration patterns: Use project-appropriate patterns (REST/GraphQL for web services, function calls for libraries, CLI args for tools, etc.)
+- Wrong: "Performance targets: standard web app expectations."
+- Right: "The list appears within 1 second of the request for 1,000 items."
 
 ### Success Criteria Guidelines
 
