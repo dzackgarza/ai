@@ -54,7 +54,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## Goal
 
-Identify inconsistencies, duplications, ambiguities, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, `tasks.md`) before implementation. This command MUST run only after `$speckit-tasks` has successfully produced a complete `tasks.md`.
+Audit the specification for completeness and ambiguity, and identify inconsistencies, duplications, and underspecified items across the three core artifacts (`spec.md`, `plan.md`, `tasks.md`) before implementation. The specification is complete when an implementer can build and test each user story without a decision that the specification does not state. This command MUST run only after `$speckit-tasks` has successfully produced a complete `tasks.md`.
 
 ## Operating Constraints
 
@@ -77,7 +77,7 @@ For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot
 
 ### 2. Load Artifacts (Progressive Disclosure)
 
-Load only the minimal necessary context from each artifact:
+Read `spec.md` in full, including its Clarifications and Assumptions. Load only the minimal necessary context from `plan.md` and `tasks.md`:
 
 **From spec.md:**
 
@@ -117,7 +117,16 @@ Create internal representations (do not include raw artifacts in output):
 
 ### 4. Detection Passes (Token-Efficient Analysis)
 
-Focus on high-signal findings. Limit to 50 findings total; aggregate remainder in overflow summary.
+Focus on high-signal findings. Limit to 50 findings total; aggregate remainder in overflow summary. The limit does not apply to pass S: report every completeness finding.
+
+#### S. Specification Completeness
+
+Run this pass first, on the specification alone.
+
+- Apply the coverage taxonomy in step 3 of `speckit-clarify` to the specification. Report each category that is Partial or Missing, with what is absent.
+- For each user story, list each decision that an implementer must make to build and test it. Report each decision that the specification does not state. For a story with an interface: the screens, the elements of each screen, their arrangement, and their states.
+- Report each requirement that has two readings that lead to different implementations.
+- Report each rule that gives its content by reference to an external source (the behaviour of another program, a standard, a document, "as X does") and does not state that content. Check the spec, its clarifications, and the constitution. A constitution rule of this kind does not excuse the spec: the finding is resolved when the spec states the content and cites the source file or section at a fixed revision.
 
 #### A. Duplication Detection
 
@@ -128,12 +137,10 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 
 - Flag vague adjectives (fast, scalable, secure, intuitive, robust) lacking measurable criteria
 - Flag unresolved placeholders (TODO, TKTK, ???, `<placeholder>`, etc.)
-- Flag each rule that gives its content by reference to an external source (the behaviour of another program, a standard, a document, "as X does") and does not state that content. Check the spec, its clarifications, and the constitution. A constitution rule of this kind does not excuse the spec: the finding is resolved when the spec states the content and cites the source file or section at a fixed revision.
 
 #### C. Underspecification
 
 - Requirements with verbs but missing object or measurable outcome
-- Parts of a user story that an implementer must decide and that no requirement states. For a story with an interface: the screens, the elements of each screen, their arrangement, and their states.
 - User stories missing acceptance criteria alignment
 - Tasks referencing files or components not defined in spec/plan
 
@@ -160,7 +167,7 @@ Focus on high-signal findings. Limit to 50 findings total; aggregate remainder i
 Use this heuristic to prioritize findings:
 
 - **CRITICAL**: Violates constitution MUST, missing core spec artifact, or requirement with zero coverage that blocks baseline functionality
-- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, content given only by reference to an external source, user-story part that no requirement states
+- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, any finding of pass S
 - **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 
