@@ -1,75 +1,56 @@
 {
   "enabled": true,
-  "cooldownMs": 60000,
-  "fallbackMode": "cycle",
-  "maxSubagentDepth": 10,
-  "enableSubagentFallback": true,
-  "fallbackModels": [
-    {
-      "providerID": "opencode",
-      "modelID": "minimax-m2.5-free"
-    },
-    {
-      "providerID": "opencode",
-      "modelID": "glm-5-free"
-    },
-    {
-      "providerID": "opencode",
-      "modelID": "big-pickle"
-    },
-    {
-      "providerID": "opencode",
-      "modelID": "trinity-large-preview-free"
-    },
-    {
-      "providerID": "openrouter",
-      "modelID": "arcee-ai/trinity-large-preview:free"
-    },
-    {
-      "providerID": "openrouter",
-      "modelID": "stepfun/step-3.5-flash:free"
-    },
-    {
-      "providerID": "openrouter",
-      "modelID": "nvidia/nemotron-3-nano-30b-a3b:free"
-    },
-    {
-      "providerID": "openrouter",
-      "modelID": "openai/gpt-oss-120b:free"
-    },
-    {
-      "providerID": "openrouter",
-      "modelID": "z-ai/glm-4.5-air:free"
-    }
+  "retry_on_errors": [
+    429,
+    500,
+    502,
+    503,
+    504
   ],
-  "retryPolicy": {
-    "maxRetries": 10,
-    "strategy": "exponential",
-    "baseDelayMs": 1000,
-    "maxDelayMs": 30000,
-    "jitterEnabled": true,
-    "jitterFactor": 0.1,
-    "timeoutMs": 60000
-  },
-  "metrics": {
-    "enabled": true,
-    "output": {
-      "console": true,
-      "format": "pretty"
-    },
-    "resetInterval": "daily"
-  },
-  "circuitBreaker": {
-    "enabled": true,
-    "failureThreshold": 5,
-    "recoveryTimeoutMs": 60000,
-    "halfOpenMaxCalls": 1,
-    "successThreshold": 2
-  },
-  "configReload": {
-    "enabled": true,
-    "watchFile": true,
-    "debounceMs": 1000,
-    "notifyOnReload": true
-  }
+  "max_fallback_attempts": 41,
+  "cooldown_seconds": 60,
+  "timeout_seconds": 0,
+  "fallback_models": [
+    "nvidia/moonshotai/kimi-k3.1-pro",
+    "ollama-cloud/kimi-k3.1-pro",
+    "openmathos/moonshotai/kimi-k3.1-pro",
+    "ollama-cloud/hy4",
+    "ollama-cloud/deepseek-v4.1-flash",
+    "opencode/deepseek-v4.1-flash-free",
+    "openmathos/deepseek/deepseek-v4.1-flash",
+    "tokenharbor/deepseek-v4.1-flash:free",
+    "ollama-cloud/glm-5.3",
+    "openmathos/z-ai/glm-5.3",
+    "ollama-cloud/inkling-2-small",
+    "openmathos/thinkingmachines/inkling-2-small",
+    "ollama-cloud/mimo-v2.6-pro",
+    "nvidia/minimaxai/minimax-m3.1-flash",
+    "ollama-cloud/minimax-m3.1-flash",
+    "nvidia/stepfun-ai/step-5-preview",
+    "opencode/hy4-flash-free",
+    "nvidia/z-ai/glm-5.3-flash",
+    "ollama-cloud/glm-5.3-flash",
+    "openmathos/z-ai/glm-5.3-flash",
+    "openrouter/particle-ai/particle-1:free",
+    "ollama-cloud/mimo-v2.6-flash",
+    "opencode/mimo-v2.6-flash-free",
+    "tokenharbor/mimo-v2.6-flash:free",
+    "nvidia/mistralai/mistral-large-4-1t-a52b",
+    "ollama-cloud/mistral-large-4",
+    "openmathos/mistralai/mistral-large-4-0",
+    "opencode/big-pickle",
+    "kilo/stealth/glyph-cluster",
+    "opencode/iceman-free",
+    "opencode/seaglass-alpha-free",
+    "ollama-cloud/muse-spark-open",
+    "openmathos/meta/muse-spark-open",
+    "ollama-cloud/deepseek-v4-pro:0813",
+    "openrouter/baidu/ernie-5.5-flash-preview:free",
+    "ollama-cloud/minimax-m3",
+    "ollama-cloud/beam",
+    "opencode/beam-free",
+    "kilo/reflection/beam-free",
+    "openrouter/openrouter/free",
+    "tokenharbor/mimo-v2.5:free"
+  ]
 }

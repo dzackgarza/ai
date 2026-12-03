@@ -664,7 +664,7 @@ Config: `~/ai/opencode/opencode.json`
 
 | Plugin | Purpose | Link |
 | --- | --- | --- |
-| `@azumag/opencode-rate-limit-fallback` | Auto fallback on rate limit (429) | https://npmjs.com/package/@azumag/opencode-rate-limit-fallback |
+| `opencode-runtime-fallback@0.3.1` | V2 model fallback after a rate limit (429) | https://npmjs.com/package/opencode-runtime-fallback |
 
 ## JSON Schemas and Validation
 
@@ -689,7 +689,7 @@ This repository utilizes the following JSON configuration files:
 ### `rate-limit-fallback.json`
 
 - **Source**:
-  [azumag/opencode-rate-limit-fallback](https://github.com/azumag/opencode-rate-limit-fallback)
+  [youngbinkim0/opencode-fallback](https://github.com/youngbinkim0/opencode-fallback)
 
 - **Schema**: No formal JSON schema file.
   The expected structure is defined by the plugin’s TypeScript implementation in its

@@ -62,7 +62,22 @@ owning subtrees instead of adding new root clutter.
 
 `just install-plugins` installs the current plugin packages with Bun into
 `node_modules/`. The skeleton config selects their server entrypoint directories.
-PTY uses `opencode-pty/dist/src/v2` for the current OpenCode API.
+PTY uses `opencode-pty/dist/src/v2` for the current OpenCode API. The pinned
+`opencode-runtime-fallback@0.3.1` plugin uses its V2 entrypoint and the ordered
+chain in `configs/rate-limit-fallback.json`. The installer links this file to
+`~/.config/opencode/opencode-fallback.json`. Both installation recipes link
+`~/.config/opencode` to the repository. An existing real configuration directory
+is moved intact to `~/.config/opencode.bak.*/opencode` before creating the link.
+The plugin first looks for project
+local `.opencode/opencode-fallback.jsonc` or `.json`, then global `.jsonc` or
+`.json`. Update the chain and attempt budget with the provider whitelists and
+maintained model scores; the regression checks membership and score order.
+Run the native V2 integration regression with
+`OPENCODE_V2_BIN=/path/to/opencode python3 opencode/scripts/tests/test_rate_limit_fallback_runtime.py`
+from the repository root. It uses an isolated home and local HTTP fixtures.
+The consumer starts a new continuation after a failed execution, so an
+interactive session can complete on the fallback model. OpenCode 2.4.2
+`run` may still return a failure status for an earlier failed execution.
 
 Run `just build-config` and `opencode reload` after changing the skeleton.
 OpenCode's embedded npm installer can hold startup while installing packages;
