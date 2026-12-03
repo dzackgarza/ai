@@ -95,7 +95,7 @@ install:
 
     mkdir -p "{{ claude_home }}" "{{ codex_home }}" "{{ gemini_home }}" \
              "{{ qoder_home }}" "{{ home }}/.config" "{{ kilo_home }}" \
-             "{{ agents_home }}" "{{ kilocode_home }}" "{{ opencode_root }}"
+             "{{ agents_home }}" "{{ kilocode_home }}" "{{ opencode_root }}" "{{ home }}/.config/agents"
 
     ln -snf "{{ agents_md }}" "{{ claude_home }}/CLAUDE.md"
     ln -snf "{{ agents_md }}" "{{ codex_home }}/AGENTS.md"
@@ -103,7 +103,7 @@ install:
     ln -snf "{{ agents_md }}" "{{ kilo_home }}/AGENTS.md"
     ln -snf "{{ agents_md }}" "{{ home }}/.config/AGENTS.md"
     ln -snf "{{ agents_md }}" "{{ gemini_home }}/AGENTS.md"
-    ln -snfT "{{ opencode_dir }}" "{{ opencode_home }}"
+    just --justfile {{ repo }}/justfile _link-opencode-home
 
     ln -snf "{{ tmux_conf }}" "{{ home }}/.tmux.conf"
     mkdir -p "{{ home }}/.config/tmux-powerline/themes"
@@ -206,10 +206,23 @@ install-plugins: install-rate-limit-fallback
     @bun add --cwd {{ opencode_dir }} opencode-pty@latest @hueyexe/opencode-ensemble@latest context-mode@latest
 
 [private]
-install-rate-limit-fallback:
+_link-opencode-home:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    test -d "{{ opencode_dir }}"
+    mkdir -p "{{ home }}/.config"
+    config="{{ opencode_home }}"
+    if [[ -e "$config" && ! -L "$config" ]]; then
+        backup=$(mktemp -d "$config.bak.XXXXXXXX")
+        mv -- "$config" "$backup/opencode"
+        printf 'Preserved previous OpenCode configuration at %s\n' "$backup/opencode"
+    fi
+    ln -snfT "{{ opencode_dir }}" "$config"
+
+[private]
+install-rate-limit-fallback: _link-opencode-home
     @bun add --cwd {{ opencode_dir }} opencode-runtime-fallback@0.3.1
-    @mkdir -p "{{ opencode_home }}"
-    @ln -snf "{{ opencode_dir }}/configs/rate-limit-fallback.json" "{{ opencode_home }}/opencode-fallback.json"
+    @ln -snfT "{{ opencode_dir }}/configs/rate-limit-fallback.json" "{{ opencode_home }}/opencode-fallback.json"
 
 [doc("Sync MCP server definitions into each configured harness.")]
 [private]

@@ -65,7 +65,10 @@ owning subtrees instead of adding new root clutter.
 PTY uses `opencode-pty/dist/src/v2` for the current OpenCode API. The pinned
 `opencode-runtime-fallback@0.3.1` plugin uses its V2 entrypoint and the ordered
 chain in `configs/rate-limit-fallback.json`. The installer links this file to
-`~/.config/opencode/opencode-fallback.json`; the plugin first looks for project
+`~/.config/opencode/opencode-fallback.json`. Both installation recipes link
+`~/.config/opencode` to the repository. An existing real configuration directory
+is moved intact to `~/.config/opencode.bak.*/opencode` before creating the link.
+The plugin first looks for project
 local `.opencode/opencode-fallback.jsonc` or `.json`, then global `.jsonc` or
 `.json`. Update the chain and attempt budget with the provider whitelists and
 maintained model scores; the regression checks membership and score order.

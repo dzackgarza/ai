@@ -71,6 +71,11 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="opencode-fallback-") as temporary:
             root = Path(temporary)
             home, project = root / "home", root / "project"
+            fixture_repo = root / "repo"
+            fixture_source = fixture_repo / "opencode/configs/rate-limit-fallback.json"
+            fixture_source.parent.mkdir(parents=True)
+            shutil.copy(source, fixture_source)
+            shutil.copy(REPO / "justfile", fixture_repo / "justfile")
             home.mkdir()
             project.mkdir()
             env = {
@@ -84,16 +89,17 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                 "OPENCODE_DISABLE_AUTOUPDATE": "true",
                 "OPENCODE_DISABLE_MODELS_FETCH": "true",
                 "OPENCODE_DISABLE_TELEMETRY": "true",
-                "REPO": str(REPO),
+                "REPO": str(fixture_repo),
             }
-            subprocess.run(["just", "install-rate-limit-fallback"], cwd=REPO, env=env, check=True, timeout=30)
+            subprocess.run(["just", "install-rate-limit-fallback"], cwd=fixture_repo, env=env, check=True, timeout=30)
             config_dir = home / ".config/opencode"
-            self.assertEqual((config_dir / "opencode-fallback.json").resolve(), source)
+            self.assertEqual(config_dir.resolve(), fixture_repo / "opencode")
+            self.assertEqual((config_dir / "opencode-fallback.json").resolve(), fixture_source)
             compiled = json.loads((OPENCODE / "opencode.json").read_text())
             plugin = next(
                 entry for entry in compiled["plugin"] if entry.endswith("/opencode-runtime-fallback")
             )
-            plugin_path = REPO / Path(plugin.removeprefix("file://")).relative_to("/home/dzack/ai")
+            plugin_path = fixture_repo / Path(plugin.removeprefix("file://")).relative_to("/home/dzack/ai")
             package = json.loads((plugin_path / "package.json").read_text())
             self.assertEqual(package["version"], "0.3.1")
             with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as provider:

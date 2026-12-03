@@ -54,6 +54,7 @@ class OpenCodeInstallLayoutTest(unittest.TestCase):
                     "AGENTS.global.md", "dotfiles/tmux.conf",
                     "dotfiles/tmux-powerline/config.sh", "dotfiles/tmux-powerline/themes/my-theme.sh",
                     "opencode/configs/rate-limit-fallback.json", "opencode/agents/interactive.md",
+                    "opencode/scripts/skill/config.toml",
                 ):
                     destination = repo / relative
                     destination.parent.mkdir(parents=True, exist_ok=True)
