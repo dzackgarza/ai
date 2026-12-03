@@ -140,8 +140,7 @@ def worktree_registration(path):
         return None
     common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
     if (registration.parent != common / "worktrees" or registration.resolve() != registration
-            or registration.stat().st_dev != home.stat().st_dev or registration.stat().st_uid != uid
-            or (registration / "locked").exists()):
+            or registration.stat().st_dev != home.stat().st_dev or registration.stat().st_uid != uid):
         return None
     if (registration / "gitdir").read_bytes() != os.fsencode(path / ".git") + b"\n":
         return None
@@ -158,6 +157,7 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 or path.stat().st_dev != home.stat().st_dev):
             return
         if any(item == path or path in item.parents for item in active):
+            print(f"Kept {path} (in use)")
             return
         if not sage:
             probe = ["lsof", "-t", "+D", path] if path.is_dir() else ["lsof", "-t", path]
@@ -166,7 +166,6 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 print(f"Skipping busy or unreadable path {path}")
                 return
         subprocess.run(["trash", "--trash-dir", disposable, "--", path], check=True)
-        print(f"Cleared {path}", flush=True)
 
     def discard_worktree(path):
         try:
@@ -175,6 +174,9 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
             record = None
         if record is not None:
             registration, identity = record
+            if (registration / "locked").exists():
+                print(f"Kept {path} (Git worktree locked)")
+                return
             discard(path)
             if not path.exists():
                 try:
@@ -237,8 +239,8 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 discard(path)
         if sage and path.is_dir() and path.name.startswith(("sage_", "jl_", "gaptempdir")) and not any(path.iterdir()):
             discard(path)
-        if path.is_dir() and re.match(r"(?:pr-review-|spec-audit-|rev(?:iew)?[0-9]|rv[0-9]|r[0-9])", path.name):
-            print(f"Review scratch: {path}")
+        if path.is_dir() and path.name.startswith(("pr-review-", "spec-audit-")) and expired_tree(path):
+            discard_scratch(path)
     if sage:
         downloads = Path(os.environ["ELAN_HOME"]) / "tmp"
         if downloads.is_dir() and downloads.resolve() == downloads:
@@ -290,9 +292,11 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                     and not run.is_symlink() and expired_tree(run)):
                 discard(run)
 
-    reported = set()
     for directory, children, files in os.walk(scratch):
         path = Path(directory)
+        if re.fullmatch(r"\.clean-[a-z0-9_]{8}", path.name) and "files" in children:
+            children.clear()
+            continue
         if path == scratch:
             continue
         marker = path / ".git"
@@ -312,8 +316,6 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
             if not path.exists():
                 children.clear()
                 continue
-            print(f"Temporary Git checkout: {directory}")
-            reported.add(path)
         if ".git" in children:
             children.remove(".git")
 
@@ -345,9 +347,6 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
         trees = subprocess.check_output(["git", "-C", repo, "worktree", "list", "--porcelain", "-z"])
         paths = [Path(os.fsdecode(field[9:])) for field in trees.split(b"\0") if field.startswith(b"worktree ")]
         for tree in paths:
-            if tree != repo and tree not in reported:
-                print(f"Linked checkout: {tree}")
-                reported.add(tree)
             if not tree.is_dir() or tree.stat().st_dev != home.stat().st_dev:
                 continue
             in_sage_volume = any(tree.resolve().is_relative_to(root) for root in sage_sources)

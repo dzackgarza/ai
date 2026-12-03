@@ -76,13 +76,22 @@ class SageCleanupTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q", standalone], check=True)
             (standalone / "untracked").write_text("scratch")
             subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
-            for tree in (stale, recent, locked, pytest, standalone, bare):
+            pending = scratch / "other-home/.clean-abcdefgh/files/pending"
+            subprocess.run(["git", "init", "-q", "--bare", pending], check=True)
+            review = scratch / "pr-review-finished"
+            review.mkdir()
+            for tree in (stale, recent, locked, pytest, standalone, bare, review, pending):
                 for path in (*tree.rglob("*"), tree):
                     os.utime(path, (old, old))
             os.utime(recent / "untracked", None)
             env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
-            subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
-                           env=env, check=True)
+            result = subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"],
+                                    env=env, check=True, capture_output=True, text=True)
+            self.assertTrue(pending.exists())
+            self.assertFalse(review.exists())
+            self.assertIn(f"Kept {locked} (Git worktree locked)", result.stdout)
+            self.assertNotIn("Linked checkout:", result.stdout)
+            self.assertNotIn("Cleared ", result.stdout)
             self.assertFalse(standalone.exists())
             self.assertFalse(bare.exists())
             self.assertFalse(repo_scratch.exists())
