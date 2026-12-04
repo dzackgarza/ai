@@ -79,13 +79,13 @@ def just_recipes(argv, cwd, environ):
         alias = module["aliases"].get(name)
         if alias:
             if name.startswith("_") or "private" in alias["attributes"]:
-                raise ValueError(f"Private Just alias {name!r}. Use a public recipe.")
+                raise ValueError(f"Private Just alias {name!r}. The commit, push and CI checks own it. Do not run it by another path and do not make it public.")
             name = alias["target"]
         recipe = module["recipes"].get(name)
         if not recipe:
             raise ValueError(f"Cannot resolve Just recipe {name!r} in {module['source']}.")
         if recipe["private"]:
-            raise ValueError(f"Private Just recipe {name!r} in {module['source']}. Use a public recipe.")
+            raise ValueError(f"Private Just recipe {name!r} in {module['source']}. The commit, push and CI checks own it. Do not run it by another path and do not make it public.")
         params = recipe["parameters"]
         options = {k: p for p in params for k in (p["short"], p["long"]) if k}
         positional = [p for p in params if not (p["short"] or p["long"])]

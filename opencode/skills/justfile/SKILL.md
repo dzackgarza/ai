@@ -122,6 +122,8 @@ Rules, all verified against `just` behavior:
 
 `just` is the project-management API for every repository on this system. People and automation can invoke private recipes by name. Agents use `just --list` to find focused tests. A public recipe must select one small test file or one exact case and preserve the runner's assertions. Mark every other recipe and every alias to it `[private]`, including installation, builds, lint, formatting, suite runs, Git hooks and CI. Hook and CI callers continue to invoke their recipes by name.
 
+A recipe is private because an agent could use it to test by hand in place of the commit, push and CI checks. Those checks decide when a test runs and which test runs. An agent that runs a suite or a linter by hand starts to chase mechanical errors and leaves the task. A harness hook denies an agent's call to a private recipe. The denial means that the checks own the command: do not run it by another path, and do not remove `[private]`. When no focused test exists for the edited file, add a public recipe that selects one file or one exact case.
+
 ### The fossil record problem
 
 Agents asked "add a `build` recipe" add `build`. Agents asked "add a way to sync to a server" add `sync`. Agents asked "add a hygiene checker" add `check-hygiene`. Each request produces a new recipe.
