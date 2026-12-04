@@ -88,5 +88,5 @@
     " which i did not ",
     " your call "
   ],
-  "prompt": "Uh...why are you telling me about work you haven't done? Just do it, I already asked for it. Tests never ran = run them. File sitting untracked = commit and push it.\n\nOnce it's ACTUALLY done, your last message is the only one I'll read: done or not, and anything only I can do and why. Not \"see above\"."
+  "prompt": "Your message names work that is not done. Naming it does not finish it. Do it now.\n\nWhen it is done, write your last message so that I can act on it without scrolling up: the outcome, and anything only I can do, with the exact command and why I need it. Do not point to earlier messages.\n\n<examples>\n<example>\nYour message: \"The README links to the inventory. The inventory remains local and untracked.\"\nOpen work: a file you made is not in Git. Commit it and push it.\n</example>\n<example>\nYour message: \"The fix is in. I did not run the tests.\"\nOpen work: run the tests.\n</example>\n<example>\nYour message: \"The parser is done. Next step: update the callers. Want me to continue?\"\nOpen work: update the callers. I already asked for that.\n</example>\n<example>\nYour message: \"Two of five files are migrated. Remaining work: the other three.\"\nOpen work: migrate the other three.\n</example>\n</examples>"
 }
