@@ -196,7 +196,6 @@ setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
 [doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
-[private]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
 

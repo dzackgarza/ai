@@ -169,8 +169,8 @@ The pass covers the behaviour that the feature defines. Report a missing decisio
 Use this heuristic to prioritize findings:
 
 - **CRITICAL**: Violates constitution MUST, missing core spec artifact, or requirement with zero coverage that blocks baseline functionality
-- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, any finding of pass S
-- **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case
+- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, a finding of pass S that changes what a user story does, what the feature records, or its states and transitions
+- **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case, a finding of pass S on presentation or format (a separator, an order, a number format, a placement, the text of a message)
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 
 ### 6. Produce Compact Analysis Report

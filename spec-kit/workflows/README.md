@@ -170,13 +170,20 @@ correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
 
-Feature analysis findings route to artifact repair and reanalysis. When the
-loop reaches its bound with findings, the author gives each open finding its
+The analysis loop has at most three analyses. The first is a full analysis.
+Each later analysis is a check of the repair: a fresh subagent marks each
+earlier CRITICAL or HIGH finding closed or open and reviews only the repair
+diff. A finding holds the loop open only when it is CRITICAL or HIGH and an
+edit of the artifacts can close it. The author corrects a MEDIUM or LOW
+finding immediately when a short edit closes it. Each other MEDIUM or LOW
+finding becomes one row of `debt.md` in the feature directory, the ledger of
+technical debt of the feature. A finding whose only remedy is to do an open
+task of the task list belongs to the execute stage. A finding that only the
+owner can decide goes to the owning issue. When the third analysis returns a
+finding that holds the loop open, the author gives each open finding its
 owner at the `analysis-not-converged` gate and continues the run. A run that
-failed at that bound under an earlier definition does not hold its work unit:
-`speckit-flow start` opens a new run. A finding
-whose only remedy is to do an open task of the task list belongs to the
-execute stage and does not hold the analysis loop open. All
+failed at the loop bound under an earlier definition does not hold its work
+unit: `speckit-flow start` opens a new run. All
 applicable routes execute their own substantive work, verify convergence,
 review contribution alignment, and deliver the requested result. The native
 loop is:

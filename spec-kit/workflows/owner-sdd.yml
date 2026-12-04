@@ -219,21 +219,29 @@ steps:
   - id: analysis-loop
     type: do-while
     condition: '{{ steps.analyze.output.choice == ''repair'' }}'
-    max_iterations: 10
+    max_iterations: 3
     steps:
     - id: analyze
       type: gate
       verdict_input: analyze_result
       message: 'Work unit: {{ inputs.work_unit }}. You wrote these artifacts, so you do not analyze them. Use the
         running agent''s native subagent mechanism to delegate the analysis to a fresh subagent that wrote none
-        of them. Its whole prompt is the repository path, the feature directory, and the instruction to execute
-        speckit-analyze with required hooks, read-only, against the actual requirements, and to return its findings
-        table. State no description of the artifacts and none of your conclusions to it. Wait for its completed
-        answer. A finding whose only remedy is to do an open task of the task list is not actionable at this gate:
-        the execute stage owns it. Submit consistent only when it returns no other actionable finding; otherwise
-        submit repair with its findings unchanged. Do not ask whether to propose or apply authorized remediation.
-        Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use
-        speckit-flow block only for an unmet external dependency.'
+        of them. State no description of the artifacts and none of your conclusions to it. Wait for its completed
+        answer and save its report in the run directory. The first analysis of the run is a full analysis: the whole
+        prompt is the repository path, the feature directory, and the instruction to execute speckit-analyze with
+        required hooks, read-only, against the actual requirements, and to return its findings table. Each later
+        analysis checks the repair and is not a new analysis: the whole prompt is the repository path, the feature
+        directory, the paths of the earlier reports, the revision range of the repair, and the instruction to use
+        the severity rules of speckit-analyze, to mark each earlier CRITICAL or HIGH finding closed or open, to
+        report each contradiction that the repair diff introduced, and to report nothing else, read-only. A finding
+        holds the loop open only when it is CRITICAL or HIGH and an edit of the artifacts can close it. No other
+        finding holds the loop open. Correct a MEDIUM or LOW finding now when a short edit closes it; record each
+        other MEDIUM or LOW finding as one row of debt.md in the feature directory. A finding whose only remedy
+        is to do an open task of the task list belongs to the execute stage. A finding that only the owner can decide
+        goes to the owning issue. Submit consistent when no finding holds the loop open; otherwise submit repair
+        with the findings unchanged. Do not ask whether to propose or apply authorized remediation. Decide every
+        open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow
+        block only for an unmet external dependency.'
       options:
       - consistent
       - repair
@@ -246,10 +254,10 @@ steps:
       - id: repair-artifacts
         type: gate
         verdict_input: repair_artifacts_result
-        message: 'Work unit: {{ inputs.work_unit }}. Correct the actual analysis findings in their owning artifacts
-          without reducing scope or erasing completed evidence. Resolve inconsistencies, then reanalyze. Decide
-          every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow
-          block only for an unmet external dependency.'
+        message: 'Work unit: {{ inputs.work_unit }}. Correct the CRITICAL and HIGH findings that hold the loop open
+          in their owning artifacts without reducing scope or erasing completed evidence. Then the next analysis
+          checks the repair. Decide every open question yourself, with your best judgement, from evidence and existing
+          contracts. Use speckit-flow block only for an unmet external dependency.'
         options:
         - repaired
         - reject
@@ -261,11 +269,11 @@ steps:
     - id: analysis-not-converged
       type: gate
       verdict_input: analysis_not_converged_result
-      message: 'Work unit: {{ inputs.work_unit }}. The analysis loop reached its bound and the last analysis returned
-        findings. The runbook rule for reviews that do not converge applies: you decide how the work continues,
-        and you continue the run. Record in the run directory the number of findings of each round and the cause
-        of the missing convergence. Give each open finding of the last analysis its owner in the artifacts: a correction
-        in place, an open task of the task list, or a decision that only the owner can make, recorded at the owning
+      message: 'Work unit: {{ inputs.work_unit }}. The third analysis returned a finding that holds the loop open.
+        The runbook rule for reviews that do not converge applies: you decide how the work continues, and you continue
+        the run. Record in the run directory the number of findings of each analysis and the cause of the missing
+        convergence. Give each open finding its owner: a correction in place, an open task of the task list, a row
+        of debt.md in the feature directory, or a decision that only the owner can make, recorded at the owning
         issue. Submit continue only when no open finding is without an owner. Use speckit-flow block only for an
         unmet external dependency.'
       options:
