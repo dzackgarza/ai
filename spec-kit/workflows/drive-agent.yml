@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: drive-agent
   name: Drive an autonomous worker session
-  version: 1.0.0
+  version: 1.1.0
   description: Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine
     session of a worker agent
 requires:
@@ -27,7 +27,10 @@ inputs:
   launch_result:
     type: string
     default: ''
-  supervise_result:
+  await_result:
+    type: string
+    default: ''
+  review_result:
     type: string
     default: ''
   settle_result:
@@ -96,17 +99,30 @@ steps:
   on_reject: retry
 - id: supervise-loop
   type: do-while
-  condition: '{{ steps.supervise.output.choice != ''session_ended'' }}'
+  condition: '{{ steps.await.output.choice != ''session_ended'' }}'
   max_iterations: 100
   steps:
-  - id: supervise
+  - id: await
     type: gate
-    verdict_input: supervise_result
-    message: 'Drive: {{ inputs.work_unit }}. Review the worker now: at each review tick, each commit, each finished
-      turn and each watcher alarm. An event alone is not a review. Read the worker''s uncommitted diff and new commits
-      in full, and the chat since the last review. Judge them against the assigned plan entry, the target repository''s
-      AGENTS.md and the primary sources the work must follow (for stubs, the library source at the cited lines).
-      Spot-check signatures and claims against those sources yourself. Check that fixed inputs are unchanged.
+    verdict_input: await_result
+    message: 'Drive: {{ inputs.work_unit }}. Wait for the next reason to review: a watcher event (finished turn,
+      commit, edit of fixed input, idle worker, quiet chat log, driver exit), a review tick at most 20 minutes after
+      the last review, or an owner message. Return woken with that reason recorded in .specify/workflows/runs/{{
+      context.run_id }}/supervise.md. Return session_ended when the engine reports its allowance exhausted or the
+      owner stops the session; the last review still follows.'
+    options:
+    - woken
+    - session_ended
+    - reject
+    on_reject: retry
+  - id: review
+    type: gate
+    verdict_input: review_result
+    message: 'Drive: {{ inputs.work_unit }}. Review the worker now, for the reason recorded at await. An event alone
+      is not a review. Read the worker''s uncommitted diff and new commits in full, and the chat since the last
+      review. Judge them against the assigned plan entry, the target repository''s AGENTS.md and the primary sources
+      the work must follow (for stubs, the library source at the cited lines). Spot-check signatures and claims
+      against those sources yourself. Check that fixed inputs are unchanged.
 
 
       Act on what you find in the same occurrence. A wrong result, scope drift or edit of fixed input: interrupt
@@ -119,11 +135,9 @@ steps:
 
 
       Record each review in .specify/workflows/runs/{{ context.run_id }}/supervise.md: time, what was read, findings,
-      actions. Return reviewed to continue supervising, or session_ended when the engine reports its allowance exhausted
-      or the owner stops the session.'
+      actions.'
     options:
     - reviewed
-    - session_ended
     - reject
     on_reject: retry
 - id: settle
