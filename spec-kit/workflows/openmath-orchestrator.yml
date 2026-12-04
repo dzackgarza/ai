@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.2.0
+  version: 1.2.1
   description: Constitution-grounded work, source review, expenditure decisions, independent
     approval and reconciled dispatch
 requires:
@@ -203,16 +203,20 @@ steps:
         result. Read the refreshed current issue states and candidate revisions before preparing decisions,
         and inspect current provider activity yourself for each busy, idle or continued unit. Replace
         the entire Proposal section with one current plan; do not append another revision carrying stale
-        actions, issue states or observations. Prepare the next concrete decisions in cycle.md, applying
-        any independent findings already recorded by this run. Use itree''s established dependency order
-        and current issues; do not rewrite the research programme or invent a planner task. Each proposed
-        acceptance, dispatch, continuation, source repair, review, retirement or pause names one exact
-        issue, original obligation, constitutional goal clause and candidate revision. For every new or
-        renewed allocation state the missing result, why it advances that goal, the next decisive evidence
-        and the model/engine choice. Keep valid independent work parallel within current capacity and
-        workspace rules; retain review slots and avoid duplicate writers. Frontload source-faithful student-visible
-        corrections and ready straightforward work within the governing order. Administrative work must
-        remove an observed obstacle to a named substantive result.
+        actions, issue states or observations. Select exactly one owning issue to advance per proposal,
+        except where one completed result and its documentation share the same owner. Do not bundle independent
+        new allocations into one review: each gets a later proposal after reconciliation. Other open obligations
+        retain their owning issue and resumption condition, not completion by omission. Prepare the next
+        concrete decisions in cycle.md, applying any independent findings already recorded by this run.
+        Use itree''s established dependency order and current issues; do not rewrite the research programme
+        or invent a planner task. Each proposed acceptance, dispatch, continuation, source repair, review,
+        retirement or pause names one exact issue, original obligation, constitutional goal clause and
+        candidate revision. For every new or renewed allocation state the missing result, why it advances
+        that goal, the next decisive evidence and the model/engine choice. Keep valid independent work
+        parallel within current capacity and workspace rules; retain review slots and avoid duplicate
+        writers. Frontload source-faithful student-visible corrections and ready straightforward work
+        within the governing order. Administrative work must remove an observed obstacle to a named substantive
+        result.
 
 
         Read this proposal occurrence''s usage output in the native run; earlier occurrences are history
