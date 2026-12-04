@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.2.1
+  version: 1.3.0
   description: Constitution-grounded work, source review, expenditure decisions, independent
     approval and reconciled dispatch
 requires:
@@ -281,6 +281,26 @@ steps:
         OPENMATH_REVIEW_PROMPT: 'You are the independent reviewer of the OpenMath orchestration cycle
           {{ inputs.work_unit }}. This fixed prompt is part of the workflow, not written by the orchestrator
           for this review. You have a fresh context and did not make the proposed decisions.
+
+
+          Scope this review to the exact candidate action and its necessary sources, not a new research
+          programme. For a proposed allocation, establish its complete original acceptance, actual owner
+          and prerequisite chain, required inputs, actor/model/workspace, and decisive expected evidence;
+          do not demand or reproduce its future implementation, proof, or test result. For an already
+          completed candidate, inspect the actual artifact and independent acceptance before accepting
+          it. Reuse valid earlier independent results while their concrete hypotheses and relevant bytes
+          are unchanged; do not reopen them just because they appear downstream.
+
+
+          Read the exact original issue, its stated constitutional owners, and the named task passages
+          required by the candidate. Do not expand into unassigned repositories, unrelated historical
+          tasks, or a complete library rehearsal. Judge all of the selected issue''s obligations and causal
+          process defects, but record findings compactly with the exact violated clause and concrete correction,
+          not another long experiment log or broad plan. A missing implementation is not proof of invalid
+          allocation. If source shows a necessary result already exists, do not invent work for it. Avoid
+          unrelated reads, manual full-gate reruns, and extra reviewer fan-out, because a focused genuine
+          evaluation must finish at the configured timeout without weakening its conclusions.
+
 
 
           First read only {{ steps.review-record.output.data.directory }}/sources.md, an index of source
