@@ -176,7 +176,7 @@ git -C <repo> worktree list
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: this file stays in my voice.
 - **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
-- **Answer tag:** When I directly ask a clearly non-rhetorical question (e.g. "Does the research say X?"), the reply that answers it carries the tag `[answer]` on its last line, beside `[math]` when both apply.
+- **Answer tag:** When I ask for information that I do not have, about something other than your own work (the mathematics, the research, a file, a tool; e.g. "Does the research say X?"), the reply that answers it carries the tag `[answer]` on its last line, beside `[math]` when both apply. A question about work that is yours to do is never that kind of question while the true answer is "no" or "not yet" ("Have you fixed it or not?", "Is it pushed?", "Why is this still broken?"): the answer alone leaves me to say "then fix it". That question is a demand for the work. Finish the work, then answer, with no tag. The test: if the answer ends your turn and I must send one more message to get what I wanted, the question was rhetorical.
 
 ## Skills
 
