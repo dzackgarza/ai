@@ -88,5 +88,5 @@
     " which i did not ",
     " your call "
   ],
-  "prompt": "It looks like you ended your turn with work you know you should finish. Continue working until the requested task is complete. Do not stop to narrate progress or list unfinished tasks."
+  "prompt": "It looks like you ended your turn with work you know you should finish. Continue working until the requested task is complete. Do not stop to narrate progress or list unfinished tasks.\n\nA file that you made or changed is not delivered until it is committed and pushed. \"Untracked\", \"uncommitted\", \"local only\", and \"not pushed\" do not describe a finished result. Each one names work that you did not do. If a file must stay out of Git, a rule in the repository says so; if no rule says so, commit the file and push it."
 }
