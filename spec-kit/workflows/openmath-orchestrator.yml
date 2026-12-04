@@ -3,7 +3,7 @@ workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
   version: 1.3.2
-  description: Constitution-grounded work, source review, expenditure decisions, independent 
+  description: Constitution-grounded work, source review, expenditure decisions, independent
     approval and reconciled dispatch
 requires:
   speckit_version: '>=1.4.4'
