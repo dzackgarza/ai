@@ -47,12 +47,22 @@ Visibility removes that path:
 
 | Visibility | Recipes | Caller |
 | --- | --- | --- |
-| Public | A test that selects one small file or one exact case. | Agents, people. |
+| Public | A test that selects one small file or one exact case and gives its result in seconds, 60 at most. | Agents, people. |
 | `[private]` | Each other recipe and each alias to it: installation, builds, lint, formatting, suite runs, serving, export, Git hooks, CI. | People, Git hooks, CI, other recipes. |
 
-To decide the visibility of a recipe, ask one question: can an agent use this recipe in
-place of the commit, push or CI checks, or for work other than one focused test? If yes,
-the recipe is private.
+A public recipe has each of these properties:
+
+- It is a test. It runs assertions on behaviour. A linter, a formatter, a type check and a
+  build are not tests, also when they take one file.
+- Its selector is a parameter that accepts one file or one exact case. It rejects a
+  directory, a list of files and a pattern that matches many cases. A recipe that is bound
+  to one small test file, with an optional case, has the same property.
+- It keeps the fixtures, the configuration and the assertions of the native runner.
+- It prepares nothing: no installation, no build, no provisioning.
+- It finishes in seconds. The budget is 60 seconds.
+
+A recipe without one of these properties is private. This includes a suite, a regression
+run, a run of each test in a directory, and a static check of one file.
 
 The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces the policy in Claude Code and
 Codex. It denies an agent's shell call to a private recipe or a private alias. The denial is
@@ -193,14 +203,14 @@ If the new behavior is a sub-step of an existing recipe, it should be `[private]
 
 Expose the focused test. Keep preparation, static analysis, and acceptance recipes private.
 
-| Recipe | Scope |
-| --- | --- |
-| `test-file FILE [CASE]` | One explicit file or exact case; reject missing targets and zero tests. |
-| `check-file FILE` | A needed static check of the selected source; state any dependency analysis. |
-| `test-prepare [TARGET]` | Explicit dependency/asset preparation, only when required inputs change. |
-| `test-commit` | Bounded checks of staged files, delegated to shared QC. |
-| `test-push` | Bounded checks of outgoing changes, delegated to shared QC. |
-| `test` / `test-ci` | Required broader acceptance at a milestone or CI, with an explicit budget. |
+| Recipe | Visibility | Scope |
+| --- | --- | --- |
+| `test-file FILE [CASE]` | Public | One explicit file or exact case; reject missing targets and zero tests. |
+| `check-file FILE` | Private | A needed static check of the selected source; state any dependency analysis. |
+| `test-prepare [TARGET]` | Private | Explicit dependency/asset preparation, only when required inputs change. |
+| `test-commit` | Private | Bounded checks of staged files, delegated to shared QC. |
+| `test-push` | Private | Bounded checks of outgoing changes, delegated to shared QC. |
+| `test` / `test-ci` | Private | Required broader acceptance at a milestone or CI, with an explicit budget. |
 
 A selector is a first-class recipe parameter. Keep the selected runner's actual
 fixture/configuration behavior; never implement focus by skipping a required
@@ -257,9 +267,9 @@ The [[justfile/SKILL|justfile]] is the **surface**; the CLI is the **depth**.
 
 Group recipes by who runs them:
 
-- **User** (runs the project's output): `build`, `serve`
-- **Developer** (works on the project): focused tests, explicit preparation, and milestone acceptance
-- **CI** (automated pipelines): the documented complete acceptance recipe, reusing the same underlying tests and configuration
+- **User** (runs the project's output): `build`, `serve`. Private.
+- **Developer** (works on the project): focused tests, which are public; explicit preparation and milestone acceptance, which are private
+- **CI** (automated pipelines): the documented complete acceptance recipe, reusing the same underlying tests and configuration. Private.
 
 Recipes that don't fit one of these three categories are suspect.
 `update-snapshots` and `test-staging` are operations that should happen automatically (as part of the test gate) or on demand via a CLI subcommand, not as distinct recipes a user must know about.
@@ -299,8 +309,8 @@ The [[justfile/SKILL|justfile]]'s job is **composition and defaults**, not imple
 - Verbs, not nouns: `build`, not `builder` or `build-process`
 - Consistent tense: `build`, `test`, `deploy`, `serve` — imperative, present tense
 - Name the operation and scope clearly. `test-file`, `test-prepare`, `test-commit`,
-  `test-push`, and `test-ci` distinguish real workflows; do not hide them merely
-  because their names contain a hyphen.
+  `test-push`, and `test-ci` distinguish real workflows. The name does not decide the
+  visibility: *Public vs private discipline* does.
 
 * * *
 
