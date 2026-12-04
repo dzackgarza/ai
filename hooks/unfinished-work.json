@@ -1,5 +1,6 @@
 {
   "snippets": [
+    " and untracked ",
     " are uncommitted ",
     " blocked by ",
     " blocked on ",
@@ -37,6 +38,8 @@
     " is blocked ",
     " is not complete ",
     " is uncommitted ",
+    " is untracked ",
+    " local only ",
     " next action ",
     " next step ",
     " not a tested ",
@@ -58,7 +61,9 @@
     " not yet repaired ",
     " only partially ",
     " partially completed ",
+    " remain untracked ",
     " remaining work ",
+    " remains local ",
     " remains open ",
     " say the word ",
     " should i ",
@@ -70,6 +75,7 @@
     " still open ",
     " still outstanding ",
     " still pending ",
+    " still untracked ",
     " tell me if ",
     " tell me which ",
     " then checking ",
