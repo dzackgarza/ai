@@ -94,7 +94,8 @@ justfile. Git hooks and public recipes can invoke their private helpers.
 
 Edit the Stop hook clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run.
+read these files each time the hooks run. Each prompt is what the user would say to
+the agent, in the user's own voice.
 
 A clause is wording that agents use in session records when they leave work open or
 report on the work: "still open", "I did not run", "if you want", "I committed",
@@ -109,19 +110,19 @@ clause from a turn that the owner rejected; the labelled turns are in
 
 Both hooks exist to keep the agent on the requested work until it is finished.
 No hook text permits the end of a turn while an item is open: not a list of open
-items, and not a status. The two hooks act on different replies, so their prompts
-share no text:
+items, and not a status. The user reads only the last message of a turn, so that
+message states the outcome and anything only the user can do, without pointers to
+earlier messages. The two hooks act on different replies:
 
 - `unfinished-work` fires on a reply that names open work. Its prompt tells the
-  agent to continue. It contains no reply that ends the turn.
-- `process-narration` fires on a reply that reports on the work. Its prompt states
-  the one permitted final reply. Text that permits the end of a turn goes in this
-  prompt only.
+  agent to do that work, then to write that last message.
+- `process-narration` fires on a reply that reports on the work. Its prompt tells
+  the agent to do the open work and to write the report again as that last message.
 
 Each hook continues a turn one time. Claude Code and Codex set `stop_hook_active`
 when a Stop hook already continued the turn, and neither hook fires then.
-One exception: when the reply to a hook prompt repeats the reply that the hook
-matched, the narration hook sends the `repeat_prompt` of
+One exception: when the reply to a hook prompt is the matched reply again, word for
+word, the narration hook sends the `repeat_prompt` of
 [process-narration.json](hooks/process-narration.json), one time for a turn.
 
 Neither hook fires on a reply that contains the tag `[math]`.
