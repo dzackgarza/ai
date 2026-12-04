@@ -459,6 +459,13 @@ check-skill-wikilinks:
     #!/usr/bin/env bash
     set -euo pipefail
 
+    for skill in "{{ skills_dir }}"/*; do
+        if [[ -L "$skill" && ! -f "$skill/SKILL.md" ]]; then
+            printf 'Missing linked skill entrypoint: %s/SKILL.md\n' "$skill" >&2
+            exit 1
+        fi
+    done
+
     vault="$(mktemp -d)"
     trap 'rm -rf "$vault"' EXIT
     rsync -aL --delete --exclude '.git' --exclude '.venv' "{{ skills_dir }}/" "$vault/skills/"
