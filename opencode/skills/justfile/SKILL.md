@@ -47,13 +47,54 @@ Visibility removes that path:
 
 | Visibility | Recipes | Caller |
 | --- | --- | --- |
-| Public | A test that selects one small file or one exact case and gives its result in seconds, 60 at most. | Agents, people. |
-| `[private]` | Each other recipe and each alias to it: installation, builds, lint, formatting, suite runs, serving, export, Git hooks, CI. | People, Git hooks, CI, other recipes. |
+| Public | A focused check of the edit that gives its result in seconds, 60 at most. | Agents, people. |
+| `[private]` | Each other recipe and each alias to it: installation, builds, formatting, suite runs, debt checks, serving, export, Git hooks, CI. | People, Git hooks, CI, other recipes. |
+
+### Feedback layers
+
+Feedback has five layers, in increasing order of time. Each later layer can take longer
+and can be stricter.
+
+| Layer | Trigger | Scope |
+| --- | --- | --- |
+| 1. Public recipe | The agent, in the edit loop | One file or one exact case. |
+| 2. Commit hook | `git commit` | The staged files. |
+| 3. Push hook | `git push` | The outgoing changes. |
+| 4. CI | The pushed commit | The whole project: full suites, full static analysis, builds. |
+| 5. PR review | The pull request | The whole change, with judgement. |
+
+Put each check in the earliest layer where these two conditions are true:
+
+1. The check fits the time of the layer.
+2. A failure of the check is a defect that the agent must correct for the task to be
+   correct.
+
+A check that fails on technical debt goes in a later layer, also when it is fast. Debt in
+a hot loop stops the work: the agent leaves the task to satisfy the rule, and it satisfies
+the rule with the cheapest edit (a cast, an ignore comment, a moved annotation), not with
+a better abstraction or architecture. The later layers are the place for strict rules,
+because there the task is already complete and the rule gets a deliberate answer.
+
+A static check is not private as a class and is not public as a class. Decide for each
+check from what its failure tells the agent:
+
+| A failure reports | Examples | Earliest layer |
+| --- | --- | --- |
+| A substantive error in the edited code | A syntax error, an undefined name, an import that does not resolve, a call with the wrong arguments, a type error that is a wrong value at run time. | 1, as `check-file FILE` |
+| A rule about form | Line length, import order, naming, missing annotations, formatter differences. | 2 or 3 |
+| Debt in the design | Complexity limits, duplication, a strict typing mode on code that was not written for it, architecture rules. | 4 or 5 |
+
+Use the record of the check in the repository to decide. When its past failures were real
+defects that the agent then corrected in the logic, move it earlier. When agents answered
+its failures with casts, ignores and changed annotations, it is a debt check: move it
+later, and select only its substantive rules for layer 1.
+
+### What a public recipe is
 
 A public recipe has each of these properties:
 
-- It is a test. It runs assertions on behaviour. A linter, a formatter, a type check and a
-  build are not tests, also when they take one file.
+- It gives feedback on the edit: a test that runs assertions on behaviour, or a static
+  check that belongs in layer 1.
 - Its selector is a parameter that accepts one file or one exact case. It rejects a
   directory, a list of files and a pattern that matches many cases. A recipe that is bound
   to one small test file, with an optional case, has the same property.
@@ -62,7 +103,8 @@ A public recipe has each of these properties:
 - It finishes in seconds. The budget is 60 seconds.
 
 A recipe without one of these properties is private. This includes a suite, a regression
-run, a run of each test in a directory, and a static check of one file.
+run, a run of each test in a directory, a formatter, and a static check that reports form
+or debt.
 
 The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces the policy in Claude Code and
 Codex. It denies an agent's shell call to a private recipe or a private alias. The denial is
@@ -108,7 +150,7 @@ one-shot prompts. Apply them before adding any project-specific recipe.
 4. **QC delegated upstream**, not reimplemented: Git hooks use the upstream
    changed-file checks, and `test-ci` owns required broad QC. Expose the project's
    focused runner. Keep preparation private.
-5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). Only a test that runs one case or one small file is public.
+5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). Only a focused check of one file or one exact case is public.
 
 Canonical skeleton for a project under global QC:
 
@@ -185,7 +227,7 @@ Rules, all verified against `just` behavior:
 
 ### The universal convention: all workflows through just
 
-`just` is the project-management API for every repository on this system. People and automation can invoke private recipes by name. Agents use `just --list` to find focused tests. A public recipe must select one small test file or one exact case and preserve the runner's assertions. Mark every other recipe and every alias to it `[private]`, including installation, builds, lint, formatting, suite runs, Git hooks and CI. Hook and CI callers continue to invoke their recipes by name.
+`just` is the project-management API for every repository on this system. People and automation can invoke private recipes by name. Agents use `just --list` to find focused tests. A public recipe is a focused check of one file or one exact case, as *What a public recipe is* defines it. Mark every other recipe and every alias to it `[private]`, including installation, builds, formatting, debt checks, suite runs, Git hooks and CI. Hook and CI callers continue to invoke their recipes by name.
 
 *Public vs private discipline* gives the reason for this rule and the hook that enforces it.
 
@@ -201,12 +243,12 @@ If the new behavior is a sub-step of an existing recipe, it should be `[private]
 
 ### Focused feedback and acceptance
 
-Expose the focused test. Keep preparation, static analysis, and acceptance recipes private.
+Expose the focused test and a static check that belongs in layer 1. Keep preparation, each other static analysis, and acceptance recipes private.
 
 | Recipe | Visibility | Scope |
 | --- | --- | --- |
 | `test-file FILE [CASE]` | Public | One explicit file or exact case; reject missing targets and zero tests. |
-| `check-file FILE` | Private | A needed static check of the selected source; state any dependency analysis. |
+| `check-file FILE` | Public when each of its rules belongs in layer 1 (*Feedback layers*); private otherwise | A needed static check of the selected source; state any dependency analysis. |
 | `test-prepare [TARGET]` | Private | Explicit dependency/asset preparation, only when required inputs change. |
 | `test-commit` | Private | Bounded checks of staged files, delegated to shared QC. |
 | `test-push` | Private | Bounded checks of outgoing changes, delegated to shared QC. |
