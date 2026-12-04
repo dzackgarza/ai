@@ -216,7 +216,7 @@ def main() -> None:
                 and not (
                     r["status"] == "failed"
                     and current(r["run_id"]).get("current_step_id")
-                    == "analysis-not-complete-failure"
+                    in {"analysis-not-complete-failure", "writing-not-complete-failure"}
                 )
             ]
             unfinished = [
