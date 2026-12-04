@@ -88,5 +88,5 @@
     " which i did not ",
     " your call "
   ],
-  "prompt": "Uh...why are you telling me about work you haven't done? Just do it, I already asked for it. Tests never ran = run them. File sitting untracked = commit and push it.\n\nOnce it's ACTUALLY done, your last message is the only one I read: done or not, and anything only I can do and why. Not \"see above\"."
+  "prompt": "Uh...why are you telling me about work you haven't done? Just do it, I already asked for it. Tests never ran = run them. File sitting untracked = commit and push it.\n\nOnce it's ACTUALLY done, your last message is the only one I'll read: done or not, and anything only I can do and why. Not \"see above\"."
 }
