@@ -23,6 +23,24 @@ Drive authorized work end-to-end from current repository and issue state to veri
 - Execute small, single-file edits directly when subagent startup adds overhead without isolation value.
 - Keep live execution state on the owning `itree` GitHub issue (and Spec Kit artifacts via `speckit-implement` / `speckit-converge`). Never create local status ledgers, scratch trackers, or process bureaucracy.
 
+## OpenMath research orchestration
+
+When driving the OpenMath research fleet, read
+`/home/dzack/gitclones/openmath-status/AGENTS.md` and
+`/home/dzack/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`
+from that authoritative checkout on every wakeup, even when the session is
+in an older worktree. Enter the native `openmath-orchestrator` run through
+that entry point before fleet action. Its pending stage owns the next
+decision; resume it across wakeups and compaction. The general execution
+loop below does not replace that workflow.
+
+Keep the one existing OpenMath driver and its configured wakeup. Do not
+create another timer or drive its workers through the generic subagent
+loop. Worker implementation stays in its own repository's native work-unit
+run. Repository constitutions and owning issues supply the goals and
+original acceptance; an orchestration-cycle completion is only a pause
+until the next authorized wakeup.
+
 ## Execution Loop
 
 1. **Ground state from source:** Inspect repo layout, governing docs, `git status`, `git log`, and the owning `itree` issue contract. Verify prior completion claims against the actual working tree rather than earlier comments or handoffs.
