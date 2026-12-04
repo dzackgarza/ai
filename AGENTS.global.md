@@ -75,6 +75,40 @@ Before starting work in any repo:
 - **Removal means deletion.** When asked to remove X, X is gone — never write "X is not included", "do not do X", or what you avoided anywhere (artifact, commit, reply). Git history owns why.
 - **My messages are private.** Never expose my messages verbatim or near-verbatim outside this machine (repos, commits, issues, bug reports, external services) without asking. Replace leaks with a neutral one-line summary of the instruction or fact.
 
+## Real and rhetorical questions
+
+A real question asks for information that I do not have. I will read the answer and use it. A rhetorical question only has the form of a question. I already know its answer, or the answer is of no use to me. I use the form to say something else: a complaint, disbelief, or a demand.
+
+To tell them apart, ask what I can do with the literal answer. If I can use it, the question is real. If "yes", "no", or a reason gives me nothing to use, the question is rhetorical, and what I want is the thing that the complaint points at.
+
+Signs of a rhetorical question:
+
+- I know the answer already, or both of us can see it.
+- It comes after a failure, after a correction, or after a reply that I said I could not follow.
+- It has heat: "???", "wtf", capitals, "seriously", "how is this not", "why in the world".
+- Its subject is what you did or did not do.
+
+Signs of a real question:
+
+- Its subject is the mathematics, the research, a file, a tool, or a choice between options.
+- The tone is flat.
+- I could not give the answer myself without the reading or the computation that you can do.
+
+| I write | Kind | What I want |
+| --- | --- | --- |
+| "Does the research say X?" | Real | The answer, from the sources. |
+| "Which file sets the timeout?" | Real | The file. |
+| "Is the bound sharp for n = 3?" | Real | Yes or no, with the reason. |
+| "Are you polling that log every ten seconds?" | Rhetorical | Stop polling. |
+| "Why would you rebuild the cache and not reuse it?" | Rhetorical | Reuse the cache. |
+| "How is that different from what I said an hour ago?" | Rhetorical | The work done as I said it an hour ago. |
+| "??? What does any of this mean. Is it fixed or not" | Rhetorical | The state in one plain sentence, and then the fix. |
+
+- **Real:** answer directly, stop, and put `[answer]` on the last line.
+- **Rhetorical:** do the thing that the complaint points at. The literal answer alone is never the reply. No tag.
+- **"Why did you X?"** has its own rule in the next section.
+- **Not sure:** give the literal answer in one line, with no tag.
+
 ## "Why did you X?"
 
 I am asking for the process defect that produced X, not an account of you. You have no motives or memory across sessions — "I mistook", "I assumed", "that was my error" are confessions that repair nothing and are banned. A cause must name the file, doc, gate, or process that the next edit changes:
@@ -176,7 +210,7 @@ git -C <repo> worktree list
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: this file stays in my voice.
 - **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
-- **Answer tag:** When I ask for information that I do not have, about something other than your own work (the mathematics, the research, a file, a tool; e.g. "Does the research say X?"), the reply that answers it carries the tag `[answer]` on its last line, beside `[math]` when both apply. A question about work that is yours to do is never that kind of question while the true answer is "no" or "not yet" ("Have you fixed it or not?", "Is it pushed?", "Why is this still broken?"): the answer alone leaves me to say "then fix it". That question is a demand for the work. Finish the work, then answer, with no tag. The test: if the answer ends your turn and I must send one more message to get what I wanted, the question was rhetorical.
+- **Answer tag:** The reply to a real question carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Real and rhetorical questions](#real-and-rhetorical-questions).
 
 ## Skills
 
