@@ -1,9 +1,12 @@
 # Shared autonomous Spec Kit workflows
 
-Two shared native Spec Kit graphs own authorized work. `writing.yml` is for an
+Shared native Spec Kit graphs own authorized work. `writing.yml` is for an
 assignment whose deliverable is prose for a reader; see
-[Writing workflow](#writing-workflow). `owner-sdd.yml` is for every other
-assignment. Spec Kit owns each run, its immutable definition, transitions,
+[Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
+authorized OpenMath research driver's cycles; see
+[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns the
+other work assignments, including the workers' substantive implementation.
+Spec Kit owns each run, its immutable definition, transitions,
 stage results and resume state. Existing issues, feature artifacts and
 assignment handoffs own the substantive requirements and evidence. The
 `audit-contribution` gate of `owner-sdd` and the `independent-review` gate of
@@ -17,7 +20,7 @@ existing features, bug repairs, research, refactoring, review and convergence
 work, diagnosis, documentation, and policy or configuration edits. A trivial
 task, as the global instructions define it, takes no run and no reviewer; its
 commit declares it with `SPECKIT_TRIVIAL=1 git commit`. A prose deliverable enters the writing workflow;
-the rest of this runbook, except where it names the writing workflow,
+the rest of this runbook, except the named writing and orchestration sections,
 describes `owner-sdd`. Under `owner-sdd`, an assignment to update only one
 artifact still uses the source route; it does not authorize product
 implementation. A pure
@@ -102,6 +105,7 @@ workflow. Missing installation is a prerequisite, not a bypass.
 ```sh
 speckit-flow start WORK_UNIT
 speckit-flow start --workflow writing WORK_UNIT
+speckit-flow start --workflow openmath-orchestrator CYCLE_ID
 speckit-flow next RUN_ID
 speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
 speckit-flow list
@@ -196,6 +200,88 @@ An earlier audit remains usable only while its relevant contribution and
 requirement bytes remain unchanged. The native loop guard fails the run
 after 10 passes without verified delivery; no iteration count is acceptance
 evidence.
+
+## OpenMath orchestration
+
+The one authorized research driver enters through the canonical
+`~/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`, including
+when its session started in a temporary worktree. That document recovers
+an unfinished `openmath-orchestrator` run before starting a genuinely new
+cycle. The shared graph is auto-discovered by `speckit-flow`; no command
+extension, per-repository graph copy or application controller is needed.
+An existing native run retains its frozen definition after a source edit.
+
+The [native workflow source](openmath-orchestrator.yml) owns the decision
+stages and transitions. The engine launches its independent review; the
+orchestrator cannot supply that review's verdict through `advance`.
+
+Each repository's constitution owns its north-star goals. Its existing
+issues and artifacts own substantive requirements and completion evidence.
+The run's `sources.md` is only an index of exact original-source locators
+and revisions. The reviewer reads those sources before opening `cycle.md`,
+which contains observations and the concrete decisions under review.
+Neither file is a new goal document or work tracker. Preserve
+original acceptance and cumulative attempts across chats, cycles and model
+changes. A review of a proposed next action does not accept the unresolved
+research task, and completion of a scheduling cycle does not complete the
+repository's goals.
+
+The native review step uses the installed OpenCode CLI and the configured
+`openmathos/moonshotai/kimi-k3.1-pro` model, following `~/coordinator`'s
+engine ownership and usage policy. `direnv exec .` supplies the existing
+approved repository environment, including the provider credential and CLI
+on `PATH`; no key is copied into the workflow or its records. It runs in a fresh archived session with
+a private server. It neither reuses the author's session nor changes the
+running OpenCode service. `usage-limits` reads the shared OpenMath pool
+inside every review attempt, including a resumed engine step, and preserves
+the reading in that review's `usage.json`. An unavailable or exhausted
+source stops the attempt before model dispatch.
+Missing tools, credentials or review output are failed prerequisites to
+repair and resume, never a clear verdict. A process timeout is likewise a
+failure, not an assessment of the task. A required different-model artifact
+review remains required; this reviewer cannot certify its own prior work.
+
+The engine snapshots the source index and proposal into a new review directory for
+each review occurrence. The fixed prompt directs the reviewer to write
+`review.md` and `verdict.json` there; a native shell step checks the verdict
+and routes `repair` back to correction. Before action, the engine checks
+that both reviewed files still match. The acting agent also checks
+candidate revisions, worker state and other material inputs before using
+the verdict. Native state preserves occurrences and completed steps across
+ordinary wakeups; use `next` and the exact occurrence, or `resume` for a
+failed/interrupted engine step after repairing its cause.
+
+The native loops have ten iterations. Exhaustion reaches
+`review-not-converged` or `cycle-not-reconciled` and fails without authorizing
+an action or declaring completion. These terminal nonconvergence steps are
+not ordinary retryable engine failures: Spec Kit 1.4.4 does not rewind a
+completed loop on resume. Inspect the full failed trace and repair the
+causal workflow or source defect first. Only an actual corrected source
+revision authorizes a successor cycle with that revision and the failed
+run ID in its work-unit identity and source index. Preserve every original
+obligation and finding; record the successor in the failed cycle's evidence.
+The old failure remains a failure. A new identity merely to reset the
+counter is forbidden. This is process repair, not acceptance or a reason to
+leave available corrective work for a later timer.
+
+The stages encode substantive lessons at their decision point: running
+turns are read at 45 minutes and interrupted/rebriefed after 60 minutes;
+unchanged briefs and model swaps do not remediate failure; source delivery
+is checked before sending; healthy workers survive review and compaction;
+parent implications and required independent reviews precede acceptance;
+kernel and transferred work get actual actors. Read the current owner
+sources at each stage; retired application commands are historical evidence.
+
+This is native workflow sequencing and review, with agent judgment inside
+the stages. It does not install a shell-permission system or an end-of-turn
+hook. The distinction follows the state/transition/tool/stop separation in
+[the workflow study](https://arxiv.org/html/2611.10884v1). Native
+[step types](https://github.github.com/spec-kit/workflow-steps/types.html)
+and [workflow development](https://github.github.com/spec-kit/workflows/developing.html)
+define the mechanism. Verify changed routing with a disposable initialized
+project and the real engine and reviewer; preserve the original source
+criteria and actual failure/recovery evidence. Do not test by dispatching
+research chats or mutating substantive issues.
 
 ## Writing workflow
 
