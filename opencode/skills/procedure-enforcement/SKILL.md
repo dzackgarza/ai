@@ -71,7 +71,7 @@ fails over a long horizon. Put each of these in the machine.
 
 The runtime, not the model, supplies long-horizon reliability. With the
 machine, Haiku 4.5 made more correct and compliant decisions than plain
-Sonnet 4.6 on average (134.3 against 108.3) at 38% of the cost. The paper
+Sonnet 4.6 on average at 38% of the cost. The paper
 qualifies this: it was positive in one of three seeds, the 95% interval of
 the difference is [−40, 137], and Haiku's strict accuracy was 32.7 lower. A
 small model under enforcement is a candidate for procedural work.
