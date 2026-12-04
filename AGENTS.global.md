@@ -243,6 +243,7 @@ Load only when the object/operation matches a row below. Don't preload "just in 
 | ChatGPT conversation from Chat On Steroids | `just` recipes in `/home/dzack/gitclones/chat-on-steroids` |
 | completion report, status update, or handoff | `response-preparation` |
 | goal, outline, plan, handoff, or task order for an agent | `writing-goals` |
+| workflow, state machine, or orchestration procedure that agents execute | `procedure-enforcement` |
 | docstring, README, commit body, issue text, UI string, error message | `technical-copy` |
 | shell script or CLI | `writing-scripts-and-cli-interfaces` |
 | correction whose next action is ambiguous, destructive, or asks why | `handling-corrections` |

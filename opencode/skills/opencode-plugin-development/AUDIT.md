@@ -157,7 +157,7 @@ patterns, use `opencode-cli/async-injection.md`.
   No `OPENCODE_BIN`, `--opencode-bin`, or hardcoded binary fallbacks.
 
 - `command opencode` appears only for process-level checks such as
-  `opencode agent list`, `opencode models`, and starting a repo-local `opencode serve`.
+  `opencode debug agents`, `opencode models`, and starting a repo-local `opencode serve`.
 
 - `ocm` is the workflow and proof harness for real session tests.
   Use the public `ocm` subcommands: `one-shot`, `begin-session`, `chat`,

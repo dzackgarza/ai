@@ -88,7 +88,7 @@ and rebuild when you actually need generated config changes.
 ## Basic Inspection Commands
 
 ```bash
-command opencode agent list
+command opencode debug agents
 command opencode models
 command opencode session list
 ```
@@ -166,23 +166,21 @@ testing, and session orchestration.
 
 ## Web UI
 
-`opencode web` runs a Web UI frontend that hooks into the `serve` backend.
-This is part of OpenCode, not an external library.
+`opencode serve` starts the v2 API and the web server. This is part of OpenCode, not an
+external library.
 
 ## Attached Server Notes
 
-- `command opencode run --attach ...` talks to an existing server.
+- `command opencode run --server URL ...` talks to an existing server.
   It is not a proof harness.
 
-- `--attach` plus `--agent` is a known broken combination upstream.
-  If you need a specific non-default agent, prefer a non-attached one-shot run or drive
-  the session through `ocm` against a repo-local server.
+- `run` has no directory flag; the process directory is the project.
 
 ## Debugging Order
 
 - If a run fails with provider or model errors, check `command opencode models` first.
 
-- If the wrong tools or agents appear, check `command opencode agent list` and the
+- If the wrong tools or agents appear, check `command opencode debug agents` and the
   active config surface.
 
 - If repo-local behavior matters, verify which `OPENCODE_BASE_URL` and repo-local server
