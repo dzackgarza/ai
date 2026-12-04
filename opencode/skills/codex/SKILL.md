@@ -36,7 +36,8 @@ Requires the codex CLI and a git repository.
 - OpenAI auth configured: either `OPENAI_API_KEY` or [[codex/SKILL|Codex]] OAuth credentials from the
   [[codex/SKILL|Codex]] CLI login flow
 
-- **Must run inside a git repository** — [[codex/SKILL|Codex]] refuses to run outside one
+- **Runs inside a git repository** — [[codex/SKILL|Codex]] refuses to run outside one
+  unless `codex exec` gets `--skip-git-repo-check`
 
 - Use `pty=true` in terminal calls — [[codex/SKILL|Codex]] is an interactive terminal app
 
@@ -51,16 +52,16 @@ missing `OPENAI_API_KEY` alone as proof that [[codex/SKILL|Codex]] auth is missi
 terminal(command="codex exec 'Add dark mode toggle to settings'", workdir="~/project", pty=true)
 ```
 
-For scratch work ([[codex/SKILL|Codex]] needs a git repo):
+For scratch work outside a git repo:
 ```
-terminal(command="cd $(mktemp -d) && git init && codex exec 'Build a snake game in Python'", pty=true)
+terminal(command="cd $(mktemp -d) && codex exec --skip-git-repo-check 'Build a snake game in Python'", pty=true)
 ```
 
 ## Background Mode (Long Tasks)
 
 ```
 # Start in background with PTY
-terminal(command="codex exec --full-auto 'Refactor the auth module'", workdir="~/project", background=true, pty=true)
+terminal(command="codex exec -s workspace-write 'Refactor the auth module'", workdir="~/project", background=true, pty=true)
 # Returns session_id
 
 # Monitor progress
@@ -79,7 +80,8 @@ process(action="kill", session_id="<id>")
 | Flag | Effect |
 | --- | --- |
 | `exec "prompt"` | One-shot execution, exits when done |
-| `--full-auto` | Sandboxed but auto-approves file changes in workspace |
+| `-s workspace-write` | Sandbox that permits writes in the workspace |
+| `-C DIR` | Working directory of the run |
 | `--yolo` | No sandbox, no approvals (fastest, most dangerous) |
 
 ## PR Reviews
@@ -146,12 +148,12 @@ terminal(command="gh pr comment 86 --body '<review>'", workdir="~/project")
 1. **Always use `pty=true`** — [[codex/SKILL|Codex]] is an interactive terminal app and hangs without a
    PTY
 
-2. **Git repo required** — [[codex/SKILL|Codex]] won’t run outside a git directory.
-   Use `mktemp -d && git init` for scratch
+2. **Git repo by default** — [[codex/SKILL|Codex]] won’t run outside a git directory.
+   For scratch, pass `--skip-git-repo-check` to `codex exec`
 
 3. **Use `exec` for one-shots** — `codex exec "prompt"` runs and exits cleanly
 
-4. **`--full-auto` for building** — auto-approves changes within the sandbox
+4. **`-s workspace-write` for building** — writes allowed within the workspace sandbox
 
 5. **Background for long tasks** — use `background=true` and monitor with `process` tool
 

@@ -124,56 +124,63 @@ scoop bucket add extras; scoop install extras/opencode-desktop  # Windows
 
 ## CLI Commands & Flags
 
+This section matches `command opencode <subcommand> --help` of OpenCode 2.4.2.
+The help output is the authority; read it when a flag is in doubt.
+
 ### Global Flags
 
 | Flag | Short | Description |
 | --- | --- | --- |
-| `--help` | `-h` | Display help |
-| `--version` | `-v` | Print version number |
-| `--print-logs` |  | Print logs to stderr |
-| `--log-level` |  | Log level (DEBUG, INFO, WARN, ERROR) |
+| `--help` | `-h` | Show help |
+| `--version` | `-v` | Show version |
+| `--log-level` |  | Minimum log level (`all`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `none`) |
+| `--print-logs` |  | Print logs to stderr (server logs require `--standalone`) |
+| `--standalone` |  | Run with a private server instead of the background service |
+| `--server` |  | Connect to a server URL instead of the background service |
 
 ### TUI Command (Default)
 
 ```bash
-opencode [project] [flags]
+opencode [flags] [<directory>]
 ```
 
 | Flag | Short | Description |
 | --- | --- | --- |
 | `--continue` | `-c` | Continue the last session |
-| `--session` | `-s` | Session ID to continue |
-| `--fork` |  | Fork the session when continuing |
+| `--session` | `-s` | Session ID to continue, or to create if it does not exist |
 | `--prompt` |  | Prompt to use |
-| `--model` | `-m` | Model to use (provider/model format) |
-| `--agent` |  | Agent to use |
-| `--port` |  | Port to listen on |
-| `--hostname` |  | Hostname to listen on |
+| `--auto` |  | Auto-approve permissions that are not explicitly denied |
+
+`opencode mini` is the minimal interactive interface; it also takes `--model`,
+`--agent`, `--fork`, `--replay` and `--replay-limit`.
 
 ### Subcommands
 
 #### `run` - Non-interactive Mode
 
 ```bash
-opencode run [message..] [flags]
+opencode run [flags] [<message...>]
 ```
 
 | Flag | Short | Description |
 | --- | --- | --- |
-| `--command` |  | The command to run |
 | `--continue` | `-c` | Continue the last session |
-| `--session` | `-s` | Session ID to continue |
-| `--fork` |  | Fork session when continuing |
-| `--share` |  | Share the session |
-| `--model` | `-m` | Model (provider/model format) |
+| `--session` | `-s` | Session ID to continue, or to create if it does not exist |
+| `--fork` |  | Fork the session before continuing |
+| `--worktree` | `-w` | Start a new session in a new git worktree |
+| `--model` | `-m` | Model, `provider/model#variant` |
 | `--agent` |  | Agent to use |
-| `--file` | `-f` | File(s) to attach |
-| `--format` |  | `default` or `json` output |
-| `--title` |  | Title for the session |
-| `--attach` |  | Attach to running server |
-| `--port` |  | Port for local server |
+| `--format` |  | `default` or `json` |
+| `--file` | `-f` | File to attach to the message |
+| `--title` |  | Session title |
+| `--archived` |  | Create the session archived |
+| `--thinking` |  | Show thinking blocks |
+| `--auto` |  | Auto-approve permissions that are not explicitly denied |
 
-#### `serve` - Headless API Server
+`run` has no directory flag: the process directory is the project. Use the global
+`--server URL` to talk to an existing server, or `--standalone` for a private one.
+
+#### `serve` - v2 API and Web Server
 
 ```bash
 opencode serve [flags]
@@ -181,141 +188,63 @@ opencode serve [flags]
 
 | Flag | Description |
 | --- | --- |
-| `--port` | Port to listen on |
 | `--hostname` | Hostname to listen on |
-| `--mdns` | Enable mDNS discovery |
-| `--cors` | Additional CORS origins |
+| `--port` | Port to listen on |
+| `--cors` | Additional allowed CORS origin (repeatable) |
+| `--service` | Run as the background service |
+| `--stdio` | Serve over stdio |
 
-Set `OPENCODE_SERVER_PASSWORD` to enable HTTP basic auth.
+#### `service` - Background Server
 
-#### `web` - Web Interface
+`opencode service start|restart|status|stop|get|set|unset`
 
-```bash
-opencode web [flags]
-```
-
-Same flags as `serve`. Opens browser to web interface.
-
-#### `attach` - Attach to Remote Backend
+#### `api` - Request to the Running Server
 
 ```bash
-opencode attach [url] [flags]
+opencode api [flags] <operation | method path...>
 ```
 
-| Flag | Short | Description |
-| --- | --- | --- |
-| `--dir` |  | Working directory |
-| `--session` | `-s` | Session ID to continue |
+`--data`/`-d` request body, `--header`/`-H name:value`, `--param key=value`.
 
-#### `auth` - Authentication Management
+#### `auth` - Integrations and Credentials
 
-```bash
-opencode auth login    # Configure API keys
-opencode auth list     # List authenticated providers
-opencode auth ls       # Short version
-opencode auth logout   # Remove credentials
-```
+`opencode auth list|login|logout|export|import|switch`
 
-#### `models` - Model Management
+#### `models` - Model List
 
-```bash
-opencode models [provider] [flags]
-```
-
-| Flag | Description |
-| --- | --- |
-| `--refresh` | Refresh models cache |
-| `--verbose` | Include metadata (costs, etc.) |
+`opencode models` lists all available models. It takes no provider argument.
 
 #### `session` - Session Management
 
-```bash
-opencode session list [flags]
-```
-
-| Flag | Short | Description |
-| --- | --- | --- |
-| `--max-count` | `-n` | Limit to N most recent |
-| `--format` |  | `table` or `json` |
+`opencode session list|delete|export|import`
 
 #### `stats` - Usage Statistics
 
-```bash
-opencode stats [flags]
-```
-
-| Flag | Description |
-| --- | --- |
-| `--days` | Last N days |
-| `--tools` | Number of tools to show |
-| `--models` | Show model breakdown |
-| `--project` | Filter by project |
-
-#### `export` / `import` - Session Data
-
-```bash
-opencode export [sessionID]
-opencode import <file>
-opencode import https://opncd.ai/s/abc123
-```
+`opencode stats [--days N | --year Y | --all] [--project ID|.] [--models] [--tools] [--cost] [--full] [--limit N] [--json]`
 
 #### `mcp` - MCP Server Management
 
-```bash
-opencode mcp add           # Add MCP server (interactive)
-opencode mcp list          # List configured servers
-opencode mcp ls            # Short version
-opencode mcp auth [name]   # OAuth authentication
-opencode mcp auth list     # List OAuth-capable servers
-opencode mcp logout [name] # Remove OAuth credentials
-opencode mcp debug <name>  # Debug connection issues
-```
+`opencode mcp list|add|auth|logout`
 
-#### `agent` - Agent Management
+#### `plugin` - Plugin Management
 
-```bash
-opencode agent create      # Create custom agent
-opencode agent list        # List available agents
-```
+`opencode plugin list|add|check|update|remove`
 
-#### `github` - GitHub Integration
+#### `debug` - Debugging
 
-```bash
-opencode github install    # Install GitHub agent
-opencode github run [flags]
-```
+`opencode debug agents|config|heap-dump|paths`. `opencode debug agents` lists
+all agents.
 
-| Flag | Description |
+#### Other Subcommands
+
+| Command | Effect |
 | --- | --- |
-| `--event` | GitHub mock event |
-| `--token` | GitHub personal access token |
-
-#### `acp` - ACP Server
-
-```bash
-opencode acp [flags]
-```
-
-| Flag | Description |
-| --- | --- |
-| `--cwd` | Working directory |
-| `--port` | Port to listen on |
-| `--hostname` | Hostname to listen on |
-
-#### `upgrade` / `uninstall`
-
-```bash
-opencode upgrade [target]        # Update to latest or specific version
-opencode upgrade --method npm    # Specify installation method
-opencode uninstall [flags]
-```
-
-| Flag | Short | Description |
-| --- | --- | --- |
-| `--keep-config` | `-c` | Keep configuration files |
-| `--keep-data` | `-d` | Keep session data |
-| `--dry-run` |  | Preview what would be removed |
-| `--force` | `-f` | Skip confirmation |
+| `opencode acp [--login]` | Start an Agent Client Protocol server |
+| `opencode reload` | Reload configuration |
+| `opencode machine add|list|remove` | Manage remote machines |
+| `opencode pair [--url URL] [--remote] [--yes]` | Print one-time links to connect a browser or app |
+| `opencode upgrade [--method M] [<target>]` | Upgrade to the latest or a given version |
+| `opencode uninstall [--dry-run] [--force]` | Uninstall, keeping session data, configuration and state |
 
 * * *
 
