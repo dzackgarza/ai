@@ -129,7 +129,8 @@ commands and flags. Traps on this system:
 
 - `run` has no directory flag; the process directory is the project.
 - The global `--server URL` talks to an existing server; `--standalone` runs a
-  private server with the calling shell's environment.
+  private server that inherits the calling shell's direnv environment
+  (`~/ai/opencode/configs/providers/notes/openmathos-provider.md`).
 - `command opencode debug agents` lists the agents.
 - `command opencode models` takes no provider argument.
 

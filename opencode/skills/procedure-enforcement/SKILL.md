@@ -9,12 +9,14 @@ enforces. It is not text that the agent reads. This skill gives the design
 rules for that machine and the method to repair it when an agent leaves the
 procedure.
 
-Sources: the audience model, the design rules and the repair procedure come
-from Sun, Li, Chen et al., "Keeping LLM Agents on Procedure: Executable
+Sources: the audience model and the design rules come from Sun, Li, Chen et
+al., "Keeping LLM Agents on Procedure: Executable
 Finite-State Control for Long-Horizon Instruction Fidelity", arXiv:2611.10884v1
 (2026); the numbers come from that paper. "Trust and independent judgement"
 states the owner's principles (2026-12-04). A sentence marked *(owner)* in
-another section is the owner's, not the paper's.
+another section is the owner's, not the paper's. In "Repair procedure", step 4
+and the closing paragraph are the paper's; step 5 is from the global
+instructions; the rest is the owner's.
 
 ## Contents
 
@@ -69,8 +71,10 @@ fails over a long horizon. Put each of these in the machine.
 
 The runtime, not the model, supplies long-horizon reliability. With the
 machine, Haiku 4.5 made more correct and compliant decisions than plain
-Sonnet 4.6 at 38% of the cost. A small model under enforcement is a
-candidate for procedural work.
+Sonnet 4.6 on average (134.3 against 108.3) at 38% of the cost. The paper
+qualifies this: it was positive in one of three seeds, the 95% interval of
+the difference is [−40, 137], and Haiku's strict accuracy was 32.7 lower. A
+small model under enforcement is a candidate for procedural work.
 
 ## Design rules
 
@@ -113,8 +117,8 @@ candidate for procedural work.
    ledgers in both arms once both had the helper).
 9. **Enforce how, and review what.** The machine enforces how the agent works.
    It does not improve decision quality: within a permitted state the agent can
-   still decide wrongly. *(owner)* Decision quality needs its own independent
-   review state.
+   still decide wrongly. *(owner)* Reviews, audits or self-reflection by
+   independent agents are inserted as states of the workflow.
 10. **The guards are the work.** Writing the states and their instructions is
     mostly transcription of the written procedure. The guards, and the code
     that carries state across contexts, are where the design effort goes.
@@ -125,8 +129,10 @@ kept the procedure. Measure the drift of the plain agent before you add
 enforcement. Example: a debugging procedure with sources read-only until the
 root-cause note is committed resolved 69 of 100 hard SWE-bench Verified tasks
 against 62 (all 7 discordant tasks favoured the machine, and patches added
-regression tests more often). On easy tasks it changed little (87 against 86)
-and cost 23% more time: insurance.
+regression tests more often). The hard tasks were selected by a heuristic that
+was not pre-registered, so the result estimates the effect on such tasks, not
+on SWE-bench as a whole. On easy tasks it changed little (87 against 86) and
+cost 23% more time: insurance.
 
 ## Trust and independent judgement
 
