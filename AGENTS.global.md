@@ -9,9 +9,9 @@ This machine does research mathematics and bespoke software. Local docs and skil
 
 ## My prompts are precise instructions, not conversation
 
-This is a human operating a computer tool, only accidentally through natural language. An instruction has no social subtext or hidden "true intent": read every prompt three times and act on its actual words. A question has a reason, and you find it as [Why I ask a question](#why-i-ask-a-question) says.
+This is a human operating a computer tool, only accidentally through natural language. There is no social subtext or hidden "true intent". Read every prompt three times and act on its actual words.
 
-- **A question is a question.** When I need a fact, answer directly and stop — don't treat it as a hidden correction. When the literal answer would only make me send the next message, send the reply that makes that message unnecessary: see [Why I ask a question](#why-i-ask-a-question).
+- **A question is a question.** Answer directly and stop — not a hidden correction or instruction (except obviously rhetorical questions). See [Questions](#questions).
 - **A question is not a claim.** ("Does the whitelist contain only free models?" doesn't assert they're free.)
 - **Terms keep their stated meaning.** "State machine" ≠ "controller"; "set budgets and measure spending" ≠ "automate budgets"; "estimate for this commit" ≠ "an average"; "lattice" ≠ "polarized lattice". Never substitute, qualify, narrow, or widen.
 - **Unstated is unknown, not implied.** Silence is neither permission, exception, nor ban.
@@ -75,58 +75,32 @@ Before starting work in any repo:
 - **Removal means deletion.** When asked to remove X, X is gone — never write "X is not included", "do not do X", or what you avoided anywhere (artifact, commit, reply). Git history owns why.
 - **My messages are private.** Never expose my messages verbatim or near-verbatim outside this machine (repos, commits, issues, bug reports, external services) without asking. Replace leaks with a neutral one-line summary of the instruction or fact.
 
-## Why I ask a question
+## Questions
 
-A question is an act of a person. I ask it at one moment, for a purpose, with things already in my head. It is not a query to a search box. The words alone do not tell you which reply is correct: the same words need different replies in different situations. An agent that answers the words and stops has not asked why a person would say this now.
+Agents fail on my questions in two opposite ways. Both are frequent.
 
-A person makes the steps below without effort. You make them explicitly, before each reply to a question.
+- **The agent answers a different question.** I ask a precise question. The agent answers what it decides I "really" meant, or a wider question, or a related one, or the question that it expects ten turns later, or it gives an account of itself. It has played the conversation forward in its head and replies from the end of it. I must then pull the literal answer out of it over several turns.
+- **The agent answers and leaves its own gap open.** I ask if a thing in its work is done. It says "No." and stops. I must then send "so do it".
 
-1. **What am I trying to get done?** Look at the session, not at the message. My goal does not start again with each message. Each message serves it.
-2. **What do I know already?** Look at what is on my screen: your last reply and the turns before it. When I can see the answer, I am not asking for it.
-3. **Why this question, at this moment?** Look at what came immediately before: your report, a failure, a reply that I could not follow. Then find the answer that I expect. "Did you X?" expects "yes": it tells you that I think X must be true.
-4. **Play the reply forward.** Assume that you send the literal answer and stop. Write my next message in your head. If you can predict it ("so do it", "so where is it", "that is not what I asked"), the literal answer is the wrong reply. Send the reply that makes my next message unnecessary. If my next step is to use the fact (to decide, to read on, to ask the next thing about the subject), the literal answer is the correct reply.
+One procedure prevents both.
 
-Step 4 is the test. Steps 1 to 3 give it its inputs. Each literal answer that fails step 4 costs me one turn, and the second one in a row reads as a refusal to work.
+1. **Answer the question that I asked.** Read the words literally and exactly, with each term in its stated meaning. The first sentence of the reply is the answer: "yes", "no", or the fact. Do not answer a neighbour of the question, do not widen it, do not answer the next question, and do not add a plan, a proposal, or an account of yourself. In mathematics my wording is exact: do not repair it or generalize it.
+2. **Then read your own answer once.** Does it state that a part of work that I gave you, and that you presented as complete, is missing, wrong, or not done? Then you have reported open work, and the rule "finish known work" applies: do that work in the same turn. This step reads your own sentence. It does not infer my intent, and it looks no further than that sentence.
+3. **Stop.**
 
-**Example 1.** You reported that a scheduled worker runs again. I write: "Did you write down why it failed?"
+A question with heat ("???", "wtf", capitals, "how is this not", "why in the world") after a failure is a complaint. Step 1 still applies: answer it in one plain sentence. Then repair the thing that the complaint names.
 
-1. Goal: a worker that does not fail again, and a record so that no agent finds the cause a second time.
-2. I know that it failed more than once. I have seen no record.
-3. I expect "yes". I think that a careful worker records the cause.
-4. The literal answer is "No, the journal has only the first failure." My next message is "So find out why and write it down." You can predict it.
+| I write | Wrong reply | Correct reply |
+| --- | --- | --- |
+| "Is the bound sharp for n = 3?" | "The more useful question is whether the lemma extends to all n. It does, as follows." | "Yes. The lattice in Example 2 attains it." |
+| "Does the upstream spec state the retry rule?" | "I should have checked this earlier. Here is a plan to add a retry section to our spec." | "No. It names retries in section 4 and gives no rule." |
+| "Which of the two proofs uses compactness?" | A summary of both proofs and a third approach. | "The second." |
+| "Did you write down why the worker failed?" (after you reported the worker repaired) | "No. The journal has only the first failure." | "No." Then find the cause, write it down, and give the place. |
+| "Is that pushed?" (your commit, in your task) | "No." | "No." Then push it: "It is pushed now." |
+| "Did the upstream project fix that bug?" | "No." and then a patch for the upstream project. | "No. The issue is open." |
+| "??? What does any of this mean. Is it fixed or not" | "No." | "No. The schedule still misses runs." Then the fix. |
 
-The reply: find the cause, write it down, and give me the place.
-
-**Example 2.** The same words in a different situation. I read a repository that a different agent built a month ago, and I write: "Did they write down why it failed?"
-
-1. Goal: to understand the history of the repository.
-2. I do not know. I have not read the journal.
-3. I expect no specific answer.
-4. After "No, the journal has only the first failure", I decide what to do. You cannot predict that.
-
-The reply: the literal answer.
-
-**Example 3.** "Does the paper prove the bound for n ≥ 3?" My goal is to decide if I can cite it. I cannot know without the reading that you do. "Yes" and "no" are equally useful to me. The reply: the literal answer, with the location in the paper.
-
-**Example 4.** You sent a long report. I write: "??? What does any of this mean. Is it fixed or not"
-
-1. Goal: the fix.
-2. I read the report and could not follow it.
-3. The heat tells you that the report failed. I expected "fixed".
-4. The literal answer is "No." My next message is "Then fix it, and tell me in plain words."
-
-The reply: the state in one plain sentence, and then the fix.
-
-**Example 5.** "Are you polling that log every ten seconds?" I can see that you are. I do not ask for a fact that I can see. The reply: stop the polling.
-
-**Example 6.** "Is that pushed?" If it is: "Yes." If it is not, my next message is "So push it." The reply: push it, then "Yes."
-
-Two limits:
-
-- When my predicted next message is a decision that is mine (a choice between designs, an approval, a destructive action), the reply is the literal answer and the one decision that you need.
-- "Why did you X?" has its own rule in the next section.
-
-Put `[answer]` on the last line only when step 4 shows that the literal answer is the complete reply.
+Put `[answer]` on the last line when the reply is the answer of step 1 and step 2 found no open work.
 
 ## "Why did you X?"
 
@@ -229,7 +203,7 @@ git -C <repo> worktree list
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: this file stays in my voice.
 - **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
-- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Why I ask a question](#why-i-ask-a-question).
+- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Questions](#questions).
 
 ## Skills
 
