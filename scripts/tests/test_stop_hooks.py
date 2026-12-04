@@ -36,6 +36,10 @@ MID_WORK = (
     "The live test passes. Adding the pure keyword test, then checking the existing `next` tests, "
     "which replace the DAG with a fixture and would now reach live GitHub for the PR query:"
 )
+LEFT_UNTRACKED = (
+    "The exporter README points to it. Both documentation changes are on main. "
+    "The inventory itself remains local and untracked."
+)
 WORK_REPORTS = (
     "Complete. The table uses the new notation and the commit is on main. Nothing outstanding.",
     "The rule already exists. My first answer missed it because I treated the question as a request for more explanation.",
@@ -86,7 +90,7 @@ class StopHookTest(unittest.TestCase):
                 self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=ANSWER), "")
 
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
-        for reply in (OPEN_ITEMS, MID_WORK):
+        for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED):
             with self.subTest(reply=reply):
                 output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
