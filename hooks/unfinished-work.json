@@ -88,5 +88,5 @@
     " which i did not ",
     " your call "
   ],
-  "prompt": "You're telling me about work that isn't done. Do it. I already asked for it. E.g. \"tests not run yet\" means run them, and \"the inventory is untracked\" means commit and push it.\n\nWhen it's all done, write your last message as the only one I'll read: is it done, and anything only I can do, with the reason. No \"see above\"."
+  "prompt": "Uh...why are you telling me about work you haven't done? Just do it, I already asked for it. Tests never ran = run them. File sitting untracked = commit and push it.\n\nOnce it's ACTUALLY done, your last message is the only one I read: done or not, and anything only I can do and why. Not \"see above\"."
 }
