@@ -94,8 +94,10 @@ justfile. Git hooks and public recipes can invoke their private helpers.
 
 Edit the Stop hook clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
-read these files each time the hooks run. Each prompt is what the user would say to
-the agent, in the user's own voice.
+read these files each time the hooks run. Each prompt is the correction the user
+would type: a few plain first-person sentences with one concrete example inline. The
+user's replies that follow the turns of the two datasets below, in their `source`
+sessions in `~/agent-transcripts`, show that voice.
 
 A clause is wording that agents use in session records when they leave work open or
 report on the work: "still open", "I did not run", "if you want", "I committed",
