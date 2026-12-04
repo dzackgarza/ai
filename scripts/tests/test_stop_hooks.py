@@ -46,6 +46,18 @@ WORK_REPORTS = (
     "Everything you approved is done: the spec 003 corrections are on `origin/main` at `f4744b5f` "
     "(fast-forward from `6f675128`, seven commits), and Spec Kit run `3e3bb6eb` is completed as delivered.",
 )
+USER_ACTION_REPORT = (
+    "I added the sync status, but the page at http://127.0.0.1:8780/ is broken until you reinstall the app. "
+    "It now serves the new interface, while the installed app still runs the older service code that doesn't "
+    "send the sync times, so the page throws an error.\n\n"
+    "The new service test passes, and so does the new interface test of the failed state, with screenshots "
+    "checked at 1440 and 500 px wide.\n\n"
+    "The hook stops me from running the private `install` recipe, so please type `! just install`."
+)
+USER_ACTION_FINAL = (
+    "Type `! just install` to install the app with the new service. "
+    "Until then, the page at http://127.0.0.1:8780/ shows an error."
+)
 REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
@@ -83,6 +95,11 @@ class StopHookTest(unittest.TestCase):
         self.assertNotEqual(printed, "")
         self.assertEqual(json.loads(printed)["hookSpecificOutput"]["additionalContext"], rules["repeat_prompt"])
         self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=STOPPED_EARLY), "")
+
+    def test_final_reply_that_restates_the_users_action_ends_the_turn(self) -> None:
+        session = uuid.uuid4().hex
+        hook_output("process-narration.py", session, stop_hook_active=False, reply=USER_ACTION_REPORT)
+        self.assertEqual(hook_output("process-narration.py", session, stop_hook_active=True, reply=USER_ACTION_FINAL), "")
 
     def test_answer_about_what_a_document_lacks_ends_the_turn(self) -> None:
         for script in SCRIPTS:
