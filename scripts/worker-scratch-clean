@@ -1,0 +1,87 @@
+from pathlib import Path
+import fcntl
+import os
+import tempfile
+import subprocess
+
+home = Path.home()
+state = home / ".local/state"
+trash = state / "worker-scratch-clean/trash"
+trash.mkdir(mode=0o700, parents=True, exist_ok=True)
+lock = (trash.parent / "cleanup.lock").open("a")
+fcntl.flock(lock, fcntl.LOCK_EX)
+scopes = {
+    state / "hourly-pr-review": ("*",),
+    state / "hourly-implementation-worktrees": ("*",),
+    state / "github-issue-spec-audit": ("run.*",),
+    state / "itree-auditor": ("run-*", "dangling-*"),
+    home / "gitclones": ("hourly-*",),
+    home / ".worktrees": ("hourly-*",),
+    Path(tempfile.gettempdir()): ("hourly-*", "itree-audit-*", "cas-spec-*", "cas-leaves-*", "pr-review-*", "spec-audit-*"),
+}
+mounted = {
+    os.fsdecode(line.split()[4]).replace("\\040", " ")
+    for line in Path("/proc/self/mountinfo").read_bytes().splitlines()
+}
+arguments = set()
+for proc in Path("/proc").glob("[0-9]*"):
+    try:
+        if proc.stat().st_uid == os.getuid():
+            for raw in (proc / "cmdline").read_bytes().split(b"\0"):
+                if raw.startswith(b"/"):
+                    arg = Path(os.fsdecode(raw))
+                    arguments.update((arg, *arg.parents))
+    except (FileNotFoundError, PermissionError, ProcessLookupError):
+        continue
+
+def clean(path):
+    if path.resolve() != path or not path.is_dir() or path in arguments:
+        return False
+    if "preserved" in path.name or path.name == "playwright-browsers":
+        return False
+    if any(m == str(path) or m.startswith(str(path) + "/") for m in mounted):
+        return False
+    original = path.stat()
+    if original.st_uid != os.getuid() or original.st_dev != trash.stat().st_dev:
+        return False
+    recent = subprocess.run(["find", path, "-xdev", "(", "-mmin", "-60", "-o",
+                             "!", "-uid", str(os.getuid()), "-o", "-path", "*/.git/worktrees/*",
+                             "-o", "-name", ".git", "-type", "f",
+                             "!", "-path", str(path / ".git"), ")", "-print", "-quit"], capture_output=True)
+    if recent.returncode or recent.stdout:
+        return False
+    marker = path / ".git"
+    registration = None
+    if marker.is_symlink():
+        return False
+    if marker.is_file():
+        result = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute",
+                                 "--git-common-dir", "--git-dir"], capture_output=True)
+        if result.returncode or len(result.stdout.splitlines()) != 2:
+            return False
+        common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
+        if (registration.parent != common / "worktrees" or registration.resolve() != registration
+                or (registration / "locked").exists()
+                or (registration / "gitdir").read_bytes() != os.fsencode(marker) + b"\n"):
+            return False
+    busy = subprocess.run(["lsof", "-t", "+D", path], capture_output=True)
+    if busy.stdout or busy.stderr or busy.returncode != 1:
+        return False
+    if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
+        return False
+    subprocess.run(["trash", "--trash-dir", trash, "--", path], check=True)
+    if registration and not (registration / "locked").exists():
+        subprocess.run(["trash", "--trash-dir", trash, "--", registration], check=True)
+    return True
+
+count = 0
+for root, patterns in scopes.items():
+    for pattern in patterns:
+        for path in root.glob(pattern):
+            try:
+                count += clean(path)
+            except FileNotFoundError:
+                if path.exists():
+                    raise
+subprocess.run(["trash-empty", "--trash-dir", trash, "-f"], check=True)
+print(f"Removed {count} expired worker directories.")

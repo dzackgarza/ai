@@ -19,6 +19,8 @@ home = Path.home()
 uid = os.getuid()
 before = shutil.disk_usage(home).free
 sage = sys.argv[1:] == ["--sage"]
+if not sage:
+    subprocess.run([sys.executable, Path(__file__).with_name("worker-scratch-clean")], check=True)
 scratch = Path(tempfile.gettempdir())
 cutoff = time.time() - 86400
 active = set()
