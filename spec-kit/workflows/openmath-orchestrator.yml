@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.0.0
-  description: Constitution-grounded work, source review, expenditure decisions, independent approval
-    and reconciled dispatch
+  version: 1.1.0
+  description: Constitution-grounded work, source review, expenditure decisions, independent
+    approval and reconciled dispatch
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -169,10 +169,22 @@ steps:
     condition: '{{ steps.review-verdict.output.data.verdict != ''clear'' }}'
     max_iterations: 10
     steps:
+    - id: refresh-issues
+      type: shell
+      strict: true
+      timeout: 120
+      run: |
+        set -eu
+        cd "$HOME/coordinator"
+        just gh-sync
     - id: propose
       type: gate
       verdict_input: propose_result
-      message: 'Cycle: {{ inputs.work_unit }}. Prepare the next concrete decisions in cycle.md, applying
+      message: 'Cycle: {{ inputs.work_unit }}. Begin with this occurrence''s completed refresh-issues
+        result. Read the refreshed current issue states and candidate revisions before preparing decisions,
+        and inspect current provider activity yourself for each busy, idle or continued unit. Replace
+        the entire Proposal section with one current plan; do not append another revision carrying stale
+        actions, issue states or observations. Prepare the next concrete decisions in cycle.md, applying
         any independent findings already recorded by this run. Use itree''s established dependency order
         and current issues; do not rewrite the research programme or invent a planner task. Each proposed
         acceptance, dispatch, continuation, source repair, review, retirement or pause names one exact
@@ -184,15 +196,16 @@ steps:
         remove an observed obstacle to a named substantive result.
 
 
-        Read current authoritative usage when preparing decisions; the engine refreshes that source immediately
-        before dispatching the independent reviewer. Compare measured cumulative expenditure and elapsed
-        work with independently established deliverables and original obligations, including earlier chats,
-        failed trials, review and orchestration overhead where attribution exists. Separate pool usage
-        from task tokens, reset windows from cumulative spend, unknown attribution from zero, error repair
-        from new progress, and a necessary prerequisite from final delivery. Do not convert commit/issue/test
-        counts into value. Apply current coordinator pool policy: generous reset capacity should advance
-        ready substantive work; high spend is assessed by what it buys, not automatically throttled. If
-        the source meter is unavailable or exhausted, do not spend that pool or claim it free.
+        Read this proposal occurrence''s usage output in the native run; earlier occurrences are history
+        only. The engine also refreshes that source immediately before dispatching the independent reviewer.
+        Compare measured cumulative expenditure and elapsed work with independently established deliverables
+        and original obligations, including earlier chats, failed trials, review and orchestration overhead
+        where attribution exists. Separate pool usage from task tokens, reset windows from cumulative
+        spend, unknown attribution from zero, error repair from new progress, and a necessary prerequisite
+        from final delivery. Do not convert commit/issue/test counts into value. Apply current coordinator
+        pool policy: generous reset capacity should advance ready substantive work; high spend is assessed
+        by what it buys, not automatically throttled. If the source meter is unavailable or exhausted,
+        do not spend that pool or claim it free.
 
 
         Before repeating an unsuccessful allocation, show the changed method/input/context, actual resource
@@ -308,14 +321,14 @@ steps:
           is not a claim that all repository goals are complete. Your process must exit successfully after
           writing both files.'
         OPENMATH_REVIEW_DIR: '{{ steps.review-record.output.data.directory }}'
-      run: "set -eu\nreading=\"$(timeout 60s uv run --project \"$HOME/gitclones/usage-limits\" usage-limits\
-        \ -p openmath --json)\"\nprintf '%s\\n' \"$reading\" > \"$OPENMATH_REVIEW_DIR/usage.json\"\njq\
-        \ -e '\n  if any(.providers[];\n    .provider == \"openmath\" and .status == \"ok\"\n    and (.errors\
-        \ | length) == 0\n    and (.rows | length) > 0\n    and all(.rows[]; .is_exhausted == false)\n\
-        \    and any(.availability[]; .available_now == true)\n  ) then . else error(\"Authoritative OpenMath\
-        \ usage is unavailable or exhausted; resolve this review prerequisite before spending the pool.\"\
-        ) end\n' \"$OPENMATH_REVIEW_DIR/usage.json\"\ndirenv exec . opencode run --standalone --auto --agent\
-        \ general --archived --model openmathos/moonshotai/kimi-k3.1-pro \"$OPENMATH_REVIEW_PROMPT\""
+      run: "set -eu\nreading=\"$(timeout 60s uv run --project \"$HOME/gitclones/usage-limits\" usage-limits
+        -p openmath --json)\"\nprintf '%s\\n' \"$reading\" > \"$OPENMATH_REVIEW_DIR/usage.json\"\njq -e
+        '\n  if any(.providers[];\n    .provider == \"openmath\" and .status == \"ok\"\n    and (.errors
+        | length) == 0\n    and (.rows | length) > 0\n    and all(.rows[]; .is_exhausted == false)\n \
+        \   and any(.availability[]; .available_now == true)\n  ) then . else error(\"Authoritative OpenMath
+        usage is unavailable or exhausted; resolve this review prerequisite before spending the pool.\"\
+        ) end\n' \"$OPENMATH_REVIEW_DIR/usage.json\"\ndirenv exec . opencode run --standalone --auto --agent
+        general --archived --model openmathos/moonshotai/kimi-k3.1-pro \"$OPENMATH_REVIEW_PROMPT\""
     - id: review-verdict
       type: shell
       strict: true
@@ -323,9 +336,9 @@ steps:
       env:
         OPENMATH_REVIEW_DIR: '{{ steps.review-record.output.data.directory }}'
       run: "set -eu\ntest -s \"$OPENMATH_REVIEW_DIR/review.md\"\njq -e '\n  select(type == \"object\"\
-        )\n  | select((.findings | type) == \"array\")\n  | select((.evidence | type) == \"array\" and\
-        \ (.evidence | length) > 0)\n  | select(\n      (.verdict == \"clear\" and (.findings | length)\
-        \ == 0)\n      or\n      (.verdict == \"repair\" and (.findings | length) > 0)\n    )\n' \"$OPENMATH_REVIEW_DIR/verdict.json\""
+        )\n  | select((.findings | type) == \"array\")\n  | select((.evidence | type) == \"array\" and
+        (.evidence | length) > 0)\n  | select(\n      (.verdict == \"clear\" and (.findings | length)
+        == 0)\n      or\n      (.verdict == \"repair\" and (.findings | length) > 0)\n    )\n' \"$OPENMATH_REVIEW_DIR/verdict.json\""
     - id: when-review-finds-work
       type: if
       condition: '{{ steps.review-verdict.output.data.verdict == ''repair'' }}'
@@ -335,13 +348,14 @@ steps:
         verdict_input: revise_result
         message: 'Cycle: {{ inputs.work_unit }}. Read the completed independent review at {{ steps.review-record.output.data.directory
           }}/review.md and its exact findings. Correct the underlying proposed action, unsupported acceptance,
-          source/input problem, allocation or causal failure, not just its description. Preserve the full
-          original task and valid existing evidence. If repeated reviews reveal the same or growing problem,
-          re-examine the source framing and method, repair the workflow cause at its owner, and state
-          the observation that will test it before the next proposal; do not keep resubmitting an unchanged
-          plan or dilute the reviewer. Record corrections in cycle.md and at the existing substantive
-          owner. No author-issued clear verdict is accepted; the native workflow launches the next fresh
-          review.'
+          source/input problem, allocation or causal failure, not just its description. Replace the entire
+          Proposal section with the corrected plan; retain reviewed evidence elsewhere, not stale proposals
+          superseded by the next loop. Preserve the full original task and valid existing evidence. If
+          repeated reviews reveal the same or growing problem, re-examine the source framing and method,
+          repair the workflow cause at its owner, and state the observation that will test it before the
+          next proposal; do not keep resubmitting an unchanged plan or dilute the reviewer. Record corrections
+          in cycle.md and at the existing substantive owner. No author-issued clear verdict is accepted;
+          the native workflow launches the next fresh review.'
         options:
         - revised
         - reject
