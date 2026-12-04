@@ -88,5 +88,5 @@
     " which i did not ",
     " your call "
   ],
-  "prompt": "It looks like you ended your turn with work you know you should finish. Continue working until the requested task is complete. Do not stop to narrate progress or list unfinished tasks.\n\nA file that you made or changed is not delivered until it is committed and pushed. \"Untracked\", \"uncommitted\", \"local only\", and \"not pushed\" do not describe a finished result. Each one names work that you did not do. If a file must stay out of Git, a rule in the repository says so; if no rule says so, commit the file and push it."
+  "prompt": "Your reply names work that is not done. To name it does not finish it. Do the work now.\n\n<examples>\n<example>\nReply: \"The README links to the inventory. The inventory remains local and untracked.\"\nOpen work: a file you made is not in Git. Commit it and push it.\n</example>\n<example>\nReply: \"The fix is in. I did not run the tests.\"\nOpen work: run the tests.\n</example>\n<example>\nReply: \"The parser is done. Next step: update the callers. Want me to continue?\"\nOpen work: update the callers. The task already authorizes it.\n</example>\n<example>\nReply: \"Two of five files are migrated. Remaining work: the other three.\"\nOpen work: migrate the other three.\n</example>\n</examples>"
 }
