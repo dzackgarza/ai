@@ -170,7 +170,11 @@ correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
 
-Feature analysis findings route to artifact repair and reanalysis. A finding
+Feature analysis findings route to artifact repair and reanalysis. When the
+loop reaches its bound with findings, the author gives each open finding its
+owner at the `analysis-not-converged` gate and continues the run. A run that
+failed at that bound under an earlier definition does not hold its work unit:
+`speckit-flow start` opens a new run. A finding
 whose only remedy is to do an open task of the task list belongs to the
 execute stage and does not hold the analysis loop open. All
 applicable routes execute their own substantive work, verify convergence,

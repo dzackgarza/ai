@@ -41,6 +41,9 @@ inputs:
   repair_artifacts_result:
     type: string
     default: ''
+  analysis_not_converged_result:
+    type: string
+    default: ''
   reproduce_result:
     type: string
     default: ''
@@ -255,9 +258,20 @@ steps:
     type: if
     condition: '{{ steps.analyze.output.choice != ''consistent'' }}'
     then:
-    - id: analysis-not-complete-failure
-      type: shell
-      run: printf '%s\n' 'Analysis did not converge; work is not complete' >&2; exit 1
+    - id: analysis-not-converged
+      type: gate
+      verdict_input: analysis_not_converged_result
+      message: 'Work unit: {{ inputs.work_unit }}. The analysis loop reached its bound and the last analysis returned
+        findings. The runbook rule for reviews that do not converge applies: you decide how the work continues,
+        and you continue the run. Record in the run directory the number of findings of each round and the cause
+        of the missing convergence. Give each open finding of the last analysis its owner in the artifacts: a correction
+        in place, an open task of the task list, or a decision that only the owner can make, recorded at the owning
+        issue. Submit continue only when no open finding is without an owner. Use speckit-flow block only for an
+        unmet external dependency.'
+      options:
+      - continue
+      - reject
+      on_reject: retry
 - id: defect-first
   type: if
   condition: '{{ steps.intake.output.choice == ''bug'' }}'

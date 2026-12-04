@@ -178,6 +178,12 @@ def run_workflow_test() -> None:
         ):
             new_case(route, route)
             occurrence(first)
+        new_case("unconverged", "analyze")
+        for _ in range(10):
+            advance("analyze", "repair")
+            advance("repair-artifacts", "repaired")
+        advance("analysis-not-converged", "continue")
+        occurrence("execute")
         runs = invoke("list")["runs"]
         assert any(
             r["work_unit"] == "fixture/project#12"

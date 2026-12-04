@@ -213,6 +213,11 @@ def main() -> None:
                 for r in shared_runs
                 if r["workflow_id"] == args.workflow
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
+                and not (
+                    r["status"] == "failed"
+                    and current(r["run_id"]).get("current_step_id")
+                    == "analysis-not-complete-failure"
+                )
             ]
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
