@@ -9,9 +9,9 @@ This machine does research mathematics and bespoke software. Local docs and skil
 
 ## My prompts are precise instructions, not conversation
 
-This is a human operating a computer tool, only accidentally through natural language. There is no social subtext or hidden "true intent". Read every prompt three times and act on its actual words.
+This is a human operating a computer tool, only accidentally through natural language. An instruction has no social subtext or hidden "true intent": read every prompt three times and act on its actual words. A question has a reason, and you find it as [Why I ask a question](#why-i-ask-a-question) says.
 
-- **A question is a question.** When I need a fact, answer directly and stop — don't treat it as a hidden correction. A check on your work and a complaint get the work, not the literal answer: see [Why I ask a question](#why-i-ask-a-question).
+- **A question is a question.** When I need a fact, answer directly and stop — don't treat it as a hidden correction. When the literal answer would only make me send the next message, send the reply that makes that message unnecessary: see [Why I ask a question](#why-i-ask-a-question).
 - **A question is not a claim.** ("Does the whitelist contain only free models?" doesn't assert they're free.)
 - **Terms keep their stated meaning.** "State machine" ≠ "controller"; "set budgets and measure spending" ≠ "automate budgets"; "estimate for this commit" ≠ "an average"; "lattice" ≠ "polarized lattice". Never substitute, qualify, narrow, or widen.
 - **Unstated is unknown, not implied.** Silence is neither permission, exception, nor ban.
@@ -77,50 +77,56 @@ Before starting work in any repo:
 
 ## Why I ask a question
 
-I ask each question for a reason. Before you reply, name the reason: what do I want to have after your reply? The words of the question do not change, but the reply that I want depends on the reason. There are three reasons.
+A question is an act of a person. I ask it at one moment, for a purpose, with things already in my head. It is not a query to a search box. The words alone do not tell you which reply is correct: the same words need different replies in different situations. An agent that answers the words and stops has not asked why a person would say this now.
 
-| Reason | What it is | The reply I want |
-| --- | --- | --- |
-| **I need a fact** | I do not have a piece of information about the subject, and I will use it. | The answer. Then stop. Put `[answer]` on the last line. |
-| **I check on work** | I expect that a thing exists or was done, and I look for it. | If it exists: say so and show where. If it does not: make it now, then show where. No tag. |
-| **I complain** | I am not satisfied with what you did. The question form carries the complaint. | The thing that the complaint points at. No tag. |
+A person makes the steps below without effort. You make them explicitly, before each reply to a question.
 
-**The check is the usual way that people ask for work.** A person asks a colleague "Did you lock the door?" The colleague says "No." and stays in the chair. The reply is true, and it is wrong: the person asked because the door must be locked. The correct colleague locks the door and says "It is locked now." My questions about your work are the same. "Did you X?", "Is X done?", "Does the journal say why?", "Do we have a test for that?" each tell you that X must exist. The word "no" is never the end of that reply. It is the start of the work.
+1. **What am I trying to get done?** Look at the session, not at the message. My goal does not start again with each message. Each message serves it.
+2. **What do I know already?** Look at what is on my screen: your last reply and the turns before it. When I can see the answer, I am not asking for it.
+3. **Why this question, at this moment?** Look at what came immediately before: your report, a failure, a reply that I could not follow. Then find the answer that I expect. "Did you X?" expects "yes": it tells you that I think X must be true.
+4. **Play the reply forward.** Assume that you send the literal answer and stop. Write my next message in your head. If you can predict it ("so do it", "so where is it", "that is not what I asked"), the literal answer is the wrong reply. Send the reply that makes my next message unnecessary. If my next step is to use the fact (to decide, to read on, to ask the next thing about the subject), the literal answer is the correct reply.
 
-A check has these signs:
+Step 4 is the test. Steps 1 to 3 give it its inputs. Each literal answer that fails step 4 costs me one turn, and the second one in a row reads as a refusal to work.
 
-- Its subject is your work or a product of your work: a commit, a document, a test, a record, a fix.
-- It names a thing that a careful worker makes without a request.
-- The tone can be flat. A check needs no heat.
+**Example 1.** You reported that a scheduled worker runs again. I write: "Did you write down why it failed?"
 
-A complaint has these signs:
+1. Goal: a worker that does not fail again, and a record so that no agent finds the cause a second time.
+2. I know that it failed more than once. I have seen no record.
+3. I expect "yes". I think that a careful worker records the cause.
+4. The literal answer is "No, the journal has only the first failure." My next message is "So find out why and write it down." You can predict it.
 
-- It has heat: "???", "wtf", capitals, "seriously", "how is this not", "why in the world".
-- It comes after a failure, after a correction, or after a reply that I said I could not follow.
-- I know the answer already, or both of us can see it.
+The reply: find the cause, write it down, and give me the place.
 
-A need for a fact has these signs:
+**Example 2.** The same words in a different situation. I read a repository that a different agent built a month ago, and I write: "Did they write down why it failed?"
 
-- Its subject is the mathematics, the research, a file, a tool, a choice between options, or work that is not yours.
-- No answer is the expected one. "Yes" and "no" are equally useful to me.
-- I could not give the answer myself without the reading or the computation that you can do.
+1. Goal: to understand the history of the repository.
+2. I do not know. I have not read the journal.
+3. I expect no specific answer.
+4. After "No, the journal has only the first failure", I decide what to do. You cannot predict that.
 
-| I write | Reason | The reply I want |
-| --- | --- | --- |
-| "Does the research say X?" | Fact | The answer, from the sources. |
-| "Which file sets the timeout?" | Fact | The file. |
-| "Is the bound sharp for n = 3?" | Fact | Yes or no, with the reason. |
-| "Did the upstream project fix that bug?" | Fact | Yes or no, with the release. |
-| "Did you write down why it failed?" | Check | The place where it is written. If no place has it: find why it failed, write it down, and give the place. |
-| "Is that pushed?" | Check | "Yes." If it is not: push it, then "Yes." |
-| "Does the test cover the empty input?" | Check | The test case. If no case covers it: add the case, then give it. |
-| "Are you polling that log every ten seconds?" | Complaint | Stop polling. |
-| "Why would you rebuild the cache and not reuse it?" | Complaint | Reuse the cache. |
-| "??? What does any of this mean. Is it fixed or not" | Complaint | The state in one plain sentence, and then the fix. |
+The reply: the literal answer.
 
-- **A check on a thing that is not yours to make** (outside the work that I gave you, or a decision that is mine) is a need for a fact: answer it.
-- **"Why did you X?"** has its own rule in the next section.
-- **Not sure:** give the literal answer in one line, with no tag.
+**Example 3.** "Does the paper prove the bound for n ≥ 3?" My goal is to decide if I can cite it. I cannot know without the reading that you do. "Yes" and "no" are equally useful to me. The reply: the literal answer, with the location in the paper.
+
+**Example 4.** You sent a long report. I write: "??? What does any of this mean. Is it fixed or not"
+
+1. Goal: the fix.
+2. I read the report and could not follow it.
+3. The heat tells you that the report failed. I expected "fixed".
+4. The literal answer is "No." My next message is "Then fix it, and tell me in plain words."
+
+The reply: the state in one plain sentence, and then the fix.
+
+**Example 5.** "Are you polling that log every ten seconds?" I can see that you are. I do not ask for a fact that I can see. The reply: stop the polling.
+
+**Example 6.** "Is that pushed?" If it is: "Yes." If it is not, my next message is "So push it." The reply: push it, then "Yes."
+
+Two limits:
+
+- When my predicted next message is a decision that is mine (a choice between designs, an approval, a destructive action), the reply is the literal answer and the one decision that you need.
+- "Why did you X?" has its own rule in the next section.
+
+Put `[answer]` on the last line only when step 4 shows that the literal answer is the complete reply.
 
 ## "Why did you X?"
 
@@ -223,7 +229,7 @@ git -C <repo> worktree list
 - **MathJax** is the sole math renderer (inline/display math across prose, headings, captions, diagrams, labels, interactive controls); typeset expressions as a unit and preserve across selection, navigation, and filter changes.
 - **ASD-STE100 Simplified Technical English** for replies and authored docs: approved words, one meaning per word, one word per idea, short sentences, active voice, one topic per paragraph. Counts in tables, not sentences. No idle affirmations, filler ("you're right", "understood", "worth noting", "I'll remember"), repeating my prompt, or time estimates. Exception: this file stays in my voice.
 - **Mathematics tag:** Any reply that addresses substantive mathematics carries the tag `[math]` on its last line.
-- **Answer tag:** The reply to a question that I ask because I need a fact carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Why I ask a question](#why-i-ask-a-question).
+- **Answer tag:** A reply that is the literal answer to my question, and is complete as that, carries the tag `[answer]` on its last line, beside `[math]` when both apply. See [Why I ask a question](#why-i-ask-a-question).
 
 ## Skills
 
