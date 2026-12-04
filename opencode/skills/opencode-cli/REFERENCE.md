@@ -124,127 +124,14 @@ scoop bucket add extras; scoop install extras/opencode-desktop  # Windows
 
 ## CLI Commands & Flags
 
-This section matches `command opencode <subcommand> --help` of OpenCode 2.4.2.
-The help output is the authority; read it when a flag is in doubt.
+Read `command opencode --help` and `command opencode <subcommand> --help` for
+commands and flags. Traps on this system:
 
-### Global Flags
-
-| Flag | Short | Description |
-| --- | --- | --- |
-| `--help` | `-h` | Show help |
-| `--version` | `-v` | Show version |
-| `--log-level` |  | Minimum log level (`all`, `trace`, `debug`, `info`, `warn`, `error`, `fatal`, `none`) |
-| `--print-logs` |  | Print logs to stderr (server logs require `--standalone`) |
-| `--standalone` |  | Run with a private server instead of the background service |
-| `--server` |  | Connect to a server URL instead of the background service |
-
-### TUI Command (Default)
-
-```bash
-opencode [flags] [<directory>]
-```
-
-| Flag | Short | Description |
-| --- | --- | --- |
-| `--continue` | `-c` | Continue the last session |
-| `--session` | `-s` | Session ID to continue, or to create if it does not exist |
-| `--prompt` |  | Prompt to use |
-| `--auto` |  | Auto-approve permissions that are not explicitly denied |
-
-`opencode mini` is the minimal interactive interface; it also takes `--model`,
-`--agent`, `--fork`, `--replay` and `--replay-limit`.
-
-### Subcommands
-
-#### `run` - Non-interactive Mode
-
-```bash
-opencode run [flags] [<message...>]
-```
-
-| Flag | Short | Description |
-| --- | --- | --- |
-| `--continue` | `-c` | Continue the last session |
-| `--session` | `-s` | Session ID to continue, or to create if it does not exist |
-| `--fork` |  | Fork the session before continuing |
-| `--worktree` | `-w` | Start a new session in a new git worktree |
-| `--model` | `-m` | Model, `provider/model#variant` |
-| `--agent` |  | Agent to use |
-| `--format` |  | `default` or `json` |
-| `--file` | `-f` | File to attach to the message |
-| `--title` |  | Session title |
-| `--archived` |  | Create the session archived |
-| `--thinking` |  | Show thinking blocks |
-| `--auto` |  | Auto-approve permissions that are not explicitly denied |
-
-`run` has no directory flag: the process directory is the project. Use the global
-`--server URL` to talk to an existing server, or `--standalone` for a private one.
-
-#### `serve` - v2 API and Web Server
-
-```bash
-opencode serve [flags]
-```
-
-| Flag | Description |
-| --- | --- |
-| `--hostname` | Hostname to listen on |
-| `--port` | Port to listen on |
-| `--cors` | Additional allowed CORS origin (repeatable) |
-| `--service` | Run as the background service |
-| `--stdio` | Serve over stdio |
-
-#### `service` - Background Server
-
-`opencode service start|restart|status|stop|get|set|unset`
-
-#### `api` - Request to the Running Server
-
-```bash
-opencode api [flags] <operation | method path...>
-```
-
-`--data`/`-d` request body, `--header`/`-H name:value`, `--param key=value`.
-
-#### `auth` - Integrations and Credentials
-
-`opencode auth list|login|logout|export|import|switch`
-
-#### `models` - Model List
-
-`opencode models` lists all available models. It takes no provider argument.
-
-#### `session` - Session Management
-
-`opencode session list|delete|export|import`
-
-#### `stats` - Usage Statistics
-
-`opencode stats [--days N | --year Y | --all] [--project ID|.] [--models] [--tools] [--cost] [--full] [--limit N] [--json]`
-
-#### `mcp` - MCP Server Management
-
-`opencode mcp list|add|auth|logout`
-
-#### `plugin` - Plugin Management
-
-`opencode plugin list|add|check|update|remove`
-
-#### `debug` - Debugging
-
-`opencode debug agents|config|heap-dump|paths`. `opencode debug agents` lists
-all agents.
-
-#### Other Subcommands
-
-| Command | Effect |
-| --- | --- |
-| `opencode acp [--login]` | Start an Agent Client Protocol server |
-| `opencode reload` | Reload configuration |
-| `opencode machine add|list|remove` | Manage remote machines |
-| `opencode pair [--url URL] [--remote] [--yes]` | Print one-time links to connect a browser or app |
-| `opencode upgrade [--method M] [<target>]` | Upgrade to the latest or a given version |
-| `opencode uninstall [--dry-run] [--force]` | Uninstall, keeping session data, configuration and state |
+- `run` has no directory flag; the process directory is the project.
+- The global `--server URL` talks to an existing server; `--standalone` runs a
+  private server with the calling shell's environment.
+- `command opencode debug agents` lists the agents.
+- `command opencode models` takes no provider argument.
 
 * * *
 

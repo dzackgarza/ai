@@ -9,9 +9,12 @@ enforces. It is not text that the agent reads. This skill gives the design
 rules for that machine and the method to repair it when an agent leaves the
 procedure.
 
-Source: Sun, Li, Chen et al., "Keeping LLM Agents on Procedure: Executable
+Sources: the audience model, the design rules and the repair procedure come
+from Sun, Li, Chen et al., "Keeping LLM Agents on Procedure: Executable
 Finite-State Control for Long-Horizon Instruction Fidelity", arXiv:2611.10884v1
-(2026). The numbers below come from that paper.
+(2026); the numbers come from that paper. "Trust and independent judgement"
+states the owner's principles (2026-12-04). A sentence marked *(owner)* in
+another section is the owner's, not the paper's.
 
 ## Contents
 
@@ -53,6 +56,8 @@ Over a long run it leaves the procedure, and the paper measured how:
 - **Goal abandonment, not rule-forgetting.** In tau2-bench Telecom, 24 of 27
   control failures ended in a hand-off to a human with the customer's fault
   still open. The agent knew the rules and gave up the goal.
+- **The stated reason is the budget.** The agent named its token budget or
+  context before it took the shortcut.
 - **Compaction erases context.** State that lives only in the context is
   paraphrased or dropped by summarization. A fresh context re-reads guidance
   and repeats work (DuckDB: the plain agent never edited code in three of four
@@ -61,6 +66,11 @@ Over a long run it leaves the procedure, and the paper measured how:
 Consequence: a design that relies on the agent to keep the procedure,
 remember the goal, judge its own completion, or choose its next process step
 fails over a long horizon. Put each of these in the machine.
+
+The runtime, not the model, supplies long-horizon reliability. With the
+machine, Haiku 4.5 made more correct and compliant decisions than plain
+Sonnet 4.6 at 38% of the cost. A small model under enforcement is a
+candidate for procedural work.
 
 ## Design rules
 
@@ -85,9 +95,11 @@ fails over a long horizon. Put each of these in the machine.
    and call order, git state, required notes, required ledger fields and the
    arithmetic consistency of the agent's own records. It never reads the
    correct answer and never encodes the decision logic.
-5. **Hard checks first; an independent model is a soft check.** A hard check
-   is a command that exits successfully. A soft check is a review by a
-   separate model under its own fixed instructions.
+5. **Hard checks and soft checks.** A hard check is a command that exits
+   successfully. A soft check is a review by an independent model. Before a
+   transition, the agent submits a self-check of the state's declared exit
+   conditions; the guard then runs. The self-check does not replace the
+   guard.
 6. **Hold the goal as state.** Bind the original goal and a ledger of open
    faults or obligations. "Done" is a condition that the runtime checks, not
    a claim of the agent. A hand-off or a stop is refused while the ledger is
@@ -101,23 +113,33 @@ fails over a long horizon. Put each of these in the machine.
    ledgers in both arms once both had the helper).
 9. **Enforce how, and review what.** The machine enforces how the agent works.
    It does not improve decision quality: within a permitted state the agent can
-   still decide wrongly. Decision quality needs its own independent review
-   state.
+   still decide wrongly. *(owner)* Decision quality needs its own independent
+   review state.
+10. **The guards are the work.** Writing the states and their instructions is
+    mostly transcription of the written procedure. The guards, and the code
+    that carries state across contexts, are where the design effort goes.
 
 Cost: enforcement cost 1.2 to 3.5 times the plain agent's time or cost. It
 paid where the plain agent drifted and gave little where the agent already
 kept the procedure. Measure the drift of the plain agent before you add
-enforcement.
+enforcement. Example: a debugging procedure with sources read-only until the
+root-cause note is committed resolved 69 of 100 hard SWE-bench Verified tasks
+against 62 (all 7 discordant tasks favoured the machine, and patches added
+regression tests more often). On easy tasks it changed little (87 against 86)
+and cost 23% more time: insurance.
 
 ## Trust and independent judgement
 
-Assume that any agent in the workflow can be wrong, can game its checks, and
-can agree with another agent's wrong account. The workflow, not the agent's
-good faith, carries correctness.
+Assume corruption: any agent in the workflow can be wrong, can game its
+checks, and can agree with another agent's wrong account. The workflows and
+state machines are the legal system of the work. They, not the agent's good
+faith, make correctness, efficiency, progress toward the goals and freedom
+from drift more probable.
 
 - **The process is fixed before the run.** States, transitions, guards,
-  reviews and their instructions are researched and written before the work.
-  An agent inside the workflow does not decide its own process.
+  reviews, audits, self-reflection stages and their instructions are
+  researched and written before the work. An agent inside the workflow does
+  not decide its own process.
 - **Separation of powers.** The party that sets the acceptance criteria does
   not judge whether they are met, and does not brief the judge. The criteria
   are recorded before the work (for example the owner's words in the run's
@@ -139,7 +161,9 @@ good faith, carries correctness.
 ## Repair procedure
 
 When an agent leaves the procedure, the defect is in the machine. Do not
-patch the agent's prompt.
+patch the agent's prompt. *(owner)* A repair can add a review, audit or
+self-reflection state, done by an independent agent that fixed skills or
+workflow instructions prime.
 
 1. Record the observed trajectory from the run record: what the agent did,
    which state it was in, which action the runtime admitted.
