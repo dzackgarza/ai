@@ -1,0 +1,161 @@
+schema_version: '1.0'
+workflow:
+  id: drive-agent
+  name: Drive an autonomous worker session
+  version: 1.1.0
+  description: Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine
+    session of a worker agent
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+    prompt: Stable identity of this driven session
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  ground_result:
+    type: string
+    default: ''
+  brief_result:
+    type: string
+    default: ''
+  launch_result:
+    type: string
+    default: ''
+  await_result:
+    type: string
+    default: ''
+  review_result:
+    type: string
+    default: ''
+  settle_result:
+    type: string
+    default: ''
+steps:
+- id: ground
+  type: gate
+  verdict_input: ground_result
+  message: 'Drive: {{ inputs.work_unit }}. Work from ~/coordinator. Read ~/coordinator/AGENTS.md and its constitution,
+    the engine''s owner document named in its Engines table, and the target repository''s AGENTS.md, README, constitution
+    and the plan or issue that owns the assigned work. Record the owner''s assignment and every later owner message
+    word for word in .specify/workflows/runs/{{ context.run_id }}/request.md.
+
+
+    Establish the workspace before any worker touches it. Fetch the target repository and compare its branch with
+    its remote; integrate a diverged branch yourself by a forward merge that keeps the newer owner-authored plan
+    and upstream code fixes, then push. List every other active workstream, chat or agent process whose working
+    directory is the same checkout, and every open Spec Kit run there; a second writer on one checkout needs its
+    own worktree. Read the engine''s remaining allowance from its own interface (for Freebuff the hours line of
+    its start screen); a pool reading that usage-limits does not report, or reports as 0%, is unknown, not free.
+
+
+    Record in .specify/workflows/runs/{{ context.run_id }}/drive.md: target checkout and revision, engine and model
+    chosen with the coordinator dispatch policy that selects them, remaining allowance, the plan entry or issue
+    the worker starts from, and the other writers found.'
+  options:
+  - grounded
+  - reject
+  on_reject: retry
+- id: brief
+  type: gate
+  verdict_input: brief_result
+  message: 'Drive: {{ inputs.work_unit }}. Write the worker''s goal file under ~/coordinator/goals/ and commit it.
+    The goal states the task and its source of truth, not a method: the repository, the plan or queue the worker
+    takes work from, how it proves each unit (the repository''s focused recipes), and that it commits and pushes
+    each finished unit. Name every input the owner has fixed and forbid editing it: an owner-authored spec, plan
+    or task list is fixed input; the worker implements it and does not re-run specification, planning, task generation
+    or analysis over it. The goal is resent after every turn, so it must read correctly mid-task: tell the worker
+    to continue a task in progress. Do not tell the worker to stop to ask or to report.
+
+
+    Return briefed when the committed goal file meets these conditions; record its revision in .specify/workflows/runs/{{
+    context.run_id }}/drive.md.'
+  options:
+  - briefed
+  - reject
+  on_reject: retry
+- id: launch
+  type: gate
+  verdict_input: launch_result
+  message: 'Drive: {{ inputs.work_unit }}. Start the engine session in the target checkout and its driver from a
+    second tmux pane, following the engine''s owner document (Freebuff: python3 ~/coordinator/drive.py PANE GOAL
+    --start ~/.config/manicode/freebuff). Use tmux through `command tmux`. Stop a process by its PID from ps, never
+    by pkill -f with a pattern that also matches your own shell command.
+
+
+    Confirm from the worker''s own screen and chat log that the first turn started on the goal: the chat names the
+    task, and the worker reads the plan entry it was given. Start the event watcher: it reports each finished turn
+    with the worker''s last words, each commit, every edit to fixed inputs, the worker idle for 3 minutes, the chat
+    log quiet for 15 minutes, the driver exiting, and a review tick at most every 20 minutes. Record pane ids, chat
+    log path and watcher in .specify/workflows/runs/{{ context.run_id }}/drive.md.'
+  options:
+  - launched
+  - reject
+  on_reject: retry
+- id: supervise-loop
+  type: do-while
+  condition: '{{ steps.await.output.choice != ''session_ended'' }}'
+  max_iterations: 100
+  steps:
+  - id: await
+    type: gate
+    verdict_input: await_result
+    message: 'Drive: {{ inputs.work_unit }}. Wait for the next reason to review: a watcher event (finished turn,
+      commit, edit of fixed input, idle worker, quiet chat log, driver exit), a review tick at most 20 minutes after
+      the last review, or an owner message. Return woken with that reason recorded in .specify/workflows/runs/{{
+      context.run_id }}/supervise.md. Return session_ended when the engine reports its allowance exhausted or the
+      owner stops the session; the last review still follows.'
+    options:
+    - woken
+    - session_ended
+    - reject
+    on_reject: retry
+  - id: review
+    type: gate
+    verdict_input: review_result
+    message: 'Drive: {{ inputs.work_unit }}. Review the worker now, for the reason recorded at await. An event alone
+      is not a review. Read the worker''s uncommitted diff and new commits in full, and the chat since the last
+      review. Judge them against the assigned plan entry, the target repository''s AGENTS.md and the primary sources
+      the work must follow (for stubs, the library source at the cited lines). Spot-check signatures and claims
+      against those sources yourself. Check that fixed inputs are unchanged.
+
+
+      Act on what you find in the same occurrence. A wrong result, scope drift or edit of fixed input: interrupt
+      the worker, restore the fixed input from the committed revision after saving the worker''s diff, and correct
+      the brief or tell the worker in its chat, naming the source line. A stall: read the engine''s log for the
+      cause before acting. Freebuff keeps one conversation across its metered hours; at "Your free session ended"
+      the chat continues when Enter is pressed in it, which the driver does; if the worker stays idle, press Enter
+      there and confirm the admission. A driver defect is repaired in drive.py and its TLA+ model, then the driver
+      restarts on the live pane without interrupting the worker.
+
+
+      Record each review in .specify/workflows/runs/{{ context.run_id }}/supervise.md: time, what was read, findings,
+      actions.'
+    options:
+    - reviewed
+    - reject
+    on_reject: retry
+- id: settle
+  type: gate
+  verdict_input: settle_result
+  message: 'Drive: {{ inputs.work_unit }}. The session has ended. Reconcile from evidence: every commit the worker
+    pushed, each checked plan box against its implementation, uncommitted work left in the checkout, the worker''s
+    open Spec Kit runs, and allowance used against units delivered. Use your host''s native subagent tool to give
+    a fresh reviewer the runbook''s fixed reviewer prompt over the worker''s commits of this session, with the plan
+    entry as the request; record its verdict in .specify/workflows/runs/{{ context.run_id }}/settle.md. A finding
+    is either fixed or recorded with the next session''s brief; a false checkbox is unchecked by a commit naming
+    the reason.
+
+
+    Commit or hand over the uncommitted work as the plan''s task in progress; never leave it undecided. Stop the
+    watcher. Remove panes, worktrees and checkouts that no later work needs. Record the next session''s starting
+    point in .specify/workflows/runs/{{ context.run_id }}/settle.md.'
+  options:
+  - settled
+  - reject
+  on_reject: retry
