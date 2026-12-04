@@ -167,7 +167,7 @@ separate named owners and measured bounds; imports/preloads do none of them.
    - **Tests before code**: If you need to write tests for contracts, entities, and integration scenarios
    - **Core development**: Implement models, services, CLI commands, endpoints
    - **Integration work**: Database connections, middleware, logging, external services
-   - **Polish and validation**: Unit tests, performance optimization, documentation
+   - **Polish and validation**: Unit tests, documentation, and performance work only for a stated requirement or a measured problem
 
 8. Progress tracking and error handling:
    - Report progress after each completed task

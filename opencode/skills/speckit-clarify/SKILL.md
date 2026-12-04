@@ -129,6 +129,8 @@ Execution steps:
    - TODO markers / unresolved decisions
    - Ambiguous adjectives ("robust", "intuitive") lacking quantification
 
+   Long-tail items: Data volume / scale assumptions, Performance, Scalability, Reliability & availability, Rate limiting / throttling, and the timeouts and retries of an external service. Give each the status Clear when the request states nothing about it. Such an item gets no question, no answer in the specification and no finding (runbook, Constitution defaults, *Order of development*).
+
    For each category with Partial or Missing status, add a candidate question opportunity unless:
    - Clarification would not materially change implementation or validation strategy
    - The item is specifically about implementation method, tech-stack comparison, or task breakdown (note internally)

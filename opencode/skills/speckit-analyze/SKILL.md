@@ -128,7 +128,7 @@ Run this pass first, on the specification alone.
 - Report each requirement that has two readings that lead to different implementations.
 - Report each rule that gives its content by reference to an external source (the behaviour of another program, a standard, a document, "as X does") and does not state that content. Check the spec, its clarifications, and the constitution. A constitution rule of this kind does not excuse the spec: the finding is resolved when the spec states the content and cites the source file or section at a fixed revision.
 
-The pass covers the behaviour that the feature defines. Report a missing decision only when two implementers who read the specification could build results that a user or a test can tell apart. A platform service that the feature uses as it is (the system trash, the file manager, the locale formats of the operating system, the tokens of a component library) needs its name in the specification, not its content.
+The pass covers the behaviour that the feature defines. The absence of a timing limit, a timeout, a retry rule, a performance or scale target, or a hardening requirement is not a finding when the request states none (runbook, Constitution defaults, *Order of development*). Report a missing decision only when two implementers who read the specification could build results that a user or a test can tell apart. A platform service that the feature uses as it is (the system trash, the file manager, the locale formats of the operating system, the tokens of a component library) needs its name in the specification, not its content.
 
 #### A. Duplication Detection
 
@@ -137,7 +137,7 @@ The pass covers the behaviour that the feature defines. Report a missing decisio
 
 #### B. Ambiguity Detection
 
-- Flag vague adjectives (fast, scalable, secure, intuitive, robust) lacking measurable criteria
+- Flag vague adjectives (fast, scalable, secure, intuitive, robust) lacking measurable criteria. The remedy is to delete the adjective, unless the request gives the measure
 - Flag unresolved placeholders (TODO, TKTK, ???, `<placeholder>`, etc.)
 
 #### C. Underspecification

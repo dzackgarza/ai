@@ -128,7 +128,9 @@ steps:
       their arrangement and each of its states. A rule that points to an external source (another program, a standard,
       a document) is not an answer: state the content in the specification and cite the source file or section at
       a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled
-      default.'
+      default. Behaviour comes first: write no timing limit, timeout, retry rule, performance or scale target, or
+      hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults,
+      Order of development).'
     options:
     - specified
     - reject
@@ -151,7 +153,9 @@ steps:
       their arrangement and each of its states. A rule that points to an external source (another program, a standard,
       a document) is not an answer: state the content in the specification and cite the source file or section at
       a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled
-      default.'
+      default. Behaviour comes first: write no timing limit, timeout, retry rule, performance or scale target, or
+      hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults,
+      Order of development).'
     options:
     - revised
     - reject
@@ -170,7 +174,9 @@ steps:
       block only for an unmet external dependency. Before planning, execute the global before_plan hook by reading
       and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
       Use its actual instructions in the current agent, even if the project has no local extensions registry. Reuse
-      the result for unchanged relevant inputs if a native local registration already executed it.'
+      the result for unchanged relevant inputs if a native local registration already executed it. Behaviour comes
+      first: write no timing limit, timeout, retry rule, performance or scale target, or hardening item that the
+      request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).'
     options:
     - planned
     - reject
@@ -205,7 +211,10 @@ steps:
       Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow
       block only for an unmet external dependency. After producing the tasks, execute the global after_tasks hook
       from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
-      Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs.'
+      Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs.
+      Behaviour comes first: write no timing limit, timeout, retry rule, performance or scale target, or hardening
+      item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order
+      of development).'
     options:
     - tasked
     - reject

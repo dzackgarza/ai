@@ -92,7 +92,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 3. **Determine checklist scope from evidence**: Derive scope, scenario classes, risk, audience, and necessary review depth from the actual authorized request, spec, plan, and applicable project contracts. Reuse the existing relevant checklist and generate only missing required review artifacts. Resolve delegated choices autonomously. Do not present a questionnaire, invent a scope restriction, or request routine approval. If an unmet external dependency prevents review, record the exact evidence and use the workflow blocker mechanism.
 
-4. **Understand the request**: Identify the actual requirements-quality theme and explicit obligations. Include relevant failure, recovery, security, and other non-functional cases when the requirements call for them. Do not fabricate requirements or infer approval from missing evidence.
+4. **Understand the request**: Identify the actual requirements-quality theme and explicit obligations. Include relevant failure, recovery, security, and other non-functional cases when the requirements call for them. A missing timing limit, timeout, retry rule, performance or scale target, or hardening requirement is not a gap when the request states none (runbook, Constitution defaults, *Order of development*). Do not fabricate requirements or infer approval from missing evidence.
 
 5. **Load feature context**: Read from FEATURE_DIR:
    - spec.md: Feature requirements and scope
@@ -131,7 +131,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - **Acceptance Criteria Quality** (Are success criteria measurable?)
    - **Scenario Coverage** (Are all flows/cases addressed?)
    - **Edge Case Coverage** (Are boundary conditions defined?)
-   - **Non-Functional Requirements** (Performance, Security, Accessibility, etc. - are they specified?)
+   - **Non-Functional Requirements** (Performance, Security, Accessibility, etc. - only those that the request states: are they specified?)
    - **Dependencies & Assumptions** (Are they documented and validated?)
    - **Ambiguities & Conflicts** (What needs clarification?)
 
@@ -185,7 +185,7 @@ You **MUST** consider the user input before proceeding (if not empty).
    - "Can 'balanced visual weight' be objectively verified? [Measurability, Spec §FR-2]"
 
    **Scenario Classification & Coverage** (Requirements Quality Focus):
-   - Check if requirements exist for: Primary, Alternate, Exception/Error, Recovery, Non-Functional scenarios
+   - Check if requirements exist for: Primary, Alternate, Exception/Error and Recovery scenarios, and for the Non-Functional scenarios that the request states
    - For each scenario class, ask: "Are [scenario type] requirements complete, clear, and consistent?"
    - If scenario class missing: "Are [scenario type] requirements intentionally excluded or missing? [Gap]"
    - Include resilience/rollback when state mutation occurs: "Are rollback requirements defined for migration failures? [Gap]"
@@ -260,10 +260,9 @@ Sample items:
 - "Are error response formats specified for all failure scenarios? [Completeness]"
 - "Are rate limiting requirements quantified with specific thresholds? [Clarity]"
 - "Are authentication requirements consistent across all endpoints? [Consistency]"
-- "Are retry/timeout requirements defined for external dependencies? [Coverage, Gap]"
 - "Is versioning strategy documented in requirements? [Gap]"
 
-**Performance Requirements Quality:** `performance.md`
+**Performance Requirements Quality:** `performance.md` (only when the request states performance requirements)
 
 Sample items:
 

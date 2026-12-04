@@ -620,6 +620,19 @@ A Spec Kit constitution should normally include:
   scans out of focused loops and checkpoint hooks. Prepare invalidated inputs explicitly;
   run required broader acceptance once at the planned milestone or in CI. Diagnose slow
   setup and retained failure output before rerunning. Repair expensive hooks at their owner.
+- **Order of development.** A feature first lands its behaviour: each user story works end
+  to end through the real path. Timing limits, timeouts, retries, performance targets, load
+  and scale targets, rate limits, hardening, and recovery from a failure that nobody has
+  seen are the long tail. They come after the behaviour has landed, and they have two
+  sources only: the owner's request states one, or a measurement or an observed failure of
+  the landed feature shows one. Before that, the specification has no requirement for
+  them, the success criteria have no number for them, the plan has no design for them, the
+  task list has no task for them, and no agent asks the owner about them. A number that
+  the owner did not give is invented. A long-tail item that the request does state goes
+  in the last phase of the task list, after each user story. E.g. a feature that extracts
+  records and sends them to a second program lands the extraction and the send first; a
+  timeout for the send is not a question until the send exists and has been seen to hang.
+  The records of *Timing history* are measurements, not limits, and they start on day one.
 - **Platform scope.** Multiple platforms only when explicitly requested.
 - **Logging.** Detailed application logging from the start. Test runs produce durable logs
   you can review historically.
