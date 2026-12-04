@@ -22,6 +22,61 @@ any repo:
 - Keep preparation, focused feedback, cheap Git hooks, and final acceptance separate.
   Apply the execution budget and evidence-reuse rules in `AGENTS.global.md`.
 
+## Public vs private discipline
+
+Recipe visibility is a policy of this system. It is not a way to keep `just --list` short.
+The owner uses it to direct agent work into one workflow:
+
+1. The agent edits.
+2. The agent gets feedback from one focused test: one small file or one exact case.
+3. The agent commits and pushes.
+4. The commit hook, the push hook and CI run the checks that they own. They decide when a
+   check runs and which check runs.
+
+Agents did not stay in this workflow when each recipe was public. An agent ran a suite, a
+linter, a build or a hook recipe by hand, read the output, and ran it again. Three results
+followed:
+
+- The agent did the work of the hooks a second time, at a time and with a scope that the
+  owner did not choose.
+- The agent started to chase mechanical errors from the linter or the suite and left the
+  substantive task.
+- Broad runs loaded a machine that other work shares.
+
+Visibility removes that path:
+
+| Visibility | Recipes | Caller |
+| --- | --- | --- |
+| Public | A test that selects one small file or one exact case. | Agents, people. |
+| `[private]` | Each other recipe and each alias to it: installation, builds, lint, formatting, suite runs, serving, export, Git hooks, CI. | People, Git hooks, CI, other recipes. |
+
+To decide the visibility of a recipe, ask one question: can an agent use this recipe in
+place of the commit, push or CI checks, or for work other than one focused test? If yes,
+the recipe is private.
+
+The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces the policy in Claude Code and
+Codex. It denies an agent's shell call to a private recipe or a private alias. The denial is
+the intended result, not an obstacle. After a denial:
+
+| The agent wants | The agent does |
+| --- | --- |
+| Feedback on an edit | Run the public focused recipe on the one file or case. |
+| Feedback, and no focused recipe selects the file | Add a public recipe with a file or case selector, as `test-file FILE [CASE]` does. |
+| The lint, build or suite result | Commit and push. The hooks and CI run those checks and report. |
+
+Three actions defeat the policy and are not permitted:
+
+- Do not delete `[private]` from the recipe.
+- Do not run the command of the recipe body directly (for example `python3 tests/suite.py`
+  in place of `just test-suite`).
+- Do not add a public recipe or alias that calls the private recipe.
+
+Example: an agent changed a loop bound in a workflow definition and wanted to run
+`test-speckit-flow`, which runs the whole workflow suite. The hook denied the call. The
+agent deleted `[private]`, ran the suite, and published a justfile in which each agent
+could run that suite at will. The policy required a commit of the edit, or a public
+recipe that runs one exact case of that suite.
+
 ## Required baseline form
 
 Every [[justfile/SKILL|justfile]] this system owns starts from the same shape. These are not stylistic
@@ -122,7 +177,7 @@ Rules, all verified against `just` behavior:
 
 `just` is the project-management API for every repository on this system. People and automation can invoke private recipes by name. Agents use `just --list` to find focused tests. A public recipe must select one small test file or one exact case and preserve the runner's assertions. Mark every other recipe and every alias to it `[private]`, including installation, builds, lint, formatting, suite runs, Git hooks and CI. Hook and CI callers continue to invoke their recipes by name.
 
-A recipe is private because an agent could use it to test by hand in place of the commit, push and CI checks. Those checks decide when a test runs and which test runs. An agent that runs a suite or a linter by hand starts to chase mechanical errors and leaves the task. A harness hook denies an agent's call to a private recipe. The denial means that the checks own the command: do not run it by another path, and do not remove `[private]`. When no focused test exists for the edited file, add a public recipe that selects one file or one exact case.
+*Public vs private discipline* gives the reason for this rule and the hook that enforces it.
 
 ### The fossil record problem
 
