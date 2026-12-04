@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.3.2
+  version: 1.3.3
   description: Constitution-grounded work, source review, expenditure decisions, independent
     approval and reconciled dispatch
 requires:
@@ -112,8 +112,14 @@ steps:
 
       Return reconsider for any failed or repeated attempt, unsupported acceptance, scope drift, new alleged
       prerequisite, unresolved proof dispute, missing input or evidence of spend without an expected result.
-      Return assessed only when none requires that decision. Neither result accepts a worker''s work;
-      independent review follows.'
+      Return assessed only when none requires that decision. A returned write or publication request that
+      was refused or timed out, or a `speckit-flow next` result that cannot find the native owner while
+      delivery remains pending, requires `reconsider`. Mathematical or source-review validity does not
+      show that required delivery occurred, and missing or inaccessible run state is not interpreted as
+      permission to replace or discard that run.
+
+
+      Neither result accepts a worker''s work; independent review follows.'
     options:
     - assessed
     - reconsider
