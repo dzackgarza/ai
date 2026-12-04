@@ -199,6 +199,7 @@ setup-openmath-os:
 [private]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
+    python3 "{{ repo }}/spec-kit/workflows/test_openmath_orchestrator.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 [private]

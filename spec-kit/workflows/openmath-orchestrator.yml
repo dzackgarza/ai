@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.1.0
+  version: 1.3.0
   description: Constitution-grounded work, source review, expenditure decisions, independent
     approval and reconciled dispatch
 requires:
@@ -129,9 +129,11 @@ steps:
       message: 'Cycle: {{ inputs.work_unit }}. Diagnose the trajectory before another equivalent allocation.
         Inspect the whole sequence of assignments, results, rejected routes and expenditure against the
         original obligation. Test the orchestrator''s own brief, prerequisite claims and earlier acceptances
-        as possible causes; do not assume the worker alone failed. Explain the failed implication from
-        external sources and select an actual changed action with a prediction that the next return can
-        decide.
+        as possible causes; do not assume the worker alone failed. For a swarm direction, compare the
+        actual board and completed artifacts against the proposed direction. Treat a restatement, special
+        case or minor variant of accepted work as the same direction, not as a reduction or a changed
+        allocation. Explain the failed implication from external sources and select an actual changed
+        action with a prediction that the next return can decide.
 
 
         Identify which workflow stage, transition, missing check or source instruction admitted the failure.
@@ -177,6 +179,23 @@ steps:
         set -eu
         cd "$HOME/coordinator"
         just gh-sync
+    - id: usage
+      type: shell
+      strict: true
+      timeout: 90
+      output_format: json
+      run: |
+        set -eu
+        reading="$(timeout 60s uv run --project "$HOME/gitclones/usage-limits" usage-limits -p openmath --json)"
+        printf '%s\n' "$reading" | jq -e '
+          if any(.providers[];
+            .provider == "openmath" and .status == "ok"
+            and (.errors | length) == 0
+            and (.rows | length) > 0
+            and all(.rows[]; .is_exhausted == false)
+            and any(.availability[]; .available_now == true)
+          ) then . else error("Authoritative OpenMath usage is unavailable or exhausted") end
+        '
     - id: propose
       type: gate
       verdict_input: propose_result
@@ -184,16 +203,20 @@ steps:
         result. Read the refreshed current issue states and candidate revisions before preparing decisions,
         and inspect current provider activity yourself for each busy, idle or continued unit. Replace
         the entire Proposal section with one current plan; do not append another revision carrying stale
-        actions, issue states or observations. Prepare the next concrete decisions in cycle.md, applying
-        any independent findings already recorded by this run. Use itree''s established dependency order
-        and current issues; do not rewrite the research programme or invent a planner task. Each proposed
-        acceptance, dispatch, continuation, source repair, review, retirement or pause names one exact
-        issue, original obligation, constitutional goal clause and candidate revision. For every new or
-        renewed allocation state the missing result, why it advances that goal, the next decisive evidence
-        and the model/engine choice. Keep valid independent work parallel within current capacity and
-        workspace rules; retain review slots and avoid duplicate writers. Frontload source-faithful student-visible
-        corrections and ready straightforward work within the governing order. Administrative work must
-        remove an observed obstacle to a named substantive result.
+        actions, issue states or observations. Select exactly one owning issue to advance per proposal,
+        except where one completed result and its documentation share the same owner. Do not bundle independent
+        new allocations into one review: each gets a later proposal after reconciliation. Other open obligations
+        retain their owning issue and resumption condition, not completion by omission. Prepare the next
+        concrete decisions in cycle.md, applying any independent findings already recorded by this run.
+        Use itree''s established dependency order and current issues; do not rewrite the research programme
+        or invent a planner task. Each proposed acceptance, dispatch, continuation, source repair, review,
+        retirement or pause names one exact issue, original obligation, constitutional goal clause and
+        candidate revision. For every new or renewed allocation state the missing result, why it advances
+        that goal, the next decisive evidence and the model/engine choice. Keep valid independent work
+        parallel within current capacity and workspace rules; retain review slots and avoid duplicate
+        writers. Frontload source-faithful student-visible corrections and ready straightforward work
+        within the governing order. Administrative work must remove an observed obstacle to a named substantive
+        result.
 
 
         Read this proposal occurrence''s usage output in the native run; earlier occurrences are history
@@ -208,12 +231,16 @@ steps:
         do not spend that pool or claim it free.
 
 
-        Before repeating an unsuccessful allocation, show the changed method/input/context, actual resource
-        allocation and testable prediction from reconsideration. Unsupported drift or repeated spend without
-        gain requires that reconsideration now; do not hide it in an optimistic forecast. The next focused
-        experiment must settle one necessary question in seconds or minutes through the owning recipe,
-        with existing evidence reused. Whole-suite certification and background jobs do not replace a
-        fast discovery loop or weaken required acceptance.
+        Before renewing or replacing an existing or swarm worker, inspect its actual accepted, refused
+        and unfinished directions and their artifacts. State the distinct missing implication and why
+        the next direction changes the mathematical object or construction rather than merely renaming,
+        narrowing or rechecking already accepted work. A duplicate title is not a new task; retire it
+        rather than redistributing its construction under a new label. Before repeating an unsuccessful
+        allocation, show the changed method/input/context, actual resource allocation and testable prediction
+        from reconsideration. Unsupported drift or repeated spend without gain requires that reconsideration
+        now; do not hide it in an optimistic forecast. The next focused experiment must settle one necessary
+        question in seconds or minutes through the owning recipe, with existing evidence reused. Whole-suite
+        certification and background jobs do not replace a fast discovery loop or weaken required acceptance.
 
 
         Account explicitly for every returned/idle unit and every in-scope repository with no active worker.
@@ -254,6 +281,26 @@ steps:
         OPENMATH_REVIEW_PROMPT: 'You are the independent reviewer of the OpenMath orchestration cycle
           {{ inputs.work_unit }}. This fixed prompt is part of the workflow, not written by the orchestrator
           for this review. You have a fresh context and did not make the proposed decisions.
+
+
+          Scope this review to the exact candidate action and its necessary sources, not a new research
+          programme. For a proposed allocation, establish its complete original acceptance, actual owner
+          and prerequisite chain, required inputs, actor/model/workspace, and decisive expected evidence;
+          do not demand or reproduce its future implementation, proof, or test result. For an already
+          completed candidate, inspect the actual artifact and independent acceptance before accepting
+          it. Reuse valid earlier independent results while their concrete hypotheses and relevant bytes
+          are unchanged; do not reopen them just because they appear downstream.
+
+
+          Read the exact original issue, its stated constitutional owners, and the named task passages
+          required by the candidate. Do not expand into unassigned repositories, unrelated historical
+          tasks, or a complete library rehearsal. Judge all of the selected issue''s obligations and causal
+          process defects, but record findings compactly with the exact violated clause and concrete correction,
+          not another long experiment log or broad plan. A missing implementation is not proof of invalid
+          allocation. If source shows a necessary result already exists, do not invent work for it. Avoid
+          unrelated reads, manual full-gate reruns, and extra reviewer fan-out, because a focused genuine
+          evaluation must finish at the configured timeout without weakening its conclusions.
+
 
 
           First read only {{ steps.review-record.output.data.directory }}/sources.md, an index of source
