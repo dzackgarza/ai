@@ -44,7 +44,8 @@ def prompt_on_match(rules_file: str) -> None:
                 continue_turn(rules["repeat_prompt"])
         return
     output = normalized(message)
-    if "[math]" in message.casefold() or not any(snippet in output for snippet in rules["snippets"]):
+    tagged = any(tag in message.casefold() for tag in ("[math]", "[answer]"))
+    if tagged or not any(snippet in output for snippet in rules["snippets"]):
         return
     matched_reply.write_text(message, encoding="utf-8")
     continue_turn(rules["prompt"])

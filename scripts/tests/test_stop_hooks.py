@@ -89,6 +89,13 @@ class StopHookTest(unittest.TestCase):
             with self.subTest(script=script):
                 self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=ANSWER), "")
 
+    def test_tagged_answer_ends_the_turn(self) -> None:
+        for script in SCRIPTS:
+            for tag in ("[answer]", "[math]", "[answer] [math]"):
+                with self.subTest(script=script, tag=tag):
+                    reply = f"{REPLIES[script]}\n\n{tag}"
+                    self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=reply), "")
+
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
         for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED):
             with self.subTest(reply=reply):
