@@ -116,7 +116,7 @@ check `command opencode models` first.
 ```bash
 cd /path/to/repo
 direnv allow
-direnv exec . command opencode serve --hostname 127.0.0.1 --port 4198
+direnv exec . opencode serve --hostname 127.0.0.1 --port 4198
 ```
 
 Then point `ocm` at that server:
