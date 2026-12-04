@@ -5,20 +5,9 @@ import tempfile
 from pathlib import Path
 
 
-def word_pairs(text: str) -> list[tuple[str, str]]:
-    words = re.findall(r"\w+", text.casefold())
-    return list(zip(words, words[1:]))
-
-
 def normalized(text: str) -> str:
     words = re.findall(r"[a-z']+", text.casefold().replace("’", "'"))
     return f" {' '.join(words)} "
-
-
-def repeats(earlier: str, reply: str) -> bool:
-    known = set(word_pairs(earlier))
-    pairs = word_pairs(reply)
-    return bool(pairs) and sum(pair in known for pair in pairs) / len(pairs) >= 0.35
 
 
 def continue_turn(prompt: str) -> None:
@@ -40,7 +29,7 @@ def prompt_on_match(rules_file: str) -> None:
         if "repeat_prompt" in rules and matched_reply.exists():
             earlier = matched_reply.read_text(encoding="utf-8")
             matched_reply.unlink()
-            if repeats(earlier, message):
+            if message == earlier:
                 continue_turn(rules["repeat_prompt"])
         return
     output = normalized(message)
