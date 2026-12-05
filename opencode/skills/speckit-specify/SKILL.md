@@ -288,7 +288,7 @@ When creating this spec from a user prompt:
 - Wrong: "Data retention: industry standard."
 - Right: "The app keeps each export until the user deletes it."
 
-**The long tail** (do not decide these and do not ask): timing limits, timeouts, retries, performance targets, load and scale targets, rate limits, hardening. The specification states one only when the request states it (runbook, Constitution defaults, *Order of development*). A feature whose behaviour has not landed has no timing requirement.
+**The long tail** (do not decide these and do not ask): runtime timing limits, timeouts, retries, performance targets, load and scale targets, rate limits, hardening. The specification states one only when the request states it (runbook, Constitution defaults, *Order of development*). A feature whose behaviour has not landed has no runtime timing requirement. The feedback loop of work on the repository has its own specification (runbook, Constitution defaults, *Feedback-loop specification*).
 
 ### Success Criteria Guidelines
 

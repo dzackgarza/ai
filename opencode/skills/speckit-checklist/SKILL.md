@@ -92,7 +92,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 3. **Determine checklist scope from evidence**: Derive scope, scenario classes, risk, audience, and necessary review depth from the actual authorized request, spec, plan, and applicable project contracts. Reuse the existing relevant checklist and generate only missing required review artifacts. Resolve delegated choices autonomously. Do not present a questionnaire, invent a scope restriction, or request routine approval. If an unmet external dependency prevents review, record the exact evidence and use the workflow blocker mechanism.
 
-4. **Understand the request**: Identify the actual requirements-quality theme and explicit obligations. Include relevant failure, recovery, security, and other non-functional cases when the requirements call for them. A missing timing limit, timeout, retry rule, performance or scale target, or hardening requirement is not a gap when the request states none (runbook, Constitution defaults, *Order of development*). Do not fabricate requirements or infer approval from missing evidence.
+4. **Understand the request**: Identify the actual requirements-quality theme and explicit obligations. Include relevant failure, recovery, security, and other non-functional cases when the requirements call for them. A missing runtime timing limit, timeout, retry rule, performance or scale target, or hardening requirement is not a gap when the request states none (runbook, Constitution defaults, *Order of development*). Do not fabricate requirements or infer approval from missing evidence.
 
 5. **Load feature context**: Read from FEATURE_DIR:
    - spec.md: Feature requirements and scope

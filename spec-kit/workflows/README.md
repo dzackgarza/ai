@@ -706,14 +706,19 @@ A Spec Kit constitution should normally include:
   contribution and, wherever possible, shows a concrete bad contribution next to its good
   replacement. E.g. `TEST001`: setting an internal completion flag and asserting it is set =>
   perform the user action and assert the resulting observable output.
+- **Feedback-loop specification.** Each Spec Kit setup has one specification for the
+  feedback loop of work on the repository: what the focused loop runs, its process bound,
+  how each run records its timing, and the triage of a loop that gets slow. This is the one
+  specification that states timing. A feature specification states runtime timing only for
+  an observed performance problem.
 - **Feedback cadence.** Keep builds, installs, live-service campaigns, full suites and corpus
   scans out of focused loops and checkpoint hooks. Prepare invalidated inputs explicitly;
   run required broader acceptance once at the planned milestone or in CI. Diagnose slow
   setup and retained failure output before rerunning. Repair expensive hooks at their owner.
 - **Order of development.** A feature first lands its behaviour: each user story works end
-  to end through the real path. Timing limits, timeouts, retries, performance targets, load
-  and scale targets, rate limits, hardening, and recovery from a failure that nobody has
-  seen are the long tail. They come after the behaviour has landed, and they have two
+  to end through the real path. Runtime timing limits, timeouts, retries, performance
+  targets, load and scale targets, rate limits, hardening, and recovery from a failure that
+  nobody has seen are the long tail. They come after the behaviour has landed, and they have two
   sources only: the owner's request states one, or a measurement or an observed failure of
   the landed feature shows one. Before that, the specification has no requirement for
   them, the success criteria have no number for them, the plan has no design for them, the
@@ -722,9 +727,16 @@ A Spec Kit constitution should normally include:
   in the last phase of the task list, after each user story. E.g. a feature that extracts
   records and sends them to a second program lands the extraction and the send first; a
   timeout for the send is not a question until the send exists and has been seen to hang.
+  This rule covers what the app does for its users. The timing of the feedback loop is a
+  concern of work on the repository: see *Feedback-loop specification* and *Timing history*.
 - **Platform scope.** Multiple platforms only when explicitly requested.
 - **Logging.** Detailed application logging from the start. Test runs produce durable logs
   you can review historically.
+- **Timing history.** Record timing for every test, build step and computation that the
+  feedback loop runs, from day one -- setup, fixtures, construction, nested work. Keep the
+  records durably and ship them with the repo. Include enough run, revision, environment,
+  and input context to compare measurements. Without these records a slow loop is found
+  only after it has wasted the time that they exist to save.
 - **Timing triage.** For any timing problem, measure first and keep a triage burndown table
   before optimizing anything: operation, cost per call, multiplicative factors, aggregate
   cost, priority, proposed remedy, remaining measured cost. Price work as cost per call times
