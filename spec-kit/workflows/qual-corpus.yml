@@ -1,0 +1,213 @@
+schema_version: '1.0'
+workflow:
+  id: qual-corpus
+  name: Qualifying-exam corpus and mathematical editorial work
+  version: 1.0.0
+  description: Qualifying-exam corpus and mathematical editorial work with independent source-grounded review
+    and verified delivery
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+    prompt: Stable owning issue, artifact or authorized assignment identity
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  intake_result:
+    type: string
+    default: ''
+  read_exact_source_result:
+    type: string
+    default: ''
+  choose_treatment_result:
+    type: string
+    default: ''
+  review_approach_result:
+    type: string
+    default: ''
+  author_artifact_result:
+    type: string
+    default: ''
+  read_as_mathematician_result:
+    type: string
+    default: ''
+  review_result_result:
+    type: string
+    default: ''
+  deliver_result:
+    type: string
+    default: ''
+steps:
+- id: intake
+  type: gate
+  verdict_input: intake_result
+  message: 'Work unit: {{ inputs.work_unit }}. Read the Research programme workflows section of ~/ai/spec-kit/workflows/README.md.
+    Record the original owner request verbatim in request.md, starting revision and dirty paths in the ignored
+    private native run directory as required by the shared intake rule; append every later owner correction.
+    Read the owning issue''s complete original acceptance, parent, prerequisites, applicable pre-change rules
+    and actual research goal/consumer. In work.md document the repository''s actual owner-defined objective,
+    this work unit''s complete intended result, and the concrete implication or consumer use that makes this
+    result advance that objective. Identify the actual ready owning issue and genuine prerequisites. Cite exact
+    source locators; do not invent a new research goal, prerequisite or dependency to justify an available
+    method. Independent corpus and infrastructure work must serve its own actual purpose, not a fictitious
+    mathematical dependency. Load the applicable mathematics, writing, formalization, implementation and review
+    skills and repository rules. State whether the authorized deliverable is a mathematical result, source
+    synthesis, formalization, computation, record, code, editorial repair or findings only. Do not expand authorization.
+    Preserve valid prior work and the native workspace. For a findings-only assignment the obligations are
+    the actual requested findings, not repair of the reviewed subject; the following stages establish, check
+    and deliver those findings. An independent reviewer delegated inside an existing native run does not start
+    another workflow.'
+  options:
+  - grounded
+  - reject
+  on_reject: retry
+- id: substantive-loop
+  type: do-while
+  condition: '{{ steps.review-approach.output.choice != ''accepted'' or steps.read-as-mathematician.output.choice
+    != ''verified'' or steps.review-result.output.choice != ''accepted'' or steps.deliver.output.choice !=
+    ''delivered'' }}'
+  max_iterations: 10
+  steps:
+  - id: read-exact-source
+    type: gate
+    verdict_input: read_exact_source_result
+    message: 'Work unit: {{ inputs.work_unit }}. Identify the actual card/page, source collection and owning
+      issue. Read the whole assigned artifact and original problem/textbook passage with surrounding hypotheses
+      and relevant source results. Read actual repository writing policies and CITE-1/QUAL-05; ingest required
+      real sources through the live library, not invented keys. Identify the intended graduate-mathematics
+      reader and exactly what they need. Distinguish solution authoring, source transfer, citation/editorial
+      correction and review. Preserve the owner-set priority of editorial work; do not postpone it for a separate
+      proof obligation. Document the actual answers, source locators and reasoning in work.md in the private
+      run directory and the existing substantive owner as appropriate. On return correct the actual findings
+      and reuse unchanged evidence.'
+    options:
+    - established
+    - reject
+    on_reject: retry
+  - id: choose-treatment
+    type: gate
+    verdict_input: choose_treatment_result
+    message: 'Work unit: {{ inputs.work_unit }}. For a solution state the exact mathematical claim, appropriate
+      background, hard implication and direct proof route, with actual sources and standard treatments. Compare
+      alternatives for the reader, not a simpler different exercise. For source/editorial repair state the
+      reader-facing information needed and precise mathematically faithful replacement of offending prose or
+      citation. Preserve genuine source distinctions and legitimate mathematical content; the public artifact
+      is not a record of the authoring process. Write the proposed treatment and real source locators. Document
+      the actual answers, source locators and reasoning in work.md in the private run directory and the existing
+      substantive owner as appropriate. On return correct the actual findings and reuse unchanged evidence.'
+    options:
+    - established
+    - reject
+    on_reject: retry
+  - id: review-approach
+    type: gate
+    verdict_input: review_approach_result
+    message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review using
+      the fixed Research programme reviewer prompt in the shared runbook. Supply only repository, run ID, stage
+      and actual evidence paths, not the author''s framing or conclusions. Record the actual written assessment
+      and its unchanged verdict in the private run directory. Reuse independent review only for unchanged relevant
+      inputs and evidence. Return repair for any unresolved substantive objection; accepted only when none
+      remains. Missing required evidence or unavailable review capability cannot pass. Domain review: Read
+      the original problem/source and target independently. Check the proof route proves the exact claim and
+      serves the graduate reader, rather than a bounded, fixed-centre or adjacent problem. For editorial-only
+      work assess authorial stance, reader utility and citation form without imposing an unrelated proof. Check
+      source fidelity and actual bibliographic provenance, not an audit or search report. For a findings-only
+      assignment assess the proposed examination and its source standard without authorizing corrections.'
+    options:
+    - accepted
+    - repair
+    - reject
+    on_reject: retry
+  - id: work-if-reviewed
+    type: if
+    condition: '{{ steps.review-approach.output.choice == ''accepted'' }}'
+    then:
+    - id: author-artifact
+      type: gate
+      verdict_input: author_artifact_result
+      message: 'Work unit: {{ inputs.work_unit }}. Write the full assigned solution or exact editorial/source
+        repair in its actual public card/page. Use real bibliographic keys and statement locators; regenerate
+        bibliography as required. For a proof establish the hard implication, not a nearby result or disclaimer.
+        For editorial work remove prohibited public persona, process information and citation defects without
+        inventing mathematics or claiming separate mathematical obligations completed. Resolve contested proofs
+        through the repository-required actual Lean formalization in lean-categories; no local declarations
+        or prose consensus. For findings-only assignments do not modify the reviewed artifact.'
+      options:
+      - produced
+      - reject
+      on_reject: retry
+    - id: read-as-mathematician
+      type: gate
+      verdict_input: read_as_mathematician_result
+      message: 'Work unit: {{ inputs.work_unit }}. Read the entire changed artifact as its intended reader.
+        For proof work verify each hypothesis and inference and the full original conclusion. For source transfer
+        compare actual source units; for editorial work verify the whole public artifact against the policies
+        without requiring an unassigned proof. Check actual citations, bibliography and rendered/parsed artifact
+        when required, including solution boundaries and links. No sample, heuristic or audit stamp proves
+        completion of a collection. Return verified only when the complete original obligation holds; otherwise
+        repair. On a findings-only assignment verify the actual findings and their cited evidence, not completion
+        of the work being examined.'
+      options:
+      - verified
+      - repair
+      - reject
+      on_reject: retry
+    - id: review-if-verified
+      type: if
+      condition: '{{ steps.read-as-mathematician.output.choice == ''verified'' }}'
+      then:
+      - id: review-result
+        type: gate
+        verdict_input: review_result_result
+        message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review using
+          the fixed Research programme reviewer prompt in the shared runbook. Supply only repository, run ID,
+          stage and actual evidence paths, not the author''s framing or conclusions. Record the actual written
+          assessment and its unchanged verdict in the private run directory. Reuse independent review only
+          for unchanged relevant inputs and evidence. Return repair for any unresolved substantive objection;
+          accepted only when none remains. Missing required evidence or unavailable review capability cannot
+          pass. Apply the shared contribution alignment procedure or writing reader procedure, as appropriate.
+          Domain review: Be a fresh independent mathematical reader under the repository''s source-fidelity,
+          mathematical-writing and house policies. Read the exact source and whole changed public artifact;
+          verify the actual proof when assigned and actual tone, information, bibliography and citations. Do
+          not accept a different problem, proof-status narration, or editorial claims as mathematical progress.
+          On a findings-only assignment review each finding against its actual source and authorized scope;
+          do not demand that the reviewer fix the subject.'
+        options:
+        - accepted
+        - repair
+        - reject
+        on_reject: retry
+      - id: deliver-if-reviewed
+        type: if
+        condition: '{{ steps.review-result.output.choice == ''accepted'' }}'
+        then:
+        - id: deliver
+          type: gate
+          verdict_input: deliver_result
+          message: 'Work unit: {{ inputs.work_unit }}. Deliver only the exact independently accepted result
+            and the full original authorized obligation. Verify the actual publication, revision, consumer,
+            certificate or issue closure required at the existing owner. For review-only work deliver findings
+            and leave the reviewed artifact unchanged. Repair publication failure here when the artifact is
+            unchanged. Return repair for any remaining substantive obligation or changed reviewed material;
+            obtain the affected independent review again. Return delivered only after verified delivery. A
+            narrower child, a report, or an issue update does not close the parent.'
+          options:
+          - delivered
+          - repair
+          - reject
+          on_reject: retry
+- id: not-complete
+  type: if
+  condition: '{{ steps.review-approach.output.choice != ''accepted'' or steps.read-as-mathematician.output.choice
+    != ''verified'' or steps.review-result.output.choice != ''accepted'' or steps.deliver.output.choice !=
+    ''delivered'' }}'
+  then:
+  - id: substantive-not-complete-failure
+    type: shell
+    run: printf '%s\n' 'Original substantive obligation or independent review remains unresolved; delivery
+      is not authorized' >&2; exit 1

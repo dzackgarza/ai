@@ -1,0 +1,206 @@
+schema_version: '1.0'
+workflow:
+  id: lattice-records
+  name: Certified mathematical database records
+  version: 1.0.0
+  description: Certified mathematical database records with independent source-grounded review and verified
+    delivery
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+    prompt: Stable owning issue, artifact or authorized assignment identity
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  intake_result:
+    type: string
+    default: ''
+  identify_record_result:
+    type: string
+    default: ''
+  establish_value_method_result:
+    type: string
+    default: ''
+  review_approach_result:
+    type: string
+    default: ''
+  populate_record_result:
+    type: string
+    default: ''
+  verify_record_result:
+    type: string
+    default: ''
+  review_result_result:
+    type: string
+    default: ''
+  deliver_result:
+    type: string
+    default: ''
+steps:
+- id: intake
+  type: gate
+  verdict_input: intake_result
+  message: 'Work unit: {{ inputs.work_unit }}. Read the Research programme workflows section of ~/ai/spec-kit/workflows/README.md.
+    Record the original owner request verbatim in request.md, starting revision and dirty paths in the ignored
+    private native run directory as required by the shared intake rule; append every later owner correction.
+    Read the owning issue''s complete original acceptance, parent, prerequisites, applicable pre-change rules
+    and actual research goal/consumer. In work.md document the repository''s actual owner-defined objective,
+    this work unit''s complete intended result, and the concrete implication or consumer use that makes this
+    result advance that objective. Identify the actual ready owning issue and genuine prerequisites. Cite exact
+    source locators; do not invent a new research goal, prerequisite or dependency to justify an available
+    method. Independent corpus and infrastructure work must serve its own actual purpose, not a fictitious
+    mathematical dependency. Load the applicable mathematics, writing, formalization, implementation and review
+    skills and repository rules. State whether the authorized deliverable is a mathematical result, source
+    synthesis, formalization, computation, record, code, editorial repair or findings only. Do not expand authorization.
+    Preserve valid prior work and the native workspace. For a findings-only assignment the obligations are
+    the actual requested findings, not repair of the reviewed subject; the following stages establish, check
+    and deliver those findings. An independent reviewer delegated inside an existing native run does not start
+    another workflow.'
+  options:
+  - grounded
+  - reject
+  on_reject: retry
+- id: substantive-loop
+  type: do-while
+  condition: '{{ steps.review-approach.output.choice != ''accepted'' or steps.verify-record.output.choice !=
+    ''verified'' or steps.review-result.output.choice != ''accepted'' or steps.deliver.output.choice != ''delivered''
+    }}'
+  max_iterations: 10
+  steps:
+  - id: identify-record
+    type: gate
+    verdict_input: identify_record_result
+    message: 'Work unit: {{ inputs.work_unit }}. Read the exact classification/invariant question, schema,
+      permanent record and mathematical consumer. Identify actual mathematical object, defining data, group/subgroup
+      and action, equivalence relation, field, maps and expected result. Inspect existing permanent tags and
+      source/certificate records. Do not identify objects by a single invariant or Gram match. Distinguish
+      source claim, independently certified value and unestablished value. Document the actual answers, source
+      locators and reasoning in work.md in the private run directory and the existing substantive owner as
+      appropriate. On return correct the actual findings and reuse unchanged evidence.'
+    options:
+    - established
+    - reject
+    on_reject: retry
+  - id: establish-value-method
+    type: gate
+    verdict_input: establish_value_method_result
+    message: 'Work unit: {{ inputs.work_unit }}. Read the actual source table/theorem and hypotheses or derive
+      the computation via the shared mathematical owner. Identify the exact operation, mathematical completeness
+      argument, witnesses and provenance. For existing values distinguish corroboration and correction. If
+      an operation is absent establish the precise missing owner operation and actual consumer, not a database-local
+      algorithm. Record how the result and evidence attach to the existing canonical record. Document the actual
+      answers, source locators and reasoning in work.md in the private run directory and the existing substantive
+      owner as appropriate. On return correct the actual findings and reuse unchanged evidence.'
+    options:
+    - established
+    - reject
+    on_reject: retry
+  - id: review-approach
+    type: gate
+    verdict_input: review_approach_result
+    message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review using
+      the fixed Research programme reviewer prompt in the shared runbook. Supply only repository, run ID, stage
+      and actual evidence paths, not the author''s framing or conclusions. Record the actual written assessment
+      and its unchanged verdict in the private run directory. Reuse independent review only for unchanged relevant
+      inputs and evidence. Return repair for any unresolved substantive objection; accepted only when none
+      remains. Missing required evidence or unavailable review capability cannot pass. Domain review: Check
+      actual object, group, equivalence, value, schema, source or exact computation method and existing identity
+      independently. Reject false identifications, conflated cusps/groups, a report number as fact, a repeated
+      claim as independent certificate, incomplete enumeration or local reimplementation of shared mathematics.
+      For a findings-only assignment assess the proposed examination and its source standard without authorizing
+      corrections.'
+    options:
+    - accepted
+    - repair
+    - reject
+    on_reject: retry
+  - id: work-if-reviewed
+    type: if
+    condition: '{{ steps.review-approach.output.choice == ''accepted'' }}'
+    then:
+    - id: populate-record
+      type: gate
+      verdict_input: populate_record_result
+      message: 'Work unit: {{ inputs.work_unit }}. Obtain the actual value from cited source or completed exact
+        owner computation, persist the canonical record and required certificate through the existing schema.
+        Preserve labels, groups, maps, witnesses and source provenance. For intake match real source locators
+        to permanent records and fill actual missing mathematical data. Repair missing shared mathematics at
+        its owner and consume the result; a filed issue or empty card is not delivery. For findings-only assignments
+        do not modify the reviewed artifact.'
+      options:
+      - produced
+      - reject
+      on_reject: retry
+    - id: verify-record
+      type: gate
+      verdict_input: verify_record_result
+      message: 'Work unit: {{ inputs.work_unit }}. Read the persisted card and certificate, reconstruct the
+        defining input and exact operation/source, and verify value, scope, group and provenance from actual
+        independent evidence. Check the actual record consumer. Distinguish populated, confirmed and corrected
+        values; an unfinished run, passing schema or worker report cannot certify a value. Return verified
+        only when the complete original obligation holds; otherwise repair. On a findings-only assignment verify
+        the actual findings and their cited evidence, not completion of the work being examined.'
+      options:
+      - verified
+      - repair
+      - reject
+      on_reject: retry
+    - id: review-if-verified
+      type: if
+      condition: '{{ steps.verify-record.output.choice == ''verified'' }}'
+      then:
+      - id: review-result
+        type: gate
+        verdict_input: review_result_result
+        message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review using
+          the fixed Research programme reviewer prompt in the shared runbook. Supply only repository, run ID,
+          stage and actual evidence paths, not the author''s framing or conclusions. Record the actual written
+          assessment and its unchanged verdict in the private run directory. Reuse independent review only
+          for unchanged relevant inputs and evidence. Return repair for any unresolved substantive objection;
+          accepted only when none remains. Missing required evidence or unavailable review capability cannot
+          pass. Apply the shared contribution alignment procedure or writing reader procedure, as appropriate.
+          Domain review: Independently verify the persisted object/field identity, exact mathematical value,
+          source or completed exact computation, proof of completeness where relevant, witnesses, certificate
+          and real consumer. Ensure no new mathematics is defined at the database owner and no hypothesis is
+          presented as a fact. On a findings-only assignment review each finding against its actual source
+          and authorized scope; do not demand that the reviewer fix the subject.'
+        options:
+        - accepted
+        - repair
+        - reject
+        on_reject: retry
+      - id: deliver-if-reviewed
+        type: if
+        condition: '{{ steps.review-result.output.choice == ''accepted'' }}'
+        then:
+        - id: deliver
+          type: gate
+          verdict_input: deliver_result
+          message: 'Work unit: {{ inputs.work_unit }}. Deliver only the exact independently accepted result
+            and the full original authorized obligation. Verify the actual publication, revision, consumer,
+            certificate or issue closure required at the existing owner. For review-only work deliver findings
+            and leave the reviewed artifact unchanged. Repair publication failure here when the artifact is
+            unchanged. Return repair for any remaining substantive obligation or changed reviewed material;
+            obtain the affected independent review again. Return delivered only after verified delivery. A
+            narrower child, a report, or an issue update does not close the parent.'
+          options:
+          - delivered
+          - repair
+          - reject
+          on_reject: retry
+- id: not-complete
+  type: if
+  condition: '{{ steps.review-approach.output.choice != ''accepted'' or steps.verify-record.output.choice !=
+    ''verified'' or steps.review-result.output.choice != ''accepted'' or steps.deliver.output.choice != ''delivered''
+    }}'
+  then:
+  - id: substantive-not-complete-failure
+    type: shell
+    run: printf '%s\n' 'Original substantive obligation or independent review remains unresolved; delivery
+      is not authorized' >&2; exit 1

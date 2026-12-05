@@ -4,8 +4,9 @@ Shared native Spec Kit graphs own authorized work. `writing.yml` is for an
 assignment whose deliverable is prose for a reader; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
-[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns the
-other work assignments, including the workers' substantive implementation.
+[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. The native
+[research programme workflows](#research-programme-workflows) own the
+distinct substantive work of the mathematical research fleet.
 Spec Kit owns each run, its immutable definition, transitions,
 stage results and resume state. Existing issues, feature artifacts and
 assignment handoffs own the substantive requirements and evidence. The
@@ -19,9 +20,11 @@ through `speckit-flow` before carrying out the assigned work. This includes new 
 existing features, bug repairs, research, refactoring, review and convergence
 work, diagnosis, documentation, and policy or configuration edits. A trivial
 task, as the global instructions define it, takes no run and no reviewer; its
-commit declares it with `SPECKIT_TRIVIAL=1 git commit`. A prose deliverable enters the writing workflow;
-the rest of this runbook, except the named writing and orchestration sections,
-describes `owner-sdd`. Under `owner-sdd`, an assignment to update only one
+commit declares it with `SPECKIT_TRIVIAL=1 git commit`. Select the research
+programme workflow for an assignment in the mathematical programme before
+applying the generic writing or software routes. Other prose deliverables
+enter the writing workflow; general software work uses `owner-sdd`. Under
+`owner-sdd`, an assignment to update only one
 artifact does not authorize product implementation: use `design-source` for
 product behavior design or specification, and `source` for other source edits. A pure
 question without a work assignment requires an answer, not a workflow run.
@@ -49,8 +52,9 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 Native gates are machine checkpoints: the coordinating agent performs the
 stage instructions and records the result through `speckit-flow advance`. At
 `review-product-design`, `review-specification`, `analyze` and
-`audit-contribution`, it delegates the review to a fresh non-author subagent
-and waits for it before recording the returned verdict. No human approval is required.
+`audit-contribution`, and at the research programme graphs'
+`review-approach` and `review-result`, it delegates the review to a fresh
+non-author subagent and waits for it before recording the returned verdict. No human approval is required.
 
 ## Global Frontier hooks
 
@@ -356,6 +360,156 @@ An earlier audit remains usable only while its relevant contribution and
 requirement bytes remain unchanged. The native loop guard fails the run
 after 10 passes without verified delivery; no iteration count is acceptance
 evidence.
+
+## Research programme workflows
+
+The workflow is selected by the actual work and its consumer, not by the
+issue label or an agent's currently preferred method. These native graphs
+replace generic `owner-sdd` and `writing` for the following substantive
+assignments in the OpenMath programme. The repository's mathematical
+authority, owner-authored objectives, current issue order and exact
+acceptance remain binding. A named project does not thereby gain authority
+to do unrelated work, change its research questions, or resume a paused
+lane.
+
+| Owning work | Native workflow | What it must deliver |
+| --- | --- | --- |
+| `research`: mathematical questions, research arguments, source-based mathematical synthesis | [mathematical-research](mathematical-research.yml) | The actual question answered at the book or issue owner, with mathematically valid reasoning, actual literature and correct attribution. |
+| `lean-categories`: mathematical definitions, theorems, formal catalogue and mathematical proofs | [lean-formalization](lean-formalization.yml) | The source-faithful formal statement at its actual mathematical home, reusing existing declarations, with verified formal proof. |
+| `sage-extensions`, `sage-indefinite-port`, mathematical code in `research`, computational category leaves when assigned | [mathematical-computation](mathematical-computation.yml) | The complete mathematical operation on its actual domain, source-backed algorithm, genuine public objects/results/witnesses and independent mathematical verification. |
+| `new-qual-site`: problem/card/source authoring, mathematical solutions, citations and public editorial correction | [qual-corpus](qual-corpus.yml) | The actual graduate-reader-facing artifact, faithful to its source and required mathematics and authorial stance. |
+| `lattice-database`: mathematical records, invariants, classifications, source ingestion and certification | [lattice-records](lattice-records.yml) | Actual canonical card data and certificates, with exact mathematical identity, source or completed computation, and usable consumer result. |
+| `lean-cas-dsl-leaf-contracts`, `lean-cas-dsl` and its successor kernel/contract projects when assigned | [research-contract](research-contract.yml) | Actual consumer-visible mathematically governed language/contract behavior, generated from authoritative declarations where required; no duplicate mathematics. |
+| `sage` research image, Lean feedback/toolchain issues (including in `lean-categories`), other actual research-environment blockers | [research-infrastructure](research-infrastructure.yml) | The actual research or development consumer works in the required environment; verify the prescribed published artifact and consumer revisions or actual edit-to-result feedback. |
+
+A software UI/product feature not covered by those substantive routes uses
+the general product-design `owner-sdd` graph. Unrelated prose/policy edits
+use `writing`. Select the actual work type in mixed repositories: an
+infrastructure issue in lean-categories is not a formalization, and a new
+database UI is not a mathematical certificate. Preserve the original
+scope of an editorial-only, source-only or findings-only assignment.
+A delegated independent reviewer is a step of the author's existing run,
+not a new authoring assignment.
+
+Start a new work unit with the named native graph:
+
+```sh
+speckit-flow start --workflow WORKFLOW 'owner/repo#NUMBER'
+```
+
+Use the actual stable identity, workspace and owning issue. Record the
+actual workflow, version, run ID and pending occurrence, not just a
+proposed name. In OpenMath worker homes, fast-forward the shared
+`~/ai` source to the revision containing the selected graph, preserving
+unrelated work; confirm the native graph is installed before starting
+work. Do not copy definitions into individual projects. Older project
+instructions naming only the generic shared workflow still govern all
+repository rules; for the substantive work in the table use the named
+specialized shared graph.
+
+At intake record the complete original owner request verbatim in
+`request.md`, starting revision and initial dirty paths in the ignored
+native run directory, appending subsequent owner corrections,
+following the existing intake privacy and attribution rules. Read the
+owning issue and all applicable current and pre-change governing sources.
+The short `work.md` in that same private directory contains the actual
+owner-defined project objective, this unit's complete result and its concrete
+implication or consumer use, mathematical/design reasoning, exact source locators, proposed approach
+and decisive evidence, not a new public research plan or duplicate task
+list. Each author stage must put its actual answers there or in the existing
+substantive artifact with an exact locator. Read the original sources;
+write the mathematical objects, statements, proof implications, source
+correspondence, algorithm, consumer calls, or reader walkthrough that
+the particular graph asks for. A checkbox, filename or verbal assertion
+that the stage happened is not evidence.
+
+The domain-specific review questions are in the native graph's
+`review-approach` and `review-result` gates. The former judges whether
+the proposed substantive work makes mathematical and practical sense
+before the author proceeds. The latter judges the actual result, not the
+plan. The author does not judge its own proposal or result. On rejection,
+repair the underlying question, method, artifact or missing proof, not
+its description or acceptance criteria. Return through the native loop;
+reuse actual unchanged source readings, proof and independent evidence.
+No unresolved substantive objection can be parked as debt and passed.
+Use the existing dependency blocker only for a genuine unavailable input
+or review capability. Exhaustion of a native loop is not completion.
+
+For existing Spec Kit features, retain their governing specification,
+tasks, stable identities and real acceptance; where code work needs an
+updated plan/tasks, use the applicable Spec Kit skills and existing
+Frontier hooks. Mathematical results and source-grounded records do not
+need synthetic software user stories or process artifacts. Use real
+mathematical proofs, exact computations, formal declarations, source
+comparisons and actual consumer behavior as evidence. Apply the
+repository's mathematical writing and citation rules, actual proof/
+computation obligations, and its stated work order; never impose extra
+performance or validation requirements. Required prose review remains
+mathematical reading, not speculative code bug review.
+
+### Research programme reviewer prompt
+
+Use the following fixed prompt. Fill only the repository, run ID and
+actual stage; list the paths of the artifact and evidence below it.
+The author gives no interpretation of the assignment, scope, standard
+or result. The reviewer must be a fresh non-author agent; use the
+required independent model/reader rules of the owning repository.
+
+```text
+You are the independent reviewer for REPOSITORY, native run RUN_ID,
+stage STAGE. Read the original recorded request and starting revision
+in REPOSITORY/.specify/workflows/runs/RUN_ID/request.md first.
+Read the owning issue, its original full acceptance, the owner-authored
+goal, pre-change governing sources, applicable skills and the actual
+domain review questions in this run's immutable workflow.yml at STAGE.
+Do not read the author's work.md or candidate account until you have
+independently established the question, obligations, actual mathematical
+objects, source or consumer and what would satisfy them.
+Then read the actual work.md, cited primary sources, actual candidate
+artifact and evidence. Answer the domain review questions with concrete
+reasoning and locators. Compare the simplest faithful established method
+with the proposed one. Check the actual implication to the original goal;
+a related result, administrative improvement, special case, changed
+mathematical object, internal success or green proxy is not the result.
+For approach review, judge the proposed mathematical or consumer method,
+not a future proof or implementation that is not yet due. For result
+review inspect the entire attributable contribution and its actual
+verification. Apply the shared Contribution alignment procedure for
+code and the Writing workflow independent reader procedure for prose,
+with all repository-specific mathematical and source obligations.
+Read mathematical assertions and proofs independently; no speculative
+software bug review. Check real source attribution and distinguish
+published results reused from genuinely new mathematics. An owner-directed
+choice is binding; do not invent requirements or expand the assignment.
+For findings-only work assess the actual findings, not an unauthorized
+repair of the subject. Record concrete objections, exact evidence and
+the correction required at the proper mathematical or product owner.
+Return repair if any material objection or required evidence remains;
+accepted only when none remains. Read only: do not change artifacts,
+publish, dispatch, start another workflow or advance this run.
+```
+
+Keep the reviewer's actual written report at the native run's private
+evidence owner and submit the returned verdict unchanged. Verify delivery
+against the actual accepted contribution. For mathematical work where the
+repository requires a different-model reader, use that actual reader.
+
+### OpenMath use and existing runs
+
+The OpenMath orchestration graph and its caller entry instructions own
+workflow selection for every proposed allocation. Before a new assignment,
+record the selected named workflow and why its actual deliverable belongs
+there; verify the worker received it and its real native run/stage in the
+correct workspace. Before continuing an existing assignment inspect its
+actual native graph and current stage. A native run's definition is
+immutable: do not fabricate new stages, abandon a valid run or start a
+duplicate merely to change the workflow. If the active run predates these
+graphs, execute the missing source-grounding, approach and independent
+domain-review obligations at its next applicable stage before further
+authoring; independently review already-produced work before acceptance.
+Retain the evidence and original native identity. The next genuinely new
+work unit uses the selected new graph. A pause, blocked issue or no active
+chat is not authorization to dispatch.
 
 ## OpenMath orchestration
 
