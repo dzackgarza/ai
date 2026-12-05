@@ -93,11 +93,56 @@ def occurrence(gate: dict) -> str:
     )
 
 
-def describe(state: dict) -> dict:
+def run_directory(run_id: str) -> Path:
+    return Path(".specify/workflows/runs").resolve() / run_id
+
+
+def read_work_context(run_id: str) -> dict:
+    directory = run_directory(run_id)
+    result = {
+        "workspace": str(Path.cwd().resolve()),
+        "run_directory": str(directory),
+        "definition": str(directory / "workflow.yml"),
+        "state": str(directory / "state.json"),
+        "request": str(directory / "request.md"),
+        "work": str(directory / "work.md"),
+        "missing": [],
+    }
+    for name in ("request", "work"):
+        path = Path(result[name])
+        if not path.is_file() or not path.stat().st_size:
+            result["missing"].append(name)
+    return result
+
+
+def require_work_context(run_id: str, current_occurrence: str, outcome: str) -> None:
+    context = read_work_context(run_id)
+    if context["missing"]:
+        raise SystemExit(
+            "Record the original request and durable work context before advancing: "
+            + ", ".join(context[name] for name in context["missing"])
+        )
+    request = Path(context["request"]).read_text()
+    work = Path(context["work"]).read_text()
+    if not request.strip() or work.splitlines()[:2] != [
+        f"Occurrence: {current_occurrence}",
+        f"Outcome: {outcome}",
+    ] or not "\n".join(work.splitlines()[2:]).strip():
+        raise SystemExit(
+            f"Update {context['work']} with the current occurrence, outcome, "
+            "actual evidence and concrete next action before advancing."
+        )
+
+
+def describe(state: dict, *, include_context: bool = False) -> dict:
     run_id = state["run_id"]
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
+    context = read_work_context(run_id)
+    if include_context and "work" not in context["missing"]:
+        context["current_work"] = Path(context["work"]).read_text()
+    state["resume_context"] = context
     block_reason = inputs.get("block_reason", "")
     state["execution_state"] = (
         ("ready" if gate else "engine_paused")
@@ -208,6 +253,22 @@ def main() -> None:
                 output({"runs": summaries})
                 return
             identity = work_identity(args.work_unit)
+            other_active = [
+                r
+                for r in shared_runs
+                if r["workflow_id"] != args.workflow
+                and r["status"] not in {"completed", "aborted"}
+                and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
+            ]
+            if other_active:
+                ids = ", ".join(
+                    f"{r['run_id']} ({r['workflow_id']})" for r in other_active
+                )
+                raise SystemExit(
+                    f"An existing native run owns {identity}: {ids}. "
+                    "Recover it with speckit-flow next RUN_ID; do not restart it "
+                    "under another workflow."
+                )
             matches = [
                 r
                 for r in shared_runs
@@ -229,7 +290,7 @@ def main() -> None:
                     "Multiple existing runs for this work unit; inspect their evidence and select the authoritative run ID."
                 )
             if matches:
-                output(describe(current(matches[0]["run_id"])))
+                output(describe(current(matches[0]["run_id"]), include_context=True))
                 return
             state = native(
                 "run",
@@ -237,12 +298,12 @@ def main() -> None:
                 "--input",
                 f"work_unit={identity}",
             )
-            output(describe(state))
+            output(describe(state, include_context=True))
             return
 
         state = current(args.run_id)
         if args.command == "next":
-            output(describe(state))
+            output(describe(state, include_context=True))
             return
         saved_inputs = run_inputs(args.run_id)
         stage_gates = list(gates(definition(args.run_id)["steps"]))
@@ -278,6 +339,10 @@ def main() -> None:
                     )
                 if not args.reason.strip():
                     raise SystemExit("Specific blocking evidence is required.")
+                if saved_inputs.get("resume_context") == "work.md":
+                    require_work_context(
+                        args.run_id, args.occurrence_id, "blocked"
+                    )
                 inputs.update(
                     block_reason=args.reason.strip(),
                     block_resolution="",
@@ -301,6 +366,13 @@ def main() -> None:
                     raise SystemExit(
                         f"Invalid result; expected one of {gate['options']}."
                     )
+                if (
+                    saved_inputs.get("resume_context") == "work.md"
+                    and args.result != "reject"
+                ):
+                    require_work_context(
+                        args.run_id, args.occurrence_id, args.result
+                    )
                 inputs[verdict] = args.result
         elif state["status"] != "failed" and not (
             state["status"] == "paused" and not state.get("gate")
@@ -313,7 +385,7 @@ def main() -> None:
             for name, value in inputs.items()
             for part in ("--input", f"{name}={value}")
         ]
-        output(describe(native("resume", args.run_id, *options)))
+        output(describe(native("resume", args.run_id, *options), include_context=True))
 
 
 if __name__ == "__main__":

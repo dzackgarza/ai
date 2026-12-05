@@ -1,0 +1,359 @@
+schema_version: '1.0'
+workflow:
+  id: research-contract
+  name: Mathematical language and computational contracts
+  version: 1.1.0
+  description: Mathematical language and computational contracts with independent source-grounded review and
+    verified delivery
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+    prompt: Stable owning issue, artifact or authorized assignment identity
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  intake_result:
+    type: string
+    default: ''
+  trace_authority_result:
+    type: string
+    default: ''
+  design_contract_result:
+    type: string
+    default: ''
+  review_approach_result:
+    type: string
+    default: ''
+  implement_contract_result:
+    type: string
+    default: ''
+  verify_consumer_contract_result:
+    type: string
+    default: ''
+  review_result_result:
+    type: string
+    default: ''
+  deliver_result:
+    type: string
+    default: ''
+  resume_context:
+    type: string
+    default: work.md
+  select_next_action_result:
+    type: string
+    default: ''
+steps:
+- id: intake
+  type: gate
+  verdict_input: intake_result
+  message: 'Work unit: {{ inputs.work_unit }}. Read the Research programme workflows section of ~/ai/spec-kit/workflows/README.md.
+    Record the original owner request verbatim in request.md, starting revision and dirty paths in the ignored
+    private native run directory as required by the shared intake rule; append every later owner correction.
+    Read the owning issue''s complete original acceptance, parent, prerequisites, applicable pre-change rules
+    and actual research goal/consumer. In work.md document the repository''s actual owner-defined objective,
+    this work unit''s complete intended result, and the concrete implication or consumer use that makes this
+    result advance that objective. Identify the actual ready owning issue and genuine prerequisites. Cite exact
+    source locators; do not invent a new research goal, prerequisite or dependency to justify an available
+    method. Independent corpus and infrastructure work must serve its own actual purpose, not a fictitious
+    mathematical dependency. Load the applicable mathematics, writing, formalization, implementation and review
+    skills and repository rules. State whether the authorized deliverable is a mathematical result, source
+    synthesis, formalization, computation, record, code, editorial repair or findings only. Do not expand authorization.
+    Preserve valid prior work and the native workspace. For a findings-only assignment the obligations are
+    the actual requested findings, not repair of the reviewed subject; the following stages establish, check
+    and deliver those findings. An independent reviewer delegated inside an existing native run does not start
+    another workflow. Create the durable current-work record before advancing. Preserve the original owner
+    request and full existing acceptance in request.md; work.md is the operational context, not a replacement
+    for them. Record actual checkout and remote baseline revision, all current local changes and actual source
+    files, known accepted outputs, failed approaches and precise remaining obligations. Do not begin a new
+    work unit just because the chat is new. Before advancing write request.md and work.md using the Durable
+    work context contract, including the exact native occurrence and outcome.'
+  options:
+  - grounded
+  - reject
+  on_reject: retry
+- id: substantive-loop
+  type: do-while
+  condition: '{{ not (steps.review-approach.output.choice == ''accepted'' and (steps.select-next-action.output.choice
+    == ''selected'' and steps.implement-contract.output.choice == ''produced'' and steps.verify-consumer-contract.output.choice
+    == ''verified'' and steps.review-result.output.choice == ''accepted'' and steps.deliver.output.choice ==
+    ''delivered'')) }}'
+  max_iterations: 10
+  steps:
+  - id: trace-authority
+    type: gate
+    verdict_input: trace_authority_result
+    message: 'Work unit: {{ inputs.work_unit }}. Read the actual kernel constitution, formal catalogue, released
+      contract and owning issue; state the ordinary mathematical task and all dependent inputs, choices, maps,
+      outputs and laws. Locate actual upstream/downstream owners and revisions. Distinguish lean-categories
+      mathematical authority, generic kernel, generated contract and category implementations. No wire field,
+      test, registration or leaf defines mathematical meaning. Recover the actual consumer failure and original
+      public acceptance, not historical registration vocabulary. Document the actual answers, source locators
+      and reasoning in work.md in the private run directory and the existing substantive owner as appropriate.
+      On return correct the actual findings and reuse unchanged evidence. Read every applicable existing feature
+      task, prerequisite and original acceptance at its pinned revision. Record the exact local required sequence
+      and distinguish the contract owner from the consumer owner. A missing external consumer cannot excuse
+      a locally implementable prerequisite; a paused external owner is not authorization to omit it. Record
+      initial dirty and untracked inputs so later work cannot overwrite them. On entry read the native run''s
+      request.md and work.md using the workspace and run directory returned by speckit-flow next. Keep work.md
+      current as defined in the shared runbook''s Durable work context section. Record the actual stage decision,
+      evidence and concrete next action before advancing, and update the current action after each meaningful
+      change or long-running operation before losing context. The record, sources and actual artifacts must
+      let a fresh agent continue without reading chat history.'
+    options:
+    - established
+    - reject
+    on_reject: retry
+  - id: design-contract
+    type: gate
+    verdict_input: design_contract_result
+    message: 'Work unit: {{ inputs.work_unit }}. Walk the real notebook/caller/implementation interaction:
+      actual requests, generated interfaces, results, subsequent composition and specified failure. Compare
+      established mechanisms and direct prior art; justify nonstandard protocol or extra abstractions by actual
+      need. For repair identify the real public load/selection boundary and precise admission, atomicity and
+      diagnostic obligations. Show how new accepted operations reach unchanged consumers, dependent data remain
+      usable and category interfaces remain complete. Document the public design and acceptance at the existing
+      owner. Document the actual answers, source locators and reasoning in work.md in the private run directory
+      and the existing substantive owner as appropriate. On return correct the actual findings and reuse unchanged
+      evidence. Walk the real end-to-end public path including prerequisite tasks and actual consumer publication/selection.
+      Before writing tests show that the valid first row is reached and the intended later invalid row is actually
+      reached, and identify what observer can see the absence of published prefix. Distinguish a typed Except
+      result from the public consumer state. Do not redesign the existing contract or substitute a local probe
+      because the public path is missing. On entry read the native run''s request.md and work.md using the
+      workspace and run directory returned by speckit-flow next. Keep work.md current as defined in the shared
+      runbook''s Durable work context section. Record the actual stage decision, evidence and concrete next
+      action before advancing, and update the current action after each meaningful change or long-running operation
+      before losing context. The record, sources and actual artifacts must let a fresh agent continue without
+      reading chat history.'
+    options:
+    - established
+    - reject
+    on_reject: retry
+  - id: review-approach
+    type: gate
+    verdict_input: review_approach_result
+    message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review using
+      the fixed Research programme reviewer prompt in the shared runbook. Supply only repository, run ID, stage
+      and actual evidence paths, not the author''s framing or conclusions. Record the actual written assessment
+      and its unchanged verdict in the private run directory. Reuse independent review only for unchanged relevant
+      inputs and evidence. Return repair for any unresolved substantive objection; accepted only when none
+      remains. Missing required evidence or unavailable review capability cannot pass. Domain review: Independently
+      read mathematical declarations, current contract and real consumer. Challenge hand-maintained duplicate
+      catalogues, leaf/contract mathematical authority, backend-induced restrictions, special-cased specimens,
+      invented control forms, redundant wrappers, or a test that stops before the relevant row. Verify the
+      complete ordinary workflow, ownership and original acceptance, not a plan''s consistency. For a findings-only
+      assignment assess the proposed examination and its source standard without authorizing corrections. Read
+      the actual existing task dependency chain and the public boundary in source; check every original acceptance
+      item and its owner. Reject a plan that performs only convenient local tests and labels all other prerequisites
+      external, or whose test never reaches the required operation. Require actual local prerequisite work
+      in its current order. On entry read the native run''s request.md and work.md using the workspace and
+      run directory returned by speckit-flow next. Keep work.md current as defined in the shared runbook''s
+      Durable work context section. Record the actual stage decision, evidence and concrete next action before
+      advancing, and update the current action after each meaningful change or long-running operation before
+      losing context. The record, sources and actual artifacts must let a fresh agent continue without reading
+      chat history.'
+    options:
+    - accepted
+    - repair
+    - reject
+    on_reject: retry
+  - id: work-if-reviewed
+    type: if
+    condition: '{{ steps.review-approach.output.choice == ''accepted'' }}'
+    then:
+    - id: execution-loop
+      type: do-while
+      condition: '{{ not (steps.select-next-action.output.choice == ''selected'' and steps.implement-contract.output.choice
+        == ''produced'' and steps.verify-consumer-contract.output.choice == ''verified'' and steps.review-result.output.choice
+        == ''accepted'' and steps.deliver.output.choice == ''delivered'') and not (steps.select-next-action.output.choice
+        == ''reconsider'' or (steps.select-next-action.output.choice == ''selected'' and (steps.implement-contract.output.choice
+        == ''reconsider'' or (steps.implement-contract.output.choice == ''produced'' and (steps.verify-consumer-contract.output.choice
+        == ''reconsider'' or (steps.verify-consumer-contract.output.choice == ''verified'' and steps.review-result.output.choice
+        == ''reconsider'')))))) }}'
+      max_iterations: 10
+      steps:
+      - id: select-next-action
+        type: gate
+        verdict_input: select_next_action_result
+        message: 'Work unit: {{ inputs.work_unit }}. Read the complete original obligation, reviewed method,
+          actual current artifacts and previous results. Select the first still-unmet actionable obligation
+          at its actual owner (and existing source/task order); if a reviewer returned a defect, fix that exact
+          defect first. In work.md write the exact statement/definition/command/card/consumer and source or
+          file/line to work on, the concrete edit, computation or inference to perform now, the expected decisive
+          result and what failure would change the method. If the complete result already exists, select its
+          exact artifact for verification, not new work. No new plan, audit, status report, duplicate work,
+          or new prerequisite unless the actual source demonstrates its necessity. Advance selected only with
+          an immediate executable action, or use reconsider if evidence invalidates the reviewed method. On
+          entry read the native run''s request.md and work.md using the workspace and run directory returned
+          by speckit-flow next. Keep work.md current as defined in the shared runbook''s Durable work context
+          section. Record the actual stage decision, evidence and concrete next action before advancing, and
+          update the current action after each meaningful change or long-running operation before losing context.
+          The record, sources and actual artifacts must let a fresh agent continue without reading chat history.'
+        options:
+        - selected
+        - reconsider
+        - reject
+        on_reject: retry
+      - id: execute-selected-action
+        type: if
+        condition: '{{ steps.select-next-action.output.choice == ''selected'' }}'
+        then:
+        - id: implement-contract
+          type: gate
+          verdict_input: implement_contract_result
+          message: 'Work unit: {{ inputs.work_unit }}. Implement the approved public behavior at its real owner.
+            Generate published interfaces from accepted declarations and released grammar when required. Preserve
+            dependent data, maps, ambiguity/failure, complete category interfaces and unchanged consumer composition.
+            For defect reach the exact public failure with valid cases preserved. Use the existing issue/spec/task
+            owner and the applicable Spec Kit planning skills and global Frontier hooks for genuine code features,
+            not invented product specifications for mathematics. Follow the repository''s focused feedback
+            and real test obligations; reproduce and commit the meaningful failing regression before correcting
+            a reported software defect. For findings-only assignments do not modify the reviewed artifact.
+            Execute the first still-missing locally owned prerequisite now, then its real public consumer.
+            A new plan, receipt, diagnostic-only test, task checkbox or status report is not the result. Retain
+            pre-existing dirty/untracked files unchanged unless the authorized correction requires their content.
+            Preserve actual outputs in the native run. Perform the selected substantive action first. Continue
+            through straightforward steps of the reviewed method without waiting for another user message;
+            persist each actual result and next action as you go. Return produced with actual candidate/result
+            or a concrete failed action for verification. Return reconsider only when the reviewed method itself
+            is invalid and the source-grounded failure requires a materially different approach; record exactly
+            what was ruled out. On entry read the native run''s request.md and work.md using the workspace
+            and run directory returned by speckit-flow next. Keep work.md current as defined in the shared
+            runbook''s Durable work context section. Record the actual stage decision, evidence and concrete
+            next action before advancing, and update the current action after each meaningful change or long-running
+            operation before losing context. The record, sources and actual artifacts must let a fresh agent
+            continue without reading chat history.'
+          options:
+          - produced
+          - reconsider
+          - reject
+          on_reject: retry
+        - id: check-produced-result
+          type: if
+          condition: '{{ steps.implement-contract.output.choice == ''produced'' }}'
+          then:
+          - id: verify-consumer-contract
+            type: gate
+            verdict_input: verify_consumer_contract_result
+            message: 'Work unit: {{ inputs.work_unit }}. Exercise the real public contract and unchanged consumer
+              with the exact required examples, valid and relevant negative paths, subsequent composition/extension
+              when required. For all-or-none admission establish the valid first row admits independently,
+              the invalid later row is reached and identified, and no prefix is published at the real owner;
+              preserve the valid multi-provider case. Verify actual generated interfaces against the authoritative
+              catalogue/grammar. Source inspection, plan edits and unrelated green tests are not evidence.
+              Return verified only when the complete original obligation holds; otherwise repair. On a findings-only
+              assignment verify the actual findings and their cited evidence, not completion of the work being
+              examined. Check the full original local dependency chain and exact observable public boundary.
+              A passing local manifest decoder test is not evidence that the consumer does not publish a prefix.
+              If a separate owner is truly paused/unavailable, complete all actionable local work and record
+              precisely the external remainder without claiming the parent done. Use continue only when actual
+              new evidence settles a necessary part of the original obligation and identifies its next executable
+              action; use repair for a concrete correctable defect within the accepted approach, reconsider
+              only for an invalid approach. Neither is acceptance. Write exactly what remains and the next
+              action, not a new task tree. Perform the actual necessary local work; do not use a future external
+              consumer or difficult proof as an excuse to stop. On entry read the native run''s request.md
+              and work.md using the workspace and run directory returned by speckit-flow next. Keep work.md
+              current as defined in the shared runbook''s Durable work context section. Record the actual stage
+              decision, evidence and concrete next action before advancing, and update the current action after
+              each meaningful change or long-running operation before losing context. The record, sources and
+              actual artifacts must let a fresh agent continue without reading chat history.'
+            options:
+            - verified
+            - continue
+            - repair
+            - reconsider
+            - reject
+            on_reject: retry
+          - id: review-if-verified
+            type: if
+            condition: '{{ steps.verify-consumer-contract.output.choice == ''verified'' }}'
+            then:
+            - id: review-result
+              type: gate
+              verdict_input: review_result_result
+              message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review
+                using the fixed Research programme reviewer prompt in the shared runbook. Supply only repository,
+                run ID, stage and actual evidence paths, not the author''s framing or conclusions. Record the
+                actual written assessment and its unchanged verdict in the private run directory. Reuse independent
+                review only for unchanged relevant inputs and evidence. Return repair for a concrete defect
+                of the result within the accepted approach, reconsider for a defect in the approach itself;
+                accepted only when none remains. Missing required evidence or unavailable review capability
+                cannot pass. Apply the shared contribution alignment procedure or writing reader procedure,
+                as appropriate. Domain review: Independently check source authority, real public contract,
+                complete category/caller use, actual generated boundary, dependent values and failure evidence.
+                Check test quality. Reject duplicate mathematical authority, merely registered ports, unrelated
+                early rejection or plan churn as delivery. On a findings-only assignment review each finding
+                against its actual source and authorized scope; do not demand that the reviewer fix the subject.
+                Return the actual verdict and exact required correction. Preserve accepted unchanged evidence
+                and check the repair, not another full independent review of unchanged work. Do not authorize
+                publication of a report or a narrowed result as the original goal. On entry read the native
+                run''s request.md and work.md using the workspace and run directory returned by speckit-flow
+                next. Keep work.md current as defined in the shared runbook''s Durable work context section.
+                Record the actual stage decision, evidence and concrete next action before advancing, and update
+                the current action after each meaningful change or long-running operation before losing context.
+                The record, sources and actual artifacts must let a fresh agent continue without reading chat
+                history.'
+              options:
+              - accepted
+              - repair
+              - reconsider
+              - reject
+              on_reject: retry
+            - id: deliver-if-reviewed
+              type: if
+              condition: '{{ steps.review-result.output.choice == ''accepted'' }}'
+              then:
+              - id: deliver
+                type: gate
+                verdict_input: deliver_result
+                message: 'Work unit: {{ inputs.work_unit }}. Deliver only the exact independently accepted
+                  result and the full original authorized obligation. Verify the actual publication, revision,
+                  consumer, certificate or issue closure required at the existing owner. For review-only work
+                  deliver findings and leave the reviewed artifact unchanged. Repair publication failure here
+                  when the artifact is unchanged. Return repair for any remaining substantive obligation or
+                  changed reviewed material; obtain the affected independent review again. Return delivered
+                  only after verified delivery. A narrower child, a report, or an issue update does not close
+                  the parent. Execute publication at this stage. If the accepted artifact is unchanged and
+                  delivery alone failed, repair the actual publication path here; preserve the actual remote
+                  job/receipt and resume it, not a new mathematical or code investigation. On entry read the
+                  native run''s request.md and work.md using the workspace and run directory returned by speckit-flow
+                  next. Keep work.md current as defined in the shared runbook''s Durable work context section.
+                  Record the actual stage decision, evidence and concrete next action before advancing, and
+                  update the current action after each meaningful change or long-running operation before losing
+                  context. The record, sources and actual artifacts must let a fresh agent continue without
+                  reading chat history.'
+                options:
+                - delivered
+                - repair
+                - reject
+                on_reject: retry
+    - id: execution-not-complete
+      type: if
+      condition: '{{ not (steps.select-next-action.output.choice == ''selected'' and steps.implement-contract.output.choice
+        == ''produced'' and steps.verify-consumer-contract.output.choice == ''verified'' and steps.review-result.output.choice
+        == ''accepted'' and steps.deliver.output.choice == ''delivered'') and not (steps.select-next-action.output.choice
+        == ''reconsider'' or (steps.select-next-action.output.choice == ''selected'' and (steps.implement-contract.output.choice
+        == ''reconsider'' or (steps.implement-contract.output.choice == ''produced'' and (steps.verify-consumer-contract.output.choice
+        == ''reconsider'' or (steps.verify-consumer-contract.output.choice == ''verified'' and steps.review-result.output.choice
+        == ''reconsider'')))))) }}'
+      then:
+      - id: execution-not-complete-failure
+        type: shell
+        run: printf '%s\n' 'Execution did not converge; retain the current work context and unresolved original
+          obligation' >&2; exit 1
+- id: not-complete
+  type: if
+  condition: '{{ not (steps.review-approach.output.choice == ''accepted'' and (steps.select-next-action.output.choice
+    == ''selected'' and steps.implement-contract.output.choice == ''produced'' and steps.verify-consumer-contract.output.choice
+    == ''verified'' and steps.review-result.output.choice == ''accepted'' and steps.deliver.output.choice ==
+    ''delivered'')) }}'
+  then:
+  - id: substantive-not-complete-failure
+    type: shell
+    run: printf '%s\n' 'Original substantive obligation or independent review remains unresolved; delivery
+      is not authorized' >&2; exit 1
