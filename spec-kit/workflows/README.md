@@ -407,33 +407,111 @@ instructions naming only the generic shared workflow still govern all
 repository rules; for the substantive work in the table use the named
 specialized shared graph.
 
-At intake record the complete original owner request verbatim in
-`request.md`, starting revision and initial dirty paths in the ignored
-native run directory, appending subsequent owner corrections,
-following the existing intake privacy and attribution rules. Read the
-owning issue and all applicable current and pre-change governing sources.
-The short `work.md` in that same private directory contains the actual
-owner-defined project objective, this unit's complete result and its concrete
-implication or consumer use, mathematical/design reasoning, exact source locators, proposed approach
-and decisive evidence, not a new public research plan or duplicate task
-list. Each author stage must put its actual answers there or in the existing
-substantive artifact with an exact locator. Read the original sources;
-write the mathematical objects, statements, proof implications, source
-correspondence, algorithm, consumer calls, or reader walkthrough that
-the particular graph asks for. A checkbox, filename or verbal assertion
-that the stage happened is not evidence.
+### Durable work context
 
-The domain-specific review questions are in the native graph's
-`review-approach` and `review-result` gates. The former judges whether
-the proposed substantive work makes mathematical and practical sense
-before the author proceeds. The latter judges the actual result, not the
-plan. The author does not judge its own proposal or result. On rejection,
-repair the underlying question, method, artifact or missing proof, not
-its description or acceptance criteria. Return through the native loop;
-reuse actual unchanged source readings, proof and independent evidence.
-No unresolved substantive objection can be parked as debt and passed.
-Use the existing dependency blocker only for a genuine unavailable input
-or review capability. Exhaustion of a native loop is not completion.
+Start in the actual owning workspace, not a new clone or an arbitrary
+project root. At intake preserve the original request and complete original
+issue acceptance in the private native run's `request.md`, with the initial
+revision, dirty/untracked paths, source locators and later owner corrections.
+Do not write private owner messages to public artifacts. The run's
+`workflow.yml` and `state.json` own the stage and transition history.
+
+Maintain one short, current `work.md` in the same native run directory.
+It is the operational context, not a progress report or a second task list.
+It must contain:
+
+- The actual original mathematical question or required public behavior,
+  intended result, governing task/source locators and complete acceptance
+  (or the exact passages of `request.md` containing them). Record each
+  still-unmet obligation, including actual local prerequisites.
+- The reviewed method and the exact source statements, hypotheses,
+  definitions, inputs, commands and paths needed for the current work.
+  Identify any failed approach and the evidence that ruled it out.
+- The current concrete action: the exact declaration, proof implication,
+  file/line, command, card or consumer to work on now; the expected decisive
+  result; the actual last output/error and location of its retained evidence;
+  and the immediate next action. For a running external job, preserve its
+  identity, inputs, existing output location and actual continuation command.
+- The actual candidate revision or changed paths, evidence locators and
+  outstanding independent findings. Separate proved results from
+  experiments, failed attempts and unresolved claims. Retain actual
+  substantive proofs, code, computation artifacts and source readings at
+  their existing owner or private run location; reference them rather than
+  copying them into another report.
+
+Update the current action after each meaningful edit, proof step, result
+or failure and before a long-running operation or any handoff. Do not wait
+for a stage to finish or a context window to fill. Replace superseded
+current-action text, preserving only the information needed to resume.
+Keep raw logs, speculative drafts, review transcripts and working evidence
+in the private native run; do not commit status-only reports, repeated
+review receipts or log dumps to the product repository. A substantive
+mathematical artifact and any explicitly required certificate/evidence
+belong at their actual owner.
+
+The current gate's `occurrence_id` and actual selected outcome go on
+the first two lines of `work.md`:
+
+```text
+Occurrence: EXACT_OCCURRENCE_ID
+Outcome: in-progress
+```
+
+Change the outcome to the actual gate verdict before advancing (or
+`blocked` before recording a genuine external blocker). The remainder
+is the actual work context described above. Version 1.1 domain graphs
+declare the required context input; `speckit-flow advance` refuses a
+non-retry transition with missing or stale context. This is a persistence
+check, not a check of the mathematical or product claim.
+
+A fresh worker needs only the owning workspace and native run ID:
+
+```sh
+cd ACTUAL_WORKSPACE
+speckit-flow next RUN_ID
+```
+
+The result identifies the frozen definition, current stage, allowed
+outcomes, original request and work-context paths, and current work text.
+Read those files and the exact referenced artifacts; continue the actual
+next action, even with no chat history. If the action record is absent
+or stale, recover it from actual original sources and the native
+workspace before advancing; never manufacture a receipt or a completed
+stage. Do not start another graph for the same live work-unit identity.
+A missing workspace or unrecoverable source is an explicit dependency
+problem, not proof that the task was completed.
+
+### Decisions and correction
+
+The domain-specific approach review precedes substantive work. It judges
+the exact original target, relevant prior art, mathematical/consumer
+method, and decisive evidence rather than the existence of a plan. The
+`select-next-action` gate then requires one immediate executable action
+on the first unmet actionable obligation in the existing source/task
+order. A worker performs that action first, inspects the actual result
+and continues straightforward steps of the same reviewed method while
+maintaining its current context. Do not advance for a report of future
+work. Do not substitute a convenient subset, a special case, another
+source problem or an unrelated infrastructure task for the original
+obligation.
+
+The domain verification stage admits `verified` only for the complete
+original result. An actual result with another required action remaining
+returns `continue`; a correctable defect in the current method returns
+`repair`. Both return to the next executable action without repeating
+unchanged source grounding or approach review. A source-grounded failure
+of the method itself returns `reconsider` and reopens method selection
+and its independent review. The independent result review must examine
+the actual result and original full acceptance; it has the same distinction
+between a correctable defect and an invalid approach. It returns
+`accepted` only when every substantive requirement holds. Delivery
+alone is not a reason to repeat an accepted mathematical result or code
+repair; recover the actual publication path in the delivery stage.
+Reuse unchanged accepted evidence. Do not park substantive objections as
+debt or claim a smaller result closes the parent. Complete actionable
+local work before declaring a separate unavailable external dependency.
+Native loop exhaustion is not completion; preserve context and the
+unresolved original obligation.
 
 For existing Spec Kit features, retain their governing specification,
 tasks, stable identities and real acceptance; where code work needs an
@@ -484,8 +562,13 @@ choice is binding; do not invent requirements or expand the assignment.
 For findings-only work assess the actual findings, not an unauthorized
 repair of the subject. Record concrete objections, exact evidence and
 the correction required at the proper mathematical or product owner.
-Return repair if any material objection or required evidence remains;
-accepted only when none remains. Read only: do not change artifacts,
+For approach review, return repair if any material objection remains.
+For result review return repair for a correctable defect within the
+reviewed method, or reconsider if the method itself is invalid; return
+accepted only when every original obligation holds. Check the actual
+persistent current work record and exact evidence locations so a fresh
+worker can continue the required correction without the author's chat.
+Read only: do not change artifacts,
 publish, dispatch, start another workflow or advance this run.
 ```
 
@@ -501,13 +584,18 @@ workflow selection for every proposed allocation. Before a new assignment,
 record the selected named workflow and why its actual deliverable belongs
 there; verify the worker received it and its real native run/stage in the
 correct workspace. Before continuing an existing assignment inspect its
-actual native graph and current stage. A native run's definition is
+actual native graph and current stage, and read its original request and
+durable work context at the exact workspace. The next dispatch must name
+the existing workspace, native run ID, current stage, and next executable
+action, not reconstruct the assignment from a chat summary. A native run's definition is
 immutable: do not fabricate new stages, abandon a valid run or start a
 duplicate merely to change the workflow. If the active run predates these
 graphs, execute the missing source-grounding, approach and independent
 domain-review obligations at its next applicable stage before further
 authoring; independently review already-produced work before acceptance.
-Retain the evidence and original native identity. The next genuinely new
+Recover missing request/work context at the existing run from actual
+sources and artifacts, without falsifying prior stage receipts. Retain
+the evidence and original native identity. The next genuinely new
 work unit uses the selected new graph. A pause, blocked issue or no active
 chat is not authorization to dispatch.
 
