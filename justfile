@@ -190,6 +190,38 @@ install-speckit-flow:
         fi
     done
 
+[doc("Refresh each repository's unmodified Spec Kit files from the installed specify-cli; commit and push only those files.")]
+[private]
+speckit-upgrade-repos +targets:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    failed=()
+    for target in {{ targets }}; do
+        echo "== $target"
+        if ! (
+            set -euo pipefail
+            cd "$target"
+            before=$(git status --porcelain=v1 -uall | sort)
+            specify integration upgrade
+            mapfile -t changed < <(comm -13 <(printf '%s\n' "$before") <(git status --porcelain=v1 -uall | sort) | cut -c4-)
+            if [ "${#changed[@]}" -eq 0 ]; then
+                echo "No Spec Kit file changed"
+                exit 0
+            fi
+            git add -- "${changed[@]}"
+            SPECKIT_TRIVIAL=1 git commit -q -m "chore(spec-kit): refresh Spec Kit files from dzackgarza/spec-kit {{ specify_cli_release }}" \
+                -m "specify integration upgrade replaced the Spec Kit files whose content still matched the install manifest. The fork's templates ask for timing, performance, scale and hardening only when the request states them." \
+                -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- "${changed[@]}"
+            git push -q
+        ); then
+            failed+=("$target")
+        fi
+    done
+    if [ "${#failed[@]}" -gt 0 ]; then
+        printf 'Failed: %s\n' "${failed[@]}"
+        exit 1
+    fi
+
 [doc("Install or refresh the OpenMath OS worker tools in its writable home.")]
 [private]
 setup-openmath-os:
