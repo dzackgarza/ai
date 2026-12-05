@@ -308,11 +308,11 @@ run as they do on an `owner-sdd` run.
 
 | Stage | Routes | The agent |
 | --- | --- | --- |
-| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; `source-fidelity` when a source exists; `mathematical-writing-policy` and the repository's writing conventions for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. |
+| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. |
 | `read-source` | `transfer`, `review` | Reads the whole source. For a transfer it names the operation, states what the source does that the standard treatment does not, and lists the units of the source. |
 | `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. |
-| `compare` | all | Compares the destination with the source unit by unit and checks the text against the policy indexes of the skills read. For mathematical text, checks the mathematics that it wrote or changed. |
-| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. For mathematical text, the reader also checks the mathematics. |
+| `compare` | all | Compares the destination with the source unit by unit and checks each sentence against the policy indexes of the skills read and the repository's writing rules. For mathematical text, checks the mathematics that it wrote or changed. |
+| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. The reader checks each sentence against the repository's writing rules. For mathematical text, the reader also checks the mathematics. |
 | `deliver` | all | Reports each unit of the source that is corrected or not kept, leaves the source in place, and publishes as the repository requires. |
 
 The native loop is:
@@ -326,7 +326,11 @@ The rules of [Independent execution](#independent-execution) apply to the
 reader at `independent-review`. The reader of a text does not apply the test
 and Frontier reviews of the [Review procedure](#review-procedure). It reads the
 skills that the `read-skills` stage required and the whole source and
-destination, which it finds from the request file and the contribution. For a transfer it applies `SOURCE014` of `source-fidelity`: it
+destination, which it finds from the request file and the contribution. It
+reads the repository's writing rules at the starting revision and checks each
+sentence that the contribution wrote or changed against each of them and
+against the policy indexes of those skills. It names the rule for each
+departure. For a transfer it applies `SOURCE014` of `source-fidelity`: it
 makes its own list of the units of the source, then answers for each unit where
 it is in the destination and whether it is the same. On the review route it
 checks each finding against the text and against the rule that the finding

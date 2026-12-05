@@ -73,8 +73,7 @@ steps:
     or write, read these skills in full with file tools. Each command prints the path of one skill. Every route:
     `skill-cli get writing`, then the specialist that its routing table selects for the audience and purpose of
     this text. A source text exists (every transfer, and a review of a text that has a source): `skill-cli get source-fidelity`,
-    with its worked cases. The text is mathematical: `skill-cli get mathematical-writing-policy`, then the repository''s
-    own writing conventions. The text is a scholarly manuscript: `skill-cli get research-writing`, then `skill-cli
+    with its worked cases. Every route: the writing rules of the repository''s contribution rules (for example the writing sections of `CONTRIBUTING.md`), in full. The text is mathematical: `skill-cli get mathematical-writing-policy`. The text is a scholarly manuscript: `skill-cli get research-writing`, then `skill-cli
     get research-writing/revision` or `skill-cli get research-writing/synthesis` as the operation requires. A summary,
     a brief or a list of policy identifiers is not a reading. A skill that is complete in the current context needs
     no second reading.'
@@ -128,7 +127,7 @@ steps:
     message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Check the text as it is
       written, against the assignment and against what you read. transfer: compare the destination with the source
       unit by unit, give each unit of your list one disposition, and check the names mechanically (`SOURCE011`,
-      steps 2 and 3). Every route: check the text against the policy index of each skill that the skills stage required.
+      steps 2 and 3). Every route: check each sentence of the text against the policy index of each skill that the skills stage required and against each writing rule of the repository.
       Mathematical text: check the mathematics that you wrote or changed. Read each statement against its hypotheses
       and each proof step by step. Check each correction of the source against the error that you give for it, and
       read each cited result at its locator in the cited source. review: check each finding against the text and
