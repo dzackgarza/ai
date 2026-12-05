@@ -212,6 +212,12 @@ git -C <repo> worktree list
 
 Load only when the object/operation matches a row below. Don't preload "just in case", announce loads, or reload what's in context. A skill's references are progressive disclosure, not new triggers.
 
+**Bounded work:** inspect the owning surface, load the skills needed for the actual change and its proof, make the change, and run the focused acceptance checks. Do not turn a bounded task into a planning, review, or policy-remediation assignment merely because another skill exists. Apply the [Spec Kit workflow and trivial-task rules](#spec-kit-workflows); neither a small diff nor a short proof waives required workflow stages, artifacts, hooks, or acceptance evidence.
+
+For example, the bounded Claude-usage diagnosis in `usage-limits` calls for inspecting the affected usage reader; a reported bug there still requires the focused red/green regression under [Bugs](#bugs), even for a one-line fix. A bounded AGS usage-UI change in `dotfiles-ags` calls for checking the affected UI behavior rather than auditing unrelated configuration. A direct, bounded prompt-source correction calls for verifying meaning and diff, not inventing a behavioral regression or a feature plan. Changes to executable automation still require proof of the requested behavior.
+
+**Protected routes:** for long-horizon work, progressively disclose the relevant skills and follow the applicable workflow through acceptance. High-risk boundaries (startup, persistence, external APIs, GitHub state, branch protection, review gates, memory migration, shared quality control) retain their required tracking and boundary proof. Corrections and remaining work retain the full live goal and its unresolved acceptance criteria; follow `handling-corrections` when triggered. Actual PR feedback routes through `pr-feedback-triage`; negative findings retain their required investigation and remediation routes, including `fixing-slop` when applicable. Do not use the bounded-work rule to evade those routes, bridge-burning policies, or substantive obligations by substituting a narrower administrative deliverable.
+
 | Object or operation | Load |
 | --- | --- |
 | git commit, branch, PR, issue, or deletion | `git-guidelines` |
