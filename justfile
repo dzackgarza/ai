@@ -169,10 +169,6 @@ install:
     printf "%-30s -> %s\n" "~/.gemini/GEMINI.md" "$(readlink {{ gemini_home }}/GEMINI.md)"
     printf "%-30s -> %s\n" "~/.gemini/AGENTS.md" "$(readlink {{ gemini_home }}/AGENTS.md)"
     printf "%-30s -> %s\n" "~/.config/opencode" "$(readlink {{ opencode_home }})"
-    echo ""
-    echo "System prompts (actual):"
-    [ -f ~/.bashrc ] && grep "export GEMINI_SYSTEM_MD=" ~/.bashrc | tail -n 1
-    [ -f ~/.zshrc ] && grep "export GEMINI_SYSTEM_MD=" ~/.zshrc | tail -n 1
 
 [private]
 _install-skill-cli:
@@ -276,20 +272,13 @@ install-rate-limit-fallback: _link-opencode-home
 sync-mcp-configs *args:
     @cd {{ repo }} && uv run --script mcp/sync_mcp_configs.py {{ args }}
 
-[doc("Update shell rc files with system prompt env vars (internal recipe)")]
+[doc("Update shell rc files (internal recipe)")]
 _update-shell-rc:
     #!/usr/bin/env python3
     from pathlib import Path
     import re
 
-    repo_root = Path("{{ repo }}").resolve()
-    prompt_path = str((repo_root / "opencode/agents/interactive.md").resolve())
-    marker = "# System prompt override for Gemini CLI"
-    block = (
-        f"\n{marker}\n"
-        f"export GEMINI_SYSTEM_MD={prompt_path}\n"
-    )
-    pattern = re.compile(
+    old_gemini_pattern = re.compile(
         r"\n# System prompt override for Gemini CLI\n"
         r"export GEMINI_SYSTEM_MD=.*\n?",
         re.MULTILINE,
@@ -308,10 +297,7 @@ _update-shell-rc:
     for rc_name in (".bashrc", ".zshrc"):
         rc_path = Path.home() / rc_name
         text = rc_path.read_text() if rc_path.exists() else ""
-        if marker in text:
-            text = pattern.sub(block, text, count=1)
-        else:
-            text = text.rstrip("\n") + block
+        text = old_gemini_pattern.sub("\n", text)
         if tmux_marker in text:
             text = tmux_pattern.sub(tmux_block, text, count=1)
         else:
