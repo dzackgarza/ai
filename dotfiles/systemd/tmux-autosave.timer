@@ -1,0 +1,10 @@
+[Unit]
+Description=Save tmux sessions every minute for crash and battery-loss recovery
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=1min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

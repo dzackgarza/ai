@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOCK="resurrect"
+RESTORE="$HOME/.local/share/tmux/plugins/tmux-resurrect/scripts/restore.sh"
+LAST="$HOME/.local/share/tmux/resurrect/last"
+
+if tmux -L "$SOCK" has-session -t main 2>/dev/null; then
+	exec tmux -L "$SOCK" attach-session -t main
+fi
+
+if tmux -L "$SOCK" list-sessions >/dev/null 2>&1; then
+	exec tmux -L "$SOCK" new-session -A -s main
+fi
+
+tmux -L "$SOCK" -f "$HOME/.config/tmux-restore/tmux.conf" new-session -d -s main
+if [ -f "$LAST" ] && [ -x "$RESTORE" ]; then
+	tmux -L "$SOCK" run-shell "$RESTORE"
+fi
+exec tmux -L "$SOCK" attach-session -t main

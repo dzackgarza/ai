@@ -32,6 +32,9 @@ specify_cli_release := "v1.4.4-dzack.1"
 tmux_conf := dotfiles_dir / "tmux.conf"
 tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
+tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
+tmux_systemd_dir := dotfiles_dir / "systemd"
+tmux_bin_dir := dotfiles_dir / "bin"
 
 
 claude_home := home / ".claude"
@@ -109,6 +112,19 @@ install:
     mkdir -p "{{ home }}/.config/tmux-powerline/themes"
     ln -snf "{{ tmux_powerline_theme }}" "{{ home }}/.config/tmux-powerline/themes/my-theme.sh"
     ln -snf "{{ tmux_powerline_config }}" "{{ home }}/.config/tmux-powerline/config.sh"
+    mkdir -p "{{ home }}/.config/tmux-restore/agents"
+    ln -snf "{{ dotfiles_dir }}/tmux-restore/tmux.conf" "{{ home }}/.config/tmux-restore/tmux.conf"
+    for agent_script in "{{ tmux_restore_agents_dir }}"/*.sh; do
+        [ -f "$agent_script" ] && ln -snf "$agent_script" "{{ home }}/.config/tmux-restore/agents/$(basename "$agent_script")"
+    done
+    mkdir -p "{{ home }}/.config/systemd/user" "{{ home }}/.local/bin"
+    ln -snf "{{ tmux_bin_dir }}/tmr" "{{ home }}/.local/bin/tmr"
+    ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
+    ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
+        systemctl --user daemon-reload
+        systemctl --user enable --now tmux-autosave.timer
+    fi
 
     if [ -d "{{ qoder_home }}/skills" ] && [ ! -L "{{ qoder_home }}/skills" ]; then
         echo "Found existing Qoder skills at {{ qoder_home }}/skills"
@@ -156,10 +172,6 @@ install:
     printf "%-30s -> %s\n" "~/.gemini/GEMINI.md" "$(readlink {{ gemini_home }}/GEMINI.md)"
     printf "%-30s -> %s\n" "~/.gemini/AGENTS.md" "$(readlink {{ gemini_home }}/AGENTS.md)"
     printf "%-30s -> %s\n" "~/.config/opencode" "$(readlink {{ opencode_home }})"
-    echo ""
-    echo "System prompts (actual):"
-    [ -f ~/.bashrc ] && grep "export GEMINI_SYSTEM_MD=" ~/.bashrc | tail -n 1
-    [ -f ~/.zshrc ] && grep "export GEMINI_SYSTEM_MD=" ~/.zshrc | tail -n 1
 
 [private]
 _install-skill-cli:
@@ -263,31 +275,35 @@ install-rate-limit-fallback: _link-opencode-home
 sync-mcp-configs *args:
     @cd {{ repo }} && uv run --script mcp/sync_mcp_configs.py {{ args }}
 
-[doc("Update shell rc files with system prompt env vars (internal recipe)")]
+[doc("Update shell rc files (internal recipe)")]
 _update-shell-rc:
     #!/usr/bin/env python3
     from pathlib import Path
     import re
 
-    repo_root = Path("{{ repo }}").resolve()
-    prompt_path = str((repo_root / "opencode/agents/interactive.md").resolve())
-    marker = "# System prompt override for Gemini CLI"
-    block = (
-        f"\n{marker}\n"
-        f"export GEMINI_SYSTEM_MD={prompt_path}\n"
-    )
-    pattern = re.compile(
+    old_gemini_pattern = re.compile(
         r"\n# System prompt override for Gemini CLI\n"
         r"export GEMINI_SYSTEM_MD=.*\n?",
+        re.MULTILINE,
+    )
+    tmux_marker = "# Tmux agent session resurrection aliases"
+    tmux_block = (
+        f"\n{tmux_marker}\n"
+        "alias tmux-resurrect='tmr'\n"
+    )
+    tmux_pattern = re.compile(
+        r"\n# Tmux agent session resurrection aliases\n"
+        r"(?:alias (?:tmux-resurrect|tmr)=.*\n?)+",
         re.MULTILINE,
     )
     for rc_name in (".bashrc", ".zshrc"):
         rc_path = Path.home() / rc_name
         text = rc_path.read_text() if rc_path.exists() else ""
-        if marker in text:
-            text = pattern.sub(block, text, count=1)
+        text = old_gemini_pattern.sub("\n", text)
+        if tmux_marker in text:
+            text = tmux_pattern.sub(tmux_block, text, count=1)
         else:
-            text = text.rstrip("\n") + block
+            text = text.rstrip("\n") + tmux_block
         rc_path.write_text(text.rstrip("\n") + "\n")
 
 
