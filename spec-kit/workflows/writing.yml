@@ -73,7 +73,7 @@ steps:
     or write, read these skills in full with file tools. Each command prints the path of one skill. Every route:
     `skill-cli get writing`, then the specialist that its routing table selects for the audience and purpose of
     this text. A source text exists (every transfer, and a review of a text that has a source): `skill-cli get source-fidelity`,
-    with its worked cases. Every route: the writing rules of the repository''s contribution rules (for example the writing sections of `CONTRIBUTING.md`), in full. The text is mathematical: `skill-cli get mathematical-writing-policy`. The text is a scholarly manuscript: `skill-cli get research-writing`, then `skill-cli
+    with its worked cases. Every route: the writing rules of the repository''s contribution rules (for example the writing sections of `CONTRIBUTING.md`), in full. Every route: each skill that the repository keeps for this kind of text, in full (for example a project skill under `.claude/skills/` whose description names it); `skill-cli` does not list these. The text is mathematical: `skill-cli get mathematical-writing-policy`. The text is a scholarly manuscript: `skill-cli get research-writing`, then `skill-cli
     get research-writing/revision` or `skill-cli get research-writing/synthesis` as the operation requires. A summary,
     a brief or a list of policy identifiers is not a reading. A skill that is complete in the current context needs
     no second reading.'
@@ -125,7 +125,7 @@ steps:
     type: gate
     verdict_input: compare_result
     message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Check the text as it is
-      written, against the assignment and against what you read. transfer: compare the destination with the source
+      written, against the assignment and against what you read. First, every route: name the reader of the text and the job that the reader does with it, and judge whether the whole text does that job. A text that does not do its job returns tasks_appended before any sentence is checked, because no sentence-level correction repairs it. transfer: compare the destination with the source
       unit by unit, give each unit of your list one disposition, and check the names mechanically (`SOURCE011`,
       steps 2 and 3). Every route: check each sentence of the text against the policy index of each skill that the skills stage required and against each writing rule of the repository.
       Mathematical text: check the mathematics that you wrote or changed. Read each statement against its hypotheses

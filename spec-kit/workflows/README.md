@@ -327,7 +327,9 @@ reader at `independent-review`. The reader of a text does not apply the test
 and Frontier reviews of the [Review procedure](#review-procedure). It reads the
 skills that the `read-skills` stage required and the whole source and
 destination, which it finds from the request file and the contribution. It
-reads the repository's writing rules at the starting revision and checks each
+first names the reader of the text and the job that the reader does with it,
+and judges whether the whole text does that job; a text that does not is the
+first finding, before any sentence is checked. It then reads the repository's writing rules at the starting revision and checks each
 sentence that the contribution wrote or changed against each of them and
 against the policy indexes of those skills. It names the rule for each
 departure. For a transfer it applies `SOURCE014` of `source-fidelity`: it
