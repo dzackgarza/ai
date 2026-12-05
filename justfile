@@ -32,6 +32,8 @@ specify_cli_release := "v1.4.4-dzack.1"
 tmux_conf := dotfiles_dir / "tmux.conf"
 tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
+tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
+tmux_systemd_dir := dotfiles_dir / "systemd"
 
 
 claude_home := home / ".claude"
@@ -109,6 +111,17 @@ install:
     mkdir -p "{{ home }}/.config/tmux-powerline/themes"
     ln -snf "{{ tmux_powerline_theme }}" "{{ home }}/.config/tmux-powerline/themes/my-theme.sh"
     ln -snf "{{ tmux_powerline_config }}" "{{ home }}/.config/tmux-powerline/config.sh"
+    mkdir -p "{{ home }}/.config/tmux-restore/agents"
+    for agent_script in "{{ tmux_restore_agents_dir }}"/*.sh; do
+        [ -f "$agent_script" ] && ln -snf "$agent_script" "{{ home }}/.config/tmux-restore/agents/$(basename "$agent_script")"
+    done
+    mkdir -p "{{ home }}/.config/systemd/user"
+    ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
+    ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
+        systemctl --user daemon-reload
+        systemctl --user enable --now tmux-autosave.timer
+    fi
 
     if [ -d "{{ qoder_home }}/skills" ] && [ ! -L "{{ qoder_home }}/skills" ]; then
         echo "Found existing Qoder skills at {{ qoder_home }}/skills"
@@ -281,6 +294,17 @@ _update-shell-rc:
         r"export GEMINI_SYSTEM_MD=.*\n?",
         re.MULTILINE,
     )
+    tmux_marker = "# Tmux agent session resurrection aliases"
+    tmux_block = (
+        f"\n{tmux_marker}\n"
+        "alias tmux-resurrect='tmux attach 2>/dev/null || tmux'\n"
+        "alias tmr='tmux attach 2>/dev/null || tmux'\n"
+    )
+    tmux_pattern = re.compile(
+        r"\n# Tmux agent session resurrection aliases\n"
+        r"(?:alias (?:tmux-resurrect|tmr)=.*\n?)+",
+        re.MULTILINE,
+    )
     for rc_name in (".bashrc", ".zshrc"):
         rc_path = Path.home() / rc_name
         text = rc_path.read_text() if rc_path.exists() else ""
@@ -288,6 +312,10 @@ _update-shell-rc:
             text = pattern.sub(block, text, count=1)
         else:
             text = text.rstrip("\n") + block
+        if tmux_marker in text:
+            text = tmux_pattern.sub(tmux_block, text, count=1)
+        else:
+            text = text.rstrip("\n") + tmux_block
         rc_path.write_text(text.rstrip("\n") + "\n")
 
 
