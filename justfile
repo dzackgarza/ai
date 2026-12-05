@@ -26,7 +26,7 @@ skill_config_dir := home / ".config" / "skill"
 skill_config := skill_config_dir / "config.toml"
 
 
-specify_cli_release := "v1.4.4"
+specify_cli_release := "v1.4.4-dzack.1"
 
 
 tmux_conf := dotfiles_dir / "tmux.conf"
@@ -173,7 +173,7 @@ _install-skill-cli:
 
 [private]
 _install-specify-cli:
-    uv tool install --force specify-cli --from "git+https://github.com/github/spec-kit.git@{{ specify_cli_release }}"
+    uv tool install --force specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@{{ specify_cli_release }}"
 
 [private]
 install-speckit-flow:
