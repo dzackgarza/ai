@@ -4,4 +4,4 @@ Description=Periodic tmux session snapshot (tmux-resurrect)
 [Service]
 Type=oneshot
 Environment=PATH=%h/.local/bin:%h/.opencode/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/bin/env bash -c 'tmux list-sessions >/dev/null 2>&1 && exec "$HOME/.local/share/tmux/plugins/tmux-resurrect/scripts/save.sh" quiet || true'
+ExecStart=/usr/bin/env bash -c 'tmux -L resurrect list-sessions >/dev/null 2>&1 && exec tmux -L resurrect run-shell "$HOME/.local/share/tmux/plugins/tmux-resurrect/scripts/save.sh quiet" || true'

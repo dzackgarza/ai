@@ -34,6 +34,7 @@ tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
 tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
 tmux_systemd_dir := dotfiles_dir / "systemd"
+tmux_bin_dir := dotfiles_dir / "bin"
 
 
 claude_home := home / ".claude"
@@ -112,10 +113,12 @@ install:
     ln -snf "{{ tmux_powerline_theme }}" "{{ home }}/.config/tmux-powerline/themes/my-theme.sh"
     ln -snf "{{ tmux_powerline_config }}" "{{ home }}/.config/tmux-powerline/config.sh"
     mkdir -p "{{ home }}/.config/tmux-restore/agents"
+    ln -snf "{{ dotfiles_dir }}/tmux-restore/tmux.conf" "{{ home }}/.config/tmux-restore/tmux.conf"
     for agent_script in "{{ tmux_restore_agents_dir }}"/*.sh; do
         [ -f "$agent_script" ] && ln -snf "$agent_script" "{{ home }}/.config/tmux-restore/agents/$(basename "$agent_script")"
     done
-    mkdir -p "{{ home }}/.config/systemd/user"
+    mkdir -p "{{ home }}/.config/systemd/user" "{{ home }}/.local/bin"
+    ln -snf "{{ tmux_bin_dir }}/tmr" "{{ home }}/.local/bin/tmr"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
@@ -286,8 +289,7 @@ _update-shell-rc:
     tmux_marker = "# Tmux agent session resurrection aliases"
     tmux_block = (
         f"\n{tmux_marker}\n"
-        "alias tmux-resurrect='tmux new-session -A -s main'\n"
-        "alias tmr='tmux new-session -A -s main'\n"
+        "alias tmux-resurrect='tmr'\n"
     )
     tmux_pattern = re.compile(
         r"\n# Tmux agent session resurrection aliases\n"
