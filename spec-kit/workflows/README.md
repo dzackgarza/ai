@@ -49,12 +49,13 @@ reinitialize an existing feature or replace its governing artifacts. Initializin
 Spec Kit is a prerequisite, not an exemption from the workflow or a mandate
 to invent a feature, issue, separate plan, or unrelated repository setup.
 
-Native gates are machine checkpoints: the coordinating agent performs the
-stage instructions and records the result through `speckit-flow advance`. At
-`review-product-design`, `review-specification`, `analyze` and
-`audit-contribution`, and at the research programme graphs'
-`review-approach` and `review-result`, it delegates the review to a fresh
-non-author subagent and waits for it before recording the returned verdict. No human approval is required.
+Native gates are machine checkpoints: the author performs its stage and
+records its result through `speckit-flow advance`. General software and
+writing graphs use their fixed independent-review instructions. Version 2
+research programme graphs instead obtain independent decisions from the
+native OpenMath coordinator review steps; the worker never submits a review
+verdict. See [Independent authority and delivery](#independent-authority-and-delivery).
+No human approval is required.
 
 ## Global Frontier hooks
 
@@ -388,8 +389,10 @@ use `writing`. Select the actual work type in mixed repositories: an
 infrastructure issue in lean-categories is not a formalization, and a new
 database UI is not a mathematical certificate. Preserve the original
 scope of an editorial-only, source-only or findings-only assignment.
-A delegated independent reviewer is a step of the author's existing run,
-not a new authoring assignment.
+A hosted subagent may help investigate a mathematical question, check
+an argument, or inspect a source. The acceptance decision belongs to
+the independent coordinator review of the worker's existing native run;
+it is not a new authoring assignment.
 
 Start a new work unit with the named native graph:
 
@@ -459,7 +462,7 @@ Outcome: in-progress
 
 Change the outcome to the actual gate verdict before advancing (or
 `blocked` before recording a genuine external blocker). The remainder
-is the actual work context described above. Version 1.1 domain graphs
+is the actual work context described above. Domain graphs from version 1.1 onward
 declare the required context input; `speckit-flow advance` refuses a
 non-retry transition with missing or stale context. This is a persistence
 check, not a check of the mathematical or product claim.
@@ -495,18 +498,19 @@ work. Do not substitute a convenient subset, a special case, another
 source problem or an unrelated infrastructure task for the original
 obligation.
 
-The domain verification stage admits `verified` only for the complete
-original result. An actual result with another required action remaining
+The domain verification stage is an author self-check. It admits
+`verified` only when the complete original candidate is ready for
+independent review; it does not accept the result. An actual result with another required action remaining
 returns `continue`; a correctable defect in the current method returns
 `repair`. Both return to the next executable action without repeating
 unchanged source grounding or approach review. A source-grounded failure
 of the method itself returns `reconsider` and reopens method selection
 and its independent review. The independent result review must examine
 the actual result and original full acceptance; it has the same distinction
-between a correctable defect and an invalid approach. It returns
+between a correctable defect and an invalid approach. The independent reviewer returns
 `accepted` only when every substantive requirement holds. Delivery
 alone is not a reason to repeat an accepted mathematical result or code
-repair; recover the actual publication path in the delivery stage.
+repair; recover the actual publication path in the native delivery loop.
 Reuse unchanged accepted evidence. Do not park substantive objections as
 debt or claim a smaller result closes the parent. Complete actionable
 local work before declaring a separate unavailable external dependency.
@@ -525,9 +529,88 @@ computation obligations, and its stated work order; never impose extra
 performance or validation requirements. Required prose review remains
 mathematical reading, not speculative code bug review.
 
-### Research programme reviewer prompt
+### Independent authority and delivery
 
-Use the following fixed prompt. Fill only the repository, run ID and
+Version 2 domain graphs use the native shell steps in their own YAML
+definitions and the existing
+[OpenMath coordinator graph](openmath-orchestrator.yml). The owner and
+the independently reviewed allocation establish the original obligation.
+The worker proposes a method and authors the result; the fresh reviewer
+judges them against that obligation. Neither the worker nor its
+subagents supply the review decision to the engine.
+
+The native intake records the starting Git commit and actual source tree
+with a temporary index. It preserves pre-existing dirty paths and freezes
+the original request before approach selection. Later owner corrections
+are append-only and require a new approach approval before implementation.
+An approach review identifies the actual owner-fixed source files.
+The native guards compare those files against the original source;
+where the owner permits task completion marks, only checkbox changes
+are permitted. Source changes during unapproved approach selection
+fail the preparation step. The actual reviewed candidate, not a worker
+summary, is the basis for result review.
+
+At an `await-approach-review`, `await-result-review`, or
+`await-delivery-review` gate, the native preparation output identifies
+the exact private review directory. The worker preserves its workspace
+and pauses there for the coordinator. The only non-retry outcome is
+`received`, and the following shell step validates the receipt against
+the current run, phase, original request, actual candidate tree and
+prepared evidence digest. The graph consumes the independently returned
+verdict; a missing, changed, forged, or stale receipt does not advance
+to authoring or completion. Read the signed findings before continuing
+the exact next action. A premature received outcome that failed the
+shell check is recovered with `speckit-flow resume RUN_ID` after the
+actual receipt arrives.
+
+The coordinator's existing native proposal review chooses the real
+pending review and a reviewer meeting the repository's model rules.
+Its proposal names the exact project-relative review directory and
+reviewer model in `worker-review.json` (null when no worker review is
+proposed). The engine collects the original source index, native state,
+frozen request and workflow, actual Git evidence and relevant previous
+receipts. After the independent allocation review, the engine launches
+a fresh local OpenCode domain reviewer with the fixed prompt in
+`openmath-orchestrator.yml`. It reads original authority before candidate
+material and writes only its own report and verdict. The native step
+on rack signs that actual verdict and transfers the receipt through the
+existing provider file interface. The coordinator sends the continuation
+message itself; no script drives a hosted chat. A receipt authorizes only
+the corresponding decision, not another task or final publication.
+
+The review authority's dedicated private key is on rack at
+`~/.local/state/speckit-review/authority`. The allowed public signer is
+versioned with the shared workflow source and embedded in the native
+definitions. The worker needs Git, Python and OpenSSH's `ssh-keygen -Y`
+verification support, but never the private key. A missing signing or
+verification prerequisite must fail explicitly. Do not regenerate or
+copy the private key to workers. Review records remain in private native
+run directories, not in research artifacts.
+
+Commit the attributable result locally before requesting result review;
+preserve unrelated pre-existing changes. The original contract and
+approved approach may require actual red or CI checkpoint publication.
+Such checkpoints are not final acceptance. After independent result
+acceptance, `deliver` performs only the authorized delivery action.
+A Git delivery is checked against the actual remote ref, including the
+reviewed commit and changed source bytes. A delivery with external
+acceptance obligations is independently checked at the native delivery
+review. A delivery failure with unchanged source returns to delivery,
+not new research. A substantive change returns to the result correction
+loop. The workflow cannot complete on a worker's submission alone.
+
+These are guards at the native workflow boundary. OpenMath's hosted
+tool permissions are not per-workflow-stage permissions: the graph
+cannot intercept arbitrary out-of-band shell or GitHub operations, or
+forbid the hosted model from ending a turn. The coordinator therefore
+inspects actual landed changes and resumes an actionable idle worker
+instead of treating an unexplained stop or premature publication as
+completion. Never describe a checkpoint or an idle worker as an accepted
+obligation.
+
+### Research programme reviewer prompt (existing immutable version 1 runs)
+
+For an existing immutable version 1 run, use the following fixed prompt. Fill only the repository, run ID and
 actual stage; list the paths of the artifact and evidence below it.
 The author gives no interpretation of the assignment, scope, standard
 or result. The reviewer must be a fresh non-author agent; use the
@@ -589,15 +672,16 @@ durable work context at the exact workspace. The next dispatch must name
 the existing workspace, native run ID, current stage, and next executable
 action, not reconstruct the assignment from a chat summary. A native run's definition is
 immutable: do not fabricate new stages, abandon a valid run or start a
-duplicate merely to change the workflow. If the active run predates these
-graphs, execute the missing source-grounding, approach and independent
+duplicate merely to change the workflow. If the active run predates version 2, execute the missing source-grounding, approach and independent
 domain-review obligations at its next applicable stage before further
 authoring; independently review already-produced work before acceptance.
 Recover missing request/work context at the existing run from actual
 sources and artifacts, without falsifying prior stage receipts. Retain
 the evidence and original native identity. The next genuinely new
-work unit uses the selected new graph. A pause, blocked issue or no active
-chat is not authorization to dispatch.
+work unit uses the selected new graph. A version-2 worker waiting at a
+native review gate has an authorized pause and an exact request to review;
+its verdict belongs to the native receipt path. A pause, blocked issue or no active
+chat is not authorization to dispatch a different obligation.
 
 ## OpenMath orchestration
 

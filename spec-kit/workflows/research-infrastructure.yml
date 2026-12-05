@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-infrastructure
   name: Research environment and development feedback
-  version: 1.1.0
+  version: 2.0.0
   description: Research environment and development feedback with independent source-grounded review and verified
     delivery
 requires:
@@ -27,16 +27,10 @@ inputs:
   choose_supported_remedy_result:
     type: string
     default: ''
-  review_approach_result:
-    type: string
-    default: ''
   repair_environment_result:
     type: string
     default: ''
   verify_research_consumer_result:
-    type: string
-    default: ''
-  review_result_result:
     type: string
     default: ''
   deliver_result:
@@ -48,7 +42,27 @@ inputs:
   select_next_action_result:
     type: string
     default: ''
+  await_approach_review_result:
+    type: string
+    default: ''
+  await_result_review_result:
+    type: string
+    default: ''
+  await_delivery_review_result:
+    type: string
+    default: ''
 steps:
+- id: capture-baseline
+  type: shell
+  strict: true
+  timeout: 120
+  output_format: json
+  env:
+    REVIEW_RUN_ID: '{{ context.run_id }}'
+    REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+    REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+    REVIEW_WORKFLOW: research-infrastructure
+  run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" baseline "$REVIEW_RUN_ID"
 - id: intake
   type: gate
   verdict_input: intake_result
@@ -72,19 +86,45 @@ steps:
     for them. Record actual checkout and remote baseline revision, all current local changes and actual source
     files, known accepted outputs, failed approaches and precise remaining obligations. Do not begin a new
     work unit just because the chat is new. Before advancing write request.md and work.md using the Durable
-    work context contract, including the exact native occurrence and outcome.'
+    work context contract, including the exact native occurrence and outcome. The native baseline records source
+    bytes before intake. Do not change product source, specifications, plan or task text here. Existing owner-approved
+    requirements and implementation tasks are fixed inputs unless the original assignment explicitly authorizes
+    changing them. The independent reviewer verifies the original authority and names fixed paths, not the
+    author. Preserve actual later owner corrections by append only.'
   options:
   - grounded
   - reject
   on_reject: retry
+- id: freeze-request
+  type: shell
+  strict: true
+  timeout: 120
+  output_format: json
+  env:
+    REVIEW_RUN_ID: '{{ context.run_id }}'
+    REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+    REVIEW_BASE_HEAD: '{{ steps.capture-baseline.output.data.head }}'
+    REVIEW_BASE_TREE: '{{ steps.capture-baseline.output.data.tree }}'
+  run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" freeze "$REVIEW_RUN_ID"
 - id: substantive-loop
   type: do-while
-  condition: '{{ not (steps.review-approach.output.choice == ''accepted'' and (steps.select-next-action.output.choice
+  condition: '{{ not (steps.review-approach.output.data.verdict == ''accepted'' and (steps.select-next-action.output.choice
     == ''selected'' and steps.repair-environment.output.choice == ''produced'' and steps.verify-research-consumer.output.choice
-    == ''verified'' and steps.review-result.output.choice == ''accepted'' and steps.deliver.output.choice ==
-    ''delivered'')) }}'
+    == ''verified'' and steps.review-result.output.data.verdict == ''accepted'' and (steps.deliver.output.choice
+    == ''submitted'' and ((steps.review-result.output.data.publication.kind == ''git'' and steps.verify-publication.output.data.verified
+    == true) or (steps.review-result.output.data.publication.kind == ''independent'' and steps.review-delivery.output.data.verdict
+    == ''accepted''))))) }}'
   max_iterations: 10
   steps:
+  - id: begin-approach
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      REVIEW_RUN_ID: '{{ context.run_id }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+    run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" snapshot
   - id: identify-consumer
     type: gate
     verdict_input: identify_consumer_result
@@ -103,7 +143,8 @@ steps:
       Durable work context section. Record the actual stage decision, evidence and concrete next action before
       advancing, and update the current action after each meaningful change or long-running operation before
       losing context. The record, sources and actual artifacts must let a fresh agent continue without reading
-      chat history.'
+      chat history. Keep proposed designs and reasoning in the private run; no edits to product source or existing
+      governing requirements before independent approach acceptance.'
     options:
     - established
     - reject
@@ -127,47 +168,74 @@ steps:
       defined in the shared runbook''s Durable work context section. Record the actual stage decision, evidence
       and concrete next action before advancing, and update the current action after each meaningful change
       or long-running operation before losing context. The record, sources and actual artifacts must let a
-      fresh agent continue without reading chat history.'
+      fresh agent continue without reading chat history. Keep proposed designs and reasoning in the private
+      run; no edits to product source or existing governing requirements before independent approach acceptance.'
     options:
     - established
     - reject
     on_reject: retry
-  - id: review-approach
+  - id: prepare-approach-review
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      REVIEW_RUN_ID: '{{ context.run_id }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+      REVIEW_BASE_HEAD: '{{ steps.capture-baseline.output.data.head }}'
+      REVIEW_BASE_TREE: '{{ steps.capture-baseline.output.data.tree }}'
+      REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+      REVIEW_PHASE_TREE: '{{ steps.begin-approach.output.data.tree }}'
+      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+      REVIEW_WORKFLOW: research-infrastructure
+      REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" prepare "$REVIEW_RUN_ID" approach
+  - id: await-approach-review
     type: gate
-    verdict_input: review_approach_result
-    message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review using
-      the fixed Research programme reviewer prompt in the shared runbook. Supply only repository, run ID, stage
-      and actual evidence paths, not the author''s framing or conclusions. Record the actual written assessment
-      and its unchanged verdict in the private run directory. Reuse independent review only for unchanged relevant
-      inputs and evidence. Return repair for any unresolved substantive objection; accepted only when none
-      remains. Missing required evidence or unavailable review capability cannot pass. Domain review: Independently
-      inspect the actual consumer failure or requested interaction and supported upstream mechanisms. Check
-      the remedy addresses the root cause and has a real consumer-based acceptance path. Reject infrastructure
+    verdict_input: await_approach_review_result
+    message: 'Work unit: {{ inputs.work_unit }}. The engine has frozen the actual approach review evidence
+      at {{ steps.prepare-approach-review.output.data.directory }}. Stop at this authorized review pause; preserve
+      the workspace and exact candidate. A fresh independent reviewer, not the author, decides. The coordinator
+      delivers a signed receipt.json for this request. Use hosted subagents for exploration if useful, but
+      their author-reported conclusions cannot advance this acceptance boundary. When that receipt actually
+      exists, update the work.md occurrence and outcome and advance received; do not supply an acceptance verdict
+      or write a receipt. No source or acceptance edits while awaiting review. Independent reviewer standard:
+      Independently inspect the actual consumer failure or requested interaction and supported upstream mechanisms.
+      Check the remedy addresses the root cause and has a real consumer-based acceptance path. Reject infrastructure
       work for its own sake, irrelevant optimization or installs/isolated green probes that do not enable the
       promised mathematical workflow. For a findings-only assignment assess the proposed examination and its
-      source standard without authorizing corrections. On entry read the native run''s request.md and work.md
-      using the workspace and run directory returned by speckit-flow next. Keep work.md current as defined
-      in the shared runbook''s Durable work context section. Record the actual stage decision, evidence and
-      concrete next action before advancing, and update the current action after each meaningful change or
-      long-running operation before losing context. The record, sources and actual artifacts must let a fresh
-      agent continue without reading chat history.'
+      source standard without authorizing corrections.'
     options:
-    - accepted
-    - repair
+    - received
     - reject
     on_reject: retry
+  - id: review-approach
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      REVIEW_RUN_ID: '{{ context.run_id }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+      REVIEW_DIRECTORY: '{{ steps.prepare-approach-review.output.data.directory }}'
+      REVIEW_REQUEST_SHA: '{{ steps.prepare-approach-review.output.data.request_sha256 }}'
+      REVIEW_PHASE: approach
+      REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" consume "$REVIEW_DIRECTORY"
   - id: work-if-reviewed
     type: if
-    condition: '{{ steps.review-approach.output.choice == ''accepted'' }}'
+    condition: '{{ steps.review-approach.output.data.verdict == ''accepted'' }}'
     then:
     - id: execution-loop
       type: do-while
       condition: '{{ not (steps.select-next-action.output.choice == ''selected'' and steps.repair-environment.output.choice
-        == ''produced'' and steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.choice
-        == ''accepted'' and steps.deliver.output.choice == ''delivered'') and not (steps.select-next-action.output.choice
+        == ''produced'' and steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.data.verdict
+        == ''accepted'' and (steps.deliver.output.choice == ''submitted'' and ((steps.review-result.output.data.publication.kind
+        == ''git'' and steps.verify-publication.output.data.verified == true) or (steps.review-result.output.data.publication.kind
+        == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted'')))) and not (steps.select-next-action.output.choice
         == ''reconsider'' or (steps.select-next-action.output.choice == ''selected'' and (steps.repair-environment.output.choice
         == ''reconsider'' or (steps.repair-environment.output.choice == ''produced'' and (steps.verify-research-consumer.output.choice
-        == ''reconsider'' or (steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.choice
+        == ''reconsider'' or (steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.data.verdict
         == ''reconsider'')))))) }}'
       max_iterations: 10
       steps:
@@ -187,7 +255,11 @@ steps:
           by speckit-flow next. Keep work.md current as defined in the shared runbook''s Durable work context
           section. Record the actual stage decision, evidence and concrete next action before advancing, and
           update the current action after each meaningful change or long-running operation before losing context.
-          The record, sources and actual artifacts must let a fresh agent continue without reading chat history.'
+          The record, sources and actual artifacts must let a fresh agent continue without reading chat history.
+          Read the actual signed approach review and frozen reviewed work.md at the current prepare-approach-review
+          output directory. Treat them and the owner-fixed inputs as authority for this action. An appended
+          owner correction that changes acceptance requires reconsider and a fresh approach review before editing.
+          Fix defects without changing the standard to match the result.'
         options:
         - selected
         - reconsider
@@ -197,6 +269,18 @@ steps:
         type: if
         condition: '{{ steps.select-next-action.output.choice == ''selected'' }}'
         then:
+        - id: guard-approved-approach
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_DIRECTORY: '{{ steps.prepare-approach-review.output.data.directory }}'
+            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-approach-review.output.data.request_sha256 }}'
+          run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" guard "$REVIEW_DIRECTORY" approach
         - id: repair-environment
           type: gate
           verdict_input: repair_environment_result
@@ -220,7 +304,12 @@ steps:
             in the shared runbook''s Durable work context section. Record the actual stage decision, evidence
             and concrete next action before advancing, and update the current action after each meaningful
             change or long-running operation before losing context. The record, sources and actual artifacts
-            must let a fresh agent continue without reading chat history.'
+            must let a fresh agent continue without reading chat history. A genuine required red or CI checkpoint
+            may be committed or published only where the reviewed approach and existing owner contract authorize
+            that specific checkpoint. It is not final acceptance. Preserve fixed requirements and the original
+            dirty source. Commit attributable candidate changes locally before result review; keep original
+            unrelated changes untouched. Do not publish the final result or close the owning issue before independent
+            result acceptance.'
           options:
           - produced
           - reconsider
@@ -230,6 +319,18 @@ steps:
           type: if
           condition: '{{ steps.repair-environment.output.choice == ''produced'' }}'
           then:
+          - id: guard-fixed-inputs
+            type: shell
+            strict: true
+            timeout: 120
+            output_format: json
+            env:
+              REVIEW_RUN_ID: '{{ context.run_id }}'
+              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+              REVIEW_DIRECTORY: '{{ steps.prepare-approach-review.output.data.directory }}'
+              REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+              REVIEW_REQUEST_SHA: '{{ steps.prepare-approach-review.output.data.request_sha256 }}'
+            run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" guard "$REVIEW_DIRECTORY" approach
           - id: verify-research-consumer
             type: gate
             verdict_input: verify_research_consumer_result
@@ -255,7 +356,8 @@ steps:
               section. Record the actual stage decision, evidence and concrete next action before advancing,
               and update the current action after each meaningful change or long-running operation before losing
               context. The record, sources and actual artifacts must let a fresh agent continue without reading
-              chat history.'
+              chat history. This is an author self-check only. Verified means a candidate is ready for independent
+              review, not that it is accepted.'
             options:
             - verified
             - continue
@@ -267,86 +369,232 @@ steps:
             type: if
             condition: '{{ steps.verify-research-consumer.output.choice == ''verified'' }}'
             then:
-            - id: review-result
+            - id: prepare-result-review
+              type: shell
+              strict: true
+              timeout: 120
+              output_format: json
+              env:
+                REVIEW_RUN_ID: '{{ context.run_id }}'
+                REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                REVIEW_BASE_HEAD: '{{ steps.capture-baseline.output.data.head }}'
+                REVIEW_BASE_TREE: '{{ steps.capture-baseline.output.data.tree }}'
+                REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                REVIEW_APPROACH: '{{ steps.prepare-approach-review.output.data.directory }}'
+                REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                REVIEW_WORKFLOW: research-infrastructure
+                REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+                REVIEW_APPROACH_SHA: '{{ steps.prepare-approach-review.output.data.request_sha256 }}'
+              run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" prepare "$REVIEW_RUN_ID" result
+            - id: await-result-review
               type: gate
-              verdict_input: review_result_result
-              message: 'Work unit: {{ inputs.work_unit }}. Obtain a genuine fresh independent non-author review
-                using the fixed Research programme reviewer prompt in the shared runbook. Supply only repository,
-                run ID, stage and actual evidence paths, not the author''s framing or conclusions. Record the
-                actual written assessment and its unchanged verdict in the private run directory. Reuse independent
-                review only for unchanged relevant inputs and evidence. Return repair for a concrete defect
-                of the result within the accepted approach, reconsider for a defect in the approach itself;
-                accepted only when none remains. Missing required evidence or unavailable review capability
-                cannot pass. Apply the shared contribution alignment procedure or writing reader procedure,
-                as appropriate. Domain review: Independently inspect original consumer, actual fix and real
-                result; verify required published image and source attribution or actual developer feedback
-                loop. Review supported remedy and real acceptance/test quality, not installed tools, plan edits
-                or green unrelated checks. On a findings-only assignment review each finding against its actual
-                source and authorized scope; do not demand that the reviewer fix the subject. Return the actual
-                verdict and exact required correction. Preserve accepted unchanged evidence and check the repair,
-                not another full independent review of unchanged work. Do not authorize publication of a report
-                or a narrowed result as the original goal. On entry read the native run''s request.md and work.md
-                using the workspace and run directory returned by speckit-flow next. Keep work.md current as
-                defined in the shared runbook''s Durable work context section. Record the actual stage decision,
-                evidence and concrete next action before advancing, and update the current action after each
-                meaningful change or long-running operation before losing context. The record, sources and
-                actual artifacts must let a fresh agent continue without reading chat history.'
+              verdict_input: await_result_review_result
+              message: 'Work unit: {{ inputs.work_unit }}. The engine has frozen the actual result review evidence
+                at {{ steps.prepare-result-review.output.data.directory }}. Stop at this authorized review
+                pause; preserve the workspace and exact candidate. A fresh independent reviewer, not the author,
+                decides. The coordinator delivers a signed receipt.json for this request. Use hosted subagents
+                for exploration if useful, but their author-reported conclusions cannot advance this acceptance
+                boundary. When that receipt actually exists, update the work.md occurrence and outcome and
+                advance received; do not supply an acceptance verdict or write a receipt. No source or acceptance
+                edits while awaiting review. Independent reviewer standard: Independently inspect original
+                consumer, actual fix and real result; verify required published image and source attribution
+                or actual developer feedback loop. Review supported remedy and real acceptance/test quality,
+                not installed tools, plan edits or green unrelated checks. On a findings-only assignment review
+                each finding against its actual source and authorized scope; do not demand that the reviewer
+                fix the subject. State the actual verdict and exact required correction. Preserve accepted
+                unchanged evidence and check the repair, not another full independent review of unchanged work.
+                Do not authorize publication of a report or a narrowed result as the original goal. Name the
+                actual publication path: for a Git delivery specify the exact required destination refs/heads/...
+                under origin; for a non-Git result or where issue, PR, CI, image or other actual external acceptance
+                evidence must still be verified, select independent. Do not accept a candidate whose mathematical
+                or functional obligations remain unmet; checkpoint publication is not final acceptance.'
               options:
-              - accepted
-              - repair
-              - reconsider
+              - received
               - reject
               on_reject: retry
+            - id: review-result
+              type: shell
+              strict: true
+              timeout: 120
+              output_format: json
+              env:
+                REVIEW_RUN_ID: '{{ context.run_id }}'
+                REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+                REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+                REVIEW_PHASE: result
+                REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+              run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" consume "$REVIEW_DIRECTORY"
             - id: deliver-if-reviewed
               type: if
-              condition: '{{ steps.review-result.output.choice == ''accepted'' }}'
+              condition: '{{ steps.review-result.output.data.verdict == ''accepted'' }}'
               then:
-              - id: deliver
-                type: gate
-                verdict_input: deliver_result
-                message: 'Work unit: {{ inputs.work_unit }}. Deliver only the exact independently accepted
-                  result and the full original authorized obligation. Verify the actual publication, revision,
-                  consumer, certificate or issue closure required at the existing owner. For review-only work
-                  deliver findings and leave the reviewed artifact unchanged. Repair publication failure here
-                  when the artifact is unchanged. Return repair for any remaining substantive obligation or
-                  changed reviewed material; obtain the affected independent review again. Return delivered
-                  only after verified delivery. A narrower child, a report, or an issue update does not close
-                  the parent. Execute publication at this stage. If the accepted artifact is unchanged and
-                  delivery alone failed, repair the actual publication path here; preserve the actual remote
-                  job/receipt and resume it, not a new mathematical or code investigation. On entry read the
-                  native run''s request.md and work.md using the workspace and run directory returned by speckit-flow
-                  next. Keep work.md current as defined in the shared runbook''s Durable work context section.
-                  Record the actual stage decision, evidence and concrete next action before advancing, and
-                  update the current action after each meaningful change or long-running operation before losing
-                  context. The record, sources and actual artifacts must let a fresh agent continue without
-                  reading chat history.'
-                options:
-                - delivered
-                - repair
-                - reject
-                on_reject: retry
+              - id: guard-approved-result
+                type: shell
+                strict: true
+                timeout: 120
+                output_format: json
+                env:
+                  REVIEW_RUN_ID: '{{ context.run_id }}'
+                  REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                  REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+                  REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                  REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+                run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" guard "$REVIEW_DIRECTORY" result
+              - id: delivery-loop
+                type: do-while
+                condition: '{{ not (steps.deliver.output.choice == ''submitted'' and ((steps.review-result.output.data.publication.kind
+                  == ''git'' and steps.verify-publication.output.data.verified == true) or (steps.review-result.output.data.publication.kind
+                  == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and not
+                  (steps.deliver.output.choice == ''repair_result'') }}'
+                max_iterations: 10
+                steps:
+                - id: deliver
+                  type: gate
+                  verdict_input: deliver_result
+                  message: 'Work unit: {{ inputs.work_unit }}. Read the signed result receipt at {{ steps.prepare-result-review.output.data.directory
+                    }}. Perform only its authorized actual publication or delivery action, with the original
+                    acceptance and exact reviewed candidate unchanged. Record actual destination and receipt,
+                    remote revision, issue/CI/job evidence as applicable in work.md. Submit submitted only
+                    after the actual action and its evidence exist; retry_delivery for a publication failure
+                    with unchanged source; repair_result if the reviewed source or substantive result must
+                    change. The engine verifies delivery; this action is not self-certification. Do not close
+                    a parent with unresolved original obligations. Continue from the native work record; no
+                    new assignment or process report.'
+                  options:
+                  - submitted
+                  - retry_delivery
+                  - repair_result
+                  - reject
+                  on_reject: retry
+                - id: check-submission
+                  type: if
+                  condition: '{{ steps.deliver.output.choice == ''submitted'' }}'
+                  then:
+                  - id: guard-published-result
+                    type: shell
+                    strict: true
+                    timeout: 120
+                    output_format: json
+                    env:
+                      REVIEW_RUN_ID: '{{ context.run_id }}'
+                      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                      REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+                      REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                      REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+                    run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" guard "$REVIEW_DIRECTORY"
+                      result
+                  - id: check-delivery-kind
+                    type: if
+                    condition: '{{ steps.review-result.output.data.publication.kind == ''git'' }}'
+                    then:
+                    - id: verify-publication
+                      type: shell
+                      strict: true
+                      timeout: 120
+                      output_format: json
+                      env:
+                        REVIEW_RUN_ID: '{{ context.run_id }}'
+                        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                        REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+                        REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+                      run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" published "$REVIEW_DIRECTORY"
+                    else:
+                    - id: prepare-delivery-review
+                      type: shell
+                      strict: true
+                      timeout: 120
+                      output_format: json
+                      env:
+                        REVIEW_RUN_ID: '{{ context.run_id }}'
+                        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                        REVIEW_BASE_HEAD: '{{ steps.capture-baseline.output.data.head }}'
+                        REVIEW_BASE_TREE: '{{ steps.capture-baseline.output.data.tree }}'
+                        REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                        REVIEW_APPROACH: '{{ steps.prepare-approach-review.output.data.directory }}'
+                        REVIEW_RESULT: '{{ steps.prepare-result-review.output.data.directory }}'
+                        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+                        REVIEW_WORKFLOW: research-infrastructure
+                        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision
+                          }}'
+                        REVIEW_APPROACH_SHA: '{{ steps.prepare-approach-review.output.data.request_sha256 }}'
+                        REVIEW_RESULT_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+                      run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" prepare "$REVIEW_RUN_ID"
+                        delivery
+                    - id: await-delivery-review
+                      type: gate
+                      verdict_input: await_delivery_review_result
+                      message: 'Work unit: {{ inputs.work_unit }}. The engine has frozen the actual delivery
+                        review evidence at {{ steps.prepare-delivery-review.output.data.directory }}. Stop
+                        at this authorized review pause; preserve the workspace and exact candidate. A fresh
+                        independent reviewer, not the author, decides. The coordinator delivers a signed receipt.json
+                        for this request. Use hosted subagents for exploration if useful, but their author-reported
+                        conclusions cannot advance this acceptance boundary. When that receipt actually exists,
+                        update the work.md occurrence and outcome and advance received; do not supply an acceptance
+                        verdict or write a receipt. No source or acceptance edits while awaiting review. Independent
+                        reviewer standard: Independently check the actual delivery or external acceptance evidence,
+                        not the earlier proof or source again. Read the exact accepted result and actual destination/revision,
+                        consumer, CI/image/certificate or issue state required by the original assignment.
+                        Accept only if the actual unchanged result has been delivered and every required external
+                        obligation holds. A claimed push or issue update is not delivery. Return repair for
+                        a concrete remaining delivery defect.'
+                      options:
+                      - received
+                      - reject
+                      on_reject: retry
+                    - id: review-delivery
+                      type: shell
+                      strict: true
+                      timeout: 120
+                      output_format: json
+                      env:
+                        REVIEW_RUN_ID: '{{ context.run_id }}'
+                        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                        REVIEW_DIRECTORY: '{{ steps.prepare-delivery-review.output.data.directory }}'
+                        REVIEW_REQUEST_SHA: '{{ steps.prepare-delivery-review.output.data.request_sha256 }}'
+                        REVIEW_PHASE: delivery
+                        REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+                      run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" consume "$REVIEW_DIRECTORY"
+              - id: delivery-not-complete
+                type: if
+                condition: '{{ not (steps.deliver.output.choice == ''submitted'' and ((steps.review-result.output.data.publication.kind
+                  == ''git'' and steps.verify-publication.output.data.verified == true) or (steps.review-result.output.data.publication.kind
+                  == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and not
+                  (steps.deliver.output.choice == ''repair_result'') }}'
+                then:
+                - id: delivery-not-complete-failure
+                  type: shell
+                  strict: true
+                  run: printf '%s\n' 'Delivery remains unverified; retain the actual native obligation and
+                    evidence' >&2; exit 1
     - id: execution-not-complete
       type: if
       condition: '{{ not (steps.select-next-action.output.choice == ''selected'' and steps.repair-environment.output.choice
-        == ''produced'' and steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.choice
-        == ''accepted'' and steps.deliver.output.choice == ''delivered'') and not (steps.select-next-action.output.choice
+        == ''produced'' and steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.data.verdict
+        == ''accepted'' and (steps.deliver.output.choice == ''submitted'' and ((steps.review-result.output.data.publication.kind
+        == ''git'' and steps.verify-publication.output.data.verified == true) or (steps.review-result.output.data.publication.kind
+        == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted'')))) and not (steps.select-next-action.output.choice
         == ''reconsider'' or (steps.select-next-action.output.choice == ''selected'' and (steps.repair-environment.output.choice
         == ''reconsider'' or (steps.repair-environment.output.choice == ''produced'' and (steps.verify-research-consumer.output.choice
-        == ''reconsider'' or (steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.choice
+        == ''reconsider'' or (steps.verify-research-consumer.output.choice == ''verified'' and steps.review-result.output.data.verdict
         == ''reconsider'')))))) }}'
       then:
       - id: execution-not-complete-failure
         type: shell
-        run: printf '%s\n' 'Execution did not converge; retain the current work context and unresolved original
-          obligation' >&2; exit 1
+        strict: true
+        run: printf '%s\n' 'Execution remains unresolved; retain current work context and original obligation'
+          >&2; exit 1
 - id: not-complete
   type: if
-  condition: '{{ not (steps.review-approach.output.choice == ''accepted'' and (steps.select-next-action.output.choice
+  condition: '{{ not (steps.review-approach.output.data.verdict == ''accepted'' and (steps.select-next-action.output.choice
     == ''selected'' and steps.repair-environment.output.choice == ''produced'' and steps.verify-research-consumer.output.choice
-    == ''verified'' and steps.review-result.output.choice == ''accepted'' and steps.deliver.output.choice ==
-    ''delivered'')) }}'
+    == ''verified'' and steps.review-result.output.data.verdict == ''accepted'' and (steps.deliver.output.choice
+    == ''submitted'' and ((steps.review-result.output.data.publication.kind == ''git'' and steps.verify-publication.output.data.verified
+    == true) or (steps.review-result.output.data.publication.kind == ''independent'' and steps.review-delivery.output.data.verdict
+    == ''accepted''))))) }}'
   then:
   - id: substantive-not-complete-failure
     type: shell
-    run: printf '%s\n' 'Original substantive obligation or independent review remains unresolved; delivery
-      is not authorized' >&2; exit 1
+    strict: true
+    run: printf '%s\n' 'Original obligation or independent review remains unresolved; delivery is not authorized'
+      >&2; exit 1
