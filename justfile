@@ -228,7 +228,7 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
-[doc("Exercise the shared workflow with the real Spec Kit CLI and disposable runs.")]
+[doc("Validate owner-sdd with the native parser and exercise OpenMath service integration.")]
 [private]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"

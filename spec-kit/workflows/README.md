@@ -22,8 +22,8 @@ task, as the global instructions define it, takes no run and no reviewer; its
 commit declares it with `SPECKIT_TRIVIAL=1 git commit`. A prose deliverable enters the writing workflow;
 the rest of this runbook, except the named writing and orchestration sections,
 describes `owner-sdd`. Under `owner-sdd`, an assignment to update only one
-artifact still uses the source route; it does not authorize product
-implementation. A pure
+artifact does not authorize product implementation: use `design-source` for
+product behavior design or specification, and `source` for other source edits. A pure
 question without a work assignment requires an answer, not a workflow run.
 No agent may decide that a repository is too unusual or insufficiently
 initialized to use Spec Kit.
@@ -48,8 +48,9 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 Native gates are machine checkpoints: the coordinating agent performs the
 stage instructions and records the result through `speckit-flow advance`. At
-`analyze` and at `audit-contribution`, it delegates the review to a fresh
-subagent and waits for it before recording the returned verdict. No human approval is required.
+`review-product-design`, `review-specification`, `analyze` and
+`audit-contribution`, it delegates the review to a fresh non-author subagent
+and waits for it before recording the returned verdict. No human approval is required.
 
 ## Global Frontier hooks
 
@@ -154,13 +155,14 @@ Intake classifies the actual requirements and current evidence:
 
 | Intake result | Next stage and obligations |
 | --- | --- |
-| `feature` | Specify new requirements, then plan, checklist, tasks and analysis. |
-| `revise` | Revise the existing specification in place, then update affected downstream artifacts. |
-| `plan` | Complete missing/stale plan; reuse the valid spec. |
-| `checklist` | Complete required requirements review; reuse valid spec and plan. |
-| `tasks` | Complete missing/stale tasks; reuse valid preceding artifacts. |
-| `analyze` | Analyze complete current feature artifacts. |
-| `bug` | Reproduce the observed failure and commit its meaningful red regression before correction. Then establish the focused repair and acceptance plan. |
+| `feature` | Design and independently review the feature, specify it and independently review the specification, then plan, checklist, tasks and analysis. |
+| `revise` | Reconsider and review the design, revise the governing specification in place, review it and update affected downstream artifacts. |
+| `plan` | Review the actual design and spec before completing the missing/stale plan. |
+| `checklist` | Review the actual design and spec before completing the requirements review. |
+| `tasks` | Review the actual design and spec before completing missing/stale tasks. |
+| `analyze` | Review the actual design and spec before analyzing current feature artifacts. |
+| `bug` | Reproduce the failure and commit its meaningful red regression before correction. Establish and review the intended interaction and focused repair contract before implementation. |
+| `design-source` | Design and review the explicitly requested behavior or specification artifact without implementing it. |
 | `research` | Establish the research question, literature, definitions, and proof/verification obligations. |
 | `source` | Perform the authorized source or artifact correction directly; no manufactured feature or implementation authorization. |
 | `diagnose` | Reproduce and diagnose only; no repair or scope expansion. |
@@ -173,6 +175,160 @@ unchanged regression must pass after the real fix. A direct text/policy
 correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
+
+## Product design
+
+The source of requirements is the owner's actual goal, not an existing
+implementation, a proposed control or a generated specification. Use
+[Nielsen's interaction-design heuristics](https://www.nngroup.com/articles/ten-usability-heuristics/)
+for familiar terminology, conventional behavior, user control, system status
+and economy of interaction. The [GOV.UK guidance on internal services](https://www.gov.uk/service-manual/design/services-for-government-users)
+explains why a current process is not itself a user need and why repeated
+work and switching tasks matter. These are methods, not substitutes for
+actual prior art in the feature's domain. Owner-directed unconventional
+behavior remains a requirement, not an invitation to override the owner.
+
+At `product-ideation` and `interaction-design`, write the reasoning in
+`product-design.md` in the private native run directory. Start with the
+recorded request and pre-change authority; keep these distinct from inferred
+choices. Answer these questions using the actual product and actual examples:
+
+1. **Problem and purpose.** Who performs the task, in what situation, and
+   why? What happens before it? What result does the user need, and what
+   will they do with that result? State the user's task independently of
+   any proposed feature or mechanism. Would solving a simpler problem or
+   reusing an existing operation meet the whole request?
+2. **Expectations and precedent.** What concepts, vocabulary, controls and
+   outcomes would the user expect from the applications or tools they
+   already know? Consult concrete mature applications, official guides,
+   reference implementations or actual demonstrations of the analogous
+   action. Record their source locators and actual behavior. Compare how
+   they start, complete and repeat the task; do not just name a product.
+   If a direct example does not exist, identify the closest analogy and
+   explain precisely where it differs. Do not invent prior art, user
+   interviews, survey results or implicit owner preferences.
+3. **Alternatives and default.** Start with the simplest established pattern.
+   Compare materially different plausible solutions against the same goal.
+   Describe the specific real constraint or unmet user need, with evidence,
+   that justifies each departure from ordinary practice. If there is none,
+   use the conventional solution. A system's current limitations, preferred
+   implementation, existing spec or convenience for its developer is not
+   itself a reason to impose work on its user.
+4. **Walkthrough.** Write an actual sequence from initial state to achieved
+   result, including the exact action, label, location, visible feedback,
+   resulting state and subsequent normal use. Walk the same task again,
+   reverse or switch when relevant, and continue unrelated work. For a CLI
+   or API, use actual invocations, inputs, results and caller expectations
+   rather than inventing a UI. Is a user invoking an action now, setting a
+   future preference, or starting something? Do not confuse these. Ask what
+   a person would predict before invoking the control. Account for every
+   extra step, decision, concept, waiting period and prerequisite. Does the
+   action actually do what its label and purpose promise, or does it give
+   the user another task to perform? Remove gratuitous interactions and
+   surprising restrictions. Use sketches or concrete examples if they expose
+   the design more clearly than prose.
+5. **Decision.** Record the selected interaction, rejected alternatives and
+   their concrete tradeoffs. Identify the reason for any unusual pattern and
+   the evidence for it. Write acceptance scenarios from the user's original
+   situation and objective, not from assumptions introduced by the proposed
+   mechanism. If the existing feature is being repaired, do not manufacture
+   a product redesign where a proven ordinary interaction only needs its
+   implementation restored; record that interaction and the evidence.
+
+A feature does not become valid because the author can describe it precisely.
+The independent design reviewer checks the decisions themselves before they
+become requirements. A spec reviewer then checks that the actual governing
+artifact preserves the sound design and original request. A review finding
+about design or intended behavior reopens design and specification; it cannot
+be postponed to implementation, marked as debt or closed by documenting the
+same bad choice. Fix the design, not its defense. On resumed feature work,
+reconsider the existing design and specification before any downstream stage;
+if the reviewed behavioral spec invalidates a plan or acceptance criteria,
+`aligned_replan` sends the run through those stages again. Reuse unchanged
+sound evidence rather than researching or writing it twice. Retain the final
+rationale and actual prior-art citations in the governing specification or
+repair contract, not a new project-level tracker.
+
+### Product design reviewer prompt
+
+Use the following prompt with the repository and run ID substituted. The
+coordinator may supply only the artifact and evidence paths, not a summary or
+its conclusions. The reviewer must be a fresh non-author agent, must inspect
+the sources independently, and must return an actual written result. The
+coordinator retains the result in the private run directory and submits its
+verdict unchanged.
+
+```text
+You are the independent product design reviewer for REPOSITORY, run RUN_ID.
+Read the owner's full recorded request and starting revision first:
+REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
+Read applicable pre-change project rules, relevant product behavior and skills.
+Before reading the author's design, independently write what the user is
+trying to accomplish, the concrete situation, the expected action/result and
+the simplest conventional design. Inspect and cite actual analogous examples;
+use existing product context and independent external sources, not the author's
+account or your recollection alone. Use the Product design procedure in
+~/ai/spec-kit/workflows/README.md. Now read the actual product-design.md and
+its evidence. Compare the candidate against your independently established
+baseline. Walk the user's ordinary and repeated task end to end: what they
+see, choose, expect and actually get. Challenge every invented abstraction,
+nonstandard interaction, extra prerequisite, deferred result, unrelated step,
+loss of control and unnecessary decision. Is the feature useful in the situation
+that motivates it? Would an ordinary user expect the proposed result? What
+simpler existing pattern achieves the same purpose? Require a concrete user
+need or an explicit owner decision to justify a departure; implementation
+convenience and a pre-existing bad design are not grounds. Check the author's
+actual cited examples. Do not make up new user requirements, redesign unrelated
+features, or demand generality that the owner did not request. Reject any
+material design flaw even if requirements could be precise and testable.
+Report your independently derived baseline, the walkthrough, the evidence
+for each substantive objection and a concrete correction. Return redesign
+if any material objection remains or required evidence is absent; accepted
+only if the design makes sense, meets the goal and justifies its choices.
+Read only; do not edit or advance the run.
+```
+
+### Specification reviewer prompt
+
+Use the same independence and evidence rules for the fresh specification
+reviewer; substitute only the repository, run ID and relevant artifact paths.
+
+```text
+You are the independent specification reviewer for REPOSITORY, run RUN_ID.
+Read the owner's full recorded request and starting revision first:
+REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
+Read the applicable pre-change authority, actual accepted design and its
+independent review, then the actual candidate specification or repair contract
+and any proposed governing-rule changes. Reconstruct the user goal and walk
+the specified behavior as an ordinary user or caller, checking the concrete
+outcome against the request, accepted design and real prior art. A spec must
+not replace the requested result with a weaker or later result, an unrelated
+prerequisite, an unnecessary step, a novel convention without justification,
+or an incidental limitation of the implementation. Check the normative
+requirements, user stories, acceptance scenarios and negative obligations;
+ensure they prove the expected user-visible behavior, not an internal flag.
+No new material design decision can be accepted without the independent
+design review. Check any changed constitution or policy against pre-change
+authority and the request: it cannot authorize its own deviation. Report
+each concrete mismatch, the source and a correction. Return repair if any
+material defect, unreviewed design change or missing required evidence
+remains. If the spec is sound but changed governing behavior invalidates
+existing feature plan/tasks/acceptance, return aligned_replan; otherwise
+return aligned only when the specification preserves the accepted design
+and all obligations. Read only; do not edit or advance the run.
+```
+
+The design/specification loop ends only with accepted design and aligned
+specification evidence. Exhaustion fails the native run; it never authorizes
+planning or implementation. The contribution reviewer also checks that
+any subsequent material change in behavior received these same design and
+specification reviews before implementation. Existing immutable native runs
+retain their identity; where their graph predates these stages, perform these
+reviews before their next feature planning or implementation action and apply
+the same correction standard. Do not treat a previously accepted internally
+consistent spec as evidence of a reviewed product design.
+
+## Artifact analysis and delivery
 
 The analysis loop has at most three analyses. The first is a full analysis.
 Each later analysis is a check of the repair: a fresh subagent marks each
@@ -541,7 +697,14 @@ more of them.
    resulting implementation, proofs, tests, documentation, and behavior.
    Check forbidden/unrequested changes, required positive and negative
    acceptance, existing tasks regardless of their checkbox, and required
-   project checks. Passing CI alone is not semantic compliance. Use the
+   project checks. For feature behavior, read the product design, concrete
+   precedents, independent design and specification review evidence. Walk
+   the actual user journey against the original purpose, including repeated
+   use, and challenge surprising departures from the conventional baseline.
+   Verify any subsequent material product decision received independent
+   design and specification review before implementation. A correct
+   implementation of a defective design is not acceptance. Passing CI alone
+   is not semantic compliance. Use the
    repository's real authority and independent evidence (including live
    checks or mathematical justification when required). Reuse evidence
    already verified for unchanged relevant inputs and governing requirements rather
