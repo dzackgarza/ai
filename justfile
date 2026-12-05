@@ -286,8 +286,8 @@ _update-shell-rc:
     tmux_marker = "# Tmux agent session resurrection aliases"
     tmux_block = (
         f"\n{tmux_marker}\n"
-        "alias tmux-resurrect='tmux attach 2>/dev/null || tmux'\n"
-        "alias tmr='tmux attach 2>/dev/null || tmux'\n"
+        "alias tmux-resurrect='tmux new-session -A -s main'\n"
+        "alias tmr='tmux new-session -A -s main'\n"
     )
     tmux_pattern = re.compile(
         r"\n# Tmux agent session resurrection aliases\n"
