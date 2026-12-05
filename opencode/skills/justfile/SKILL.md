@@ -106,8 +106,11 @@ A recipe without one of these properties is private. This includes a suite, a re
 run, a run of each test in a directory, a formatter, and a static check that reports form
 or debt.
 
-The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces the policy in Claude Code and
-Codex. It denies an agent's shell call to a private recipe or a private alias. The denial is
+The `PreToolUse` hook `~/ai/hooks/just-privacy.py` (and the OpenCode v2 plugin
+`~/ai/hooks/opencode-just-privacy`) enforces the policy in Claude Code, Codex, and
+OpenCode. It denies an agent's shell call to a private recipe, a private alias, or a direct
+manual build/test/lint command (`cargo build`/`test`, `bun run *build*`/`test`, `node --test`,
+`pytest`, `ruff`, `mypy`, etc.) inside any repository that has a `justfile`. The denial is
 the intended result, not an obstacle. After a denial:
 
 | The agent wants | The agent does |

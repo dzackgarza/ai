@@ -574,3 +574,7 @@ test-skill-cli case="":
 [doc("Run the Stop hook test file or one exact case in it.")]
 test-stop-hooks case="":
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
+
+[doc("Run the just-privacy hook and OpenCode plugin test file or one exact case in it.")]
+test-just-privacy case="":
+    @python3 {{quote(justfile_directory() / "scripts/tests/test_just_privacy.py")}} {{if case == "" { "" } else { quote("JustPrivacyHookTest." + case) }}}

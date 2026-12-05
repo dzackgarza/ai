@@ -206,6 +206,7 @@
     "file:///home/dzack/ai/opencode/node_modules/opencode-pty/dist/src/v2",
     "file:///home/dzack/ai/opencode/node_modules/@hueyexe/opencode-ensemble/src",
     "file:///home/dzack/ai/opencode/node_modules/context-mode/build/adapters/opencode",
-    "file:///home/dzack/ai/opencode/node_modules/opencode-runtime-fallback"
+    "file:///home/dzack/ai/opencode/node_modules/opencode-runtime-fallback",
+    "file:///home/dzack/ai/hooks/opencode-just-privacy"
   ]
 }

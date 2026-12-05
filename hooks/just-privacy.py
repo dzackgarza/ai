@@ -12,6 +12,130 @@ from pathlib import Path
 
 import bashlex
 
+JUSTFILE_NAMES = ("justfile", "Justfile", ".justfile")
+CARGO_BANNED = frozenset({"build", "test", "check", "clippy", "nextest", "bench", "doc", "install", "b", "t", "c"})
+GO_BANNED = frozenset({"build", "test", "vet", "install"})
+DOCKER_BANNED = frozenset({"build", "buildx"})
+PYTHON_MOD_BANNED = frozenset({"pytest", "unittest", "mypy", "basedpyright", "pyright", "ruff", "build", "pip"})
+DIRECT_BANNED = frozenset({
+    "pytest", "vitest", "jest", "mocha", "playwright", "tsc", "eslint", "biome",
+    "prettier", "mypy", "basedpyright", "pyright", "ruff", "make", "cmake", "ninja", "maturin",
+})
+SCRIPT_BANNED_RE = re.compile(r"(^|[:_-])(build|test|tests|lint|typecheck|check|verify|ci|fmt|format)($|[:_-])", re.IGNORECASE)
+WATCHED_RE = re.compile(
+    r"\b(just|cargo|rustc|bun|bunx|npm|npx|pnpm|yarn|node|pytest|vitest|jest|mocha|"
+    r"playwright|tsc|vite|tauri|eslint|biome|prettier|mypy|basedpyright|pyright|ruff|"
+    r"make|cmake|ninja|go|docker|maturin|python|python3|uv|uvx)\b"
+)
+
+
+def find_justfile(cwd):
+    current = cwd.resolve()
+    while True:
+        for name in JUSTFILE_NAMES:
+            candidate = current / name
+            if candidate.is_file():
+                return candidate
+        if (current / ".git").exists() or current.parent == current:
+            return None
+        current = current.parent
+
+
+def deny_manual(desc, justfile):
+    raise ValueError(
+        f"Manual build/test command {desc!r} is blocked because {justfile} owns this repository. "
+        "Use a public focused `just` recipe (see `just --list`) for single-file/single-case feedback, "
+        "or commit and push so Git hooks and CI run builds and suites. "
+        "Do not bypass the justfile or make private recipes public."
+    )
+
+
+def first_positional(words, value_flags=frozenset()):
+    i = 0
+    while i < len(words):
+        token = words[i]
+        if token == "--":
+            return words[i + 1] if i + 1 < len(words) else None
+        if token.startswith("-"):
+            flag = token.split("=", 1)[0]
+            if "=" not in token and flag in value_flags:
+                i += 2
+            else:
+                i += 1
+            continue
+        return token
+    return None
+
+
+def check_manual_command(command, words, cwd):
+    justfile = find_justfile(cwd)
+    if justfile is None:
+        return
+    if command in DIRECT_BANNED:
+        if any(w in {"--version", "-V", "--help", "-h"} for w in words):
+            return
+        deny_manual(command, justfile)
+    if command == "rustc":
+        if any(w in {"--version", "-V", "--help", "-h", "--print"} for w in words):
+            return
+        deny_manual("rustc", justfile)
+    if command == "cargo":
+        sub = first_positional(words, frozenset({"-C", "--color", "--config", "--target-dir", "--manifest-path"}))
+        if sub in CARGO_BANNED:
+            deny_manual(f"cargo {sub}", justfile)
+    elif command == "bun":
+        sub = first_positional(words, frozenset({"--cwd", "-c", "--config", "--env-file"}))
+        if sub in {"test", "build"}:
+            deny_manual(f"bun {sub}", justfile)
+        if sub == "run":
+            idx = words.index("run") + 1
+            script = first_positional(words[idx:], frozenset({"--cwd", "--filter"}))
+            if script and SCRIPT_BANNED_RE.search(script):
+                deny_manual(f"bun run {script}", justfile)
+    elif command in {"npm", "pnpm", "yarn"}:
+        sub = first_positional(words, frozenset({"--prefix", "-C", "--dir", "--cwd"}))
+        if sub in {"test", "t", "build", "lint", "typecheck"}:
+            deny_manual(f"{command} {sub}", justfile)
+        if sub == "run":
+            idx = words.index("run") + 1
+            script = first_positional(words[idx:])
+            if script and SCRIPT_BANNED_RE.search(script):
+                deny_manual(f"{command} run {script}", justfile)
+        elif command == "yarn" and sub and SCRIPT_BANNED_RE.search(sub):
+            deny_manual(f"yarn {sub}", justfile)
+    elif command == "node":
+        for w in words:
+            if w == "--":
+                break
+            if w == "--test" or w.startswith("--test-"):
+                deny_manual("node --test", justfile)
+    elif command in {"vite", "tauri"}:
+        sub = first_positional(words)
+        if sub == "build":
+            deny_manual(f"{command} build", justfile)
+    elif command == "go":
+        sub = first_positional(words)
+        if sub in GO_BANNED:
+            deny_manual(f"go {sub}", justfile)
+    elif command == "docker":
+        sub = first_positional(words, frozenset({"-H", "--host", "--context", "--config"}))
+        if sub in DOCKER_BANNED:
+            deny_manual(f"docker {sub}", justfile)
+    elif command == "python" or command.startswith("python3"):
+        for i, w in enumerate(words):
+            if w == "-m" and i + 1 < len(words):
+                mod = words[i + 1].split(".", 1)[0]
+                if mod in PYTHON_MOD_BANNED:
+                    deny_manual(f"{command} -m {words[i + 1]}", justfile)
+                break
+            if w.startswith("-m") and len(w) > 2:
+                mod = w[2:].split(".", 1)[0]
+                if mod in PYTHON_MOD_BANNED:
+                    deny_manual(f"{command} -m {w[2:]}", justfile)
+                break
+            if not w.startswith("-"):
+                break
+
 
 def just_recipes(argv, cwd, environ):
     lookup = []
@@ -109,6 +233,16 @@ def just_recipes(argv, cwd, environ):
             return
 
 
+def skip_wrapper_options(words, value_flags):
+    while words and words[0].startswith("-"):
+        token = words.pop(0)
+        if token == "--":
+            break
+        flag = token.split("=", 1)[0]
+        if "=" not in token and flag in value_flags and words:
+            words.pop(0)
+
+
 class ShellCommands(bashlex.ast.nodevisitor):
     def __init__(self, cwd, environ):
         self.cwd = cwd
@@ -131,17 +265,32 @@ class ShellCommands(bashlex.ast.nodevisitor):
                     env[key] = value
                 continue
             if command == "timeout":
-                while words and words[0].startswith("-"):
-                    words.pop(0)
+                skip_wrapper_options(words, frozenset({"-k", "--kill-after", "-s", "--signal"}))
                 if words:
                     words.pop(0)
                 continue
+            if command == "direnv" and words[:1] == ["exec"] and len(words) >= 2:
+                words.pop(0)
+                self.cwd = self.cwd / Path(words.pop(0)).expanduser()
+                continue
+            if command == "uv" and words[:1] == ["run"]:
+                words.pop(0)
+                skip_wrapper_options(words, frozenset({
+                    "--project", "--directory", "--python", "-p", "--with", "--with-editable",
+                    "--with-requirements", "--group", "--extra", "--package", "--env-file", "-C",
+                }))
+                continue
+            if command in {"uvx", "bunx", "npx"}:
+                skip_wrapper_options(words, frozenset({"--from", "--with", "--python", "-p", "--package"}))
+                continue
             if command == "cd" and words:
                 self.cwd = self.cwd / Path(words[-1]).expanduser()
-            if command == "just":
+            elif command == "just":
                 just_recipes(words, self.cwd, env)
-            if command in {"bash", "sh", "zsh"} and len(words) >= 2 and "c" in words[0]:
+            elif command in {"bash", "sh", "zsh"} and len(words) >= 2 and "c" in words[0]:
                 inspect(words[1], self.cwd, env)
+            else:
+                check_manual_command(command, words, self.cwd)
             break
 
     def visitcompound(self, node, list, redirects):
@@ -153,7 +302,7 @@ class ShellCommands(bashlex.ast.nodevisitor):
 
 
 def inspect(command, cwd, environ):
-    if "just" in command:
+    if WATCHED_RE.search(command):
         visitor = ShellCommands(cwd, environ)
         for node in bashlex.parse(command):
             visitor.visit(node)
