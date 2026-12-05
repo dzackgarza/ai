@@ -83,7 +83,7 @@ Read `spec.md` in full, including its Clarifications and Assumptions. Load only 
 
 - Overview/Context
 - Functional Requirements
-- Success Criteria (measurable outcomes — e.g., performance, security, availability, user success, business impact)
+- Success Criteria
 - User Stories
 - Edge Cases (if present)
 
@@ -155,7 +155,7 @@ The pass covers the behaviour that the feature defines. The absence of a timing 
 
 - Requirements with zero associated tasks
 - Tasks with no mapped requirement/story
-- Success Criteria requiring buildable work (performance, security, availability) not reflected in tasks
+- Success Criteria requiring buildable work not reflected in tasks
 
 #### F. Inconsistency
 
@@ -169,7 +169,7 @@ The pass covers the behaviour that the feature defines. The absence of a timing 
 Use this heuristic to prioritize findings:
 
 - **CRITICAL**: Violates constitution MUST, missing core spec artifact, or requirement with zero coverage that blocks baseline functionality
-- **HIGH**: Duplicate or conflicting requirement, ambiguous security/performance attribute, untestable acceptance criterion, a finding of pass S that changes what a user story does, what the feature records, or its states and transitions
+- **HIGH**: Duplicate or conflicting requirement, ambiguous security attribute, untestable acceptance criterion, a finding of pass S that changes what a user story does, what the feature records, or its states and transitions
 - **MEDIUM**: Terminology drift, missing non-functional task coverage, underspecified edge case, a finding of pass S on presentation or format (a separator, an order, a number format, a placement, the text of a message)
 - **LOW**: Style/wording improvements, minor redundancy not affecting execution order
 
@@ -209,7 +209,7 @@ At end of report, output a concise Next Actions block:
 
 - If CRITICAL issues exist: Recommend resolving before `$speckit-implement`
 - If only LOW/MEDIUM: User may proceed, but provide improvement suggestions
-- Provide explicit command suggestions: e.g., "Run $speckit-specify with refinement", "Run $speckit-plan to adjust architecture", "Manually edit tasks.md to add coverage for 'performance-metrics'"
+- Provide explicit command suggestions: e.g., "Run $speckit-specify with refinement", "Run $speckit-plan to adjust architecture", "Manually edit tasks.md to add coverage for 'FR-007'"
 
 ### 8. Offer Remediation
 

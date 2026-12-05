@@ -722,20 +722,12 @@ A Spec Kit constitution should normally include:
   in the last phase of the task list, after each user story. E.g. a feature that extracts
   records and sends them to a second program lands the extraction and the send first; a
   timeout for the send is not a question until the send exists and has been seen to hang.
-  The records of *Timing history* are measurements, not limits, and they start on day one.
 - **Platform scope.** Multiple platforms only when explicitly requested.
 - **Logging.** Detailed application logging from the start. Test runs produce durable logs
   you can review historically.
-- **Timing history.** Record timing for every test and computation from day one -- setup,
-  fixtures, construction, nested work. Keep the records durably and ship them with the repo.
-  Include enough run, revision, environment, and input context to compare measurements.
 - **Timing triage.** For any timing problem, measure first and keep a triage burndown table
   before optimizing anything: operation, cost per call, multiplicative factors, aggregate
   cost, priority, proposed remedy, remaining measured cost. Price work as cost per call times
   calls, examples, fixtures, repetitions, and every other real multiplier. Go after small
   costs that compound badly and costs that are objectively huge on their own. Pick work from
   this table, not from micro-optimization hunches.
-- **Mathematical construction.** Constructing a mathematical object should be close to
-  instant. Defer expensive computation until it's queried, unless an explicit flag asks for
-  eager computation. Internal setup must not dominate computational cost; when it does, run
-  timing triage.

@@ -88,7 +88,6 @@ Execution steps:
    - Entities, attributes, relationships
    - Identity & uniqueness rules
    - Lifecycle/state transitions
-   - Data volume / scale assumptions
 
    Interaction & UX Flow:
    - Critical user journeys / sequences
@@ -96,9 +95,6 @@ Execution steps:
    - Accessibility or localization notes
 
    Non-Functional Quality Attributes:
-   - Performance (latency, throughput targets)
-   - Scalability (horizontal/vertical, limits)
-   - Reliability & availability (uptime, recovery expectations)
    - Observability (logging, metrics, tracing signals)
    - Security & privacy (authN/Z, data protection, threat assumptions)
    - Compliance / regulatory constraints (if any)
@@ -110,7 +106,6 @@ Execution steps:
 
    Edge Cases & Failure Handling:
    - Negative scenarios
-   - Rate limiting / throttling
    - Conflict resolution (e.g., concurrent edits)
 
    Constraints & Tradeoffs:
@@ -129,7 +124,7 @@ Execution steps:
    - TODO markers / unresolved decisions
    - Ambiguous adjectives ("robust", "intuitive") lacking quantification
 
-   Long-tail items: Data volume / scale assumptions, Performance, Scalability, Reliability & availability, Rate limiting / throttling, and the timeouts and retries of an external service. Give each the status Clear when the request states nothing about it. Such an item gets no question, no answer in the specification and no finding (runbook, Constitution defaults, *Order of development*).
+   The timeouts and retries of an external service get no question, no answer in the specification and no finding when the request states nothing about them (runbook, Constitution defaults, *Order of development*).
 
    For each category with Partial or Missing status, add a candidate question opportunity unless:
    - Clarification would not materially change implementation or validation strategy
@@ -158,7 +153,7 @@ Execution steps:
        - **Analyze all options** and determine the **most suitable option** based on:
           - Best practices for the project type
           - Common patterns in similar implementations
-          - Risk reduction (security, performance, maintainability)
+          - Risk reduction (security, maintainability)
           - Alignment with any explicit project goals or constraints visible in the spec
        - Present your **recommended option prominently** at the top with clear reasoning (1-2 sentences explaining why this is the best choice).
        - Format as: `**Recommended:** Option [X] - <reasoning>`
