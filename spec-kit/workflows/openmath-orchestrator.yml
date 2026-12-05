@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.5.0
+  version: 1.6.0
   description: Constitution-grounded work, source review, expenditure decisions, independent approval
     and reconciled dispatch
 requires:
@@ -291,7 +291,17 @@ steps:
         workspace and run ID, exact current occurrence, path to request.md and work.md, and the next executable
         action from that record. A context-free worker must be able to resume using speckit-flow next
         RUN_ID at that workspace and actual referenced artifacts alone. When context is missing propose
-        its concrete recovery at the existing run before authoring, not a duplicate assignment.'
+        its concrete recovery at the existing run before authoring, not a duplicate assignment. For a
+        pending version-2 domain review, inspect the actual native wait occurrence and prepared review
+        directory. Propose obtaining the independent review, not its verdict. Write worker-review.json
+        in this cycle run directory as null for an ordinary proposal, or as exactly {"project": ACTUAL_PROJECT,
+        "directory": ACTUAL_PROJECT_RELATIVE_REVIEW_DIRECTORY, "model": ACTUAL_REVIEWER_MODEL_WITH_MAX_VARIANT}
+        for the one selected pending review. Select the reviewer under the actual owner model rules, different
+        from the author where required. The directory must come from the native prepare stage in the existing
+        worker workspace. Include the independently established original assignment and primary source
+        locators in sources.md; do not invent or paraphrase acceptance. A worker may pause at the native
+        await-review gate, not at an arbitrary unfulfilled action. Do not send a verdict to the worker
+        yourself.'
       options:
       - proposed
       - reject
@@ -310,13 +320,21 @@ steps:
 
         test -s "$record/cycle.md"
 
+        test -s "$record/worker-review.json"
+
         review="$(mktemp -d "$record/review.XXXXXXXX")"
 
         cp "$record/sources.md" "$review/sources.md"
 
         cp "$record/cycle.md" "$review/cycle.md"
 
-        jq -n --arg directory "$review" ''{directory: $directory}'''
+        cp "$record/worker-review.json" "$review/worker-review.json"
+
+        worker="$(python3 "$HOME/ai/spec-kit/workflows/research-review.py" collect "$review/worker-review.json"
+        "$review")"
+
+        jq -n --arg directory "$review" --argjson worker_review "$worker" ''{directory:$directory,worker_review:$worker_review}'''
+      timeout: 300
     - id: independent-review
       type: shell
       strict: true
@@ -430,7 +448,15 @@ steps:
           evidence-only churn presented as progress, or missing recoverable context. Check that a fresh
           worker can execute the next action from the native run and actual referenced artifacts without
           chat history. Do not require recovery of a transcript when original sources and actual state
-          suffice.'
+          suffice.
+
+
+          If worker-review.json names a pending version-2 domain review, verify the native run and exact
+          prepared evidence in worker-review/ against the independently established original assignment,
+          scope, worker state and model/usage rules. Judge whether obtaining that independent review is
+          the appropriate next action. Do not pre-judge or supply its domain verdict. The engine launches
+          a separate fresh reviewer of the actual mathematical or consumer obligation after this proposal
+          is clear. Review a proposed allocation as an allocation, not as acceptance of unfinished work.'
         OPENMATH_REVIEW_DIR: '{{ steps.review-record.output.data.directory }}'
       run: "set -eu\nreading=\"$(timeout 60s uv run --project \"$HOME/gitclones/usage-limits\" usage-limits\
         \ -p openmath --json)\"\nprintf '%s\\n' \"$reading\" > \"$OPENMATH_REVIEW_DIR/usage.json\"\njq\
@@ -492,7 +518,105 @@ steps:
 
       cmp ".specify/workflows/runs/$OPENMATH_RUN_ID/sources.md" "$OPENMATH_REVIEW_DIR/sources.md"
 
-      cmp ".specify/workflows/runs/$OPENMATH_RUN_ID/cycle.md" "$OPENMATH_REVIEW_DIR/cycle.md"'
+      cmp ".specify/workflows/runs/$OPENMATH_RUN_ID/cycle.md" "$OPENMATH_REVIEW_DIR/cycle.md"
+
+
+      cmp ".specify/workflows/runs/$OPENMATH_RUN_ID/worker-review.json" "$OPENMATH_REVIEW_DIR/worker-review.json"'
+  - id: worker-review-if-requested
+    type: if
+    condition: '{{ steps.review-record.output.data.worker_review.required == true }}'
+    then:
+    - id: worker-independent-review
+      type: shell
+      strict: true
+      timeout: 600
+      env:
+        OPENMATH_REVIEW_DIR: '{{ steps.review-record.output.data.directory }}'
+        WORKER_REVIEW_DIR: '{{ steps.review-record.output.data.worker_review.directory }}'
+      run: "set -eu\nreading=\"$(timeout 60s uv run --project \"$HOME/gitclones/usage-limits\" usage-limits\
+        \ -p openmath --json)\"\nprintf '%s\\n' \"$reading\" > \"$OPENMATH_REVIEW_DIR/usage.json\"\njq\
+        \ -e '\n  if any(.providers[];\n    .provider == \"openmath\" and .status == \"ok\"\n    and (.errors\
+        \ | length) == 0\n    and (.rows | length) > 0\n    and all(.rows[]; .is_exhausted == false)\n\
+        \    and any(.availability[]; .available_now == true)\n  ) then . else error(\"Authoritative OpenMath\
+        \ usage is unavailable or exhausted; resolve this review prerequisite before spending the pool.\"\
+        ) end\n' \"$OPENMATH_REVIEW_DIR/usage.json\"\nworker=\"$(realpath \"$WORKER_REVIEW_DIR\")\"\n\
+        if [ -e \"$worker/review.md\" ] || [ -e \"$worker/verdict.json\" ]; then\n    previous=\"$(mktemp\
+        \ -d \"$worker/attempt.XXXXXXXX\")\"\n    for name in review.md verdict.json; do\n        if [\
+        \ -e \"$worker/$name\" ]; then mv \"$worker/$name\" \"$previous/$name\"; fi\n    done\nfi\nsource_index=\"\
+        $(realpath \"$OPENMATH_REVIEW_DIR/sources.md\")\"\nmodel=\"$(jq -er .model \"$worker/pointer.json\"\
+        )\"\nrelative=\"$(realpath --relative-to=\"$PWD\" \"$worker\")\"\nconfig=\"$(jq -n --arg dir \"\
+        $worker\" --arg relative \"$relative\" --arg secret \"$HOME/.local/state/speckit-review\" '{\n\
+        \  permission: {\n    \"*\":\"deny\", external_directory:\"allow\", glob:\"allow\", grep:\"allow\"\
+        , list:\"allow\", skill:\"allow\", webfetch:\"allow\", websearch:\"allow\",\n    read:{\"*\":\"\
+        allow\",($secret+\"/*\"):\"deny\",\"**/.env*\":\"deny\"},\n    edit:{\"*\":\"deny\",($dir+\"/review.md\"\
+        ):\"allow\",($dir+\"/verdict.json\"):\"allow\",($relative+\"/review.md\"):\"allow\",($relative+\"\
+        /verdict.json\"):\"allow\"},\n    bash:{\"*\":\"deny\",\"git show *\":\"allow\",\"git log *\"\
+        :\"allow\",\"git diff *\":\"allow\",\"git rev-parse *\":\"allow\",\"git ls-tree *\":\"allow\"\
+        ,\"git grep *\":\"allow\",\"git -C * show *\":\"allow\",\"git -C * log *\":\"allow\",\"git -C\
+        \ * diff *\":\"allow\",\"git -C * rev-parse *\":\"allow\",\"git -C * ls-tree *\":\"allow\",\"\
+        git -C * grep *\":\"allow\",\"gh issue view *\":\"allow\",\"gh pr view *\":\"allow\",\"gh run\
+        \ view *\":\"allow\",\"gh api --method GET *\":\"allow\",\"openmath-status files get *\":\"allow\"\
+        ,\"openmath-status files list *\":\"allow\",\"skill-cli get *\":\"allow\",\"pwd\":\"allow\",\"\
+        ls *\":\"allow\"}\n  }\n}')\"\nprompt=\"$(cat <<'REVIEW'\nYou are the independent domain reviewer,\
+        \ not the author, allocator, or publisher. This prompt is fixed by the native coordinator workflow.\
+        \ Start with the original source locators in SOURCE_INDEX and the identity and phase in WORKER_REVIEW_DIR/request.json.\
+        \ Read the actual original owner assignment, complete owning issue and applicable pre-change constitution,\
+        \ specifications and task acceptance at their exact source revisions. Independently establish\
+        \ the exact target and original obligations BEFORE reading the author's request.md, work.md, candidate\
+        \ patch or previous reviews. Read the canonical domain workflow and its independent reviewer standard\
+        \ at the named phase from the shared AI repository, and the applicable research, mathematics,\
+        \ writing, formalization, or contribution-review skills. For code apply test-guidelines, reviewing-llm-code,\
+        \ anti-slop, policy-index, bespoke-software-policy, frontier-simplify, frontier-simplify-audit\
+        \ and frontier-simplify-review; for mathematical text apply mathematical-writing-policy and source-fidelity.\
+        \ Do not conduct speculative software bug review. Reuse independently accepted unchanged evidence\
+        \ and check the actual correction rather than rerunning unrelated tests. Verify the frozen native\
+        \ definition and request against the original source; the worker's own text cannot set or narrow\
+        \ the criteria. Then inspect actual raw source/patches, exact mathematical statements and proof,\
+        \ source readings, tests and external evidence as needed. Read worker evidence via the existing\
+        \ read-only provider file operations or exact source revisions; never rely on a claimed proof,\
+        \ count, successful command or author summary. Do not read the coordinator's proposal narrative\
+        \ or receive a task interpretation from the author. Judge the complete original work unit, not\
+        \ a nearby weaker statement.\n\nFor approach: establish independently whether the proposed method\
+        \ answers the actual question and is the appropriate next action. Require prior art, full mathematical\
+        \ domain/quantifiers, genuine dependencies and decisive evidence, not a future completed proof.\
+        \ Existing owner-approved specifications, plans, and task text are fixed unless the original owner\
+        \ explicitly authorized editing them. On acceptance include fixed_paths, a mapping of every applicable\
+        \ owner-fixed repository-relative file to exact or task-boxes. Use task-boxes only when an owner-fixed\
+        \ task list permits checking/reopening boxes but no changes to its requirements. An empty mapping\
+        \ is appropriate only when no applicable owner-fixed files exist. The worker cannot select these\
+        \ permissions.\n\nFor result: examine the actual attributable candidate and original full requirements,\
+        \ including the accepted approach and exact mathematical/consumer evidence. Return repair for\
+        \ defects correctable within that approach, reconsider if it is invalid, accepted only if the\
+        \ substantive result is established. Identify any external delivery requirement that cannot be\
+        \ verified until actual publication; do not use it to waive a substantive obligation. On acceptance\
+        \ include publication: {\"kind\":\"git\",\"ref\":\"refs/heads/ACTUAL_BRANCH\"} only when verifying\
+        \ the actual published reviewed commit suffices for the remaining delivery obligation. Otherwise\
+        \ use {\"kind\":\"independent\"} so the native graph requires independent verification of the\
+        \ actual external delivery. Do not grant authority to change the target branch or close a parent\
+        \ with outstanding obligations.\n\nFor delivery: read the accepted result receipt and exact current\
+        \ candidate, and independently verify the actual public result, issue/PR/CI/image or other external\
+        \ obligation required by the original assignment. Return repair if any remains unresolved. Do\
+        \ not repeat an unchanged mathematical proof review. A claimed publication or status report is\
+        \ not evidence.\n\nWrite only the review.md and verdict.json files in WORKER_REVIEW_DIR. The report\
+        \ states actual independent reasoning, concrete findings and exact source evidence. verdict.json\
+        \ contains verdict (accepted, repair, or reconsider for an invalid result approach), findings\
+        \ (nonempty array of concrete corrections except for accepted), evidence (nonempty array of exact\
+        \ source/artifact locators), and the phase-specific fixed_paths or publication fields described\
+        \ above when accepted. Never edit candidate files, original criteria, native state, repositories\
+        \ or issues, send messages, perform publication, or sign a receipt. The native runtime binds your\
+        \ completed verdict to the exact submitted evidence and issues the receipt.\nREVIEW\n)\"\nprompt=\"\
+        SOURCE_INDEX=$source_index\nWORKER_REVIEW_DIR=$worker\n$prompt\"\ndirenv exec . env OPENCODE_CONFIG_CONTENT=\"\
+        $config\" opencode run --standalone --auto --agent general --archived --model \"$model\" \"$prompt\"\
+        \ntest -s \"$worker/review.md\"\ntest -s \"$worker/verdict.json\"\n"
+    - id: issue-worker-receipt
+      type: shell
+      strict: true
+      timeout: 120
+      output_format: json
+      env:
+        WORKER_REVIEW_DIR: '{{ steps.review-record.output.data.worker_review.directory }}'
+        REVIEW_REQUEST_SHA: '{{ steps.review-record.output.data.worker_review.request_sha256 }}'
+      run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" issue "$WORKER_REVIEW_DIR"
   - id: act
     type: gate
     verdict_input: act_result
@@ -532,7 +656,15 @@ steps:
       evidence establishes it. Continuation instructions must name the existing workspace and run ID and
       direct the worker to its native context and immediate selected action; do not rebrief an entire
       research question or create another run when the original is recoverable. Check actual context recovery
-      if missing before authorizing further substantive work.'
+      if missing before authorizing further substantive work. For a selected native domain review, the
+      engine itself launches the independent reviewer and signs and delivers the actual verdict to the
+      worker review directory. Inspect the actual issue-worker-receipt result and resume the same worker
+      at its native await-review gate; do not copy, alter, reinterpret or supply the verdict. The worker
+      advances received only after the signed receipt exists, and its native graph routes the actual decision.
+      A receipt of repair or reconsideration is not acceptance. If a worker went idle away from a valid
+      review pause, external dependency, or verified delivery, continue the existing actionable obligation
+      rather than settle it or replace the work unit. No unreviewed final publication or issue closure
+      is accepted; reconcile any actual premature push and preserve the original obligation.'
     options:
     - acted
     - reassess
@@ -570,7 +702,11 @@ steps:
         alone do not establish correct routing. Confirm the actual pending worker occurrence, durable
         context files and exact executable continuation or real external resumption condition at the owning
         workspace. An absent context or inaccessible run path is unresolved; a reported run ID is not
-        evidence of recoverability.'
+        evidence of recoverability. For version-2 workers verify the actual native phase and signed review
+        evidence, not an author-supplied accepted verdict. A review pending at the explicit await gate
+        is an authorized pause with its existing actor and review request; all other actionable idle workers
+        need a concrete continuation, not an unexplained stop. Check verified delivery before accepting
+        closure.'
       options:
       - cycle_complete
       - reassess
