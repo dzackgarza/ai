@@ -125,6 +125,18 @@ install:
         systemctl --user daemon-reload
         systemctl --user enable --now tmux-autosave.timer
     fi
+    mkdir -p "{{ home }}/.cc-safety-net/rules"
+    for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
+        [ -d "$rb_dir" ] || continue
+        rb_name=$(basename "$rb_dir")
+        mkdir -p "{{ home }}/.cc-safety-net/rules/$rb_name"
+        cp -f "$rb_dir/rulebook.json" "{{ home }}/.cc-safety-net/rules/$rb_name/rulebook.json"
+    done
+    if [ -f "{{ home }}/.cc-safety-net/rules/rule.json" ]; then
+        tmp_rule=$(mktemp)
+        jq '.rules |= ((. // []) + ["manual-builds", "manual-build-tools"] | unique)' "{{ home }}/.cc-safety-net/rules/rule.json" > "$tmp_rule"
+        mv "$tmp_rule" "{{ home }}/.cc-safety-net/rules/rule.json"
+    fi
 
     if [ -d "{{ qoder_home }}/skills" ] && [ ! -L "{{ qoder_home }}/skills" ]; then
         echo "Found existing Qoder skills at {{ qoder_home }}/skills"
@@ -574,7 +586,3 @@ test-skill-cli case="":
 [doc("Run the Stop hook test file or one exact case in it.")]
 test-stop-hooks case="":
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
-
-[doc("Run the just-privacy hook and OpenCode plugin test file or one exact case in it.")]
-test-just-privacy case="":
-    @python3 {{quote(justfile_directory() / "scripts/tests/test_just_privacy.py")}} {{if case == "" { "" } else { quote("JustPrivacyHookTest." + case) }}}

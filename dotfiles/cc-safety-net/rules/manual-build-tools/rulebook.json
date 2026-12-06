@@ -1,0 +1,223 @@
+{
+  "rulebook_version": 1,
+  "name": "manual-build-tools",
+  "version": "1.0.0",
+  "description": "Block direct test, lint, and build tool binaries; use public just recipes or commit/push/CI.",
+  "author": "user",
+  "allowed_commands": [
+    "node",
+    "pytest",
+    "vitest",
+    "jest",
+    "mocha",
+    "playwright",
+    "tsc",
+    "eslint",
+    "biome",
+    "prettier",
+    "mypy",
+    "basedpyright",
+    "pyright",
+    "ruff",
+    "make",
+    "cmake",
+    "ninja",
+    "maturin",
+    "rustc"
+  ],
+  "rules": [
+    {
+      "name": "block-node-test",
+      "command": "node",
+      "block_args": [
+        "--test"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-pytest",
+      "command": "pytest",
+      "block_args": [
+        "pytest"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-vitest",
+      "command": "vitest",
+      "block_args": [
+        "vitest"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-jest",
+      "command": "jest",
+      "block_args": [
+        "jest"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-mocha",
+      "command": "mocha",
+      "block_args": [
+        "mocha"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-playwright",
+      "command": "playwright",
+      "block_args": [
+        "playwright"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-tsc",
+      "command": "tsc",
+      "block_args": [
+        "tsc"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-eslint",
+      "command": "eslint",
+      "block_args": [
+        "eslint"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-biome",
+      "command": "biome",
+      "block_args": [
+        "biome"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-prettier",
+      "command": "prettier",
+      "block_args": [
+        "prettier"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-mypy",
+      "command": "mypy",
+      "block_args": [
+        "mypy"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-basedpyright",
+      "command": "basedpyright",
+      "block_args": [
+        "basedpyright"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-pyright",
+      "command": "pyright",
+      "block_args": [
+        "pyright"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-ruff",
+      "command": "ruff",
+      "block_args": [
+        "ruff"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-make",
+      "command": "make",
+      "block_args": [
+        "make"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cmake",
+      "command": "cmake",
+      "block_args": [
+        "cmake"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-ninja",
+      "command": "ninja",
+      "block_args": [
+        "ninja"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-maturin",
+      "command": "maturin",
+      "block_args": [
+        "maturin"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-rustc",
+      "command": "rustc",
+      "block_args": [
+        "rustc"
+      ],
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    }
+  ],
+  "tests": [
+    {
+      "command": "node --import tsx --test scripts/test-a.ts",
+      "expect": "blocked",
+      "rule": "block-node-test"
+    },
+    {
+      "command": "pytest tests/test_a.py",
+      "expect": "blocked",
+      "rule": "block-pytest"
+    },
+    {
+      "command": "ruff check .",
+      "expect": "blocked",
+      "rule": "block-ruff"
+    },
+    {
+      "command": "make all",
+      "expect": "blocked",
+      "rule": "block-make"
+    }
+  ]
+}

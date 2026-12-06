@@ -147,7 +147,7 @@
     "file:///home/dzack/ai/opencode/node_modules/@hueyexe/opencode-ensemble/src",
     "file:///home/dzack/ai/opencode/node_modules/context-mode/build/adapters/opencode",
     "file:///home/dzack/ai/opencode/node_modules/opencode-runtime-fallback",
-    "file:///home/dzack/ai/hooks/opencode-just-privacy"
+    "cc-safety-net@latest"
   ],
   "provider": {
     "antigravity": {
@@ -6268,6 +6268,9 @@
         "xiaomi/mimo-v2.6-flash": {
           "status": "deprecated"
         },
+        "xiaomi/mimo-v2.6-flash-mopd": {
+          "status": "deprecated"
+        },
         "xiaomi/mimo-v2.6-pro": {
           "status": "deprecated"
         },
@@ -6824,5 +6827,8 @@
         }
       }
     }
-  }
+  },
+  "plugins": [
+    "cc-safety-net@latest"
+  ]
 }
