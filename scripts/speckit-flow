@@ -13,6 +13,10 @@ from collections.abc import Iterator
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
+EXHAUSTION_STEPS = {
+    "analysis-not-complete-failure", "design-not-complete-failure",
+    "delivery-not-complete-failure", "writing-not-complete-failure",
+}
 
 
 def native(*args: str) -> dict:
@@ -291,8 +295,15 @@ def main() -> None:
                     return
                 if predecessor["status"] not in {"paused", "failed", "completed", "aborted"}:
                     raise SystemExit("The predecessor must be stopped before reassignment.")
-                if args.workflow not in {"mathematical-research", "lean-formalization", "mathematical-computation", "qual-corpus", "lattice-records", "research-contract", "research-infrastructure"}:
-                    raise SystemExit("Explicit reassignment selects a research-programme graph.")
+                if args.workflow in {"writing", "owner-sdd"}:
+                    if not (
+                        predecessor["workflow_id"] == args.workflow
+                        and predecessor["status"] == "failed"
+                        and predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                    ):
+                        raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
+                elif args.workflow not in {"mathematical-research", "lean-formalization", "mathematical-computation", "qual-corpus", "lattice-records", "research-contract", "research-infrastructure"}:
+                    raise SystemExit("Explicit reassignment selects a research-programme graph or the exhausted general graph.")
                 if any(
                     r["run_id"] != args.supersede
                     and r["status"] not in {"completed", "aborted"}
@@ -328,17 +339,19 @@ def main() -> None:
                 for r in active_graphs
                 if r["workflow_id"] == args.workflow
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
-                and not (
-                    r["status"] == "failed"
-                    and current(r["run_id"]).get("current_step_id")
-                    in {"analysis-not-complete-failure", "writing-not-complete-failure"}
-                )
             ]
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
             ]
             if unfinished:
                 matches = unfinished
+                continuing = [
+                    r for r in unfinished
+                    if r["status"] != "failed"
+                    or current(r["run_id"]).get("current_step_id") not in EXHAUSTION_STEPS
+                ]
+                if continuing:
+                    matches = continuing
             if len(matches) > 1:
                 raise SystemExit(
                     "Multiple existing runs for this work unit; inspect their evidence and select the authoritative run ID."
