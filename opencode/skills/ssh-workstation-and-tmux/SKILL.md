@@ -29,8 +29,7 @@ later.
 
 ```
 # Start
-tmux new-session -d -s <session-name>
-tmux send-keys -t <session-name> '<long-running-command>' Enter
+tmux new-session -d -s <session-name> '<long-running-command>'
 
 # Monitor
 tmux capture-pane -pt <session-name>
@@ -55,9 +54,18 @@ pick a descriptive name per task.
 4-core CPU, 32 GB RAM, Arch Linux.
 No GPU. Throughput ~3-4 pages/min for MinerU.
 
-## Cron heartbeat pattern
+## Recover an OpenCode worker
 
-Long-running autonomous OpenCode sessions on the workstation are kept alive by a local
-Hermes cron job that pings them every 15 minutes (`no_agent=True`, just a `uvx`
-command). The ping tells the agent to continue work, re-read plans, and keep processing.
-This replaces the old system-crontab approach.
+A tmux pane is a view of a conversation, not the conversation's identity or
+its execution state. Before an upgrade or relaunch, obtain the exact native
+OpenCode session ID and project directory. Afterward, attach to that same
+session with `opencode --session SESSION_ID` in its project directory. Check
+the native session state and its actual Spec Kit run with `speckit-flow next
+RUN_ID` before requesting continuation. A failed or disconnected terminal
+does not establish that another session is not already executing that run.
+If another session owns the execution, recover that session instead. The
+existing assignment, task order, and native run are unchanged.
+
+Use the harness's native session interface for a continuation. A newly
+created shell or terminal pane is not a replacement conversation. The
+scheduled wake-up of an authorized model steward is not a worker retry.
