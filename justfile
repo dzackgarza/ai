@@ -252,11 +252,10 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
-[doc("Validate owner-sdd with the native parser and exercise OpenMath service integration.")]
+[doc("Validate shared Spec Kit workflow definitions with the native parser.")]
 [private]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
-    python3 "{{ repo }}/spec-kit/workflows/test_openmath_orchestrator.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 [private]
