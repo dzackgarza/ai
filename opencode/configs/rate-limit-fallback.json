@@ -1,6 +1,7 @@
 {
   "enabled": true,
   "retry_on_errors": [
+    402,
     429,
     500,
     502,
