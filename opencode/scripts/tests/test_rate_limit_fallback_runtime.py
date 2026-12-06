@@ -36,10 +36,13 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                 selected = f"{provider}/{model}"
                 calls.append(selected)
                 if selected != first[-1]:
-                    data = json.dumps(
-                        {"error": {"message": "Rate limit exceeded", "type": "rate_limit_error"}}
-                    ).encode()
-                    self.send_response(429)
+                    status, message, kind = (
+                        (402, "Add usage credits or subscribe and save up to 66%", "insufficient_quota")
+                        if selected == first[0]
+                        else (429, "Rate limit exceeded", "rate_limit_error")
+                    )
+                    data = json.dumps({"error": {"message": message, "type": kind}}).encode()
+                    self.send_response(status)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
@@ -193,7 +196,7 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
                 self.assertEqual(f"{model['providerID']}/{model['id']}", first[-1])
                 self.assertEqual(
                     [message["error"]["status"] for message in assistants[1:]],
-                    [429, 429],
+                    [429, 402],
                 )
                 result = api("/session")
                 assert isinstance(result, dict)

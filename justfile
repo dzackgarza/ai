@@ -52,6 +52,10 @@ opencode_root := home / ".opencode"
 default:
     @just --list
 
+[doc("Exercise quota and rate-limit recovery through the native OpenCode session API.")]
+test-fallback-runtime:
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback_runtime.py" RateLimitFallbackRuntimeTest.test_recovered_session_uses_ordered_whitelist
+
 [doc("Validate repository Markdown entrypoints and installed-skill WikiLinks.")]
 [private]
 test:
