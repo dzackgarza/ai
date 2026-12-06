@@ -15,6 +15,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_external_delivery_requires_independent_acceptance(self):
         self.exercise("independent")
 
+    def test_planner_reviews_and_publication(self):
+        self.exercise("planning")
+
     def exercise(self, publication_kind):
         with tempfile.TemporaryDirectory(prefix="research-task-test-") as temp:
             home = Path(temp)
@@ -58,8 +61,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
             (helper.parent / "research-review.allowed-signers").write_text(signer + "\n")
             old_signer = (source / "spec-kit/workflows/research-review.allowed-signers").read_text().strip()
-            workflow = (source / "spec-kit/workflows/research-task.yml").read_text()
-            (helper.parent / "research-task.yml").write_text(workflow.replace(old_signer, signer))
+            for name in ("research-task.yml", "research-plan.yml"):
+                workflow = (source / "spec-kit/workflows" / name).read_text()
+                (helper.parent / name).write_text(workflow.replace(old_signer, signer))
             command("git", "init", "-q", cwd=shared)
             command("git", "add", ".", cwd=shared)
             command("git", "commit", "-qm", "Native fixture", cwd=shared)
@@ -115,6 +119,64 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     runner, "advance", state["run_id"], state["occurrence_id"], result, *extra,
                 ).stdout)
 
+            def fixture_receipt(directory, disposition, publication=None):
+                verdict = {
+                    "verdict": disposition,
+                    "findings": [] if disposition == "accepted" else ["Fixture correction"],
+                    "evidence": ["Local fixture source"],
+                    "request_sha256": hashlib.sha256((directory / "request.json").read_bytes()).hexdigest(),
+                    "reviewer": {"author": "fixture-author", "reviewer": "fixture-reader",
+                                 "model": "test-fixture", "returned_report": "test-only"},
+                    "report": "Test-only structural receipt; no independent semantic approval.",
+                }
+                if publication:
+                    verdict["publication"] = publication
+                payload = json.dumps(verdict, sort_keys=True) + "\n"
+                signature = command("ssh-keygen", "-Y", "sign", "-f", key,
+                                    "-n", "speckit-research-review", data=payload).stdout
+                (directory / "receipt.json").write_text(json.dumps({"payload": payload, "signature": signature}))
+
+            if publication_kind == "planning":
+                identity = feature + ":planning"
+                signed = command(
+                    "python3", helper, "authorize", "fixture/project", "planner",
+                    identity, feature, "software", authority,
+                ).stdout.strip()
+                state = json.loads(command(
+                    runner, "start", "--workflow", "research-plan", "--feature", feature,
+                    "--domain", "software", "--authority", authority, "--allocation", signed, identity,
+                ).stdout)
+                self.assertEqual(state["current_step_id"], "intake", state)
+                run = spec / "workflows/runs" / state["run_id"]
+                state = advance(state, "grounded")
+                revisions = []
+                for step, phase, filename in (
+                    ("design", "design", "research.md"),
+                    ("specify", "spec", "spec.md"),
+                    ("prepare-tasks", "plan", "tasks.md"),
+                ):
+                    self.assertEqual(state["current_step_id"], step, state)
+                    path = feature_dir / filename
+                    original_content = path.read_text() if path.exists() else ""
+                    path.write_text(original_content + "\nReviewed fixture planning artifact.\n")
+                    command("git", "add", path)
+                    command("git", "commit", "-qm", "Fixture " + phase, "--", path)
+                    revisions.append(command("git", "rev-parse", "HEAD").stdout.strip())
+                    (run / "commits.txt").write_text("\n".join(revisions) + "\n")
+                    (run / "work.md").write_text("Fixture only: " + phase + " candidate.\n")
+                    state = advance(state, "submitted")
+                    self.assertEqual(state["current_step_id"], "await-" + phase + "-review", state)
+                    review = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-" + phase + "-review"]["output"]["data"]["directory"]
+                    fixture_receipt(review, "accepted", {"kind": "git", "ref": "refs/heads/main"} if phase == "plan" else None)
+                    state = advance(state, "received")
+                self.assertEqual(state["current_step_id"], "publish-plan", state)
+                command("git", "push", "-q", "origin", "main")
+                state = advance(state, "submitted")
+                self.assertEqual(state["status"], "completed", state)
+                self.assertIn("- [ ] T001", tasks.read_text())
+                self.assertEqual((workspace / "a.txt").read_text(), "old\n")
+                return
+
             tasks.write_text(original.replace("T001 before T002.", "T002 before T001."))
             state = start()
             self.assertEqual(state["current_step_id"], "await-plan", state)
@@ -160,23 +222,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 review = workspace / review
             request = json.loads((review / "request.json").read_text())
             self.assertEqual(set(request["candidate"]["paths"]), {"a.txt"})
-
-            def fixture_receipt(directory, disposition, publication=None):
-                verdict = {
-                    "verdict": disposition,
-                    "findings": [] if disposition == "accepted" else ["Fixture correction"],
-                    "evidence": ["Local fixture source"],
-                    "request_sha256": hashlib.sha256((directory / "request.json").read_bytes()).hexdigest(),
-                    "reviewer": {"author": "fixture-author", "reviewer": "fixture-reader",
-                                 "model": "test-fixture", "returned_report": "test-only"},
-                    "report": "Test-only structural receipt; no independent semantic approval.",
-                }
-                if publication:
-                    verdict["publication"] = publication
-                payload = json.dumps(verdict, sort_keys=True) + "\n"
-                signature = command("ssh-keygen", "-Y", "sign", "-f", key,
-                                    "-n", "speckit-research-review", data=payload).stdout
-                (directory / "receipt.json").write_text(json.dumps({"payload": payload, "signature": signature}))
 
             refused = command(runner, "advance", state["run_id"], state["occurrence_id"], "received", ok=False)
             self.assertNotEqual(refused.returncode, 0, refused.stdout)
