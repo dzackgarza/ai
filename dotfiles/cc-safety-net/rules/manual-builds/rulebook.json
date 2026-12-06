@@ -1,0 +1,893 @@
+{
+  "rulebook_version": 2,
+  "name": "manual-builds",
+  "version": "1.0.0",
+  "description": "Block direct manual build, test, and lint commands; use public just recipes or commit/push/CI.",
+  "author": "user",
+  "allowed_commands": [
+    "cargo",
+    "rustc",
+    "bun",
+    "pnpm",
+    "yarn",
+    "vite",
+    "tauri",
+    "pytest",
+    "vitest",
+    "jest",
+    "mocha",
+    "playwright",
+    "tsc",
+    "eslint",
+    "biome",
+    "prettier",
+    "mypy",
+    "basedpyright",
+    "pyright",
+    "ruff",
+    "make",
+    "cmake",
+    "ninja",
+    "maturin",
+    "go",
+    "docker",
+    "python",
+    "python3",
+    "just"
+  ],
+  "options_with_values": {
+    "cargo": [
+      "-C",
+      "--color",
+      "--config",
+      "--target-dir",
+      "--manifest-path"
+    ],
+    "bun": [
+      "--cwd",
+      "-c",
+      "--config",
+      "--env-file"
+    ],
+    "pnpm": [
+      "-C",
+      "--dir"
+    ],
+    "yarn": [
+      "--cwd"
+    ],
+    "docker": [
+      "-H",
+      "--host",
+      "--context",
+      "--config"
+    ]
+  },
+  "rules": [
+    {
+      "name": "block-cargo-build",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-test",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-check",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "check"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-clippy",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "clippy"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-nextest",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "nextest"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-bench",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "bench"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-doc",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "doc"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-install",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "install"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-b",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "b"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-t",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "t"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-cargo-c",
+      "command": "cargo",
+      "match": {
+        "command_path": [
+          "c"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-test",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-build",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-build",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-test",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-lint",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "lint"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-typecheck",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "typecheck"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-check",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "check"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-verify",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "verify"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-ci",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "ci"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-fmt",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "fmt"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-format",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "format"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-cos-build",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "cos:build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-api-check",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "api:check"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-bun-run-verify-privacy",
+      "command": "bun",
+      "match": {
+        "command_path": [
+          "run",
+          "verify:privacy"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-pnpm-test",
+      "command": "pnpm",
+      "match": {
+        "command_path": [
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-pnpm-build",
+      "command": "pnpm",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-pnpm-lint",
+      "command": "pnpm",
+      "match": {
+        "command_path": [
+          "lint"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-pnpm-typecheck",
+      "command": "pnpm",
+      "match": {
+        "command_path": [
+          "typecheck"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-yarn-test",
+      "command": "yarn",
+      "match": {
+        "command_path": [
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-yarn-build",
+      "command": "yarn",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-yarn-lint",
+      "command": "yarn",
+      "match": {
+        "command_path": [
+          "lint"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-yarn-typecheck",
+      "command": "yarn",
+      "match": {
+        "command_path": [
+          "typecheck"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-vite-build",
+      "command": "vite",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-tauri-build",
+      "command": "tauri",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-go-build",
+      "command": "go",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-go-test",
+      "command": "go",
+      "match": {
+        "command_path": [
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-go-vet",
+      "command": "go",
+      "match": {
+        "command_path": [
+          "vet"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-go-install",
+      "command": "go",
+      "match": {
+        "command_path": [
+          "install"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-docker-build",
+      "command": "docker",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-docker-buildx",
+      "command": "docker",
+      "match": {
+        "command_path": [
+          "buildx"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-pytest",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "pytest"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-unittest",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "unittest"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-mypy",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "mypy"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-basedpyright",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "basedpyright"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-pyright",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "pyright"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-ruff",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "ruff"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python-m-build",
+      "command": "python",
+      "match": {
+        "command_path": [
+          "build"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-pytest",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "pytest"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-unittest",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "unittest"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-mypy",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "mypy"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-basedpyright",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "basedpyright"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-pyright",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "pyright"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-ruff",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "ruff"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-python3-m-build",
+      "command": "python3",
+      "match": {
+        "command_path": [
+          "build"
+        ],
+        "any_args": [
+          "-m"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Manual build/test/lint commands are blocked. Use a public focused `just` recipe (`just --list`), or commit and push for Git hooks and CI."
+    },
+    {
+      "name": "block-just-test",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "test"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-test-ci",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "test-ci"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-test-prepare",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "test-prepare"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-test-commit",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "test-commit"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-test-push",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "test-push"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-build",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "build"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-build-server",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "build-server"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-install",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "install"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    },
+    {
+      "name": "block-just-ambient",
+      "command": "just",
+      "match": {
+        "command_path": [
+          "ambient"
+        ]
+      },
+      "intent": "use_alternative",
+      "reason": "Private just recipes (builds, suites, installs, hooks) are owned by commit, push and CI. Use a public focused recipe from `just --list`, or commit and push."
+    }
+  ],
+  "tests": [
+    {
+      "command": "cargo test --locked foo",
+      "expect": "blocked",
+      "rule": "block-cargo-test"
+    },
+    {
+      "command": "cargo build --manifest-path src-tauri/Cargo.toml",
+      "expect": "blocked",
+      "rule": "block-cargo-build"
+    },
+    {
+      "command": "cargo --version",
+      "expect": "allowed"
+    },
+    {
+      "command": "bun test tests/a.test.ts",
+      "expect": "blocked",
+      "rule": "block-bun-test"
+    },
+    {
+      "command": "bun run cos:build",
+      "expect": "blocked",
+      "rule": "block-bun-run-cos-build"
+    },
+    {
+      "command": "bun run dev",
+      "expect": "allowed"
+    },
+    {
+      "command": "bun --no-install scripts/helper.ts",
+      "expect": "allowed"
+    },
+    {
+      "command": "python3 -m pytest -q",
+      "expect": "blocked",
+      "rule": "block-python3-m-pytest"
+    },
+    {
+      "command": "python3 scripts/helper.py",
+      "expect": "allowed"
+    },
+    {
+      "command": "go test ./...",
+      "expect": "blocked",
+      "rule": "block-go-test"
+    },
+    {
+      "command": "docker build .",
+      "expect": "blocked",
+      "rule": "block-docker-build"
+    },
+    {
+      "command": "just test-ci",
+      "expect": "blocked",
+      "rule": "block-just-test-ci"
+    },
+    {
+      "command": "just build",
+      "expect": "blocked",
+      "rule": "block-just-build"
+    },
+    {
+      "command": "just test-file tests/a.test.ts",
+      "expect": "allowed"
+    }
+  ]
+}

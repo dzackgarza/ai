@@ -106,9 +106,12 @@ A recipe without one of these properties is private. This includes a suite, a re
 run, a run of each test in a directory, a formatter, and a static check that reports form
 or debt.
 
-The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces the policy in Claude Code and
-Codex. It denies an agent's shell call to a private recipe or a private alias. The denial is
-the intended result, not an obstacle. After a denial:
+The `PreToolUse` hook `~/ai/hooks/just-privacy.py` enforces `[private]` recipe visibility
+in Claude Code and Codex. `cc-safety-net` (`cc-safety-net@latest` in OpenCode plus
+`~/.cc-safety-net/rules/manual-builds` and `manual-build-tools`) blocks private lifecycle
+recipes (`test`, `test-ci`, `test-prepare`, `test-commit`, `test-push`, `build`,
+`build-server`, `install`, `ambient`) and direct manual build, test, and lint commands
+across harnesses. The denial is the intended result, not an obstacle. After a denial:
 
 | The agent wants | The agent does |
 | --- | --- |

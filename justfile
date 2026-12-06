@@ -125,6 +125,18 @@ install:
         systemctl --user daemon-reload
         systemctl --user enable --now tmux-autosave.timer
     fi
+    mkdir -p "{{ home }}/.cc-safety-net/rules"
+    for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
+        [ -d "$rb_dir" ] || continue
+        rb_name=$(basename "$rb_dir")
+        mkdir -p "{{ home }}/.cc-safety-net/rules/$rb_name"
+        cp -f "$rb_dir/rulebook.json" "{{ home }}/.cc-safety-net/rules/$rb_name/rulebook.json"
+    done
+    if [ -f "{{ home }}/.cc-safety-net/rules/rule.json" ]; then
+        tmp_rule=$(mktemp)
+        jq '.rules |= ((. // []) + ["manual-builds", "manual-build-tools"] | unique)' "{{ home }}/.cc-safety-net/rules/rule.json" > "$tmp_rule"
+        mv "$tmp_rule" "{{ home }}/.cc-safety-net/rules/rule.json"
+    fi
 
     if [ -d "{{ qoder_home }}/skills" ] && [ ! -L "{{ qoder_home }}/skills" ]; then
         echo "Found existing Qoder skills at {{ qoder_home }}/skills"
