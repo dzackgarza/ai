@@ -15,6 +15,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_external_delivery_requires_independent_acceptance(self):
         self.exercise("independent")
 
+    def test_changed_bound_feature_artifact_returns_to_planning(self):
+        self.exercise("feature-change")
+
     def test_planner_reviews_and_publication(self):
         self.exercise("planning")
 
@@ -84,6 +87,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (workspace / ".gitignore").write_text(".specify/workflows/\n")
             (feature_dir / "spec.md").write_text("Change the assigned source, preserving other work.\n")
             (feature_dir / "plan.md").write_text("Implement in the order in tasks.md.\n")
+            roadmap = feature_dir / "category-versions.md"
+            roadmap.write_text("Approved category order.\n")
             tasks = feature_dir / "tasks.md"
             original = "# Tasks\n\n## Order\nT001 before T002. T003 is independent.\n\n- [ ] T001 Change a.txt.\n- [ ] T002 Change b.txt.\n- [ ] T003 [P] Change c.txt.\n"
             tasks.write_text(original)
@@ -135,6 +140,12 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 signature = command("ssh-keygen", "-Y", "sign", "-f", key,
                                     "-n", "speckit-research-review", data=payload).stdout
                 (directory / "receipt.json").write_text(json.dumps({"payload": payload, "signature": signature}))
+
+            if publication_kind == "feature-change":
+                roadmap.write_text("Changed governing category order.\n")
+                state = start()
+                self.assertEqual(state["current_step_id"], "await-plan", state)
+                return
 
             if publication_kind == "planning":
                 identity = feature + ":planning"

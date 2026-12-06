@@ -181,7 +181,7 @@ def plan_check(b, revision=None, completed=False):
     current = blob(revision, path) if revision else Path(path).read_bytes()
     if normalize_tasks(original) != normalize_tasks(current):
         return "Task text or execution order changed; obtain actual planning correction or refreshed approval"
-    plan_paths = [feature + "/" + name for name in ("spec.md", "plan.md", "research.md", "data-model.md", "contracts", "quickstart.md", "checklists")] + [".specify/memory/constitution.md", "AGENTS.md"]
+    plan_paths = [f":(top,literal){feature}", ".specify/memory/constitution.md", "AGENTS.md", f":(exclude,top,literal){path}"]
     cmd = ["git", "diff", "--quiet", plan]
     if revision:
         cmd.append(revision)
@@ -316,8 +316,7 @@ def prepare(run_id, phase):
     candidate, patch = scoped_candidate(p)
     if b["role"] == "task":
         feature = b["feature"] + "/"
-        planning = ("spec.md", "plan.md", "tasks.md", "research.md", "data-model.md", "contracts/", "quickstart.md", "checklists/")
-        require(not any(path.startswith(feature) and any(path[len(feature):] == name or (name.endswith("/") and path[len(feature):].startswith(name)) for name in planning) for path in candidate["paths"]), "Task candidate modified its governing planning artifacts")
+        require(not any(path.startswith(feature) or path in {".specify/memory/constitution.md", "AGENTS.md"} for path in candidate["paths"]), "Task candidate modified its governing planning artifacts")
     review = p / "reviews" / uuid.uuid4().hex
     review.mkdir(parents=True)
     for name in ("request.md", "original-request.md", "work.md", "workflow.yml"):

@@ -85,7 +85,7 @@ steps:
     REVIEW_ALLOCATION: '{{ inputs.allocation }}'
   run: 'set -eu
 
-    helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+    helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
     python3 -c "$helper" capture "$REVIEW_RUN_ID"'
 - id: freeze-request
@@ -107,7 +107,7 @@ steps:
     REVIEW_ALLOCATION: '{{ inputs.allocation }}'
   run: 'set -eu
 
-    helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+    helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
     python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
 - id: execution-loop
@@ -140,7 +140,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+      helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
       python3 -c "$helper" check-plan'
   - id: execute-bound-task
@@ -167,7 +167,12 @@ steps:
         the global Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
         within the assigned task scope, honoring its milestone/stall applicability. Apply the required
         project hooks. Reuse unchanged hook evidence. A finding that requires changing the plan goes to
-        its planning owner; do not edit planning artifacts or enlarge the task.
+        its planning owner; do not edit planning artifacts or enlarge the task. Where the approved task
+        prescribes one-artifact writing, complete the existing native writing run for that exact artifact
+        before continuing within the assigned task. Reuse its actual independent review and publication
+        evidence. The task round establishes coverage and remaining acceptance; it does not repeat independent
+        review of already accepted unchanged content. The writing assignment cannot alter the fixed parent
+        plan or scope.
       options:
       - submitted
       - plan_defect
@@ -196,7 +201,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+          helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
           python3 -c "$helper" check-plan'
       - id: review-fixed-task
@@ -224,7 +229,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" result'
         - id: await-result-review
@@ -261,7 +266,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
   - id: deliver-accepted-task
@@ -321,7 +326,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" published "$REVIEW_DIRECTORY"'
         - id: independent-external-delivery
@@ -352,7 +357,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
               python3 -c "$helper" prepare "$REVIEW_RUN_ID" delivery'
           - id: await-delivery-review
@@ -389,7 +394,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
               python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: complete-delivered-task
@@ -436,7 +441,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
       - id: verify-external-completion
@@ -466,7 +471,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
   - id: return-to-planning
