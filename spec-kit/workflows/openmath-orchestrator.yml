@@ -69,15 +69,19 @@ steps:
       only actual independently accepted result/plan; check actual delivery and verify original issue
       acceptance before closure. Retain pending reviews and external dependencies without waiting; unrelated
       ready lanes continue. Correct false checkboxes at their existing owner, not by weakening the task.
-      No new planning, mathematical method selection or task reordering here. For an actual returned independent
-      review, save its unmodified report in review.md, structured actual verdict in verdict.json, and
-      reviewer.json with the actual author, distinct reviewer, model and returned_report locator in the
-      existing collected private review directory. Invoke the pinned review helper's issue operation there;
-      read back the resulting actual receipt and resume the existing author at received. A review failure
-      affects that lane only; repair the actual cause rather than blindly retrying. Check the actual connected
-      GitHub repository against request.json's signed repository binding. The reviewer must be distinct
-      from the author and have an actual returned response. Read the reviewer response itself; no synthesized
-      or inferred verdict.
+      No new planning, mathematical method selection or task reordering here. For an actual returned research-plan
+      or research-task independent review, save its unmodified report in review.md, structured actual
+      verdict in verdict.json, and reviewer.json with the actual author, distinct reviewer, model and
+      returned_report locator in the existing collected private review directory. Invoke the pinned review
+      helper's issue operation there; read back the resulting actual receipt and resume the existing author
+      at received. A review failure affects that lane only; repair the actual cause rather than blindly
+      retrying. Check the actual connected GitHub repository against request.json's signed repository
+      binding. The reviewer must be distinct from the author and have an actual returned response. Read
+      the reviewer response itself; no synthesized or inferred verdict. Where a fixed task prescribes
+      an existing per-artifact writing run, use that run's actual independent-review gate and general
+      reviewer prompt, not the research receipt interface. Preserve its exact accepted result and publication
+      evidence before continuing the assigned range. At the parent task review, reuse unchanged independent
+      artifact evidence and judge coverage and any remaining acceptance.
     options:
     - reconciled
     - reject
@@ -133,6 +137,9 @@ steps:
       or independent planning authority and repository order first. Only a separately authorized planner
       receives a planner allocation. A missing planning artifact is never permission for the executor
       to invent one. No allocation review is needed for a routine task from an already approved plan.
+      Continue an active per-artifact writing run prescribed by an already bound task as work within that
+      task, using its actual native occurrence and review boundary. This is not a new assignment or permission
+      to choose another artifact or edit the governing plan.
     options:
     - acted
     - reject

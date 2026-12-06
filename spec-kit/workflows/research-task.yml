@@ -167,7 +167,12 @@ steps:
         the global Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
         within the assigned task scope, honoring its milestone/stall applicability. Apply the required
         project hooks. Reuse unchanged hook evidence. A finding that requires changing the plan goes to
-        its planning owner; do not edit planning artifacts or enlarge the task.
+        its planning owner; do not edit planning artifacts or enlarge the task. Where the approved task
+        prescribes one-artifact writing, complete the existing native writing run for that exact artifact
+        before continuing within the assigned task. Reuse its actual independent review and publication
+        evidence. The task round establishes coverage and remaining acceptance; it does not repeat independent
+        review of already accepted unchanged content. The writing assignment cannot alter the fixed parent
+        plan or scope.
       options:
       - submitted
       - plan_defect

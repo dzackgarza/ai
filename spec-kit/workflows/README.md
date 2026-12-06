@@ -477,6 +477,16 @@ and providers before issuing a binding.
 
 ### Durable context and attributable work
 
+When the approved task prescribes a per-artifact writing boundary, execute the
+existing `writing` workflow for each exact artifact within that assignment.
+Complete its independent reading and verified publication before the next
+artifact, retaining the actual accepted evidence at the task's existing
+owner. The existing allocator continues that writing run and its general
+review gate; it does not issue a research receipt for a general writing
+gate. The parent task's review establishes the assigned coverage and
+remaining acceptance without repeating review of unchanged accepted text.
+Neither route changes the approved parent task or its order.
+
 The native run owns its fixed definition and actual pending occurrence.
 Read `speckit-flow next RUN_ID` in the actual workspace on resumption.
 The authorized request and governing plan are authority; the private
