@@ -139,7 +139,11 @@ def describe(state: dict, *, include_context: bool = False) -> dict:
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
+    if inputs.get("supersedes"):
+        state["supersedes"] = inputs["supersedes"]
     context = read_work_context(run_id)
+    if inputs.get("supersedes"):
+        context["predecessor"] = read_work_context(inputs["supersedes"])
     if include_context and "work" not in context["missing"]:
         context["current_work"] = Path(context["work"]).read_text()
     state["resume_context"] = context
@@ -201,6 +205,11 @@ def main() -> None:
         default="owner-sdd",
         help="Shared workflow to run: owner-sdd for code, tests, configuration and tooling; writing for prose. Default: owner-sdd.",
     )
+    start.add_argument(
+        "--supersede",
+        metavar="RUN_ID",
+        help="Move an explicitly reassigned unfinished work unit to the selected native graph, retaining its predecessor's evidence.",
+    )
     start.add_argument("work_unit")
     commands.add_parser(
         "list", help="List the runs of every shared workflow in the current project."
@@ -242,20 +251,65 @@ def main() -> None:
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
     with lock():
+        runs = native("status")["runs"]
+        shared_runs = [r for r in runs if r["workflow_id"] in WORKFLOWS]
+        successors = {}
+        for row in shared_runs:
+            run_id = row["run_id"]
+            predecessor = run_inputs(run_id).get("supersedes")
+            if predecessor:
+                if predecessor in successors:
+                    raise SystemExit("Competing successors; reconcile the actual work-unit owner.")
+                successors[predecessor] = run_id
         if args.command in {"list", "start"}:
-            runs = native("status")["runs"]
-            shared_runs = [r for r in runs if r["workflow_id"] in WORKFLOWS]
             if args.command == "list":
                 summaries = []
                 for row in shared_runs:
                     summary = describe(current(row["run_id"]))
+                    if row["run_id"] in successors:
+                        summary["execution_state"] = "superseded"
+                        summary["successor_run_id"] = successors[row["run_id"]]
+                        for key in ("advance_command", "block_command", "unblock_command"):
+                            summary.pop(key, None)
                     summaries.append({**row, **summary})
                 output({"runs": summaries})
                 return
             identity = work_identity(args.work_unit)
+            active_graphs = [r for r in shared_runs if r["run_id"] not in successors]
+            if args.supersede:
+                predecessor = current(args.supersede)
+                if work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
+                    raise SystemExit("Use the predecessor's original work-unit identity.")
+                if args.supersede in successors:
+                    target = successors[args.supersede]
+                    while target in successors:
+                        target = successors[target]
+                    existing = current(target)
+                    if existing["workflow_id"] != args.workflow:
+                        raise SystemExit("A different successor already owns this work unit.")
+                    output(describe(existing, include_context=True))
+                    return
+                if predecessor["status"] not in {"paused", "failed", "completed", "aborted"}:
+                    raise SystemExit("The predecessor must be stopped before reassignment.")
+                if args.workflow not in {"mathematical-research", "lean-formalization", "mathematical-computation", "qual-corpus", "lattice-records", "research-contract", "research-infrastructure"}:
+                    raise SystemExit("Explicit reassignment selects a research-programme graph.")
+                if any(
+                    r["run_id"] != args.supersede
+                    and r["status"] not in {"completed", "aborted"}
+                    and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
+                    for r in active_graphs
+                ):
+                    raise SystemExit("A second live run owns this work unit; reconcile it first.")
+                state = native(
+                    "run", str(WORKFLOWS[args.workflow]),
+                    "--input", f"work_unit={identity}",
+                    "--input", f"supersedes={args.supersede}",
+                )
+                output(describe(state, include_context=True))
+                return
             other_active = [
                 r
-                for r in shared_runs
+                for r in active_graphs
                 if r["workflow_id"] != args.workflow
                 and r["status"] not in {"completed", "aborted"}
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
@@ -271,7 +325,7 @@ def main() -> None:
                 )
             matches = [
                 r
-                for r in shared_runs
+                for r in active_graphs
                 if r["workflow_id"] == args.workflow
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
                 and not (
@@ -301,6 +355,14 @@ def main() -> None:
             output(describe(state, include_context=True))
             return
 
+        if args.run_id in successors:
+            target = successors[args.run_id]
+            while target in successors:
+                target = successors[target]
+            if args.command != "next":
+                raise SystemExit(f"Run {args.run_id} was superseded. Continue {target}.")
+            output(describe(current(target), include_context=True))
+            return
         state = current(args.run_id)
         if args.command == "next":
             output(describe(state, include_context=True))
