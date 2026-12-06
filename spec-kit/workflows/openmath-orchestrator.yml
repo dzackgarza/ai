@@ -123,18 +123,16 @@ steps:
       explicit successor binding preserving original evidence; do not run both. For the actual returned
       next stage verify the provider's native run and binding, not a claimed start. Record actual delivery
       results and any unknown delivery before retrying. For each actual pending native review, use the
-      review helper pinned in the worker's immutable native YAML (Git blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)
-      via python3 -c "$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)" collect
-      PROJECT REVIEW_DIRECTORY LOCAL_DIRECTORY. Launch the existing independent reviewer using the fixed
-      runbook prompt and actual request path/commit locators only. On return use the same pinned helper
-      with issue LOCAL_DIRECTORY. Neither operation runs or waits for a chat. Preserve the reviewer identity
-      and report; the worker has only received, never accepted, as an independent-review gate outcome.
-      Authenticate the exact assignment once using the existing review authority's authorize command in
-      the runbook. This authenticates the allocator's binding, not the mathematics or the plan; verify
-      actual owner-fixed or independent planning authority and repository order first. Only a separately
-      authorized planner receives a planner allocation. A missing planning artifact is never permission
-      for the executor to invent one. No allocation review is needed for a routine task from an already
-      approved plan.
+      review helper pinned in the worker's immutable native YAML via the runbook collect command with
+      that actual pinned helper blob. Launch the existing independent reviewer using the fixed runbook
+      prompt and actual request path/commit locators only. On return use the same pinned helper with issue
+      LOCAL_DIRECTORY. Neither operation runs or waits for a chat. Preserve the reviewer identity and
+      report; the worker has only received, never accepted, as an independent-review gate outcome. Authenticate
+      the exact assignment once using the existing review authority's authorize command in the runbook.
+      This authenticates the allocator's binding, not the mathematics or the plan; verify actual owner-fixed
+      or independent planning authority and repository order first. Only a separately authorized planner
+      receives a planner allocation. A missing planning artifact is never permission for the executor
+      to invent one. No allocation review is needed for a routine task from an already approved plan.
     options:
     - acted
     - reject

@@ -10,24 +10,40 @@ metadata:
 
 ## Fixed-task execution
 
-When the native `research-task` workflow binds a feature, approved planning
-revision and exact ordered task IDs, those are the implementation assignment.
-Read the governing spec, plan, task descriptions, dependencies, contracts and
-repository-specific order. Execute only those assigned IDs, with the existing
-hooks and focused acceptance checks. The planning artifacts and acceptance
-criteria are inputs, not editable implementation deliverables. Do not run
-specify, clarify, plan, checklist, tasks, analyze or select a different task.
-An unmet planning requirement or an invalid prescribed method returns
-`plan_defect` to the separate planning owner through the native run. A genuine
-external dependency uses the native block state. Author actual assigned
-definitions, statements, proofs, computations, code or prose; a prohibition
-on changing the plan does not prohibit authoring the assigned mathematics.
-For this mode the task checklist is changed only at the native completion
-stage after the actual independent result and required delivery acceptance.
-The checklist-repair, task-selection, progress and completion instructions
-below apply to the assigned task scope subject to these constraints. Reuse
-unchanged valid evidence and follow the repository's normal checkpoint/CI
-boundary; do not expand the assignment into feature-wide implementation.
+In a native `research-task` run, use this section instead of the general
+Outline and Completion Report below. The native binding supplies the
+feature directory, exact ordered task IDs and approved planning revision.
+
+1. At the repository root run
+   `SPECIFY_FEATURE_DIRECTORY="$FEATURE" SPECIFY_FEATURE_NO_PERSIST=1 ~/ai/scripts/speckit-prerequisites --json --require-spec --require-tasks --include-tasks`,
+   substituting the bound feature for `FEATURE`. Verify the returned
+   feature directory. Read the bound plan, specification, exact task
+   blocks, actual prerequisites, contracts and governing order. Read the
+   approved revision, not an alternative active feature or a chat summary.
+2. If an actual prerequisite or requirements-quality defect prevents the
+   assigned work, preserve its evidence and return to the native planning
+   or dependency gate. The separately authorized planner owns corrections
+   to the specification, plan, task order, acceptance and checklists.
+3. Perform the assigned task IDs only, using their prescribed method,
+   mathematical and repository skills, and required evidence. A task can
+   itself require authoring a definition, theorem statement, proof,
+   computation or reader-facing text. Run the applicable mandatory project
+   hooks and shared Frontier hooks at their prescribed boundaries. Keep
+   feedback on the exact focused case; reuse unchanged evidence. Do not
+   perform generic project setup or alter unrelated files.
+4. Record actual attributable commits and the required source, check and
+   consumer evidence. Verify each assigned task's full acceptance, then
+   submit at the native result-review boundary. Do not choose more tasks,
+   mark them complete, regenerate planning artifacts or close issues.
+   The native workflow owns independent review, delivery and the assigned
+   completion checkboxes.
+
+The Pre-Execution Checks and Mandatory Post-Execution Hooks below still
+apply to the assigned scope. A hook that proposes a change to fixed
+planning authority returns that finding to its planning owner; the
+executor does not implement the planning change. The general Outline,
+feature-wide task selection and Done When conditions are for ordinary
+non-fixed-task assignments only.
 
 ## User Input
 
@@ -73,7 +89,9 @@ You **MUST** consider the user input before proceeding (if not empty).
     After emitting the block above you MUST actually invoke the hook and wait for it to finish before continuing. Run it the same way you would run the command yourself in this agent/session (the invocation may differ from the literal `{command}` id shown above, e.g. a skills-mode agent runs it as `/skill:speckit-...` or `$speckit-...`). Emitting the block alone does not run the hook.
 - If no hooks are registered or `.specify/extensions.yml` does not exist, skip silently
 
-## Outline
+## General implementation outline
+
+Use this outline only outside a bound native research-task run.
 
 Keep the edit loop on one exact case or one small relevant file. Use the repository's
 focused recipe, with a 60-second default process bound and complete saved output.
@@ -243,7 +261,9 @@ Check if `.specify/extensions.yml` exists in the project root.
 
 ## Completion Report
 
-Report final status with summary of completed work.
+For a bound native research-task, submit the exact assigned evidence and
+continue through its native review and delivery stages. For other
+assignments report final status with a summary of completed work.
 
 ## Done When
 

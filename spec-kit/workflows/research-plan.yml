@@ -320,7 +320,11 @@ steps:
           only attributable commits, in history order, one SHA per line in this native run's commits.txt
           (empty only for an evidence-only deliverable). Record exact source and check locators in work.md.
           Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier
-          accepted evidence and actual checkpoints.
+          accepted evidence and actual checkpoints. Before a changed plan, apply the global before_plan
+          Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md;
+          apply the same command after changed tasks at after_tasks. Reuse unchanged actual hook evidence.
+          Read the shared native hook rules and actual project hooks. A task-only correction must preserve
+          previously accepted design and specification.
         options:
         - submitted
         - reject

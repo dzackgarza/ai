@@ -161,7 +161,13 @@ steps:
         Record only attributable commits, in history order, one SHA per line in this native run's commits.txt
         (empty only for an evidence-only deliverable). Record exact source and check locators in work.md.
         Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted
-        evidence and actual checkpoints.
+        evidence and actual checkpoints. Use the bound feature explicitly through SPECIFY_FEATURE_DIRECTORY
+        and SPECIFY_FEATURE_NO_PERSIST=1, following the fixed-task section of speckit-implement, not its
+        general feature-wide outline. At the actual before_implement and before_converge boundaries, apply
+        the global Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
+        within the assigned task scope, honoring its milestone/stall applicability. Apply the required
+        project hooks. Reuse unchanged hook evidence. A finding that requires changing the plan goes to
+        its planning owner; do not edit planning artifacts or enlarge the task.
       options:
       - submitted
       - plan_defect
