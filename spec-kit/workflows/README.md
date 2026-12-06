@@ -4,7 +4,7 @@ Shared native Spec Kit graphs own authorized work. `writing.yml` is for an
 assignment whose deliverable is prose for a reader; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
-[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. The native
+[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. `coordinate-workstream.yml` owns general coordinator workstream organization and supervision (see [Coordination](#coordination)); it does not replace substantive work or the specialized OpenMath and driven-session graphs. The native
 [research programme workflows](#research-programme-workflows) own the
 distinct substantive work of the mathematical research fleet.
 Spec Kit owns each run, its immutable definition, transitions,
@@ -180,6 +180,10 @@ unchanged regression must pass after the real fix. A direct text/policy
 correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
+
+## Coordination
+
+Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
 
 ## Product design
 

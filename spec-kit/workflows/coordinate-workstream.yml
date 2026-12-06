@@ -1,0 +1,95 @@
+schema_version: '1.0'
+workflow:
+  id: coordinate-workstream
+  name: Coordinate a durable workstream
+  version: 1.0.0
+  description: Recover authorized work, organize and direct it through its existing owners, and verify the requested result
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+    prompt: Stable identity of this authorized coordination assignment
+  resume_context:
+    type: string
+    default: work.md
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  ground_result:
+    type: string
+    default: ''
+  act_result:
+    type: string
+    default: ''
+  verify_result:
+    type: string
+    default: ''
+steps:
+- id: ground
+  type: gate
+  verdict_input: ground_result
+  message: >-
+    Coordination {{ inputs.work_unit }}. Read the workspace role guide and constitution,
+    the exact owner request and subsequent corrections, the shared journal and the
+    actual workstream/task, resource, assignment and execution references. Record the
+    request verbatim in this native run's request.md; preserve earlier entries. Recover
+    the existing owning issues and native workflow runs in their actual projects or
+    workspaces, actual execution status and delegated authority. Establish the authorized
+    objective, required outcome and current evidence in work.md, using references to
+    their owners rather than another task list. A pure question needs no run. For your
+    own substantive software, writing or research work use its applicable native
+    workflow in its actual owning context; this coordination graph never replaces it.
+  options: [grounded, reject]
+  on_reject: retry
+- id: coordination
+  type: do-while
+  condition: "{{ steps.verify.output.choice != 'fulfilled' }}"
+  max_iterations: 100
+  steps:
+  - id: act
+    type: gate
+    verdict_input: act_result
+    message: >-
+      Recover the original request, current work.md, actual workstream associations,
+      native run/occurrence and execution state before acting. Organize, assign, direct,
+      observe or reconcile only work within the user's authorization. Use the installed
+      application CLI/API for its shared records and controls and the existing native
+      tools for their own operations. Attach an existing execution rather than launching
+      a duplicate; direct delegated work through its responsible supervisor. Do not
+      prescribe a competing worker workflow, invent a stage result, decide the author's
+      independent review, or repeat an unresolved mutation. Follow the actual owning
+      workflow for substantive work. Record the actual action, native reference, outcome
+      and evidence locator in work.md. An unmet dependency uses the native block state.
+    options: [acted, reject]
+    on_reject: retry
+  - id: verify
+    type: gate
+    verdict_input: verify_result
+    message: >-
+      Verify the actual effects against the original requested outcome, not merely an
+      agent report or application flag. Read the relevant native owner and shared
+      application records, and the authoritative work/acceptance evidence where the
+      request concerns a delivered result. Respect the independent verdicts required
+      by the owning workflows; neither this gate nor a provider exit substitutes for
+      them. Keep remaining work and continuation at its existing owner. Return
+      fulfilled only when the requested coordination action or result is verified
+      (including an explicitly requested set-aside); merely starting a worker fulfills
+      only a request to start it, not a request to finish its work. Return continue when
+      the original request still requires action. Use block for an actual unmet external
+      dependency. Retain the evidence and concrete next action in work.md. Resumption
+      after a chat or harness change uses this same native run.
+    options: [fulfilled, continue, reject]
+    on_reject: retry
+- id: not-fulfilled
+  type: if
+  condition: "{{ steps.verify.output.choice != 'fulfilled' }}"
+  then:
+  - id: coordination-not-complete
+    type: shell
+    strict: true
+    run: printf '%s\n' 'Original coordination obligation remains unresolved; preserve its native run and evidence' >&2; exit 1
