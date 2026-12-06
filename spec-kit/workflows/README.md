@@ -670,18 +670,40 @@ correct workspace. Before continuing an existing assignment inspect its
 actual native graph and current stage, and read its original request and
 durable work context at the exact workspace. The next dispatch must name
 the existing workspace, native run ID, current stage, and next executable
-action, not reconstruct the assignment from a chat summary. A native run's definition is
-immutable: do not fabricate new stages, abandon a valid run or start a
-duplicate merely to change the workflow. If the active run predates version 2, execute the missing source-grounding, approach and independent
-domain-review obligations at its next applicable stage before further
-authoring; independently review already-produced work before acceptance.
-Recover missing request/work context at the existing run from actual
-sources and artifacts, without falsifying prior stage receipts. Retain
-the evidence and original native identity. The next genuinely new
-work unit uses the selected new graph. A version-2 worker waiting at a
-native review gate has an authorized pause and an exact request to review;
-its verdict belongs to the native receipt path. A pause, blocked issue or no active
-chat is not authorization to dispatch a different obligation.
+action, not reconstruct the assignment from a chat summary. A native run's definition is immutable. Keep the original run and its
+evidence. If an unfinished OpenMath assignment is on the wrong graph or
+predates the required independent domain gates, explicitly reassign that
+same work unit to the correct current native graph in its actual workspace:
+
+```sh
+speckit-flow start --workflow WORKFLOW --supersede OLD_RUN_ID WORK_UNIT
+```
+
+Use the predecessor's actual `work_unit`. The new native run records
+`supersedes`; the old run retains its original state and is no longer
+advanceable through the shared command. `next OLD_RUN_ID` resolves to the
+successor. The native baseline copies the old original request when
+present; intake appends the actual current baseline and original source
+locators, preserves all unresolved obligations and valid evidence, and
+recovers any missing original request from its authoritative sources.
+This is an explicit reassignment, not ordinary context recovery: never
+replace a current correct run merely for a new chat, a retry, or a newer
+version number. Do not reopen actually delivered work. Retain genuine
+external blockers and owner pauses. Do not run two authors for the same
+work unit.
+
+The orchestrator chooses the assignment, correct graph and actor, not
+the worker's mathematical method. Give the worker the original task,
+workspace and native start/resume command; the worker performs the
+domain source, approach, authoring and verification stages. A routine
+continuation uses the actual native stage rather than a newly designed
+technical brief. Review a proposed allocation against its authorization
+and readiness, not an unproduced future proof or implementation. The
+independent domain approach and result review belong to the native
+review boundaries. A worker waiting at one of those gates has an
+authorized pause and an exact request to review; its verdict belongs
+to the native receipt path. An idle worker with actionable work needs
+a continuation, not an extra report or a replacement assignment.
 
 ## OpenMath orchestration
 

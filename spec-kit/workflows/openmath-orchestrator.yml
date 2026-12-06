@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 1.6.0
+  version: 1.7.0
   description: Constitution-grounded work, source review, expenditure decisions, independent approval
     and reconciled dispatch
 requires:
@@ -85,7 +85,9 @@ steps:
     run directory at each worker''s recorded workspace, including request.md, work.md and state.json;
     distinguish missing context from a completed stage. Read landed commits attributable to the active
     worker and compare actual changed source and correction sequence with the original acceptance, not
-    commit subjects or reports alone.'
+    commit subjects or reports alone. Read the current shared domain graph revision. A wrong or obsolete
+    worker graph is an actionable routing defect, not a permanent exception. Distinguish superseded native
+    records from active successors.'
   options:
   - grounded
   - reject
@@ -134,7 +136,11 @@ steps:
       obligation and actual next action from the worker''s durable run context. Inspect mathematical source/consumer
       corrections and evidence-only changes in the landed diff. A missing original request, missing/stale
       work context, local prerequisite treated as an external blocker, unsupported scope substitution
-      or repeated failed method requires reconsideration; do not certify the worker from chat summaries.'
+      or repeated failed method requires reconsideration; do not certify the worker from chat summaries.
+      Check actual native graph, current gate, raw evidence and completed original obligations. The worker,
+      not the orchestrator, owns domain source reading and selection of its mathematical or consumer method.
+      Do not do the worker''s future approach or authoring stages yourself. An idle actionable worker
+      needs immediate continuation at its native stage.'
     options:
     - assessed
     - reconsider
@@ -187,11 +193,16 @@ steps:
         actual current native stage before more substantive work. Preserve the original run and completed
         evidence; do not represent added reviews as native stages of an immutable definition. Correct
         the actual trajectory and next assignment, not just the name of the workflow. Recover a missing
-        or stale worker context in the existing native run from the original issue, actual workspace,
+        or stale worker context in its actual native workspace from the original issue, actual workspace,
         retained source and current artifact. Select the next specific local edit, proof inference, source
         reading or consumer command that resolves the first unmet obligation; do not prescribe another
         general report. Preserve actual accepted evidence and explicitly retire the failed mathematical
-        or implementation route. Do not start a replacement run just to obtain the latest graph.'
+        or implementation route. Do not start a replacement run just to obtain the latest graph. For a
+        legacy run missing required domain review gates, the owner-authorized reassignment uses speckit-flow
+        start --workflow WORKFLOW --supersede OLD_RUN_ID WORK_UNIT in that existing workspace. Preserve
+        its original request, accepted evidence, outstanding work and actual actor. The successor owns
+        further work; the predecessor is historical. Do not design the worker''s substantive method in
+        the allocation.'
       options:
       - reconsidered
       - reject
@@ -285,10 +296,12 @@ steps:
         source revision and start/continuation command and pending stage for the selected issue. A new
         worker starts with speckit-flow start --workflow WORKFLOW and the reviewed stable issue identity,
         after verifying its current shared graph; do not route mathematical proof, formalization, computation,
-        corpus, records, contract or research infrastructure through a generic graph. For an immutable
-        older active run include the precise missing domain review/work obligations at its next stage
-        instead of restarting it. No new allocation while paused. For each continuation specify the actual
-        workspace and run ID, exact current occurrence, path to request.md and work.md, and the next executable
+        corpus, records, contract or research infrastructure through a generic graph. For an older active
+        run on the wrong graph or without the required domain gates, explicitly reassign the original
+        still-open work with speckit-flow start --workflow WORKFLOW --supersede OLD_RUN_ID WORK_UNIT,
+        preserving predecessor evidence and the existing worker and workspace. Do not replace a correct
+        current run. No new allocation while paused. For each continuation specify the actual workspace
+        and run ID, exact current occurrence, path to request.md and work.md, and the next executable
         action from that record. A context-free worker must be able to resume using speckit-flow next
         RUN_ID at that workspace and actual referenced artifacts alone. When context is missing propose
         its concrete recovery at the existing run before authoring, not a duplicate assignment. For a
@@ -301,7 +314,10 @@ steps:
         worker workspace. Include the independently established original assignment and primary source
         locators in sources.md; do not invent or paraphrase acceptance. A worker may pause at the native
         await-review gate, not at an arbitrary unfulfilled action. Do not send a verdict to the worker
-        yourself.'
+        yourself. Keep the reviewed allocation short: original issue, actual obligation, actor, workspace,
+        correct native graph and start/resume command. Do not prescribe a new technical method, invent
+        a dependency or redo the worker''s future approach review. A continuation of a still-authorized
+        correct work unit uses the native current stage.'
       options:
       - proposed
       - reject
@@ -434,12 +450,13 @@ steps:
           Check the selected issue''s actual domain and appropriate native Research programme workflow
           in the shared runbook. For each new allocation verify the proposed exact named graph, available
           worker definition and work-unit identity; for continuation inspect the actual native graph and
-          stage. For older immutable generic runs require the missing domain source-grounding, approach
-          and independent substantive reviews before further authoring or acceptance. Reject proposals
-          that merely relabel administrative activity, a weaker mathematical target or a worker report
-          as the programme result. Independently read the actual mathematical/consumer obligation, prior
-          art, and named domain-stage evidence. Do not require future proof before authorizing a sound
-          allocation.
+          stage. For wrong or obsolete unfinished graphs require explicit predecessor-linked reassignment
+          into the correct native graph, preserving original obligations and real prior evidence. Do not
+          require the worker''s future source-grounding or approach verdict as a condition of assigning
+          that stage. Reject proposals that merely relabel administrative activity, a weaker mathematical
+          target or a worker report as the programme result. Independently read the actual mathematical/consumer
+          obligation, prior art, and named domain-stage evidence. Do not require future proof before authorizing
+          a sound allocation.
 
 
           Read the actual worker work context and original request at its native workspace for a continuation.
@@ -456,7 +473,14 @@ steps:
           scope, worker state and model/usage rules. Judge whether obtaining that independent review is
           the appropriate next action. Do not pre-judge or supply its domain verdict. The engine launches
           a separate fresh reviewer of the actual mathematical or consumer obligation after this proposal
-          is clear. Review a proposed allocation as an allocation, not as acceptance of unfinished work.'
+          is clear. Review a proposed allocation as an allocation, not as acceptance of unfinished work.
+
+
+          Judge an allocation to the original authorized work and correct native workflow as an allocation.
+          Reject an authoring brief that makes the orchestrator perform or predetermine the worker''s
+          upcoming domain method; that belongs to the worker and native approach review. Do not re-demand
+          unchanged accepted evidence or a new approach review before the worker is even assigned its
+          native approach stage.'
         OPENMATH_REVIEW_DIR: '{{ steps.review-record.output.data.directory }}'
       run: "set -eu\nreading=\"$(timeout 60s uv run --project \"$HOME/gitclones/usage-limits\" usage-limits\
         \ -p openmath --json)\"\nprintf '%s\\n' \"$reading\" > \"$OPENMATH_REVIEW_DIR/usage.json\"\njq\
@@ -664,7 +688,10 @@ steps:
       A receipt of repair or reconsideration is not acceptance. If a worker went idle away from a valid
       review pause, external dependency, or verified delivery, continue the existing actionable obligation
       rather than settle it or replace the work unit. No unreviewed final publication or issue closure
-      is accepted; reconcile any actual premature push and preserve the original obligation.'
+      is accepted; reconcile any actual premature push and preserve the original obligation. On a reviewed
+      explicit reassignment, send the existing worker the exact native successor command and original
+      task, not a fresh technical method. Verify the actual returned successor run, supersedes input,
+      current gate and real task progress. No second writer.'
     options:
     - acted
     - reassess
@@ -706,7 +733,9 @@ steps:
         evidence, not an author-supplied accepted verdict. A review pending at the explicit await gate
         is an authorized pause with its existing actor and review request; all other actionable idle workers
         need a concrete continuation, not an unexplained stop. Check verified delivery before accepting
-        closure.'
+        closure. Verify any explicit reassignment from the actual successor native input and stage. An
+        old frozen definition is not an active workflow exception. Do not treat a sent brief, graph name,
+        or administrative context record as the actual substantive result.'
       options:
       - cycle_complete
       - reassess
