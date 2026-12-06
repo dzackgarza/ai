@@ -4,9 +4,7 @@ Shared native Spec Kit graphs own authorized work. `writing.yml` is for an
 assignment whose deliverable is prose for a reader; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
-[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. `coordinate-workstream.yml` owns general coordinator workstream organization and supervision (see [Coordination](#coordination)); it does not replace substantive work or the specialized OpenMath and driven-session graphs. The native
-[research programme workflows](#research-programme-workflows) own the
-distinct substantive work of the mathematical research fleet.
+[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. `coordinate-workstream.yml` owns general coordinator workstream organization and supervision (see [Coordination](#coordination)); it does not replace substantive work or the specialized OpenMath and driven-session graphs. The native [research programme workflows](#research-programme-workflows) separate authorized research planning from fixed-task execution.
 Spec Kit owns each run, its immutable definition, transitions,
 stage results and resume state. Existing issues, feature artifacts and
 assignment handoffs own the substantive requirements and evidence. The
@@ -51,10 +49,8 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 Native gates are machine checkpoints: the author performs its stage and
 records its result through `speckit-flow advance`. General software and
-writing graphs use their fixed independent-review instructions. Version 2
-research programme graphs instead obtain independent decisions from the
-native OpenMath coordinator review steps; the worker never submits a review
-verdict. See [Independent authority and delivery](#independent-authority-and-delivery).
+writing graphs use their fixed independent-review instructions. The research planning and task graphs consume the actual independent
+reviewer's authenticated verdict; the author submits only receipt arrival. See [Independent authority and delivery](#independent-authority-and-delivery).
 No human approval is required.
 
 ## Global Frontier hooks
@@ -372,428 +368,283 @@ evidence.
 
 ## Research programme workflows
 
-The workflow is selected by the actual work and its consumer, not by the
-issue label or an agent's currently preferred method. These native graphs
-replace generic `owner-sdd` and `writing` for the following substantive
-assignments in the OpenMath programme. The repository's mathematical
-authority, owner-authored objectives, current issue order and exact
-acceptance remain binding. A named project does not thereby gain authority
-to do unrelated work, change its research questions, or resume a paused
-lane.
+Use [research-plan](research-plan.yml) for a separately authorized planning
+assignment and [research-task](research-task.yml) for executing an assigned
+round of existing Spec Kit tasks. The domain selects the applicable
+mathematical and consumer standards below, not another execution procedure.
 
-| Owning work | Native workflow | What it must deliver |
-| --- | --- | --- |
-| `research`: mathematical questions, research arguments, source-based mathematical synthesis | [mathematical-research](mathematical-research.yml) | The actual question answered at the book or issue owner, with mathematically valid reasoning, actual literature and correct attribution. |
-| `lean-categories`: mathematical definitions, theorems, formal catalogue and mathematical proofs | [lean-formalization](lean-formalization.yml) | The source-faithful formal statement at its actual mathematical home, reusing existing declarations, with verified formal proof. |
-| `sage-extensions`, `sage-indefinite-port`, mathematical code in `research`, computational category leaves when assigned | [mathematical-computation](mathematical-computation.yml) | The complete mathematical operation on its actual domain, source-backed algorithm, genuine public objects/results/witnesses and independent mathematical verification. |
-| `new-qual-site`: problem/card/source authoring, mathematical solutions, citations and public editorial correction | [qual-corpus](qual-corpus.yml) | The actual graduate-reader-facing artifact, faithful to its source and required mathematics and authorial stance. |
-| `lattice-database`: mathematical records, invariants, classifications, source ingestion and certification | [lattice-records](lattice-records.yml) | Actual canonical card data and certificates, with exact mathematical identity, source or completed computation, and usable consumer result. |
-| `lean-cas-dsl-leaf-contracts`, `lean-cas-dsl` and its successor kernel/contract projects when assigned | [research-contract](research-contract.yml) | Actual consumer-visible mathematically governed language/contract behavior, generated from authoritative declarations where required; no duplicate mathematics. |
-| `sage` research image, Lean feedback/toolchain issues (including in `lean-categories`), other actual research-environment blockers | [research-infrastructure](research-infrastructure.yml) | The actual research or development consumer works in the required environment; verify the prescribed published artifact and consumer revisions or actual edit-to-result feedback. |
+The owner and authorized planners establish priorities, source-grounded
+specifications, designs, plans, stable task IDs, dependencies, and acceptance.
+An independent planning reviewer judges those artifacts. The owning feature's
+`tasks.md` and the repository's explicit cross-feature order select work; an
+issue is intake and acceptance evidence, not a substitute for that order.
+Where the constitution assigns issue traversal to itree, follow that
+authority. Do not invent another queue, feature, or priority.
 
-A software UI/product feature not covered by those substantive routes uses
-the general product-design `owner-sdd` graph. Unrelated prose/policy edits
-use `writing`. Select the actual work type in mixed repositories: an
-infrastructure issue in lean-categories is not a formalization, and a new
-database UI is not a mathematical certificate. Preserve the original
-scope of an editorial-only, source-only or findings-only assignment.
-A hosted subagent may help investigate a mathematical question, check
-an argument, or inspect a source. The acceptance decision belongs to
-the independent coordinator review of the worker's existing native run;
-it is not a new authoring assignment.
+The existing coordinator allocates the actual next ready task or independent
+round from that established order. It checks existing workers, worktrees,
+claims, dependencies, and overlapping source/build ownership. The executor
+receives fixed task IDs and the approved planning revision, runs the
+[speckit-implement skill](../../opencode/skills/speckit-implement/SKILL.md)
+in its fixed-task mode, and performs only the assigned action. It may author
+the actual mathematical statement, definition, proof, computation, code or
+reader-facing text named by that task. It does not edit its governing plan,
+generate tasks, choose a new research question or alter priority.
 
-Start a new work unit with the named native graph:
+An existing owner-fixed or independently accepted plan goes directly to
+execution. Only an actual new planning assignment or a substantiated plan
+defect needs the planner. If an issue owns an existing plan, preserve its
+original acceptance, task identity, prerequisites and evidence when the
+authorized planner establishes its native feature artifacts. A missing
+planning artifact is not permission for the worker or allocator to invent
+one; a separately authorized planner owns the work. Never create a planning
+feature solely for a bounded direct edit outside the research programme.
 
-```sh
-speckit-flow start --workflow WORKFLOW 'owner/repo#NUMBER'
-```
+### Domain standards
 
-Use the actual stable identity, workspace and owning issue. Record the
-actual workflow, version, run ID and pending occurrence, not just a
-proposed name. In OpenMath worker homes, fast-forward the shared
-`~/ai` source to the revision containing the selected graph, preserving
-unrelated work; confirm the native graph is installed before starting
-work. Do not copy definitions into individual projects. Older project
-instructions naming only the generic shared workflow still govern all
-repository rules; for the substantive work in the table use the named
-specialized shared graph.
+Use the existing repository constitution, actual source and applicable
+skills as authority. The standards apply both to planning and to the
+independent review of the resulting contribution. They never narrow the
+assigned task or replace a mathematical proof with a process check.
 
-### Durable work context
+| Domain | Required source-grounded planning and acceptance |
+| --- | --- |
+| `mathematical-research` | Exact mathematical objects, hypotheses, quantifiers, maps and desired implication; primary literature and provenance; a precise proof obligation or scoped investigation. Distinguish new results, known results and faithful exposition. Check both directions and all cases of an equivalence and the actual implication to the original question. |
+| `lean-formalization` | Primary mathematical source and actual statement; exact carriers, order, quantifiers, variance, hypotheses, category ownership, and reuse of actual declarations. Respect the repository's cross-feature definition-first order and real prerequisites. Require source-faithful declarations and proofs, not merely compilation of a weaker statement. |
+| `mathematical-computation` | Actual mathematical domain, public consumer, exact operation, required witnesses, complete source algorithm and branches. Prove or cite mathematical correctness and convergence; choose the smallest decisive check, then the required full acceptance. A prefix, single witness or reduced domain is not the complete result. |
+| `qual-corpus` | Read the full original source and artifact, source order, mathematical writing rules, actual bibliography and required published solutions. Preserve original mathematical obligations and separate editorial acceptance. Verify actual reader-facing source, proof, citations and intended authorial stance, not audit stamps or phrase matching. |
+| `lattice-records` | Canonical record identity, exact object, acting group/equivalence, source or mathematical owner computation, completeness and required certificates. Verify the actual values and usable public records, not metadata or placeholders. |
+| `research-contract` | Source mathematical authority, released grammar, dependent inputs/outputs, actual suppliers and consumers, and exact required public operations. Trace real version domains, selected routes, admission and rollback at their actual owner. Preserve upstream prerequisites and downstream acceptance; no shadow catalogue or smaller substitute contract. |
+| `research-infrastructure` | Ordinary researcher/developer interaction, exact affected input, command, environment, failure, supported upstream mechanism and expected result. Plan and verify actual short feedback, required publication, CI and consumer revisions; reuse valid evidence and avoid repeated unrelated long tests or installs. |
+| `software` | Original product requirements, ordinary user interactions, relevant prior art, simplest appropriate design and focused acceptance, following the existing [product design](#product-design) and contribution standards. |
 
-Start in the actual owning workspace, not a new clone or an arbitrary
-project root. At intake preserve the original request and complete original
-issue acceptance in the private native run's `request.md`, with the initial
-revision, dirty/untracked paths, source locators and later owner corrections.
-Do not write private owner messages to public artifacts. The run's
-`workflow.yml` and `state.json` own the stage and transition history.
+### Binding an assignment
 
-Maintain one short, current `work.md` in the same native run directory.
-It is the operational context, not a progress report or a second task list.
-It must contain:
+The allocator uses the existing rack review authority to authenticate the
+assignment once. This establishes the issuer and exact binding, not the
+validity of a proof or an independently approved plan. Before issuing it,
+read the original owner-fixed plan or actual independent planning approval,
+the repository's task order, and real prerequisite evidence. Use its exact
+source locator as `AUTHORITY`. For a planning assignment, use the actual
+separate planning authorization instead. The signing key remains on rack.
 
-- The actual original mathematical question or required public behavior,
-  intended result, governing task/source locators and complete acceptance
-  (or the exact passages of `request.md` containing them). Record each
-  still-unmet obligation, including actual local prerequisites.
-- The reviewed method and the exact source statements, hypotheses,
-  definitions, inputs, commands and paths needed for the current work.
-  Identify any failed approach and the evidence that ruled it out.
-- The current concrete action: the exact declaration, proof implication,
-  file/line, command, card or consumer to work on now; the expected decisive
-  result; the actual last output/error and location of its retained evidence;
-  and the immediate next action. For a running external job, preserve its
-  identity, inputs, existing output location and actual continuation command.
-- The actual candidate revision or changed paths, evidence locators and
-  outstanding independent findings. Separate proved results from
-  experiments, failed attempts and unresolved claims. Retain actual
-  substantive proofs, code, computation artifacts and source readings at
-  their existing owner or private run location; reference them rather than
-  copying them into another report.
-
-Update the current action after each meaningful edit, proof step, result
-or failure and before a long-running operation or any handoff. Do not wait
-for a stage to finish or a context window to fill. Replace superseded
-current-action text, preserving only the information needed to resume.
-Keep raw logs, speculative drafts, review transcripts and working evidence
-in the private native run; do not commit status-only reports, repeated
-review receipts or log dumps to the product repository. A substantive
-mathematical artifact and any explicitly required certificate/evidence
-belong at their actual owner.
-
-The current gate's `occurrence_id` and actual selected outcome go on
-the first two lines of `work.md`:
-
-```text
-Occurrence: EXACT_OCCURRENCE_ID
-Outcome: in-progress
-```
-
-Change the outcome to the actual gate verdict before advancing (or
-`blocked` before recording a genuine external blocker). The remainder
-is the actual work context described above. Domain graphs from version 1.1 onward
-declare the required context input; `speckit-flow advance` refuses a
-non-retry transition with missing or stale context. This is a persistence
-check, not a check of the mathematical or product claim.
-
-A fresh worker needs only the owning workspace and native run ID:
+For an execution round, the identity is the feature path followed by the
+assigned ordered task IDs; repository identity is part of the authenticated
+binding. For example, in the following commands all capitalized variables
+stand for the actual selected values, not new work decisions:
 
 ```sh
-cd ACTUAL_WORKSPACE
-speckit-flow next RUN_ID
+WORK_UNIT="$FEATURE:$TASKS"
+ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
+  "$REPOSITORY" task "$WORK_UNIT" "$FEATURE" "$DOMAIN" "$AUTHORITY" \
+  "$TASKS" "$PLAN_REVISION")"
+speckit-flow start --workflow research-task --feature "$FEATURE" \
+  --tasks "$TASKS" --plan-revision "$PLAN_REVISION" --domain "$DOMAIN" \
+  --authority "$AUTHORITY" --allocation "$ALLOCATION" "$WORK_UNIT"
 ```
 
-The result identifies the frozen definition, current stage, allowed
-outcomes, original request and work-context paths, and current work text.
-Read those files and the exact referenced artifacts; continue the actual
-next action, even with no chat history. If the action record is absent
-or stale, recover it from actual original sources and the native
-workspace before advancing; never manufacture a receipt or a completed
-stage. Do not start another graph for the same live work-unit identity.
-A missing workspace or unrecoverable source is an explicit dependency
-problem, not proof that the task was completed.
+The first command runs on rack, the second in the existing worker's actual
+workspace. The allocator sends the exact binding with the start command.
+A planning assignment uses the same authority with role `planner`, its
+actual feature and separately authorized planning work-unit identity:
 
-### Decisions and correction
+```sh
+ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
+  "$REPOSITORY" planner "$WORK_UNIT" "$FEATURE" "$DOMAIN" "$AUTHORITY")"
+speckit-flow start --workflow research-plan --feature "$FEATURE" \
+  --domain "$DOMAIN" --authority "$AUTHORITY" --allocation "$ALLOCATION" \
+  "$WORK_UNIT"
+```
 
-The domain-specific approach review precedes substantive work. It judges
-the exact original target, relevant prior art, mathematical/consumer
-method, and decisive evidence rather than the existence of a plan. The
-`select-next-action` gate then requires one immediate executable action
-on the first unmet actionable obligation in the existing source/task
-order. A worker performs that action first, inspects the actual result
-and continues straightforward steps of the same reviewed method while
-maintaining its current context. Do not advance for a report of future
-work. Do not substitute a convenient subset, a special case, another
-source problem or an unrelated infrastructure task for the original
-obligation.
+The native engine verifies the allocation and actual approved planning
+commit. Only the assigned task IDs may be completed; the worker must not
+sign or issue its own allocation or acceptance. A returned planning defect
+uses the same execution run's `await-plan` gate and an actual independently
+approved corrected revision, source locator and fresh allocator binding.
+Preserve valid evidence and the same task identity. The allocator verifies
+actual order and prerequisites against the repository authority; the helper
+does not implement a competing task scheduler.
 
-The domain verification stage is an author self-check. It admits
-`verified` only when the complete original candidate is ready for
-independent review; it does not accept the result. An actual result with another required action remaining
-returns `continue`; a correctable defect in the current method returns
-`repair`. Both return to the next executable action without repeating
-unchanged source grounding or approach review. A source-grounded failure
-of the method itself returns `reconsider` and reopens method selection
-and its independent review. The independent result review must examine
-the actual result and original full acceptance; it has the same distinction
-between a correctable defect and an invalid approach. The independent reviewer returns
-`accepted` only when every substantive requirement holds. Delivery
-alone is not a reason to repeat an accepted mathematical result or code
-repair; recover the actual publication path in the native delivery loop.
-Reuse unchanged accepted evidence. Do not park substantive objections as
-debt or claim a smaller result closes the parent. Complete actionable
-local work before declaring a separate unavailable external dependency.
-Native loop exhaustion is not completion; preserve context and the
-unresolved original obligation.
+### Durable context and attributable work
 
-For existing Spec Kit features, retain their governing specification,
-tasks, stable identities and real acceptance; where code work needs an
-updated plan/tasks, use the applicable Spec Kit skills and existing
-Frontier hooks. Mathematical results and source-grounded records do not
-need synthetic software user stories or process artifacts. Use real
-mathematical proofs, exact computations, formal declarations, source
-comparisons and actual consumer behavior as evidence. Apply the
-repository's mathematical writing and citation rules, actual proof/
-computation obligations, and its stated work order; never impose extra
-performance or validation requirements. Required prose review remains
-mathematical reading, not speculative code bug review.
+The native run owns its fixed definition and actual pending occurrence.
+Read `speckit-flow next RUN_ID` in the actual workspace on resumption.
+The authorized request and governing plan are authority; the private
+`work.md` is execution evidence, not a second plan. Record actual source
+locators, the focused check or failed attempt, relevant external jobs and
+the next prescribed operation there. List the actual attributable
+non-merge commits in `commits.txt`, one SHA per line in history order.
+Only an evidence-only task may have an empty commit list. Preserve any
+earlier valid accepted work. Review actual source and evidence, not titles,
+green counts or status reports.
+
+Respect the existing shared-checkout and worktree rules: disjoint rounds
+may proceed in parallel; overlapping source/build work has one writer.
+Unrelated dirty work and unrelated published commits do not belong to the
+candidate. The native review binds actual attributable commit diffs and
+the affected path entries, not a whole-checkout snapshot. An actual change
+to the reviewed result or governing acceptance requires affected review;
+an unchanged result does not require another proof.
 
 ### Independent authority and delivery
 
-Version 2 domain graphs use the native shell steps in their own YAML
-definitions and the existing
-[OpenMath coordinator graph](openmath-orchestrator.yml). The owner and
-the independently reviewed allocation establish the original obligation.
-The worker proposes a method and authors the result; the fresh reviewer
-judges them against that obligation. Neither the worker nor its
-subagents supply the review decision to the engine.
+The existing orchestrator launches the independent reviewer at the
+repository's required review boundary. A hosted subagent can investigate
+mathematics within an author's task, but cannot release that author's
+result. The allocator must check the actual approved plan, actor and
+workspace, and cannot supply an independent reviewer's verdict. Use a
+distinct reviewer with the required model; for library and card rounds
+follow the owner's different-model Kimi/max requirement. Use an allowed
+local reviewer only where the existing owner rules allow it.
 
-The native intake records the starting Git commit and actual source tree
-with a temporary index. It preserves pre-existing dirty paths and freezes
-the original request before approach selection. Later owner corrections
-are append-only and require a new approach approval before implementation.
-An approach review identifies the actual owner-fixed source files.
-The native guards compare those files against the original source;
-where the owner permits task completion marks, only checkbox changes
-are permitted. Source changes during unapproved approach selection
-fail the preparation step. The actual reviewed candidate, not a worker
-summary, is the basis for result review.
+The native prepare step identifies the private review directory and its
+request digest. Collect it on rack using the helper **pinned by Git blob in
+the actual frozen worker YAML**, not an arbitrary current helper revision:
 
-At an `await-approach-review`, `await-result-review`, or
-`await-delivery-review` gate, the native preparation output identifies
-the exact private review directory. The worker preserves its workspace
-and pauses there for the coordinator. The only non-retry outcome is
-`received`, and the following shell step validates the receipt against
-the current run, phase, original request, actual candidate tree and
-prepared evidence digest. The graph consumes the independently returned
-verdict; a missing, changed, forged, or stale receipt does not advance
-to authoring or completion. Read the signed findings before continuing
-the exact next action. A premature received outcome that failed the
-shell check is recovered with `speckit-flow resume RUN_ID` after the
-actual receipt arrives.
-
-The coordinator's existing native proposal review chooses the real
-pending review and a reviewer meeting the repository's model rules.
-Its proposal names the exact project-relative review directory and
-reviewer model in `worker-review.json` (null when no worker review is
-proposed). The engine collects the original source index, native state,
-frozen request and workflow, actual Git evidence and relevant previous
-receipts. After the independent allocation review, the engine launches
-a fresh local OpenCode domain reviewer with the fixed prompt in
-`openmath-orchestrator.yml`. It reads original authority before candidate
-material and writes only its own report and verdict. The native step
-on rack signs that actual verdict and transfers the receipt through the
-existing provider file interface. The coordinator sends the continuation
-message itself; no script drives a hosted chat. A receipt authorizes only
-the corresponding decision, not another task or final publication.
-
-The review authority's dedicated private key is on rack at
-`~/.local/state/speckit-review/authority`. The allowed public signer is
-versioned with the shared workflow source and embedded in the native
-definitions. The worker needs Git, Python and OpenSSH's `ssh-keygen -Y`
-verification support, but never the private key. A missing signing or
-verification prerequisite must fail explicitly. Do not regenerate or
-copy the private key to workers. Review records remain in private native
-run directories, not in research artifacts.
-
-Commit the attributable result locally before requesting result review;
-preserve unrelated pre-existing changes. The original contract and
-approved approach may require actual red or CI checkpoint publication.
-Such checkpoints are not final acceptance. After independent result
-acceptance, `deliver` performs only the authorized delivery action.
-A Git delivery is checked against the actual remote ref, including the
-reviewed commit and changed source bytes. A delivery with external
-acceptance obligations is independently checked at the native delivery
-review. A delivery failure with unchanged source returns to delivery,
-not new research. A substantive change returns to the result correction
-loop. The workflow cannot complete on a worker's submission alone.
-
-These are guards at the native workflow boundary. OpenMath's hosted
-tool permissions are not per-workflow-stage permissions: the graph
-cannot intercept arbitrary out-of-band shell or GitHub operations, or
-forbid the hosted model from ending a turn. The coordinator therefore
-inspects actual landed changes and resumes an actionable idle worker
-instead of treating an unexplained stop or premature publication as
-completion. Never describe a checkpoint or an idle worker as an accepted
-obligation.
-
-### Research programme reviewer prompt (existing immutable version 1 runs)
-
-For an existing immutable version 1 run, use the following fixed prompt. Fill only the repository, run ID and
-actual stage; list the paths of the artifact and evidence below it.
-The author gives no interpretation of the assignment, scope, standard
-or result. The reviewer must be a fresh non-author agent; use the
-required independent model/reader rules of the owning repository.
-
-```text
-You are the independent reviewer for REPOSITORY, native run RUN_ID,
-stage STAGE. Read the original recorded request and starting revision
-in REPOSITORY/.specify/workflows/runs/RUN_ID/request.md first.
-Read the owning issue, its original full acceptance, the owner-authored
-goal, pre-change governing sources, applicable skills and the actual
-domain review questions in this run's immutable workflow.yml at STAGE.
-Do not read the author's work.md or candidate account until you have
-independently established the question, obligations, actual mathematical
-objects, source or consumer and what would satisfy them.
-Then read the actual work.md, cited primary sources, actual candidate
-artifact and evidence. Answer the domain review questions with concrete
-reasoning and locators. Compare the simplest faithful established method
-with the proposed one. Check the actual implication to the original goal;
-a related result, administrative improvement, special case, changed
-mathematical object, internal success or green proxy is not the result.
-For approach review, judge the proposed mathematical or consumer method,
-not a future proof or implementation that is not yet due. For result
-review inspect the entire attributable contribution and its actual
-verification. Apply the shared Contribution alignment procedure for
-code and the Writing workflow independent reader procedure for prose,
-with all repository-specific mathematical and source obligations.
-Read mathematical assertions and proofs independently; no speculative
-software bug review. Check real source attribution and distinguish
-published results reused from genuinely new mathematics. An owner-directed
-choice is binding; do not invent requirements or expand the assignment.
-For findings-only work assess the actual findings, not an unauthorized
-repair of the subject. Record concrete objections, exact evidence and
-the correction required at the proper mathematical or product owner.
-For approach review, return repair if any material objection remains.
-For result review return repair for a correctable defect within the
-reviewed method, or reconsider if the method itself is invalid; return
-accepted only when every original obligation holds. Check the actual
-persistent current work record and exact evidence locations so a fresh
-worker can continue the required correction without the author's chat.
-Read only: do not change artifacts,
-publish, dispatch, start another workflow or advance this run.
+```sh
+helper="$(git -C "$HOME/ai" cat-file blob "$HELPER_BLOB")"
+python3 -c "$helper" collect "$PROJECT" "$REVIEW_DIRECTORY" "$LOCAL_DIRECTORY"
 ```
 
-Keep the reviewer's actual written report at the native run's private
-evidence owner and submit the returned verdict unchanged. Verify delivery
-against the actual accepted contribution. For mathematical work where the
-repository requires a different-model reader, use that actual reader.
+Check the provider's actual project/repository association and the signed
+binding, and supply the reviewer only the actual original-source and
+artifact locators and the fixed prompt below. Launch the actual independent
+review through the existing review session mechanism; record its identity
+and candidate at the owning native review. Continue other independent
+lanes rather than waiting for it inside a fleet cycle.
+
+When the reviewer actually returns, save its unmodified report in
+`review.md`, its actual structured verdict in `verdict.json`, and the
+actual author, reviewer, model and returned-report locator in
+`reviewer.json` (keys `author`, `reviewer`, `model`, `returned_report`).
+Do not infer or manufacture a verdict. Issue the receipt from that actual
+review with:
+
+```sh
+python3 -c "$helper" issue "$LOCAL_DIRECTORY"
+```
+
+The existing coordinator reads back the receipt and resumes the worker at
+the native review gate with `received`. The engine authenticates and
+consumes the actual independent verdict. Neither the worker nor a second
+chat driver supplies a semantic verdict. Keep the private signing key on
+rack; never copy it to a worker or reviewer.
+
+A plan is delivered only after its actual independent acceptance and
+publication. A task is delivered only after its actual result is accepted,
+the required remote result and any external acceptance have been verified,
+and the assigned task checkbox changes are published. A Git-only result
+does not need another semantic review of the same bytes. An external
+publication, CI or consumer obligation requires actual external evidence.
+The native completion check permits only the assigned unchecked-to-checked
+transition in the completion commit. Correct publication-only failures
+without repeating unchanged mathematical work. A parent issue closes only
+when its own complete original acceptance holds.
+
+These guards enforce native transitions, allocation identity and actual
+review receipts. Hosted permissions do not expose per-stage shell or stop
+gates. The existing coordinator must inspect actual out-of-band activity,
+preserve unfinished obligations, and resume actionable idle workers. Do not
+claim these guards are a hosted sandbox or a proof of mathematical truth.
+
+### Planning and task reviewer prompt
+
+The reviewer receives this fixed prompt and exact source/artifact locators,
+not the author's interpretation or a new brief from the allocator.
+
+```text
+You are an independent, read-only reviewer. You did not author this work.
+Read the original owner authorization and corrections, actual repository
+constitution, applicable task order, primary sources and relevant skills
+before any author's work record or candidate. Read the native request
+binding and actual source at its original approved revision. Verify actual
+authority, scope, task identities, dependencies and candidate attribution.
+The recorded domain standard and repository rules govern the review.
+
+For design: judge source fidelity, original mathematical or product
+objective, prior art, ordinary interactions, alternatives and simplicity.
+For specification: judge the actual normative requirements against the
+accepted design and original authority. For planning: judge actual feature
+specification, plan, ordered executable tasks, real dependencies, complete
+acceptance and quick feedback. A task may be a precise open mathematical
+investigation; do not require the future proof just to plan it. Verify
+any claimed unchanged prior approval. Reject a nearby weaker target,
+invented requirements, new ordering authority, unnecessary infrastructure
+or a plan that forces an executor to design its own assignment.
+
+For result: inspect the full attributable contribution, raw source,
+primary literature, actual proof, calculation, code or consumer evidence.
+Judge the complete assigned task against its approved plan and original
+acceptance. Apply source fidelity, mathematical writing and the applicable
+mathematical/domain skills. For software apply the actual contribution
+standards, including test-guidelines, reviewing-llm-code, anti-slop,
+policy-index, bespoke-software-policy and the frontier-* skills. Do not
+perform speculative software bug review. A green test count, title, author
+claim or valid finite prefix is not acceptance. Reuse unchanged accepted
+evidence. Return plan_defect only for an actual invalid or missing planning
+decision, not an ordinary author correction.
+
+For delivery: inspect the already accepted result and actual required
+publication, CI, image, issue or consumer evidence. Do not repeat an
+unchanged mathematical review. If a substantive change is necessary,
+return repair_result; if the original plan itself is invalid return
+plan_defect. Do not certify a claimed push or an unresolved external
+obligation.
+
+Return the written independent reasoning, exact evidence locators and
+concrete findings, followed by the actual JSON verdict object with keys
+verdict, findings (array), evidence (nonempty array of exact locators).
+Use accepted only when no finding remains. Otherwise use repair, or for
+specification use redesign if the design is defective; for planning use
+repair_spec or repair_design if those earlier artifacts are defective;
+for a task result use plan_defect where appropriate; for delivery use
+repair_result or plan_defect where appropriate. For an accepted plan or
+result include publication: {"kind":"git","ref":"refs/heads/ACTUAL_BRANCH"}
+only when Git publication suffices; for a result requiring separate external
+acceptance use {"kind":"independent","ref":"refs/heads/ACTUAL_BRANCH"}.
+The original task determines the actual ref and acceptance. Do not alter
+source, plan, task boxes, issue state, native state, or publish anything.
+```
 
 ### OpenMath use and existing runs
 
-The OpenMath orchestration graph and its caller entry instructions own
-workflow selection for every proposed allocation. Before a new assignment,
-record the selected named workflow and why its actual deliverable belongs
-there; verify the worker received it and its real native run/stage in the
-correct workspace. Before continuing an existing assignment inspect its
-actual native graph and current stage, and read its original request and
-durable work context at the exact workspace. The next dispatch must name
-the existing workspace, native run ID, current stage, and next executable
-action, not reconstruct the assignment from a chat summary. A native run's definition is immutable. Keep the original run and its
-evidence. If an unfinished OpenMath assignment is on the wrong graph or
-predates the required independent domain gates, explicitly reassign that
-same work unit to the correct current native graph in its actual workspace:
-
-```sh
-speckit-flow start --workflow WORKFLOW --supersede OLD_RUN_ID WORK_UNIT
-```
-
-Use the predecessor's actual `work_unit`. The new native run records
-`supersedes`; the old run retains its original state and is no longer
-advanceable through the shared command. `next OLD_RUN_ID` resolves to the
-successor. The native baseline copies the old original request when
-present; intake appends the actual current baseline and original source
-locators, preserves all unresolved obligations and valid evidence, and
-recovers any missing original request from its authoritative sources.
-This is an explicit reassignment, not ordinary context recovery: never
-replace a current correct run merely for a new chat, a retry, or a newer
-version number. Do not reopen actually delivered work. Retain genuine
-external blockers and owner pauses. Do not run two authors for the same
-work unit.
-
-The orchestrator chooses the assignment, correct graph and actor, not
-the worker's mathematical method. Give the worker the original task,
-workspace and native start/resume command; the worker performs the
-domain source, approach, authoring and verification stages. A routine
-continuation uses the actual native stage rather than a newly designed
-technical brief. Review a proposed allocation against its authorization
-and readiness, not an unproduced future proof or implementation. The
-independent domain approach and result review belong to the native
-review boundaries. A worker waiting at one of those gates has an
-authorized pause and an exact request to review; its verdict belongs
-to the native receipt path. An idle worker with actionable work needs
-a continuation, not an extra report or a replacement assignment.
+Read the authoritative caller instructions in the existing
+openmath-status checkout. A correct active native run continues at its
+pending occurrence. An unfinished run using a retired mixed planning/
+execution graph retains its frozen native records and evidence. Reassign
+only the actual still-open obligation, using the correct authorized role
+and binding. Add `--supersede OLD_RUN_ID` to the applicable start command
+only when that predecessor is the actual same obligation; preserve its
+original request and evidence. Do not turn an old later task into a
+different earlier task by changing its identity. If its prerequisites are
+not met, keep its work and resume the actual earlier prescribed task.
+Never reopen a delivered task, or resume an owner-paused project.
 
 ## OpenMath orchestration
 
-The one authorized research driver enters through the canonical
-`~/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`, including
-when its session started in a temporary worktree. That document recovers
-an unfinished `openmath-orchestrator` run before starting a genuinely new
-cycle. The shared graph is auto-discovered by `speckit-flow`; no command
-extension, per-repository graph copy or application controller is needed.
-An existing native run retains its frozen definition after a source edit.
+The sole existing research driver uses
+[openmath-orchestrator.yml](openmath-orchestrator.yml) and
+`~/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`.
+The native cycle reconciles actual worker, review and job results, allocates
+the ready tasks prescribed by the approved repository plans, dispatches
+the actual actors and verifies the effects. Reviews are independent
+sessions at the task/round boundary. A pending review pauses that lane,
+not the fleet. No additional application, controller, timer or program
+reads or sends hosted chat turns.
 
-The [native workflow source](openmath-orchestrator.yml) owns the decision
-stages and transitions. The engine launches its independent review; the
-orchestrator cannot supply that review's verdict through `advance`.
+The cycle records exact source, actor, native run and evidence locators
+in its private records. It does not own research priorities, a duplicate
+task list, the mathematical method or independent review decisions.
+Continue actual existing work, honor owner pauses and the standing usage,
+turn and resource limits, and verify actual delivery. A completed cycle
+is a scheduling pause, not completion of any open task.
 
-Each repository's constitution owns its north-star goals. Its existing
-issues and artifacts own substantive requirements and completion evidence.
-The run's `sources.md` is only an index of exact original-source locators
-and revisions. The reviewer reads those sources before opening `cycle.md`,
-which contains observations and the concrete decisions under review.
-Neither file is a new goal document or work tracker. Preserve
-original acceptance and cumulative attempts across chats, cycles and model
-changes. A review of a proposed next action does not accept the unresolved
-research task, and completion of a scheduling cycle does not complete the
-repository's goals.
-
-The native review step uses the installed OpenCode CLI and the configured
-`openmathos/moonshotai/kimi-k3.1-pro` model, following `~/coordinator`'s
-engine ownership and usage policy. `direnv exec .` supplies the existing
-approved repository environment, including the provider credential and CLI
-on `PATH`; no key is copied into the workflow or its records. It runs in a fresh archived session with
-a private server. It neither reuses the author's session nor changes the
-running OpenCode service. `usage-limits` reads the shared OpenMath pool
-inside every review attempt, including a resumed engine step, and preserves
-the reading in that review's `usage.json`. An unavailable or exhausted
-source stops the attempt before model dispatch.
-Missing tools, credentials or review output are failed prerequisites to
-repair and resume, never a clear verdict. A process timeout is likewise a
-failure, not an assessment of the task. A required different-model artifact
-review remains required; this reviewer cannot certify its own prior work.
-
-The engine snapshots the source index and proposal into a new review directory for
-each review occurrence. The fixed prompt directs the reviewer to write
-`review.md` and `verdict.json` there; a native shell step checks the verdict
-and routes `repair` back to correction. Before action, the engine checks
-that both reviewed files still match. The acting agent also checks
-candidate revisions, worker state and other material inputs before using
-the verdict. Native state preserves occurrences and completed steps across
-ordinary wakeups; use `next` and the exact occurrence, or `resume` for a
-failed/interrupted engine step after repairing its cause.
-
-The native loops have ten iterations. Exhaustion reaches
-`review-not-converged` or `cycle-not-reconciled` and fails without authorizing
-an action or declaring completion. These terminal nonconvergence steps are
-not ordinary retryable engine failures: Spec Kit 1.4.4 does not rewind a
-completed loop on resume. Inspect the full failed trace and repair the
-causal workflow or source defect first. Only an actual corrected source
-revision authorizes a successor cycle with that revision and the failed
-run ID in its work-unit identity and source index. Preserve every original
-obligation and finding; record the successor in the failed cycle's evidence.
-The old failure remains a failure. A new identity merely to reset the
-counter is forbidden. This is process repair, not acceptance or a reason to
-leave available corrective work for a later timer.
-
-The stages encode substantive lessons at their decision point: running
-turns are read at 45 minutes and interrupted/rebriefed after 60 minutes;
-unchanged briefs and model swaps do not remediate failure; source delivery
-is checked before sending; healthy workers survive review and compaction;
-parent implications and required independent reviews precede acceptance;
-kernel and transferred work get actual actors. Read the current owner
-sources at each stage; retired application commands are historical evidence.
-
-This is native workflow sequencing and review, with agent judgment inside
-the stages. It does not install a shell-permission system or an end-of-turn
-hook. The distinction follows the state/transition/tool/stop separation in
-[the workflow study](https://arxiv.org/html/2611.10884v1). Native
-[step types](https://github.github.com/spec-kit/workflow-steps/types.html)
-and [workflow development](https://github.github.com/spec-kit/workflows/developing.html)
-define the mechanism. Verify changed routing with a disposable initialized
-project and the real engine and reviewer; preserve the original source
-criteria and actual failure/recovery evidence. Do not test by dispatching
-research chats or mutating substantive issues.
+Preserve immutable old cycles. A failed engine operation is resumed only
+after its cause is resolved. If the graph itself is defective, an explicit
+predecessor-linked successor on the corrected definition preserves the
+original cycle identity and evidence. Do not use a new run to erase a
+failed obligation. Native syntax/schema validation checks definitions;
+actual reviewer and worker behavior is evaluated from real evidence.
 
 ## Writing workflow
 

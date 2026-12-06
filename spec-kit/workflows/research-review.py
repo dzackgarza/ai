@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -15,8 +16,9 @@ from pathlib import Path, PurePosixPath
 NAMESPACE = "speckit-research-review"
 SIGNER = "speckit-research-review"
 KEY = Path.home() / ".local/state/speckit-review/authority"
-SIGNERS = Path(__file__).with_name("research-review.allowed-signers")
-PHASES = {"approach", "result", "delivery"}
+PHASES = {"design", "spec", "plan", "result", "delivery"}
+SHA = re.compile(r"[0-9a-f]{40}")
+TASK = re.compile(rb"(?m)^([ \t]*- \[)([ xX])(\] (T[0-9]+)(?=[ \t\r\n]|$))")
 
 
 def require(condition, message):
@@ -24,12 +26,12 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def run(*args, input=None, env=None, cwd=None):
-    return subprocess.check_output(args, input=input, env=env, cwd=cwd)
+def run(*args, input=None):
+    return subprocess.check_output(args, input=input)
 
 
-def git(*args, env=None):
-    return run("git", *args, env=env)
+def git(*args):
+    return run("git", *args)
 
 
 def digest(data):
@@ -52,366 +54,463 @@ def emit(value):
     sys.stdout.buffer.write(encode(value))
 
 
-def run_path(run_id):
-    require(re.fullmatch(r"[a-fA-F0-9-]+", run_id), "Invalid native run ID")
-    return Path(".specify/workflows/runs") / run_id
-
-
 def repo_path(value):
-    path = PurePosixPath(value)
-    require(value and not path.is_absolute() and ".." not in path.parts and path.as_posix() == value, "Invalid repository-relative path")
+    p = PurePosixPath(value)
+    require(value and not p.is_absolute() and ".." not in p.parts and p.as_posix() == value, "Expected repository-relative path")
     return value
 
 
-def snapshot():
-    head = git("rev-parse", "HEAD").decode().strip()
-    index = Path(git("rev-parse", "--git-path", "index").decode().strip())
-    with tempfile.TemporaryDirectory(prefix="speckit-index-") as temp:
-        target = Path(temp) / "index"
-        env = {**os.environ, "GIT_INDEX_FILE": str(target)}
-        if index.exists():
-            shutil.copyfile(index, target)
-        else:
-            git("read-tree", head, env=env)
-        git("add", "-A", env=env)
-        require(not git("ls-files", "--", ".specify/workflows/runs", env=env), "Private native run files must never enter the reviewed source tree")
-        tree = git("write-tree", env=env).decode().strip()
-    return {"head": head, "tree": tree}
-
-
-def patch(old, new):
-    return git("diff", "--binary", "--no-ext-diff", "--no-renames", old, new, "--")
-
-
-def changes(old, new):
-    return set(git("diff", "--name-only", "--no-renames", "-z", old, new, "--").decode().rstrip("\x00").split("\x00")) - {""}
-
-
-def entry(tree, path):
-    return git("ls-tree", tree, "--", path)
-
-
-def blob(tree, path):
-    return git("show", f"{tree}:{path}")
+def run_path(run_id):
+    require(re.fullmatch(r"[a-f0-9-]+", run_id), "Invalid native run ID")
+    return Path(".specify/workflows/runs") / run_id
 
 
 def private_run(run_id):
-    directory = run_path(run_id)
-    require(directory.is_dir(), "Native run directory does not exist")
-    require(not git("ls-files", "--", str(directory.parent)), "Private native run files must never be tracked")
-    if subprocess.run(["git", "check-ignore", "-q", directory.parent.as_posix() + "/"]).returncode:
+    p = run_path(run_id)
+    require(p.is_dir(), "Native run directory missing")
+    require(not git("ls-files", "--", str(p.parent)), "Native run evidence must not be tracked")
+    if subprocess.run(["git", "check-ignore", "-q", str(p / "request.md")]).returncode:
         exclude = Path(git("rev-parse", "--git-path", "info/exclude").decode().strip())
-        with exclude.open("a") as stream:
-            stream.write("\n/" + directory.parent.as_posix() + "/\n")
-    return directory
+        with exclude.open("a") as f:
+            f.write("\n/" + p.parent.as_posix() + "/\n")
+    return p
 
 
-def baseline(run_id):
-    require(shutil.which("ssh-keygen"), "OpenSSH ssh-keygen is required for native review receipt verification")
-    directory = private_run(run_id)
-    record = snapshot()
-    record["run_id"] = run_id
-    record["work_unit"] = os.environ["REVIEW_WORK_UNIT"]
-    record["workflow_id"] = os.environ["REVIEW_WORKFLOW"]
+def commit(value):
+    require(SHA.fullmatch(value), "Expected exact Git commit SHA")
+    git("cat-file", "-e", value + "^{commit}")
+    return value
+
+
+def head():
+    return git("rev-parse", "HEAD").decode().strip()
+
+
+def blob(revision, path):
+    return git("show", f"{revision}:{path}")
+
+
+def entry(revision, path):
+    return git("ls-tree", revision, "--", path).decode()
+
+
+def task_states(text):
+    states = {}
+    for match in TASK.finditer(text):
+        name = match[4].decode()
+        require(name not in states, f"Duplicate task identity {name}")
+        states[name] = match[2] != b" "
+    return states
+
+
+def normalize_tasks(text, ids=None):
+    normalized = TASK.sub(lambda m: m[1] + b" " + m[3], text)
+    if ids is None:
+        return normalized
+    matches = list(TASK.finditer(normalized))
+    blocks = {}
+    for i, m in enumerate(matches):
+        if m[4].decode() in ids:
+            end = matches[i + 1].start() if i + 1 < len(matches) else len(normalized)
+            block = normalized[m.start():end]
+            heading = re.search(rb"(?m)^#{1,6} ", block)
+            blocks[m[4].decode()] = block[:heading.start() if heading else len(block)].strip()
+    return blocks
+
+
+def verified_payload(receipt):
+    payload = receipt["payload"].encode()
+    with tempfile.TemporaryDirectory(prefix="native-review-") as temp:
+        signers = Path(temp) / "signers"
+        signature = Path(temp) / "signature"
+        signers.write_text(os.environ.get("REVIEW_SIGNERS") or (Path.home() / "ai/spec-kit/workflows/research-review.allowed-signers").read_text())
+        signature.write_text(receipt["signature"])
+        run("ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", SIGNER, "-n", NAMESPACE, "-s", str(signature), input=payload)
+    return json.loads(payload)
+
+
+def authorize(repository, role, work_unit, feature, domain, authority, tasks="", plan=""):
+    require(re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository), "Expected the actual GitHub owner/repository")
+    require(role in {"task", "planner"} and authority.strip(), "Actual assignment and approval locator required")
+    b = {"repository": repository.lower(), "role": role, "work_unit": work_unit, "feature": repo_path(feature), "domain": domain, "authority": authority}
+    if role == "task":
+        ids = tasks.split(",")
+        require(ids and len(ids) == len(set(ids)) and all(re.fullmatch(r"T[0-9]+", t) for t in ids), "Invalid assigned task identities")
+        require(SHA.fullmatch(plan) and work_unit == feature + ":" + tasks, "Invalid assigned planning revision or identity")
+        b.update(tasks=ids, plan_revision=plan)
+    else:
+        require(not tasks and not plan, "A planning assignment is not an execution assignment")
+    payload = encode({"kind": "allocation", "binding": b})
+    signature = run("ssh-keygen", "-Y", "sign", "-f", str(KEY), "-n", NAMESPACE, input=payload).decode()
+    print(base64.urlsafe_b64encode(encode({"payload": payload.decode(), "signature": signature})).decode())
+
+
+def binding():
+    origin = git("remote", "get-url", "origin").decode().strip()
+    repository = re.fullmatch(r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?", origin)
+    require(repository, "Expected actual GitHub origin")
+    b = {
+        "repository": repository[1].lower(),
+        "work_unit": os.environ["REVIEW_WORK_UNIT"],
+        "role": os.environ["REVIEW_ROLE"],
+        "feature": repo_path(os.environ["REVIEW_FEATURE"]),
+        "domain": os.environ["REVIEW_DOMAIN"],
+        "authority": os.environ["REVIEW_AUTHORITY"],
+    }
+    require(b["role"] in {"planner", "task"} and b["authority"].strip(), "Unknown assigned role or absent authority")
+    if b["role"] == "task":
+        ids = os.environ["REVIEW_TASKS"].split(",")
+        require(ids and len(ids) == len(set(ids)) and all(re.fullmatch(r"T[0-9]+", t) for t in ids), "Invalid assigned task identities")
+        b.update(tasks=ids, plan_revision=commit(os.environ["REVIEW_PLAN"]))
+        require(b["work_unit"] == b["feature"] + ":" + ",".join(ids), "Task identity differs from native binding")
+    allocation = verified_payload(json.loads(base64.urlsafe_b64decode(os.environ["REVIEW_ALLOCATION"])))
+    require(allocation == {"kind": "allocation", "binding": b}, "Allocation does not authorize this repository, role, task and plan")
+    return b
+
+
+def plan_check(b, revision=None, completed=False):
+    feature, plan = b["feature"], b["plan_revision"]
+    path = feature + "/tasks.md"
+    require(subprocess.run(["git", "merge-base", "--is-ancestor", plan, head()]).returncode == 0, "Approved plan is not in this checkout")
+    for name in ("spec.md", "plan.md"):
+        blob(plan, feature + "/" + name)
+    original = blob(plan, path)
+    states = task_states(original)
+    if not all(t in states and not states[t] for t in b["tasks"]):
+        return "Assigned tasks are not open in the approved planning revision"
+    current = blob(revision, path) if revision else Path(path).read_bytes()
+    if normalize_tasks(original, set(b["tasks"])) != normalize_tasks(current, set(b["tasks"])):
+        return "Assigned task requirements changed; obtain actual planning correction or refreshed approval"
+    plan_paths = [feature + "/" + name for name in ("spec.md", "plan.md", "research.md", "data-model.md", "contracts", "quickstart.md", "checklists")]
+    cmd = ["git", "diff", "--quiet", plan]
+    if revision:
+        cmd.append(revision)
+    if subprocess.run([*cmd, "--", *plan_paths]).returncode:
+        return "Governing feature artifacts changed; obtain actual planning correction or refreshed approval"
+    if not revision and git("ls-files", "--others", "--exclude-standard", "--", *plan_paths):
+        return "Untracked planning artifact changes require the planning owner"
+    now = task_states(current)
+    if any(now.get(t) != completed for t in b["tasks"]):
+        return "Assigned task checkbox is not in the required state"
+    return ""
+
+
+def capture(run_id):
+    p = private_run(run_id)
+    b = binding()
     predecessor = os.environ.get("REVIEW_PREDECESSOR", "")
-    if predecessor:
-        previous = run_path(predecessor)
-        require(previous.is_dir(), "Predecessor native evidence is missing")
-        record["predecessor"] = predecessor
-        old_request = previous / "request.md"
-        if old_request.is_file():
-            (directory / "request.md").write_bytes(old_request.read_bytes())
-            record["predecessor_request_sha256"] = digest(old_request.read_bytes())
-    record["workflow_revision"] = git("-C", str(Path(__file__).resolve().parents[2]), "rev-parse", "HEAD").decode().strip()
-    write(directory / "review-baseline.json", record)
-    (directory / "baseline.patch").write_bytes(patch(record["head"], record["tree"]))
-    emit(record)
+    request = p / "request.md"
+    if predecessor and not request.exists():
+        old = run_path(predecessor) / "request.md"
+        if old.is_file():
+            shutil.copyfile(old, request)
+            if b["role"] == "planner":
+                shutil.copyfile(old, p / "original-request.md")
+    if b["role"] == "planner" and not request.exists():
+        request.write_text("Assigned planning authority: " + b["authority"] + "\n")
+    if b["role"] == "task" and not (p / "original-request.md").exists():
+        with request.open("a") as f:
+            f.write("\nAssigned native task authority\n" + encode(b).decode())
+            f.write("Starting commit: " + head() + "\n")
+        shutil.copyfile(request, p / "original-request.md")
+    emit({"head": head(), "binding": b,
+          "workflow_revision": run("git", "-C", str(Path.home() / "ai"), "rev-parse", "HEAD").decode().strip()})
 
 
 def freeze(run_id):
-    directory = private_run(run_id)
-    original = load(directory / "review-baseline.json")
-    require(original["tree"] == os.environ["REVIEW_BASE_TREE"] and original["head"] == os.environ["REVIEW_BASE_HEAD"], "Initial source baseline changed")
-    require(snapshot() == {"head": original["head"], "tree": original["tree"]}, "Intake changed product source before approval")
-    request = (directory / "request.md").read_bytes()
-    require(request.strip(), "Missing original request and acceptance")
-    if original.get("predecessor_request_sha256"):
-        predecessor_request = (run_path(original["predecessor"]) / "request.md").read_bytes()
-        require(digest(predecessor_request) == original["predecessor_request_sha256"] and request.startswith(predecessor_request), "Preserve the original predecessor request verbatim")
-    (directory / "original-request.md").write_bytes(request)
-    emit({"sha256": digest(request), "size": len(request)})
+    p = private_run(run_id)
+    request = (p / "request.md").read_bytes()
+    require(request.strip(), "Original assignment is missing")
+    original = p / "original-request.md"
+    if original.exists():
+        require(request.startswith(original.read_bytes()), "Original assignment was rewritten")
+    else:
+        original.write_bytes(request)
+    emit({"sha256": digest(original.read_bytes())})
 
 
-def request_bytes(directory):
-    request = (directory / "request.md").read_bytes()
-    original = (directory / "original-request.md").read_bytes()
-    require(original.strip() and request.startswith(original), "Original acceptance was rewritten; only owner-authorized additions are permitted")
-    require(digest(original) == os.environ["REVIEW_ORIGINAL_SHA"], "Frozen original request changed")
-    return request
+def check_plan():
+    reason = plan_check(binding())
+    emit({"ready": not reason, "reason": reason})
 
 
-def verify_files(directory, record):
-    for name, expected in record["files"].items():
-        require(PurePosixPath(name).name == name, "Invalid review evidence path")
-        require(digest((directory / name).read_bytes()) == expected, f"Review evidence changed: {name}")
+def scoped_candidate(p):
+    commits_file = p / "commits.txt"
+    require(commits_file.is_file(), "Record attributable commits in commits.txt (empty only for an evidence-only task)")
+    commits = [commit(line.strip()) for line in commits_file.read_text().splitlines() if line.strip()]
+    require(len(commits) == len(set(commits)), "Duplicate candidate commit")
+    paths = {}
+    patches = []
+    previous = None
+    for revision in commits:
+        require(subprocess.run(["git", "merge-base", "--is-ancestor", revision, head()]).returncode == 0, "Candidate commit is absent from current history")
+        if previous:
+            require(subprocess.run(["git", "merge-base", "--is-ancestor", previous, revision]).returncode == 0, "List attributable commits in history order")
+        require(len(git("rev-list", "--parents", "-n", "1", revision).split()) == 2, "List the attributable non-merge commits, not an integration merge")
+        for raw in git("diff-tree", "--no-commit-id", "--no-renames", "--name-only", "-z", "-r", revision).split(b"\0"):
+            if raw:
+                path = repo_path(raw.decode())
+                paths[path] = entry(revision, path)
+        patches.append(git("show", "--format=fuller", "--binary", "--no-ext-diff", "--no-renames", revision))
+        previous = revision
+    candidate = {"commits": commits, "paths": paths}
+    require_current(candidate)
+    return candidate, b"\n".join(patches)
 
 
-def verdict_file(directory, signer_text=None, expected_digest=None):
-    record_bytes = (directory / "request.json").read_bytes()
-    if expected_digest is not None:
-        require(digest(record_bytes) == expected_digest, "Receipt does not belong to the current native review occurrence")
-    record = json.loads(record_bytes)
-    verify_files(directory, record)
-    receipt = load(directory / "receipt.json")
-    payload = receipt["payload"].encode()
-    with tempfile.TemporaryDirectory(prefix="speckit-verify-") as temp:
-        signature = Path(temp) / "signature"
-        signature.write_text(receipt["signature"])
-        signers = Path(temp) / "allowed-signers"
-        signers.write_text(signer_text if signer_text is not None else os.environ.get("REVIEW_SIGNERS", SIGNERS.read_text()))
-        run("ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", SIGNER, "-n", NAMESPACE, "-s", str(signature), input=payload)
-    verdict = json.loads(payload)
-    require(verdict["request_sha256"] == digest(record_bytes), "Receipt belongs to different review evidence")
-    require(all(verdict[k] == record[k] for k in ("run_id", "work_unit", "workflow_id", "phase")), "Receipt belongs to another native obligation")
-    require(digest(verdict["report"].encode()) == verdict["report_sha256"], "Independent report does not match receipt")
+def require_current(candidate):
+    for path, expected in candidate["paths"].items():
+        require(entry(head(), path) == expected, f"Reviewed path changed: {path}")
+        require(not git("status", "--porcelain", "--untracked-files=all", "--", path), f"Reviewed path is dirty: {path}")
+
+
+def review_files(p, record):
+    for name, sha in record["files"].items():
+        require(PurePosixPath(name).name == name, "Invalid review evidence filename")
+        require(digest((p / name).read_bytes()) == sha, "Review evidence changed: " + name)
+
+
+def verdict_file(p, expected_sha):
+    raw = (p / "request.json").read_bytes()
+    require(digest(raw) == expected_sha, "Review receipt is not for this native occurrence")
+    record = json.loads(raw)
+    review_files(p, record)
+    receipt = load(p / "receipt.json")
+    verdict = verified_payload(receipt)
+    require(verdict["request_sha256"] == expected_sha, "Receipt refers to different evidence")
     validate_verdict(verdict, record["phase"])
     return record, verdict
 
 
-def validate_verdict(verdict, phase):
-    allowed = {"accepted", "repair"} if phase != "result" else {"accepted", "repair", "reconsider"}
-    require(verdict["verdict"] in allowed, "Invalid independent verdict")
-    require(isinstance(verdict["findings"], list) and isinstance(verdict["evidence"], list) and verdict["evidence"], "Independent review has no evidence")
-    require(all(isinstance(x, str) and x.strip() for x in verdict["findings"] + verdict["evidence"]), "Empty review finding or evidence")
-    require((verdict["verdict"] == "accepted") == (not verdict["findings"]), "Verdict disagrees with findings")
-    if phase == "approach" and verdict["verdict"] == "accepted":
-        fixed = verdict["fixed_paths"]
-        require(isinstance(fixed, dict), "Reviewer must identify owner-fixed source paths")
-        for path, mode in fixed.items():
-            repo_path(path)
-            require(mode in {"exact", "task-boxes"}, "Invalid fixed-source mode")
-    if phase == "result" and verdict["verdict"] == "accepted":
-        publication = verdict["publication"]
-        require(publication["kind"] in {"git", "independent"}, "Invalid delivery requirement")
-        if publication["kind"] == "git":
-            require(re.fullmatch(r"refs/heads/[A-Za-z0-9._/-]+", publication["ref"]), "Invalid reviewed publication ref")
-            run("git", "check-ref-format", publication["ref"])
-
-
-def fixed_inputs(record, verdict, current_tree):
-    for path, mode in verdict["fixed_paths"].items():
-        baseline_tree = record["baseline"]["tree"]
-        require(entry(baseline_tree, path), f"Fixed source missing from original baseline: {path}")
-        if mode == "exact":
-            require(entry(baseline_tree, path) == entry(current_tree, path), f"Owner-fixed source changed: {path}")
-        else:
-            pattern = rb"(?m)^(\s*[-*+]\s+\[)[ xX](\])"
-            normalize = lambda text: re.sub(pattern, rb"\1 \2", text)
-            require(normalize(blob(baseline_tree, path)) == normalize(blob(current_tree, path)), f"Owner-fixed task text changed: {path}")
-
-
-def preserved_dirty(original, candidate):
-    dirty = changes(original["head"], original["tree"])
-    require(changes(candidate["head"], candidate["tree"]) == dirty, "Commit the actual attributable candidate locally before review; preserve pre-existing dirty paths")
-    for path in dirty:
-        require(entry(original["tree"], path) == entry(candidate["tree"], path) and entry(original["head"], path) == entry(candidate["head"], path), f"Pre-existing dirty source changed: {path}")
+def validate_verdict(v, phase):
+    allowed = {"accepted", "repair"}
+    if phase == "spec":
+        allowed.add("redesign")
+    if phase == "plan":
+        allowed.update({"repair_spec", "repair_design"})
+    if phase == "result":
+        allowed.add("plan_defect")
+    if phase == "delivery":
+        allowed.update({"repair_result", "plan_defect"})
+    require(v.get("verdict") in allowed, "Invalid independent verdict")
+    require(isinstance(v.get("findings"), list) and isinstance(v.get("evidence"), list) and v["evidence"], "Independent verdict lacks evidence")
+    require(all(isinstance(x, str) and x.strip() for x in v["findings"] + v["evidence"]), "Empty finding or evidence")
+    require((v["verdict"] == "accepted") == (not v["findings"]), "Verdict and findings disagree")
+    if v["verdict"] == "accepted" and phase in {"plan", "result"}:
+        pub = v["publication"]
+        require(pub["kind"] in ({"git"} if phase == "plan" else {"git", "independent"}), "Invalid publication contract")
+        require(pub["ref"].startswith("refs/heads/"), "Publication must name its actual branch")
+        git("check-ref-format", pub["ref"])
 
 
 def prepare(run_id, phase):
-    require(phase in PHASES, "Invalid review phase")
-    directory = private_run(run_id)
-    original = load(directory / "review-baseline.json")
-    require(original["tree"] == os.environ["REVIEW_BASE_TREE"] and original["head"] == os.environ["REVIEW_BASE_HEAD"], "Initial source baseline changed")
-    require(original["run_id"] == run_id and original["work_unit"] == os.environ["REVIEW_WORK_UNIT"] and original["workflow_id"] == os.environ["REVIEW_WORKFLOW"] and original["workflow_revision"] == os.environ["REVIEW_WORKFLOW_REVISION"], "Initial work-unit authority changed")
-    candidate = snapshot()
-    request = request_bytes(directory)
-    if phase == "approach":
-        require(candidate["tree"] == os.environ["REVIEW_PHASE_TREE"], "Source changed during unapproved approach selection")
-    else:
-        preserved_dirty(original, candidate)
-        approach = Path(os.environ["REVIEW_APPROACH"])
-        approved_record, approved = verdict_file(approach, expected_digest=os.environ["REVIEW_APPROACH_SHA"])
-        require(approved["verdict"] == "accepted", "No accepted approach")
-        require(digest(request) == approved_record["files"]["request.md"], "Owner request changed; return to approach review")
-        fixed_inputs(approved_record, approved, candidate["tree"])
-        if phase == "delivery":
-            result_record, result = verdict_file(Path(os.environ["REVIEW_RESULT"]), expected_digest=os.environ["REVIEW_RESULT_SHA"])
-            require(result["verdict"] == "accepted" and candidate["tree"] == result_record["candidate"]["tree"], "Delivered source is not the independently reviewed result")
-    review = directory / "reviews" / uuid.uuid4().hex
+    require(phase in PHASES, "Unknown review phase")
+    p = private_run(run_id)
+    b = binding()
+    request = (p / "request.md").read_bytes()
+    original = (p / "original-request.md").read_bytes()
+    require(request.startswith(original) and digest(original) == os.environ["REVIEW_ORIGINAL_SHA"], "Original request changed")
+    if b["role"] == "task":
+        require(not plan_check(b), "Plan changed; return to its planning owner")
+    require((p / "work.md").read_text().strip(), "Record actual task and acceptance evidence before review")
+    candidate, patch = scoped_candidate(p)
+    if b["role"] == "task":
+        feature = b["feature"] + "/"
+        planning = ("spec.md", "plan.md", "tasks.md", "research.md", "data-model.md", "contracts/", "quickstart.md", "checklists/")
+        require(not any(path.startswith(feature) and any(path[len(feature):] == name or (name.endswith("/") and path[len(feature):].startswith(name)) for name in planning) for path in candidate["paths"]), "Task candidate modified its governing planning artifacts")
+    review = p / "reviews" / uuid.uuid4().hex
     review.mkdir(parents=True)
-    for name in ("request.md", "work.md", "workflow.yml", "original-request.md"):
-        shutil.copyfile(directory / name, review / name)
-    (review / "baseline.patch").write_bytes(patch(original["head"], original["tree"]))
-    (review / "candidate.patch").write_bytes(patch(original["tree"], candidate["tree"]))
-    if phase != "approach":
-        for name in ("request.json", "receipt.json", "work.md"):
-            shutil.copyfile(approach / name, review / ("approved-approach-" + name))
+    for name in ("request.md", "original-request.md", "work.md", "workflow.yml"):
+        shutil.copyfile(p / name, review / name)
+    (review / "candidate.patch").write_bytes(patch)
     if phase == "delivery":
-        result_dir = Path(os.environ["REVIEW_RESULT"])
-        for name in ("request.json", "receipt.json", "work.md"):
-            shutil.copyfile(result_dir / name, review / ("approved-result-" + name))
-    record = {**{k: original[k] for k in ("run_id", "work_unit", "workflow_id")}, "phase": phase, "directory": str(review), "baseline": original, "candidate": candidate, "files": {p.name: digest(p.read_bytes()) for p in review.iterdir()}}
+        prior = Path(os.environ["REVIEW_RESULT_DIR"])
+        prior_record, result = verdict_file(prior, os.environ["REVIEW_RESULT_SHA"])
+        require(result["verdict"] == "accepted" and prior_record["binding"] == b, "No accepted result for this task")
+        require(candidate == prior_record["candidate"], "Delivery changed the reviewed result")
+        shutil.copyfile(prior / "request.json", review / "accepted-result.json")
+        shutil.copyfile(prior / "receipt.json", review / "accepted-result-receipt.json")
+    record = {
+        "run_id": run_id, "phase": phase, "binding": b,
+        "workflow_id": "research-plan" if b["role"] == "planner" else "research-task",
+        "workflow_revision": os.environ["REVIEW_WORKFLOW_REVISION"],
+        "directory": str(review), "candidate": candidate,
+        "files": {f.name: digest(f.read_bytes()) for f in review.iterdir()},
+    }
     write(review / "request.json", record)
     emit({"directory": str(review), "request_sha256": digest((review / "request.json").read_bytes())})
 
 
 def consume(directory):
-    record, verdict = verdict_file(directory, os.environ.get("REVIEW_SIGNERS"))
-    require(record["run_id"] == os.environ["REVIEW_RUN_ID"] and record["phase"] == os.environ["REVIEW_PHASE"], "Wrong review occurrence")
-    require(digest((directory / "request.json").read_bytes()) == os.environ["REVIEW_REQUEST_SHA"], "Review request changed after native preparation")
-    require(snapshot()["tree"] == record["candidate"]["tree"], "Candidate changed after review was requested")
-    require(digest(request_bytes(run_path(record["run_id"]))) == record["files"]["request.md"], "Request changed after review was requested")
-    if record["phase"] == "approach" and verdict["verdict"] == "accepted":
-        fixed_inputs(record, verdict, record["candidate"]["tree"])
-    emit({"verdict": verdict["verdict"], "directory": str(directory), "findings": verdict["findings"], "evidence": verdict["evidence"], "publication": verdict.get("publication")})
+    p = Path(directory)
+    record, verdict = verdict_file(p, os.environ["REVIEW_REQUEST_SHA"])
+    require(record["run_id"] == os.environ["REVIEW_RUN_ID"] and record["phase"] == os.environ["REVIEW_PHASE"] and record["binding"] == binding(), "Review belongs to a different assigned obligation")
+    if record["binding"]["role"] == "task" and plan_check(record["binding"]):
+        emit({"verdict": "plan_defect", "findings": ["Governing plan or task state changed since review"]})
+        return
+    if digest((run_path(record["run_id"]) / "request.md").read_bytes()) != record["files"]["request.md"]:
+        emit({"verdict": "repair", "findings": ["Original authority was updated; obtain affected review"]})
+        return
+    try:
+        require_current(record["candidate"])
+    except SystemExit as exc:
+        emit({"verdict": "repair_result" if record["phase"] == "delivery" else "repair", "findings": [str(exc)]})
+        return
+    emit(verdict)
 
 
-def guard(directory, phase):
-    record, verdict = verdict_file(directory, os.environ.get("REVIEW_SIGNERS"), os.environ["REVIEW_REQUEST_SHA"])
-    require(record["phase"] == phase and verdict["verdict"] == "accepted", "No independent acceptance for this action")
-    require(record["run_id"] == os.environ["REVIEW_RUN_ID"], "Wrong native work unit")
-    current = snapshot()
-    require(digest(request_bytes(run_path(record["run_id"]))) == record["files"]["request.md"], "Request changed after independent approval")
-    if phase == "approach":
-        fixed_inputs(record, verdict, current["tree"])
-    else:
-        require(current["tree"] == record["candidate"]["tree"], "Source changed after result approval")
-    emit({"approved": True})
+def remote_result(record, verdict):
+    ref = verdict["publication"]["ref"]
+    remote = git("ls-remote", "--exit-code", "origin", ref).decode().split()[0]
+    git("fetch", "--no-tags", "origin", ref)
+    commit(remote)
+    for revision in record["candidate"]["commits"]:
+        require(subprocess.run(["git", "merge-base", "--is-ancestor", revision, remote]).returncode == 0, "Reviewed commit is not published at required owner")
+    for path, expected in record["candidate"]["paths"].items():
+        require(entry(remote, path) == expected, "Published reviewed path changed: " + path)
+    return remote
 
 
 def published(directory):
-    record, verdict = verdict_file(directory, os.environ.get("REVIEW_SIGNERS"), os.environ["REVIEW_REQUEST_SHA"])
-    require(record["phase"] == "result" and verdict["verdict"] == "accepted", "No accepted result")
-    require(snapshot()["tree"] == record["candidate"]["tree"], "Delivery changed the independently reviewed artifact")
-    publication = verdict["publication"]
-    require(publication["kind"] == "git", "Independent delivery evidence is required")
-    ref = publication["ref"]
-    sha = record["candidate"]["head"]
-    fetched = subprocess.run(["git", "fetch", "--no-tags", "origin", ref], capture_output=True, text=True)
-    if fetched.returncode:
-        emit({"verified": False, "reason": fetched.stderr.strip(), "ref": ref})
+    record, verdict = verdict_file(Path(directory), os.environ["REVIEW_REQUEST_SHA"])
+    require(verdict["verdict"] == "accepted" and record["run_id"] == os.environ["REVIEW_RUN_ID"] and record["binding"] == binding(), "No independently accepted result for this native assignment")
+    if digest((run_path(record["run_id"]) / "request.md").read_bytes()) != record["files"]["request.md"]:
+        emit({"verified": False, "repair_result": True, "reason": "Original authority changed after review"})
         return
-    remote_commit = git("rev-parse", "FETCH_HEAD").decode().strip()
-    if subprocess.run(["git", "merge-base", "--is-ancestor", sha, remote_commit]).returncode:
-        emit({"verified": False, "reason": "Reviewed commit is not published on the required ref", "ref": ref, "remote_commit": remote_commit})
+    if record["binding"]["role"] == "task" and plan_check(record["binding"]):
+        emit({"verified": False, "plan_defect": True, "reason": "Plan changed after review"})
         return
-    differing = sorted(path for path in changes(record["baseline"]["head"], sha) if entry(sha, path) != entry(remote_commit, path))
-    if differing:
-        emit({"verified": False, "reason": "Published source differs from the reviewed result", "paths": differing, "ref": ref, "remote_commit": remote_commit})
+    try:
+        require_current(record["candidate"])
+    except SystemExit as exc:
+        emit({"verified": False, "repair_result": True, "reason": str(exc)})
         return
-    emit({"verified": True, "ref": ref, "reviewed_commit": sha, "remote_commit": remote_commit})
+    try:
+        remote = remote_result(record, verdict)
+    except (subprocess.CalledProcessError, SystemExit) as exc:
+        emit({"verified": False, "reason": str(exc)})
+        return
+    emit({"verified": True, "remote_revision": remote, "repair_result": False, "plan_defect": False})
+
+
+def complete(directory):
+    record, verdict = verdict_file(Path(directory), os.environ["REVIEW_REQUEST_SHA"])
+    require(verdict["verdict"] == "accepted" and record["binding"]["role"] == "task" and record["run_id"] == os.environ["REVIEW_RUN_ID"] and record["binding"] == binding(), "No accepted result for this assigned task")
+    require(digest((run_path(record["run_id"]) / "request.md").read_bytes()) == record["files"]["request.md"], "Authority changed after review")
+    b = record["binding"]
+    if verdict["publication"]["kind"] == "independent":
+        delivery, disposition = verdict_file(Path(os.environ["REVIEW_DELIVERY_DIR"]), os.environ["REVIEW_DELIVERY_SHA"])
+        require(disposition["verdict"] == "accepted" and delivery["phase"] == "delivery" and delivery["run_id"] == record["run_id"] and delivery["binding"] == b and delivery["candidate"] == record["candidate"], "Required external delivery is not independently accepted")
+        require(delivery["files"]["accepted-result.json"] == digest((Path(directory) / "request.json").read_bytes()), "External delivery reviewed a different result")
+        require(delivery["files"]["request.md"] == record["files"]["request.md"], "External delivery reviewed different authority")
+    path = b["feature"] + "/tasks.md"
+    completion = commit((run_path(record["run_id"]) / "completion.txt").read_text().strip())
+    require(git("diff", "--name-only", completion + "^", completion, "--").decode().splitlines() == [path], "Completion commit must change only the owning task checklist")
+    before = blob(completion + "^", path)
+    ids = set(b["tasks"])
+    require(all(task_states(before).get(t) is False for t in ids), "Completion did not start with assigned open tasks")
+    after = blob(completion, path)
+    after_states = task_states(after)
+    require(normalize_tasks(before) == normalize_tasks(after) and all(after_states.get(t) is True for t in ids) and all(after_states.get(t) == checked for t, checked in task_states(before).items() if t not in ids), "Completion changed more than the assigned checkboxes")
+    remote = remote_result(record, verdict)
+    require(subprocess.run(["git", "merge-base", "--is-ancestor", completion, remote]).returncode == 0, "Task completion is not published")
+    require(not plan_check(b, remote, completed=True), "Published task authority or completion is incorrect")
+    emit({"verified": True, "remote_revision": remote, "completion": completion})
 
 
 def provider_get(project, path, destination):
     run("openmath-status", "files", "get", project, repo_path(path), "--output", str(destination))
 
 
-def collect(pointer_file, output):
-    pointer = load(pointer_file)
-    if pointer is None:
-        emit({"required": False})
-        return
-    require(set(pointer) == {"project", "directory", "model"}, "Review pointer must identify project, exact review directory, and reviewer model")
-    project, remote = pointer["project"], repo_path(pointer["directory"])
-    require(re.fullmatch(r"[A-Za-z0-9._/-]+", project) and not project.startswith("-"), "Invalid project selector")
-    require(re.fullmatch(r"openmathos/[A-Za-z0-9._/-]+#max", pointer["model"]), "Review requires a selected OpenMath max-effort model")
-    require(re.search(r"(?:^|/)\.specify/workflows/runs/[a-fA-F0-9-]+/reviews/[a-f0-9]{32}$", remote), "Not a native review request")
-    destination = output / "worker-review"
-    destination.mkdir(exist_ok=True)
-    provider_get(project, remote + "/request.json", destination / "request.json")
-    record = load(destination / "request.json")
-    require(remote.endswith(record["directory"]) and record["phase"] in PHASES, "Review directory does not match worker record")
-    require(record["directory"] == str(run_path(record["run_id"]) / "reviews" / PurePosixPath(remote).name), "Wrong work-unit request")
-    state_path = str(PurePosixPath(remote).parent.parent / "state.json")
-    provider_get(project, state_path, destination / "state.json")
+def check_remote_occurrence(pointer, record, sha, destination):
+    remote = pointer["directory"]
+    provider_get(pointer["project"], str(PurePosixPath(remote).parent.parent / "state.json"), destination / "state.json")
     state = load(destination / "state.json")
-    require(state["run_id"] == record["run_id"] and state["workflow_id"] == record["workflow_id"] and state["inputs"]["work_unit"] == record["work_unit"], "Native run identity differs from review request")
     phase = record["phase"]
-    require(state["status"] in {"paused", "failed"} and any(name in (state.get("current_step_id") or "") for name in (f"await-{phase}-review", f"review-{phase}")), "Worker is not paused at the corresponding review")
+    inputs, b = state["inputs"], record["binding"]
+    require(inputs["plan_authority"] == b["authority"], "Review authority changed")
+    allocation = verified_payload(json.loads(base64.urlsafe_b64decode(inputs["allocation"])))
+    require(allocation == {"kind": "allocation", "binding": b}, "Review is not for the allocated task")
+    require(state["run_id"] == record["run_id"] and state["workflow_id"] == record["workflow_id"] and inputs["work_unit"] == b["work_unit"] and inputs["feature_directory"] == b["feature"] and inputs["domain"] == b["domain"], "Wrong native review run")
+    if b["role"] == "task":
+        require(inputs["task_ids"].split(",") == b["tasks"] and inputs["plan_revision"] == b["plan_revision"] and inputs["plan_authority"] == b["authority"], "Review task authority changed")
+    require(state["status"] in {"paused", "failed"} and any(label in state.get("current_step_id", "") for label in (f"await-{phase}-review", f"review-{phase}")), "Worker is not awaiting this independent review")
     prepared = state["step_results"][f"prepare-{phase}-review"]["output"]["data"]
-    require(prepared["directory"] == record["directory"] and prepared["request_sha256"] == digest((destination / "request.json").read_bytes()), "Review is not the current native preparation")
-    expected = {"request.md", "work.md", "workflow.yml", "original-request.md", "baseline.patch", "candidate.patch"}
-    if phase != "approach":
-        expected.update("approved-approach-" + name for name in ("request.json", "receipt.json", "work.md"))
-    if phase == "delivery":
-        expected.update("approved-result-" + name for name in ("request.json", "receipt.json", "work.md"))
-    require(set(record["files"]) == expected, "Missing raw review inputs")
-    for name in record["files"]:
-        provider_get(project, remote + "/" + name, destination / name)
-    verify_files(destination, record)
+    require(prepared["directory"] == record["directory"] and prepared["request_sha256"] == sha, "Not the current native review occurrence")
+
+
+def collect(project, remote, destination):
+    repo_path(remote)
+    require(re.search(r"(?:^|/)\.specify/workflows/runs/[a-f0-9-]+/reviews/[a-f0-9]{32}$", remote), "Not a native review directory")
+    p = Path(destination)
+    p.mkdir(parents=True, exist_ok=True)
+    provider_get(project, remote + "/request.json", p / "request.json")
+    record = load(p / "request.json")
+    sha = digest((p / "request.json").read_bytes())
+    pointer = {"project": project, "directory": remote}
+    require(remote.endswith(record["directory"]), "Review directory identity differs")
+    check_remote_occurrence(pointer, record, sha, p)
+    expected = {"request.md", "original-request.md", "work.md", "workflow.yml", "candidate.patch"}
+    if record["phase"] == "delivery":
+        expected.update({"accepted-result.json", "accepted-result-receipt.json"})
+    require(set(record["files"]) == expected, "Unexpected review inputs")
+    for name in expected:
+        provider_get(project, remote + "/" + name, p / name)
+    review_files(p, record)
     import yaml
-    shared = Path(__file__).resolve().parents[2]
-    workflow_id = record["workflow_id"]
-    require(workflow_id in {"mathematical-research", "lean-formalization", "mathematical-computation", "qual-corpus", "lattice-records", "research-contract", "research-infrastructure"}, "Not an approved domain workflow")
-    revision = record["baseline"]["workflow_revision"]
-    require(re.fullmatch(r"[0-9a-f]{40}", revision), "Invalid workflow source revision")
-    git("-C", str(shared), "merge-base", "--is-ancestor", revision, "HEAD")
-    canonical = git("-C", str(shared), "show", f"{revision}:spec-kit/workflows/{workflow_id}.yml")
-    require(yaml.safe_load(canonical) == yaml.safe_load((destination / "workflow.yml").read_bytes()), "Worker native definition differs from its canonical shared workflow revision")
-    write(destination / "pointer.json", pointer)
-    emit({"required": True, "directory": str(destination), "request_sha256": digest((destination / "request.json").read_bytes())})
+    revision = record["workflow_revision"]
+    require(SHA.fullmatch(revision), "Invalid workflow source revision")
+    shared = str(Path.home() / "ai")
+    run("git", "-C", shared, "merge-base", "--is-ancestor", revision, "HEAD")
+    canonical = run("git", "-C", shared, "show", f"{revision}:spec-kit/workflows/{record['workflow_id']}.yml")
+    require(yaml.safe_load(canonical) == yaml.safe_load((p / "workflow.yml").read_bytes()), "Native definition differs from canonical workflow")
+    write(p / "pointer.json", pointer)
+    emit({"directory": str(p), "request_sha256": sha})
 
 
 def issue(directory):
-    record = load(directory / "request.json")
-    require(digest((directory / "request.json").read_bytes()) == os.environ["REVIEW_REQUEST_SHA"], "Collected native review request changed")
-    verify_files(directory, record)
-    pointer = load(directory / "pointer.json")
-    remote_dir = pointer["directory"]
-    with tempfile.TemporaryDirectory(prefix="speckit-recheck-") as temp:
+    p = Path(directory)
+    record = load(p / "request.json")
+    sha = digest((p / "request.json").read_bytes())
+    pointer = load(p / "pointer.json")
+    review_files(p, record)
+    reviewer = load(p / "reviewer.json")
+    require(reviewer.get("reviewer") and reviewer.get("author") and reviewer["reviewer"] != reviewer["author"] and reviewer.get("returned_report") and reviewer.get("model"), "Actual distinct reviewer, author and returned report locators required")
+    verdict = load(p / "verdict.json")
+    validate_verdict(verdict, record["phase"])
+    report = (p / "review.md").read_text()
+    require(report.strip(), "Missing actual independent report")
+    with tempfile.TemporaryDirectory(prefix="native-review-check-") as temp:
         current = Path(temp)
-        provider_get(pointer["project"], remote_dir + "/request.json", current / "request.json")
-        require((current / "request.json").read_bytes() == (directory / "request.json").read_bytes(), "Worker review request changed")
-        provider_get(pointer["project"], str(PurePosixPath(remote_dir).parent.parent / "state.json"), current / "state.json")
-        state = load(current / "state.json")
-        phase = record["phase"]
-        require(state["run_id"] == record["run_id"] and state["status"] in {"paused", "failed"} and any(name in (state.get("current_step_id") or "") for name in (f"await-{phase}-review", f"review-{phase}")), "Worker is no longer at this native review")
-        prepared = state["step_results"][f"prepare-{phase}-review"]["output"]["data"]
-        require(prepared["request_sha256"] == os.environ["REVIEW_REQUEST_SHA"] and prepared["directory"] == record["directory"], "Worker moved to another review occurrence")
-    result = load(directory / "verdict.json")
-    validate_verdict(result, record["phase"])
-    require((directory / "review.md").read_text().strip(), "Independent review report absent")
-    report = (directory / "review.md").read_text()
-    payload = encode({**result, **{k: record[k] for k in ("run_id", "work_unit", "workflow_id", "phase")}, "request_sha256": digest((directory / "request.json").read_bytes()), "model": pointer["model"], "report": report, "report_sha256": digest(report.encode())})
-    receipt = directory / "receipt.json"
+        provider_get(pointer["project"], pointer["directory"] + "/request.json", current / "request.json")
+        require((current / "request.json").read_bytes() == (p / "request.json").read_bytes(), "Worker review request changed")
+        check_remote_occurrence(pointer, record, sha, current)
+    payload = encode({**verdict, "request_sha256": sha, "reviewer": reviewer, "report": report})
+    receipt = p / "receipt.json"
     if receipt.exists():
-        _, old = verdict_file(directory)
-        require(encode(old) == payload, "Existing receipt belongs to a different review")
+        require(load(receipt)["payload"] == payload.decode(), "A different verdict already owns this occurrence")
     else:
         signature = run("ssh-keygen", "-Y", "sign", "-f", str(KEY), "-n", NAMESPACE, input=payload).decode()
         write(receipt, {"payload": payload.decode(), "signature": signature})
     remote = pointer["directory"] + "/receipt.json"
     result = subprocess.run(["openmath-status", "files", "put", pointer["project"], str(receipt), remote], capture_output=True)
     if result.returncode:
-        provider_get(pointer["project"], remote, directory / "delivered-receipt.json")
-        require((directory / "delivered-receipt.json").read_bytes() == receipt.read_bytes(), "A different receipt exists at the worker; do not overwrite it")
-    provider_get(pointer["project"], remote, directory / "delivered-receipt.json")
-    require((directory / "delivered-receipt.json").read_bytes() == receipt.read_bytes(), "Worker receipt readback differs")
-    emit({"issued": True, "directory": pointer["directory"], "verdict": json.loads(payload)["verdict"], "request_sha256": digest((directory / "request.json").read_bytes())})
+        provider_get(pointer["project"], remote, p / "delivered-receipt.json")
+        require((p / "delivered-receipt.json").read_bytes() == receipt.read_bytes(), "Different or missing receipt at worker")
+    provider_get(pointer["project"], remote, p / "delivered-receipt.json")
+    require((p / "delivered-receipt.json").read_bytes() == receipt.read_bytes(), "Receipt readback differs")
+    emit({"issued": True, "verdict": verdict["verdict"], "request_sha256": sha})
 
 
 def main():
     action, *args = sys.argv[1:]
-    if action == "baseline":
-        baseline(args[0])
-    elif action == "freeze":
-        freeze(args[0])
-    elif action == "snapshot":
-        emit(snapshot())
-    elif action == "prepare":
-        prepare(args[0], args[1])
-    elif action == "consume":
-        consume(Path(args[0]))
-    elif action == "guard":
-        guard(Path(args[0]), args[1])
-    elif action == "published":
-        published(Path(args[0]))
-    elif action == "collect":
-        collect(Path(args[0]), Path(args[1]))
-    elif action == "issue":
-        issue(Path(args[0]))
-    else:
-        raise SystemExit("Unknown native review operation")
+    actions = {
+        "authorize": authorize, "capture": capture, "freeze": freeze, "check-plan": check_plan,
+        "prepare": prepare, "consume": consume, "published": published,
+        "complete": complete, "collect": collect, "issue": issue,
+    }
+    require(action in actions, "Unknown native review operation")
+    actions[action](*args)
 
 
 if __name__ == "__main__":

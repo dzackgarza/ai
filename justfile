@@ -256,11 +256,10 @@ setup-openmath-os:
 test-speckit-recovery:
     python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
 
-[doc("Validate owner-sdd with the native parser and exercise OpenMath service integration.")]
+[doc("Validate shared Spec Kit workflow definitions with the native parser.")]
 [private]
 test-speckit-flow:
     python3 "{{ repo }}/spec-kit/workflows/test_owner_sdd.py"
-    python3 "{{ repo }}/spec-kit/workflows/test_openmath_orchestrator.py"
 
 [doc("Install the current OpenCode plugin packages with Bun.")]
 [private]

@@ -8,6 +8,27 @@ metadata:
 ---
 
 
+## Fixed-task execution
+
+When the native `research-task` workflow binds a feature, approved planning
+revision and exact ordered task IDs, those are the implementation assignment.
+Read the governing spec, plan, task descriptions, dependencies, contracts and
+repository-specific order. Execute only those assigned IDs, with the existing
+hooks and focused acceptance checks. The planning artifacts and acceptance
+criteria are inputs, not editable implementation deliverables. Do not run
+specify, clarify, plan, checklist, tasks, analyze or select a different task.
+An unmet planning requirement or an invalid prescribed method returns
+`plan_defect` to the separate planning owner through the native run. A genuine
+external dependency uses the native block state. Author actual assigned
+definitions, statements, proofs, computations, code or prose; a prohibition
+on changing the plan does not prohibit authoring the assigned mathematics.
+For this mode the task checklist is changed only at the native completion
+stage after the actual independent result and required delivery acceptance.
+The checklist-repair, task-selection, progress and completion instructions
+below apply to the assigned task scope subject to these constraints. Reuse
+unchanged valid evidence and follow the repository's normal checkpoint/CI
+boundary; do not expand the assignment into feature-wide implementation.
+
 ## User Input
 
 ```text

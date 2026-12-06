@@ -32,6 +32,11 @@
       "limit": {
         "context": 1048576,
         "output": 1048576
+      },
+      "variants": {
+        "max": {
+          "reasoningEffort": "max"
+        }
       }
     },
     "thinkingmachines/inkling-2-small": {
