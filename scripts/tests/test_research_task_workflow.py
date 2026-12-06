@@ -1,0 +1,171 @@
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+
+
+class ResearchTaskWorkflowTest(unittest.TestCase):
+    def test_fixed_task_review_recovery_and_publication(self):
+        with tempfile.TemporaryDirectory(prefix="research-task-test-") as temp:
+            home = Path(temp)
+            shared = home / "ai"
+            source = Path(__file__).resolve().parents[2]
+            workspace = home / "project"
+            shared.mkdir()
+            workspace.mkdir()
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "GIT_CONFIG_GLOBAL": "/dev/null",
+                "GIT_CONFIG_SYSTEM": "/dev/null",
+                "GIT_AUTHOR_NAME": "Workflow fixture",
+                "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+                "GIT_COMMITTER_NAME": "Workflow fixture",
+                "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+                "SPECIFY_INIT_DIR": str(workspace),
+            }
+
+            def command(*args, cwd=workspace, data=None, ok=True, extra_env=None):
+                result = subprocess.run(
+                    list(map(str, args)), cwd=cwd, env={**env, **(extra_env or {})},
+                    input=data, capture_output=True, text=True, timeout=20,
+                )
+                if ok:
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result
+
+            key = home / ".local/state/speckit-review/authority"
+            key.parent.mkdir(parents=True)
+            command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
+            signer = "speckit-research-review " + " ".join(
+                key.with_suffix(".pub").read_text().split()[:2]
+            )
+            (shared / "scripts").mkdir()
+            (shared / "spec-kit/workflows").mkdir(parents=True)
+            runner = shared / "scripts/speckit-flow"
+            shutil.copy2(source / "scripts/speckit-flow", runner)
+            helper = shared / "spec-kit/workflows/research-review.py"
+            shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
+            (helper.parent / "research-review.allowed-signers").write_text(signer + "\n")
+            old_signer = (source / "spec-kit/workflows/research-review.allowed-signers").read_text().strip()
+            workflow = (source / "spec-kit/workflows/research-task.yml").read_text()
+            (helper.parent / "research-task.yml").write_text(workflow.replace(old_signer, signer))
+            command("git", "init", "-q", cwd=shared)
+            command("git", "add", ".", cwd=shared)
+            command("git", "commit", "-qm", "Native fixture", cwd=shared)
+
+            command("git", "init", "-q", "-b", "main")
+            feature = "specs/001-fixture"
+            feature_dir = workspace / feature
+            feature_dir.mkdir(parents=True)
+            spec = workspace / ".specify"
+            (spec / "memory").mkdir(parents=True)
+            (spec / "memory/constitution.md").write_text("Follow the approved task order.\n")
+            (spec / "integration.json").write_text(json.dumps({
+                "version": "1.4.4", "integration_state_schema": 1,
+                "installed_integrations": ["claude"],
+                "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
+                "integration": "claude", "default_integration": "claude",
+            }))
+            (workspace / ".gitignore").write_text(".specify/workflows/\n")
+            (feature_dir / "spec.md").write_text("Change the assigned source, preserving other work.\n")
+            (feature_dir / "plan.md").write_text("Implement in the order in tasks.md.\n")
+            tasks = feature_dir / "tasks.md"
+            original = "# Tasks\n\n## Order\nT001 before T002.\n\n- [ ] T001 Change a.txt.\n- [ ] T002 Change b.txt.\n"
+            tasks.write_text(original)
+            (workspace / "a.txt").write_text("old\n")
+            (workspace / "b.txt").write_text("old\n")
+            command("git", "add", ".")
+            command("git", "commit", "-qm", "Approved fixture")
+            plan = command("git", "rev-parse", "HEAD").stdout.strip()
+            command("git", "remote", "add", "origin", "https://github.com/fixture/project")
+            bare = home / "remote.git"
+            command("git", "init", "-q", "--bare", bare)
+            command("git", "config", f"url.{bare}.insteadOf", "https://github.com/fixture/project")
+            command("git", "push", "-q", "origin", "main")
+            authority = "Local structural test fixture; not a real task approval or reviewer verdict."
+            identity = feature + ":T001"
+
+            def allocation(revision=plan):
+                return command(
+                    "python3", helper, "authorize", "fixture/project", "task", identity,
+                    feature, "software", authority, "T001", revision,
+                ).stdout.strip()
+
+            def start(revision=plan):
+                return json.loads(command(
+                    runner, "start", "--workflow", "research-task", "--feature", feature,
+                    "--tasks", "T001", "--plan-revision", revision, "--domain", "software",
+                    "--authority", authority, "--allocation", allocation(revision), identity,
+                ).stdout)
+
+            def advance(state, result, *extra):
+                return json.loads(command(
+                    runner, "advance", state["run_id"], state["occurrence_id"], result, *extra,
+                ).stdout)
+
+            tasks.write_text(original.replace("T001 before T002.", "T002 before T001."))
+            state = start()
+            self.assertEqual(state["current_step_id"], "await-plan", state)
+            tasks.write_text(original)
+            state = advance(state, "revised", "--plan-revision", plan,
+                            "--authority", authority, "--allocation", allocation())
+            self.assertEqual(state["current_step_id"], "execute-task", state)
+            run = spec / "workflows/runs" / state["run_id"]
+
+            (workspace / "b.txt").write_text("other worker's uncommitted work\n")
+            (workspace / "a.txt").write_text("new\n")
+            command("git", "commit", "-qm", "Assigned change", "--", "a.txt")
+            candidate = command("git", "rev-parse", "HEAD").stdout.strip()
+            (run / "commits.txt").write_text(candidate + "\n")
+            (run / "work.md").write_text("Fixture: a.txt changed to new. b.txt belongs to a different task.\n")
+            state = advance(state, "submitted")
+            self.assertEqual(state["current_step_id"], "await-result-review", state)
+            review = Path(state["step_results"]["prepare-result-review"]["output"]["data"]["directory"])
+            if not review.is_absolute():
+                review = workspace / review
+            request = json.loads((review / "request.json").read_text())
+            self.assertEqual(set(request["candidate"]["paths"]), {"a.txt"})
+
+            def fixture_receipt(directory, disposition, publication=None):
+                verdict = {
+                    "verdict": disposition,
+                    "findings": [] if disposition == "accepted" else ["Fixture correction"],
+                    "evidence": ["Local fixture source"],
+                    "request_sha256": hashlib.sha256((directory / "request.json").read_bytes()).hexdigest(),
+                    "reviewer": {"author": "fixture-author", "reviewer": "fixture-reader",
+                                 "model": "test-fixture", "returned_report": "test-only"},
+                    "report": "Test-only structural receipt; no independent semantic approval.",
+                }
+                if publication:
+                    verdict["publication"] = publication
+                payload = json.dumps(verdict, sort_keys=True) + "\n"
+                signature = command("ssh-keygen", "-Y", "sign", "-f", key,
+                                    "-n", "speckit-research-review", data=payload).stdout
+                (directory / "receipt.json").write_text(json.dumps({"payload": payload, "signature": signature}))
+
+            refused = command(runner, "advance", state["run_id"], state["occurrence_id"], "received", ok=False)
+            self.assertNotEqual(refused.returncode, 0, refused.stdout)
+            fixture_receipt(review, "accepted", {"kind": "git", "ref": "refs/heads/main"})
+            state = json.loads(command(runner, "resume", state["run_id"]).stdout)
+            self.assertEqual(state["current_step_id"], "deliver-task", state)
+            command("git", "push", "-q", "origin", "main")
+            state = advance(state, "submitted")
+            self.assertEqual(state["current_step_id"], "complete-task", state)
+            tasks.write_text(original.replace("- [ ] T001", "- [x] T001"))
+            command("git", "commit", "-qm", "Complete assigned fixture task", "--", tasks)
+            (run / "completion.txt").write_text(command("git", "rev-parse", "HEAD").stdout)
+            command("git", "push", "-q", "origin", "main")
+            state = advance(state, "submitted")
+            self.assertEqual(state["status"], "completed", state)
+            self.assertEqual((workspace / "b.txt").read_text(), "other worker's uncommitted work\n")
+            self.assertIn("- [ ] T002", tasks.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
