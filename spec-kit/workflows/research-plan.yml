@@ -94,7 +94,9 @@ steps:
     tasks, task order, issue and primary sources; record the original request and source locators in private
     request.md before editing. Preserve predecessor evidence and all original requirements. If existing
     approved tasks are ready, the allocator uses them directly rather than assigning planning. Planning
-    changes only its assigned artifacts and existing ordering authority.
+    changes only its assigned artifacts and existing ordering authority. Set SPECIFY_FEATURE_DIRECTORY to the bound
+    feature_directory and SPECIFY_FEATURE_NO_PERSIST=1 for every native planning command; never let
+    the active feature pointer choose a different feature.
   options:
   - grounded
   - reject
