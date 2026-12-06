@@ -446,7 +446,13 @@ speckit-flow start --workflow research-task --feature "$FEATURE" \
 The first command runs on rack, the second in the existing worker's actual
 workspace. The allocator sends the exact binding with the start command.
 A planning assignment uses the same authority with role `planner`, its
-actual feature and separately authorized planning work-unit identity:
+actual feature and separately authorized planning work-unit identity. When
+an existing ordered task itself requires revising the governing plan or
+specification, its planning portion belongs to that authorized planner,
+not the executor. Keep the same original task and acceptance; the task
+checkbox remains open until the complete required result is independently
+accepted and delivered. Allocate any remaining implementation only from the
+reviewed corrected plan.
 
 ```sh
 ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
@@ -461,9 +467,13 @@ commit. Only the assigned task IDs may be completed; the worker must not
 sign or issue its own allocation or acceptance. A returned planning defect
 uses the same execution run's `await-plan` gate and an actual independently
 approved corrected revision, source locator and fresh allocator binding.
-Preserve valid evidence and the same task identity. The allocator verifies
-actual order and prerequisites against the repository authority; the helper
-does not implement a competing task scheduler.
+Preserve valid evidence and the same task identity. The allocator verifies actual order and prerequisites against the repository
+authority; the helper does not implement a competing task scheduler. A
+changed governing task order requires a refreshed allocation, not repetition
+of unchanged mathematical work. The runner checks overlapping task IDs in
+Git's actual linked worktrees under a repository-local allocation lock.
+The existing allocator checks active assignments across separate clones
+and providers before issuing a binding.
 
 ### Durable context and attributable work
 

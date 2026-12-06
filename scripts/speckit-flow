@@ -7,7 +7,7 @@ import json
 import os
 import re
 import subprocess
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from collections.abc import Iterator
 
@@ -16,6 +16,8 @@ WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
 EXHAUSTION_STEPS = {
     "analysis-not-complete-failure", "design-not-complete-failure",
     "delivery-not-complete-failure", "writing-not-complete-failure",
+    "task-not-complete-failure", "planning-not-delivered-failure",
+    "cycle-not-reconciled-failure",
 }
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
@@ -85,13 +87,21 @@ def gates(steps: list[dict]) -> Iterator[dict]:
 
 
 @contextmanager
-def lock() -> Iterator[None]:
+def lock(*, allocate=False) -> Iterator[None]:
     path = Path(".specify/workflows")
     path.mkdir(exist_ok=True)
     if path.is_symlink():
         raise SystemExit("Refusing a symlinked workflow directory.")
-    with (path / ".owner-sdd.lock").open("a") as handle:
+    with ExitStack() as stack:
+        handle = stack.enter_context((path / ".owner-sdd.lock").open("a"))
         fcntl.flock(handle, fcntl.LOCK_EX)
+        if allocate:
+            common = subprocess.check_output(
+                ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                text=True,
+            ).strip()
+            shared = stack.enter_context((Path(common) / "speckit-allocation.lock").open("a"))
+            fcntl.flock(shared, fcntl.LOCK_EX)
         yield
 
 
@@ -276,7 +286,7 @@ def main() -> None:
     if not Path(".specify").is_dir() or Path(".specify").is_symlink():
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
-    with lock():
+    with lock(allocate=args.command == "start" and args.workflow == "research-task"):
         runs = native("status")["runs"]
         shared_runs = [
             r for r in runs if r["workflow_id"] in WORKFLOWS or r["workflow_id"] in RETIRED
@@ -337,6 +347,30 @@ def main() -> None:
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
             active_graphs = [r for r in shared_runs if r["run_id"] not in successors]
             if args.workflow == "research-task":
+                entries = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"]).split(b"\0")
+                for raw in entries:
+                    if not raw.startswith(b"worktree "):
+                        continue
+                    root = Path(os.fsdecode(raw[len(b"worktree "):]))
+                    if root.resolve() == Path.cwd().resolve():
+                        continue
+                    states = [
+                        json.loads(p.read_text())
+                        for p in (root / ".specify/workflows/runs").glob("*/state.json")
+                    ]
+                    replaced = {r.get("inputs", {}).get("supersedes") for r in states}
+                    for other in states:
+                        assigned = other.get("inputs", {})
+                        if (
+                            other.get("workflow_id") == "research-task"
+                            and other.get("status") not in {"completed", "aborted"}
+                            and other["run_id"] not in replaced
+                            and assigned.get("feature_directory") == args.feature
+                            and set(assigned.get("task_ids", "").split(",")) & set(args.tasks.split(","))
+                        ):
+                            raise SystemExit(
+                                f"An overlapping assigned task already has native run {other['run_id']} in {root}."
+                            )
                 for row in active_graphs:
                     if row["run_id"] == args.supersede or row["status"] in {"completed", "aborted"}:
                         continue
