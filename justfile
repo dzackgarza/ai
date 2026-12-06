@@ -252,6 +252,10 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
+[doc("Exercise recovery of an exhausted native writing run.")]
+test-speckit-recovery:
+    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
+
 [doc("Validate owner-sdd with the native parser and exercise OpenMath service integration.")]
 [private]
 test-speckit-flow:
