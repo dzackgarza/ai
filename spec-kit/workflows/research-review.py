@@ -146,7 +146,7 @@ def authorize(repository, role, work_unit, feature, domain, authority, tasks="",
 
 
 def binding():
-    origin = git("remote", "get-url", "origin").decode().strip()
+    origin = git("config", "--get", "remote.origin.url").decode().strip()
     repository = re.fullmatch(r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?", origin)
     require(repository, "Expected actual GitHub origin")
     b = {
@@ -179,9 +179,9 @@ def plan_check(b, revision=None, completed=False):
     if not all(t in states and not states[t] for t in b["tasks"]):
         return "Assigned tasks are not open in the approved planning revision"
     current = blob(revision, path) if revision else Path(path).read_bytes()
-    if normalize_tasks(original, set(b["tasks"])) != normalize_tasks(current, set(b["tasks"])):
-        return "Assigned task requirements changed; obtain actual planning correction or refreshed approval"
-    plan_paths = [feature + "/" + name for name in ("spec.md", "plan.md", "research.md", "data-model.md", "contracts", "quickstart.md", "checklists")]
+    if normalize_tasks(original) != normalize_tasks(current):
+        return "Task text or execution order changed; obtain actual planning correction or refreshed approval"
+    plan_paths = [feature + "/" + name for name in ("spec.md", "plan.md", "research.md", "data-model.md", "contracts", "quickstart.md", "checklists")] + [".specify/memory/constitution.md", "AGENTS.md"]
     cmd = ["git", "diff", "--quiet", plan]
     if revision:
         cmd.append(revision)

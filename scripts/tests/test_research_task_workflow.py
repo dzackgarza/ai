@@ -1,4 +1,3 @@
-import base64
 import hashlib
 import json
 import os
@@ -126,7 +125,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (run / "work.md").write_text("Fixture: a.txt changed to new. b.txt belongs to a different task.\n")
             state = advance(state, "submitted")
             self.assertEqual(state["current_step_id"], "await-result-review", state)
-            review = Path(state["step_results"]["prepare-result-review"]["output"]["data"]["directory"])
+            review = Path(json.loads((run / "state.json").read_text())["step_results"]["prepare-result-review"]["output"]["data"]["directory"])
             if not review.is_absolute():
                 review = workspace / review
             request = json.loads((review / "request.json").read_text())

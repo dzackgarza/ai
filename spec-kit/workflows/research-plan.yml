@@ -83,7 +83,7 @@ steps:
     REVIEW_ALLOCATION: '{{ inputs.allocation }}'
   run: 'set -eu
 
-    helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+    helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
     python3 -c "$helper" capture "$REVIEW_RUN_ID"'
 - id: intake
@@ -116,7 +116,7 @@ steps:
     REVIEW_ALLOCATION: '{{ inputs.allocation }}'
   run: 'set -eu
 
-    helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+    helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
     python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
 - id: planning-loop
@@ -174,7 +174,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
           python3 -c "$helper" prepare "$REVIEW_RUN_ID" design'
       - id: await-design-review
@@ -208,7 +208,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
           python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
   - id: design-is-ready
@@ -264,7 +264,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec'
         - id: await-spec-review
@@ -299,7 +299,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: spec-is-ready
@@ -348,7 +348,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
           python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan'
       - id: await-plan-review
@@ -383,7 +383,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
           python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: plan-is-accepted
@@ -433,7 +433,7 @@ steps:
                 REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               run: 'set -eu
 
-                helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+                helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
 
                 python3 -c "$helper" published "$REVIEW_DIRECTORY"'
 - id: planning-not-delivered
