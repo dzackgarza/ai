@@ -1,0 +1,504 @@
+schema_version: '1.0'
+workflow:
+  id: research-task
+  name: Execute an assigned Spec Kit task round
+  version: 1.0.0
+  description: Fixed planning authority, actual task execution, independent result and required delivery,
+    exact task completion
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+  supersedes:
+    type: string
+    default: ''
+  feature_directory:
+    type: string
+    required: true
+  domain:
+    type: string
+    required: true
+    enum:
+    - mathematical-research
+    - lean-formalization
+    - mathematical-computation
+    - qual-corpus
+    - lattice-records
+    - research-contract
+    - research-infrastructure
+    - software
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  task_ids:
+    type: string
+    required: true
+  plan_revision:
+    type: string
+    required: true
+  plan_authority:
+    type: string
+    required: true
+  execute_task_result:
+    type: string
+    default: ''
+  await_result_review_result:
+    type: string
+    default: ''
+  deliver_task_result:
+    type: string
+    default: ''
+  await_delivery_review_result:
+    type: string
+    default: ''
+  complete_task_result:
+    type: string
+    default: ''
+  await_plan_result:
+    type: string
+    default: ''
+  allocation:
+    type: string
+    required: true
+steps:
+- id: capture-baseline
+  type: shell
+  strict: true
+  timeout: 120
+  output_format: json
+  env:
+    REVIEW_RUN_ID: '{{ context.run_id }}'
+    REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+    REVIEW_ROLE: task
+    REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+    REVIEW_DOMAIN: '{{ inputs.domain }}'
+    REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+    REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+    REVIEW_TASKS: '{{ inputs.task_ids }}'
+    REVIEW_PLAN: '{{ inputs.plan_revision }}'
+    REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+    REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+  run: 'set -eu
+
+    helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+    python3 -c "$helper" capture "$REVIEW_RUN_ID"'
+- id: freeze-request
+  type: shell
+  strict: true
+  timeout: 120
+  output_format: json
+  env:
+    REVIEW_RUN_ID: '{{ context.run_id }}'
+    REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+    REVIEW_ROLE: task
+    REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+    REVIEW_DOMAIN: '{{ inputs.domain }}'
+    REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+    REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+    REVIEW_TASKS: '{{ inputs.task_ids }}'
+    REVIEW_PLAN: '{{ inputs.plan_revision }}'
+    REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+    REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+  run: 'set -eu
+
+    helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+    python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
+- id: execution-loop
+  type: do-while
+  condition: '{{ not ((steps.read-task.output.data.ready == true and steps.execute-task.output.choice
+    == ''submitted'' and steps.check-task-authority.output.data.ready == true and steps.review-result.output.data.verdict
+    == ''accepted'') and (steps.deliver-task.output.choice == ''submitted'' and steps.verify-publication.output.data.verified
+    == true and ((not (steps.review-result.output.data.publication.kind == ''independent'')) or (steps.review-result.output.data.publication.kind
+    == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and ((not (steps.review-result.output.data.publication.kind
+    == ''independent'') and steps.verify-git-task-completion.output.data.verified == true) or (steps.review-result.output.data.publication.kind
+    == ''independent'' and steps.verify-external-task-completion.output.data.verified == true))) }}'
+  max_iterations: 100
+  steps:
+  - id: read-task
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      REVIEW_RUN_ID: '{{ context.run_id }}'
+      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+      REVIEW_ROLE: task
+      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+      REVIEW_DOMAIN: '{{ inputs.domain }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+      REVIEW_TASKS: '{{ inputs.task_ids }}'
+      REVIEW_PLAN: '{{ inputs.plan_revision }}'
+      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+    run: 'set -eu
+
+      helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+      python3 -c "$helper" check-plan'
+  - id: execute-bound-task
+    type: if
+    condition: '{{ steps.read-task.output.data.ready == true }}'
+    then:
+    - id: execute-task
+      type: gate
+      verdict_input: execute_task_result
+      message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision
+        }} ({{ inputs.plan_authority }}). Read the actual governing spec, plan, task text and authority
+        at the approved revision. Execute speckit-implement in fixed-task mode, only these ordered IDs,
+        with applicable mathematical/authoring skills and hooks. The assigned mathematical statement may
+        itself be your deliverable; the plan's target and acceptance remain fixed. Do the actual prescribed
+        work, reuse valid evidence and run the exact focused check. Do not plan, choose other tasks or
+        redefine requirements. If a real planning defect prevents the task, retain evidence and return
+        plan_defect to the separately authorized planner; for an external dependency use native block.
+        Record only attributable commits, in history order, one SHA per line in this native run's commits.txt
+        (empty only for an evidence-only deliverable). Record exact source and check locators in work.md.
+        Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted
+        evidence and actual checkpoints.
+      options:
+      - submitted
+      - plan_defect
+      - reject
+      on_reject: retry
+    - id: check-submitted-task
+      type: if
+      condition: '{{ steps.execute-task.output.choice == ''submitted'' }}'
+      then:
+      - id: check-task-authority
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          REVIEW_RUN_ID: '{{ context.run_id }}'
+          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+          REVIEW_ROLE: task
+          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+          REVIEW_DOMAIN: '{{ inputs.domain }}'
+          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+          REVIEW_TASKS: '{{ inputs.task_ids }}'
+          REVIEW_PLAN: '{{ inputs.plan_revision }}'
+          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        run: 'set -eu
+
+          helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+          python3 -c "$helper" check-plan'
+      - id: review-fixed-task
+        type: if
+        condition: '{{ steps.check-task-authority.output.data.ready == true }}'
+        then:
+        - id: prepare-result-review
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
+            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+            python3 -c "$helper" prepare "$REVIEW_RUN_ID" result'
+        - id: await-result-review
+          type: gate
+          verdict_input: await_result_review_result
+          message: 'Independent review of actual attributable contribution against the approved task and
+            domain standard. Actual frozen review request: {{ steps.prepare-result-review.output.data.directory
+            }}. Pause for the distinct coordinator-owned reviewer. Advance received only after receipt.json
+            from the actual review exists; the next native step verifies it and consumes its verdict.
+            You do not choose that verdict.'
+          options:
+          - received
+          - reject
+          on_reject: retry
+        - id: review-result
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+            REVIEW_PHASE: result
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
+            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+            python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
+  - id: deliver-accepted-task
+    type: if
+    condition: '{{ (steps.read-task.output.data.ready == true and steps.execute-task.output.choice ==
+      ''submitted'' and steps.check-task-authority.output.data.ready == true and steps.review-result.output.data.verdict
+      == ''accepted'') }}'
+    then:
+    - id: delivery-loop
+      type: do-while
+      condition: '{{ not (steps.deliver-task.output.choice == ''submitted'' and steps.verify-publication.output.data.verified
+        == true and ((not (steps.review-result.output.data.publication.kind == ''independent'')) or (steps.review-result.output.data.publication.kind
+        == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and not (steps.deliver-task.output.choice
+        == ''repair_result'' or (steps.deliver-task.output.choice == ''submitted'' and (steps.verify-publication.output.data.repair_result
+        == true or (steps.verify-publication.output.data.verified == true and steps.review-result.output.data.publication.kind
+        == ''independent'' and steps.review-delivery.output.data.verdict == ''repair_result'')))) and
+        not (steps.deliver-task.output.choice == ''submitted'' and (steps.verify-publication.output.data.plan_defect
+        == true or (steps.verify-publication.output.data.verified == true and steps.review-result.output.data.publication.kind
+        == ''independent'' and steps.review-delivery.output.data.verdict == ''plan_defect''))) }}'
+      max_iterations: 100
+      steps:
+      - id: deliver-task
+        type: gate
+        verdict_input: deliver_task_result
+        message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision
+          }} ({{ inputs.plan_authority }}). Perform the actual publication/consumer/CI action authorized
+          by the independent result review. Do not mark task checkboxes yet. Preserve the reviewed candidate
+          and actual external evidence in work.md. Return repair_result only if substantive reviewed source
+          must change; repair publication-only failure at this stage without another semantic review.
+        options:
+        - submitted
+        - repair_result
+        - reject
+        on_reject: retry
+      - id: verify-delivery
+        type: if
+        condition: '{{ steps.deliver-task.output.choice == ''submitted'' }}'
+        then:
+        - id: verify-publication
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
+            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+            python3 -c "$helper" published "$REVIEW_DIRECTORY"'
+        - id: independent-external-delivery
+          type: if
+          condition: '{{ (steps.verify-publication.output.data.verified == true and steps.review-result.output.data.publication.kind
+            == ''independent'') }}'
+          then:
+          - id: prepare-delivery-review
+            type: shell
+            strict: true
+            timeout: 120
+            output_format: json
+            env:
+              REVIEW_RUN_ID: '{{ context.run_id }}'
+              REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+              REVIEW_ROLE: task
+              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+              REVIEW_DOMAIN: '{{ inputs.domain }}'
+              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+              REVIEW_TASKS: '{{ inputs.task_ids }}'
+              REVIEW_PLAN: '{{ inputs.plan_revision }}'
+              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+              REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+              REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+              REVIEW_RESULT_DIR: '{{ steps.prepare-result-review.output.data.directory }}'
+              REVIEW_RESULT_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+            run: 'set -eu
+
+              helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+              python3 -c "$helper" prepare "$REVIEW_RUN_ID" delivery'
+          - id: await-delivery-review
+            type: gate
+            verdict_input: await_delivery_review_result
+            message: 'Verify actual external acceptance for this unchanged independently reviewed result,
+              not the mathematical proof again. Actual frozen review request: {{ steps.prepare-delivery-review.output.data.directory
+              }}. Pause for the distinct coordinator-owned reviewer. Advance received only after receipt.json
+              from the actual review exists; the next native step verifies it and consumes its verdict.
+              You do not choose that verdict.'
+            options:
+            - received
+            - reject
+            on_reject: retry
+          - id: review-delivery
+            type: shell
+            strict: true
+            timeout: 120
+            output_format: json
+            env:
+              REVIEW_RUN_ID: '{{ context.run_id }}'
+              REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+              REVIEW_ROLE: task
+              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+              REVIEW_DOMAIN: '{{ inputs.domain }}'
+              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+              REVIEW_TASKS: '{{ inputs.task_ids }}'
+              REVIEW_PLAN: '{{ inputs.plan_revision }}'
+              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+              REVIEW_DIRECTORY: '{{ steps.prepare-delivery-review.output.data.directory }}'
+              REVIEW_REQUEST_SHA: '{{ steps.prepare-delivery-review.output.data.request_sha256 }}'
+              REVIEW_PHASE: delivery
+              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+            run: 'set -eu
+
+              helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+              python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
+    - id: complete-delivered-task
+      type: if
+      condition: '{{ (steps.deliver-task.output.choice == ''submitted'' and steps.verify-publication.output.data.verified
+        == true and ((not (steps.review-result.output.data.publication.kind == ''independent'')) or (steps.review-result.output.data.publication.kind
+        == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) }}'
+      then:
+      - id: complete-task
+        type: gate
+        verdict_input: complete_task_result
+        message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision
+          }} ({{ inputs.plan_authority }}). The result and required delivery have been independently accepted.
+          Mark only the assigned task boxes complete in their actual tasks.md. Commit that exact checkbox-only
+          change, publish to the actual owner and record its commit SHA in this native run's completion.txt.
+          The next native shell checks the exact checkbox transition and actual remote reviewed source.
+          Do not close the original issue unless its complete acceptance is established.
+        options:
+        - submitted
+        - reject
+        on_reject: retry
+      - id: verify-git-completion
+        type: if
+        condition: '{{ not (steps.review-result.output.data.publication.kind == ''independent'') }}'
+        then:
+        - id: verify-git-task-completion
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
+            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+            python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
+      - id: verify-external-completion
+        type: if
+        condition: '{{ steps.review-result.output.data.publication.kind == ''independent'' }}'
+        then:
+        - id: verify-external-task-completion
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-result-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
+            REVIEW_DELIVERY_DIR: '{{ steps.prepare-delivery-review.output.data.directory }}'
+            REVIEW_DELIVERY_SHA: '{{ steps.prepare-delivery-review.output.data.request_sha256 }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
+            helper="$(git -C "$HOME/ai" cat-file blob 21ecfd38aa84fe720f930bb0d2b839922a696d8f)"
+
+            python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
+  - id: return-to-planning
+    type: if
+    condition: '{{ ((not (steps.read-task.output.data.ready == true) or (steps.read-task.output.data.ready
+      == true and (steps.execute-task.output.choice == ''plan_defect'' or (steps.execute-task.output.choice
+      == ''submitted'' and (not (steps.check-task-authority.output.data.ready == true) or (steps.check-task-authority.output.data.ready
+      == true and steps.review-result.output.data.verdict == ''plan_defect'')))))) or ((steps.read-task.output.data.ready
+      == true and steps.execute-task.output.choice == ''submitted'' and steps.check-task-authority.output.data.ready
+      == true and steps.review-result.output.data.verdict == ''accepted'') and (steps.deliver-task.output.choice
+      == ''submitted'' and (steps.verify-publication.output.data.plan_defect == true or (steps.verify-publication.output.data.verified
+      == true and steps.review-result.output.data.publication.kind == ''independent'' and steps.review-delivery.output.data.verdict
+      == ''plan_defect''))))) }}'
+    then:
+    - id: await-plan
+      type: gate
+      verdict_input: await_plan_result
+      message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision
+        }} ({{ inputs.plan_authority }}). Retain the exact task, actual source work and planning-defect
+        evidence. The separate authorized planner owns any required correction and independent release.
+        After actual approval of the corrected or refreshed plan advance revised with --plan-revision
+        NEW_SHA --authority APPROVAL_LOCATOR --allocation ALLOCATION. The next native check uses the same
+        assigned task IDs with that revision; no executor replan or task substitution.
+      options:
+      - revised
+      - reject
+      on_reject: retry
+- id: task-not-complete
+  type: if
+  condition: '{{ not ((steps.read-task.output.data.ready == true and steps.execute-task.output.choice
+    == ''submitted'' and steps.check-task-authority.output.data.ready == true and steps.review-result.output.data.verdict
+    == ''accepted'') and (steps.deliver-task.output.choice == ''submitted'' and steps.verify-publication.output.data.verified
+    == true and ((not (steps.review-result.output.data.publication.kind == ''independent'')) or (steps.review-result.output.data.publication.kind
+    == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and ((not (steps.review-result.output.data.publication.kind
+    == ''independent'') and steps.verify-git-task-completion.output.data.verified == true) or (steps.review-result.output.data.publication.kind
+    == ''independent'' and steps.verify-external-task-completion.output.data.verified == true))) }}'
+  then:
+  - id: task-not-complete-failure
+    type: shell
+    strict: true
+    run: printf '%s\n' 'Assigned task is not independently accepted and delivered' >&2; exit 1
