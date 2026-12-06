@@ -73,7 +73,8 @@ def snapshot():
             shutil.copyfile(index, target)
         else:
             git("read-tree", head, env=env)
-        git("add", "-A", "--", ".", ":(exclude,top).specify/workflows/runs/**", env=env)
+        git("add", "-A", env=env)
+        require(not git("ls-files", "--", ".specify/workflows/runs", env=env), "Private native run files must never enter the reviewed source tree")
         tree = git("write-tree", env=env).decode().strip()
     return {"head": head, "tree": tree}
 
@@ -97,11 +98,11 @@ def blob(tree, path):
 def private_run(run_id):
     directory = run_path(run_id)
     require(directory.is_dir(), "Native run directory does not exist")
-    require(not git("ls-files", "--", str(directory)), "Private native run files must never be tracked")
-    if subprocess.run(["git", "check-ignore", "-q", str(directory / "request.md")]).returncode:
+    require(not git("ls-files", "--", str(directory.parent)), "Private native run files must never be tracked")
+    if subprocess.run(["git", "check-ignore", "-q", directory.parent.as_posix() + "/"]).returncode:
         exclude = Path(git("rev-parse", "--git-path", "info/exclude").decode().strip())
         with exclude.open("a") as stream:
-            stream.write("\n/" + directory.as_posix() + "/\n")
+            stream.write("\n/" + directory.parent.as_posix() + "/\n")
     return directory
 
 
