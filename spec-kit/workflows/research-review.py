@@ -73,7 +73,8 @@ def snapshot():
             shutil.copyfile(index, target)
         else:
             git("read-tree", head, env=env)
-        git("add", "-A", "--", ".", ":(exclude,top).specify/workflows/runs/**", env=env)
+        git("add", "-A", env=env)
+        require(not git("ls-files", "--", ".specify/workflows/runs", env=env), "Private native run files must never enter the reviewed source tree")
         tree = git("write-tree", env=env).decode().strip()
     return {"head": head, "tree": tree}
 
@@ -97,11 +98,11 @@ def blob(tree, path):
 def private_run(run_id):
     directory = run_path(run_id)
     require(directory.is_dir(), "Native run directory does not exist")
-    require(not git("ls-files", "--", str(directory)), "Private native run files must never be tracked")
-    if subprocess.run(["git", "check-ignore", "-q", str(directory / "request.md")]).returncode:
+    require(not git("ls-files", "--", str(directory.parent)), "Private native run files must never be tracked")
+    if subprocess.run(["git", "check-ignore", "-q", directory.parent.as_posix() + "/"]).returncode:
         exclude = Path(git("rev-parse", "--git-path", "info/exclude").decode().strip())
         with exclude.open("a") as stream:
-            stream.write("\n/" + directory.as_posix() + "/\n")
+            stream.write("\n/" + directory.parent.as_posix() + "/\n")
     return directory
 
 
@@ -112,6 +113,15 @@ def baseline(run_id):
     record["run_id"] = run_id
     record["work_unit"] = os.environ["REVIEW_WORK_UNIT"]
     record["workflow_id"] = os.environ["REVIEW_WORKFLOW"]
+    predecessor = os.environ.get("REVIEW_PREDECESSOR", "")
+    if predecessor:
+        previous = run_path(predecessor)
+        require(previous.is_dir(), "Predecessor native evidence is missing")
+        record["predecessor"] = predecessor
+        old_request = previous / "request.md"
+        if old_request.is_file():
+            (directory / "request.md").write_bytes(old_request.read_bytes())
+            record["predecessor_request_sha256"] = digest(old_request.read_bytes())
     record["workflow_revision"] = git("-C", str(Path(__file__).resolve().parents[2]), "rev-parse", "HEAD").decode().strip()
     write(directory / "review-baseline.json", record)
     (directory / "baseline.patch").write_bytes(patch(record["head"], record["tree"]))
@@ -125,6 +135,9 @@ def freeze(run_id):
     require(snapshot() == {"head": original["head"], "tree": original["tree"]}, "Intake changed product source before approval")
     request = (directory / "request.md").read_bytes()
     require(request.strip(), "Missing original request and acceptance")
+    if original.get("predecessor_request_sha256"):
+        predecessor_request = (run_path(original["predecessor"]) / "request.md").read_bytes()
+        require(digest(predecessor_request) == original["predecessor_request_sha256"] and request.startswith(predecessor_request), "Preserve the original predecessor request verbatim")
     (directory / "original-request.md").write_bytes(request)
     emit({"sha256": digest(request), "size": len(request)})
 

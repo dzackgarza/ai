@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-infrastructure
   name: Research environment and development feedback
-  version: 2.0.0
+  version: 2.1.0
   description: Research environment and development feedback with independent source-grounded review and verified
     delivery
 requires:
@@ -51,6 +51,9 @@ inputs:
   await_delivery_review_result:
     type: string
     default: ''
+  supersedes:
+    type: string
+    default: ''
 steps:
 - id: capture-baseline
   type: shell
@@ -62,6 +65,7 @@ steps:
     REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
     REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
     REVIEW_WORKFLOW: research-infrastructure
+    REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
   run: python3 "$HOME/ai/spec-kit/workflows/research-review.py" baseline "$REVIEW_RUN_ID"
 - id: intake
   type: gate
@@ -90,7 +94,13 @@ steps:
     bytes before intake. Do not change product source, specifications, plan or task text here. Existing owner-approved
     requirements and implementation tasks are fixed inputs unless the original assignment explicitly authorizes
     changing them. The independent reviewer verifies the original authority and names fixed paths, not the
-    author. Preserve actual later owner corrections by append only.'
+    author. Preserve actual later owner corrections by append only. If native input supersedes names a predecessor
+    ({{ inputs.supersedes }}), read the actual predecessor request.md, work.md, original source and evidence
+    in that same workspace before acting. Keep its original acceptance verbatim; append the actual predecessor
+    identity, original starting revision, retained valid results, unresolved findings and current baseline
+    to the successor request. Reuse unchanged established evidence; do not repeat preparation or declare earlier
+    partial results complete. Recover missing request text from original issue and authorization, not invented
+    acceptance. Start the domain work on the first original unmet actionable obligation.'
   options:
   - grounded
   - reject
