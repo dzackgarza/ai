@@ -83,7 +83,7 @@ steps:
     REVIEW_ALLOCATION: '{{ inputs.allocation }}'
   run: 'set -eu
 
-    helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+    helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
     python3 -c "$helper" capture "$REVIEW_RUN_ID"'
 - id: intake
@@ -94,9 +94,9 @@ steps:
     tasks, task order, issue and primary sources; record the original request and source locators in private
     request.md before editing. Preserve predecessor evidence and all original requirements. If existing
     approved tasks are ready, the allocator uses them directly rather than assigning planning. Planning
-    changes only its assigned artifacts and existing ordering authority. Set SPECIFY_FEATURE_DIRECTORY to the bound
-    feature_directory and SPECIFY_FEATURE_NO_PERSIST=1 for every native planning command; never let
-    the active feature pointer choose a different feature.
+    changes only its assigned artifacts and existing ordering authority. Set SPECIFY_FEATURE_DIRECTORY
+    to the bound feature_directory and SPECIFY_FEATURE_NO_PERSIST=1 for every native planning command;
+    never let the active feature pointer choose a different feature.
   options:
   - grounded
   - reject
@@ -118,7 +118,7 @@ steps:
     REVIEW_ALLOCATION: '{{ inputs.allocation }}'
   run: 'set -eu
 
-    helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+    helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
     python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
 - id: planning-loop
@@ -176,7 +176,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+          helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
           python3 -c "$helper" prepare "$REVIEW_RUN_ID" design'
       - id: await-design-review
@@ -210,7 +210,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+          helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
           python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
   - id: design-is-ready
@@ -266,7 +266,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec'
         - id: await-spec-review
@@ -301,7 +301,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: spec-is-ready
@@ -350,7 +350,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+          helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
           python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan'
       - id: await-plan-review
@@ -385,7 +385,7 @@ steps:
           REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         run: 'set -eu
 
-          helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+          helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
           python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: plan-is-accepted
@@ -435,7 +435,7 @@ steps:
                 REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               run: 'set -eu
 
-                helper="$(git -C "$HOME/ai" cat-file blob c3fce87f4c298e39e6955607df66508881c18ed6)"
+                helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
 
                 python3 -c "$helper" published "$REVIEW_DIRECTORY"'
 - id: planning-not-delivered
