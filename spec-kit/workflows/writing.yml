@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: writing
   name: Writing work unit
-  version: 1.0.0
+  version: 1.0.1
   description: Required skills and source reading, comparison with the source, independent reader, verified delivery
 requires:
   speckit_version: '>=1.4.4'
@@ -38,6 +38,9 @@ inputs:
   deliver_result:
     type: string
     default: ''
+  supersedes:
+    type: string
+    default: ''
 steps:
 - id: intake
   type: gate
@@ -59,7 +62,11 @@ steps:
     text. review = inspection of a text, with findings as the only deliverable. For a transfer, name the operation
     in the word that the assignment uses; the operation fixes what may change. Identify the starting revision of
     the text. Decide every open question yourself, with your best judgement, from the assignment, the source and
-    the repository rules. Use speckit-flow block only for an external dependency that is not met.'
+    the repository rules. Use speckit-flow block only for an external dependency that is not met.
+    If inputs.supersedes names an exhausted predecessor ({{ inputs.supersedes }}), read its request, original
+    starting revision, evidence, and all outstanding findings. Preserve the original acceptance and starting
+    revision in the new private request; append the current recovery baseline. Reuse valid evidence and remedy the
+    cause of nonconvergence; the new run is not permission to weaken or replace the assignment.'
   options:
   - draft
   - transfer

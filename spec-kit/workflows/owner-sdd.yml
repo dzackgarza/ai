@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 5.0.0
+  version: 5.0.1
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -78,6 +78,9 @@ inputs:
   specification_review_result:
     type: string
     default: ''
+  supersedes:
+    type: string
+    default: ''
 steps:
 - id: intake
   type: gate
@@ -112,7 +115,11 @@ steps:
     commit. Resolve the canonical globally installed stage skills and the shared Frontier extension before
     proceeding. Use the shared workflow runbook''s Global Frontier hooks procedure; a project-local extension
     copy or registry is not required. Read the owning repository rules and runbook, including the correct scope
-    of independent reviews.'
+    of independent reviews.
+    If inputs.supersedes names an exhausted predecessor ({{ inputs.supersedes }}), read its request, original
+    starting revision, evidence, and all outstanding findings. Preserve the original acceptance and starting
+    revision in the new private request; append the current recovery baseline. Reuse valid evidence and remedy the
+    cause of nonconvergence; the new run is not permission to weaken or replace the assignment.'
   options:
   - feature
   - revise

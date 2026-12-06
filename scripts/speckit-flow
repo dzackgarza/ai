@@ -13,6 +13,10 @@ from collections.abc import Iterator
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
+EXHAUSTION_STEPS = {
+    "analysis-not-complete-failure", "design-not-complete-failure",
+    "delivery-not-complete-failure", "writing-not-complete-failure",
+}
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
     "qual-corpus", "lattice-records", "research-contract", "research-infrastructure",
@@ -341,8 +345,17 @@ def main() -> None:
                         raise SystemExit("An overlapping assigned task already has a native run.")
             if args.supersede:
                 predecessor = current(args.supersede)
-                if args.workflow not in {"research-task", "research-plan", "openmath-orchestrator"}:
-                    raise SystemExit("Explicit reassignment is reserved for the repaired research workflows.")
+                if args.workflow in {"writing", "owner-sdd"}:
+                    if work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
+                        raise SystemExit("Use the predecessor's original work-unit identity.")
+                    if not (
+                        predecessor["workflow_id"] == args.workflow
+                        and predecessor["status"] == "failed"
+                        and predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                    ):
+                        raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
+                elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator"}:
+                    raise SystemExit("Explicit reassignment requires a repaired research workflow or exhausted general graph.")
                 if args.workflow == "openmath-orchestrator" and work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                     raise SystemExit("Use the predecessor's original cycle identity.")
                 if predecessor["workflow_id"] == "research-task":
@@ -399,17 +412,19 @@ def main() -> None:
                 for r in active_graphs
                 if r["workflow_id"] == args.workflow
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
-                and not (
-                    r["status"] == "failed"
-                    and current(r["run_id"]).get("current_step_id")
-                    in {"analysis-not-complete-failure", "writing-not-complete-failure"}
-                )
             ]
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
             ]
             if unfinished:
                 matches = unfinished
+                continuing = [
+                    r for r in unfinished
+                    if r["status"] != "failed"
+                    or current(r["run_id"]).get("current_step_id") not in EXHAUSTION_STEPS
+                ]
+                if continuing:
+                    matches = continuing
             if len(matches) > 1:
                 raise SystemExit(
                     "Multiple existing runs for this work unit; inspect their evidence and select the authoritative run ID."

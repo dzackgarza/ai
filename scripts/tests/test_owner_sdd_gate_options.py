@@ -86,6 +86,35 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             set(state["gate"]["options"]), {"aligned", "findings_applied", "tasks_appended", "reject"}
         )
 
+    def test_exhausted_writing_run_requires_linked_successor(self):
+        def invoke(*args):
+            result = subprocess.run(
+                ["speckit-flow", *args], cwd=self.workspace,
+                capture_output=True, text=True, timeout=10,
+            )
+            return result, json.loads(result.stdout)
+
+        identity = "repair a research manuscript"
+        result, state = invoke("start", "--workflow", "writing", identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        predecessor = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / predecessor
+        (run / "request.md").write_text("Original acceptance: correct the manuscript.\n")
+        for verdict in ("draft", "skills_read", *(["written", "tasks_appended"] * 10)):
+            result, state = invoke("advance", predecessor, state["occurrence_id"], verdict)
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"))
+        result, state = invoke("start", "--workflow", "writing", identity)
+        self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
+        result, successor = invoke("start", "--workflow", "writing", "--supersede", predecessor, identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(successor["supersedes"], predecessor)
+        self.assertNotEqual(successor["run_id"], predecessor)
+        result, recovered = invoke("next", predecessor)
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+        result, recovered = invoke("start", "--workflow", "writing", "--supersede", predecessor, identity)
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+        self.assertEqual((run / "request.md").read_text(), "Original acceptance: correct the manuscript.\n")
+
     def test_native_start_and_next_return_the_retry_gate(self):
         workspace = self.workspace
         completed = subprocess.run(

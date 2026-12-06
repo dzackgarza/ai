@@ -347,8 +347,12 @@ task of the task list belongs to the execute stage. A finding that only the
 owner can decide goes to the owning issue. When the third analysis returns a
 finding that holds the loop open, the author gives each open finding its
 owner at the `analysis-not-converged` gate and continues the run. A run that
-failed at the loop bound under an earlier definition does not hold its work
-unit: `speckit-flow start` opens a new run. All
+failed at a loop bound retains its work unit and evidence. After diagnosing and
+correcting the cause of nonconvergence, explicitly continue the same assignment
+with `speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
+using the predecessor's exact identity and workflow. Ordinary `start` returns the
+existing run; `next FAILED_RUN_ID` resolves to its linked successor. Do not reset
+an exhausted counter by inventing a new work-unit identity. All
 applicable routes execute their own substantive work, verify convergence,
 review contribution alignment, and deliver the requested result. The native
 loop is:
