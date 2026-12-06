@@ -10,6 +10,12 @@ import unittest
 
 class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_fixed_task_review_recovery_and_publication(self):
+        self.exercise("git")
+
+    def test_external_delivery_requires_independent_acceptance(self):
+        self.exercise("independent")
+
+    def exercise(self, publication_kind):
         with tempfile.TemporaryDirectory(prefix="research-task-test-") as temp:
             home = Path(temp)
             shared = home / "ai"
@@ -75,10 +81,11 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (feature_dir / "spec.md").write_text("Change the assigned source, preserving other work.\n")
             (feature_dir / "plan.md").write_text("Implement in the order in tasks.md.\n")
             tasks = feature_dir / "tasks.md"
-            original = "# Tasks\n\n## Order\nT001 before T002.\n\n- [ ] T001 Change a.txt.\n- [ ] T002 Change b.txt.\n"
+            original = "# Tasks\n\n## Order\nT001 before T002. T003 is independent.\n\n- [ ] T001 Change a.txt.\n- [ ] T002 Change b.txt.\n- [ ] T003 [P] Change c.txt.\n"
             tasks.write_text(original)
             (workspace / "a.txt").write_text("old\n")
             (workspace / "b.txt").write_text("old\n")
+            (workspace / "c.txt").write_text("old\n")
             command("git", "add", ".")
             command("git", "commit", "-qm", "Approved fixture")
             plan = command("git", "rev-parse", "HEAD").stdout.strip()
@@ -117,6 +124,29 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             self.assertEqual(state["current_step_id"], "execute-task", state)
             run = spec / "workflows/runs" / state["run_id"]
 
+            other = home / "parallel"
+            command("git", "worktree", "add", "-q", "--detach", other, plan)
+            duplicate = command(
+                runner, "start", "--workflow", "research-task", "--feature", feature,
+                "--tasks", "T001", "--plan-revision", plan, "--domain", "software",
+                "--authority", authority, "--allocation", allocation(), identity,
+                cwd=other, extra_env={"SPECIFY_INIT_DIR": str(other)}, ok=False,
+            )
+            self.assertNotEqual(duplicate.returncode, 0, duplicate.stdout)
+            self.assertIn("overlapping assigned task", duplicate.stderr.lower())
+            parallel_identity = feature + ":T003"
+            parallel_allocation = command(
+                "python3", helper, "authorize", "fixture/project", "task", parallel_identity,
+                feature, "software", authority, "T003", plan,
+            ).stdout.strip()
+            parallel_state = json.loads(command(
+                runner, "start", "--workflow", "research-task", "--feature", feature,
+                "--tasks", "T003", "--plan-revision", plan, "--domain", "software",
+                "--authority", authority, "--allocation", parallel_allocation, parallel_identity,
+                cwd=other, extra_env={"SPECIFY_INIT_DIR": str(other)},
+            ).stdout)
+            self.assertEqual(parallel_state["current_step_id"], "execute-task")
+
             (workspace / "b.txt").write_text("other worker's uncommitted work\n")
             (workspace / "a.txt").write_text("new\n")
             command("git", "commit", "-qm", "Assigned change", "--", "a.txt")
@@ -150,11 +180,17 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
             refused = command(runner, "advance", state["run_id"], state["occurrence_id"], "received", ok=False)
             self.assertNotEqual(refused.returncode, 0, refused.stdout)
-            fixture_receipt(review, "accepted", {"kind": "git", "ref": "refs/heads/main"})
+            fixture_receipt(review, "accepted", {"kind": publication_kind, "ref": "refs/heads/main"})
             state = json.loads(command(runner, "resume", state["run_id"]).stdout)
             self.assertEqual(state["current_step_id"], "deliver-task", state)
             command("git", "push", "-q", "origin", "main")
             state = advance(state, "submitted")
+            if publication_kind == "independent":
+                self.assertEqual(state["current_step_id"], "await-delivery-review", state)
+                delivery = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-delivery-review"]["output"]["data"]["directory"]
+                self.assertEqual(json.loads((delivery / "request.json").read_text())["candidate"], request["candidate"])
+                fixture_receipt(delivery, "accepted")
+                state = advance(state, "received")
             self.assertEqual(state["current_step_id"], "complete-task", state)
             tasks.write_text(original.replace("- [ ] T001", "- [x] T001"))
             command("git", "commit", "-qm", "Complete assigned fixture task", "--", tasks)
