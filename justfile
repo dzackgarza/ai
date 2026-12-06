@@ -52,6 +52,10 @@ opencode_root := home / ".opencode"
 default:
     @just --list
 
+[doc("Exercise the installed tmux restore hook with pinned, ambiguous and archived OpenCode sessions.")]
+test-tmux-opencode-restore:
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_tmux_opencode_restore.py"
+
 [doc("Exercise quota and rate-limit recovery through the native OpenCode session API.")]
 test-fallback-runtime:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback_runtime.py" RateLimitFallbackRuntimeTest.test_recovered_session_uses_ordered_whitelist
