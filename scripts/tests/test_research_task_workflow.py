@@ -21,6 +21,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_planner_reviews_and_publication(self):
         self.exercise("planning")
 
+    def test_planning_rejections_require_the_affected_independent_review(self):
+        self.exercise("planning-repair")
+
     def exercise(self, publication_kind):
         with tempfile.TemporaryDirectory(prefix="research-task-test-") as temp:
             home = Path(temp)
@@ -147,7 +150,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 self.assertEqual(state["current_step_id"], "await-plan", state)
                 return
 
-            if publication_kind == "planning":
+            if publication_kind in {"planning", "planning-repair"}:
                 identity = feature + ":planning"
                 signed = command(
                     "python3", helper, "authorize", "fixture/project", "planner",
@@ -161,25 +164,43 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 run = spec / "workflows/runs" / state["run_id"]
                 state = advance(state, "grounded")
                 revisions = []
-                for step, phase, filename in (
-                    ("design", "design", "research.md"),
-                    ("specify", "spec", "spec.md"),
-                    ("prepare-tasks", "plan", "tasks.md"),
-                ):
+                def submit_phase(state, phase, verdict="accepted", choice="submitted"):
+                    step, filename = {
+                        "design": ("design", "research.md"),
+                        "spec": ("specify", "spec.md"),
+                        "plan": ("prepare-tasks", "tasks.md"),
+                    }[phase]
                     self.assertEqual(state["current_step_id"], step, state)
-                    path = feature_dir / filename
-                    original_content = path.read_text() if path.exists() else ""
-                    path.write_text(original_content + "\nReviewed fixture planning artifact.\n")
-                    command("git", "add", path)
-                    command("git", "commit", "-qm", "Fixture " + phase, "--", path)
-                    revisions.append(command("git", "rev-parse", "HEAD").stdout.strip())
+                    if choice == "submitted":
+                        path = feature_dir / filename
+                        original_content = path.read_text() if path.exists() else ""
+                        path.write_text(original_content + "\nReviewed fixture planning artifact.\n")
+                        command("git", "add", path)
+                        command("git", "commit", "-qm", "Fixture " + phase, "--", path)
+                        revisions.append(command("git", "rev-parse", "HEAD").stdout.strip())
                     (run / "commits.txt").write_text("\n".join(revisions) + "\n")
                     (run / "work.md").write_text("Fixture only: " + phase + " candidate.\n")
-                    state = advance(state, "submitted")
+                    state = advance(state, choice)
                     self.assertEqual(state["current_step_id"], "await-" + phase + "-review", state)
                     review = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-" + phase + "-review"]["output"]["data"]["directory"]
-                    fixture_receipt(review, "accepted", {"kind": "git", "ref": "refs/heads/main"} if phase == "plan" else None)
-                    state = advance(state, "received")
+                    fixture_receipt(review, verdict, {"kind": "git", "ref": "refs/heads/main"} if phase == "plan" and verdict == "accepted" else None)
+                    return advance(state, "received")
+
+                state = submit_phase(state, "design")
+                if publication_kind == "planning-repair":
+                    state = submit_phase(state, "spec", "redesign")
+                    state = submit_phase(state, "design", choice="retained")
+                    state = submit_phase(state, "spec", choice="retained")
+                    state = submit_phase(state, "plan", "repair_spec")
+                    self.assertEqual(state["current_step_id"], "design", state)
+                    state = advance(state, "retained")
+                    state = submit_phase(state, "spec", choice="retained")
+                    state = submit_phase(state, "plan", "repair_design")
+                    state = submit_phase(state, "design", choice="retained")
+                    state = submit_phase(state, "spec", choice="retained")
+                else:
+                    state = submit_phase(state, "spec")
+                state = submit_phase(state, "plan")
                 self.assertEqual(state["current_step_id"], "publish-plan", state)
                 command("git", "push", "-q", "origin", "main")
                 state = advance(state, "submitted")
