@@ -115,6 +115,39 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(recovered["run_id"], successor["run_id"])
         self.assertEqual((run / "request.md").read_text(), "Original acceptance: correct the manuscript.\n")
 
+    def test_hourly_reselects_after_invalid_assignment_without_completing(self):
+        def invoke(*args):
+            result = subprocess.run(
+                ["speckit-flow", *args], cwd=self.workspace,
+                capture_output=True, text=True, timeout=30,
+            )
+            return result, json.loads(result.stdout)
+
+        result, state = invoke("start", "--workflow", "hourly-github-implementation", "fixture hourly delivery")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        directory = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        (directory / "request.md").write_text("Test-only assignment: complete one issue.\n")
+
+        def advance(stage, outcome):
+            nonlocal state
+            self.assertIn(stage, state["gate"]["step_id"].split(":"), state)
+            (directory / "work.md").write_text(
+                f"Occurrence: {state['occurrence_id']}\nOutcome: {outcome}\n"
+                "Test-only transition: no assignment or publication supplied.\n"
+            )
+            result, state = invoke("advance", state["run_id"], state["occurrence_id"], outcome)
+            return result
+
+        self.assertEqual(advance("recover", "ready").returncode, 0)
+        self.assertEqual(advance("select", "selected").returncode, 0)
+        self.assertEqual(advance("reselect", "retry").returncode, 0)
+        self.assertIn("select", state["gate"]["step_id"].split(":"))
+        self.assertEqual(state["status"], "paused")
+        self.assertFalse((directory / "bound.json").exists())
+        self.assertEqual(advance("select", "exhausted").returncode, 1)
+        self.assertEqual(state["status"], "failed")
+        self.assertEqual(state["current_step_id"], "hourly-delivery-not-complete")
+
     def test_native_start_and_next_return_the_retry_gate(self):
         workspace = self.workspace
         completed = subprocess.run(

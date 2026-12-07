@@ -181,6 +181,26 @@ planning-only request does not authorize product implementation.
 
 Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
 
+## Hourly GitHub implementation
+
+The [hourly implementation workflow](hourly-github-implementation.yml) owns
+the scheduled worker's complete cross-repository assignment. After claiming
+the Core2 workstream on rack, start it in `~/ai` with the scheduled assignment's
+unique workstream name:
+
+```sh
+cd ~/ai
+speckit-flow start --workflow hourly-github-implementation WORKSTREAM
+```
+
+Resume the same native run with `speckit-flow next RUN_ID`. Its gates give the
+current action and evidence contract. Execute each owning issue's own native
+workflow in its isolated checkout; the outer graph does not replace its
+acceptance or independent review. The shared reviewer state remains the owner
+of transferred and retained work. The native run holds its bound issue and
+delivery verification. Only a verified non-draft PR for that issue, or its
+explicitly transferred repair, followed by cleanup, completes the run.
+
 ## Product design
 
 The source of requirements is the owner's actual goal, not an existing
