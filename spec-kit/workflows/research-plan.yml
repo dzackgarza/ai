@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 1.0.0
+  version: 1.0.1
   description: Source-grounded planning only, independent design/specification/plan review and verified
     publication
 requires:
@@ -123,17 +123,19 @@ steps:
     python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
 - id: planning-loop
   type: do-while
-  condition: '{{ not ((steps.design.output.choice == ''retained'' or (steps.design.output.choice == ''submitted''
-    and steps.review-design.output.data.verdict == ''accepted'')) and (steps.specify.output.choice ==
-    ''retained'' or (steps.specify.output.choice == ''submitted'' and steps.review-spec.output.data.verdict
+  condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+    == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+    == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
+    == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
     == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
     == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
   max_iterations: 100
   steps:
   - id: design-loop
     type: do-while
-    condition: '{{ not (steps.design.output.choice == ''retained'' or (steps.design.output.choice == ''submitted''
-      and steps.review-design.output.data.verdict == ''accepted'')) }}'
+    condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+      == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+      == ''accepted'')) }}'
     max_iterations: 100
     steps:
     - id: design
@@ -143,11 +145,13 @@ steps:
         the original owner requirement, source authority, applicable domain planning standard and existing
         accepted design. For new/changed design perform the actual source/ordinary-use/prior-art and mathematical
         design work in the feature's research/design artifacts. Retain a sound unchanged previously reviewed
-        design with its actual review locator; do not redo it for a task-only repair. A prior redesign
-        finding requires correcting that design. No product implementation. Record only attributable commits,
-        in history order, one SHA per line in this native run's commits.txt (empty only for an evidence-only
-        deliverable). Record exact source and check locators in work.md. Commit the actual candidate before
-        requesting review. Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints.
+        design with its actual review locator; do not redo it for a task-only repair. An outstanding redesign
+        or repair_design verdict, or a design-review repair finding, invalidates prior acceptance of that
+        design. Correct the actual design and submit it for independent review; retained does not release
+        a rejected design. No product implementation. Record only attributable commits, in history order,
+        one SHA per line in this native run's commits.txt (empty only for an evidence-only deliverable).
+        Record exact source and check locators in work.md. Commit the actual candidate before requesting
+        review. Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints.
       options:
       - retained
       - submitted
@@ -155,7 +159,9 @@ steps:
       on_reject: retry
     - id: review-new-design
       type: if
-      condition: '{{ steps.design.output.choice == ''submitted'' }}'
+      condition: '{{ steps.design.output.choice == ''submitted'' or steps.review-design.output.data.verdict
+        == ''repair'' or steps.review-spec.output.data.verdict == ''redesign'' or steps.review-plan.output.data.verdict
+        == ''repair_design'' }}'
       then:
       - id: prepare-design-review
         type: shell
@@ -215,14 +221,16 @@ steps:
           python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
   - id: design-is-ready
     type: if
-    condition: '{{ (steps.design.output.choice == ''retained'' or (steps.design.output.choice == ''submitted''
-      and steps.review-design.output.data.verdict == ''accepted'')) }}'
+    condition: '{{ ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+      == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+      == ''accepted'')) }}'
     then:
     - id: spec-loop
       type: do-while
-      condition: '{{ not (steps.specify.output.choice == ''retained'' or (steps.specify.output.choice
-        == ''submitted'' and steps.review-spec.output.data.verdict == ''accepted'')) and not (steps.specify.output.choice
-        == ''submitted'' and steps.review-spec.output.data.verdict == ''redesign'') }}'
+      condition: '{{ not ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
+        == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
+        == ''accepted'')) and not (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
+        == ''redesign'') }}'
       max_iterations: 100
       steps:
       - id: specify
@@ -232,7 +240,9 @@ steps:
           Run speckit-specify for the actual authorized feature against the accepted design, including
           its requirements checklist. Preserve the exact mathematical or ordinary user-facing behavior,
           original acceptance and IDs. Retain unchanged previously independently approved specification
-          with actual review locator; if prior findings require specification repair, perform it. A new
+          with actual review locator; if prior findings require specification repair, perform it. A repaired
+          design or an outstanding repair_spec, repair_design, redesign or spec-review repair finding
+          requires independent review of the affected specification; retained does not release it. A new
           design requires actual design acceptance before specification. Record only attributable commits,
           in history order, one SHA per line in this native run's commits.txt (empty only for an evidence-only
           deliverable). Record exact source and check locators in work.md. Commit the actual candidate
@@ -245,7 +255,10 @@ steps:
         on_reject: retry
       - id: review-new-spec
         type: if
-        condition: '{{ steps.specify.output.choice == ''submitted'' }}'
+        condition: '{{ steps.specify.output.choice == ''submitted'' or steps.review-new-design.output.condition_result
+          == true or steps.review-spec.output.data.verdict == ''repair'' or steps.review-spec.output.data.verdict
+          == ''redesign'' or steps.review-plan.output.data.verdict == ''repair_spec'' or steps.review-plan.output.data.verdict
+          == ''repair_design'' }}'
         then:
         - id: prepare-spec-review
           type: shell
@@ -306,8 +319,9 @@ steps:
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: spec-is-ready
       type: if
-      condition: '{{ (steps.specify.output.choice == ''retained'' or (steps.specify.output.choice == ''submitted''
-        and steps.review-spec.output.data.verdict == ''accepted'')) }}'
+      condition: '{{ ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
+        == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
+        == ''accepted'')) }}'
       then:
       - id: prepare-tasks
         type: gate
@@ -440,9 +454,10 @@ steps:
                 python3 -c "$helper" published "$REVIEW_DIRECTORY"'
 - id: planning-not-delivered
   type: if
-  condition: '{{ not ((steps.design.output.choice == ''retained'' or (steps.design.output.choice == ''submitted''
-    and steps.review-design.output.data.verdict == ''accepted'')) and (steps.specify.output.choice ==
-    ''retained'' or (steps.specify.output.choice == ''submitted'' and steps.review-spec.output.data.verdict
+  condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+    == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+    == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
+    == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
     == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
     == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
   then:
