@@ -1,22 +1,27 @@
 # Computational Experiments
 
-Owner file for search, certificate, and verification computations in a research
-program. Parent: [[mathematics/research/research|mathematical-research]]. Tool selection
+Use this guidance when an exact computation advances a specific mathematical
+question. In the statement workflow, use it to understand the intended objects
+before that workflow completes. In the proof workflow, searches and auxiliary
+results may explore other statements. The accepted task result must prove the
+producer-supplied `P` or its negation. The workflow boundary and formalization
+owner remain those in
+[[mathematics/research/research|mathematical-research]]. Tool selection
 (which solver/CAS) belongs to [[lean4/skills/theorem-proving-and-counterexamples/theorem-proving-and-counterexamples|theorem-proving-and-counterexamples]],
-[[mathematics/computation/integer-programming/integer-programming|integer-programming]], and [[mathematics/computation/sagemath/sagemath|sagemath]];
-this file owns the protocol around any of them. Concrete M2/Lean/Z3 idioms:
+[[mathematics/computation/integer-programming/integer-programming|integer-programming]], and [[mathematics/computation/sagemath/sagemath|sagemath]].
+Concrete M2/Lean/Z3 idioms are in
 [[mathematics/research/references/computer-algebra-patterns|computer-algebra-patterns]].
 
 ## Before launching anything
 
-- Write the mathematical purpose of the run in one sentence. No purpose statement, no
-  launch.
+- Identify the exact mathematical question the run decides and how its answer will
+  enter the original proof.
 - Check the current theory first: never spend compute on cases already retired by a
   theorem. After every theoretical advance, re-scope pending arrays and cancel retired
   lanes — the observed waste pattern is search arrays still grinding on rows a proof
   had eliminated.
 - Encode the minimal question. When a case resists (timeout, blowup), check whether the
-  encoding proves more than the frontier needs; a smaller direct encoding of the actual
+  encoding proves more than the fixed problem needs; a smaller direct encoding of the actual
   target claim often closes a case that a stronger intermediate encoding cannot.
 - Run a small representative case first; size memory and wall time from measured runs,
   not guesses. Use job arrays for independent cases.
@@ -26,15 +31,15 @@ this file owns the protocol around any of them. Concrete M2/Lean/Z3 idioms:
 - Use exact arithmetic everywhere (integer/bitvector models, exact rings); never
   floats in anything evidence-bearing.
 
-## Gates before queries
+## Check the encoding
 
-A claim built on code is void unless the code passed its gates in the same log:
+For a finite solver encoding, check its structure and controls before using its
+outputs in the proof:
 
-- **Well-formedness gates** run before any mathematical query: check the encoded
+- **Well-formedness**: check the encoded
   structure against an independent concrete model (full multiplication/carry tables,
-  torsion, associativity over the whole basis), ending in an exact banner
-  (`ALL RING CHECKS PASSED`). If a gate fails, the code is wrong — stop; do not
-  reinterpret the mathematics.
+  torsion, associativity over the whole basis). Correct a failed encoding check
+  before running the mathematical query.
 - **Positive control** (`expect sat`): before the real query, run a sanity instance
   that must be satisfiable. If it is not, print a refusal
   (`STOP sanity did not return SAT; no mathematical verdict`) and emit no verdict.
@@ -49,21 +54,15 @@ A claim built on code is void unless the code passed its gates in the same log:
   *nonzero* (`assert(x != 0)`), so a check cannot pass by everything collapsing to
   zero.
 
-Record control runs in the run ledger with their own classification
-(`encoding_control`, `cross_tactic_check`). Banking a result additionally requires a
-cross-implementation audit —
-[[mathematics/research/references/adversarial-audit|adversarial-audit]].
+Retain the control inputs and results with the calculation. Reproduce a discovered
+witness by exact arithmetic outside the solver, then prove its original defining
+conditions in `lean-categories`.
 
-## Run ledger
+## Reproduce the calculation
 
-Record every experiment as a row in `RUNS.tsv`:
-
-```tsv
-run_id	kind	location_or_job	source_hash	status	elapsed_or_freeze	maxrss	classification	notes
-```
-
-plus host, software versions, parameters, and commit hash (or SHA-256 of the driver
-when outside git). A computation that cannot be pointed to is not evidence.
+Keep the source revision, exact command, parameters and software versions needed to
+rerun a calculation with its existing source or task. Retain the actual output and
+exit status when they explain a failure or supply a witness or certificate.
 
 Discipline for live jobs:
 
@@ -76,26 +75,23 @@ Discipline for live jobs:
 
 ## Truth sources
 
-Discovery computations are not truth sources. The proven pipeline:
+Use a search to obtain a witness or certificate for the fixed formal statement:
 
 1. **Discover** with whatever is effective — universal charts in a CAS, Groebner
    elimination, SAT/SMT sweeps, invariant optimization.
 2. **Re-verify** the found object in the smallest exact model: finite enumeration,
    exact integer arithmetic, a self-contained dependency-free script that checks every
    axiom coefficient by coefficient.
-3. **Demote** the discovery computation to historical record. The small exact check is
-   the citable truth source; the 600-dimensional chart that found it is not.
+3. **Prove** the certificate's implication and the required hypotheses in
+   `lean-categories`. Cite the published theorem that discharges the original
+   obligation or its negation, as assigned.
 
 Supporting rules:
 
-- Stratify searches by semantic invariants (dimension vectors, Hilbert functions, fiber
-  types), and keep a case map (an evidence-map TSV) in which every enumerated case ends
-  in a terminal status. "Sweep finished" without a per-case map is not closure.
-- Make the case universe enumerated and named up front, and print the task→case
-  mapping formula in every log so an auditor can re-derive it. Case status is a
-  closed vocabulary (`closed UNSAT | vacuous | SAT candidate | unknown | incomplete |
-  error`), and a case closes only when **all** of its subtasks hold terminal negative
-  verdicts.
+- Stratify searches by semantic invariants (dimension vectors, Hilbert functions,
+  fiber types). Specify the exact case universe and indexing formula in the
+  computation. Check every admissible case and retain unresolved or failed cases
+  in the original proof obligation.
 - Prefer quantifier-free finite encodings: unroll the finitely many shifts/cases
   explicitly rather than trusting solver quantifier handling.
 - Optimize a semantic invariant of the object, not the superficial size of its
@@ -103,83 +99,34 @@ Supporting rules:
 - Lift graded, truncated, or specialized discoveries back to exact equations before
   claiming anything: the phenomenon may live in exactly the terms the simplification
   discards (torsion carries, inhomogeneous corrections, constant terms).
-- Separate solver-dependent claims (minimality, uniqueness from an UNSAT) from
-  unconditional existence claims; see [[mathematics/research/references/claim-status|claim-status]].
+- For minimality or uniqueness, prove the exclusion of all other admissible cases.
+  A witness establishes neither; an UNSAT response requires a checked certificate
+  or a mathematical proof that the encoding and decision procedure are sound for
+  the exact claim.
 
-## Search-register discipline
+## Search choices
 
-For open-ended searches (multiple strategies, unknown route), keep a strategy
-register with these rules:
+- When a method fails, identify its mathematical obstruction before retrying it.
+  A timeout, crash, OOM, missing output or nonzero exit proves no impossibility.
+  Exclude a class of approaches only when a proved obstruction applies to the class.
+- Reuse a valid reformulation or construction from an unsuccessful approach when
+  it helps the original proof. Establish the equivalence needed to transport the
+  result back to the original objects and quantifiers.
+- For a proposed uniform formula, prove the general branch and every exceptional
+  case over their stated domains. A fit to finitely many computed values does not
+  establish the formula.
 
-- **Every failure kills a class, grep-ably.** A dead end is recorded not as
-  "didn't work" but as "any approach relying on [property] hits the same
-  obstacle because [reason]" — the register carries eliminated approach
-  *classes*, not attempts. This is what stops two agents (or the same agent
-  twice) from re-entering the same attractor.
-- **Reformulations are logged separately from results** — a representational
-  insight is reusable even when the strategy that produced it is dead. The
-  register surfaces reformulations; it cannot rank them — deciding which one
-  is load-bearing is a separate deliberate pass.
-- **The residue rule**: after three consecutive failures, before generating
-  anything new, re-read the surviving structure and concrete artifacts across
-  *all* strategies for a partial result from one that can be a component in
-  another. The solution is often in the residue of previous failures.
-- **Ledger-delta stall tripwire**: if the register has not changed in five
-  explorations — no new eliminated classes, constraints, or reformulations —
-  state that explicitly instead of continuing to grind; and run a synthesis
-  pass on a fixed cadence regardless of stuck-ness, because cross-pollination
-  pays before you are stuck.
-- **Process logs are append-only and timestamped, or they are narrative.**
-  A "log" dumped in one commit after the fact witnesses nothing; out-of-order
-  entry numbering betrays reconstruction. Any process metric quoted from such
-  a log ("solved in 5 explorations") is self-report.
-- **Fitted rules need branch-coverage accounting.** For any closed-form rule
-  carrying special-case patches, count how often the *generic* branch
-  actually fires below the verification ceiling before believing the uniform
-  claim — a rule whose generic branch is exercised twice is a curve fit with
-  a table, not a construction.
+## Check exact certificates
 
-## Audit scripts
+Use the smallest exact representation that verifies the original equations and
+nonvanishing conditions. Recompute case coverage from the mathematical indexing
+formula. Assert the required identities and invariants; printing a count or a PASS
+line is not a proof. Check every relevant branch of a finite enumeration, and prove
+that the enumeration covers the domain asserted by the theorem.
 
-The auditor is a different artifact from the searcher, and it distrusts everything it
-audits:
-
-- Read-only over frozen logs/results; standard-library-only where feasible, and it
-  never launches the solver whose output it audits.
-- Hashes every source dependency of the run and requires the log's embedded hash
-  manifest to match byte-for-byte; recomputes aggregate digests from individual
-  entries so a forged summary line is caught.
-- Re-derives structural facts instead of trusting the log's self-description: the
-  task→case mapping is recomputed from the formula, command lines are re-parsed and
-  each flag checked against the task's expected options, banner presence, uniqueness,
-  and order are enforced, and redundant channels (per-case verdict line vs summary
-  field) are cross-checked against each other.
-- Pins expected tool versions and asserts hard-coded numeric fingerprints (rank
-  tables, counts) — asserted, not merely printed.
-- Ends in one exact, documented PASS banner line, e.g.
-  `AUDIT PASS six_of_six_H0_SAT_and_direct4_UNSAT errors=0 unknown=0 SAT=0`.
-  Any other terminal state is a failure; strict mode exits nonzero on any unexpected
-  log state instead of skipping it.
-- One parameterized auditor per log format. Forking a near-copy of an auditor per
-  case stratum is an observed failure: the copies drift apart.
-
-Record each auditor's invocation and expected banner in `BUILD_AND_VERIFY.md`
-([[mathematics/research/references/handoff|handoff]]) so any future agent can replay
-the program's entire evidence base in minutes.
-
-## Naming and what gets committed
-
-- Filenames encode role, parameters, and date: role prefix
-  (`audit_` checks an existing artifact, `search_` is an existential sweep,
-  `verify_` certifies a named construction, `independent_`/`*_indep_audit_` is a
-  third-party re-derivation, `compare_` bridges two tools), parameters in the stem,
-  `_YYYYMMDD` suffix on session-specific work, no date on stable infrastructure.
-- Scripts named `sample`, `search`, or `probe` are exploratory unless their log
-  explicitly records a completed full enumeration — never cite them as exhaustive.
-- Git keeps sources, manifests, ledgers, and concise conclusions. Logs, containers,
-  and generated results stay out — except frozen terminal evidence logs selected by
-  an auditor, which are evidence.
-- Every evidence-bearing log carries its own provenance banner stack: exact command,
-  per-source SHA-256, interpreter and solver versions, gate PASS lines, per-case
-  verdict lines, summary, and a terminal resource line (`elapsed`, `maxrss`,
-  platform) plus `DONE`.
+Keep the checker separate from the search heuristics when they would otherwise
+share an unverified assumption. Reuse an existing certificate checker and prove
+its connection to the target statement in `lean-categories`. The native proof check,
+including independent kernel replay and the original statement comparison,
+establishes the mathematical result. Complete the original assignment's applicable
+publication and consumer obligations through the task workflow.

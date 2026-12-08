@@ -32,7 +32,7 @@ instructions; the rest is the owner's.
 
 | Object | Owner |
 | --- | --- |
-| Work selection and order | itree and the owning GitHub issues |
+| Work selection and order | The repository's prescribed Spec Kit order; itree and the owning GitHub issues for ownership and authorized traversal |
 | A workflow that an engine executes | Spec Kit workflow YAML (`~/ai/spec-kit/workflows/`), driven by `speckit-flow` |
 | Any other state machine or decision procedure | A TLA+ module checked by TLC (`just machine`), with code that implements the checked model |
 | A dependency graph or pipeline | A DOT digraph checked by Graphviz |
@@ -95,15 +95,19 @@ small model under enforcement is a candidate for procedural work.
    the item of the current frame leaves a route open. Static permissions let
    the agent submit decisions for other accounts; it used that route in 3 of
    8 sessions.
-4. **Guards check the process, never the answer.** A guard reads tool names
-   and call order, git state, required notes, required ledger fields and the
-   arithmetic consistency of the agent's own records. It never reads the
-   correct answer and never encodes the decision logic.
+4. **Match the guard to the obligation.** Process guards check permitted calls,
+   call order, git state and required records. They do not guess the expected
+   outcome. *(owner)* A mathematical acceptance guard must run a trusted proof
+   checker against the actual fixed formal proposition and its definitions:
+   `p : P`, or `h : ¬ P` for disproof. Process compliance, metadata and model
+   verdicts cannot substitute for that check.
 5. **Hard checks and soft checks.** A hard check is a command that exits
    successfully. A soft check is a review by an independent model. Before a
    transition, the agent submits a self-check of the state's declared exit
    conditions; the guard then runs. The self-check does not replace the
-   guard.
+   guard. *(owner)* For mathematical acceptance, execute the trusted checker on
+   the bound statement and proof; an author's reported command success is not
+   the check.
 6. **Hold the goal as state.** Bind the original goal and a ledger of open
    faults or obligations. "Done" is a condition that the runtime checks, not
    a claim of the agent. A hand-off or a stop is refused while the ledger is
@@ -115,10 +119,12 @@ small model under enforcement is a candidate for procedural work.
 8. **Make the compliant action the default.** A helper that writes the record
    in the required format does part of the enforcement (AutoResearch: valid
    ledgers in both arms once both had the helper).
-9. **Enforce how, and review what.** The machine enforces how the agent works.
-   It does not improve decision quality: within a permitted state the agent can
-   still decide wrongly. *(owner)* Reviews, audits or self-reflection by
-   independent agents are inserted as states of the workflow.
+9. **Enforce mechanically checkable results.** Process enforcement alone leaves
+   room for wrong answers. *(owner)* Use the formal proof guard for mathematical
+   acceptance. Reviews may assess source correspondence and other obligations
+   the checker does not establish; they cannot replace it. Native Spec Kit YAML
+   owns the separate, one-way statement and proof workflows. The proof workflow
+   consumes the fixed statement without changing it or returning to discovery.
 10. **The guards are the work.** Writing the states and their instructions is
     mostly transcription of the written procedure. The guards, and the code
     that carries state across contexts, are where the design effort goes.
@@ -147,18 +153,19 @@ from drift more probable.
   researched and written before the work. An agent inside the workflow does
   not decide its own process.
 - **Separation of powers.** The party that sets the acceptance criteria does
-  not judge whether they are met, and does not brief the judge. The criteria
-  are recorded before the work (for example the owner's words in the run's
-  `request.md`). The judge is a fresh agent whose prompt is fixed by the
-  workflow and whose standard is that record, the repository rules and named
-  skills.
+  not replace the check with its own verdict. Mathematical criteria are actual
+  elaborated propositions fixed before proof work, checked by the trusted proof
+  checker. For obligations that require review, the judge is a fresh agent with
+  a workflow-fixed prompt and the previously recorded criteria, repository rules
+  and named skills; the author does not brief it.
 - **Evidence, not narrative.** A reviewer gets raw artifacts, diffs, logs and
   the recorded standard. It does not get the author's account of the task or
   its conclusions. A reviewer that receives the author's frame produces
   infected consensus.
 - **No self-certification.** An author's report, a checkbox, a green count or
-  a second agent's agreement is not acceptance. Only the guard or the
-  independent verdict advances the state.
+  a second agent's agreement is not acceptance. The state's declared guard
+  determines advancement. A mathematical result requires the proof guard even
+  when an independent reviewer agrees.
 - **Context poisoning.** Agents that give each other feedback can reinforce a
   shared account that has left the external facts. Each review state starts
   from a fresh context, reads the external record, and forms its account
@@ -179,9 +186,11 @@ workflow instructions prime.
 3. Find the enforcement point that should have refused it: missing gate,
    guard that reads the wrong fact, permission not bound to the item, missing
    stop gate, missing independent review state, goal not held as state.
-4. Change the machine at that point. Prefer a check of the process. When a
-   guard was wrong, it usually encoded an assumption about the task: check
-   less, not more.
+4. Change the machine at that point. For procedural drift, repair the process
+   check without guessing an expected answer. *(owner)* For mathematical
+   acceptance, enforce the fixed proposition with the trusted proof checker;
+   removing the proof obligation or adding a reviewer does not repair a missing
+   mathematical guard.
 5. Check the changed model (TLC for TLA+, the engine's own validation for
    Spec Kit YAML) before any agent runs it.
 6. Predict what the next run does differently, and compare the next run's
@@ -198,9 +207,12 @@ the checks (month-end close at 24 turns), and an unbound permission.
 - [ ] Every state has a tool-call gate, every transition a guard, and the
   machine has a stop gate.
 - [ ] Each permission that acts on an item is bound to the item of the frame.
-- [ ] No guard reads the answer or encodes the decision logic.
-- [ ] Acceptance criteria are recorded before the work; a fresh, independent
-  agent with a fixed prompt judges them.
+- [ ] Process guards do not guess expected outcomes; mathematical acceptance
+  checks a proof of the fixed proposition or its required negation.
+- [ ] Mathematical criteria are elaborated before proof work and remain fixed;
+  native workflow transitions preserve the one-way statement/proof boundary.
+- [ ] Review obligations use previously recorded criteria and a fresh,
+  independent agent with a fixed prompt.
 - [ ] Reviewers receive evidence and the recorded standard, not the author's
   narrative.
 - [ ] Each failure is repaired in the machine, with a stated prediction.
@@ -211,8 +223,9 @@ the checks (month-end close at 24 turns), and an unbound permission.
 | --- | --- | --- |
 | Restate the procedure louder or more often | Drift moves to another open route | Close the route with a gate |
 | Auto-resume a stopped agent | Keeps it working, not on procedure | Stop gate plus transition guards |
-| Let the agent declare completion | Self-certification | Exit guard on the record, or an independent review state |
+| Let the agent declare completion | Self-certification | Required exit guard; trusted proof check for mathematical results |
 | The author writes the criteria and briefs the reviewer | Trivial to game | Criteria recorded first; workflow-fixed reviewer prompt |
 | Add a rule to the agent's prompt after each failure | Patches the agent, leaves the route open | Repair procedure above |
-| Guard that checks the expected answer | Encodes task assumptions; wrong guards reject valid work | Check the process |
+| Guess an expected answer in a guard | Encodes unjustified task assumptions | Check procedural obligations directly; use a trusted checker for the fixed formal proposition |
+| Accept mathematics from process records or a review verdict | Neither establishes the proposition | Require a checked proof against the unchanged statement and definitions |
 | Restart in a fresh context from the brief | Repeats work; loses failed measurements | Persist state and resume |

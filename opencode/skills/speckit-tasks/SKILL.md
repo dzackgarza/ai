@@ -16,6 +16,30 @@ $ARGUMENTS
 
 You **MUST** consider the user input before proceeding (if not empty).
 
+## Mathematical tasks
+
+Generate mathematical tasks only in the native `research-plan` statement-definition
+workflow, using [[speckit-specify/SKILL#mathematical-specifications|speckit-specify]]
+and the actual authorized task order. Follow
+[[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] for code changes.
+The software-only MVP scope, optional tests and model/service/API phases below do
+not determine mathematical acceptance.
+
+- Cover the whole assigned result and retain existing task IDs and ownership.
+  Complete semantic definitions and compile literal `P` in the statement workflow.
+  Reference the exact committed declarations in `~/gitclones/lean-categories` from
+  the existing task text and native binding; other repositories keep references.
+- A proof/disproof task consumes that fixed `P` and its fixed semantic dependencies.
+  Its output is a directly checked proof of `P` or `¬ P`. Use the actual native
+  checker command discovered in the statement workflow, regardless of whether
+  software tests were requested. Preserve independent kernel replay with native
+  Lake's `--paranoid` option and the original assignment's applicable editorial,
+  consumer and external delivery obligations after the mathematical check.
+- Keep task order and dependencies in the existing feature artifacts. The proof
+  workflow consumes the completed producer's `P` and has no return to planning.
+  Auxiliary lemmas and experiments may concern other statements; task acceptance
+  still requires a checked term of `P` or `¬ P`.
+
 ## Pre-Execution Checks
 
 **Check for extension hooks (before tasks generation)**:
@@ -53,6 +77,10 @@ You **MUST** consider the user input before proceeding (if not empty).
 - If no hooks are registered or `.specify/extensions.yml` does not exist, skip silently
 
 ## Outline
+
+For mathematics, retain the existing task identities, order and complete targets
+under the mathematical requirements above. The software generation outline and
+user-story phases below apply to software assignments.
 
 1. **Setup**: Run `.specify/scripts/bash/setup-tasks.sh --json` from repo root and parse FEATURE_DIR, TASKS_TEMPLATE_CONTENT, TASKS_TEMPLATE, and AVAILABLE_DOCS list. `FEATURE_DIR` and `TASKS_TEMPLATE` must be absolute paths when provided. `AVAILABLE_DOCS` is a list of document names/relative paths available under `FEATURE_DIR` (for example `research.md` or `contracts/`). For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
@@ -122,6 +150,9 @@ Check if `.specify/extensions.yml` exists in the project root.
     ```
 
 ## Completion Report
+
+For mathematics, report the exact statement sources and native proof/disproof checks
+bound to the assigned tasks. The software summary below does not define its scope.
 
 Output path to generated tasks.md and summary:
 - Total task count
@@ -211,5 +242,6 @@ Every task MUST strictly follow this format:
 ## Done When
 
 - [ ] tasks.md generated with all phases, task IDs, and file paths
+- [ ] Every mathematical proof/disproof task consumes the compiled, fixed `P` and requires a directly checked proof of `P` or `¬ P`
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
-- [ ] Completion reported to user with task count, story breakdown, and MVP scope
+- [ ] Completion reported with the mathematical statement bindings or the software task count, story breakdown and MVP scope

@@ -1,177 +1,137 @@
 ---
 name: mathematical-research
-description: Use when running or joining an agent-driven mathematical research program — attacking an open problem or conjecture, running computational searches for counterexamples or certificates, banking or auditing another agent's mathematical claim, freezing session state for handoff, or preparing verified results for writeup or formalization.
+description: Use when defining a mathematical problem in Lean, proving or disproving its fixed statement, or running exact mathematical computations.
 ---
 
 # Mathematical Research
 
-Operating discipline for multi-session, multi-agent mathematical research: how claims
-are tracked, computed evidence is trusted, results are audited, and state survives
-agent handoffs. Distilled from a completed agent-run program (an open-problem
-counterexample taken through discovery, independent audits, Lean formalization, and a
-mathlib PR handoff: `github.com/j2d9w5xtjn-png/GrothendieckRankP2`) and from a second,
-Lean-first program (`github.com/rishigajjala/erdos-796-lean`: a model-generated,
-human-verified formal release of the corrected Erdős 796 asymptotic). Dispatch-side
-grounding comes from OpenAI's published Cycle Double Cover campaign prompt
-([[mathematics/research/references/cdc-prompt|cdc-prompt]]); statement-fidelity and
-portfolio discipline from the 2026 Erdős-resolution ecosystem — the
-`leanprover/comparator` repos around Alpöge's unit-distance disproof
-(`kim-em/erdos-unit-distance`, `plby/Erdos90`), `davidturturean/erdos-870`/`-696`,
-`nick-kuhn/erdos-619`, the `agenticsnz/unsorry` swarm, and the
-`neelsomani/gpt-erdos` candidate catalog.
+Run mathematical work through two separate, one-way Spec Kit workflows, using the
+original assignment's feature and itree owner:
 
-Before substantive work, read
-[[mathematics/research/references/worked-example|worked-example]] — the concrete
-program these rules come from, kept concrete on purpose: the working register is
-socle classes, power words, and Gröbner normal forms, and every rule below is
-illustrated there with the real mathematics that motivated it. The causal layer —
-the cognitive defects each rule is a prosthetic for, and the audit heatmap they
-imply — is [[mathematics/research/references/epistemic-defects|epistemic-defects]];
-read it before auditing anything, and whenever you are tempted to bend a rule.
+1. **`research-plan`: discover and define the problem.** Read the sources, discover
+   existing formal mathematics, and elaborate the exact proposition `P` over its
+   intended definitions. Complete this workflow before proof work starts.
+2. **`research-task`: prove or disprove that fixed problem.** Consume the statement
+   workflow's published declarations and pinned environment. Produce a
+   kernel-checked proof of `P` or `¬ P`, as the assignment requires. This workflow
+   cannot edit `P`, its defining objects or quantifiers, or transition back to the
+   statement workflow.
 
-## Core invariants (always on)
+All owned definitions, statements and proofs belong in `lean-categories`. Research
+notes, papers, computation repositories and consumers cite its published
+declarations and exact revision. Apply the
+[[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] to code work.
 
-1. **Every claim is typed, scoped, and caveated.** One machine-readable claim ledger
-   is canonical; prose defers to it. Proved, computed-within-bounds,
-   solver-conditional, conjectured, open, and false are distinct statuses that never
-   blur — see [[mathematics/research/references/claim-status|claim-status]].
-2. **Computational failure is never mathematical evidence.** Timeout, OOM, crash,
-   missing output, nonzero exit: all inconclusive, always. Symmetrically, a positive
-   hit is a candidate for re-validation, not a result.
-3. **No banking without an audit.** A result enters the ledger as trusted only when a
-   separate audit artifact exists — an independent re-derivation by a different
-   agent, not a rerun — see
-   [[mathematics/research/references/adversarial-audit|adversarial-audit]].
-4. **A theorem in a report is not evidence.** Before citing or extending any claimed
-   result, open its log and find the terminal verdict lines for every case it names.
-5. **Never claim more than the tool gives.** A solver verdict over one finite
-   structure, an exact certificate over a parametric family, and a hand proof
-   license different quantifiers — see
-   [[mathematics/research/references/claim-status|claim-status]].
-6. **Discovery is not verification.** Whatever found the object, the citable truth
-   source is the smallest exact, self-contained check of it.
-7. **Supersede loudly.** Stale documents are named in dated supersession notes and
-   do-not-cite lists; nothing is silently edited or silently trusted.
-8. **Theory retires compute; compute guides theory.** Before launching searches, check
-   what proofs already exclude; after every proof, re-scope running searches.
-9. **Frozen state is untrusted until replayed.** Entering a program, run its recorded
-   auditors and match the expected PASS banners before believing any claim.
+## Statement workflow: discover before defining
 
-## Route by phase
+Read the exact source version, its definitions, theorem statements, proofs and
+standing conventions. Recover hypotheses from the surrounding prose and earlier
+sections. For TeX, follow the active includes and macros through the compiled
+document. Cite the source version and precise locator in the existing specification
+and corresponding Lean declaration documentation.
 
-| You are about to… | Read |
-|---|---|
-| Start substantive work in this skill; calibrate to the research register | [[mathematics/research/references/worked-example|worked-example]] |
-| Audit a finished result; allocate review attention; decide whether a rule applies to a novel situation | [[mathematics/research/references/epistemic-defects|epistemic-defects]] |
-| State, promote, or demote a claim; write a report or results section | [[mathematics/research/references/claim-status|claim-status]] |
-| Launch a search, sweep, or verification run; write an audit script | [[mathematics/research/references/computation|computation]] |
-| Write Macaulay2/Lean/Z3 verification or search code | [[mathematics/research/references/computer-algebra-patterns|computer-algebra-patterns]] |
-| Bank a result; review another agent's push; check a literature theorem | [[mathematics/research/references/adversarial-audit|adversarial-audit]] |
-| End a session; enter a program; write or receive a handoff | [[mathematics/research/references/handoff|handoff]] |
-| Organize the repo; stage manuscripts; formalize; publish | [[mathematics/research/references/program-shape|program-shape]] |
-| Release a formalization; audit formal dependencies; freeze statements | [[mathematics/research/references/formal-release|formal-release]] |
-| Formalize a problem statement; guard against misformalization; resolve a problem negatively | [[mathematics/research/references/statement-fidelity|statement-fidelity]] |
-| Dispatch agents at an open problem; write a solver-campaign prompt | [[mathematics/research/references/cdc-prompt|cdc-prompt]] |
-| Attack many problems at once; run or join a proving swarm; triage candidate LLM solutions | [[mathematics/research/references/portfolio-campaigns|portfolio-campaigns]] |
+Search Mathlib, TauCeti, Cslib, CslibFrontier, PaperLib and `lean-categories` before
+introducing definitions or lemmas. Discover the available upstream interfaces below
+from the harness's tool schemas and actual installed commands. Inspect the returned
+declaration and its defining bodies before adopting it.
 
-## Problem-statement documents vs. ongoing-research workflow
+| Interface | Required operation when used |
+| --- | --- |
+| [Google Formal Papers formalize skill][google-formalize] | Use its source preparation, TeX outline, library search and selective Lean reader from an actual checkout or package. Resolve `FP_DIR` to that directory; keep source material in gitignored `.source/`. The formalization owner and workflow boundaries remain those above. |
+| [LeanExplore MCP][leanexplore-tools], `https://www.leanexplore.com/mcp` | Call `search_summary(query, limit=10, rerank_top=50, packages=...)`, then retrieve `get_source_code`, `get_source_link`, `get_module` and `get_dependencies` by the returned `declaration_id`. Fetch the needed declarations, not full search-result bodies. |
+| [Octo Search MCP][octo-agents], `https://search.octo.axiomatic-ai.com/mcp/` | Call `list_scopes`, then `search_lean` by mathematical meaning with the relevant scope, including `repo:owner/name` for indexed public projects. Check the actually served version: a requested version may fall back to an older one. |
+| Local `octo-mcp` | Call `status` for the actual project folder before `query`. Missing corpora can be silently skipped; fetch the required corpus before interpreting an empty search. Local scopes differ from hosted scopes and do not include `repo:owner/name`. |
 
-Two different things share this skill. Confusing them produces a diluted
-submission document or a workflow that reads like a problem statement.
+Google's published commands include:
 
-**Problem-statement documents** are standalone mathematical artifacts
-meant to be **submitted to a long-horizon remote worker** (GPT Pro, a
-frontier-model campaign, etc.). They are almost purely mathematical:
-definitions, the exact completion contract, domain-specific dos and
-do-nots, the adversarial checklist for *this* problem. Their entire job
-is to tell the remote worker *what counts as solving this problem* and
-*what does not*. Exemplars (read the verbatim prompt sections only when
-authoring a new submission):
-[[mathematics/research/references/cdc-prompt|cdc-prompt]]
-(Cycle Double Cover conjecture),
-[[mathematics/research/references/jacobian-prompt|jacobian-prompt]]
-(Jacobian Conjecture). These are sibling artifacts for different
-problems; they share the template structure described here, not a
-parent-child relationship.
+```bash
+python3 "$FP_DIR/scripts/prepare_source.py" --arxiv "$arxiv_id" --out-dir .source
+python3 "$FP_DIR/scripts/tex_outline.py" .source --out .lake/tex_map.md
+python3 "$FP_DIR/scripts/search_paper_lib.py" --repo-root "$FP_DIR" --carriers "$concept"
+python3 "$FP_DIR/scripts/search_paper_lib.py" --repo-root "$FP_DIR" --doi "$citation"
+python3 "$FP_DIR/scripts/read_lean.py" "$module"
+```
 
-A problem-statement document contains:
-the object definitions with edge cases resolved; the exact completion
-contract stated twice (prose + formal); an explicit insufficiency catalog
-naming what does not count as progress; a domain-specific adversarial
-checklist of the known failure modes of *this* problem; a termination
-contract; and contamination hygiene. It does **not** contain claim
-ledgers, handoff bundles, run logs, audit protocols, supersession notes,
-or any session state. It is read by a fresh remote worker with no prior
-context and no access to the local workflow.
+Read statements and complete definition bodies first; open theorem proofs when the
+argument or dependency matters. Search summaries and AI-generated descriptions
+are discovery aids. Resolve actual sources at the intended revision and check
+imports, toolchain and definitions in `lean-categories` before reuse. A similarly
+named object in another library requires a proved identification or equivalence.
 
-**Ongoing-research workflow** is the local orchestration layer for
-multi-session work on a hard problem. The problem statement remains the
-organizing touchstone — everything traces back to it — but the workflow
-adds rules and artifacts the submission document does not carry: a typed
-claim ledger ([[mathematics/research/references/claim-status|claim-status]]),
-run logs and computation discipline
-([[mathematics/research/references/computation|computation]]),
-audit artifacts
-([[mathematics/research/references/adversarial-audit|adversarial-audit]]),
-handoff bundles
-([[mathematics/research/references/handoff|handoff]]),
-supersession notes, and git-repo provenance. See the route table above
-for the right reference per phase.
+## Statement workflow: elaborate the original problem
 
-**Do not let the workflow layer contaminate a submission document.**
-When authoring a problem statement for a remote worker, read only the
-verbatim prompt sections of the exemplars and the distilled
-problem-statement rules they embody. Do not pull in claim-ledger
-taxonomy, handoff structure, audit-protocol rules, or computation
-discipline — those are local-workflow concerns and will dilute the
-mathematical content the remote worker needs. A submission document
-full of procedural rules is a defective submission document.
+Write actual Lean declarations for `P`. Match every parameter, binder, universe,
+quantifier, domain, morphism and universal property to the source. Use genuine
+mathematical structures with their operations and relations. A named surrogate,
+chosen special case or structure field that assumes the target does not express
+the original problem. An abstract interface must express the actual hypotheses
+and supply its required construction or equivalence.
 
-## Route to subskills
+Formalize missing defining objects in `lean-categories` during the statement
+workflow, before it completes.
+For custom predicates or structures, construct a nondegenerate example satisfying
+the joint hypotheses. Check source domains and totalizations such as division by
+zero, natural subtraction, logarithms, integrals, infinite sums, derivatives and
+dimension conventions. Universal statements must retain every original object and
+base. Resolve these definition and statement questions in this workflow.
 
-- Mining transcripts, notes, and noisy sources into research state —
-  [[mathematics/research/knowledge-extraction/knowledge-extraction|knowledge-extraction]]
-- Failing test suites that enforce mathematical correctness before implementation —
-  [[mathematics/research/mathematical-testing/mathematical-testing|mathematical-testing]]
-- Substantive 6-gate review of research code —
-  [[mathematics/research/research-gate-review/research-gate-review|research-gate-review]]
+Run the workflow's statement elaboration check against the intended imports and
+pinned toolchain. Definitions must be complete; deliberate proof holes identify
+the problem still to solve. Inspect `#check @declaration` and unfolded defining
+bodies against the source before publishing the statement workflow's output.
+Elaboration establishes a well-formed problem, not its proof.
 
-## Route to sibling skills
+## Proof workflow: prove or disprove `P`
 
-- Proof presentation (Lamport structured proofs), prose, LaTeX, notation discipline —
-  [[mathematics/writing/writing|mathematical-writing]]
-- Solver and CAS selection (SAT/SMT/ITP/CAS) —
-  [[lean4/skills/theorem-proving-and-counterexamples/theorem-proving-and-counterexamples|theorem-proving-and-counterexamples]],
-  [[mathematics/computation/integer-programming/integer-programming|integer-programming]], [[mathematics/computation/sagemath/sagemath|sagemath]],
-  [[mathematics/lattices/lattices|lattices]]
-- Lean formalization — [[lean4/skills/lean4/lean4|lean4]],
-  [[lean4/skills/aristotle/aristotle|aristotle]]
-- Literature search and paper writing —
-  [[research-discovery/SKILL|research-discovery]],
-  [[research-writing/SKILL|research-writing]]
-- Durable plans and cross-session memory — [[plan/SKILL|plan]],
-  [[agent-memory/SKILL|agent-memory]]
+Load the exact statement workflow output and
+[[lean4/skills/lean4/lean4|lean4]] for the repository's proof tools and scoped
+recipes. Use current Lean goals and diagnostics, library search and focused
+compiler feedback to construct the complete proof. Add and prove the supporting
+lemmas the original problem requires. Keep the statement's declarations, defining
+objects, imports and pinned dependency versions fixed throughout the run;
+proof-only lemmas and imports must preserve that environment.
 
-## Failure modes this skill exists to prevent
+Auxiliary lemmas and exploratory results may have their own statements. Mathematical
+acceptance requires a checked term of the producer-supplied `P` or `¬ P`; a term
+of another type does not meet that condition. For disproof, prove `¬ P`; a
+counterexample must satisfy the original hypotheses and violate the original
+conclusion. A failed search or proof attempt is not a refutation.
 
-- A negative *resource* outcome quoted as a negative *mathematical* result.
-- A solver verdict promoted to "theorem" with no independently checkable certificate.
-- "Complete/closed/all" surviving restatement while the actual coverage was a bounded
-  case list under reductions.
-- The next agent relaunching retired searches, or repeating a false claim, because a
-  stale unmarked handoff said to.
-- Compute burned on cases a theorem already excluded.
-- An impressive discovery computation cited as proof while no small exact check exists.
-- Two agents "agreeing" via reruns of the same code — shared bugs surviving into
-  announcements.
-- An UNSAT sweep believed although the encoder was never shown able to find a planted
-  solution.
-- Handoff rot: stacked supersession banners over a stale narrative, and byte-copied
-  bundle documents drifting into mutually inconsistent versions.
-- A kernel-green proof of a statement that does not mean what the problem says —
-  vacuous by `autoImplicit`, silently trivial via junk-value definitions, or a
-  weaker nested variant of the headline claim.
-- Portfolio "progress" counted from template-generated per-problem prose, or a
-  solve counted after the problem was already publicly solved.
-- An abstract or README announcing "solved" over a body that admits a
-  finite-verified curve fit with the symbolic proof still open.
+Use exact computation for concrete proof questions and replay its witnesses or
+certificates in Lean. Discharge their soundness, domain and coverage obligations.
+Finite samples, solver assertions and conditional lemmas with undischarged
+hypotheses cannot complete the original task.
+
+Run the scoped build and the workflow's fixed-statement proof check with native
+Lake's `--paranoid` option. Require all bundled kernel replays to succeed; the
+independent-kernel requirement remains mandatory. Use the existing shared Sage
+runtime and keep the checker's sandbox enabled. Inspect elaborated types,
+definition bodies and transitive `#print axioms` footprints.
+Completed proofs may depend only on `propext`, `Classical.choice` and `Quot.sound`;
+eliminate every `sorry`, custom axiom and unproved dependency, including PaperLib
+megatheorems. Keep source-option and kernel checks enabled. A passing build of a
+replacement proposition does not solve `P`.
+
+Publish the complete proof or refutation in `lean-categories` through the proof
+workflow. Cite its exact declaration and revision from consumers. Completion
+requires every original assigned target to be settled; supporting lemmas,
+computations and review decisions do not replace the required proofs. After the
+mathematical check, complete the original assignment's applicable editorial review,
+consumer verification and external delivery through the same native task workflow.
+Those obligations do not change `P` or return the task to statement work.
+
+[google-formalize]: https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/.agents/skills/formalize/SKILL.md
+[leanexplore-tools]: https://github.com/lean-explore/lean-explore/blob/49fa8c12d3c37bec9407a933ba090765be9a6622/src/lean_explore/mcp/tools.py
+[octo-agents]: https://github.com/Axiomatic-AI/octo/blob/afd599da36cbfe8abea9769fc7ca7a592fafcaa4/docs/agents.md
+
+## Task-specific aids
+
+Read an aid only when the assigned mathematics requires its operation:
+
+| Operation | Reference |
+| --- | --- |
+| Run an exact search or validate a computational witness | [[mathematics/research/references/computation|computation]] |
+| Use Macaulay2, Lean or Z3 certificate patterns | [[mathematics/research/references/computer-algebra-patterns|computer-algebra-patterns]] |
+| Select a solver or counterexample method | [[lean4/skills/theorem-proving-and-counterexamples/theorem-proving-and-counterexamples|theorem-proving-and-counterexamples]] |
+| Use SageMath, integer programming or lattice algorithms | [[mathematics/computation/sagemath/sagemath|sagemath]], [[mathematics/computation/integer-programming/integer-programming|integer-programming]], [[mathematics/lattices/lattices|lattices]] |
+| Present the proved mathematics in prose or LaTeX | [[mathematics/writing/writing|mathematical-writing]] |

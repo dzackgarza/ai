@@ -1,0 +1,12 @@
+import Lean
+import $statement_module
+
+open Lean Elab Command
+
+run_cmd liftTermElabM do
+  let info ← getConstInfo `$proposition
+  unless (← Meta.whnf info.type) == .sort .zero do
+    throwError "the named declaration must have type Prop"
+
+set_option pp.all true
+#print $proposition

@@ -1,7 +1,10 @@
 # Computer Algebra Patterns: Macaulay2, Lean, Z3
 
-Concrete idioms lifted from the source program's verification code. Parent:
-[[mathematics/research/research|mathematical-research]]; protocol context in
+Task-specific certificate idioms lifted from the source program's verification code.
+Use the patterns needed by the current mathematics within the statement or proof
+workflow defined by the parent. Certificates may establish auxiliary facts. The
+accepted task result must prove the completed statement workflow's `P` or `¬ P`. Parent:
+[[mathematics/research/research|mathematical-research]]; computation guidance in
 [[mathematics/research/references/computation|computation]]; the mathematics these
 snippets certify is in
 [[mathematics/research/references/worked-example|worked-example]].
@@ -47,15 +50,14 @@ assert((2*s % G0) != 0);      -- the decisive coefficient SURVIVES
   term and assert that exactly one relation fails with a *computed* nonzero
   curvature (`assert(((rn^2*sn*Vn1*Un2) % Gnaive) != 0)`), proving the term is
   forced rather than decorative.
-- Section-banner `print`s (`"BASE PASS"`, … `"ALL CHECKS PASSED"`) make logs
-  auditable; a failed `assert` kills the script, so the terminal banner is the
-  verdict. Bound heavy jobs (`DegreeLimit`) and remember: a nonzero *bounded-degree*
+- A failed `assert` stops the calculation; printed banners only summarize its
+  checked identities. Bound heavy jobs (`DegreeLimit`) and remember: a nonzero *bounded-degree*
   remainder is not a nonmembership certificate.
 - For cross-tool audits, export fully expanded integer polynomials to plain text;
   the independent implementation re-derives its own system and demands
   set-equality up to sign (⇒ identical ideals), hashing the compared payload.
 
-## Lean 4 / mathlib: formalizing the banked result
+## Lean 4 / mathlib: proving the exact result
 
 - **Nontriviality by witness module, closed by kernel decision.** A quotient
   presentation `R = ℤ[a,b]/(a³,b³,a²b+2)` is not syntactically nontrivial. Certify
@@ -90,14 +92,15 @@ assert((2*s % G0) != 0);      -- the decisive coefficient SURVIVES
   `#lint` clean, `#print axioms` on each main theorem showing only
   `propext, Classical.choice, Quot.sound`, no `sorry`; factor the generic layer
   (convolution powers) into its own upstreamable file and keep the counterexample
-  file self-contained. For a public release, the executable audit protocol
-  (`--trust=0`, prohibited-token scan, frozen statement hashes) is owned by
-  [[mathematics/research/references/formal-release|formal-release]].
+  file self-contained. Keep the owned formalization in `lean-categories` and use
+  its scoped build, axiom and declaration-preservation recipes on the original
+  target, including native Lake's `--paranoid` kernel replay. Complete any original
+  editorial, consumer and external delivery requirements after that check.
 - Explicit-constant numerics in the kernel: rational cutoff certificate + tail
   bound via algebraic sandwiches (`log((1+z)/(1−z)) ≥ 2(z + z³/3)` reduces `log p`
   bounds to `norm_num`/`linarith` arithmetic); `decide` only on small finite facts,
-  never `native_decide` in a release closure; certificates stated as conditional
-  theorems with explicit obligation hypotheses.
+  never `native_decide` in a release closure. State certificate lemmas with their
+  actual hypotheses and discharge those hypotheses in the original theorem.
 
 ## Python / Z3: exact finite decision
 
@@ -124,17 +127,15 @@ assert((2*s % G0) != 0);      -- the decisive coefficient SURVIVES
   with `itertools.product` instead of trusting quantifier elimination.
 - **Print the task→case mapping formula** (`task_id % 3 + 1`, …) and the universe
   size in every log; auditors recompute the mapping instead of trusting it.
-- Emit the full provenance banner stack (command, per-source SHA-256, solver
-  version, gate PASSes, per-case verdicts, `PROCESS_RESOURCE`, `DONE`) so the
-  stdlib-only log auditor of
-  [[mathematics/research/references/computation|computation]] has something to
-  verify.
+- Retain the exact command, source revision, solver version, case inputs and
+  outputs needed to reproduce the calculation and check its certificate.
 
 ## Choosing the substrate
 
 SMT decides existence over one exact finite ring; Gröbner over ℤ certifies
 identities over every base of a given shape; an explicit finite model certifies
-nondegeneracy; Lean freezes the banked result. Route selection details:
+nondegeneracy; Lean proves the original statement from the checked certificate.
+Route selection details:
 [[lean4/skills/theorem-proving-and-counterexamples/theorem-proving-and-counterexamples|theorem-proving-and-counterexamples]],
 [[mathematics/computation/integer-programming/integer-programming|integer-programming]], [[mathematics/computation/sagemath/sagemath|sagemath]],
 [[lean4/skills/lean4/lean4|lean4]].

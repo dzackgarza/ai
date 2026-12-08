@@ -6,6 +6,27 @@ description: "Use when writing Lean 4 proofs, using mathlib or lake, running Ari
 
 Start here when working on formal mathematics, theorem proving, or computational counterexamples. This skill routes to the appropriate toolchain for the formalization task.
 
+## Native workflow phase
+
+For an assigned mathematical task, use the two Spec Kit workflows in
+`~/ai/spec-kit/workflows/README.md`. The mathematical `research-plan` workflow owns
+source and library discovery, definitions and the formal proposition. Complete its
+native statement check and source-fidelity review before starting `research-task`.
+The mathematical `research-task` workflow consumes that completed statement run for
+the exact assigned tasks and approved revision. Its only successful mathematical
+outputs are a native-checked proof of that proposition or its negation, published at
+the Lean owner. Complete the original assignment's applicable editorial, consumer
+and external delivery requirements after the mathematical check. Its graph has no
+return to statement construction.
+
+Select the subskill below within the current native phase. Auxiliary declarations
+and exploratory results may have their own statements. The accepted task output
+must have the producer-supplied type or its negation. An executable
+counterexample becomes a completed refutation only when Lean checks a proof of the
+supplied proposition's negation. Submit either proof candidate to the native gate;
+agent review and a successful source build do not replace that gate. Keep its
+independent kernel replay enabled through native Lake's `--paranoid` check.
+
 Route to exactly one primary subskill based on the requested tool or workflow:
 
 - [[lean4/skills/lean4/lean4|lean4 core]] — For all local, hands-on Lean 4 work. Use when editing `.lean` files, debugging builds, formalizing mathematics locally, searching mathlib, using Lean LSP tools, or working with lakefiles.
@@ -40,19 +61,18 @@ reachable produces a document that looks like a formalization of the paper and i
 
 **Definitions written by a model are not trustworthy.** There is no reason to trust a
 definition a language model produced and every reason to distrust it: a plausible
-definition that is subtly wrong makes every downstream theorem vacuous or false, and it
-will typecheck. Every definition traces to a cited source — mathlib, the paper, a
-textbook — or it is flagged as unverified. This is the highest-risk artifact in the
-task, not the proofs.
+definition that is subtly wrong can change every downstream theorem while still
+typechecking. In the statement workflow, trace each definition to its source and
+check that the formal proposition expresses the assigned problem. Resolve missing
+or incorrect definitions before that workflow releases its output to proof work.
 
 Substituting a theorem for a definition is the sharpest form of this error. A
 characterization that is provably equivalent under the paper's hypotheses is not the
 definition, and installing it as one silently imports those hypotheses into everything
 downstream — including the statements where they are exactly what is in question.
 
-**Estimate against the dependency graph, not the statement.** A result whose statement
-is one line can sit on a large graph of unformalized prerequisites. Look at the actual
-graph before committing to a scope. One-shotting a large formalization in a session
-produces reward-hacking — `sorry` chains, restated hypotheses, definitions bent to make
-a proof close — and passing that off as a formalization is academic fraud, not a
-shortcut. The honest move when the graph is large is to say so and scope a layer.
+**Inspect dependencies during statement work.** Search the actual dependency graph
+and reuse the required definitions and results. Once the proof workflow starts, its
+proposition remains the assigned goal regardless of proof difficulty. Missing
+prerequisites and auxiliary results matter to task completion only through a
+checked term of the producer-supplied proposition or its negation.

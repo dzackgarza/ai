@@ -65,6 +65,12 @@ common:
     enabled: true
     env:
       ASEPRITE_PATH: /home/dzack/gitclones/aseprite/build/bin/aseprite
+  octo:
+    description: Lean declaration retrieval for statement construction; list scopes
+      and confirm the served repository version before search.
+    type: remote
+    url: https://search.octo.axiomatic-ai.com/mcp/
+    enabled: true
 harnesses:
   opencode:
     enabled: true

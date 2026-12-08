@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -45,15 +46,23 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 "GIT_COMMITTER_NAME": "Workflow fixture",
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
                 "SPECIFY_INIT_DIR": str(workspace),
+                "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(Path.home() / ".cache/uv")),
+                "UV_PYTHON_INSTALL_DIR": os.environ.get("UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")),
             }
 
             def command(*args, cwd=workspace, data=None, ok=True, extra_env=None):
                 result = subprocess.run(
                     list(map(str, args)), cwd=cwd, env={**env, **(extra_env or {})},
-                    input=data, capture_output=True, text=True, timeout=20,
+                    input=data, capture_output=True, text=True, timeout=60,
                 )
                 if ok:
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    detail = result.stdout + result.stderr
+                    if result.returncode:
+                        for state_path in (workspace / ".specify/workflows/runs").glob("*/state.json"):
+                            failed = json.loads(state_path.read_text())
+                            if failed["status"] == "failed":
+                                detail += json.dumps(failed["step_results"].get(failed["current_step_id"]), indent=2)
+                    self.assertEqual(result.returncode, 0, detail)
                 return result
 
             key = home / ".local/state/speckit-review/authority"
@@ -66,14 +75,22 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (shared / "spec-kit/workflows").mkdir(parents=True)
             runner = shared / "scripts/speckit-flow"
             shutil.copy2(source / "scripts/speckit-flow", runner)
+            for name in ("lean_statement.py", "lean_actions.py"):
+                shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
             helper = shared / "spec-kit/workflows/research-review.py"
             shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
             (helper.parent / "research-review.allowed-signers").write_text(signer + "\n")
             old_signer = (source / "spec-kit/workflows/research-review.allowed-signers").read_text().strip()
+            helper_blobs = set()
             for name in ("research-task.yml", "research-plan.yml"):
                 workflow = (source / "spec-kit/workflows" / name).read_text()
+                helper_blobs.update(re.findall(r"cat-file blob ([0-9a-f]{40})", workflow))
                 (helper.parent / name).write_text(workflow.replace(old_signer, signer))
             command("git", "init", "-q", cwd=shared)
+            for revision in helper_blobs:
+                content = command("git", "cat-file", "blob", revision, cwd=source).stdout
+                stored = command("git", "hash-object", "-w", "--stdin", cwd=shared, data=content).stdout.strip()
+                self.assertEqual(stored, revision)
             command("git", "add", ".", cwd=shared)
             command("git", "commit", "-qm", "Native fixture", cwd=shared)
 
@@ -156,6 +173,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     ok=False,
                 )
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("--statement-run", result.stderr)
+                self.assertIn("completed statement workflow", result.stderr)
                 return
 
             if publication_kind == "feature-change":

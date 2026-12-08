@@ -390,8 +390,11 @@ evidence.
 
 Use [research-plan](research-plan.yml) for a separately authorized planning
 assignment and [research-task](research-task.yml) for executing an assigned
-round of existing Spec Kit tasks. The domain selects the applicable
-mathematical and consumer standards below, not another execution procedure.
+round of existing Spec Kit tasks. Mathematical domains use two separate native
+state machines: `research-plan` defines and formalizes the assigned proposition;
+`research-task` consumes that completed output and proves or refutes it. The
+proof workflow has no operation for changing the proposition or returning to
+planning. Software and research-infrastructure retain their existing routes.
 
 The owner and authorized planners establish priorities, source-grounded
 specifications, designs, plans, stable task IDs, dependencies, and acceptance.
@@ -407,13 +410,16 @@ claims, dependencies, and overlapping source/build ownership. The executor
 receives fixed task IDs and the approved planning revision, runs the
 [speckit-implement skill](../../opencode/skills/speckit-implement/SKILL.md)
 in its fixed-task mode, and performs only the assigned action. It may author
-the actual mathematical statement, definition, proof, computation, code or
-reader-facing text named by that task. It does not edit its governing plan,
+the proof, computation, code or reader-facing text named by that task. Mathematical
+statement and definition construction belongs to the preceding statement workflow.
+The proof executor does not edit its governing plan,
 generate tasks, choose a new research question or alter priority.
 
-An existing owner-fixed or independently accepted plan goes directly to
-execution. Only an actual new planning assignment or a substantiated plan
-defect needs the planner. If an issue owns an existing plan, preserve its
+An existing owner-fixed or independently accepted software or infrastructure plan
+goes directly to execution. Mathematical execution additionally requires a completed
+statement workflow for the exact ordered task IDs and approved revision. A proof
+worker cannot replace that producer or move back into statement work. If an issue
+owns an existing plan, preserve its
 original acceptance, task identity, prerequisites and evidence when the
 authorized planner establishes its native feature artifacts. A missing
 planning artifact is not permission for the worker or allocator to invent
@@ -429,9 +435,9 @@ assigned task or replace a mathematical proof with a process check.
 
 | Domain | Required source-grounded planning and acceptance |
 | --- | --- |
-| `mathematical-research` | Exact mathematical objects, hypotheses, quantifiers, maps and desired implication; primary literature and provenance; a precise proof obligation or scoped investigation. Distinguish new results, known results and faithful exposition. Check both directions and all cases of an equivalence and the actual implication to the original question. |
+| `mathematical-research` | Source-faithful formal proposition with exact objects, hypotheses, quantifiers, maps and desired implication. Complete the statement workflow, then obtain a native-checked proof or refutation of that proposition. Cover both directions and every case required by the original question. |
 | `lean-formalization` | Primary mathematical source and actual statement; exact carriers, order, quantifiers, variance, hypotheses, category ownership, and reuse of actual declarations. Respect the repository's cross-feature definition-first order and real prerequisites. Require source-faithful declarations and proofs, not merely compilation of a weaker statement. |
-| `mathematical-computation` | Actual mathematical domain, public consumer, exact operation, required witnesses, complete source algorithm and branches. Prove or cite mathematical correctness and convergence; choose the smallest decisive check, then the required full acceptance. A prefix, single witness or reduced domain is not the complete result. |
+| `mathematical-computation` | Formalize the actual domain, operation, required witnesses, algorithm correctness and every required branch as the assigned proposition. Computation may construct evidence; the proof workflow checks its mathematical conclusion. A prefix, single witness or reduced domain does not satisfy a broader proposition. |
 | `qual-corpus` | Read the full original source and artifact, source order, mathematical writing rules, actual bibliography and required published solutions. Preserve original mathematical obligations and separate editorial acceptance. Verify actual reader-facing source, proof, citations and intended authorial stance, not audit stamps or phrase matching. |
 | `lattice-records` | Canonical record identity, exact object, acting group/equivalence, source or mathematical owner computation, completeness and required certificates. Verify the actual values and usable public records, not metadata or placeholders. |
 | `research-contract` | Source mathematical authority, released grammar, dependent inputs/outputs, actual suppliers and consumers, and exact required public operations. Trace real version domains, selected routes, admission and rollback at their actual owner. Preserve upstream prerequisites and downstream acceptance; no shadow catalogue or smaller substitute contract. |
@@ -463,9 +469,61 @@ speckit-flow start --workflow research-task --feature "$FEATURE" \
   --authority "$AUTHORITY" --allocation "$ALLOCATION" "$WORK_UNIT"
 ```
 
-The first command runs on rack, the second in the existing worker's actual
+The execution command above is for software and research-infrastructure. For
+mathematical domains, the separate statement assignment includes the exact tasks
+and approved revision:
+
+```sh
+STATEMENT_ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
+  "$REPOSITORY" planner "$STATEMENT_WORK_UNIT" "$FEATURE" "$DOMAIN" \
+  "$STATEMENT_AUTHORITY" "$TASKS" "$PLAN_REVISION")"
+speckit-flow start --workflow research-plan --feature "$FEATURE" \
+  --tasks "$TASKS" --plan-revision "$PLAN_REVISION" --domain "$DOMAIN" \
+  --authority "$STATEMENT_AUTHORITY" --allocation "$STATEMENT_ALLOCATION" \
+  --lean-project "$LEAN_PROJECT" --statement-module "$STATEMENT_MODULE" \
+  --proposition "$PROPOSITION" "$STATEMENT_WORK_UNIT"
+```
+
+Use the actual Lean project in `lean-categories`, its source module and fully
+qualified proposition name. During this workflow, use the literature and declaration
+retrieval procedures in the mathematics research and Lean skills, then resolve the
+exact definitions, hypotheses and quantifiers. Octo's MCP is configured at
+`https://search.octo.axiomatic-ai.com/mcp/`; list scopes and check the served revision
+before retrieving declarations. Existing Lean LSP tools provide local source and
+goal information. A search result is input to statement work.
+
+The producer checks that the named declaration actually has type `Prop`, exports it,
+and runs native `lake check`. Its source-fidelity review includes the actual Lean
+source, expanded proposition, project inputs and native proof/refutation challenges.
+After review and publication, use its completed native run ID to start proof work:
+
+```sh
+speckit-flow start --workflow research-task --feature "$FEATURE" \
+  --tasks "$TASKS" --plan-revision "$PLAN_REVISION" --domain "$DOMAIN" \
+  --authority "$AUTHORITY" --allocation "$ALLOCATION" \
+  --statement-run "$STATEMENT_RUN" --solution-module "$SOLUTION_MODULE" "$WORK_UNIT"
+```
+
+The consumer takes the reviewed proposition and challenge exports from that run.
+The solution module supplies theorem `result : P` or `result : Not P`. Choices
+`proved` and `refuted` submit a candidate to native Lean comparison and kernel
+checking; they do not declare success. Comparator checks the supplied statement and
+its referenced definitions and permits only `propext`, `Quot.sound` and
+`Classical.choice`. Incomplete proofs and additional axioms fail. A weaker theorem,
+different definition or added hypothesis cannot satisfy the assigned challenge.
+Publication and task completion follow only after this native check succeeds.
+
+`scripts/prepare-lean-statement` uses the project's selected native toolchain and
+records its actual version; the proof workflow uses that same toolchain. Its retained
+export targets match the native `builtinTargets` and `primitiveTargets` in
+[Lean 4.36.0](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/CLI/Check.lean#L474-L531)
+and [Lean 4.37.0-rc2](https://github.com/leanprover/lean4/blob/v4.37.0-rc2/src/lake/Lake/CLI/Check.lean#L633-L693).
+Statement checking and proof comparison use native exit status with `--paranoid`;
+their raw output is retained in logs. The active project's `.lake` is preserved.
+
+Allocation commands run on rack and start commands in the existing worker's actual
 workspace. The allocator sends the exact binding with the start command.
-A planning assignment uses the same authority with role `planner`, its
+A software or infrastructure planning assignment uses the same authority with role `planner`, its
 actual feature and separately authorized planning work-unit identity. When
 an existing ordered task itself requires revising the governing plan or
 specification, its planning portion belongs to that authorized planner,
@@ -484,7 +542,7 @@ speckit-flow start --workflow research-plan --feature "$FEATURE" \
 
 The native engine verifies the allocation and actual approved planning
 commit. Only the assigned task IDs may be completed; the worker must not
-sign or issue its own allocation or acceptance. A returned planning defect
+sign or issue its own allocation or acceptance. In software and infrastructure, a returned planning defect
 uses the same execution run's `await-plan` gate and an actual independently
 approved corrected revision, source locator and fresh allocator binding.
 Preserve valid evidence and the same task identity. The allocator verifies actual order and prerequisites against the repository
@@ -539,12 +597,16 @@ local reviewer only where the existing owner rules allow it.
 
 The native prepare step identifies the private review directory and its
 request digest. Collect it on rack using the helper **pinned by Git blob in
-the actual frozen worker YAML**, not an arbitrary current helper revision:
+the run's saved worker YAML**, using the invocation saved with that blob.
+Current mathematical runs use its inline managed-runtime dependencies:
 
 ```sh
-helper="$(git -C "$HOME/ai" cat-file blob "$HELPER_BLOB")"
-python3 -c "$helper" collect "$PROJECT" "$REVIEW_DIRECTORY" "$LOCAL_DIRECTORY"
+git -C "$HOME/ai" cat-file blob "$HELPER_BLOB" |
+  PYTHONPATH="$HOME/ai/scripts" uv run --no-project - collect "$PROJECT" "$REVIEW_DIRECTORY" "$LOCAL_DIRECTORY"
 ```
+
+Older software and infrastructure runs retain their saved `python3 -c` invocation;
+their pinned helpers have no inline managed-runtime metadata.
 
 Check the provider's actual project/repository association and the signed
 binding, and supply the reviewer only the actual original-source and
@@ -561,7 +623,8 @@ Do not infer or manufacture a verdict. Issue the receipt from that actual
 review with:
 
 ```sh
-python3 -c "$helper" issue "$LOCAL_DIRECTORY"
+git -C "$HOME/ai" cat-file blob "$HELPER_BLOB" |
+  PYTHONPATH="$HOME/ai/scripts" uv run --no-project - issue "$LOCAL_DIRECTORY"
 ```
 
 The existing coordinator reads back the receipt and resumes the worker at
@@ -570,8 +633,19 @@ consumes the actual independent verdict. Neither the worker nor a second
 chat driver supplies a semantic verdict. Keep the private signing key on
 rack; never copy it to a worker or reviewer.
 
-A plan is delivered only after its actual independent acceptance and
-publication. A task is delivered only after its actual result is accepted,
+A mathematical statement is released only after its native statement check,
+source-fidelity review and publication. A mathematical proof task completes only
+after the native proof/refutation check and verified publication of the actual
+statement and solution, plus every delivery obligation in the original task.
+Native checks use `--paranoid`, including the second independent kernel required
+by the Lean skill. There is no semantic reviewer verdict that can override a
+failed proof check. The statement workflow records the original task's publication
+contract before proof execution. Required reader-facing text, corpus outputs,
+consumer integration or external publication remain required; the conditional
+delivery review checks those effects against the checked proof and original task.
+
+For software and infrastructure, a plan is delivered only after independent
+acceptance and publication. In every domain, a task is delivered only after its actual result is accepted,
 the required remote result and any external acceptance have been verified,
 and the assigned task checkbox changes are published. A Git-only result
 does not need another semantic review of the same bytes. An external
@@ -581,11 +655,10 @@ transition in the completion commit. Correct publication-only failures
 without repeating unchanged mathematical work. A parent issue closes only
 when its own complete original acceptance holds.
 
-These guards enforce native transitions, allocation identity and actual
-review receipts. Hosted permissions do not expose per-stage shell or stop
-gates. The existing coordinator must inspect actual out-of-band activity,
-preserve unfinished obligations, and resume actionable idle workers. Do not
-claim these guards are a hosted sandbox or a proof of mathematical truth.
+The mathematical graph executes the native Lean checker as its acceptance guard.
+Allocation and review receipts establish assignment and source-fidelity review;
+they do not replace that checker. The existing coordinator preserves unfinished
+obligations and resumes workers at their actual pending native occurrence.
 
 ### Planning and task reviewer prompt
 
@@ -612,7 +685,15 @@ any claimed unchanged prior approval. Reject a nearby weaker target,
 invented requirements, new ordering authority, unnecessary infrastructure
 or a plan that forces an executor to design its own assignment.
 
-For result: inspect the full attributable contribution, raw source,
+For statement: compare the reviewed Lean source, expanded proposition and imported
+definitions against the original assignment and its mathematical sources. Check
+the exact objects, hypotheses, quantifiers and requested conclusion. The native
+statement and challenge artifacts are included in the same review package. Reject
+a weaker or different formal statement. This review precedes proof execution; it
+cannot change a proposition already supplied to a proof workflow. Return accepted
+or repair, with the actual evidence and concrete findings.
+
+For a software or infrastructure result: inspect the full attributable contribution, raw source,
 primary literature, actual proof, calculation, code or consumer evidence.
 Judge the complete assigned task against its approved plan and original
 acceptance. Apply source fidelity, mathematical writing and the applicable
@@ -626,10 +707,12 @@ decision, not an ordinary author correction.
 
 For delivery: inspect the already accepted result and actual required
 publication, CI, image, issue or consumer evidence. Do not repeat an
-unchanged mathematical review. If a substantive change is necessary,
-return repair_result; if the original plan itself is invalid return
-plan_defect. Do not certify a claimed push or an unresolved external
-obligation.
+unchanged mathematical review. Mathematical delivery receives the native checked
+proof and accepted statement as inputs. Return accepted or repair for its delivery
+obligations; neither changes P, overrides a checker failure or returns proof work
+to planning. For software and infrastructure, return repair_result if the result
+needs correction, or plan_defect if the original plan is invalid. Do not certify
+a claimed push or an unresolved external obligation.
 
 Return the written independent reasoning, exact evidence locators and
 concrete findings, followed by the actual JSON verdict object with keys
@@ -637,11 +720,13 @@ verdict, findings (array), evidence (nonempty array of exact locators).
 Use accepted only when no finding remains. Otherwise use repair, or for
 specification use redesign if the design is defective; for planning use
 repair_spec or repair_design if those earlier artifacts are defective;
-for a task result use plan_defect where appropriate; for delivery use
-repair_result or plan_defect where appropriate. For an accepted plan or
-result include publication: {"kind":"git","ref":"refs/heads/ACTUAL_BRANCH"}
-only when Git publication suffices; for a result requiring separate external
-acceptance use {"kind":"independent","ref":"refs/heads/ACTUAL_BRANCH"}.
+for a software or infrastructure task result use plan_defect where appropriate;
+for software or infrastructure delivery use repair_result or plan_defect where
+appropriate. For an accepted statement, plan or result include publication:
+{"kind":"git","ref":"refs/heads/ACTUAL_BRANCH"} only when Git publication
+satisfies the original task. For a statement or result whose task requires
+separate delivery acceptance use
+{"kind":"independent","ref":"refs/heads/ACTUAL_BRANCH"}.
 The original task determines the actual ref and acceptance. Do not alter
 source, plan, task boxes, issue state, native state, or publish anything.
 ```
@@ -651,7 +736,7 @@ source, plan, task boxes, issue state, native state, or publish anything.
 Read the authoritative caller instructions in the existing
 openmath-status checkout. A correct active native run continues at its
 pending occurrence. An unfinished run using a retired mixed planning/
-execution graph retains its frozen native records and evidence. Reassign
+execution graph retains its saved native records and evidence. Reassign
 only the actual still-open obligation, using the correct authorized role
 and binding. Add `--supersede OLD_RUN_ID` to the applicable start command
 only when that predecessor is the actual same obligation; preserve its

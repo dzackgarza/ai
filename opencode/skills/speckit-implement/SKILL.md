@@ -8,6 +8,37 @@ metadata:
 ---
 
 
+## Mathematical execution
+
+Use this skill for mathematics in the native `research-task` proof/disproof workflow.
+The completed `research-plan` statement-definition workflow supplies literal `P`.
+This workflow consumes `P`; it cannot invoke specify, plan or tasks to change it.
+Follow [[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] for code changes.
+
+- Read `P` from the native binding's exact committed module and declaration in
+  `~/gitclones/lean-categories`, including its definitions and dependency pins.
+  Run the workflow's actual input check. A missing or invalid binding fails that
+  check; it grants no authority to create a replacement target or reopen planning.
+- Preserve `P`, its hypotheses, quantifiers, semantic definition bodies, maps and
+  imported dependency revisions throughout the run. Add proof helpers as needed
+  without changing those inputs. Write owned Lean proofs in `lean-categories`;
+  other repositories reference the formal owner's exact sources.
+- Produce a Lean term of type `P` or `¬ P`. A counterexample counts only when its
+  formal proof refutes this exact `P`. Failed tactics, failed compilation and a
+  proof of another proposition do not establish either result.
+- Run the native checker declared by the workflow on the actual proof artifact,
+  with `--paranoid` for independent kernel replay in the existing shared Sage runtime.
+  Require kernel checking against the fixed statement and dependencies, with only
+  the permitted standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
+  Preserve the checker's sandbox and source-to-export binding. `sorry`, new axioms,
+  substituted exports and a report of success cannot discharge the proof.
+- Submit a checked term of the producer-supplied `P` or `¬ P`. Continue proof work
+  after an unsuccessful attempt. The proof/disproof workflow cannot replace its
+  supplied proposition or return to statement definition.
+- After the native mathematical check, complete the original assignment's applicable
+  editorial review, consumer checks, external delivery and publication. These stages
+  preserve `P`; they neither replace its proof nor reopen statement definition.
+
 ## Fixed-task execution
 
 In a native `research-task` run, use this section instead of the general
@@ -20,30 +51,31 @@ feature directory, exact ordered task IDs and approved planning revision.
    feature directory. Read the bound plan, specification, exact task
    blocks, actual prerequisites, contracts and governing order. Read the
    approved revision, not an alternative active feature or a chat summary.
-2. If an actual prerequisite or requirements-quality defect prevents the
-   assigned work, preserve its evidence and return to the native planning
-   or dependency gate. The separately authorized planner owns corrections
-   to the specification, plan, task order, acceptance and checklists.
+2. For mathematical proof/disproof, apply the fixed-input checks above; the
+   statement and its definitions are read-only. For nonmathematical tasks,
+   preserve evidence of a prerequisite or requirements-quality defect at
+   the native dependency gate. The executor cannot change its planning
+   authority, task order, acceptance or checklists.
 3. Perform the assigned task IDs only, using their prescribed method,
    mathematical and repository skills, and required evidence. A task can
-   itself require authoring a definition, theorem statement, proof,
-   computation or reader-facing text. Run the applicable mandatory project
+   itself require a proof, disproof, computation or reader-facing text.
+   Mathematical statement definitions belong to the completed statement
+   workflow. Run the applicable mandatory project
    hooks and shared Frontier hooks at their prescribed boundaries. Keep
    feedback on the exact focused case; reuse unchanged evidence. Do not
    perform generic project setup or alter unrelated files.
 4. Record actual attributable commits and the required source, check and
    consumer evidence. Verify each assigned task's full acceptance, then
-   submit at the native result-review boundary. Do not choose more tasks,
+   submit at the applicable native result boundary. Do not choose more tasks,
    mark them complete, regenerate planning artifacts or close issues.
    The native workflow owns independent review, delivery and the assigned
    completion checkboxes.
 
 The Pre-Execution Checks and Mandatory Post-Execution Hooks below still
-apply to the assigned scope. A hook that proposes a change to fixed
-planning authority returns that finding to its planning owner; the
-executor does not implement the planning change. The general Outline,
-feature-wide task selection and Done When conditions are for ordinary
-non-fixed-task assignments only.
+apply to the assigned scope. A hook cannot authorize a change to the fixed
+input or a return from proof/disproof to statement formalization. The
+general Outline, feature-wide task selection and Done When conditions
+are for ordinary nonmathematical, non-fixed-task assignments only.
 
 ## User Input
 
@@ -91,7 +123,7 @@ You **MUST** consider the user input before proceeding (if not empty).
 
 ## General implementation outline
 
-Use this outline only outside a bound native research-task run.
+Use this outline only for nonmathematical work outside a bound native research-task run.
 
 Keep the edit loop on one exact case or one small relevant file. Use the repository's
 focused recipe, with a 60-second default process bound and complete saved output.

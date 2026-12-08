@@ -16,6 +16,45 @@ $ARGUMENTS
 
 You **MUST** consider the user input before proceeding (if not empty).
 
+## Mathematical specifications
+
+Use this skill for mathematics only in the native `research-plan` statement-definition
+workflow. Its output is the literal Lean proposition `P` for the complete assigned
+result, with the definitions that give it meaning. The separate `research-task`
+proof/disproof workflow consumes that fixed output and cannot invoke this skill.
+Types, definitions, quantifiers and maps are requirements; the software rules below
+about technology-agnostic documents do not apply. Follow
+[[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] for code changes.
+
+- Read the full assigned source, standing hypotheses and referenced definitions.
+  Preserve every requested conclusion and case. Associate source locators with actual
+  Lean declarations in the existing specification. A prose acceptance criterion,
+  arbitrary `Prop` parameter or record containing the desired conclusion is not `P`.
+- Discover the available upstream CLI and MCP tools in this workflow. Read their
+  actual help or tool schemas and the project's library pins before use. Follow
+  Google's pinned [formalize skill](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/.agents/skills/formalize/SKILL.md)
+  and [agent instructions](https://github.com/google-deepmind/formal-papers/blob/e40841e338ca701766205118b02a9f4339ceef94/AGENTS.md)
+  for source reading and library reuse. Search the available Mathlib, TauCeti, Cslib
+  and PaperLib sources with their existing tools; inspect declaration types and
+  definition bodies at the actual dependency revisions. Search summaries do not
+  replace source inspection. Implement missing semantic definitions in this workflow.
+- Write all owned Lean in `~/gitclones/lean-categories`. State the actual hypotheses,
+  quantifier order, universes, domains, codomains, maps and relations. A universal
+  property includes existence, uniqueness and compatibility on the actual maps.
+  Preserve the source domain and conclusions; do not assume the result or substitute
+  a surrogate object. Other repositories refer to the exact formal-owner sources.
+- Compile the module containing `P` with its actual definitions and dependencies.
+  Inspect its elaborated type and unfolded definitions against the source. `P` must
+  elaborate without assuming its own truth; statement compilation does not require
+  a proof of `P`. Complete source correspondence and semantic definitions here.
+- Supply the exact committed module, declaration and dependency pins defining `P`
+  to the native workflow's output binding. Use its actual compiler check before
+  submission. The handoff fixes `P` and its semantics for proof/disproof; neither a
+  subsequent proof attempt nor a counterexample can reopen this workflow.
+- Preserve the original assignment's editorial, consumer and external delivery
+  requirements in the existing specification. The proof workflow completes those
+  applicable obligations after its mathematical check without changing `P`.
+
 ## Pre-Execution Checks
 
 **Check for extension hooks (before specification)**:
@@ -120,7 +159,8 @@ Given that feature description, do this:
 
 5. **IF EXISTS**: Load `.specify/memory/constitution.md` for project principles and governance constraints.
 
-6. Follow this execution flow:
+6. Follow this execution flow for software; mathematical work uses the compiled
+   statements and source correspondence required above:
     1. Parse user description from arguments
        If empty: ERROR "No feature description provided"
     2. Extract key concepts from description
@@ -148,9 +188,9 @@ Given that feature description, do this:
 
 7. Write the specification to SPEC_FILE using the template structure, replacing placeholders with concrete details derived from the feature description (arguments) while preserving section order and headings.
 
-8. **Specification Quality Validation**: After writing the initial spec, validate it against quality criteria:
+8. **Specification Quality Validation**: For mathematics, complete the native statement checks and source comparison above. The checklist procedure below applies to software:
 
-   a. **Create Spec Quality Checklist**: Generate a checklist file at `SPECIFY_FEATURE_DIRECTORY/checklists/requirements.md` using the checklist template structure with these validation items:
+   a. **Create Spec Quality Checklist**: Generate a checklist file at `SPECIFY_FEATURE_DIRECTORY/checklists/requirements.md` using the checklist template structure:
 
       ```markdown
       # Specification Quality Checklist: [FEATURE NAME]
@@ -257,6 +297,9 @@ Report completion to the user with:
 
 ## Quick Guidelines
 
+These software guidelines do not remove mathematical declarations or their semantics
+from a mathematical specification.
+
 - Focus on **WHAT** users need and **WHY**.
 - Avoid HOW to implement (no tech stack, APIs, code structure).
 - What the user sees and does is WHAT. For each story with an interface, state each screen, its elements, their arrangement, and each of its states.
@@ -318,6 +361,7 @@ Success criteria must be:
 
 ## Done When
 
-- [ ] Specification written to `SPEC_FILE` and validated against quality checklist
+- [ ] Specification written to `SPEC_FILE` and validated by the applicable mathematical or software checks
+- [ ] Mathematical work outputs compiled, source-faithful `P` with its semantic definitions and immutable source binding for the separate proof/disproof workflow
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
-- [ ] Completion reported to user with feature directory, spec file path, and checklist results
+- [ ] Completion reported with the feature directory, specification path and applicable check results

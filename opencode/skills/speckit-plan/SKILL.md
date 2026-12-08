@@ -16,6 +16,31 @@ $ARGUMENTS
 
 You **MUST** consider the user input before proceeding (if not empty).
 
+## Mathematical planning
+
+Use this skill for mathematics only within the native `research-plan`
+statement-definition workflow. Load the full source and formal declarations required
+by [[speckit-specify/SKILL#mathematical-specifications|speckit-specify]]. Follow
+[[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] for code changes.
+
+- Plan and complete the source reading, library reuse, semantic definitions and
+  statement compilation needed to output literal `P`. Discover the actual upstream
+  tools and native checker commands here; record their concrete invocations in the
+  existing plan or validation guide. Do not invent unavailable commands or wrappers.
+- Keep owned Lean in `~/gitclones/lean-categories`. Other repositories reference its
+  exact statement commit, modules and declarations. Use the existing feature
+  artifacts; software data-model and API-contract templates do not replace Lean.
+- Resolve missing definitions and failed statement checks before the statement
+  workflow completes. Preserve every obligation in the assigned source. Bind the
+  completed `P`, its semantic definitions and dependencies as the immutable input
+  to the separate `research-task` proof/disproof workflow.
+- Proof/disproof does not invoke this skill, revise this plan's statement authority
+  or return to statement formalization. Its checked output must have type `P` or
+  `¬ P` for the exact input; a different proposition does not resolve that task.
+- Retain the original assignment's applicable editorial, consumer and external
+  delivery requirements after the native proof check. Keep independent kernel
+  replay in that check; use native Lake's `--paranoid` option.
+
 ## Pre-Execution Checks
 
 **Check for extension hooks (before planning)**:
@@ -53,6 +78,10 @@ You **MUST** consider the user input before proceeding (if not empty).
 - If no hooks are registered or `.specify/extensions.yml` does not exist, skip silently
 
 ## Outline
+
+For mathematics, use the mathematical planning requirements above and the native
+workflow's existing feature artifacts. The software design phases below apply to
+software assignments; they do not create a second mathematical workflow.
 
 1. **Setup**: Run `.specify/scripts/bash/setup-plan.sh --json` from repo root and parse JSON for FEATURE_SPEC, IMPL_PLAN, FEATURE_DIR, BRANCH. For single quotes in args like "I'm Groot", use escape syntax: e.g 'I'\''m Groot' (or double-quote if possible: "I'm Groot").
 
@@ -162,5 +191,6 @@ Command ends after Phase 1 design. Report branch, IMPL_PLAN path, and generated 
 ## Done When
 
 - [ ] Plan workflow executed and design artifacts generated
+- [ ] Mathematical planning completes the definitions and compiled `P`, with actual native check commands and an immutable handoff to proof/disproof
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with branch, plan path, and generated artifacts

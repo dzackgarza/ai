@@ -1,15 +1,34 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["pydantic>=2"]
+# ///
 from __future__ import annotations
 
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import re
 import subprocess
+import sys
 from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from collections.abc import Iterator
+from typing import TypeVar
+
+from pydantic import BaseModel, TypeAdapter
+
+from lean_actions import (
+    AcceptedStatementReview, CheckedProofResult, ComparatorInputs, GateChoice,
+    MathAssignment, NativeRun, PreparedReview, ProofBinding,
+    ProofExport, PublicationResult, ReadyResult, ReviewedStatement, ShellOutput,
+    StatementBinding, StatementDefinition, StatementReviewRecord, compare_proof,
+)
+from lean_statement import ComparatorConfiguration, LeanName, StatementArtifacts
+
+ResultModel = TypeVar("ResultModel", bound=BaseModel)
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
@@ -23,6 +42,14 @@ RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
     "qual-corpus", "lattice-records", "research-contract", "research-infrastructure",
 }
+MATHEMATICAL_DOMAINS = {
+    "mathematical-research", "lean-formalization", "mathematical-computation",
+    "qual-corpus", "lattice-records", "research-contract",
+}
+ASSIGNMENT_INPUTS = (
+    "work_unit", "feature_directory", "task_ids", "plan_revision", "domain",
+    "plan_authority", "allocation",
+)
 
 
 def native(*args: str) -> dict:
@@ -57,9 +84,270 @@ def current(run_id: str) -> dict:
     return state
 
 
+def run_state(run_id: str) -> NativeRun:
+    if not re.fullmatch(r"[a-f0-9-]+", run_id):
+        raise SystemExit("Use an actual native workflow run ID.")
+    return NativeRun.model_validate_json((run_directory(run_id) / "state.json").read_text())
+
+
 def run_inputs(run_id: str) -> dict:
     path = Path(".specify/workflows/runs") / run_id / "state.json"
     return json.loads(path.read_text())["inputs"]
+
+
+def completed_shell(state: NativeRun, step_id: str, result_model: type[ResultModel]) -> ResultModel:
+    step = state.step_results[step_id]
+    if step.type != "shell" or step.status != "completed":
+        raise SystemExit(f"Native workflow {state.run_id} has no successful {step_id} output.")
+    result = ShellOutput.model_validate_json(json.dumps(step.output))
+    if result.exit_code:
+        raise SystemExit(f"Native workflow {state.run_id} failed at {step_id}.")
+    return result_model.model_validate_json(json.dumps(result.data))
+
+
+def lean_project(value: Path) -> Path:
+    if not value.is_absolute() or not value.is_dir():
+        raise SystemExit("Use the absolute path of the owning lean-categories project.")
+    project = value.resolve(strict=True)
+    origin = subprocess.check_output(
+        ["git", "-C", str(project), "config", "--get", "remote.origin.url"], text=True,
+    ).strip()
+    if not re.fullmatch(r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)[A-Za-z0-9_.-]+/lean-categories(?:\.git)?/?", origin):
+        raise SystemExit("Owned mathematical Lean statements and proofs belong to lean-categories.")
+    return project
+
+
+def lean_name(value: str) -> str:
+    return TypeAdapter(LeanName).validate_python(value, strict=True)
+
+
+def statement_inputs(state: NativeRun) -> StatementBinding:
+    if state.workflow_id != "research-plan" or state.inputs["domain"] not in MATHEMATICAL_DOMAINS:
+        raise SystemExit("Only the mathematical statement workflow defines the proposition.")
+    supplied = StatementDefinition.model_validate_json(json.dumps({
+        key: state.inputs[key] for key in (*ASSIGNMENT_INPUTS, "lean_project", "statement_module", "proposition")
+    }))
+    assignment = MathAssignment.model_validate_json(
+        supplied.model_dump_json(exclude={"lean_project", "statement_module", "proposition"})
+    )
+    return StatementBinding(
+        project=lean_project(supplied.lean_project), statement_module=supplied.statement_module,
+        proposition=supplied.proposition, binding=assignment,
+    )
+
+
+def reviewed_statement(state: NativeRun) -> ReviewedStatement:
+    source = statement_inputs(state)
+    if completed_shell(state, "bind-lean-statement", StatementBinding) != source:
+        raise SystemExit("The statement workflow inputs changed after its statement assignment.")
+    completed_shell(state, "check-lean-statement", StatementArtifacts)
+    review = completed_shell(state, "review-statement", AcceptedStatementReview)
+    prepared = completed_shell(state, "prepare-statement-review", PreparedReview)
+    directory = prepared.directory.resolve()
+    if not directory.is_relative_to(run_directory(state.run_id) / "reviews"):
+        raise SystemExit("Use the producer's actual independent statement review.")
+    request = (directory / "request.json").read_bytes()
+    if hashlib.sha256(request).hexdigest() != prepared.request_sha256:
+        raise SystemExit("The independently reviewed statement request changed.")
+    record = StatementReviewRecord.model_validate_json(request)
+    if record.run_id != state.run_id:
+        raise SystemExit("The statement review belongs to another workflow occurrence.")
+    for name, digest in record.files.items():
+        if hashlib.sha256((directory / name).read_bytes()).hexdigest() != digest:
+            raise SystemExit("Reviewed artifact changed: " + name)
+    statement = record.statement
+    if (statement.project, statement.statement_module, statement.proposition) != (source.project, source.statement_module, source.proposition):
+        raise SystemExit("The reviewed native statement differs from its assigned declaration.")
+    paths = [
+        statement.statement_export, statement.statement_check, statement.statement_source,
+        statement.proposition_print, *statement.project_inputs.values(),
+    ]
+    for challenge in (statement.outcomes.proved, statement.outcomes.refuted):
+        paths.extend((challenge.config, challenge.challenge_export, challenge.challenge_source))
+    if any(not path.is_file() or path.resolve().parent != directory or path.name not in record.files for path in paths):
+        raise SystemExit("Use the independently reviewed producer artifacts.")
+    return ReviewedStatement(statement=statement, publication=review.publication)
+
+
+def statement_output(run_id: str, assignment: MathAssignment) -> ReviewedStatement:
+    state = run_state(run_id)
+    if state.workflow_id != "research-plan" or state.status != "completed":
+        raise SystemExit("Mathematical proof requires a completed statement workflow.")
+    source = statement_inputs(state)
+    if (source.binding.feature_directory, source.binding.task_ids, source.binding.plan_revision, source.binding.domain) != (assignment.feature_directory, assignment.task_ids, assignment.plan_revision, assignment.domain):
+        raise SystemExit("The completed statement workflow belongs to a different assigned task or approved revision.")
+    result = reviewed_statement(state)
+    completed_shell(state, "verify-statement-publication", PublicationResult)
+    statement = result.statement
+    version = subprocess.check_output(["lake", "env", "lean", "--version"], cwd=statement.project, text=True).strip()
+    if version != statement.lean_version:
+        raise SystemExit("The proof runtime must use the statement workflow's Lean toolchain.")
+    return result
+
+
+def proof_inputs(state: NativeRun) -> ProofBinding:
+    inputs = state.inputs
+    if state.workflow_id != "research-task" or inputs["domain"] not in MATHEMATICAL_DOMAINS:
+        raise SystemExit("Only the mathematical proof workflow consumes a completed statement.")
+    if any(inputs.get(key) for key in ("lean_project", "statement_module", "proposition")):
+        raise SystemExit("The statement workflow supplies the proposition.")
+    if not inputs["statement_run"]:
+        raise SystemExit("Mathematical proof requires --statement-run for a completed statement workflow.")
+    ready = completed_shell(state, "read-mathematical-task", ReadyResult)
+    if not ready.ready:
+        raise SystemExit("The approved task allocation is not ready: " + ready.reason)
+    if "check-mathematical-task-authority" in state.step_results:
+        ready = completed_shell(state, "check-mathematical-task-authority", ReadyResult)
+        if not ready.ready:
+            raise SystemExit("The approved task allocation changed: " + ready.reason)
+    assignment = MathAssignment.model_validate_json(json.dumps({key: inputs[key] for key in ASSIGNMENT_INPUTS}))
+    reviewed = statement_output(inputs["statement_run"], assignment)
+    statement = reviewed.statement
+    result = ProofBinding(
+        project=statement.project, statement_module=statement.statement_module,
+        proposition=statement.proposition, lake=statement.lake, lean_version=statement.lean_version,
+        theorem_name=statement.theorem_name, statement_export=statement.statement_export,
+        statement_check=statement.statement_check, statement_source=statement.statement_source,
+        proposition_print=statement.proposition_print, project_inputs=statement.project_inputs,
+        export_targets=statement.export_targets, outcomes=statement.outcomes,
+        statement_run=inputs["statement_run"], solution_module=inputs["solution_module"],
+        binding=assignment, publication=reviewed.publication,
+    )
+    if "bind-lean-proof" in state.step_results and state.step_results["bind-lean-proof"].status == "completed":
+        if completed_shell(state, "bind-lean-proof", ProofBinding) != result:
+            raise SystemExit("Consume the original statement output and task assignment unchanged.")
+    return result
+
+
+def proof_config(state: NativeRun) -> ComparatorInputs:
+    bound = proof_inputs(state)
+    choice = GateChoice.model_validate_json(json.dumps(state.step_results["solve-mathematical-task"].output))
+    challenge = bound.outcomes.proved if choice.choice == "proved" else bound.outcomes.refuted
+    config = ComparatorConfiguration.model_validate_json(challenge.config.read_text())
+    if config.challenge_module != challenge.challenge_module or config.theorem_names != ["result"] or config.definition_names != [] or config.permitted_axioms != ["propext", "Quot.sound", "Classical.choice"]:
+        raise SystemExit("Preserve the native challenge configuration.")
+    config.solution_module = bound.solution_module
+    path = run_directory(state.run_id) / "comparator.json"
+    path.write_text(config.model_dump_json(indent=2) + "\n")
+    return ComparatorInputs(
+        project=bound.project, config=path, challenge_export=challenge.challenge_export,
+        outcome=choice.choice, solution_module=bound.solution_module,
+        solution_export=run_directory(state.run_id) / "solution.ndjson",
+        export_targets=bound.export_targets,
+    )
+
+
+def lean_sources(project: Path, module: str) -> list[Path]:
+    imports = TypeAdapter(list[str]).validate_json(subprocess.check_output(
+        ["lake", "query", "--json", f"+{module}:transImports"], cwd=project, text=True,
+    ))
+    targets = [f"+{name}:lean" for name in dict.fromkeys([module, *imports])]
+    queried = subprocess.check_output(["lake", "query", "--json", *targets], cwd=project, text=True)
+    paths = [Path(TypeAdapter(str).validate_json(line)) for line in queried.splitlines() if line.strip()]
+    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], cwd=project, text=True).strip())
+    native_root = Path(subprocess.check_output(["lake", "env", "git", "rev-parse", "--show-toplevel"], cwd=project, text=True).strip())
+    owned = [(root / path.relative_to(native_root)).resolve(strict=True) for path in paths if path.is_relative_to(native_root) and ".lake" not in path.relative_to(native_root).parts]
+    if not paths or not paths[0].is_relative_to(native_root) or not owned:
+        raise SystemExit("The submitted Lean module must be source owned by lean-categories.")
+    owned.extend(project / name for name in ("lakefile.toml", "lakefile.lean", "lake-manifest.json", "lean-toolchain") if (project / name).is_file())
+    relative = [str(path.relative_to(root)) for path in owned]
+    subprocess.check_output(["git", "ls-files", "--error-unmatch", "--", *relative], cwd=root)
+    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=all", "--", *relative], cwd=root):
+        raise SystemExit("Commit the actual Lean source and its owned dependencies before checking or publishing it.")
+    return owned
+
+
+def export_lean_source(project: Path, module: str, targets: list[str], directory: Path, export: Path) -> str:
+    sources = lean_sources(project, module)
+    root = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], cwd=project, text=True).strip())
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    subprocess.run(["lake", "build", f"+{module}:olean"], cwd=project, stdout=sys.stderr, check=True)
+    private_source = directory.joinpath(*module.split(".")).with_suffix(".lean")
+    private_source.parent.mkdir(parents=True, exist_ok=True)
+    private_source.write_bytes(subprocess.check_output(
+        ["git", "show", f"{revision}:{sources[0].relative_to(root).as_posix()}"], cwd=project,
+    ))
+    native_directory = Path(subprocess.check_output(["lake", "env", "realpath", "-e", str(directory)], cwd=project, text=True).strip())
+    native_source = native_directory / private_source.relative_to(directory)
+    subprocess.run(
+        ["lake", "env", "lean", "-R", str(native_directory), "-o", str(native_source.with_suffix(".olean")), str(native_source)],
+        cwd=project, stdout=sys.stderr, check=True,
+    )
+    lean_path = subprocess.check_output(["lake", "env", "printenv", "LEAN_PATH"], cwd=project, text=True).strip()
+    with export.open("w") as stream:
+        subprocess.run(
+            ["lake", "env", "env", f"LEAN_PATH={native_directory}{os.pathsep}{lean_path}", "leanexport", module, "--", *targets],
+            cwd=project, stdout=stream, check=True,
+        )
+    if lean_sources(project, module) != sources or subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip() != revision:
+        raise SystemExit("The owned source changed during native compilation.")
+    return revision
+
+
+def proof_export(state: NativeRun) -> ProofExport:
+    result = proof_config(state)
+    revision = export_lean_source(
+        result.project, result.solution_module, result.export_targets,
+        run_directory(state.run_id) / "compiled-solution", result.solution_export,
+    )
+    return ProofExport(
+        project=result.project, config=result.config, challenge_export=result.challenge_export,
+        outcome=result.outcome, solution_module=result.solution_module,
+        solution_export=result.solution_export, export_targets=result.export_targets,
+        source_revision=revision,
+    )
+
+
+def owner_publication(project: Path, revision: str) -> PublicationResult:
+    remote = subprocess.check_output(
+        ["git", "ls-remote", "--exit-code", "origin", "refs/heads/main"], cwd=project, text=True,
+    ).split()[0]
+    if subprocess.run(["git", "cat-file", "-e", remote + "^{commit}"], cwd=project, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        subprocess.run(
+            ["git", "fetch", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance", "origin", "refs/heads/main"],
+            cwd=project, stdout=sys.stderr, check=True,
+        )
+    if subprocess.run(["git", "merge-base", "--is-ancestor", revision, remote], cwd=project).returncode:
+        raise SystemExit("The checked Lean source is not published on the owning origin/main.")
+    return PublicationResult(verified=True, project=project, revision=revision, ref="refs/heads/main", remote_revision=remote)
+
+
+def statement_publication(state: NativeRun) -> PublicationResult:
+    statement = reviewed_statement(state).statement
+    project = lean_project(statement.project)
+    version = subprocess.check_output(["lake", "env", "lean", "--version"], cwd=project, text=True).strip()
+    if version != statement.lean_version:
+        raise SystemExit("Publish with the statement workflow's Lean toolchain.")
+    current_export = run_directory(state.run_id) / "published-statement.ndjson"
+    revision = export_lean_source(
+        project, statement.statement_module, [statement.proposition],
+        run_directory(state.run_id) / "published-statement", current_export,
+    )
+    if current_export.read_bytes() != statement.statement_export.read_bytes():
+        raise SystemExit("The published statement differs from the reviewed proposition.")
+    return owner_publication(project, revision)
+
+
+def proof_publication(state: NativeRun) -> PublicationResult:
+    bound = proof_inputs(state)
+    checked = completed_shell(state, "check-published-lean-result", CheckedProofResult)
+    project = lean_project(bound.project)
+    sources = lean_sources(project, bound.solution_module)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    if revision != checked.source_revision:
+        if subprocess.run(["git", "merge-base", "--is-ancestor", checked.source_revision, revision], cwd=project).returncode or subprocess.run(["git", "diff", "--quiet", checked.source_revision, revision, "--", *(str(path) for path in sources)], cwd=project).returncode:
+            raise SystemExit("The published source differs from the checked source.")
+    return owner_publication(project, checked.source_revision)
+
+
+
+
+def retired_mathematical_task(state: dict) -> bool:
+    return (
+        state["workflow_id"] == "research-task"
+        and run_inputs(state["run_id"]).get("domain") in MATHEMATICAL_DOMAINS
+        and "statement_run" not in definition(state["run_id"]).get("inputs", {})
+    )
 
 
 def work_identity(value: str) -> str:
@@ -158,7 +446,7 @@ def describe(state: dict, *, include_context: bool = False) -> dict:
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
     state["binding"] = {
-        key: inputs[key] for key in ("feature_directory", "task_ids", "plan_revision", "domain", "plan_authority")
+        key: inputs[key] for key in ("feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "lean_project", "statement_module", "proposition", "statement_run", "solution_module")
         if key in inputs
     }
     if inputs.get("supersedes"):
@@ -178,7 +466,7 @@ def describe(state: dict, *, include_context: bool = False) -> dict:
     if block_reason and state["status"] == "paused" and gate:
         state["execution_state"] = "blocked_dependency"
         state["block"] = {"reason": block_reason}
-    if state["workflow_id"] in RETIRED or (
+    if state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
         state["workflow_id"] == "openmath-orchestrator" and "reconcile_result" not in inputs
     ):
         state["execution_state"] = "retired_workflow"
@@ -243,6 +531,11 @@ def main() -> None:
     start.add_argument("--domain", help="Domain of the assigned research work.")
     start.add_argument("--authority", help="Exact owner-fixed or independent planning-approval locator.")
     start.add_argument("--allocation", help="The existing allocator's authenticated assignment.")
+    start.add_argument("--lean-project", help="Statement phase: absolute path of the owning lean-categories project.")
+    start.add_argument("--statement-module", help="Statement phase: actual Lean module defining the proposition.")
+    start.add_argument("--proposition", help="Statement phase: fully qualified declaration of type Prop.")
+    start.add_argument("--statement-run", help="Proof phase: completed native mathematical research-plan run.")
+    start.add_argument("--solution-module", help="Proof phase: Lean module providing theorem result for P or Not P.")
     start.add_argument("work_unit")
     commands.add_parser(
         "list", help="List the runs of every shared workflow in the current project."
@@ -278,6 +571,19 @@ def main() -> None:
         help="Resume a failed or interrupted native engine step without submitting a stage verdict.",
     )
     recover.add_argument("run_id")
+    for name, help_text in (
+        ("statement-inputs", "Validate the native statement workflow's mathematical assignment."),
+        ("proof-inputs", "Validate a completed statement output before native proof work."),
+        ("proof-config", "Prepare the native comparator configuration for the submitted proof."),
+        ("proof-export", "Compile the submitted committed source and export its actual proof term."),
+        ("statement-publication", "Check and verify publication of the reviewed Lean statement."),
+        ("proof-publication", "Verify publication of the source accepted by native Lean Comparator."),
+    ):
+        internal = commands.add_parser(name, help=help_text)
+        internal.add_argument("run_id")
+    check_proof = commands.add_parser("check-proof", help="Compile the committed candidate and invoke native Lean Comparator.")
+    check_proof.add_argument("run_id")
+    check_proof.add_argument("--report", type=Path, required=True)
     args = parser.parse_args()
     root_override = os.environ.get("SPECIFY_INIT_DIR")
     if root_override:
@@ -285,6 +591,19 @@ def main() -> None:
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
     if not Path(".specify").is_dir() or Path(".specify").is_symlink():
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
+
+    if args.command == "check-proof":
+        result = compare_proof(proof_export(run_state(args.run_id)), args.report)
+        print(result.model_dump_json(by_alias=True))
+        return
+    if args.command in {"statement-inputs", "proof-inputs", "proof-config", "proof-export", "statement-publication", "proof-publication"}:
+        actions = {
+            "statement-inputs": statement_inputs, "proof-inputs": proof_inputs,
+            "proof-config": proof_config, "proof-export": proof_export,
+            "statement-publication": statement_publication, "proof-publication": proof_publication,
+        }
+        print(actions[args.command](run_state(args.run_id)).model_dump_json(by_alias=True))
+        return
 
     with lock(allocate=args.command == "start" and args.workflow == "research-task"):
         runs = native("status")["runs"]
@@ -321,10 +640,20 @@ def main() -> None:
                     "domain": args.domain,
                     "plan_authority": args.authority,
                     "allocation": args.allocation,
+                    "lean_project": args.lean_project,
+                    "statement_module": args.statement_module,
+                    "proposition": args.proposition,
+                    "statement_run": args.statement_run,
+                    "solution_module": args.solution_module,
                 }.items() if value is not None
             }
             if args.workflow == "research-task":
-                if set(binding) != {"feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "allocation"} or not args.authority.strip():
+                required = {"feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "allocation"}
+                if args.domain in MATHEMATICAL_DOMAINS:
+                    required.update({"statement_run", "solution_module"})
+                    if not args.statement_run or not args.solution_module:
+                        raise SystemExit("Mathematical proof requires --statement-run for a completed statement workflow and --solution-module.")
+                if set(binding) != required or not args.authority.strip():
                     raise SystemExit("Bind the assigned task with --feature, --tasks, --plan-revision, --domain, --authority and --allocation.")
                 if not re.fullmatch(r"T[0-9]+(?:,T[0-9]+)*", args.tasks):
                     raise SystemExit("Use exact ordered Spec Kit task IDs.")
@@ -336,12 +665,26 @@ def main() -> None:
                 if feature.is_absolute() or ".." in feature.parts or not feature.parts or feature.as_posix() != args.feature:
                     raise SystemExit("Use a repository-relative native feature directory.")
                 identity = f"{args.feature}:{args.tasks}"
+                if args.domain in MATHEMATICAL_DOMAINS:
+                    lean_name(args.solution_module)
+                    statement_output(args.statement_run, MathAssignment.model_validate_json(json.dumps({
+                        "work_unit": identity,
+                        **{key: binding[key] for key in ASSIGNMENT_INPUTS if key != "work_unit"},
+                    })))
             elif args.workflow == "research-plan":
-                if set(binding) != {"feature_directory", "domain", "plan_authority", "allocation"} or not args.authority.strip():
+                required = {"feature_directory", "domain", "plan_authority", "allocation"}
+                if args.domain in MATHEMATICAL_DOMAINS:
+                    required.update({"task_ids", "plan_revision", "lean_project", "statement_module", "proposition"})
+                    if not args.lean_project or not args.statement_module or not args.proposition or not args.tasks or not args.plan_revision:
+                        raise SystemExit("Mathematical statement work requires --tasks, --plan-revision, --lean-project, --statement-module and --proposition.")
+                if set(binding) != required or not args.authority.strip():
                     raise SystemExit("Bind an authorized planning assignment with --feature, --domain, --authority and --allocation.")
                 feature = Path(args.feature)
                 if feature.is_absolute() or ".." in feature.parts or not feature.parts or feature.as_posix() != args.feature:
                     raise SystemExit("Use a repository-relative native feature directory.")
+                if args.domain in MATHEMATICAL_DOMAINS:
+                    supplied = StatementDefinition.model_validate_json(json.dumps({"work_unit": identity, **binding}))
+                    lean_project(supplied.lean_project)
             elif binding:
                 raise SystemExit("Feature/task binding options belong to the research planning/execution workflows.")
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
@@ -394,7 +737,14 @@ def main() -> None:
                     raise SystemExit("Use the predecessor's original cycle identity.")
                 if predecessor["workflow_id"] == "research-task":
                     previous = run_inputs(args.supersede)
-                    if args.workflow == "research-task" and previous.get("feature_directory") == args.feature and previous.get("task_ids") == args.tasks:
+                    if previous.get("domain") in MATHEMATICAL_DOMAINS:
+                        if args.workflow != "research-task" or args.domain != previous["domain"]:
+                            raise SystemExit("A mathematical proof run cannot return to statement planning or change domain.")
+                        if not retired_mathematical_task(predecessor):
+                            raise SystemExit("Resume the same proof workflow against its original statement output.")
+                        if any(previous.get(key) != binding.get(key) for key in ("feature_directory", "task_ids", "plan_revision")):
+                            raise SystemExit("Retiring the old mathematical route does not change its assigned task or approved revision.")
+                    elif args.workflow == "research-task" and previous.get("feature_directory") == args.feature and previous.get("task_ids") == args.tasks:
                         terminal = predecessor["status"] == "failed" and predecessor.get("current_step_id") == "task-not-complete-failure"
                         reopened = predecessor["status"] == "completed" and previous.get("plan_revision") != args.plan_revision
                         if not terminal and not reopened:
@@ -465,6 +815,8 @@ def main() -> None:
                 )
             if matches:
                 existing = matches[0]["run_id"]
+                if retired_mathematical_task(current(existing)):
+                    raise SystemExit(f"Mathematical run {existing} is retired. Use --supersede with the same assignment and a completed statement workflow.")
                 if any(run_inputs(existing).get(k) != v for k, v in binding.items()):
                     raise SystemExit(f"Existing run {existing} has a different binding. Resume it at its actual native stage.")
                 output(describe(current(existing), include_context=True))
@@ -493,6 +845,8 @@ def main() -> None:
             return
         if state["workflow_id"] in RETIRED:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
+        if retired_mathematical_task(state):
+            raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
         if state["workflow_id"] == "openmath-orchestrator" and "reconcile_result" not in run_inputs(args.run_id):
             raise SystemExit("This obsolete cycle predates role separation; preserve it and start the authorized successor.")
         saved_inputs = run_inputs(args.run_id)

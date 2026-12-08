@@ -196,6 +196,10 @@
       "environment": {
         "ASEPRITE_PATH": "/home/dzack/gitclones/aseprite/build/bin/aseprite"
       }
+    },
+    "octo": {
+      "type": "remote",
+      "url": "https://search.octo.axiomatic-ai.com/mcp/"
     }
   },
   "default_agent": "interactive",

@@ -5,55 +5,54 @@ verifies the proof against the formal statement, never that the formal statement
 means what the informal problem says.** Every other gate in
 [[mathematics/research/references/formal-release|formal-release]] assumes the
 statement is right; this file owns making that assumption earn its keep.
-Parent: [[mathematics/research/research|mathematical-research]]. Grounded in the
-2026 Erdős-resolution ecosystem: the `leanprover/comparator` protocol
+Parent: [[mathematics/research/research|mathematical-research]]. The native checker
+is [Lake's `comparator` command][lake-check]. The examples below come from the
+2026 Erdős-resolution ecosystem's Challenge/Solution protocol
 (`kim-em/erdos-unit-distance`, `frenzymath/Anderson-Conjecture`,
 `nick-kuhn/erdos-619`) and the `agenticsnz/unsorry` red-team findings.
 
 ## The Challenge/Solution protocol
 
-The community-standard trust-minimization unit is a two-file split checked by
-`leanprover/comparator`:
+Use the native statement and proof workflows in
+`~/ai/spec-kit/workflows/README.md`. Their Challenge/Solution input is checked by
+`lake comparator`, using the toolchain supplied by the completed statement run:
 
-- **`Challenge.lean`** — imports *only* Mathlib, states the target theorem,
-  and closes it with `sorry`. This is the **trusted statement anchor**: the
-  one file a human must read. `sorry` here is deliberate and correct — the
-  challenge file owns the statement, never a proof.
-- **`Solution.lean`** — imports the untrusted proof library, re-declares the
-  challenge's definitions verbatim, and closes the same-named theorem by
-  definitional equality with the library's result.
-- **`config.json`** — a declarative contract, not prose: challenge/solution
-  module names, `theorem_names`, `permitted_axioms`
-  (`["propext","Quot.sound","Classical.choice"]`).
+- **Challenge module** — the statement workflow elaborates the intended `P`
+  over complete definitions and pinned imports in `lean-categories`. Target proof
+  holes identify the problem to solve; definition holes do not supply its objects.
+  The workflow's independent source-fidelity review reads the statement, its
+  defining bodies and the original source before that workflow completes.
+- **Solution module** — the separate proof workflow supplies the full proof or
+  refutation of that `P`. Its definitions and target remain those supplied by the
+  completed statement workflow.
+- **Native comparator configuration** — the workflow binds the challenge and
+  solution modules and the nonempty `theorem_names` list. Keep `definition_names`
+  empty and permit only `propext`, `Quot.sound` and `Classical.choice`.
 
-Comparator rebuilds both modules in a sandbox (`landrun`), exports both with
-`lean4export`, checks the solution theorem's type equals the challenge's,
-checks the axiom set against the whitelist, and replays the proof through the
-kernel — optionally through a second independent kernel (`nanoda`, Rust).
-The resulting trust surface is stated in one line: *the Lean kernel, Mathlib,
-`Challenge.lean`, and comparator itself; the proof library does NOT need to be
-trusted.* This is strictly stronger than a statement-file SHA freeze: the
-alignment is executable, and it catches definition drift between challenge
-and solution automatically.
+Run the workflow's source-bound checker recipe. Native Lake builds and exports
+inside `bwrap`, uses its bundled `leanexport`, compares exported declarations and
+their defining dependencies, checks the permitted axiom closure and replays the
+proof. Use `--paranoid`: Lean's default kernel, Lean paranoid, lean4lean, nanoda,
+con-leche and con-ron must all succeed. `lake check --paranoid` can check a project
+without a challenge; it does not replace the workflow's comparison against `P`.
 
 Operational notes:
 
-- Turn the second kernel on. Both audited repos shipped `"enable_nanoda":
-  false` — the independent-kernel replay was available and unused.
-- Sandbox the verifier and **smoke-test the sandbox** before trusting its
-  verdict (`erdos-619` runs `landrun … -add-exec echo hello` in CI first).
-  Pin the sandbox to a released tag; a raw VCS revision can vanish.
-- Any dev escape hatch must be env-gated and loud ("for non-adversarial
-  wiring tests only").
+- Use the existing shared Sage runtime and its sandboxed checker. A sandbox
+  failure requires repair at that runtime's owner; it is not permission to
+  disable isolation or accept an unchecked result.
+- Supply the challenge from the completed statement producer. Candidate code and
+  candidate-supplied exports cannot replace that input.
+- Keep independent kernel replay and all native source/export checks enabled.
 
-## The trusted file is the whole trust surface — keep it small, audit it first
+## Inspect the statement and its definitions before proof work
 
 - Everything in `Challenge.lean` is trusted, **including its definitions**. A
   misformalized definition inside the challenge file is invisible to
   comparator (`Anderson-Conjecture` defines `IsQuasiComplete` inside the
-  trusted file — a reviewer must check that definition by hand). Prefer
+  trusted file — source review must inspect that definition). Prefer
   Mathlib vocabulary; every bespoke definition in the trusted file is a new
-  human obligation.
+  source-correspondence obligation in the statement workflow.
 - **Audit the statement before spending prover time.** The cheapest,
   highest-leverage gate in the whole pipeline: a statement-level audit of
   `kim-em/erdos-unit-distance` caught two bugs in `key_inequality` before any
@@ -92,27 +91,25 @@ the kernel and all wrong:
 
 ## Bind mechanically, anchor outside the attacker's reach
 
-- **Definitional-equality binding, not byte comparison.** Bind the proved
-  declaration to the goal statement by `isDefEq` on elaborated types
-  (`unsorry` ADR-011); source-level text comparison is simultaneously too
-  strict (whitespace, notation) and too weak (renaming).
+- **Compare the actual declarations.** Use the native comparator on the
+  statement producer's and proof candidate's exports. A source hash alone does
+  not establish that the candidate proves the supplied proposition.
 - **In an attacker-controlled tree, in-tree integrity checks are circular.**
   A PR that rewrites the statement file *and* its recorded SHA *and* the
   index entry passes every check derived from its own tree. The one anchor a
-  PR cannot rewrite is the git base ref: make statement files **create-only**
-  against the base ref; a wrong statement gets a new id and the old one is
-  abandoned in place, never edited (ADR-018).
+  proof worker cannot rewrite is the completed statement producer's output.
+  The proof workflow consumes that exact revision and cannot replace `P`,
+  reinterpret a definition or return to statement work.
 - **Vendored benchmark statements need dual fidelity proof.** When claiming
   correspondence to a benchmark repo (e.g. `google-deepmind/formal-conjectures`),
   pin the upstream merge-commit SHA, keep the vendored text byte-identical,
-  *and* keep a branch with a real Lake dependency on that commit containing a
+  *and* use a real Lake dependency on that commit in `lean-categories` with a
   guard `example` that fails to compile unless the vendored right-hand side
   is definitionally identical to upstream's (`erdos-619`).
-- **Dual independent translation** for English→formal at scale: two
-  translators with no read access to each other's output, normalized diff,
-  mismatch routed to a human. Name the residue honestly: a wrong
-  formalization both translators agree on passes everything — this residue
-  is why the trusted-file human read never goes away.
+- **Source correspondence belongs to the statement workflow.** Use its existing
+  independent review to compare the original source and formal declarations.
+  Resolve discrepancies before that workflow completes. Kernel checking
+  establishes the formal proposition, not its correspondence to informal prose.
 
 ## Resolving a problem negatively
 
@@ -127,22 +124,20 @@ A negation flips the statement discipline:
   arbitrary `V` to your witness type (`Fin n`) in the direction
   benchmark-conjecture → repo-conjecture, then refute the repo form. A
   bridge in the other direction proves nothing about the benchmark statement.
-- Ledger the result under the *original* problem with the flip named in the
-  scope ("resolved negatively; the site statement's quantifier order is …")
-  — see [[mathematics/research/references/claim-status|claim-status]].
+- Publish the checked negation under the original assigned problem. Complete its
+  applicable editorial, consumer and external delivery requirements without
+  changing the proposition supplied by the statement workflow.
 
 ## Pin the informal source
 
 The formal statement's meaning is anchored to an informal text — which, in
 practice, is a tweet, a Zulip thread, or a CDN PDF, all mutable:
 
-- At statement-freeze time, archive the informal source and record its
-  SHA-256 alongside the statement hash. Every audited 2026 repo failed this;
-  provenance pointed at live URLs only.
-- Capture the problem page verbatim (`problem_statement.md`): full text,
-  site status banner, tags, extraction date, and a closing attestation —
-  "verbatim, no synthesis or interpretation added." Pin the exact Lean
-  target name next to it so statement ambiguity is resolved in one place.
-- Keep the informal proof blueprint as a first-class artifact, separate from
-  the polished paper, with imported literature quoted verbatim and pinned to
-  resolvable ids (`paper_id`, `theorem_id`).
+- During the statement workflow, retain the exact source version through the
+  repository's existing source-storage route. Cite its precise statement and
+  definition locators from the existing specification and Lean documentation.
+- Keep the original statement, its standing assumptions and relevant source
+  definitions available to the independent source reviewer. A live URL or a
+  paraphrase cannot replace the source that defines the assignment.
+
+[lake-check]: https://github.com/leanprover/lean4/blob/v4.37.0-rc1/src/lake/Lake/CLI/Check.lean

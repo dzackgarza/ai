@@ -1,0 +1,170 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["cyclopts>=5", "pydantic>=2"]
+# ///
+"""Prepare native Lean Comparator inputs from a fully defined proposition."""
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from string import Template
+
+from cyclopts import App
+from pydantic import TypeAdapter, validate_call
+
+from lean_statement import (
+    ChallengeArtifacts,
+    ComparatorConfiguration,
+    NativeToolchain,
+    StatementArtifacts,
+    StatementInput,
+    StatementOutcomes,
+)
+
+app = App()
+
+
+def run_native(
+    command: list[str],
+    project: Path,
+    *,
+    input_text: str | None = None,
+    output: Path | None = None,
+) -> str:
+    """Run the native tool and propagate its failure without interpreting proofs."""
+    if output is None:
+        completed = subprocess.run(
+            command, cwd=project, input=input_text, capture_output=True, text=True,
+        )
+    else:
+        with output.open("w") as stream:
+            completed = subprocess.run(
+                command, cwd=project, input=input_text, stdout=stream,
+                stderr=subprocess.PIPE, text=True,
+            )
+    if completed.stderr:
+        print(completed.stderr, file=sys.stderr, end="")
+    if completed.returncode:
+        if completed.stdout:
+            print(completed.stdout, file=sys.stderr, end="")
+        raise SystemExit(completed.returncode)
+    return completed.stdout or ""
+
+
+@validate_call
+def prepare_statement(args: StatementInput) -> StatementArtifacts:
+    """Build and check P, then export the two fixed native challenge types."""
+    project = args.project.resolve(strict=True)
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    templates = Path(__file__).resolve().parents[1] / "spec-kit/workflows/lean-statement"
+    toolchain = NativeToolchain.model_validate_json((templates / "toolchain.json").read_text())
+
+    lean_version = run_native(["lake", "env", "lean", "--version"], project).strip()
+    build = run_native(["lake", "build", f"+{args.statement_module}:olean"], project)
+    print(build, file=sys.stderr, end="")
+    printed = run_native(
+        ["lake", "env", "lean", "--stdin"], project,
+        input_text=Template((templates / "CheckStatement.lean.in").read_text()).substitute(
+            statement_module=args.statement_module, proposition=args.proposition,
+        ),
+    )
+    lean_path = run_native(["lake", "env", "printenv", "LEAN_PATH"], project).strip()
+    exporter = ["lake", "env", "env", f"LEAN_PATH={output}{os.pathsep}{lean_path}", "leanexport"]
+    statement_export = output / "statement.ndjson"
+    run_native(
+        [*exporter, args.statement_module, "--", args.proposition], project,
+        output=statement_export,
+    )
+    statement_check = output / "statement-check.log"
+    run_native(
+        ["lake", "check", "--from-export", str(statement_export), "--paranoid"], project,
+        output=statement_check,
+    )
+
+    statement_source = output / "statement-source.lean"
+    source_path = TypeAdapter(Path).validate_json(run_native(
+        ["lake", "query", "--json", f"+{args.statement_module}:lean"], project,
+    ), strict=True)
+    run_native(["lake", "env", "cat", str(source_path)], project, output=statement_source)
+    proposition_print = output / "proposition.txt"
+    proposition_print.write_text(printed)
+    project_inputs: dict[str, Path] = {}
+    for name in ("lakefile.toml", "lakefile.lean", "lake-manifest.json", "lean-toolchain"):
+        if (project / name).is_file():
+            shutil.copyfile(project / name, output / name)
+            project_inputs[name] = output / name
+
+    outcomes: dict[str, ChallengeArtifacts] = {}
+    for outcome in ("proved", "refuted"):
+        native_config = ComparatorConfiguration.model_validate_json((templates / f"{outcome}.json").read_text())
+        module = native_config.challenge_module
+        source = output / f"{module}.lean"
+        source.write_text(
+            Template((templates / f"{module}.lean.in").read_text()).substitute(
+                statement_module=args.statement_module, proposition=args.proposition,
+            )
+        )
+        compilation = run_native(
+            ["lake", "env", "lean", "-R", str(output),
+             "-o", str(output / f"{module}.olean"), str(source)], project,
+        )
+        print(compilation, file=sys.stderr, end="")
+        challenge_export = output / f"{outcome}.ndjson"
+        run_native(
+            [*exporter, module, "--", *toolchain.export_targets], project,
+            output=challenge_export,
+        )
+        config = output / f"{outcome}.json"
+        shutil.copyfile(templates / f"{outcome}.json", config)
+        outcomes[outcome] = ChallengeArtifacts(
+            challenge_module=module,
+            challenge_source=source,
+            challenge_export=challenge_export,
+            config=config,
+        )
+
+    return StatementArtifacts(
+        project=project,
+        statement_module=args.statement_module,
+        proposition=args.proposition,
+        lake="lake",
+        lean_version=lean_version,
+        theorem_name="result",
+        statement_export=statement_export,
+        statement_check=statement_check,
+        statement_source=statement_source,
+        proposition_print=proposition_print,
+        project_inputs=project_inputs,
+        export_targets=toolchain.export_targets,
+        outcomes=StatementOutcomes(proved=outcomes["proved"], refuted=outcomes["refuted"]),
+    )
+
+
+@app.default
+def main(*, project: Path, statement_module: str, proposition: str, output: Path) -> None:
+    """Prepare checked native exports for a statement workflow.
+
+    Parameters
+    ----------
+    project
+        Owning Lean project; its selected native toolchain supplies every Lean tool.
+    statement_module
+        Module containing the fully defined proposition.
+    proposition
+        Fully qualified declaration whose type is Prop.
+    output
+        Statement workflow directory for checked exports and source snapshots.
+    """
+    result = prepare_statement(StatementInput(
+        project=project, statement_module=statement_module, proposition=proposition, output=output,
+    ))
+    print(result.model_dump_json())
+
+
+if __name__ == "__main__":
+    app()

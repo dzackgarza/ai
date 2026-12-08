@@ -136,6 +136,10 @@
       "environment": {
         "ASEPRITE_PATH": "/home/dzack/gitclones/aseprite/build/bin/aseprite"
       }
+    },
+    "octo": {
+      "type": "remote",
+      "url": "https://search.octo.axiomatic-ai.com/mcp/"
     }
   },
   "default_agent": "interactive",
@@ -298,6 +302,9 @@
         "anthropic/claude-fable-5.2": {
           "status": "deprecated"
         },
+        "anthropic/claude-fable-5.2-fast": {
+          "status": "deprecated"
+        },
         "anthropic/claude-haiku-4.5": {
           "status": "deprecated"
         },
@@ -347,6 +354,9 @@
           "status": "deprecated"
         },
         "anthropic/claude-opus-5.5": {
+          "status": "deprecated"
+        },
+        "anthropic/claude-opus-5.5-fast": {
           "status": "deprecated"
         },
         "anthropic/claude-sonnet-4": {
@@ -401,6 +411,9 @@
           "status": "deprecated"
         },
         "baidu/ernie-4.5-vl-424b-a47b": {
+          "status": "deprecated"
+        },
+        "baidu/ernie-5.5-flash-preview": {
           "status": "deprecated"
         },
         "baidu/ernie-5.5-flash-preview:free": {
@@ -685,7 +698,13 @@
         "google/gemma-4-26b-a4b-it": {
           "status": "deprecated"
         },
+        "google/gemma-4-26b-a4b-it:tee": {
+          "status": "deprecated"
+        },
         "google/gemma-4-31b-it": {
+          "status": "deprecated"
+        },
+        "google/gemma-4-31b-it:free": {
           "status": "deprecated"
         },
         "google/lyria-3-clip-preview": {
@@ -1810,6 +1829,9 @@
         "qwen/qwen4-35b-a3b": {
           "status": "deprecated"
         },
+        "qwen/qwen4-35b-a3b:tee": {
+          "status": "deprecated"
+        },
         "qwen/qwen4-max": {
           "status": "deprecated"
         },
@@ -1999,6 +2021,9 @@
         "thinkingmachines/inkling-2-mini": {
           "status": "deprecated"
         },
+        "thinkingmachines/inkling-2-mini:tee": {
+          "status": "deprecated"
+        },
         "thinkingmachines/inkling-2-small": {
           "status": "deprecated"
         },
@@ -2176,10 +2201,16 @@
         "z-ai/glm-5.1": {
           "status": "deprecated"
         },
+        "z-ai/glm-5.1:tee": {
+          "status": "deprecated"
+        },
         "z-ai/glm-5.2": {
           "status": "deprecated"
         },
         "z-ai/glm-5.2-fast": {
+          "status": "deprecated"
+        },
+        "z-ai/glm-5.2:tee": {
           "status": "deprecated"
         },
         "z-ai/glm-5.3": {
@@ -3186,6 +3217,9 @@
         "seaglass-alpha-free": {
           "name": "[40] Seaglass Alpha"
         },
+        "amazon-ergo-1.0": {
+          "status": "deprecated"
+        },
         "bge-m3": {
           "status": "deprecated"
         },
@@ -3268,6 +3302,9 @@
           "status": "deprecated"
         },
         "deepseek-v4.1-flash": {
+          "status": "deprecated"
+        },
+        "deepseek-v4.1-flash-ultra-fast": {
           "status": "deprecated"
         },
         "exo-free": {
@@ -4086,6 +4123,9 @@
         "baidu/ernie-4.5-vl-424b-a47b": {
           "status": "deprecated"
         },
+        "baidu/ernie-5.5-flash-preview": {
+          "status": "deprecated"
+        },
         "baidu/ernie-light-dt-1.0-intl": {
           "status": "deprecated"
         },
@@ -4492,6 +4532,9 @@
           "status": "deprecated"
         },
         "google/gemma-4-26b-a4b-it:free": {
+          "status": "deprecated"
+        },
+        "google/gemma-4-26b-a4b-it:tee": {
           "status": "deprecated"
         },
         "google/gemma-4-31b-it": {
@@ -5898,6 +5941,9 @@
         "qwen/qwen4-35b-a3b": {
           "status": "deprecated"
         },
+        "qwen/qwen4-35b-a3b:tee": {
+          "status": "deprecated"
+        },
         "qwen/qwen4-max": {
           "status": "deprecated"
         },
@@ -6117,6 +6163,9 @@
         "thinkingmachines/inkling-2-mini": {
           "status": "deprecated"
         },
+        "thinkingmachines/inkling-2-mini:tee": {
+          "status": "deprecated"
+        },
         "thinkingmachines/inkling-2-small": {
           "status": "deprecated"
         },
@@ -6321,10 +6370,16 @@
         "z-ai/glm-5.1": {
           "status": "deprecated"
         },
+        "z-ai/glm-5.1:tee": {
+          "status": "deprecated"
+        },
         "z-ai/glm-5.2": {
           "status": "deprecated"
         },
         "z-ai/glm-5.2:free": {
+          "status": "deprecated"
+        },
+        "z-ai/glm-5.2:tee": {
           "status": "deprecated"
         },
         "z-ai/glm-5.3": {

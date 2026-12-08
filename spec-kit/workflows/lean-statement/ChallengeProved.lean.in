@@ -1,0 +1,3 @@
+import $statement_module
+
+theorem result : $proposition := by sorry
