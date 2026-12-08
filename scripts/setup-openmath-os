@@ -6,10 +6,17 @@ export UV_TOOL_BIN_DIR="$HOME/.local/bin"
 mkdir -p "$HOME/.local/bin" "$HOME/gitclones"
 
 sync_repo() {
-    local name="$1" path="$2"
+    local name="$1" path="$2" branch="${3:-main}" sparse_path="${4:-}"
     local url="https://github.com/dzackgarza/$name.git"
     if [[ ! -e "$path" && ! -L "$path" ]]; then
-        git clone --depth 1 --single-branch --branch main "$url" "$path"
+        local clone_options=(--depth 1 --single-branch --branch "$branch")
+        if [[ -n "$sparse_path" ]]; then
+            clone_options+=(--filter=blob:none --sparse)
+        fi
+        git clone "${clone_options[@]}" "$url" "$path"
+        if [[ -n "$sparse_path" ]]; then
+            git -C "$path" sparse-checkout set "$sparse_path"
+        fi
     else
         local origin
         origin="$(git -C "$path" remote get-url origin)"
@@ -65,6 +72,7 @@ sync_repo automated-reviews "$HOME/gitclones/automated-reviews"
 sync_repo agent-memory "$HOME/gitclones/agent-memory"
 sync_repo taste-skill "$HOME/gitclones/taste-skill"
 sync_repo itree "$HOME/gitclones/itree"
+sync_repo sage "$HOME/gitclones/sage" develop docker
 
 skills="$HOME/.local/share/openmath-os/skills"
 mkdir -p "$skills" "$HOME/.config/skill"
@@ -103,6 +111,7 @@ REPO="$HOME/ai" just -f "$ai/justfile" _install-skill-cli
 REPO="$HOME/ai" just -f "$ai/justfile" install-speckit-flow
 uv tool install --force "$HOME/gitclones/itree"
 uv tool install --force "$HOME/ai-review-ci"
+python3 "$HOME/gitclones/sage/docker/sage-image.py" install-launchers
 
 mkdir -p "$HOME/.agents" "$HOME/.config/agents"
 ln -sfnT "$ai/AGENTS.global.md" "$HOME/.agents/AGENTS.md"
@@ -116,4 +125,5 @@ ai-review-ci --help >/dev/null
 for skill in speckit-plan speckit-converge frontier-simplify frontier-simplify-audit frontier-simplify-review test-guidelines policy-index; do
     test -r "$(skill-cli get "$skill")"
 done
-printf 'OpenMath OS tools ready in %s. Read %s/AGENTS.global.md.\n' "$HOME/.local/bin" "$ai"
+printf 'OpenMath OS commands installed in %s. Read %s/AGENTS.global.md.\n' "$HOME/.local/bin" "$ai"
+python3 "$HOME/gitclones/sage/docker/sage-image.py" info >/dev/null
