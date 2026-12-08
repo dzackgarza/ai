@@ -47,6 +47,30 @@ reinitialize an existing feature or replace its governing artifacts. Initializin
 Spec Kit is a prerequisite, not an exemption from the workflow or a mandate
 to invent a feature, issue, separate plan, or unrelated repository setup.
 
+### Native Git checkpoints
+
+New `owner-sdd` and `writing` runs in `dzackgarza/chat-on-steroids` (or a repository
+explicitly configured with `git config speckit.nativeGit true`) own their Git
+commits and pushes. The agent stages only its attributable paths and puts the
+ordinary commit message in the run directory's `commit-message.txt`, then
+advances the actual author stage. For a newly reproduced defect select
+`red_verified`; the graph commits and publishes the red checkpoint before
+implementation. Subsequent writing/implementation checkpoints and the
+independently accepted final contribution use the same native shell steps.
+The native commit step records the actual SHA, tree and parent as its JSON
+output. The native push step updates the existing owned `main` directly and
+verifies the remote SHA. The hooks require the executing native Git step and
+check the outgoing revisions against the run's recorded commit results.
+Do not invoke raw Git commit/push or create a branch or PR for these runs.
+
+The shared hook implementation and the workflow source must be installed
+together. Other repositories keep their existing delivery behavior; previously
+frozen graphs are not rewritten. A legacy graph without these steps cannot
+write an enrolled repository; use the owner's explicit successor assignment
+rather than editing its native execution record. This is local procedural
+enforcement, not an independent security boundary against arbitrary local
+file writes or the GitHub administrator identity.
+
 Native gates are machine checkpoints: the author performs its stage and
 records its result through `speckit-flow advance`. General software and
 writing graphs use their fixed independent-review instructions. The research planning and task graphs consume the actual independent

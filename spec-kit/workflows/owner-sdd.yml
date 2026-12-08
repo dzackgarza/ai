@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 5.0.1
+  version: 5.1.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -85,7 +85,7 @@ steps:
 - id: intake
   type: gate
   verdict_input: intake_result
-  message: 'Work unit: {{ inputs.work_unit }}. First, before any other act, record the acceptance standard.
+  message: 'Work unit: {{ inputs.work_unit }}. In native-Git repositories (chat-on-steroids or speckit.nativeGit=true), stage only your own paths and write the commit message to the run directory commit-message.txt before advancing a writing stage. The native workflow commits and pushes at its declared checkpoints. Do not run git commit or git push yourself. First, before any other act, record the acceptance standard.
     Write the owner''s messages that assign this work, from every session that holds one, word for word, to
     `.specify/workflows/runs/RUN_ID/request.md` (RUN_ID is this run''s run_id), with the output of `git rev-parse
     HEAD` and of `git status --short` at this moment. Search the session records of every agent tool and every
@@ -143,17 +143,38 @@ steps:
     verdict_input: reproduce_result
     message: 'Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation
       through its real affected boundary. Write or identify the same meaningful failing regression, run it,
-      verify the intended failure, and commit that red proof BEFORE any implementation correction. Existing
+      verify the intended failure. In a repository using native Git stages, stage the red proof and select red_verified; the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed. Existing
       independently verified red evidence may be reused. For an already repaired report, verify historical
       reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure.
       If not reproduced, continue investigating; do not move on merely because a test is green. Decide every
       open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow
       block only for an unmet external dependency.'
     options:
+    - red_verified
     - red_committed
     - already_fixed
     - reject
     on_reject: retry
+  - id: git-after-reproduce
+    type: if
+    condition: '{{ steps.reproduce.output.choice == ''red_verified'' }}'
+    then:
+    - id: git-commit-reproduce
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-commit-reproduce
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    - id: git-push-reproduce
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-push-reproduce
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
 - id: product-development
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -264,6 +285,26 @@ steps:
           - specified
           - reject
           on_reject: retry
+        - id: git-after-specify
+          type: if
+          condition: '{{ steps.specify.output.choice == ''specified'' }}'
+          then:
+          - id: git-commit-specify
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-commit-specify
+            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+          - id: git-push-specify
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-push-specify
+            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
       - id: revise-existing-spec
         type: if
         condition: '{{ steps.intake.output.choice == ''revise'' or steps.intake.output.choice == ''plan'' or
@@ -301,6 +342,26 @@ steps:
           - retained
           - reject
           on_reject: retry
+        - id: git-after-revise-spec
+          type: if
+          condition: '{{ steps.revise-spec.output.choice == ''revised'' }}'
+          then:
+          - id: git-commit-revise-spec
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-commit-revise-spec
+            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+          - id: git-push-revise-spec
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-push-revise-spec
+            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
       - id: repair-contract
         type: if
         condition: '{{ steps.intake.output.choice == ''bug'' }}'
@@ -321,6 +382,26 @@ steps:
           - planned
           - reject
           on_reject: retry
+        - id: git-after-plan-repair
+          type: if
+          condition: '{{ steps.plan-repair.output.choice == ''planned'' }}'
+          then:
+          - id: git-commit-plan-repair
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-commit-plan-repair
+            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+          - id: git-push-plan-repair
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-push-plan-repair
+            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
       - id: review-specification
         type: gate
         verdict_input: specification_review_result
@@ -379,6 +460,26 @@ steps:
     - planned
     - reject
     on_reject: retry
+  - id: git-after-plan
+    type: if
+    condition: '{{ steps.plan.output.choice == ''planned'' }}'
+    then:
+    - id: git-commit-plan
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-commit-plan
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    - id: git-push-plan
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-push-plan
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
 - id: review-requirements
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -399,6 +500,26 @@ steps:
     - checked
     - reject
     on_reject: retry
+  - id: git-after-checklist
+    type: if
+    condition: '{{ steps.checklist.output.choice == ''checked'' }}'
+    then:
+    - id: git-commit-checklist
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-commit-checklist
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    - id: git-push-checklist
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-push-checklist
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
 - id: prepare-tasks
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -424,6 +545,26 @@ steps:
     - tasked
     - reject
     on_reject: retry
+  - id: git-after-tasks
+    type: if
+    condition: '{{ steps.tasks.output.choice == ''tasked'' }}'
+    then:
+    - id: git-commit-tasks
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-commit-tasks
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    - id: git-push-tasks
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-push-tasks
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
 - id: feature-analysis
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -477,6 +618,26 @@ steps:
         - repaired
         - reject
         on_reject: retry
+      - id: git-after-repair-artifacts
+        type: if
+        condition: '{{ steps.repair-artifacts.output.choice == ''repaired'' }}'
+        then:
+        - id: git-commit-repair-artifacts
+          type: shell
+          strict: true
+          output_format: json
+          env:
+            SPECKIT_GIT_RUN: '{{ context.run_id }}'
+            SPECKIT_GIT_STEP: git-commit-repair-artifacts
+          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+        - id: git-push-repair-artifacts
+          type: shell
+          strict: true
+          output_format: json
+          env:
+            SPECKIT_GIT_RUN: '{{ context.run_id }}'
+            SPECKIT_GIT_STEP: git-push-repair-artifacts
+          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: analysis-not-complete
     type: if
     condition: '{{ steps.analyze.output.choice != ''consistent'' }}'
@@ -553,6 +714,26 @@ steps:
     - executed
     - reject
     on_reject: retry
+  - id: git-after-execute
+    type: if
+    condition: '{{ steps.execute.output.choice == ''executed'' }}'
+    then:
+    - id: git-commit-execute
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-commit-execute
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    - id: git-push-execute
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-push-execute
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: converge
     type: gate
     verdict_input: converge_result
@@ -616,6 +797,26 @@ steps:
       - tasks_appended
       - reject
       on_reject: retry
+    - id: git-after-audit-contribution
+      type: if
+      condition: '{{ steps.audit-contribution.output.choice == ''aligned'' or steps.audit-contribution.output.choice == ''findings_applied'' }}'
+      then:
+      - id: git-commit-audit-contribution
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-commit-audit-contribution
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      - id: git-push-audit-contribution
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-push-audit-contribution
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: deliver-if-converged
     type: if
     condition: '{{ steps.converge.output.choice == ''converged'' and (steps.audit-contribution.output.choice
@@ -625,7 +826,7 @@ steps:
       type: gate
       verdict_input: deliver_result
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform the authorized
-        delivery contract: commit/push, integrate, close the owning issue or deploy only where required and
+        delivery contract: verify the workflow''s native Git publication where enabled; otherwise commit/push as required. Integrate, close the owning issue or deploy only where required and
         authorized. For diagnosis or research-only work deliver the requested findings and evidence; do not
         turn them into an implementation request. Verify the delivered result. Persist evidence at its existing
         owner. Return tasks_appended if any obligation remains, delivered only after verified delivery. Decide
