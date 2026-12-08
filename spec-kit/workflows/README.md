@@ -63,6 +63,23 @@ verifies the remote SHA. The hooks require the executing native Git step and
 check the outgoing revisions against the run's recorded commit results.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 
+The planning and task stages must partition the assignment into ordered,
+independently committable units in the existing Spec Kit task list. Each unit
+identifies its task IDs, prerequisites, acceptance checks and commit boundary;
+group tightly coupled tasks into one unit. A worker implements and verifies
+the assigned unit, stages only its attributable changes, and prepares the
+message. The workflow, not the worker, owns the commit and push and records
+the resulting revision. A defect has a separate failing-regression checkpoint
+before its correction. Do not start the next unit with uncommitted changes
+from the current one. See the enrolled repository's `AGENTS.md` for its
+workflow-owned Git checkpoints.
+
+The current general graphs publish at declared stage boundaries, not yet at
+every individual task boundary. Task-sized checkpoint execution is the
+planning/implementation contract, not a capability that should be assumed
+from the existing hooks. Do not manufacture commits or native step results
+to compensate for a missing checkpoint.
+
 The shared hook implementation and the workflow source must be installed
 together. Other repositories keep their existing delivery behavior; previously
 frozen graphs are not rewritten. A legacy graph without these steps cannot

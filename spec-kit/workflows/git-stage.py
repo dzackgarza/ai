@@ -136,4 +136,8 @@ if __name__ == "__main__":
             raise ValueError("Unknown native Git operation.")
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         print(f"Spec Kit Git gate refused: {error}", file=sys.stderr)
+        print("Read AGENTS.md, 'Workflow-owned Git checkpoints' (chat-on-steroids), "
+              "and ~/ai/spec-kit/workflows/README.md#native-git-checkpoints. "
+              "Inspect the existing run with speckit-flow next RUN_ID; do not bypass the hook.",
+              file=sys.stderr)
         sys.exit(1)

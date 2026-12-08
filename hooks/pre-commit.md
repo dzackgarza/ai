@@ -2,6 +2,14 @@
 
 Follow the Spec Kit workflow run of this work through each stage to `deliver`. A commit does not finish the run. `speckit-flow list` shows the runs of this project, and `speckit-flow next RUN_ID` gives the stage that is due.
 
+In native-Git repositories the workflow, not the agent, commits and pushes.
+Read the repository's `AGENTS.md` (for chat-on-steroids, **Workflow-owned Git
+checkpoints**) and [Native Git checkpoints](../spec-kit/workflows/README.md#native-git-checkpoints).
+Stage only the current committable work unit and advance its native stage.
+For a new defect reproduction, stage the failing regression and select
+`red_verified`; the native workflow makes the red commit. The legacy raw
+commit and red-commit instructions below apply only outside native-Git mode.
+
 Every commit removes all code comments from each changed file. Keep design rationale in the specification.
 
 - Autoformatter output is canonical. Re-stage and commit formatter rewrites.
