@@ -9,6 +9,9 @@ import unittest
 
 
 class ResearchTaskWorkflowTest(unittest.TestCase):
+    def test_mathematical_proof_requires_completed_statement_workflow(self):
+        self.exercise("missing-statement")
+
     def test_fixed_task_review_recovery_and_publication(self):
         self.exercise("git")
 
@@ -108,17 +111,18 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             command("git", "push", "-q", "origin", "main")
             authority = "Local structural test fixture; not a real task approval or reviewer verdict."
             identity = feature + ":T001"
+            domain = "mathematical-research" if publication_kind == "missing-statement" else "software"
 
             def allocation(revision=plan):
                 return command(
                     "python3", helper, "authorize", "fixture/project", "task", identity,
-                    feature, "software", authority, "T001", revision,
+                    feature, domain, authority, "T001", revision,
                 ).stdout.strip()
 
             def start(revision=plan):
                 return json.loads(command(
                     runner, "start", "--workflow", "research-task", "--feature", feature,
-                    "--tasks", "T001", "--plan-revision", revision, "--domain", "software",
+                    "--tasks", "T001", "--plan-revision", revision, "--domain", domain,
                     "--authority", authority, "--allocation", allocation(revision), identity,
                 ).stdout)
 
@@ -143,6 +147,16 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 signature = command("ssh-keygen", "-Y", "sign", "-f", key,
                                     "-n", "speckit-research-review", data=payload).stdout
                 (directory / "receipt.json").write_text(json.dumps({"payload": payload, "signature": signature}))
+
+            if publication_kind == "missing-statement":
+                result = command(
+                    runner, "start", "--workflow", "research-task", "--feature", feature,
+                    "--tasks", "T001", "--plan-revision", plan, "--domain", domain,
+                    "--authority", authority, "--allocation", allocation(), identity,
+                    ok=False,
+                )
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                return
 
             if publication_kind == "feature-change":
                 roadmap.write_text("Changed governing category order.\n")
