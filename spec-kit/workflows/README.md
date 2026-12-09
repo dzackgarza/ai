@@ -63,6 +63,10 @@ verifies the remote SHA. The hooks require the executing native Git step and
 check the outgoing revisions against the run's recorded commit results.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 
+After the push of the independently accepted contribution, the `owner-sdd` graph runs
+`just install` when the repository defines an `install` recipe. The agent does not ask
+the owner to install.
+
 The planning and task stages must partition the assignment into ordered,
 independently committable units in the existing Spec Kit task list. Each unit
 identifies its task IDs, prerequisites, acceptance checks and commit boundary;

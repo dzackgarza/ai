@@ -817,6 +817,10 @@ steps:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
           SPECKIT_GIT_STEP: git-push-audit-contribution
         run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      - id: install-delivered
+        type: shell
+        strict: true
+        run: if just --show install >/dev/null 2>&1; then just install; fi
   - id: deliver-if-converged
     type: if
     condition: '{{ steps.converge.output.choice == ''converged'' and (steps.audit-contribution.output.choice
