@@ -268,6 +268,10 @@ test-speckit-recovery:
 test-research-task-workflow:
     python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py"
 
+[doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
+test-openmath-orchestrator:
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py
+
 [doc("Check the Lean reduction guard of a proof run against its fixture project.")]
 test-lean-reduction:
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_lean_reduction.py

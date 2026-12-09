@@ -948,6 +948,11 @@ run is then `stalled`. A run with no holder whose last advance is older than
 24 hours is work that no one holds: only the `task_ready` state hands it out,
 in the repository's task order.
 
+The `capacity` stage has three outcomes. `free` lets a new task start. `full`
+continues runs that exist. `exhausted` (less than 1 GiB free on the worker
+VM) ends the cycle before any message: a write on a full disk can cut a run
+record short.
+
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
