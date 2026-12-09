@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "mathematical-research",
+  "version": "0.1.0",
+  "description": "Native Spec Kit state machines and detailed mathematical research skills for source reuse, diverse search, independent examination, repair, formal semantics, and complete exposition.",
+  "author": {
+    "name": "Zack Garza"
+  },
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Mathematical Research",
+        "shortDescription": "Mathematical research",
+        "longDescription": "Direct mathematical research through native Spec Kit workflows with bound targets, carefully selected role contexts, distinct exploratory routes, shared controls, independent criticism and reconstruction, explicit repair loops, formal statement comparison, and complete mathematical exposition. Includes artifact guards and fifteen detailed role skills. Based on public research practices and an explicit reconstruction; it does not claim access to a private orchestration system.",
+        "developerName": "Zack Garza",
+        "category": "Productivity",
+        "capabilities": [],
+        "defaultPrompt": "Use the Mathematical Research workflow to investigate the exact mathematical target I provide. Read research-orchestrate and the package README, prepare a concrete bound contract, and run the native workflow with the required role contexts and independent examinations."
+      }
+    }
+  }
+}

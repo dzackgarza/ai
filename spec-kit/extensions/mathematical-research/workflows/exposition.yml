@@ -1,0 +1,638 @@
+schema_version: '1.0'
+workflow:
+  id: mr-exposition
+  name: Mathematical exposition
+  version: 0.1.0
+  description: Opening, two pilots, remaining dependency units, introduction last, cross-unit integration and independent
+    whole-manuscript reading.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: opening-plan-packet
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}'
+    MR_STAGE: write
+    MR_INPUT_JSON: '{"task":"Write the fixed statement surface, definitions, principal statements, dependency interfaces
+      and the proof architecture. Produce the opening as a single coherent unit before downstream sections.","subject":{{
+      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials | default([])
+      | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{ steps.bind.output.data.input.constraints
+      | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }},"attack":{{ steps.bind.output.data.input.attack
+      | default('''') | to_json }}}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    packet
+  output_format: json
+- id: opening-plan-work
+  type: workflow
+  workflow: mr-execute
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    scope_id: '{{ inputs.scope_id }}-opening-plan'
+    input_json: '{"agent_args":{{ steps.opening-plan-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+- id: opening-plan-check
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}'
+    MR_STAGE: write
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.opening-plan-packet.output.data.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    check
+  output_format: json
+- id: opening-require-unit-count
+  type: shell
+  strict: true
+  timeout: 30
+  env:
+    MR_UNIT_COUNT: '{{ steps.opening-plan-check.output.data.items | length | to_json }}'
+  run: test "$MR_UNIT_COUNT" -eq 1
+- id: opening-units
+  type: fan-out
+  items: '{{ steps.opening-plan-check.output.data.items }}'
+  max_concurrency: 4
+  step:
+    id: opening-unit
+    type: workflow
+    workflow: mr-section
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-opening-{{ item.scope_id }}'
+      input_json: '{{ item | to_json }}'
+      integration: '{{ inputs.integration }}'
+- id: opening-join
+  type: fan-in
+  wait_for:
+  - opening-units
+  output: {}
+- id: opening-integration-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '{{ steps.opening-units.output.results | to_json }}'
+    MR_ANCHOR_JSON: '{{ steps.opening-plan-check.output.data | to_json }}'
+    MR_TASK: Integrate this phase's reviewed proposals and phase plan into a versioned manuscript. Reconcile all producer/consumer
+      uses and clause-map obligations. Return accepted only when this phase is complete. A failed section or mathematical
+      gap must route back to its exact owner; never silently weaken a statement.
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+    ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+    def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+    receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if material:\
+    \ materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\",{})\n\
+    \    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"\
+    ),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"\
+    path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\n\
+    x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
+- id: opening-integrate-packet
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-integrate-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ steps.opening-integration-context.output.data | to_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    packet
+  output_format: json
+- id: opening-integrate-work
+  type: workflow
+  workflow: mr-execute
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    scope_id: '{{ inputs.scope_id }}-opening-integrate'
+    input_json: '{"agent_args":{{ steps.opening-integrate-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+- id: opening-integrate-check
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-opening-integrate-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.opening-integrate-packet.output.data.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    check
+  output_format: json
+- id: pilots-after-accepted-prerequisite
+  type: if
+  condition: '{{ steps.opening-integrate-check.output.data.decision == ''accepted'' }}'
+  then:
+  - id: pilots-plan-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{"task":"Plan exactly the two most diagnostic pilot proof units. Return items for those pilots
+        only; test the detail standard, notation, clause coverage and difficult interfaces before expanding the manuscript.","subject":{{
+        steps.opening-integrate-check.output.data.subject | to_json }},"materials":[{{ steps.opening-integrate-check.output.data.report_material
+        | to_json }}],"receipts":[{{ steps.opening-integrate-check.output.data.receipt_path | to_json }}],"formal_binding":{{
+        steps.opening-integrate-check.output.data.result.formal_binding | default(steps.bind.output.data.input.formal_binding)
+        | to_json }}}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: pilots-plan-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-pilots-plan'
+      input_json: '{"agent_args":{{ steps.pilots-plan-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: pilots-plan-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.pilots-plan-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+  - id: pilots-require-unit-count
+    type: shell
+    strict: true
+    timeout: 30
+    env:
+      MR_UNIT_COUNT: '{{ steps.pilots-plan-check.output.data.items | length | to_json }}'
+    run: test "$MR_UNIT_COUNT" -eq 2
+  - id: pilots-units
+    type: fan-out
+    items: '{{ steps.pilots-plan-check.output.data.items }}'
+    max_concurrency: 4
+    step:
+      id: pilots-unit
+      type: workflow
+      workflow: mr-section
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-pilots-{{ item.scope_id }}'
+        input_json: '{{ item | to_json }}'
+        integration: '{{ inputs.integration }}'
+  - id: pilots-join
+    type: fan-in
+    wait_for:
+    - pilots-units
+    output: {}
+  - id: pilots-integration-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '{{ steps.pilots-units.output.results | to_json }}'
+      MR_ANCHOR_JSON: '{{ steps.pilots-plan-check.output.data | to_json }}'
+      MR_TASK: Integrate this phase's reviewed proposals and phase plan into a versioned manuscript. Reconcile all producer/consumer
+        uses and clause-map obligations. Return accepted only when this phase is complete. A failed section or mathematical
+        gap must route back to its exact owner; never silently weaken a statement.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
+      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
+      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
+      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
+      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
+      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: pilots-integrate-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-integrate-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{{ steps.pilots-integration-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: pilots-integrate-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-pilots-integrate'
+      input_json: '{"agent_args":{{ steps.pilots-integrate-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: pilots-integrate-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-pilots-integrate-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.pilots-integrate-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+- id: body-after-accepted-prerequisite
+  type: if
+  condition: '{{ steps.pilots-integrate-check.output.data.decision == ''accepted'' }}'
+  then:
+  - id: body-plan-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-plan-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{"task":"Partition the remaining compiled dependency closure into mathematically coherent units
+        with exact producer/consumer contracts. Return only runnable remaining proof sections, carrying lessons from
+        the pilots.","subject":{{ steps.pilots-integrate-check.output.data.subject | to_json }},"materials":[{{ steps.pilots-integrate-check.output.data.report_material
+        | to_json }}],"receipts":[{{ steps.pilots-integrate-check.output.data.receipt_path | to_json }}],"formal_binding":{{
+        steps.pilots-integrate-check.output.data.result.formal_binding | default(steps.bind.output.data.input.formal_binding)
+        | to_json }}}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: body-plan-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-body-plan'
+      input_json: '{"agent_args":{{ steps.body-plan-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: body-plan-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-plan-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.body-plan-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+  - id: body-units
+    type: fan-out
+    items: '{{ steps.body-plan-check.output.data.items }}'
+    max_concurrency: 4
+    step:
+      id: body-unit
+      type: workflow
+      workflow: mr-section
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-body-{{ item.scope_id }}'
+        input_json: '{{ item | to_json }}'
+        integration: '{{ inputs.integration }}'
+  - id: body-join
+    type: fan-in
+    wait_for:
+    - body-units
+    output: {}
+  - id: body-integration-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '{{ steps.body-units.output.results | to_json }}'
+      MR_ANCHOR_JSON: '{{ steps.body-plan-check.output.data | to_json }}'
+      MR_TASK: Integrate this phase's reviewed proposals and phase plan into a versioned manuscript. Reconcile all producer/consumer
+        uses and clause-map obligations. Return accepted only when this phase is complete. A failed section or mathematical
+        gap must route back to its exact owner; never silently weaken a statement.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
+      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
+      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
+      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
+      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
+      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: body-integrate-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-integrate-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{{ steps.body-integration-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: body-integrate-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-body-integrate'
+      input_json: '{"agent_args":{{ steps.body-integrate-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: body-integrate-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-body-integrate-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.body-integrate-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+- id: introduction-after-accepted-prerequisite
+  type: if
+  condition: '{{ steps.body-integrate-check.output.data.decision == ''accepted'' }}'
+  then:
+  - id: introduction-plan-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{"task":"The principal statements and proof sections have now been fixed and examined. Write the
+        introduction, abstract, contribution and provenance account last, with no stronger informal claim.","subject":{{
+        steps.body-integrate-check.output.data.subject | to_json }},"materials":[{{ steps.body-integrate-check.output.data.report_material
+        | to_json }}],"receipts":[{{ steps.body-integrate-check.output.data.receipt_path | to_json }}],"formal_binding":{{
+        steps.body-integrate-check.output.data.result.formal_binding | default(steps.bind.output.data.input.formal_binding)
+        | to_json }}}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: introduction-plan-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-introduction-plan'
+      input_json: '{"agent_args":{{ steps.introduction-plan-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: introduction-plan-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.introduction-plan-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+  - id: introduction-require-unit-count
+    type: shell
+    strict: true
+    timeout: 30
+    env:
+      MR_UNIT_COUNT: '{{ steps.introduction-plan-check.output.data.items | length | to_json }}'
+    run: test "$MR_UNIT_COUNT" -eq 1
+  - id: introduction-units
+    type: fan-out
+    items: '{{ steps.introduction-plan-check.output.data.items }}'
+    max_concurrency: 4
+    step:
+      id: introduction-unit
+      type: workflow
+      workflow: mr-section
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-introduction-{{ item.scope_id }}'
+        input_json: '{{ item | to_json }}'
+        integration: '{{ inputs.integration }}'
+  - id: introduction-join
+    type: fan-in
+    wait_for:
+    - introduction-units
+    output: {}
+  - id: introduction-integration-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '{{ steps.introduction-units.output.results | to_json }}'
+      MR_ANCHOR_JSON: '{{ steps.introduction-plan-check.output.data | to_json }}'
+      MR_TASK: Integrate this phase's reviewed proposals and phase plan into a versioned manuscript. Reconcile all producer/consumer
+        uses and clause-map obligations. Return accepted only when this phase is complete. A failed section or mathematical
+        gap must route back to its exact owner; never silently weaken a statement.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
+      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
+      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
+      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
+      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
+      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: introduction-integrate-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-integrate-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{{ steps.introduction-integration-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: introduction-integrate-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-introduction-integrate'
+      input_json: '{"agent_args":{{ steps.introduction-integrate-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: introduction-integrate-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-introduction-integrate-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.introduction-integrate-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+- id: read-complete-manuscript
+  type: if
+  condition: '{{ steps.introduction-integrate-check.output.data.decision == ''accepted'' }}'
+  then:
+  - id: whole-manuscript-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-whole-reader-{{ context.run_id }}'
+      MR_STAGE: fresh_read
+      MR_INPUT_JSON: '{"task":"Read the assembled manuscript from its stated prerequisites. Audit the exact claim, complete
+        derivation, definitions, cross-references and explanatory assertions. Keep unresolved mathematics separate from
+        expository revision.","subject":{{ steps.introduction-integrate-check.output.data.subject | to_json }},"materials":[{"path":{{
+        steps.introduction-integrate-check.output.data.subject.manuscript | to_json }},"kind":"manuscript"}],"receipts":[{{
+        steps.introduction-integrate-check.output.data.receipt_path | to_json }}]}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: whole-manuscript-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-whole-reader'
+      input_json: '{"agent_args":{{ steps.whole-manuscript-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: whole-manuscript-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-whole-reader-{{ context.run_id }}'
+      MR_STAGE: fresh_read
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.whole-manuscript-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+outputs:
+  decision:
+    value: '{{ steps.whole-manuscript-check.output.data.decision | default(steps.introduction-integrate-check.output.data.decision)
+      | default(steps.body-integrate-check.output.data.decision) | default(steps.pilots-integrate-check.output.data.decision)
+      | default(steps.opening-integrate-check.output.data.decision) }}'
+  packet-path:
+    value: '{{ steps.whole-manuscript-check.output.data.packet_path | default(steps.introduction-integrate-check.output.data.packet_path)
+      | default(steps.body-integrate-check.output.data.packet_path) | default(steps.pilots-integrate-check.output.data.packet_path)
+      | default(steps.opening-integrate-check.output.data.packet_path) }}'
+  result-path:
+    value: '{{ steps.whole-manuscript-check.output.data.result_path | default(steps.introduction-integrate-check.output.data.result_path)
+      | default(steps.body-integrate-check.output.data.result_path) | default(steps.pilots-integrate-check.output.data.result_path)
+      | default(steps.opening-integrate-check.output.data.result_path) }}'
+  receipt-path:
+    value: '{{ steps.whole-manuscript-check.output.data.receipt_path | default(steps.introduction-integrate-check.output.data.receipt_path)
+      | default(steps.body-integrate-check.output.data.receipt_path) | default(steps.pilots-integrate-check.output.data.receipt_path)
+      | default(steps.opening-integrate-check.output.data.receipt_path) }}'
+  scope-id:
+    value: '{{ steps.whole-manuscript-check.output.data.scope_id | default(steps.introduction-integrate-check.output.data.scope_id)
+      | default(steps.body-integrate-check.output.data.scope_id) | default(steps.pilots-integrate-check.output.data.scope_id)
+      | default(steps.opening-integrate-check.output.data.scope_id) }}'
+  state:
+    value: '{{ steps.whole-manuscript-check.output.data.state | default(steps.introduction-integrate-check.output.data.state)
+      | default(steps.body-integrate-check.output.data.state) | default(steps.pilots-integrate-check.output.data.state)
+      | default(steps.opening-integrate-check.output.data.state) }}'
+  items:
+    value: '{{ steps.whole-manuscript-check.output.data.items | default(steps.introduction-integrate-check.output.data.items)
+      | default(steps.body-integrate-check.output.data.items) | default(steps.pilots-integrate-check.output.data.items)
+      | default(steps.opening-integrate-check.output.data.items) }}'
+  next-action:
+    value: '{{ steps.whole-manuscript-check.output.data.next_action | default(steps.introduction-integrate-check.output.data.next_action)
+      | default(steps.body-integrate-check.output.data.next_action) | default(steps.pilots-integrate-check.output.data.next_action)
+      | default(steps.opening-integrate-check.output.data.next_action) }}'
+  subject:
+    value: '{{ steps.whole-manuscript-check.output.data.subject | default(steps.introduction-integrate-check.output.data.subject)
+      | default(steps.body-integrate-check.output.data.subject) | default(steps.pilots-integrate-check.output.data.subject)
+      | default(steps.opening-integrate-check.output.data.subject) }}'
+  materials:
+    value: '{{ steps.whole-manuscript-check.output.data.materials | default(steps.introduction-integrate-check.output.data.materials)
+      | default(steps.body-integrate-check.output.data.materials) | default(steps.pilots-integrate-check.output.data.materials)
+      | default(steps.opening-integrate-check.output.data.materials) }}'
+  result:
+    value: '{{ steps.whole-manuscript-check.output.data.result | default(steps.introduction-integrate-check.output.data.result)
+      | default(steps.body-integrate-check.output.data.result) | default(steps.pilots-integrate-check.output.data.result)
+      | default(steps.opening-integrate-check.output.data.result) }}'
+  report-material:
+    value: '{{ steps.whole-manuscript-check.output.data.report_material | default(steps.introduction-integrate-check.output.data.report_material)
+      | default(steps.body-integrate-check.output.data.report_material) | default(steps.pilots-integrate-check.output.data.report_material)
+      | default(steps.opening-integrate-check.output.data.report_material) }}'
+  material-json:
+    value: '{{ steps.whole-manuscript-check.output.data.report_material | default(steps.introduction-integrate-check.output.data.report_material)
+      | default(steps.body-integrate-check.output.data.report_material) | default(steps.pilots-integrate-check.output.data.report_material)
+      | default(steps.opening-integrate-check.output.data.report_material) | to_json }}'
+  input-json:
+    value: '{{ steps.whole-manuscript-check.output.data.continuation_json | default(steps.introduction-integrate-check.output.data.continuation_json)
+      | default(steps.body-integrate-check.output.data.continuation_json) | default(steps.pilots-integrate-check.output.data.continuation_json)
+      | default(steps.opening-integrate-check.output.data.continuation_json) }}'

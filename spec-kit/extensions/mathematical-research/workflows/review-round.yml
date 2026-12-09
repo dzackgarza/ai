@@ -1,0 +1,224 @@
+schema_version: '1.0'
+workflow:
+  id: mr-review-round
+  name: One independent review round
+  version: 0.1.0
+  description: Blind failure-mode reviews, separate adjudication, then statement-only reconstruction and comparison.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: reviewers
+  type: fan-out
+  items:
+  - logical-step
+  - hypotheses-and-uniformity
+  - controls-and-boundaries
+  - dependency-composition
+  max_concurrency: 4
+  step:
+    id: reviewer
+    type: workflow
+    workflow: mr-review-task
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-{{ item }}'
+      input_json: '{"task":"Examine only the assigned attack surface; supply exact arguments and counterexamples. Do
+        not consult other reviewers or the claimant''s commentary.","subject":{{ steps.bind.output.data.input.subject
+        | to_json }},"materials":{{ steps.bind.output.data.input.materials | to_json }},"receipts":{{ steps.bind.output.data.input.receipts
+        | default([]) | to_json }},"constraints":{"attack_surface":{{ item | to_json }},"blind_to_sibling_reviews":true},"attack":{{
+        item | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }}}'
+      integration: '{{ inputs.integration }}'
+- id: join-reviewers
+  type: fan-in
+  wait_for:
+  - reviewers
+  output: {}
+- id: adjudication-packet
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: adjudicate
+    MR_INPUT_JSON: '{"task":"Independently adjudicate each finding and each proposed remedy. Resolve every objection
+      by mathematics, not agreement counts. Preserve the exact candidate subject and return clear, repair, refuted or
+      unresolved.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":[{{ steps.reviewers.output.results
+      | map(''material-json'') | join('','') }}],"receipts":{{ steps.reviewers.output.results | map(''receipt-path'')
+      | to_json }}}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    packet
+  output_format: json
+- id: adjudication-work
+  type: workflow
+  workflow: mr-execute
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    scope_id: '{{ inputs.scope_id }}'
+    input_json: '{"agent_args":{{ steps.adjudication-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+- id: adjudication-check
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: adjudicate
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.adjudication-packet.output.data.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    check
+  output_format: json
+- id: reprove-after-clearance
+  type: if
+  condition: '{{ steps.adjudication-check.output.data.decision == ''clear'' }}'
+  then:
+  - id: independent-reproof
+    type: workflow
+    workflow: mr-reconstruction
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-reproof'
+      input_json: '{"task":"Reconstruct the decisive proposition from its statement and authorized common background
+        alone.","subject":{"statement":{{ steps.bind.output.data.input.subject.statement | to_json }},"version":{{ steps.bind.output.data.input.subject.version
+        | default(''unspecified'') | to_json }},"author_job":{{ steps.bind.output.data.input.subject.author_job | default('''')
+        | to_json }}},"materials":{{ steps.bind.output.data.input.materials | to_json }},"receipts":[{{ steps.adjudication-check.output.data.receipt_path
+        | to_json }}],"attack":"independent derivation of the decisive statement without the claimant proof or any reviewer
+        verdict","formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: reproof-comparison-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '{{ [steps.independent-reproof.output] | to_json }}'
+      MR_ANCHOR_JSON: '{{ steps.adjudication-check.output.data | to_json }}'
+      MR_TASK: Compare the frozen independent reconstruction with the reviewed claim. Check the reconstruction and every
+        new obstruction. Require repairs for a valid objection, preserve a separately established counterexample, and
+        never treat inability to reconstruct as disproof.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
+      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
+      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
+      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
+      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
+      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: reproof-adjudication-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-reproof-adjudication-{{ context.run_id }}'
+      MR_STAGE: adjudicate
+      MR_INPUT_JSON: '{{ steps.reproof-comparison-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: reproof-adjudication-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-reproof-adjudication'
+      input_json: '{"agent_args":{{ steps.reproof-adjudication-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: reproof-adjudication-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-reproof-adjudication-{{ context.run_id }}'
+      MR_STAGE: adjudicate
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.reproof-adjudication-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+outputs:
+  decision:
+    value: '{{ steps.reproof-adjudication-check.output.data.decision | default(steps.adjudication-check.output.data.decision)
+      }}'
+  packet-path:
+    value: '{{ steps.reproof-adjudication-check.output.data.packet_path | default(steps.adjudication-check.output.data.packet_path)
+      }}'
+  result-path:
+    value: '{{ steps.reproof-adjudication-check.output.data.result_path | default(steps.adjudication-check.output.data.result_path)
+      }}'
+  receipt-path:
+    value: '{{ steps.reproof-adjudication-check.output.data.receipt_path | default(steps.adjudication-check.output.data.receipt_path)
+      }}'
+  scope-id:
+    value: '{{ steps.reproof-adjudication-check.output.data.scope_id | default(steps.adjudication-check.output.data.scope_id)
+      }}'
+  state:
+    value: '{{ steps.reproof-adjudication-check.output.data.state | default(steps.adjudication-check.output.data.state)
+      }}'
+  items:
+    value: '{{ steps.reproof-adjudication-check.output.data.items | default(steps.adjudication-check.output.data.items)
+      }}'
+  next-action:
+    value: '{{ steps.reproof-adjudication-check.output.data.next_action | default(steps.adjudication-check.output.data.next_action)
+      }}'
+  subject:
+    value: '{{ steps.reproof-adjudication-check.output.data.subject | default(steps.adjudication-check.output.data.subject)
+      }}'
+  materials:
+    value: '{{ steps.reproof-adjudication-check.output.data.materials | default(steps.adjudication-check.output.data.materials)
+      }}'
+  result:
+    value: '{{ steps.reproof-adjudication-check.output.data.result | default(steps.adjudication-check.output.data.result)
+      }}'
+  report-material:
+    value: '{{ steps.reproof-adjudication-check.output.data.report_material | default(steps.adjudication-check.output.data.report_material)
+      }}'
+  material-json:
+    value: '{{ steps.reproof-adjudication-check.output.data.report_material | default(steps.adjudication-check.output.data.report_material)
+      | to_json }}'
+  input-json:
+    value: '{{ steps.reproof-adjudication-check.output.data.continuation_json | default(steps.adjudication-check.output.data.continuation_json)
+      }}'
+  iteration:
+    value: '{{ steps.adjudication-packet.output.data.iteration }}'
+  iteration-limit:
+    value: '{{ steps.adjudication-packet.output.data.iteration_limit }}'

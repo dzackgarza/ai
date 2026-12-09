@@ -1,0 +1,25 @@
+schema_version: '1.0'
+extension:
+  id: mathematical-research
+  name: Mathematical Research
+  version: 0.1.0
+  description: Evidence-bound mathematical research with native Spec Kit workflows
+    and isolated role packets.
+  category: process
+  effect: read-write
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+provides:
+  commands:
+  - name: speckit.mathematical-research.work
+    file: commands/work.md
+    description: Execute one assigned mathematical research role from its frozen packet.
+    resources:
+    - skills/**/SKILL.md
+    - references/*.md
+    - scripts/research.py
+    - workflows/*.yml
+tags:
+- mathematics
+- research
+- verification

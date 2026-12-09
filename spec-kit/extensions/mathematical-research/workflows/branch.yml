@@ -1,0 +1,237 @@
+schema_version: '1.0'
+workflow:
+  id: mr-branch
+  name: Explore
+  version: 0.1.0
+  description: Pursue this one mechanism. Supply actual mathematics, diagnostic controls and the first unjustified step.
+    Preserve incidental discoveries with their separate statements.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: attempts
+  type: do-while
+  max_iterations: 32
+  condition: '{{ (steps.attempt-check.output.data.decision == ''continue'') and steps.attempt-packet.output.data.iteration
+    < steps.attempt-packet.output.data.iteration_limit }}'
+  steps:
+  - id: attempt-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: explore
+      MR_INPUT_JSON: '{{ steps.attempt-check.output.data.continuation_json | default(inputs.input_json) }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: attempt-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}'
+      input_json: '{"agent_args":{{ steps.attempt-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: attempt-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: explore
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.attempt-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+- id: exhausted
+  type: if
+  condition: '{{ steps.attempt-check.output.data.decision == ''continue'' }}'
+  then:
+  - id: exhausted-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '[]'
+      MR_ANCHOR_JSON: '{{ steps.attempt-check.output.data | to_json }}'
+      MR_TASK: The native explore loop has ended while its mathematical continuation remains open. Distinguish an exhausted
+        configured allowance from a mathematical obstruction or saturation. Preserve the exact target, all failed mechanisms,
+        valid residue, current version and next concrete action. Return an external question or unresolved pause. Do
+        not certify the goal or silently start another loop.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
+      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
+      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
+      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
+      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
+      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: exhausted-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-exhaustion-{{ context.run_id }}'
+      MR_STAGE: saturation
+      MR_INPUT_JSON: '{{ steps.exhausted-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: exhausted-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-exhaustion'
+      input_json: '{"agent_args":{{ steps.exhausted-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: exhausted-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-exhaustion-{{ context.run_id }}'
+      MR_STAGE: saturation
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.exhausted-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+- id: test-candidate-controls
+  type: if
+  condition: '{{ steps.attempt-check.output.data.decision == ''candidate'' }}'
+  then:
+  - id: tested
+    type: workflow
+    workflow: mr-controls
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-controls'
+      input_json: '{{ steps.attempt-check.output.data.continuation_json }}'
+      integration: '{{ inputs.integration }}'
+- id: retain-failed-pursuit
+  type: if
+  condition: '{{ steps.attempt-check.output.data.decision in [''refuted_mechanism'', ''missing_input'', ''incidental'',
+    ''operational_failure''] or steps.tested.output.decision in [''defect'', ''counterexample'', ''inconclusive''] }}'
+  then:
+  - id: salvage-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '{{ [steps.tested.output] | to_json }}'
+      MR_ANCHOR_JSON: '{{ steps.attempt-check.output.data | to_json }}'
+      MR_TASK: Retain the exact branch obstruction, independent control finding, justified residue and permitted reopening
+        condition. Do not treat failure of this mechanism as refutation of the original theorem.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
+      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
+      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
+      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
+      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
+      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
+      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
+      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
+      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: salvaged
+    type: workflow
+    workflow: mr-salvage
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-salvage'
+      input_json: '{{ steps.salvage-context.output.data | to_json }}'
+      integration: '{{ inputs.integration }}'
+outputs:
+  decision:
+    value: '{{ steps.exhausted-check.output.data.decision | default(steps.salvaged.output.decision) | default(steps.tested.output.decision)
+      | default(steps.attempt-check.output.data.decision) }}'
+  packet-path:
+    value: '{{ steps.exhausted-check.output.data.packet_path | default(steps.salvaged.output.packet-path) | default(steps.tested.output.packet-path)
+      | default(steps.attempt-check.output.data.packet_path) }}'
+  result-path:
+    value: '{{ steps.exhausted-check.output.data.result_path | default(steps.salvaged.output.result-path) | default(steps.tested.output.result-path)
+      | default(steps.attempt-check.output.data.result_path) }}'
+  receipt-path:
+    value: '{{ steps.exhausted-check.output.data.receipt_path | default(steps.salvaged.output.receipt-path) | default(steps.tested.output.receipt-path)
+      | default(steps.attempt-check.output.data.receipt_path) }}'
+  scope-id:
+    value: '{{ steps.exhausted-check.output.data.scope_id | default(steps.salvaged.output.scope-id) | default(steps.tested.output.scope-id)
+      | default(steps.attempt-check.output.data.scope_id) }}'
+  state:
+    value: '{{ steps.exhausted-check.output.data.state | default(steps.salvaged.output.state) | default(steps.tested.output.state)
+      | default(steps.attempt-check.output.data.state) }}'
+  items:
+    value: '{{ steps.exhausted-check.output.data.items | default(steps.salvaged.output.items) | default(steps.tested.output.items)
+      | default(steps.attempt-check.output.data.items) }}'
+  next-action:
+    value: '{{ steps.exhausted-check.output.data.next_action | default(steps.salvaged.output.next-action) | default(steps.tested.output.next-action)
+      | default(steps.attempt-check.output.data.next_action) }}'
+  subject:
+    value: '{{ steps.exhausted-check.output.data.subject | default(steps.salvaged.output.subject) | default(steps.tested.output.subject)
+      | default(steps.attempt-check.output.data.subject) }}'
+  materials:
+    value: '{{ steps.exhausted-check.output.data.materials | default(steps.salvaged.output.materials) | default(steps.tested.output.materials)
+      | default(steps.attempt-check.output.data.materials) }}'
+  result:
+    value: '{{ steps.exhausted-check.output.data.result | default(steps.salvaged.output.result) | default(steps.tested.output.result)
+      | default(steps.attempt-check.output.data.result) }}'
+  report-material:
+    value: '{{ steps.exhausted-check.output.data.report_material | default(steps.salvaged.output.report-material) | default(steps.tested.output.report-material)
+      | default(steps.attempt-check.output.data.report_material) }}'
+  material-json:
+    value: '{{ steps.exhausted-check.output.data.report_material | default(steps.salvaged.output.report-material) | default(steps.tested.output.report-material)
+      | default(steps.attempt-check.output.data.report_material) | to_json }}'
+  input-json:
+    value: '{{ steps.exhausted-check.output.data.continuation_json | default(steps.salvaged.output.input-json) | default(steps.tested.output.input-json)
+      | default(steps.attempt-check.output.data.continuation_json) }}'
+  iteration:
+    value: '{{ steps.attempt-packet.output.data.iteration }}'
+  iteration-limit:
+    value: '{{ steps.attempt-packet.output.data.iteration_limit }}'

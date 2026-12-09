@@ -1,0 +1,19 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-execute";
+  "mr-execute/end" [label="Native return",shape=doublecircle];
+  "mr-execute/require-process-success" [label="require-process-success\nshell",shape=box];
+  "mr-execute/require-process-success" -> "mr-execute/end" [label=""];
+  "mr-execute/retry-failed-process" [label="retry-failed-process\nif",shape=diamond];
+  "mr-execute/retry-failed-process/then/retry" [label="retry\ncommand",shape=box];
+  "mr-execute/retry-failed-process/then/retry" -> "mr-execute/require-process-success" [label=""];
+  "mr-execute/retry-failed-process" -> "mr-execute/retry-failed-process/then/retry" [label="{{ steps.primary.status == 'failed' }}"];
+  "mr-execute/retry-failed-process" -> "mr-execute/require-process-success" [label="otherwise"];
+  "mr-execute/primary" [label="primary\ncommand",shape=box];
+  "mr-execute/primary" -> "mr-execute/retry-failed-process" [label=""];
+  "mr-execute/bind" [label="bind\nshell",shape=box];
+  "mr-execute/bind" -> "mr-execute/primary" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-execute/bind" [label=""];
+}

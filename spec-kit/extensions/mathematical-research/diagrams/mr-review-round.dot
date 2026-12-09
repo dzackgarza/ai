@@ -1,0 +1,36 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-review-round";
+  "mr-review-round/end" [label="Native return",shape=doublecircle];
+  "mr-review-round/reprove-after-clearance" [label="reprove-after-clearance\nif",shape=diamond];
+  "mr-review-round/reprove-after-clearance/then/reproof-adjudication-check" [label="reproof-adjudication-check\nshell",shape=box];
+  "mr-review-round/reprove-after-clearance/then/reproof-adjudication-check" -> "mr-review-round/end" [label=""];
+  "mr-review-round/reprove-after-clearance/then/reproof-adjudication-work" [label="reproof-adjudication-work\nworkflow\nmr-execute",shape=box];
+  "mr-review-round/reprove-after-clearance/then/reproof-adjudication-work" -> "mr-review-round/reprove-after-clearance/then/reproof-adjudication-check" [label=""];
+  "mr-review-round/reprove-after-clearance/then/reproof-adjudication-packet" [label="reproof-adjudication-packet\nshell",shape=box];
+  "mr-review-round/reprove-after-clearance/then/reproof-adjudication-packet" -> "mr-review-round/reprove-after-clearance/then/reproof-adjudication-work" [label=""];
+  "mr-review-round/reprove-after-clearance/then/reproof-comparison-context" [label="reproof-comparison-context\nshell",shape=box];
+  "mr-review-round/reprove-after-clearance/then/reproof-comparison-context" -> "mr-review-round/reprove-after-clearance/then/reproof-adjudication-packet" [label=""];
+  "mr-review-round/reprove-after-clearance/then/independent-reproof" [label="independent-reproof\nworkflow\nmr-reconstruction",shape=box];
+  "mr-review-round/reprove-after-clearance/then/independent-reproof" -> "mr-review-round/reprove-after-clearance/then/reproof-comparison-context" [label=""];
+  "mr-review-round/reprove-after-clearance" -> "mr-review-round/reprove-after-clearance/then/independent-reproof" [label="{{ steps.adjudication-check.output.data.decision == 'clear' }}"];
+  "mr-review-round/reprove-after-clearance" -> "mr-review-round/end" [label="otherwise"];
+  "mr-review-round/adjudication-check" [label="adjudication-check\nshell",shape=box];
+  "mr-review-round/adjudication-check" -> "mr-review-round/reprove-after-clearance" [label=""];
+  "mr-review-round/adjudication-work" [label="adjudication-work\nworkflow\nmr-execute",shape=box];
+  "mr-review-round/adjudication-work" -> "mr-review-round/adjudication-check" [label=""];
+  "mr-review-round/adjudication-packet" [label="adjudication-packet\nshell",shape=box];
+  "mr-review-round/adjudication-packet" -> "mr-review-round/adjudication-work" [label=""];
+  "mr-review-round/join-reviewers" [label="join-reviewers\nfan-in",shape=box];
+  "mr-review-round/join-reviewers" -> "mr-review-round/adjudication-packet" [label=""];
+  "mr-review-round/reviewers" [label="reviewers\nfan-out",shape=box];
+  "mr-review-round/reviewers/item/reviewer" [label="reviewer\nworkflow\nmr-review-task",shape=box];
+  "mr-review-round/reviewers/item/reviewer" -> "mr-review-round/join-reviewers" [label=""];
+  "mr-review-round/reviewers" -> "mr-review-round/reviewers/item/reviewer" [label="each item; concurrency 4"];
+  "mr-review-round/reviewers" -> "mr-review-round/join-reviewers" [label="empty collection"];
+  "mr-review-round/bind" [label="bind\nshell",shape=box];
+  "mr-review-round/bind" -> "mr-review-round/reviewers" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-review-round/bind" [label=""];
+}

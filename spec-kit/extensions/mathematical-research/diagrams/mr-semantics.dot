@@ -1,0 +1,18 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-semantics";
+  "mr-semantics/end" [label="Native return",shape=doublecircle];
+  "mr-semantics/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-semantics/attempt-check" -> "mr-semantics/end" [label=""];
+  "mr-semantics/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-semantics/attempt-work" -> "mr-semantics/attempt-check" [label=""];
+  "mr-semantics/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-semantics/attempt-packet" -> "mr-semantics/attempt-work" [label=""];
+  "mr-semantics/allowed-context" [label="allowed-context\nshell",shape=box];
+  "mr-semantics/allowed-context" -> "mr-semantics/attempt-packet" [label=""];
+  "mr-semantics/bind" [label="bind\nshell",shape=box];
+  "mr-semantics/bind" -> "mr-semantics/allowed-context" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-semantics/bind" [label=""];
+}

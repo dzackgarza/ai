@@ -1,0 +1,667 @@
+{
+  "contract": {
+    "role": "research-orchestrate",
+    "decisions": [
+      "ready",
+      "needs_clarification"
+    ],
+    "prompt": "Compare the bound request, exact target and contract. Identify the mathematical completion condition and required deliverables. Preserve the original task. Do not approve work by changing it.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": null,
+    "statement_required": [],
+    "proof_required": []
+  },
+  "sources": {
+    "role": "research-sources",
+    "decisions": [
+      "ready",
+      "needs_sources"
+    ],
+    "prompt": "Recover primary arguments that could address the exact target. State original hypotheses, locators, mechanisms, transfer failures and residual obligations. Distinguish new mathematics from reuse.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "branch_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "formulation": {
+    "role": "research-formulate",
+    "decisions": [
+      "ready",
+      "needs_revision"
+    ],
+    "prompt": "Resolve objects, definitions, parameter order and exact theorem interfaces. Separate equivalent reformulation from weakening. Bind any intended formal statement through the existing statement workflow before proof work.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "branch_rounds",
+    "statement_required": [
+      "ready"
+    ],
+    "proof_required": []
+  },
+  "seeds": {
+    "role": "research-orchestrate",
+    "decisions": [
+      "ready",
+      "no_distinct_route"
+    ],
+    "prompt": "Produce mathematically distinct, discriminating investigations. Return items with unique scope_id, action, task, materials, receipts and subject when applicable. Use established source mechanisms and exact failed implications. Each item retains the original target.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "campaign_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "explore": {
+    "role": "research-explore",
+    "decisions": [
+      "candidate",
+      "refuted_mechanism",
+      "missing_input",
+      "continue",
+      "incidental",
+      "operational_failure"
+    ],
+    "prompt": "Investigate the assigned mechanism; test controls, derive exact implications, identify the first unjustified step. Reject the director mechanism when evidence requires it. Separate incidental mathematics from the original goal.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "branch_rounds",
+    "statement_required": [
+      "candidate",
+      "incidental"
+    ],
+    "proof_required": [
+      "candidate",
+      "incidental"
+    ]
+  },
+  "controls": {
+    "role": "research-controls",
+    "decisions": [
+      "survives",
+      "defect",
+      "counterexample",
+      "inconclusive"
+    ],
+    "prompt": "Attack the exact implication with the assigned controls and verify every hypothesis of a proposed counterexample. Diagnose numerical disagreement before calling it mathematical failure.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "construction",
+      "formal_target",
+      "formal_proof"
+    ],
+    "independent": true,
+    "bound": "review_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "salvage": {
+    "role": "research-salvage",
+    "decisions": [
+      "retained"
+    ],
+    "prompt": "Extract the exact obstruction and valid mathematical residue. State scope and a concrete condition for reopening. Do not relabel a failed task complete.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": null,
+    "statement_required": [],
+    "proof_required": []
+  },
+  "review": {
+    "role": "research-review",
+    "decisions": [
+      "survives",
+      "defect",
+      "counterexample",
+      "inconclusive"
+    ],
+    "prompt": "Independently examine the fixed claim and assigned attack surface. Read no sibling verdict or claimant commentary. Give exact invalid steps or a reasoned account of the questions that survived.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "construction",
+      "formal_target",
+      "formal_proof"
+    ],
+    "independent": true,
+    "bound": "review_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "reconstruct": {
+    "role": "research-reconstruct",
+    "decisions": [
+      "proved",
+      "counterexample",
+      "unresolved"
+    ],
+    "prompt": "Derive or refute the supplied statement from its definitions and permitted background alone. Do not read the candidate proof. Preserve your own derivation before any comparison.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control"
+    ],
+    "independent": true,
+    "bound": "review_rounds",
+    "statement_required": [
+      "proved",
+      "counterexample"
+    ],
+    "proof_required": [
+      "proved",
+      "counterexample"
+    ]
+  },
+  "adjudicate": {
+    "role": "research-repair",
+    "decisions": [
+      "clear",
+      "repair",
+      "refuted",
+      "unresolved"
+    ],
+    "prompt": "Judge each finding and its proposed repair separately. Resolve disagreement by arguments or counterexamples. Preserve finding identifiers and exact artifact versions; favorable votes do not cancel an objection.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": true,
+    "bound": "review_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "repair": {
+    "role": "research-repair",
+    "decisions": [
+      "candidate",
+      "route_failed"
+    ],
+    "prompt": "Repair the exact diagnosed mathematical defect. Preserve the target, expose any changed interface, and identify affected consumers. The repair needs independent examination.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "repair_rounds",
+    "statement_required": [
+      "candidate"
+    ],
+    "proof_required": [
+      "candidate"
+    ]
+  },
+  "formalize": {
+    "role": "research-formalize",
+    "decisions": [
+      "candidate",
+      "mathematical_gap",
+      "implementation_gap"
+    ],
+    "prompt": "Construct the proof of the bound formal proposition in its existing project. Preserve definitions and quantifiers. Use the native compiler and proof comparison. Return mathematical gaps to their exact obligations.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "branch_rounds",
+    "statement_required": [
+      "candidate"
+    ],
+    "proof_required": []
+  },
+  "semantics": {
+    "role": "research-semantics",
+    "decisions": [
+      "matched",
+      "mismatch",
+      "unresolved"
+    ],
+    "prompt": "Independently compare the original mathematical target with the actual formal definitions, proposition and permitted assumptions. Record the exact formal_binding. A successful derivation does not answer this question.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "formal_target"
+    ],
+    "independent": true,
+    "bound": "review_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "write": {
+    "role": "research-explain",
+    "decisions": [
+      "candidate"
+    ],
+    "prompt": "Write a self-contained argument against the fixed statement surface and source proof. Preserve all hypotheses, quantifiers, constants and dependency interfaces. Propose changes; do not alter canonical mathematics.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "section_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "fresh_read": {
+    "role": "research-explain",
+    "decisions": [
+      "clear",
+      "revise",
+      "mathematical_gap"
+    ],
+    "prompt": "Read the manuscript and stated prerequisites cold. Report every required definition or implication absent from the text; do not silently fill it. Explain exactly what this manuscript proves and how. Read no hidden proof or author explanation.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "manuscript"
+    ],
+    "independent": true,
+    "bound": "section_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "simplify": {
+    "role": "research-simplify",
+    "decisions": [
+      "candidate",
+      "no_change",
+      "refuted"
+    ],
+    "prompt": "Keep the theorem and quantitative content fixed. Develop and attack a complete alternative. Separate reorganization, different proof, and new mechanism. Include construction and applicability costs in the comparison.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "concept_rounds",
+    "statement_required": [
+      "candidate"
+    ],
+    "proof_required": [
+      "candidate"
+    ]
+  },
+  "concept": {
+    "role": "research-concepts",
+    "decisions": [
+      "candidate",
+      "revise",
+      "reject"
+    ],
+    "prompt": "Extract a candidate definition from the established examples and proofs. Construct instances, test choices and compatibility, recover required results, compare prior definitions and stress new cases. Do not place the desired conclusion in an unexplained hypothesis.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "concept_rounds",
+    "statement_required": [
+      "candidate"
+    ],
+    "proof_required": []
+  },
+  "integrate": {
+    "role": "research-orchestrate",
+    "decisions": [
+      "accepted",
+      "repair",
+      "needs_inputs",
+      "incidental"
+    ],
+    "prompt": "Inspect the complete dependency closure for the exact original target. Keep conditional deductions conditional. Identify remaining input obligations and affected consumers. Preserve provenance and current independent findings.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": "campaign_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "saturation": {
+    "role": "research-recover",
+    "decisions": [
+      "continue",
+      "external",
+      "pause"
+    ],
+    "prompt": "Name the next examination that would add specific mathematical information. Do not infer saturation from agreement counts. If no internal investigation is available, identify the precise external question or the reason for an unresolved pause.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": null,
+    "statement_required": [],
+    "proof_required": []
+  },
+  "recover": {
+    "role": "research-recover",
+    "decisions": [
+      "resumed",
+      "blocked"
+    ],
+    "prompt": "Inspect the native run and surviving transcript and artifacts. Resume the exact unfinished obligation. Process interruption neither refutes a proposition nor completes missing work.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": null,
+    "statement_required": [],
+    "proof_required": []
+  },
+  "external": {
+    "role": "research-recover",
+    "decisions": [
+      "findings",
+      "awaiting"
+    ],
+    "prompt": "Prepare or inspect the exact question for external mathematical examination. Record findings as evidence for the existing target. An unanswered handoff remains unresolved.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": false,
+    "bound": null,
+    "statement_required": [],
+    "proof_required": []
+  },
+  "close": {
+    "role": "research-orchestrate",
+    "decisions": [
+      "proved",
+      "refuted",
+      "delivered",
+      "unresolved",
+      "cancelled"
+    ],
+    "prompt": "Determine whether the exact requested target and required deliverables are complete. Name all unresolved obligations. Prove/settle completion requires the actual current native proof comparison and independent semantic match; a useful side theorem or handoff does not complete the original assignment.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction"
+    ],
+    "independent": true,
+    "bound": null,
+    "statement_required": [],
+    "proof_required": []
+  }
+}
