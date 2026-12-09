@@ -4,7 +4,7 @@ Shared native Spec Kit graphs own authorized work. `writing.yml` is for an
 assignment whose deliverable is prose for a reader; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
-[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. `coordinate-workstream.yml` owns general coordinator workstream organization and supervision (see [Coordination](#coordination)); it does not replace substantive work or the specialized OpenMath and driven-session graphs. The native [research programme workflows](#research-programme-workflows) separate authorized research planning from fixed-task execution.
+[OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. `coordinate-workstream.yml` owns general coordinator workstream organization and supervision (see [Coordination](#coordination)); it does not replace substantive work or the specialized OpenMath and driven-session graphs. The native [research programme workflows](#research-programme-workflows) separate authorized research planning from fixed-task execution. `decompose.yml` replaces a task unit that an `owner-sdd` run could not land with reviewed subtasks; see [Task decomposition](#task-decomposition).
 Spec Kit owns each run, its immutable definition, transitions,
 stage results and resume state. Existing issues, feature artifacts and
 assignment handoffs own the substantive requirements and evidence. The
@@ -49,7 +49,7 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 ### Native Git checkpoints
 
-New `owner-sdd` and `writing` runs in `dzackgarza/chat-on-steroids` (or a repository
+New `owner-sdd`, `writing` and `decompose` runs in `dzackgarza/chat-on-steroids` (or a repository
 explicitly configured with `git config speckit.nativeGit true`) own their Git
 commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
@@ -78,11 +78,24 @@ before its correction. Do not start the next unit with uncommitted changes
 from the current one. See the enrolled repository's `AGENTS.md` for its
 workflow-owned Git checkpoints.
 
-The current general graphs publish at declared stage boundaries, not yet at
-every individual task boundary. Task-sized checkpoint execution is the
-planning/implementation contract, not a capability that should be assumed
-from the existing hooks. Do not manufacture commits or native step results
-to compensate for a missing checkpoint.
+The `execute` gate of `owner-sdd` lands one unit per pass, in the order of
+the feature's task list. After each unit the graph commits the staged paths
+and pushes that commit, then returns to `execute` for the next unit. Every
+unit is pushed, not only a milestone: the push hook accepts an outgoing
+revision only when the run holds the result of the native commit step that
+made it, and the run keeps one result for a step that repeats in a loop. A
+route with no task list (`bug`, `research`, `design-source`, `source`,
+`diagnose`) lands its work as one unit. When a commit or push step fails its
+checks, the run stops at that step; the worker corrects the same unit,
+stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
+step again. The `writing` graph commits at its declared stage boundaries.
+A run started on an earlier `owner-sdd` version keeps its frozen graph, which
+commits the whole task list once. Do not manufacture commits or native step
+results for it.
+
+A worker does not change the acceptance of a unit and does not divide a
+unit. A unit that does not land after a large effort goes to
+[Task decomposition](#task-decomposition).
 
 The shared hook implementation and the workflow source must be installed
 together. Other repositories keep their existing delivery behavior; previously
@@ -153,6 +166,7 @@ workflow. Missing installation is a prerequisite, not a bypass.
 speckit-flow start WORK_UNIT
 speckit-flow start --workflow writing WORK_UNIT
 speckit-flow start --workflow openmath-orchestrator CYCLE_ID
+speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
 speckit-flow next RUN_ID
 speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
 speckit-flow list
@@ -430,6 +444,196 @@ An earlier audit remains usable only while its relevant contribution and
 requirement bytes remain unchanged. The native loop guard fails the run
 after 10 passes without verified delivery; no iteration count is acceptance
 evidence.
+
+## Task decomposition
+
+A unit of a feature's task list that an implementer cannot land after a large
+effort is too large. The implementer does not divide it. At the `execute`
+gate of [owner-sdd](owner-sdd.yml) it writes `too-large-TASKS.md` in the run
+directory (`TASKS` is the task IDs of the unit joined by commas): the unit
+and its acceptance word for word, each approach tried, the path of each
+failure log and the exact step at which the work stops. It unstages the
+unit's paths and submits `task_too_large`. The run then waits at
+`await-decomposition`.
+
+[decompose.yml](decompose.yml) models the decomposition: planning by a fresh
+agent, independent review of that planning, and the replacement of the unit
+in the task list, which the workflow commits and pushes. Start it from the
+project root:
+
+```sh
+speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
+```
+
+`speckit-flow` sets the identity of the run from `RUN_ID` and `TASKS`. It
+refuses the start unless `RUN_ID` is an `owner-sdd` run that waits at
+`await-decomposition`, the report exists and `FEATURE/tasks.md` holds each
+task ID. The coordinating agent holds the run and gives the planning and the
+review to two different fresh subagents, each with its fixed prompt below
+and nothing else. The acceptance of the original unit does not change in
+this workflow.
+
+The implementing run continues only with the completed decomposition run:
+
+```sh
+speckit-flow advance RUN_ID OCCURRENCE_ID decomposed --decomposition DECOMPOSITION_RUN_ID
+speckit-flow advance RUN_ID OCCURRENCE_ID planning_flaw --decomposition DECOMPOSITION_RUN_ID
+```
+
+`speckit-flow` refuses each of these unless the named run is a completed
+`decompose` run of `RUN_ID` with that same result, and it accepts each
+decomposition run once. After `decomposed`, `execute` continues with the
+first subtask. `planning_flaw` is the reviewed finding that the acceptance of
+the unit cannot stand as written. It ends the implementing run; continue the
+same work unit with `speckit-flow start --supersede RUN_ID WORK_UNIT` on the
+`revise` route, which returns it to product design and specification review.
+A decomposition that receives a third `repair` fails; diagnose why the
+reviews did not converge and continue it with
+`--workflow decompose --supersede FAILED_RUN_ID` and the same binding.
+
+### Decomposition planner prompt
+
+The planner's whole prompt is this block, with `REPOSITORY`, `RUN_ID`,
+`PARENT_RUN`, `FEATURE` and `TASKS` filled in. On a pass after a review, the
+coordinator lists under it only the paths of the earlier review reports.
+
+```text
+You are the planner of a decomposition in REPOSITORY, decomposition run
+RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not land in
+implementing run PARENT_RUN. You did not attempt the unit, and you do not
+implement it.
+
+Read in full, in this order:
+1. the owner's request,
+   REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md;
+2. the specification, plan and task list in REPOSITORY/FEATURE, and for the
+   unit its text, its prerequisites, its acceptance check and the recipe
+   that runs that check;
+3. the implementer's report,
+   REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md, every
+   log that it names, and the partial work in the working tree (git status,
+   git diff);
+4. the skills speckit-tasks, plan, writing-goals and procedure-enforcement
+   (skill-cli get NAME), and mathematics when the unit is a proof or a
+   computation.
+The report is the implementer's account. Read the logs themselves.
+
+Write REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md with the
+parts below. Edit no other file.
+
+Unit. The unit and its acceptance, word for word, with their locators.
+
+Evidence. For each approach that the implementer tried: what it did, the
+first check or step that failed, and the locator of the log line. Then the
+exact step at which the work stops.
+
+Diagnosis. Name the one kind of difficulty that the evidence shows:
+- several concerns in one unit: the attempts fail at unrelated places, or
+  each attempt repairs one part and breaks another;
+- an unproved prerequisite: the unit uses a fact, a lemma, or a behavior of
+  existing code or of a dependency that nothing established;
+- an acceptance that cannot stand: it is false, contradictory or not
+  checkable, or only a change of what the owner asked can meet it;
+- a missing interface or dependency: the unit needs an operation, a type, a
+  fixture or a tool that does not exist yet;
+- a research unknown: nobody knows whether or how the result holds, and the
+  attempts are searches, not constructions.
+For each of the other four kinds, state the observation that would be
+present if it were the cause, and whether the logs show it. When the logs do
+not separate two kinds, get the missing observation with one focused run of
+the unit's own check and record its log. Do not guess.
+
+When the diagnosis is an acceptance that cannot stand, write no subtasks and
+do not rewrite the acceptance. Write the part Planning flaw: the clause, the
+evidence (a counterexample, two cited requirements that contradict, or the
+reason that the check cannot pass), and the artifact that holds the flaw.
+An acceptance that is only hard has no flaw. Return planning_flaw.
+
+Otherwise write the part Subtasks: an ordered list in the task format of
+speckit-tasks. Each subtask has:
+- a new ID that the task list does not use, and the words "from TASKS";
+- its exact paths and its prerequisites;
+- its acceptance: one check that passes or fails, and the private just
+  recipe that runs it at the commit;
+- why it lands alone: with only this subtask and its prerequisites
+  committed, the repository passes its commit checks;
+- what it gives the original acceptance: the clause that it establishes,
+  or the lemma that it proves.
+The cut follows the diagnosis. Several concerns give one subtask for each
+concern. An unproved prerequisite or a missing interface becomes the first
+subtask, with its own acceptance. A research unknown gives first a bounded
+investigation whose acceptance is a decided question with its evidence, and
+then the remainder with the original acceptance; when the remainder is still
+too large it is decomposed again after the investigation lands. The step at
+which the implementer stopped is the whole content of one subtask, or the
+first subtask removes its cause. Use the fewest subtasks that isolate the
+difficulty. A subtask is not "part 1" of the unit, a list of files, or the
+unit under a new name. No subtask adds a requirement that the unit did not
+have. The acceptance of the last subtask includes the original acceptance,
+word for word.
+
+Then write the part Composition. Assume that the acceptance of every
+subtask holds. Derive the original acceptance clause by clause: for each
+clause, the subtasks that give it and the reason. For a proof this is the
+proof of the original statement from the lemmas, written out, each lemma
+with its exact hypotheses and conclusion, and each hypothesis available at
+the place of use. For software, name each interaction between subtasks
+(shared state, an interface, an order of effects) and the subtask whose
+acceptance exercises it. Then try to break the argument: look for a state
+in which the acceptance of every subtask holds and the original acceptance
+fails. When you find one, correct the subtasks and repeat.
+
+Return decomposed or planning_flaw, and the path of the document.
+```
+
+### Decomposition reviewer prompt
+
+The reviewer's whole prompt is this block, with the same five values filled
+in. The coordinator states no summary and no conclusion to the reviewer.
+
+```text
+You are the independent reviewer of a decomposition in REPOSITORY,
+decomposition run RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not
+land in implementing run PARENT_RUN. You did not attempt the unit and you
+did not plan its decomposition.
+
+Read in full first: the owner's request at
+REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md; the specification,
+plan and task list in REPOSITORY/FEATURE; the unit and its acceptance; the
+report REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md and
+every log that it names.
+
+Before you read the decomposition, write down the clauses of the original
+acceptance, your own diagnosis of the kind of difficulty from the logs, and
+the place where a cut must fall.
+
+Then read REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md and
+judge it:
+1. Evidence. Each cited log says what the document says that it says.
+2. Diagnosis. It follows from the evidence. Where it differs from yours,
+   the evidence must settle the difference.
+3. For a planning flaw: try to meet the acceptance as written. When a
+   correct implementation or a correct proof could meet it, the flaw is not
+   shown.
+4. For subtasks, each one: it lands alone, with a commit that passes the
+   repository's checks; its acceptance is one check that can fail and names
+   its recipe; it is smaller than the unit in the respect that the diagnosis
+   names; the step at which the implementer stopped is isolated. It is not
+   the unit under a new name, a slice by file, or a new requirement.
+5. Composition. Check each step of the derivation. Then build the strongest
+   state that you can in which the acceptance of every subtask holds and
+   the original acceptance fails. For a proof, check that each lemma's
+   hypotheses are available where the lemma is used, and that no lemma
+   restates the original statement. Report the state or the step that
+   fails.
+6. The original acceptance is in the document word for word, and the
+   acceptance of the last subtask includes it. Nothing weakens it.
+
+A decomposition that you would have cut differently is not a finding when
+it passes these six checks. Each finding cites its evidence. Return
+accepted when no finding remains, otherwise repair with the findings. Read
+only: edit nothing and advance no run.
+```
 
 ## Research programme workflows
 

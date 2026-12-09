@@ -36,7 +36,8 @@ EXHAUSTION_STEPS = {
     "analysis-not-complete-failure", "design-not-complete-failure",
     "delivery-not-complete-failure", "writing-not-complete-failure",
     "task-not-complete-failure", "planning-not-delivered-failure",
-    "cycle-not-reconciled-failure",
+    "cycle-not-reconciled-failure", "task-planning-flaw-failure",
+    "decomposition-not-complete-failure",
 }
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
@@ -446,7 +447,7 @@ def describe(state: dict, *, include_context: bool = False) -> dict:
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
     state["binding"] = {
-        key: inputs[key] for key in ("feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "lean_project", "statement_module", "proposition", "statement_run", "solution_module")
+        key: inputs[key] for key in ("feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "lean_project", "statement_module", "proposition", "statement_run", "solution_module", "parent_run")
         if key in inputs
     }
     if inputs.get("supersedes"):
@@ -536,6 +537,7 @@ def main() -> None:
     start.add_argument("--proposition", help="Statement phase: fully qualified declaration of type Prop.")
     start.add_argument("--statement-run", help="Proof phase: completed native mathematical research-plan run.")
     start.add_argument("--solution-module", help="Proof phase: Lean module providing theorem result for P or Not P.")
+    start.add_argument("--parent", metavar="RUN_ID", help="Decomposition: implementing owner-sdd run that waits at await-decomposition.")
     start.add_argument("work_unit")
     commands.add_parser(
         "list", help="List the runs of every shared workflow in the current project."
@@ -554,6 +556,7 @@ def main() -> None:
     advance.add_argument("--plan-revision", help="Independently released corrected planning commit at await-plan only.")
     advance.add_argument("--authority", help="Actual corrected planning-approval locator at await-plan only.")
     advance.add_argument("--allocation", help="The allocator's authenticated corrected assignment at await-plan only.")
+    advance.add_argument("--decomposition", metavar="RUN_ID", help="Completed decomposition run for the stopped unit at await-decomposition only.")
     blocked = commands.add_parser(
         "block", help="Record an unmet external dependency without advancing."
     )
@@ -645,6 +648,7 @@ def main() -> None:
                     "proposition": args.proposition,
                     "statement_run": args.statement_run,
                     "solution_module": args.solution_module,
+                    "parent_run": args.parent,
                 }.items() if value is not None
             }
             if args.workflow == "research-task":
@@ -685,8 +689,26 @@ def main() -> None:
                 if args.domain in MATHEMATICAL_DOMAINS:
                     supplied = StatementDefinition.model_validate_json(json.dumps({"work_unit": identity, **binding}))
                     lean_project(supplied.lean_project)
+            elif args.workflow == "decompose":
+                if set(binding) != {"parent_run", "feature_directory", "task_ids"}:
+                    raise SystemExit("Bind the decomposition with --parent, --feature and --tasks.")
+                if not re.fullmatch(r"T[0-9]+(?:,T[0-9]+)*", args.tasks):
+                    raise SystemExit("Use exact ordered Spec Kit task IDs.")
+                parent = current(args.parent)
+                if parent["workflow_id"] != "owner-sdd" or parent["status"] != "paused" or "await-decomposition" not in (parent.get("gate") or {}).get("step_id", "").split(":"):
+                    raise SystemExit("A decomposition belongs to an owner-sdd run that waits at await-decomposition.")
+                report = run_directory(args.parent) / f"too-large-{args.tasks}.md"
+                if not report.is_file() or not report.read_text().strip():
+                    raise SystemExit(f"The implementing run has no report of the unit that did not land: {report}")
+                if not (Path(args.feature) / "tasks.md").is_file():
+                    raise SystemExit("Use the feature directory whose tasks.md holds the unit.")
+                task_list = (Path(args.feature) / "tasks.md").read_text()
+                absent = [task for task in args.tasks.split(",") if not re.search(rf"\b{task}\b", task_list)]
+                if absent:
+                    raise SystemExit(f"The feature's task list has no {', '.join(absent)}.")
+                identity = f"decompose:{args.parent}:{args.tasks}"
             elif binding:
-                raise SystemExit("Feature/task binding options belong to the research planning/execution workflows.")
+                raise SystemExit("Feature/task binding options belong to the research planning/execution and decomposition workflows.")
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
             active_graphs = [r for r in shared_runs if r["run_id"] not in successors]
             if args.workflow == "research-task":
@@ -722,7 +744,7 @@ def main() -> None:
                         raise SystemExit("An overlapping assigned task already has a native run.")
             if args.supersede:
                 predecessor = current(args.supersede)
-                if args.workflow in {"writing", "owner-sdd"}:
+                if args.workflow in {"writing", "owner-sdd", "decompose"}:
                     if work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                         raise SystemExit("Use the predecessor's original work-unit identity.")
                     if not (
@@ -880,6 +902,21 @@ def main() -> None:
                     inputs["allocation"] = args.allocation
                 elif args.plan_revision is not None or args.authority is not None or args.allocation is not None:
                     raise SystemExit("Only the await-plan gate may bind a corrected approved plan revision.")
+                if matches[0]["id"] == "await-decomposition" and args.result != "reject":
+                    consumed = [run for run in saved_inputs["decompositions"].split(",") if run]
+                    if not args.decomposition or args.decomposition in consumed:
+                        raise SystemExit("Name the completed decomposition run of this unit with --decomposition.")
+                    decomposition = json.loads((run_directory(args.decomposition) / "state.json").read_text())
+                    if (
+                        decomposition["workflow_id"] != "decompose"
+                        or decomposition["status"] != "completed"
+                        or decomposition["inputs"]["parent_run"] != args.run_id
+                        or decomposition["step_results"]["plan-decomposition"]["output"]["choice"] != args.result
+                    ):
+                        raise SystemExit("Implementation continues only on a completed decomposition run of this run with the same result.")
+                    inputs["decompositions"] = ",".join([*consumed, args.decomposition])
+                elif args.decomposition is not None:
+                    raise SystemExit("Only the await-decomposition gate consumes a decomposition run.")
             blocked_reason = saved_inputs.get("block_reason", "")
             if args.command == "block":
                 if "block_reason" not in saved_inputs:

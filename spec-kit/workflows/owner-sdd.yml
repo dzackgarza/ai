@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 5.1.0
+  version: 6.0.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -55,6 +55,12 @@ inputs:
     type: string
     default: ''
   execute_result:
+    type: string
+    default: ''
+  await_decomposition_result:
+    type: string
+    default: ''
+  decompositions:
     type: string
     default: ''
   converge_result:
@@ -678,62 +684,115 @@ steps:
     != ''delivered'' }}'
   max_iterations: 10
   steps:
-  - id: execute
-    type: gate
-    verdict_input: execute_result
-    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform the authorized
-      substantive work. For feature/revise/plan/checklist/tasks/analyze, execute speckit-implement on the current
-      tasks and required hooks; repair any real checklist deficiencies before proceeding. For bug, repair the
-      root cause only after the recorded red proof, then rerun the unchanged regression; if intake established
-      a prior repair, verify it instead. For research, carry out the framed investigation/proof/computation.
-      For design-source, finish and verify only the reviewed, authorized design/specification artifact; never
-      implement it. For source, edit the governing source or specifically requested artifact directly; use
-      relevant spec skills only for the requested artifacts, with no invented feature artifacts or unauthorized
-      product implementation. For diagnose, reproduce and diagnose only; do not repair or make unauthorized
-      changes. Whenever an observed defect requires a correction, commit its real failing regression before
-      the fix (except direct instruction/policy source edits as provided by governing rules). Complete all
-      authorized obligations and persist evidence before executed. Decide every open question yourself, with
-      your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external
-      dependency. On a return from contribution alignment, correct each actual outstanding violation at its
-      owner, preserve original requirements, and reverify the corrected result. Do not substitute a policy
-      amendment, waiver, new audit document or reduced acceptance for remediation. For implementation/convergence
-      work, execute the global before_implement hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
-      at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when
-      no local extension is registered; reuse an already executed result for unchanged relevant inputs. Other
-      mandatory project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared
-      runbook: one exact case or small file, a 60-second default process bound, one red and one post-fix run,
-      full retained logs, and explicit build/install ownership. Inspect failure evidence before another attempt.
-      Broader acceptance runs once at its planned milestone or in CI; never reconstruct it with batches, regex
-      unions, fan-out, or repeated trials. When implementation exposes an unstated decision, distinguish a
-      technical realization from a change to user-visible or caller-visible behavior. For a material product
-      decision or change, stop that implementation work, revise the written product design, obtain the same
-      independent product design and specification reviews under the fixed runbook prompts, update affected
-      governing artifacts and plan, and retain the accepted evidence before changing the behavior. Write other
-      required decisions in the specification before the code that depends on them.'
-    options:
-    - executed
-    - reject
-    on_reject: retry
-  - id: git-after-execute
-    type: if
-    condition: '{{ steps.execute.output.choice == ''executed'' }}'
-    then:
-    - id: git-commit-execute
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        SPECKIT_GIT_RUN: '{{ context.run_id }}'
-        SPECKIT_GIT_STEP: git-commit-execute
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
-    - id: git-push-execute
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        SPECKIT_GIT_RUN: '{{ context.run_id }}'
-        SPECKIT_GIT_STEP: git-push-execute
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+  - id: task-loop
+    type: do-while
+    condition: '{{ steps.execute.output.choice == ''task_done'' or (steps.execute.output.choice == ''task_too_large''
+      and steps.await-decomposition.output.choice == ''decomposed'') }}'
+    max_iterations: 1000
+    steps:
+    - id: execute
+      type: gate
+      verdict_input: execute_result
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. This gate lands one
+        committable unit per pass; the workflow commits and pushes each unit before the next begins. For feature/revise/plan/checklist/tasks/analyze,
+        the unit is the first incomplete unit of the feature''s task list, in the order of that list: one task, or the
+        tasks that planning grouped into one commit. Execute speckit-implement on that unit only, with required hooks;
+        repair any real checklist deficiencies that the unit meets. Do not reorder, merge, split, skip or re-scope units,
+        and do not change a unit''s acceptance. Stage only the paths of the unit, including its task checkboxes, and
+        write its commit message to commit-message.txt in the run directory. Do not commit, push, or run builds or suites:
+        the commit and push hooks run the acceptance that planning assigned to the unit. Select task_done when incomplete
+        units remain after this one and executed when this unit completes the list. The other routes have no task list:
+        their whole authorized work is one unit, and its result is executed. When the commit or push step of the workflow
+        fails, the run stops at that step: read the complete log, correct the same unit, stage the correction, and run
+        speckit-flow resume RUN_ID, which runs the step again. Do not begin another unit, and do not weaken or bypass
+        the check. A unit of a task list that does not land after a large effort (at least two materially different approaches
+        failed against its acceptance or its commit checks) is too large. Do not divide it yourself. Write too-large-TASKS.md
+        in the run directory, where TASKS is the task IDs of the unit joined by commas: the unit and its acceptance word
+        for word, each approach that you tried, the path of each failure log, and the exact step at which the work stops.
+        Unstage the unit''s paths, leave the partial work in the working tree, and select task_too_large. For bug, repair the
+        root cause only after the recorded red proof, then rerun the unchanged regression; if intake established
+        a prior repair, verify it instead. For research, carry out the framed investigation/proof/computation.
+        For design-source, finish and verify only the reviewed, authorized design/specification artifact; never
+        implement it. For source, edit the governing source or specifically requested artifact directly; use
+        relevant spec skills only for the requested artifacts, with no invented feature artifacts or unauthorized
+        product implementation. For diagnose, reproduce and diagnose only; do not repair or make unauthorized
+        changes. Whenever an observed defect requires a correction, its real failing regression is its own unit, committed before
+        the fix (except direct instruction/policy source edits as provided by governing rules). Persist the
+        evidence of the unit before you advance. Decide every open question yourself, with
+        your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external
+        dependency. On a return from contribution alignment, correct each actual outstanding violation at its
+        owner, preserve original requirements, and reverify the corrected result. Do not substitute a policy
+        amendment, waiver, new audit document or reduced acceptance for remediation. For implementation/convergence
+        work, execute the global before_implement hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
+        at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when
+        no local extension is registered; reuse an already executed result for unchanged relevant inputs. Other
+        mandatory project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared
+        runbook: one exact case or small file, a 60-second default process bound, one red and one post-fix run,
+        full retained logs, and explicit build/install ownership. Inspect failure evidence before another attempt.
+        Broader acceptance runs once at its planned milestone or in CI; never reconstruct it with batches, regex
+        unions, fan-out, or repeated trials. When implementation exposes an unstated decision, distinguish a
+        technical realization from a change to user-visible or caller-visible behavior. For a material product
+        decision or change, stop that implementation work, revise the written product design, obtain the same
+        independent product design and specification reviews under the fixed runbook prompts, update affected
+        governing artifacts and plan, and retain the accepted evidence before changing the behavior. Write other
+        required decisions in the specification before the code that depends on them.'
+      options:
+      - task_done
+      - executed
+      - task_too_large
+      - reject
+      on_reject: retry
+    - id: git-after-execute
+      type: if
+      condition: '{{ steps.execute.output.choice == ''task_done'' or steps.execute.output.choice == ''executed'' }}'
+      then:
+      - id: git-commit-execute
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-commit-execute
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      - id: git-push-execute
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-push-execute
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+    - id: decompose-if-too-large
+      type: if
+      condition: '{{ steps.execute.output.choice == ''task_too_large'' }}'
+      then:
+      - id: await-decomposition
+        type: gate
+        verdict_input: await_decomposition_result
+        message: 'Work unit: {{ inputs.work_unit }}. The unit reported in too-large-TASKS.md is too large, and implementation
+          does not continue until a completed decomposition run exists for it. You attempted the unit, so you do not
+          plan its decomposition. Start the decomposition workflow for this run with speckit-flow start --workflow
+          decompose --parent RUN_ID --feature FEATURE_DIRECTORY --tasks TASKS decompose (RUN_ID is this run''s run_id)
+          and follow its gates to completion; it delegates the planning and its review to fresh agents (runbook, Task
+          decomposition). Do not implement, commit or edit the task list meanwhile. When that run has completed, advance
+          this gate with --decomposition DECOMPOSITION_RUN_ID and the result of that run: decomposed when its reviewed
+          subtasks replaced the unit in the task list, and implementation continues with the first of them; planning_flaw
+          when its reviewed finding is that the acceptance of the unit cannot stand. planning_flaw ends this run: continue
+          the same work unit with speckit-flow start --supersede RUN_ID WORK_UNIT and the revise route, which returns
+          it to product design and specification review. The acceptance of the unit is changed nowhere else.'
+        options:
+        - decomposed
+        - planning_flaw
+        - reject
+        on_reject: retry
+      - id: planning-flaw
+        type: if
+        condition: '{{ steps.await-decomposition.output.choice == ''planning_flaw'' }}'
+        then:
+        - id: task-planning-flaw-failure
+          type: shell
+          run: printf '%s\n' 'A reviewed decomposition found a planning flaw in the acceptance of a task; continue
+            this work unit in a successor run on the revise route' >&2; exit 1
   - id: converge
     type: gate
     verdict_input: converge_result

@@ -34,7 +34,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def test_convergence_reaches_audit_gate_without_codex_cli(self):
         tools = self.workspace / "native-tools"
         tools.mkdir()
-        for name in ("speckit-flow", "specify", "python3", "git", "sh", "bash"):
+        for name in ("speckit-flow", "specify", "uv", "python3", "git", "sh", "bash"):
             executable = shutil.which(name)
             self.assertIsNotNone(
                 executable, f"Required native command is unavailable: {name}"
@@ -114,6 +114,169 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         result, recovered = invoke("start", "--workflow", "writing", "--supersede", predecessor, identity)
         self.assertEqual(recovered["run_id"], successor["run_id"])
         self.assertEqual((run / "request.md").read_text(), "Original acceptance: correct the manuscript.\n")
+
+    def flow(self, *args, env=None):
+        result = subprocess.run(
+            ["speckit-flow", *args], cwd=self.workspace, env=env,
+            capture_output=True, text=True, timeout=30,
+        )
+        return result, json.loads(result.stdout) if result.stdout.strip() else None
+
+    def git(self, *args, env=None):
+        return subprocess.run(
+            ["git", *args], cwd=self.workspace, env=env,
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+
+    def enrolled_feature(self):
+        hosted = self.workspace.parent / (self.workspace.name + "-hosted.git")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True)
+        self.addCleanup(shutil.rmtree, hosted)
+        transport = self.workspace / ".git/hosted-transport"
+        transport.write_text(
+            "#!/bin/sh\ncase \"$*\" in\n"
+            f"*git-receive-pack*) exec git-receive-pack '{hosted}';;\n"
+            f"*) exec git-upload-pack '{hosted}';;\nesac\n"
+        )
+        transport.chmod(0o755)
+        env = {
+            **os.environ, "GIT_SSH_COMMAND": str(transport),
+            "GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+            "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+        }
+        self.git("symbolic-ref", "HEAD", "refs/heads/main")
+        self.git("remote", "add", "origin", "git@github.com:dzackgarza/fixture.git")
+        self.git("config", "speckit.nativeGit", "true")
+        self.git("config", "core.hooksPath", ".git/hooks")
+        (self.workspace / ".git/info/exclude").write_text(".specify/\n")
+        hook = self.workspace / ".git/hooks/pre-commit"
+        hook.write_text("#!/bin/sh\n! git diff --cached --name-only | grep -qx rejected.txt\n")
+        hook.chmod(0o755)
+        feature = self.workspace / "specs/001-fixture"
+        feature.mkdir(parents=True)
+        (feature / "tasks.md").write_text(
+            "- [ ] T001 Write first.txt\n- [ ] T002 Write second.txt\n"
+        )
+        self.git("add", "specs")
+        self.git("commit", "-q", "-m", "Plan the fixture feature", env=env)
+        self.git("push", "-q", "origin", "main", env=env)
+        return env, hosted, feature
+
+    def test_workflow_commits_and_pushes_each_task_unit_in_order(self):
+        env, hosted, _ = self.enrolled_feature()
+        result, state = self.flow("start", "fixture task units", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "source", env=env)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+
+        (self.workspace / "rejected.txt").write_text("fails the commit check\n")
+        self.git("add", "rejected.txt")
+        (run / "commit-message.txt").write_text("T001 Write first.txt\n")
+        planned = self.git("rev-parse", "HEAD")
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "task_done", env=env)
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        self.assertEqual(state["current_step_id"], "git-commit-execute")
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+
+        self.git("mv", "rejected.txt", "first.txt")
+        result, state = self.flow("resume", run_id, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        first = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
+        self.assertEqual(self.git("show", "--format=", "--name-only", first), "first.txt")
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), first)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+
+        (self.workspace / "second.txt").write_text("second\n")
+        self.git("add", "second.txt")
+        (run / "commit-message.txt").write_text("T002 Write second.txt\n")
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(
+            self.git("log", "--format=%s", f"{planned}..HEAD").splitlines(),
+            ["T002 Write second.txt", "T001 Write first.txt"],
+        )
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), self.git("rev-parse", "HEAD"))
+
+    def test_too_large_unit_stops_implementation_until_its_decomposition_completes(self):
+        env, hosted, feature = self.enrolled_feature()
+        result, state = self.flow("start", "fixture too large unit", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        for verdict in ("source", "task_too_large"):
+            result, state = self.flow("advance", run_id, state["occurrence_id"], verdict, env=env)
+        self.assertIn("await-decomposition", state["gate"]["step_id"].split(":"), state)
+        waiting = state["occurrence_id"]
+        planned = self.git("rev-parse", "HEAD")
+        result, _ = self.flow("advance", run_id, waiting, "decomposed", env=env)
+        self.assertNotEqual(result.returncode, 0)
+        bind = ("start", "--workflow", "decompose", "--parent", run_id,
+                "--feature", "specs/001-fixture", "--tasks", "T002", "decompose")
+        result, _ = self.flow(*bind, env=env)
+        self.assertIn("no report of the unit", result.stderr)
+        (run / "too-large-T002.md").write_text("T002 did not land: two approaches failed.\n")
+        result, planning = self.flow(*bind, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        decomposition = planning["run_id"]
+        result, _ = self.flow("advance", run_id, waiting, "decomposed", "--decomposition", decomposition, env=env)
+        self.assertNotEqual(result.returncode, 0)
+
+        for verdict in ("decomposed", "accepted"):
+            result, planning = self.flow("advance", decomposition, planning["occurrence_id"], verdict, env=env)
+        self.assertIn("write-tasks", planning["gate"]["step_id"].split(":"), planning)
+        (feature / "tasks.md").write_text(
+            "- [ ] T001 Write first.txt\n- [ ] T003 Write the header of second.txt\n"
+            "- [ ] T004 Write the body of second.txt\n"
+        )
+        self.git("add", "specs")
+        (self.workspace / ".specify/workflows/runs" / decomposition / "commit-message.txt").write_text(
+            "Replace T002 with T003 and T004\n"
+        )
+        result, planning = self.flow("advance", decomposition, planning["occurrence_id"], "written", env=env)
+        self.assertEqual((result.returncode, planning["status"]), (0, "completed"), planning)
+        replaced = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
+        self.assertEqual(self.git("show", "--format=", "--name-only", replaced), "specs/001-fixture/tasks.md")
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), replaced)
+
+        result, state = self.flow("advance", run_id, waiting, "decomposed", "--decomposition", decomposition, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+
+    def test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor(self):
+        feature = self.workspace / "specs/001-fixture"
+        feature.mkdir(parents=True)
+        (feature / "tasks.md").write_text("- [ ] T001 Meet an acceptance that cannot hold\n")
+        identity = "fixture unreachable acceptance"
+        result, state = self.flow("start", identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = state["run_id"]
+        for verdict in ("source", "task_too_large"):
+            result, state = self.flow("advance", run_id, state["occurrence_id"], verdict)
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        (run / "too-large-T001.md").write_text("T001 did not land: its acceptance contradicts itself.\n")
+        result, planning = self.flow(
+            "start", "--workflow", "decompose", "--parent", run_id,
+            "--feature", "specs/001-fixture", "--tasks", "T001", "decompose",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for verdict in ("planning_flaw", "accepted"):
+            result, planning = self.flow("advance", planning["run_id"], planning["occurrence_id"], verdict)
+        self.assertEqual((result.returncode, planning["status"]), (0, "completed"), planning)
+        self.assertEqual((feature / "tasks.md").read_text(), "- [ ] T001 Meet an acceptance that cannot hold\n")
+        result, _ = self.flow("advance", run_id, state["occurrence_id"], "decomposed", "--decomposition", planning["run_id"])
+        self.assertNotEqual(result.returncode, 0)
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "planning_flaw", "--decomposition", planning["run_id"])
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        self.assertEqual(state["current_step_id"], "task-planning-flaw-failure")
+        result, successor = self.flow("start", "--supersede", run_id, identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(successor["supersedes"], run_id)
+        self.assertIn("intake", successor["gate"]["step_id"].split(":"), successor)
 
     def test_hourly_reselects_after_invalid_assignment_without_completing(self):
         def invoke(*args):
