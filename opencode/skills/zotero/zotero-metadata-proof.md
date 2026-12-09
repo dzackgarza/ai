@@ -34,6 +34,9 @@ The agent is not the authority. Visible PDF identifiers and canonical records ar
 authority. Confidence scores, summaries, and plausible bibliographic guesses are not
 proof.
 
+A cascade over several sources follows the bounds, source dispositions and search status of
+[[zotero/SKILL#external-source-cascades|External-source cascades]].
+
 ## Fast Path: Exact Identifier
 
 For normal ISBN/DOI-resolvable books:
