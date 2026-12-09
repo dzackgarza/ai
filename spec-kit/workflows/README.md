@@ -949,7 +949,7 @@ run is then `stalled`. A run with no holder whose last advance is older than
 in the repository's task order.
 
 The `capacity` stage has three outcomes. `free` lets a new task start. `full`
-continues runs that exist. `exhausted` (less than 1 GiB free on the worker
+continues runs that exist. `exhausted` (less than 32 MiB free on the worker
 VM) ends the cycle before any message: a write on a full disk can cut a run
 record short.
 

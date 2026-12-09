@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.4.1
+  version: 3.4.2
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -50,7 +50,7 @@ steps:
   verdict_input: capacity_result
   message: 'Read the provider meter (`openmath-status meter`), the free disk of the host (`df -h /`) and
     of the worker VM (`openmath-status vm resources`), and the number of chats against the VM limit (`openmath-status
-    status --json`). exhausted: the worker VM has less than 1 GiB of free disk. A chat turn or a driver
+    status --json`). exhausted: the worker VM has less than 32 MiB of free disk. A chat turn or a driver
     command on a full disk fails in the middle of a write and can leave a run record cut short, so this
     cycle sends no message to any chat and ends. free: a new task may start. full: the cycle continues
     runs that exist and starts no new task.'
