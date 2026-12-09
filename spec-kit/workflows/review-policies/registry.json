@@ -1,0 +1,600 @@
+{
+  "policies": [
+    {
+      "id": "AUTH-01",
+      "title": "Assignment binding",
+      "phases": [
+        "design",
+        "spec",
+        "plan",
+        "statement",
+        "result",
+        "delivery"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Do the repository, feature, task IDs and plan revision in request.json name the assignment that original-request.md states?",
+      "source": "request.json and original-request.md in the review directory",
+      "on_fail": "repair"
+    },
+    {
+      "id": "AUTH-02",
+      "title": "Attributable candidate",
+      "phases": [
+        "design",
+        "spec",
+        "plan",
+        "statement",
+        "result",
+        "delivery"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does candidate.patch hold only changes that this assignment requires, with no change to another task, to its own governing plan, or to unrelated work?",
+      "source": "candidate.patch and the candidate commits in request.json",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DSN-01",
+      "title": "Design keeps the original objective",
+      "phases": [
+        "design"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does the design keep the mathematical or product objective of the original request, with each source statement at its locator?",
+      "source": "original-request.md and the primary sources that it names",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DSN-02",
+      "title": "Simplest design from prior art",
+      "phases": [
+        "design"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does the design compare the conventional solution and the relevant prior art, and take the simplest one that meets the request?",
+      "source": "skill frontier-simplify; skill known-solution-first",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DSN-03",
+      "title": "No invented requirement",
+      "phases": [
+        "design",
+        "spec",
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is every requirement, ordering authority and piece of infrastructure in the candidate required by the original request or by a repository rule?",
+      "source": "original-request.md; the repository constitution",
+      "on_fail": "repair"
+    },
+    {
+      "id": "SPC-01",
+      "title": "Specification follows the accepted design",
+      "phases": [
+        "spec"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does each normative requirement follow from the accepted design and the original request, with none weaker than the request?",
+      "source": "the accepted design in the feature directory",
+      "on_fail": "repair"
+    },
+    {
+      "id": "SPC-02",
+      "title": "Accepted design is sound",
+      "phases": [
+        "spec"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is the accepted design free of a defect that makes a correct specification impossible?",
+      "source": "the accepted design in the feature directory",
+      "on_fail": "redesign"
+    },
+    {
+      "id": "PLN-01",
+      "title": "Ordered executable tasks",
+      "phases": [
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is every task one executable action with a stable ID, its real prerequisites, and a place in the order that the executor does not choose?",
+      "source": "tasks.md in the feature directory",
+      "on_fail": "repair"
+    },
+    {
+      "id": "PLN-02",
+      "title": "Acceptance fixed before the work",
+      "phases": [
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does every task state its acceptance as a result that a command or a fixed formal proposition decides, so that no later reader judges it? An open mathematical question is a valid task; its acceptance is its fixed proposition, not a proof that exists now.",
+      "source": "tasks.md and plan.md in the feature directory",
+      "on_fail": "repair"
+    },
+    {
+      "id": "PLN-03",
+      "title": "Short feedback",
+      "phases": [
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does every task name a focused check that its executor can run inside one working step?",
+      "source": "plan.md in the feature directory",
+      "on_fail": "repair"
+    },
+    {
+      "id": "PLN-04",
+      "title": "Specification is sound",
+      "phases": [
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is the accepted specification free of a defect that this plan cannot repair?",
+      "source": "spec.md in the feature directory",
+      "on_fail": "repair_spec"
+    },
+    {
+      "id": "PLN-05",
+      "title": "Design is sound",
+      "phases": [
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is the accepted design free of a defect that this plan cannot repair?",
+      "source": "the accepted design in the feature directory",
+      "on_fail": "repair_design"
+    },
+    {
+      "id": "PLN-06",
+      "title": "Retained approval exists",
+      "phases": [
+        "design",
+        "spec",
+        "plan"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "For each artifact that the planner kept without change: does its earlier accepted review exist at the locator that work.md gives, for the same content?",
+      "source": "work.md and the review directory that it names",
+      "on_fail": "repair"
+    },
+    {
+      "id": "STM-01",
+      "title": "Objects",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Is every object in the expanded proposition (carrier, structure, map, category) the object of the source statement?",
+      "source": "proposition.txt, statement-source.lean and the source statement",
+      "on_fail": "repair"
+    },
+    {
+      "id": "STM-02",
+      "title": "Hypotheses",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Does P have each hypothesis of the source statement, and no other hypothesis except those that premises.json lists?",
+      "source": "proposition.txt, premises.json and the source statement",
+      "on_fail": "repair"
+    },
+    {
+      "id": "STM-03",
+      "title": "Quantifiers and conclusion",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Does P have the quantifier order and the full conclusion of the source statement: every case and each direction that the assignment asks for?",
+      "source": "proposition.txt and the source statement",
+      "on_fail": "repair"
+    },
+    {
+      "id": "STM-04",
+      "title": "Definitions",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Does each project or library definition that P uses mean what the source means by that term?",
+      "source": "statement-source.lean and the definitions that it imports",
+      "on_fail": "repair"
+    },
+    {
+      "id": "STM-05",
+      "title": "Not vacuous",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Is P free of a degenerate definition or a contradictory hypothesis that makes it true with no content?",
+      "source": "statement-source.lean; lean-categories issue 251, Formal Papers recipe step 3",
+      "on_fail": "repair"
+    },
+    {
+      "id": "STM-06",
+      "title": "Reuse and definition order",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Does P use the existing project and library declarations for its objects, in the repository's definition-first order, with no second definition of an object that exists?",
+      "source": "statement-source.lean; the repository constitution and its reuse rule",
+      "on_fail": "repair"
+    },
+    {
+      "id": "CIT-01",
+      "title": "Cited premise is the cited result",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "For each premise with basis citation: does the Lean hypothesis state the quoted result at its locator, with every hypothesis of that result?",
+      "source": "premises.json and each cited source at its locator",
+      "on_fail": "repair"
+    },
+    {
+      "id": "CRT-01",
+      "title": "Certificate covers the stated domain",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "For each premise with basis certificate: does the recorded command decide the hypothesis for its whole stated domain, and not for a prefix, a sample or one witness?",
+      "source": "premises.json and the source of each recorded command",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DOM-01",
+      "title": "Computation states the whole operation",
+      "phases": [
+        "statement"
+      ],
+      "domains": [
+        "mathematical-computation"
+      ],
+      "question": "Does P state the actual domain, the operation, the required witnesses and every required branch of the computation?",
+      "source": "~/ai/spec-kit/workflows/README.md#research-programme-workflows",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DOM-02",
+      "title": "Corpus artifact keeps its obligations",
+      "phases": [
+        "statement",
+        "delivery"
+      ],
+      "domains": [
+        "qual-corpus"
+      ],
+      "question": "Does the work keep the mathematical obligations of the full original source and artifact, in source order, with the actual bibliography, the required published solutions and the author's stance, judged from the reader-facing text and not from an audit stamp or a phrase match?",
+      "source": "~/ai/spec-kit/workflows/README.md#research-programme-workflows",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DOM-03",
+      "title": "Record identity and completeness",
+      "phases": [
+        "statement",
+        "delivery"
+      ],
+      "domains": [
+        "lattice-records"
+      ],
+      "question": "Does the work fix the canonical record identity, the exact object, the acting group or equivalence, the owner computation or source, and the completeness and certificates that the record claims, with actual values and no placeholder?",
+      "source": "~/ai/spec-kit/workflows/README.md#research-programme-workflows",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DOM-04",
+      "title": "Contract keeps suppliers and consumers",
+      "phases": [
+        "statement",
+        "delivery"
+      ],
+      "domains": [
+        "research-contract"
+      ],
+      "question": "Does the work keep the released grammar, the dependent inputs and outputs, and the required public operations of the actual suppliers and consumers, with version domains, selected routes, admission and rollback traced at their owner and no smaller substitute contract?",
+      "source": "~/ai/spec-kit/workflows/README.md#research-programme-workflows",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DOM-05",
+      "title": "Infrastructure serves the ordinary interaction",
+      "phases": [
+        "design",
+        "plan",
+        "result"
+      ],
+      "domains": [
+        "research-infrastructure"
+      ],
+      "question": "Does the work name the exact affected input, command, environment and failure, use the mechanism that upstream supports, and give short feedback without unrelated long tests or installs?",
+      "source": "~/ai/spec-kit/workflows/README.md#research-programme-workflows",
+      "on_fail": "repair"
+    },
+    {
+      "id": "RES-01",
+      "title": "Complete assigned task",
+      "phases": [
+        "result"
+      ],
+      "domains": [
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does the candidate do the whole assigned task and meet the acceptance that the approved plan states for it?",
+      "source": "the approved tasks.md and plan.md at the plan revision in request.json",
+      "on_fail": "repair"
+    },
+    {
+      "id": "RES-02",
+      "title": "No substitute result",
+      "phases": [
+        "result"
+      ],
+      "domains": [
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is the result the required one, and not a green count, a title, an author's claim or a valid prefix of it?",
+      "source": "candidate.patch and the commands that work.md records",
+      "on_fail": "repair"
+    },
+    {
+      "id": "RES-03",
+      "title": "Contribution policies",
+      "phases": [
+        "result"
+      ],
+      "domains": [
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does the candidate keep every POLICY record that applies to its files? Name each broken record by its ID.",
+      "source": "skill policy-index, references/policies.md; skills test-guidelines, anti-slop, bespoke-software-policy, frontier-simplify-review",
+      "on_fail": "repair"
+    },
+    {
+      "id": "RES-04",
+      "title": "Approved plan is valid",
+      "phases": [
+        "result"
+      ],
+      "domains": [
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is the approved plan free of a missing or invalid planning decision that makes this task impossible as written?",
+      "source": "the approved plan.md and tasks.md",
+      "on_fail": "plan_defect"
+    },
+    {
+      "id": "DEL-01",
+      "title": "Required effect exists",
+      "phases": [
+        "delivery"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract",
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Does each required publication, CI result, image, issue state or consumer effect of the original task exist at the place that the task names?",
+      "source": "work.md and the external locators that it records",
+      "on_fail": "repair"
+    },
+    {
+      "id": "DEL-02",
+      "title": "Reviewed result is unchanged and correct",
+      "phases": [
+        "delivery"
+      ],
+      "domains": [
+        "research-infrastructure",
+        "software"
+      ],
+      "question": "Is the delivered result the accepted result, with no correction to its source still needed?",
+      "source": "accepted-result.json and the delivered revision",
+      "on_fail": "repair_result"
+    },
+    {
+      "id": "DEL-03",
+      "title": "Delivery agrees with the checked proof",
+      "phases": [
+        "delivery"
+      ],
+      "domains": [
+        "mathematical-research",
+        "lean-formalization",
+        "mathematical-computation",
+        "qual-corpus",
+        "lattice-records",
+        "research-contract"
+      ],
+      "question": "Does each reader-facing text, corpus output or record that the task requires state exactly the proposition that the native check accepted?",
+      "source": "native-proof-check.json, accepted-statement.json and the delivered artifacts",
+      "on_fail": "repair"
+    }
+  ]
+}

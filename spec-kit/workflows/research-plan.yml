@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 2.0.0
+  version: 3.0.0
   description: Mathematical statement and definition work releases an independently reviewed, native-checked
     and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
@@ -113,10 +113,13 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
       REVIEW_TASKS: '{{ inputs.task_ids }}'
       REVIEW_PLAN: '{{ inputs.plan_revision }}'
-    run: 'set -euo pipefail
+    run: 'set -eu
 
-      git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-      uv run --no-project - capture "$REVIEW_RUN_ID"'
+
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+      printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"'
   - id: bind-lean-statement
     type: shell
     strict: true
@@ -130,12 +133,12 @@ steps:
   - id: statement-fidelity
     type: do-while
     condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
-    max_iterations: 100
+    max_iterations: 5
     steps:
     - id: formalize-statement
       type: gate
       verdict_input: formalize_statement_result
-      message: This is the statement and definition workflow for the exact ordered tasks {{ inputs.task_ids
+      message: 'This is the statement and definition workflow for the exact ordered tasks {{ inputs.task_ids
         }} at approved assignment {{ inputs.plan_revision }}. Read and preserve the complete original
         request, actual source statements and every assigned requirement in the existing native work context.
         Use speckit-specify, speckit-plan and speckit-tasks in mathematical statement mode. Define the
@@ -150,7 +153,14 @@ steps:
         it does not attempt the proof or disproof. Commit attributable source as required, preserve unrelated
         work, and record actual source/library locators, commands and feature-repository commits in the
         existing native context. The next native step must compile and check the actual proposition before
-        the independent fidelity review. Submit only when that concrete definition is ready.
+        the independent fidelity review. Submit only when that concrete definition is ready. Write premises.json
+        in this run''s directory with the key premises: an array, empty when P uses no outside result.
+        Each entry names one hypothesis of P that a proof may use without proving it, with its basis.
+        For basis citation give hypothesis, source (the repository-relative path of the source text),
+        locator (numbered statement and page) and quote (the statement, copied from that source). For
+        basis certificate give hypothesis, command (an argument array that prints the certificate) and
+        sha256 (the digest of that output). The next check finds each quote in its source and runs each
+        command again.'
       options:
       - submitted
       - reject
@@ -172,10 +182,13 @@ steps:
         REVIEW_ALLOCATION: '{{ inputs.allocation }}'
         REVIEW_TASKS: '{{ inputs.task_ids }}'
         REVIEW_PLAN: '{{ inputs.plan_revision }}'
-      run: 'set -euo pipefail
+      run: 'set -eu
 
-        git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-        uv run --no-project - freeze "$REVIEW_RUN_ID"'
+
+        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - freeze "$REVIEW_RUN_ID"'
     - id: check-lean-statement
       type: shell
       strict: true
@@ -190,6 +203,32 @@ steps:
 
         "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE"
         --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"'
+    - id: check-premises
+      type: shell
+      strict: true
+      timeout: 600
+      output_format: json
+      env:
+        REVIEW_RUN_ID: '{{ context.run_id }}'
+        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+        REVIEW_ROLE: planner
+        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+        REVIEW_DOMAIN: '{{ inputs.domain }}'
+        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        REVIEW_TASKS: '{{ inputs.task_ids }}'
+        REVIEW_PLAN: '{{ inputs.plan_revision }}'
+        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
+        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
+      run: 'set -eu
+
+
+        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - premises "$REVIEW_RUN_ID"'
     - id: prepare-statement-review
       type: shell
       strict: true
@@ -209,23 +248,26 @@ steps:
         REVIEW_PLAN: '{{ inputs.plan_revision }}'
         REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
         REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
-      run: 'set -euo pipefail
+      run: 'set -eu
 
-        git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-        uv run --no-project - prepare "$REVIEW_RUN_ID" statement'
+
+        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID"
+        statement'
     - id: await-statement-review
       type: gate
       verdict_input: await_statement_review_result
-      message: Obtain the existing independent statement review for {{ steps.prepare-statement-review.output.data.directory
-        }} through the established research-review request and receipt. The reviewer must read the complete
-        original assignment, exact ordered task IDs and approved revision, the actual Lean source, expanded
-        proposition, dependency inputs and native exports packaged in this request. Require exact correspondence
-        of P and every definition, hypothesis, quantifier, map and universal property to all original
-        requirements and cited source semantics. A weaker replacement, omitted requirement, record surrogate
-        or unjustified assumption is a failure. The review concerns statement and definition fidelity
-        only; no proof work or proof acceptance occurs here. Preserve the existing receipt and return
-        reviewed when it is available. The following shell consumes that actual receipt; an agent verdict
-        cannot replace it.
+      message: 'The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}.
+        A fresh agent that did not write it runs the review in this checkout: your own new subagent, or
+        a chat that the coordinator starts. Give it this command and nothing else: speckit-flow start
+        --workflow review --request {{ steps.prepare-statement-review.output.data.directory }} review:{{
+        steps.prepare-statement-review.output.data.directory }} . Do not state the task, your reasoning
+        or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
+        and receipt.json into that directory. Advance received when receipt.json exists. The next step
+        reads the verdict; you do not choose it. The review compares P, its definitions and premises.json
+        with the original assignment and its sources; it does no proof work.'
       options:
       - reviewed
       - reject
@@ -250,10 +292,13 @@ steps:
         REVIEW_DIRECTORY: '{{ steps.prepare-statement-review.output.data.directory }}'
         REVIEW_REQUEST_SHA: '{{ steps.prepare-statement-review.output.data.request_sha256 }}'
         REVIEW_PHASE: statement
-      run: 'set -euo pipefail
+      run: 'set -eu
 
-        git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-        uv run --no-project - consume "$REVIEW_DIRECTORY"'
+
+        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"'
   - id: require-reviewed-statement
     type: if
     condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
@@ -305,7 +350,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
       python3 -c "$helper" capture "$REVIEW_RUN_ID"'
   - id: intake
@@ -340,7 +385,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
       python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
   - id: planning-loop
@@ -351,14 +396,14 @@ steps:
       == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
       == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
       == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
-    max_iterations: 100
+    max_iterations: 5
     steps:
     - id: design-loop
       type: do-while
       condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
         == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
         == ''accepted'')) }}'
-      max_iterations: 100
+      max_iterations: 5
       steps:
       - id: design
         type: gate
@@ -405,17 +450,20 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" design'
         - id: await-design-review
           type: gate
           verdict_input: await_design_review_result
-          message: 'Independent design review under the fixed Planning reviewer standard. Actual frozen
-            review request: {{ steps.prepare-design-review.output.data.directory }}. Pause for the distinct
-            coordinator-owned reviewer. Advance received only after receipt.json from the actual review
-            exists; the next native step verifies it and consumes its verdict. You do not choose that
-            verdict.'
+          message: 'The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}.
+            A fresh agent that did not write it runs the review in this checkout: your own new subagent,
+            or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+            start --workflow review --request {{ steps.prepare-design-review.output.data.directory }}
+            review:{{ steps.prepare-design-review.output.data.directory }} . Do not state the task, your
+            reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
+            verdict.json and receipt.json into that directory. Advance received when receipt.json exists.
+            The next step reads the verdict; you do not choose it.'
           options:
           - received
           - reject
@@ -440,7 +488,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: design-is-ready
@@ -455,7 +503,7 @@ steps:
           == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
           == ''accepted'')) and not (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
           == ''redesign'') }}'
-        max_iterations: 100
+        max_iterations: 5
         steps:
         - id: specify
           type: gate
@@ -503,17 +551,20 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec'
           - id: await-spec-review
             type: gate
             verdict_input: await_spec_review_result
-            message: 'Independent specification review against original authority and accepted design.
-              Actual frozen review request: {{ steps.prepare-spec-review.output.data.directory }}. Pause
-              for the distinct coordinator-owned reviewer. Advance received only after receipt.json from
-              the actual review exists; the next native step verifies it and consumes its verdict. You
-              do not choose that verdict.'
+            message: 'The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}.
+              A fresh agent that did not write it runs the review in this checkout: your own new subagent,
+              or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+              start --workflow review --request {{ steps.prepare-spec-review.output.data.directory }}
+              review:{{ steps.prepare-spec-review.output.data.directory }} . Do not state the task, your
+              reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
+              verdict.json and receipt.json into that directory. Advance received when receipt.json exists.
+              The next step reads the verdict; you do not choose it.'
             options:
             - received
             - reject
@@ -538,7 +589,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: spec-is-ready
@@ -588,17 +639,20 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan'
         - id: await-plan-review
           type: gate
           verdict_input: await_plan_review_result
-          message: 'Independent review of actual executable spec, plan, tasks, order and dependencies;
-            return repair_spec or repair_design only for actual findings there. Actual frozen review request:
-            {{ steps.prepare-plan-review.output.data.directory }}. Pause for the distinct coordinator-owned
-            reviewer. Advance received only after receipt.json from the actual review exists; the next
-            native step verifies it and consumes its verdict. You do not choose that verdict.'
+          message: 'The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}.
+            A fresh agent that did not write it runs the review in this checkout: your own new subagent,
+            or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+            start --workflow review --request {{ steps.prepare-plan-review.output.data.directory }} review:{{
+            steps.prepare-plan-review.output.data.directory }} . Do not state the task, your reasoning
+            or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
+            verdict.json and receipt.json into that directory. Advance received when receipt.json exists.
+            The next step reads the verdict; you do not choose it.'
           options:
           - received
           - reject
@@ -623,7 +677,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
         - id: plan-is-accepted
@@ -635,7 +689,7 @@ steps:
             condition: '{{ not (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified
               == true) and not (steps.publish-plan.output.choice == ''repair_result'' or (steps.publish-plan.output.choice
               == ''submitted'' and steps.verify-plan-publication.output.data.repair_result == true)) }}'
-            max_iterations: 100
+            max_iterations: 5
             steps:
             - id: publish-plan
               type: gate
@@ -673,7 +727,7 @@ steps:
                   REVIEW_ALLOCATION: '{{ inputs.allocation }}'
                 run: 'set -eu
 
-                  helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+                  helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
                   python3 -c "$helper" published "$REVIEW_DIRECTORY"'
   - id: planning-not-delivered

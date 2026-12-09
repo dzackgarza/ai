@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 2.0.0
-  description: Select prescribed tasks, drive existing workers and reconcile independent reviews without
-    serializing unrelated work
+  version: 3.0.0
+  description: Read each lane's run state from its repository and start or resume the workflow step that
+    the state requires.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -20,152 +20,145 @@ inputs:
   block_resolution:
     type: string
     default: ''
-  ground_result:
+  capacity_result:
     type: string
     default: ''
-  reconcile_result:
+  select_lane_result:
     type: string
     default: ''
-  allocate_result:
+  start_review_result:
     type: string
     default: ''
-  dispatch_result:
+  resume_author_result:
     type: string
     default: ''
-  settle_result:
+  repair_engine_result:
+    type: string
+    default: ''
+  return_to_planning_result:
+    type: string
+    default: ''
+  start_task_result:
     type: string
     default: ''
 steps:
-- id: ground
+- id: capacity
   type: gate
-  verdict_input: ground_result
-  message: Read ~/coordinator/AGENTS.md and constitution, the authoritative openmath-status caller instructions
-    and standing operating rules, and current repository constitutions, owner assignments and pauses.
-    Read actual provider state, pending independent reviews, actual native worker runs, outstanding jobs
-    and latest published source/task records. Record exact source locators, worker/task/workspace ownership,
-    actual review identities and pending conditions in this native run's sources.md and cycle.md; the
-    owning Spec Kit feature/tasks and issue hold requirements and completion. No duplicate task ledger
-    or rebrief. Apply actual resource and usage limits; inspect overlong turns and genuine blockers from
-    evidence. No mutation in ground.
+  verdict_input: capacity_result
+  message: 'Read the provider meter (openmath-status meter), the free disk of the host and of the worker
+    VM, and the number of chats against the VM limit. free: a new task may start. full: the cycle continues
+    runs that exist and starts no new task.'
   options:
-  - grounded
+  - free
+  - full
   - reject
   on_reject: retry
-- id: cycle-loop
+- id: lane-loop
   type: do-while
-  condition: '{{ steps.settle.output.choice == ''continue'' }}'
-  max_iterations: 100
+  condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'
+  max_iterations: 32
   steps:
-  - id: reconcile
+  - id: select-lane
     type: gate
-    verdict_input: reconcile_result
-    message: Read returned worker contributions, reviewer responses and CI/job results yourself using
-      existing provider operations. Compare raw attributable changes and exact checks with the original
-      approved task and source authority. A worker's report, checkbox, local completed run or green count
-      is not independent acceptance. For each returned independent review verify real non-author reviewer
-      identity/model, actual report, approved task/plan revision, candidate revision and applicability.
-      Send its concrete findings unchanged to the existing author at its native review gate; author repairs
-      within the assigned task, or a separately authorized planner corrects a genuine plan defect. Release
-      only actual independently accepted result/plan; check actual delivery and verify original issue
-      acceptance before closure. Retain pending reviews and external dependencies without waiting; unrelated
-      ready lanes continue. Correct false checkboxes at their existing owner, not by weakening the task.
-      No new planning, mathematical method selection or task reordering here. For an actual returned research-plan
-      or research-task independent review, save its unmodified report in review.md, structured actual
-      verdict in verdict.json, and reviewer.json with the actual author, distinct reviewer, model and
-      returned_report locator in the existing collected private review directory. Invoke the pinned review
-      helper's issue operation there; read back the resulting actual receipt and resume the existing author
-      at received. A review failure affects that lane only; repair the actual cause rather than blindly
-      retrying. Check the actual connected GitHub repository against request.json's signed repository
-      binding. The reviewer must be distinct from the author and have an actual returned response. Read
-      the reviewer response itself; no synthesized or inferred verdict. Where a fixed task prescribes
-      an existing per-artifact writing run, use that run's actual independent-review gate and general
-      reviewer prompt, not the research receipt interface. Preserve its exact accepted result and publication
-      evidence before continuing the assigned range. At the parent task review, reuse unchanged independent
-      artifact evidence and judge coverage and any remaining acceptance.
+    verdict_input: select_lane_result
+    message: 'Read each lane''s state from its repository, not from a chat reply: the run records under
+      .specify/workflows/runs in the chat''s checkout (openmath-status files) and the chat states (openmath-status
+      status). Take the first lane, in each repository''s own task order, that this cycle has not acted
+      on, and name its state. review_pending: a run is paused at an await-…-review gate and no review
+      run exists for its request directory. author_idle: a run is paused at any other gate and its chat
+      is idle. engine_failed: a run has status failed at a step other than proposition-not-settled-failure.
+      unsettled: a proof run failed at proposition-not-settled-failure and the owning issue of its task
+      has no comment that names the run. task_ready: capacity is {{ steps.capacity.output.choice }}; when
+      it is free, an approved open task has complete prerequisites, no run at its plan revision and a
+      free chat. none_due: no lane is in one of these states; a busy chat and a pending review are not
+      due.'
     options:
-    - reconciled
+    - review_pending
+    - author_idle
+    - engine_failed
+    - unsettled
+    - task_ready
+    - none_due
     - reject
     on_reject: retry
-  - id: allocate
-    type: gate
-    verdict_input: allocate_result
-    message: 'Select actionable work only from the existing independently established Spec Kit feature/task
-      ordering and actual prerequisites. Apply each repository''s constitution: use its native queue command
-      where present or the task-selection portion of speckit-implement with the existing feature/task
-      files and explicit cross-feature order. itree supplies issue ownership/order only where that repository
-      authorizes it; never substitutes for Spec Kit order. Continue an existing bound task before a new
-      one. A valid existing owner-fixed or independently released plan goes directly to execution; never
-      reopen it for a routine dispatch. Missing or defective plans go to their separately authorized planning
-      owner with the original priority. Assign research-plan only under an actual planning authorization;
-      do not invent authorization, priorities or tasks. If no planning owner is authorized, retain the
-      dependency at its owning issue; unrelated ready tasks continue. Use the actual repository + feature
-      directory + exact ordered task IDs as identity. Check all active workers, worktrees, issue claims
-      and affected files; reserve disjoint authorized parallel tasks/rounds only where prerequisites and
-      project rules allow, one writer per overlapping scope. Keep real pauses and blockers. Choose engine/model
-      from the coordinator''s actual pool policy and current allowance. A routine next task does not require
-      an independent allocation or method review. Record the exact task binding, approved revision/evidence,
-      actor and actual workspace, and reviews to launch in cycle.md. Do not dispatch in this stage.'
-    options:
-    - ready
-    - reject
-    on_reject: retry
-  - id: dispatch
-    type: gate
-    verdict_input: dispatch_result
-    message: Perform the authorized actions from allocate yourself through existing openmath-status operations.
-      A worker starts or resumes research-task with the actual feature, exact task IDs and approved plan
-      revision; use the stable identity and existing workspace, not a new issue-level research brief.
-      A separately assigned planner uses research-plan with the actual feature/domain. Before a new review,
-      obtain actual pool availability and use the fixed Planning/Task reviewer standard in the shared
-      runbook. Start a fresh non-author reviewer on the actual approved authority and attributable source/evidence,
-      not the author's interpretation; for library and card rounds use the required hosted Kimi/max different-model
-      reviewer or an explicitly authorized equivalent. A local reviewer is allowed where the existing
-      owner rules allow. Record the actual review session, immutable task/plan and candidate locators;
-      do not wait for a long review, build or image job within the fleet cycle. Use existing findings/return
-      operations; no program reads or sends hosted chat turns. Reuse existing accepted review evidence.
-      Do not deliver an old brief over a current native assignment. Correct wrong legacy runs only through
-      explicit successor binding preserving original evidence; do not run both. For the actual returned
-      next stage verify the provider's native run and binding, not a claimed start. Record actual delivery
-      results and any unknown delivery before retrying. For each actual pending native review, use the
-      review helper pinned in the worker's immutable native YAML via the runbook collect command with
-      that actual pinned helper blob. Launch the existing independent reviewer using the fixed runbook
-      prompt and actual request path/commit locators only. On return use the same pinned helper with issue
-      LOCAL_DIRECTORY. Neither operation runs or waits for a chat. Preserve the reviewer identity and
-      report; the worker has only received, never accepted, as an independent-review gate outcome. Authenticate
-      the exact assignment once using the existing review authority's authorize command in the runbook.
-      This authenticates the allocator's binding, not the mathematics or the plan; verify actual owner-fixed
-      or independent planning authority and repository order first. Only a separately authorized planner
-      receives a planner allocation. A missing planning artifact is never permission for the executor
-      to invent one. No allocation review is needed for a routine task from an already approved plan.
-      Continue an active per-artifact writing run prescribed by an already bound task as work within that
-      task, using its actual native occurrence and review boundary. This is not a new assignment or permission
-      to choose another artifact or edit the governing plan.
-    options:
-    - acted
-    - reject
-    on_reject: retry
-  - id: settle
-    type: gate
-    verdict_input: settle_result
-    message: 'Inspect actual effects of all due actions: each returned review, worker result, confirmed
-      delivery, pending review/job, native task binding and live actor. A real pending independent review
-      or external dependency is an authorized pause for that lane; any idle actionable task needs continuation.
-      Do not let a review of one lane stop dispatch or reconciliation in another. Review at the prescribed
-      round boundary, not on every small task or continuation; do not repeat unaffected proofs. When all
-      currently due actions are reconciled, return cycle_complete (a scheduling pause, not completion
-      of the research programme). If an immediate action remains, return continue. Keep original tasks,
-      source evidence and worker identities recoverable from their actual owners, even without chat history.'
-    options:
-    - cycle_complete
-    - continue
-    - reject
-    on_reject: retry
+  - id: lane-action
+    type: switch
+    expression: '{{ steps.select-lane.output.choice }}'
+    cases:
+      review_pending:
+      - id: start-review
+        type: gate
+        verdict_input: start_review_result
+        message: 'The author''s run is paused at an await-…-review gate, and its prepare-…-review step
+          result names the request directory DIR. Send one message to a chat of the same project that
+          did not write the candidate, or tell the author to use its own new subagent: speckit-flow start
+          --workflow review --request DIR review:DIR . Send that one line and nothing else: no task text,
+          no summary, no finding and no opinion go through chat.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      author_idle:
+      - id: resume-author
+        type: gate
+        verdict_input: resume_author_result
+        message: 'The run RUN_ID is paused at a stage that its own chat performs, and that chat is idle.
+          Send the chat: speckit-flow next RUN_ID , then do the stage that it prints. Send that one line
+          and nothing else: no task text, no summary, no finding and no opinion go through chat.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      engine_failed:
+      - id: repair-engine
+        type: gate
+        verdict_input: repair_engine_result
+        message: 'The run RUN_ID has status failed at a step other than proposition-not-settled-failure.
+          Read that step''s stderr in the run''s state.json. When the cause is tooling of this machine
+          or of the worker image, repair it at its owner first. Then send the chat: speckit-flow resume
+          RUN_ID . Send that one line and nothing else: no task text, no summary, no finding and no opinion
+          go through chat. Choose blocked when the cause is outside your reach; record it with speckit-flow
+          block.'
+        options:
+        - sent
+        - blocked
+        - reject
+        on_reject: retry
+      unsettled:
+      - id: return-to-planning
+        type: gate
+        verdict_input: return_to_planning_result
+        message: 'The proof run RUN_ID ended at proposition-not-settled-failure. Its proposition does
+          not change, and the task gets no other proof run on its present plan revision. The decision
+          belongs to the feature''s planning authority: a new approved plan revision that puts the child
+          propositions of decomposition.json ahead of the task as tasks, or that removes the task. Put
+          one comment on the task''s owning issue: the run ID, the path of attempts.md, and the path of
+          decomposition.json when the run reduced P. Start nothing for this task until that plan revision
+          exists.'
+        options:
+        - recorded
+        - reject
+        on_reject: retry
+      task_ready:
+      - id: start-task
+        type: gate
+        verdict_input: start_task_result
+        message: 'A repository has an approved open task whose prerequisites are complete, no run owns
+          it, and a chat is free. Take the first such task in the repository''s own order. Bind it (runbook,
+          Binding an assignment) and send the chat the start command that the runbook gives for its domain:
+          the statement workflow when a mathematical task has no completed statement run, the proof workflow
+          with --budget otherwise. Send that one line and nothing else: no task text, no summary, no finding
+          and no opinion go through chat.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      none_due: []
 - id: cycle-not-reconciled
   type: if
-  condition: '{{ not (steps.settle.output.choice == ''cycle_complete'') }}'
+  condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'
   then:
   - id: cycle-not-reconciled-failure
     type: shell
     strict: true
-    run: printf '%s\n' 'The current orchestration cycle still has immediate obligations; preserve actual
-      state' >&2; exit 1
+    run: printf '%s\n' 'Lanes are still due after the cycle limit; start the next cycle' >&2; exit 1

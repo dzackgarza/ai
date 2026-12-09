@@ -320,8 +320,7 @@ def verdict_file(p, expected_sha):
     require(digest(raw) == expected_sha, "Review receipt is not for this native occurrence")
     record = json.loads(raw)
     review_files(p, record)
-    receipt = load(p / "receipt.json")
-    verdict = verified_payload(receipt)
+    verdict = reviewed(load(p / "receipt.json"), p, record["run_id"])
     require(verdict["request_sha256"] == expected_sha, "Receipt refers to different evidence")
     validate_verdict(verdict, record["phase"], record["binding"]["domain"])
     return record, verdict
@@ -411,6 +410,9 @@ def prepare(run_id, phase):
 
         require(b["role"] == "planner" and b["domain"] in MATHEMATICAL_DOMAINS, "Only mathematical statement work produces a statement review")
         state = load(p / "state.json")
+        premises_checked = state["step_results"]["check-premises"]
+        require(premises_checked["status"] == "completed" and premises_checked["output"]["data"]["sha256"] == digest((p / "premises.json").read_bytes()), "The premises changed after their check")
+        shutil.copyfile(p / "premises.json", review / "premises.json")
         checked = state["step_results"]["check-lean-statement"]
         require(checked["status"] == "completed", "Native statement check is incomplete")
         statement = StatementArtifacts.model_validate_json(encode(checked["output"]["data"]))
@@ -570,96 +572,84 @@ def complete_mathematical(run_id):
     emit(check_completion(run_id, b, candidate, proof.publication.model_dump(mode="json")))
 
 
-def provider_get(project, path, destination):
-    run("openmath-status", "files", "get", project, repo_path(path), "--output", str(destination))
+def reviewed(receipt, directory, author_run):
+    review_run = receipt["review_run"]
+    require(review_run != author_run, "The author's run cannot review its own candidate")
+    state = load(run_path(review_run) / "state.json")
+    require(state["workflow_id"] == "review" and state["status"] == "completed", "The review run is not complete")
+    require(Path(state["inputs"]["request"]).resolve() == directory.resolve(), "The review run judged a different request")
+    return json.loads(receipt["payload"])
 
 
-def check_remote_occurrence(pointer, record, sha, destination):
-    remote = pointer["directory"]
-    provider_get(pointer["project"], str(PurePosixPath(remote).parent.parent / "state.json"), destination / "state.json")
-    state = load(destination / "state.json")
-    phase = record["phase"]
-    inputs, b = state["inputs"], record["binding"]
-    native_phase = "mathematical-delivery" if phase == "delivery" and b["domain"] in MATHEMATICAL_DOMAINS else phase
-    require(inputs["plan_authority"] == b["authority"], "Review authority changed")
-    allocation = verified_payload(json.loads(base64.urlsafe_b64decode(inputs["allocation"])))
-    require(allocation == {"kind": "allocation", "binding": b}, "Review is not for the allocated task")
-    require(state["run_id"] == record["run_id"] and state["workflow_id"] == record["workflow_id"] and inputs["work_unit"] == b["work_unit"] and inputs["feature_directory"] == b["feature"] and inputs["domain"] == b["domain"], "Wrong native review run")
-    if "tasks" in b:
-        require(inputs["task_ids"].split(",") == b["tasks"] and inputs["plan_revision"] == b["plan_revision"] and inputs["plan_authority"] == b["authority"], "Review task authority changed")
-    require(state["status"] in {"paused", "failed"} and any(label in state.get("current_step_id", "") for label in (f"await-{native_phase}-review", f"review-{native_phase}")), "Worker is not awaiting this independent review")
-    prepared = state["step_results"][f"prepare-{native_phase}-review"]["output"]["data"]
-    require(prepared["directory"] == record["directory"] and prepared["request_sha256"] == sha, "Not the current native review occurrence")
+def applicable_policies(record):
+    registry = json.loads(run("git", "-C", str(Path.home() / "ai"), "cat-file", "blob", os.environ["REVIEW_POLICIES_BLOB"]))
+    phase, domain = record["phase"], record["binding"]["domain"]
+    selected = [policy for policy in registry["policies"] if phase in policy["phases"] and domain in policy["domains"]]
+    require(selected, "No registered policy applies to this phase and domain")
+    return selected
 
 
-def collect(project, remote, destination):
-    repo_path(remote)
-    require(re.search(r"(?:^|/)\.specify/workflows/runs/[a-f0-9-]+/reviews/[a-f0-9]{32}$", remote), "Not a native review directory")
-    p = Path(destination)
-    p.mkdir(parents=True, exist_ok=True)
-    provider_get(project, remote + "/request.json", p / "request.json")
-    record = load(p / "request.json")
-    sha = digest((p / "request.json").read_bytes())
-    pointer = {"project": project, "directory": remote}
-    require(remote.endswith(record["directory"]), "Review directory identity differs")
-    check_remote_occurrence(pointer, record, sha, p)
-    expected = {"request.md", "original-request.md", "work.md", "workflow.yml", "candidate.patch"}
-    if record["phase"] == "delivery":
-        if record["binding"]["domain"] in MATHEMATICAL_DOMAINS:
-            expected.update({"native-proof.ndjson", "native-proof-check.json", "native-proof-check.log", "accepted-statement.json", "accepted-statement-receipt.json"})
+def premises(run_id):
+    p = private_run(run_id)
+    entries = load(p / "premises.json")["premises"]
+    for entry in entries:
+        require(entry["hypothesis"].strip(), "Name the hypothesis of P that the premise supplies")
+        if entry["basis"] == "citation":
+            source = Path(repo_path(entry["source"])).read_text()
+            quoted = " ".join(entry["quote"].split())
+            require(entry["locator"].strip() and quoted and quoted in " ".join(source.split()), "The quoted statement is not in the cited source at " + entry["locator"])
         else:
-            expected.update({"accepted-result.json", "accepted-result-receipt.json"})
-    if record["phase"] == "statement":
-        from lean_statement import StatementArtifacts
+            require(entry["basis"] == "certificate", "A premise rests on a citation or on a certificate")
+            require(digest(run(*entry["command"])) == entry["sha256"], "The certificate does not reproduce for " + entry["hypothesis"])
+    emit({"premises": len(entries), "sha256": digest((p / "premises.json").read_bytes())})
 
-        expected.update(statement_files(StatementArtifacts.model_validate_json(encode(record["statement"]))))
-    require(set(record["files"]) == expected, "Unexpected review inputs")
-    for name in expected:
-        provider_get(project, remote + "/" + name, p / name)
+
+def review_bind(directory):
+    p = Path(directory)
+    record = load(p / "request.json")
     review_files(p, record)
-    import yaml
-    revision = record["workflow_revision"]
-    require(SHA.fullmatch(revision), "Invalid workflow source revision")
-    shared = str(Path.home() / "ai")
-    run("git", "-C", shared, "merge-base", "--is-ancestor", revision, "HEAD")
-    canonical = run("git", "-C", shared, "show", f"{revision}:spec-kit/workflows/{record['workflow_id']}.yml")
-    require(yaml.safe_load(canonical) == yaml.safe_load((p / "workflow.yml").read_bytes()), "Native definition differs from canonical workflow")
-    write(p / "pointer.json", pointer)
-    emit({"directory": str(p), "request_sha256": sha})
+    selected = applicable_policies(record)
+    write(p / "policies.json", selected)
+    emit({"directory": str(p), "phase": record["phase"], "domain": record["binding"]["domain"],
+          "author_run": record["run_id"], "policies": [policy["id"] for policy in selected]})
 
 
-def issue(directory):
+def review_reconstruction(directory):
+    p = Path(directory)
+    require((p / "reconstruction.md").read_text().strip(), "Write the reconstruction of the assignment before the candidate is judged")
+    emit({"reconstruction_sha256": digest((p / "reconstruction.md").read_bytes())})
+
+
+def review_issue(directory, review_run):
     p = Path(directory)
     record = load(p / "request.json")
     sha = digest((p / "request.json").read_bytes())
-    pointer = load(p / "pointer.json")
     review_files(p, record)
-    reviewer = load(p / "reviewer.json")
-    require(reviewer.get("reviewer") and reviewer.get("author") and reviewer["reviewer"] != reviewer["author"] and reviewer.get("returned_report") and reviewer.get("model"), "Actual distinct reviewer, author and returned report locators required")
-    verdict = load(p / "verdict.json")
-    validate_verdict(verdict, record["phase"], record["binding"]["domain"])
-    report = (p / "review.md").read_text()
-    require(report.strip(), "Missing actual independent report")
-    with tempfile.TemporaryDirectory(prefix="native-review-check-") as temp:
-        current = Path(temp)
-        provider_get(pointer["project"], pointer["directory"] + "/request.json", current / "request.json")
-        require((current / "request.json").read_bytes() == (p / "request.json").read_bytes(), "Worker review request changed")
-        check_remote_occurrence(pointer, record, sha, current)
-    payload = encode({**verdict, "request_sha256": sha, "reviewer": reviewer, "report": report})
-    receipt = p / "receipt.json"
-    if receipt.exists():
-        require(load(receipt)["payload"] == payload.decode(), "A different verdict already owns this occurrence")
+    require(review_run != record["run_id"], "The author's run cannot review its own candidate")
+    selected = load(p / "policies.json")
+    judged = load(p / "findings.json")
+    entries = judged["policies"]
+    require([entry["policy"] for entry in entries] == [policy["id"] for policy in selected], "Judge each applicable policy once, in the order of policies.json")
+    findings, evidence, routes = [], [], []
+    for entry, policy in zip(entries, selected):
+        require(entry["result"] in {"pass", "fail"}, "A policy result is pass or fail")
+        require(entry["evidence"] and all(isinstance(item, str) and item.strip() for item in entry["evidence"]), policy["id"] + " has no evidence locator")
+        evidence.extend(entry["evidence"])
+        if entry["result"] == "fail":
+            require(entry["finding"].strip(), policy["id"] + " failed without a finding")
+            findings.append(policy["id"] + ": " + entry["finding"].strip())
+            routes.append(policy["on_fail"])
+    verdict = {"findings": findings, "evidence": sorted(set(evidence))}
+    if findings:
+        verdict["verdict"] = next((route for route in routes if route != "repair"), "repair")
     else:
-        signature = run("ssh-keygen", "-Y", "sign", "-f", str(KEY), "-n", NAMESPACE, input=payload).decode()
-        write(receipt, {"payload": payload.decode(), "signature": signature})
-    remote = pointer["directory"] + "/receipt.json"
-    result = subprocess.run(["openmath-status", "files", "put", pointer["project"], str(receipt), remote], capture_output=True)
-    if result.returncode:
-        provider_get(pointer["project"], remote, p / "delivered-receipt.json")
-        require((p / "delivered-receipt.json").read_bytes() == receipt.read_bytes(), "Different or missing receipt at worker")
-    provider_get(pointer["project"], remote, p / "delivered-receipt.json")
-    require((p / "delivered-receipt.json").read_bytes() == receipt.read_bytes(), "Receipt readback differs")
-    emit({"issued": True, "verdict": verdict["verdict"], "request_sha256": sha})
+        verdict["verdict"] = "accepted"
+        if record["phase"] in {"plan", "statement", "result"}:
+            verdict["publication"] = judged["publication"]
+    validate_verdict(verdict, record["phase"], record["binding"]["domain"])
+    write(p / "verdict.json", verdict)
+    write(p / "receipt.json", {"payload": encode({**verdict, "request_sha256": sha}).decode(), "review_run": review_run})
+    emit({"verdict": verdict["verdict"], "findings": len(findings), "request_sha256": sha})
 
 
 def main():
@@ -667,7 +657,8 @@ def main():
     actions = {
         "authorize": authorize, "capture": capture, "freeze": freeze, "check-plan": check_plan,
         "prepare": prepare, "consume": consume, "published": published,
-        "complete": complete, "collect": collect, "issue": issue,
+        "complete": complete, "premises": premises, "review-bind": review_bind,
+        "review-reconstruction": review_reconstruction, "review-issue": review_issue,
         "complete-mathematical": complete_mathematical,
     }
     require(action in actions, "Unknown native review operation")

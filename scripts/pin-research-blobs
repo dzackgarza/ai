@@ -1,0 +1,47 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["pyyaml>=6"]
+# ///
+"""Pin the research workflows to the current review helper and policy registry."""
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WORKFLOWS = ROOT / "spec-kit/workflows"
+
+
+def blob(path: Path) -> str:
+    return subprocess.check_output(["git", "-C", str(ROOT), "hash-object", "-w", str(path)], text=True).strip()
+
+
+def walk(steps: list[dict]):
+    for step in steps:
+        yield step
+        for key in ("steps", "then", "else"):
+            yield from walk(step.get(key, []))
+
+
+def main() -> None:
+    helper = blob(WORKFLOWS / "research-review.py")
+    policies = blob(WORKFLOWS / "review-policies/registry.json")
+    for name in ("research-plan.yml", "research-task.yml", "review.yml"):
+        path = WORKFLOWS / name
+        data = yaml.safe_load(path.read_text())
+        for step in walk(data["steps"]):
+            if step["type"] != "shell":
+                continue
+            step["run"] = re.sub(r"(cat-file blob )[0-9a-f]{40}", r"\g<1>" + helper, step["run"])
+            if "REVIEW_POLICIES_BLOB" in step.get("env", {}):
+                step["env"]["REVIEW_POLICIES_BLOB"] = policies
+        path.write_text(yaml.safe_dump(data, sort_keys=False, width=100, allow_unicode=True))
+    print(json.dumps({"helper": helper, "policies": policies}))
+
+
+if __name__ == "__main__":
+    main()

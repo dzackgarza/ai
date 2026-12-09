@@ -268,6 +268,14 @@ test-speckit-recovery:
 test-research-task-workflow:
     python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py"
 
+[doc("Check the Lean reduction guard of a proof run against its fixture project.")]
+test-lean-reduction:
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_lean_reduction.py
+
+[doc("Pin the research workflows to the current review helper and policy registry.")]
+pin-research-blobs:
+    "{{ repo }}/scripts/pin-research-blobs"
+
 [doc("Validate shared Spec Kit workflow definitions with the native parser.")]
 [private]
 test-speckit-flow:
