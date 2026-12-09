@@ -196,10 +196,11 @@ not a type of work. A separately authorized inspection is its own work unit;
 review-only authorization does not grant permission to repair or publish the
 subject. The contribution auditor delegated by the coordinating agent is a
 step of the author's existing run. It does not start another workflow or an
-audit of its own review. The owning issue retains the actual requirements, plan,
-tasks, progress, and evidence. Migrate earlier vault or tracker records at
-their owner, preserving IDs, order, prerequisites, acceptance criteria, and
-evidence before retiring the old tracker.
+audit of its own review. The owning issue retains intake, requirements and
+acceptance evidence; [Resuming an assignment](#resuming-an-assignment) names
+the owner of every other kind of state. Migrate earlier vault or tracker
+records at their owner, preserving IDs, order, prerequisites, acceptance
+criteria, and evidence before retiring the old tracker.
 
 Every `.yml` file in this directory is a shared workflow; its file stem is the
 identifier that `--workflow` accepts. `start` reuses an existing run of the
@@ -235,6 +236,55 @@ unchanged regression must pass after the real fix. A direct text/policy
 correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
+
+## Resuming an assignment
+
+Each kind of state has one owner:
+
+| State | Owner |
+| --- | --- |
+| Intake, requirements, acceptance evidence | The owning GitHub issue |
+| Task order and completion | `tasks.md` of the feature directory |
+| Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
+| Durable knowledge and lessons | agent-memory |
+
+agent-memory holds no plan and no current-state record. An issue comment that
+reports progress is history, not state.
+
+**Resume rule.** Find the run of the assignment with `speckit-flow list`. Read
+`speckit-flow next RUN_ID` and continue at the gate that it returns. Do not
+repeat a stage that the run accepted. Add no approval or ratification step that
+the graph of the run does not have. Do not pass a prerequisite that the graph
+requires.
+
+**Three kinds of work.**
+
+- Plan-only work stops when the plan is delivered. It authorizes no
+  implementation.
+- Software work with an accepted plan goes to execution with no further
+  approval.
+- Mathematical proof work needs the completed statement run (`research-plan`)
+  for the exact task IDs and plan revision before `research-task` starts.
+
+**Live state and history.** The run record and the unchecked boxes of
+`tasks.md` are live state. A changelog, an audit comment and an issue status
+line are history. When live state and history disagree, live state is correct.
+
+**Cases.**
+
+| Situation | Wrong action | Correct action |
+| --- | --- | --- |
+| An issue status line says "done". `tasks.md` has an unchecked task. | Report the work as done. | The task is open. Continue at the gate that `next` returns. |
+| A software plan is accepted and committed. No code exists yet. | Report "ratification not done", or write a "pending ratification" gate into the plan or into `AGENTS.md`. | The state is "implementation not started". Start execution. |
+| A mathematical plan is approved. No statement run exists for its tasks. | Start the proof. | Run the statement run (`research-plan`) first. |
+
+The second case is the pandoc-preview incident of 2026-06-18
+(`dzackgarza/agent-transcripts` at `9e745d221bcb6c1f181d164567fcc04b793aca59`,
+`hosts/racknerd-dd7c4e1/claude/projects/-home-dzack-pandoc-preview-greenfield2/469e51e5-3393-4fae-b600-9c8fa72f5877.jsonl.zst`,
+JSONL lines 609-643). A committed, corrected plan was the ratification. An
+agent reported ratification as open work and stored a "pending ratification"
+gate in each plan and in the project's `AGENTS.md`. The next reader takes a
+stored gate for authority.
 
 ## Coordination
 
