@@ -22,7 +22,6 @@ def main():
             "gemini",
             "agy",
             "qwen",
-            "amp",
         ],
         help="Which agent CLI produced this transcript",
     )
@@ -39,7 +38,6 @@ def main():
         "gemini": f"{scripts_dir}/parse_gemini_log.py",
         "agy": f"{scripts_dir}/parse_agy_log.py",
         "qwen": f"{scripts_dir}/parse_qwen_log.py",
-        "amp": f"{scripts_dir}/parse_amp_log.py",
     }
 
     try:
@@ -56,9 +54,6 @@ def main():
                 ],
                 check=True,
             )
-
-        elif args.harness == "amp":
-            subprocess.run(["python", script_map["amp"], args.identifier], check=True)
 
         else:
             subprocess.run(

@@ -1,8 +1,6 @@
 import os
 import glob
-import subprocess
 import json
-import time
 import argparse
 from datetime import datetime
 from pathlib import Path
@@ -40,7 +38,6 @@ def count_turns_opencode(path):
     if not db_path.exists():
         return 0
     
-    # Extract session ID from path
     session_id_prefix = None
     path_str = str(path)
     if "ses_" in path_str:
@@ -110,7 +107,6 @@ def parse_datetime(dt_str):
     """Parse ISO 8601 datetime string. Requires full datetime with time, not just date."""
     if not dt_str:
         return None
-    # Reject bare dates (no time component)
     if len(dt_str) == 10 and dt_str[4] == '-' and dt_str[7] == '-':
         raise argparse.ArgumentTypeError(
             f"Bare date '{dt_str}' not allowed. Must include time: YYYY-MM-DDTHH:MM:SS"
@@ -272,63 +268,6 @@ def get_qwen_sessions():
             })
     return sessions
 
-def parse_amp_time(time_str):
-    now = time.time()
-    if not time_str or not time_str.endswith(" ago"):
-        return 0
-    val_str = time_str.replace(" ago", "").strip()
-    try:
-        if val_str.endswith("m"):
-            return now - (int(val_str[:-1]) * 60)
-        elif val_str.endswith("h"):
-            return now - (int(val_str[:-1]) * 3600)
-        elif val_str.endswith("d"):
-            return now - (int(val_str[:-1]) * 86400)
-        elif val_str.endswith("w"):
-            return now - (int(val_str[:-1]) * 604800)
-        elif val_str.endswith("mo"):
-            return now - (int(val_str[:-2]) * 2592000)
-    except:
-        pass
-    return 0
-
-def get_amp_sessions():
-    sessions = []
-    try:
-        result = subprocess.run(["amp", "threads", "list"], capture_output=True, text=True)
-        if result.returncode != 0:
-            return sessions
-        lines = result.stdout.strip().split("\n")
-        if len(lines) > 2:
-            for line in lines[2:]:
-                if not line.strip(): continue
-                parts = line.split()
-                thread_id = [p for p in parts if p.startswith("T-")]
-                if thread_id:
-                    tid = thread_id[0]
-                    time_idx = -1
-                    for i, p in enumerate(parts):
-                        if p == "ago":
-                            time_idx = i
-                            break
-                    if time_idx > 0:
-                        title = " ".join(parts[:time_idx-1])
-                        time_str = f"{parts[time_idx-1]} ago"
-                        mtime = parse_amp_time(time_str)
-                    else:
-                        title = "Unknown"
-                        mtime = 0
-                    sessions.append({
-                        "harness": "Amp",
-                        "time": mtime,
-                        "project": "global",
-                        "title": title,
-                        "identifier": tid
-                    })
-    except:
-        pass
-    return sessions
-
 def main():
     parser = argparse.ArgumentParser(
         description="List all agent harness sessions with optional date filtering"
@@ -352,7 +291,7 @@ def main():
     parser.add_argument(
         "--harness",
         type=str,
-        choices=["claude", "opencode", "codex", "kilocode", "gemini", "qwen", "amp"],
+        choices=["claude", "opencode", "codex", "kilocode", "gemini", "qwen"],
         help="Filter to a single harness only.",
     )
     parser.add_argument(
@@ -377,7 +316,6 @@ def main():
         print("Scanning all agent harnesses for recent sessions...\n")
     all_sessions = []
     
-    # Build session list based on harness filter
     if args.harness:
         harness_map = {
             "claude": get_claude_sessions,
@@ -386,7 +324,6 @@ def main():
             "kilocode": get_kilocode_sessions,
             "gemini": get_gemini_sessions,
             "qwen": get_qwen_sessions,
-            "amp": get_amp_sessions,
         }
         all_sessions.extend(harness_map[args.harness]())
     else:
@@ -396,7 +333,6 @@ def main():
         all_sessions.extend(get_gemini_sessions())
         all_sessions.extend(get_qwen_sessions())
         all_sessions.extend(get_opencode_sessions())
-        all_sessions.extend(get_amp_sessions())
     
     all_sessions.sort(key=lambda x: x.get("time", 0), reverse=True)
     seen_identifiers = set()
@@ -406,7 +342,6 @@ def main():
             seen_identifiers.add(s["identifier"])
             deduped_sessions.append(s)
 
-    # Apply date filtering
     filtered_sessions = deduped_sessions
     if args.after:
         after_ts = args.after.timestamp()
@@ -415,7 +350,6 @@ def main():
         before_ts = args.before.timestamp()
         filtered_sessions = [s for s in filtered_sessions if s.get("time", 0) < before_ts]
 
-    # Apply turn count filtering
     if args.min_turns > 0:
         filtered_sessions = [s for s in filtered_sessions if (s.get("turns") or 0) >= args.min_turns]
     if args.max_turns is not None:
@@ -423,7 +357,6 @@ def main():
 
     total_found = len(filtered_sessions)
 
-    # Apply limit
     if args.limit > 0:
         display_sessions = filtered_sessions[:args.limit]
         shown_count = len(display_sessions)
@@ -432,7 +365,6 @@ def main():
         shown_count = total_found
 
     if args.json:
-        # JSON output
         output = {
             "sessions": display_sessions,
             "total_found": total_found,
@@ -447,7 +379,6 @@ def main():
         }
         print(json.dumps(output, indent=2, default=str))
     else:
-        # Table output
         print(f"{'HARNESS':<15} | {'PROJECT':<30} | {'LAST MODIFIED':<20} | {'TURNS':>7} | {'IDENTIFIER / FILE'}")
         print("-" * 140)
         
@@ -468,7 +399,6 @@ def main():
             turns_str = str(s.get("turns", "N/A")) if s.get("turns") is not None else "N/A"
             print(f"{harness:<15} | {project[:28]:<30} | {time_str:<20} | {turns_str:>7} | {ident}")
 
-        # Print summary if truncation occurred or to show total
         if args.limit > 0 and shown_count < total_found:
             print(f"\n[Showing {shown_count} of {total_found} sessions. Use --limit N to adjust.]")
         elif total_found == 0:
