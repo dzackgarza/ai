@@ -171,7 +171,9 @@ steps:
       }} (the project''s declaration search and the Lean skill''s retrieval tools). Write .specify/workflows/runs/{{
       context.run_id }}/scout.md: each reusable declaration with its full name and signature; each candidate
       route from the source to P, as an ordered list of statements; and for each route the statements
-      that no declaration supplies.'
+      that no declaration supplies. Apply the method of the section Proof discovery in opencode/skills/mathematics/research/research.md
+      yourself, also when the statement run already found the definitions. scout.md records the sources
+      that you read and the routes that they give.'
     options:
     - scouted
     - reject
