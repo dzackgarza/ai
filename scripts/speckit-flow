@@ -518,10 +518,11 @@ def reclaim() -> dict:
     report = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "removed": [], "kept": []}
     for worktree in [Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree ")][1:]:
         reason = held(worktree)
+        if not reason:
+            reason = subprocess.run(["git", "worktree", "remove", str(worktree)], capture_output=True, text=True).stderr.strip()
         if reason:
             report["kept"].append({"path": str(worktree), "reason": reason})
             continue
-        subprocess.run(["git", "worktree", "remove", str(worktree)], check=True)
         report["removed"].append(str(worktree))
     report["free_bytes"] = shutil.disk_usage(root).free
     private(root, common, "reclaim.json").write_text(json.dumps(report, indent=1) + "\n")

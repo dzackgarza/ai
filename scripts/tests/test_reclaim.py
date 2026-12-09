@@ -46,8 +46,9 @@ class ReclaimTest(unittest.TestCase):
             git("commit", "-q", "-m", "base")
             git("remote", "add", "origin", home / "remote.git")
             git("push", "-q", "-u", "origin", "main")
-            for name in ("delivered", "dirty", "unpushed", "running"):
+            for name in ("delivered", "dirty", "unpushed", "running", "locked"):
                 git("worktree", "add", "-q", "-b", name, home / name)
+            git("worktree", "lock", home / "locked")
             (home / "dirty/note.txt").write_text("not committed\n")
             (home / "unpushed/work.txt").write_text("committed, on no remote branch\n")
             git("add", ".", cwd=home / "unpushed")
@@ -66,6 +67,7 @@ class ReclaimTest(unittest.TestCase):
                     "dirty": "it has uncommitted or untracked files",
                     "unpushed": "its HEAD is on no remote branch",
                     "running": f"run {cycle['run_id']} is paused",
+                    "locked": f"fatal: cannot remove a locked working tree;\nuse 'remove -f -f' to override or unlock first",
                 },
                 report,
             )
