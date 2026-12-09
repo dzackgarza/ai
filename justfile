@@ -60,6 +60,10 @@ test-tmux-opencode-restore:
 test-fallback-runtime:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback_runtime.py" RateLimitFallbackRuntimeTest.test_recovered_session_uses_ordered_whitelist
 
+[doc("Check that the combined multi-source literature search output reports each source with its state and error.")]
+test-lit-search:
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with requests python "{{ justfile_directory() }}/opencode/scripts/tests/test_lit_search.py"
+
 [doc("Validate repository Markdown entrypoints and installed-skill WikiLinks.")]
 [private]
 test:
