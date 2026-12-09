@@ -782,7 +782,7 @@ def main() -> None:
     if root_override:
         os.chdir(Path(root_override).resolve(strict=True))
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
-    if not Path(".specify").is_dir() or Path(".specify").is_symlink():
+    if args.command not in {"lanes", "reclaim"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
     if args.command == "check-proof":
@@ -799,6 +799,10 @@ def main() -> None:
         return
     if args.command == "lanes":
         root = index_root()
+        common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip())
+        index = private(root, common, "lanes.json")
+        if not index.is_file():
+            index.write_text("{}\n")
         listed = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"], cwd=root, text=True).split("\0")
         checkouts = set()
         for top in [root, *(Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree "))]:
@@ -811,7 +815,7 @@ def main() -> None:
             os.environ["SPECIFY_INIT_DIR"] = directory
             with lock():
                 pass
-        print((root / ".specify/workflows/lanes.json").read_text(), end="")
+        print(index.read_text(), end="")
         return
     if args.command == "reclaim":
         print(json.dumps(reclaim(), indent=1))
