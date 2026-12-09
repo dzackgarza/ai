@@ -47,15 +47,15 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(started["current_step_id"], "agents", started)
         return self.advance(started, "none")
 
-    def test_low_disk_gives_no_lane_work_and_ends_after_reclaim(self):
+    def test_low_disk_starts_the_disk_repair_and_then_drives_the_lanes(self):
         low = self.cycle("cycle:low-disk")
         self.assertEqual(low["current_step_id"], "capacity", low)
         low = self.advance(low, "low_disk")
-        self.assertEqual(low["current_step_id"], "reclaim", low)
-        low = self.advance(low, "none")
-        self.assertEqual(low["status"], "completed", low)
-        record = json.loads((self.workspace / ".specify/workflows/runs" / low["run_id"] / "state.json").read_text())
-        self.assertFalse([step for step in record["step_results"] if "select-lane" in step], record["step_results"].keys())
+        self.assertEqual(low["current_step_id"].split("/")[-1], "disk-repair", low)
+        low = self.advance(low, "sent")
+        self.assertIn("select-lane", low["current_step_id"], low)
+        low = self.advance(low, "author_idle")
+        self.assertIn("resume-author", low["current_step_id"], low)
 
     def test_a_cycle_with_capacity_selects_lanes_and_takes_no_blocker(self):
         full = self.advance(self.cycle("cycle:full"), "full")

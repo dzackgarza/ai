@@ -1010,9 +1010,17 @@ message to a chat with no agent is queued and does not start.
 
 The `capacity` stage has three outcomes. `free` lets a new task start. `full`
 continues runs that exist. `low_disk` (less than 20 GiB free on the worker VM)
-gives no lane any work: the cycle's one action is `reclaim`, which sends
-`speckit-flow reclaim` to an idle chat of each project that has no reclaim
-report from the last 24 hours.
+makes the repair of the disk the work of the fleet: the cycle starts a
+[disk-repair](disk-repair.yml) run in each project that has none, and the lane
+loop continues those runs and the runs that they start; the other lanes wait.
+
+A disk-repair run measures the stores below the project homes
+([disk.py](disk.py)), has its chat name the writer of each store from the
+writer's source, has the writer changed at its owner so that the worker holds
+one copy or the work runs in CI, and ends when the disk has 20 GiB free. A
+deletion with no changed writer is not a correction. After three passes under
+the floor the run fails, and `stores.md` in its run directory names what
+remains and who can remove it.
 
 `speckit-flow reclaim` binds the life of a workspace to the life of its run. It
 removes each linked worktree of the repository that has no open run, no

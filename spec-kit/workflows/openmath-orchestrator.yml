@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.8.0
+  version: 3.9.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -26,7 +26,7 @@ inputs:
   capacity_result:
     type: string
     default: ''
-  reclaim_result:
+  disk_repair_result:
     type: string
     default: ''
   select_lane_result:
@@ -71,190 +71,193 @@ steps:
     of the worker VM (`openmath-status vm resources`), and the number of agents against the VM''s ceiling
     of 32 (the last line of `uv run openmath-status vm agents`). low_disk: the worker VM has less than
     20 GiB of free disk. A task on a disk without room fails in its environment and not in its mathematics,
-    so no lane gets work in this cycle; the cycle only reclaims disk. free: a new task may start. full:
-    the cycle continues runs that exist and starts no new task; 30 or more agents on the VM is full.'
+    so the work of the fleet is then the repair of the disk: the cycle starts a disk-repair run in each
+    project and continues those runs. free: a new task may start. full: the cycle continues runs that
+    exist and starts no new task; 30 or more agents on the VM is full.'
   options:
   - free
   - full
   - low_disk
   - reject
   on_reject: retry
-- id: lanes-if-disk
+- id: repair-if-disk
   type: if
   condition: '{{ steps.capacity.output.choice == ''low_disk'' }}'
   then:
-  - id: reclaim
+  - id: disk-repair
     type: gate
-    verdict_input: reclaim_result
-    message: '`~/ai/scripts/openmath-lanes` prints for each project `reclaim`: the report of the last
-      `speckit-flow reclaim` in that project (its time, the worktrees that it removed, the worktrees that
-      stay with the reason, the free bytes after it), or null. For each project that has an idle chat
-      and whose report is null or more than 24 hours old, send that chat `git -C ~/ai pull -q --ff-only
-      && cd ~/repo && speckit-flow reclaim`. The message is that one command line, copied exactly with
-      the names filled in, and nothing else: no task text, no summary, no finding and no opinion go through
-      chat. The command''s own output tells the chat what to do. Send no other message to any chat. sent:
-      at least one line went out. none: every project with an idle chat has a report less than 24 hours
-      old; the chats cannot free more, and the reports and `openmath-status vm resources` are the record
-      of the cause.'
+    verdict_input: disk_repair_result
+    message: '`~/ai/scripts/openmath-lanes` prints the chats and the lane index of each project. For each
+      project that has an idle chat and an index, and whose index has no entry of workflow disk-repair,
+      send that chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow start --workflow
+      disk-repair --holder CHAT vm-disk:DATE`, where CHECKOUT is the first key of the project''s index
+      and DATE is today''s UTC date as YYYYMMDD. The message is that one command line, copied exactly
+      with the names filled in, and nothing else: no task text, no summary, no finding and no opinion
+      go through chat. The command''s own output tells the chat what to do. The run measures the disk,
+      names the writer of each store, corrects the writers at their owners and ends when the disk has
+      20 GiB free. Its entry is then a lane, and the lane loop continues it. Do not delete anything on
+      the worker yourself. sent: at least one line went out. none: each project with an idle chat and
+      an index has a disk-repair entry.'
     options:
     - sent
     - none
     - reject
     on_reject: retry
-  else:
-  - id: lane-loop
-    type: do-while
-    condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'
-    max_iterations: 32
-    steps:
-    - id: select-lane
-      type: gate
-      verdict_input: select_lane_result
-      message: 'Read lane state from one command only: `~/ai/scripts/openmath-lanes`. It prints, for each
-        project that has a repository, the chats with their states and the lane index of the project (`lanes`
-        is null when the project has none). The index lists, for each checkout of the project, each open
-        run with its state, its step, the time of its last advance (updated) and, where known, its holder
-        chat and the number of handovers since that advance (handed). A chat is busy or idle as the command
-        prints it. A message queued in an idle chat never started, because the chat had no agent; it is
-        an old relay, and the lane''s state is in the index. Before a command line goes to an idle chat
-        with queued messages, withdraw each one: `uv run openmath-status queue withdraw CHAT ID`. In a
-        command line, CHECKOUT is the index key of the entry''s checkout. Do not browse run directories
-        and do not read chat replies to find a lane. Take the first index entry, in the order of the index,
-        that this cycle has not acted on and that is due, and name the lane. no_index: one chat of a project
-        is idle, and the project has no lanes.json or its lanes.json has an entry with no updated field
-        (an earlier driver wrote that file). review_pending: the entry''s state is review_pending. author_idle:
-        the entry''s state is paused or review_issued, it has a holder and that chat is idle. An entry
-        with no holder is due as author_idle only when its updated time is less than 24 hours old and
-        no chat of its project is busy; an older entry with no holder is work that no one holds, and only
-        task_ready hands it out. engine_failed: the entry''s state is failed. unsettled: the entry''s
-        state is unsettled and the owning issue of its task has no comment that names the run. task_ready:
-        capacity is {{ steps.capacity.output.choice }}; when it is free, an approved open task has complete
-        prerequisites, no held entry and a free chat. none_due: no entry is due. An entry in state review_running,
-        review_failed, blocked, stalled or retired_workflow is not due, and neither is an entry whose
-        holder chat is busy. stalled: the holder got the run twice and did not advance it.'
-      options:
-      - no_index
-      - review_pending
-      - author_idle
-      - engine_failed
-      - unsettled
-      - task_ready
-      - none_due
-      - reject
-      on_reject: retry
-    - id: lane-action
-      type: switch
-      expression: '{{ steps.select-lane.output.choice }}'
-      cases:
-        no_index:
-        - id: publish-index
-          type: gate
-          verdict_input: publish_index_result
-          message: 'The project has no lanes.json of the current driver. Send one idle chat of the project:
-            `git -C ~/ai pull -q --ff-only && cd ~/repo && speckit-flow lanes`. The message is that one
-            command line, copied exactly with the names filled in, and nothing else: no task text, no
-            summary, no finding and no opinion go through chat. The command''s own output tells the chat
-            what to do.'
-          options:
-          - sent
-          - reject
-          on_reject: retry
-        review_pending:
-        - id: start-review
-          type: gate
-          verdict_input: start_review_result
-          message: 'The index entry of run RUN_ID in checkout CHECKOUT has state review_pending and request
-            directory DIR. When the entry has a holder and that chat is idle, send the holder: `git -C
-            ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`; the
-            stage that it prints gives the review to a new agent. Otherwise send a chat of the same project
-            that is idle, is not the holder and uses the reviewer model of the repository''s standing
-            rules, and start such a chat when the project has none: `git -C ~/ai pull -q --ff-only &&
-            cd ~/repo/CHECKOUT && speckit-flow start --workflow review --holder CHAT --request DIR review:DIR`.
-            The message is that one command line, copied exactly with the names filled in, and nothing
-            else: no task text, no summary, no finding and no opinion go through chat. The command''s
-            own output tells the chat what to do.'
-          options:
-          - sent
-          - reject
-          on_reject: retry
-        author_idle:
-        - id: resume-author
-          type: gate
-          verdict_input: resume_author_result
-          message: 'The index entry of run RUN_ID in checkout CHECKOUT has state paused or review_issued.
-            Send its holder, or an idle chat of the project when the entry has no holder: `git -C ~/ai
-            pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. An entry
-            of workflow review with no holder goes to a chat that uses the reviewer model of the repository''s
-            standing rules and is not the holder of the run that owns the entry''s request directory.
-            The message is that one command line, copied exactly with the names filled in, and nothing
-            else: no task text, no summary, no finding and no opinion go through chat. The command''s
-            own output tells the chat what to do.'
-          options:
-          - sent
-          - reject
-          on_reject: retry
-        engine_failed:
-        - id: repair-engine
-          type: gate
-          verdict_input: repair_engine_result
-          message: 'The index entry of run RUN_ID in checkout CHECKOUT has state failed at step STEP.
-            Read the failed step''s stderr in the run''s state.json (`openmath-status files get PROJECT
-            CHECKOUT/.specify/workflows/runs/RUN_ID/state.json --output FILE`). When the cause is tooling
-            of this machine or of the worker image and you can repair it, repair it at its owner first.
-            Then send the holder, or an idle chat of the project: `git -C ~/ai pull -q --ff-only && cd
-            ~/repo/CHECKOUT && speckit-flow resume RUN_ID`. blocked: the repair needs an action that you
-            cannot do (a privileged command, an owner decision, an external service). Send that chat instead:
-            `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow block RUN_ID STEP ''CAUSE''`,
-            where CAUSE is one sentence that names the failing command and the action that removes the
-            failure. The entry then has state blocked with that cause, and no cycle diagnoses it again.
-            Do not block this cycle: the other lanes continue. The message is that one command line, copied
-            exactly with the names filled in, and nothing else: no task text, no summary, no finding and
-            no opinion go through chat. The command''s own output tells the chat what to do.'
-          options:
-          - sent
-          - blocked
-          - reject
-          on_reject: retry
-        unsettled:
-        - id: return-to-planning
-          type: gate
-          verdict_input: return_to_planning_result
-          message: 'The proof run RUN_ID ended at proposition-not-settled-failure. Its proposition does
-            not change, and the task gets no other proof run on its present plan revision. The decision
-            belongs to the feature''s planning authority: a new approved plan revision that puts the child
-            propositions of decomposition.json ahead of the task as tasks, or that removes the task. Put
-            one comment on the task''s owning issue: the run ID, the path of attempts.md, and the path
-            of decomposition.json when the run reduced P. Start nothing for this task until that plan
-            revision exists.'
-          options:
-          - recorded
-          - reject
-          on_reject: retry
-        task_ready:
-        - id: start-task
-          type: gate
-          verdict_input: start_task_result
-          message: 'A repository has an approved open task whose prerequisites are complete, no held index
-            entry owns it, and a chat is free. Take the first such task in the repository''s own order.
-            When a paused entry with no holder owns the task, hand that run to the chat: `git -C ~/ai
-            pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. Otherwise
-            bind the task (runbook, Binding an assignment) and send the chat the start command that the
-            runbook gives for its domain, after `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT &&
-            `, with --holder CHAT, and with --supersede RUN_ID when the task has a retired_workflow entry:
-            the statement workflow when a mathematical task has no completed statement run, the proof
-            workflow with --budget otherwise.. The message is that one command line, copied exactly with
-            the names filled in, and nothing else: no task text, no summary, no finding and no opinion
-            go through chat. The command''s own output tells the chat what to do.'
-          options:
-          - sent
-          - reject
-          on_reject: retry
-        none_due: []
-  - id: cycle-not-reconciled
-    type: if
-    condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'
-    then:
-    - id: cycle-not-reconciled-failure
-      type: shell
-      strict: true
-      run: printf '%s\n' 'Lanes are still due after the cycle limit; start the next cycle' >&2; exit 1
+- id: lane-loop
+  type: do-while
+  condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'
+  max_iterations: 32
+  steps:
+  - id: select-lane
+    type: gate
+    verdict_input: select_lane_result
+    message: 'Read lane state from one command only: `~/ai/scripts/openmath-lanes`. It prints, for each
+      project that has a repository, the chats with their states and the lane index of the project (`lanes`
+      is null when the project has none). The index lists, for each checkout of the project, each open
+      run with its state, its step, the time of its last advance (updated) and, where known, its holder
+      chat and the number of handovers since that advance (handed). A chat is busy or idle as the command
+      prints it. A message queued in an idle chat never started, because the chat had no agent; it is
+      an old relay, and the lane''s state is in the index. Before a command line goes to an idle chat
+      with queued messages, withdraw each one: `uv run openmath-status queue withdraw CHAT ID`. In a command
+      line, CHECKOUT is the index key of the entry''s checkout. Do not browse run directories and do not
+      read chat replies to find a lane. Take the first index entry, in the order of the index, that this
+      cycle has not acted on and that is due, and name the lane. no_index: one chat of a project is idle,
+      and the project has no lanes.json or its lanes.json has an entry with no updated field (an earlier
+      driver wrote that file). review_pending: the entry''s state is review_pending. author_idle: the
+      entry''s state is paused or review_issued, it has a holder and that chat is idle. An entry with
+      no holder is due as author_idle only when its updated time is less than 24 hours old and no chat
+      of its project is busy; an older entry with no holder is work that no one holds, and only task_ready
+      hands it out. engine_failed: the entry''s state is failed. unsettled: the entry''s state is unsettled
+      and the owning issue of its task has no comment that names the run. task_ready: capacity is {{ steps.capacity.output.choice
+      }}; when it is free, an approved open task has complete prerequisites, no held entry and a free
+      chat. none_due: no entry is due. An entry in state review_running, review_failed, blocked, stalled
+      or retired_workflow is not due, and neither is an entry whose holder chat is busy. stalled: the
+      holder got the run twice and did not advance it. When capacity is low_disk, an entry is due only
+      as no_index, or when its work unit starts with `vm-disk`, or when it is a review whose request directory
+      is in the run directory of such an entry: the other lanes wait until the disk has room.'
+    options:
+    - no_index
+    - review_pending
+    - author_idle
+    - engine_failed
+    - unsettled
+    - task_ready
+    - none_due
+    - reject
+    on_reject: retry
+  - id: lane-action
+    type: switch
+    expression: '{{ steps.select-lane.output.choice }}'
+    cases:
+      no_index:
+      - id: publish-index
+        type: gate
+        verdict_input: publish_index_result
+        message: 'The project has no lanes.json of the current driver. Send one idle chat of the project:
+          `git -C ~/ai pull -q --ff-only && cd ~/repo && speckit-flow lanes`. The message is that one
+          command line, copied exactly with the names filled in, and nothing else: no task text, no summary,
+          no finding and no opinion go through chat. The command''s own output tells the chat what to
+          do.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      review_pending:
+      - id: start-review
+        type: gate
+        verdict_input: start_review_result
+        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state review_pending and request
+          directory DIR. When the entry has a holder and that chat is idle, send the holder: `git -C ~/ai
+          pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`; the stage
+          that it prints gives the review to a new agent. Otherwise send a chat of the same project that
+          is idle, is not the holder and uses the reviewer model of the repository''s standing rules,
+          and start such a chat when the project has none: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT
+          && speckit-flow start --workflow review --holder CHAT --request DIR review:DIR`. The message
+          is that one command line, copied exactly with the names filled in, and nothing else: no task
+          text, no summary, no finding and no opinion go through chat. The command''s own output tells
+          the chat what to do.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      author_idle:
+      - id: resume-author
+        type: gate
+        verdict_input: resume_author_result
+        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state paused or review_issued.
+          Send its holder, or an idle chat of the project when the entry has no holder: `git -C ~/ai pull
+          -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. An entry of workflow
+          review with no holder goes to a chat that uses the reviewer model of the repository''s standing
+          rules and is not the holder of the run that owns the entry''s request directory. The message
+          is that one command line, copied exactly with the names filled in, and nothing else: no task
+          text, no summary, no finding and no opinion go through chat. The command''s own output tells
+          the chat what to do.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      engine_failed:
+      - id: repair-engine
+        type: gate
+        verdict_input: repair_engine_result
+        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state failed at step STEP. Read
+          the failed step''s stderr in the run''s state.json (`openmath-status files get PROJECT CHECKOUT/.specify/workflows/runs/RUN_ID/state.json
+          --output FILE`). When the cause is tooling of this machine or of the worker image and you can
+          repair it, repair it at its owner first. Then send the holder, or an idle chat of the project:
+          `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow resume RUN_ID`. blocked:
+          the repair needs an action that you cannot do (a privileged command, an owner decision, an external
+          service). Send that chat instead: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow
+          block RUN_ID STEP ''CAUSE''`, where CAUSE is one sentence that names the failing command and
+          the action that removes the failure. The entry then has state blocked with that cause, and no
+          cycle diagnoses it again. Do not block this cycle: the other lanes continue. The message is
+          that one command line, copied exactly with the names filled in, and nothing else: no task text,
+          no summary, no finding and no opinion go through chat. The command''s own output tells the chat
+          what to do.'
+        options:
+        - sent
+        - blocked
+        - reject
+        on_reject: retry
+      unsettled:
+      - id: return-to-planning
+        type: gate
+        verdict_input: return_to_planning_result
+        message: 'The proof run RUN_ID ended at proposition-not-settled-failure. Its proposition does
+          not change, and the task gets no other proof run on its present plan revision. The decision
+          belongs to the feature''s planning authority: a new approved plan revision that puts the child
+          propositions of decomposition.json ahead of the task as tasks, or that removes the task. Put
+          one comment on the task''s owning issue: the run ID, the path of attempts.md, and the path of
+          decomposition.json when the run reduced P. Start nothing for this task until that plan revision
+          exists.'
+        options:
+        - recorded
+        - reject
+        on_reject: retry
+      task_ready:
+      - id: start-task
+        type: gate
+        verdict_input: start_task_result
+        message: 'A repository has an approved open task whose prerequisites are complete, no held index
+          entry owns it, and a chat is free. Take the first such task in the repository''s own order.
+          When a paused entry with no holder owns the task, hand that run to the chat: `git -C ~/ai pull
+          -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. Otherwise bind
+          the task (runbook, Binding an assignment) and send the chat the start command that the runbook
+          gives for its domain, after `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && `, with
+          --holder CHAT, and with --supersede RUN_ID when the task has a retired_workflow entry: the statement
+          workflow when a mathematical task has no completed statement run, the proof workflow with --budget
+          otherwise.. The message is that one command line, copied exactly with the names filled in, and
+          nothing else: no task text, no summary, no finding and no opinion go through chat. The command''s
+          own output tells the chat what to do.'
+        options:
+        - sent
+        - reject
+        on_reject: retry
+      none_due: []
+- id: cycle-not-reconciled
+  type: if
+  condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'
+  then:
+  - id: cycle-not-reconciled-failure
+    type: shell
+    strict: true
+    run: printf '%s\n' 'Lanes are still due after the cycle limit; start the next cycle' >&2; exit 1

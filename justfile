@@ -278,6 +278,10 @@ test-research-task-workflow:
 test-openmath-orchestrator case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
 
+[doc("Check the disk measurement and the walk of a disk-repair run.")]
+test-disk-repair case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}
+
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
 test-reclaim case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py {{ case }}
