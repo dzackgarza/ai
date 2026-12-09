@@ -26,7 +26,7 @@ Still present:
 
 One earlier design for the permission rules was rejected in review because it contradicted the OpenCode documentation and source and gave the read-only and deny-all agents full access. FR-005 exists for that reason.
 
-## Proposed action for each item
+## Action for each item
 
 The rule: source configuration holds no literal home path. Each tool's own substitution carries the home directory: `{env:HOME}` (OpenCode, the MCP sync), a path relative to the configuration file (plugins), `$HOME` and `expand_path` (shell, direnv), `~` (`skills_dir`). Nothing is generated at install time for this purpose. A tracked link is relative when its target is another checkout at a documented place, and is not tracked when a tool writes it.
 
@@ -49,8 +49,6 @@ The rule: source configuration holds no literal home path. Each tool's own subst
 | The stale README sections | State what is true now |
 | Home paths in prose | `~/...` |
 | The `permissions` block of the three hand-written agents | See OD-2 |
-
-T001 confirms each row by FR-001 before it is applied.
 
 ## Requirements
 

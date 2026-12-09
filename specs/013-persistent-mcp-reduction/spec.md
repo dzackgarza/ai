@@ -28,7 +28,7 @@ Each agent session starts the MCP servers of `mcp/mcp-servers.yml` and of the ha
 - **FR-006 Change.** The manifest and the harness configs are edited to the decisions. The canonical tool-discovery text (the Skills table and the tool rows of `AGENTS.global.md`) names the surface for each removed interface.
 - **FR-007 Result.** The measurement of FR-002 is repeated on the same workload after the change. The before and after numbers, the decision table and the six operation checks go in one comment on #2.
 
-## Proposed decisions (from the facts; T001 and T002 confirm them)
+## Decisions
 
 | Definition | Decision | Reason |
 | --- | --- | --- |
