@@ -935,7 +935,8 @@ Each pass of its loop names the state of one lane and performs the one action
 that the state has in the graph: start a review run, resume an idle author,
 repair a failed engine step, record an unsettled proposition for the feature's
 planning authority, or start a ready task. The driver reads lane state from the
-[lane index](#lane-index) of each project, one file per project. Each of its
+[lane index](#lane-index) of each project, one file per project;
+`~/ai/scripts/openmath-lanes` prints every project's chats and index in one call. Each of its
 messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.

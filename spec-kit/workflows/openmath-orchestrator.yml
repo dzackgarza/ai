@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.4.2
+  version: 3.5.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -50,10 +50,10 @@ steps:
   verdict_input: capacity_result
   message: 'Read the provider meter (`openmath-status meter`), the free disk of the host (`df -h /`) and
     of the worker VM (`openmath-status vm resources`), and the number of chats against the VM limit (`openmath-status
-    status --json`). exhausted: the worker VM has less than 32 MiB of free disk. A chat turn or a driver
-    command on a full disk fails in the middle of a write and can leave a run record cut short, so this
-    cycle sends no message to any chat and ends. free: a new task may start. full: the cycle continues
-    runs that exist and starts no new task.'
+    status`). exhausted: the worker VM has less than 32 MiB of free disk. A chat turn or a driver command
+    on a full disk fails in the middle of a write and can leave a run record cut short, so this cycle
+    sends no message to any chat and ends. free: a new task may start. full: the cycle continues runs
+    that exist and starts no new task.'
   options:
   - free
   - full
@@ -72,24 +72,24 @@ steps:
     - id: select-lane
       type: gate
       verdict_input: select_lane_result
-      message: 'Read lane state from the lane index only. For each project that `openmath-status status
-        --json` lists, run `openmath-status files get PROJECT .specify/workflows/lanes.json --output FILE`.
-        The index lists, for each checkout of the project, each open run with its state, its step, the
-        time of its last advance (updated) and, where known, its holder chat and the number of handovers
-        since that advance (handed). Do not browse run directories and do not read chat replies to find
-        a lane. Take the first index entry, in the order of the index, that this cycle has not acted on
-        and that is due, and name the lane. no_index: one chat of a project is idle, and the project has
-        no lanes.json or its lanes.json has an entry with no updated field (an earlier driver wrote that
-        file). review_pending: the entry''s state is review_pending. author_idle: the entry''s state is
-        paused or review_issued, it has a holder and that chat is idle. An entry with no holder is due
-        as author_idle only when its updated time is less than 24 hours old and no chat of its project
-        is busy; an older entry with no holder is work that no one holds, and only task_ready hands it
-        out. engine_failed: the entry''s state is failed. unsettled: the entry''s state is unsettled and
-        the owning issue of its task has no comment that names the run. task_ready: capacity is {{ steps.capacity.output.choice
-        }}; when it is free, an approved open task has complete prerequisites, no held entry and a free
-        chat. none_due: no entry is due. An entry in state review_running, review_failed, blocked, stalled
-        or retired_workflow is not due, and neither is an entry whose holder chat is busy. stalled: the
-        holder got the run twice and did not advance it.'
+      message: 'Read lane state from one command only: `~/ai/scripts/openmath-lanes`. It prints, for each
+        project that has a repository, the chats with their states and the lane index of the project (`lanes`
+        is null when the project has none). The index lists, for each checkout of the project, each open
+        run with its state, its step, the time of its last advance (updated) and, where known, its holder
+        chat and the number of handovers since that advance (handed). Do not browse run directories and
+        do not read chat replies to find a lane. Take the first index entry, in the order of the index,
+        that this cycle has not acted on and that is due, and name the lane. no_index: one chat of a project
+        is idle, and the project has no lanes.json or its lanes.json has an entry with no updated field
+        (an earlier driver wrote that file). review_pending: the entry''s state is review_pending. author_idle:
+        the entry''s state is paused or review_issued, it has a holder and that chat is idle. An entry
+        with no holder is due as author_idle only when its updated time is less than 24 hours old and
+        no chat of its project is busy; an older entry with no holder is work that no one holds, and only
+        task_ready hands it out. engine_failed: the entry''s state is failed. unsettled: the entry''s
+        state is unsettled and the owning issue of its task has no comment that names the run. task_ready:
+        capacity is {{ steps.capacity.output.choice }}; when it is free, an approved open task has complete
+        prerequisites, no held entry and a free chat. none_due: no entry is due. An entry in state review_running,
+        review_failed, blocked, stalled or retired_workflow is not due, and neither is an entry whose
+        holder chat is busy. stalled: the holder got the run twice and did not advance it.'
       options:
       - no_index
       - review_pending

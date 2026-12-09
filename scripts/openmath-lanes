@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Print the chats and the lane index of every Open Math project that has a repository.
+
+Output: one JSON object. Its keys are repositories (OWNER/NAME). Each value has
+`chats` (chat, state, queued messages, model of the last turn) and `lanes`: the
+project's .specify/workflows/lanes.json, or null when the project has none.
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+
+def lanes(repository: str, directory: Path) -> dict | None:
+    target = directory / (repository.replace("/", "_") + ".json")
+    got = subprocess.run(
+        ["openmath-status", "files", "get", repository, ".specify/workflows/lanes.json", "--output", str(target)],
+        capture_output=True, text=True,
+    )
+    if got.returncode == 0:
+        return json.loads(target.read_text())
+    if "no such file or directory" in got.stderr:
+        return None
+    sys.exit(f"{repository}: {got.stderr.strip()}")
+
+
+def main() -> None:
+    fleet = json.loads(subprocess.run(["openmath-status", "status", "--json"], check=True, stdout=subprocess.PIPE, text=True).stdout)
+    projects: dict[str, dict] = {}
+    for chat in fleet:
+        if chat["repository"] is None:
+            continue
+        project = projects.setdefault(chat["repository"]["repository"], {"chats": []})
+        project["chats"].append({
+            "chat": chat["ref"]["session"], "state": chat["state"], "queued": len(chat["queue"]), "model": chat["turn_model"],
+        })
+    with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor() as pool:
+        for repository, index in zip(projects, pool.map(lambda name: lanes(name, Path(directory)), projects)):
+            projects[repository]["lanes"] = index
+    print(json.dumps(projects, indent=1))
+
+
+if __name__ == "__main__":
+    main()
