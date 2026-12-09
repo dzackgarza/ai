@@ -950,6 +950,11 @@ run is then `stalled`. A run with no holder whose last advance is older than
 24 hours is work that no one holds: only the `task_ready` state hands it out,
 in the repository's task order.
 
+The cycle's first stage, `agents`, stops the agents of archived chats
+(`openmath-status vm agents`, then `openmath-status stop`). The worker VM runs
+at most 32 agents, and an archived chat keeps its agent; at the ceiling a
+message to a chat with no agent is queued and does not start.
+
 The `capacity` stage has three outcomes. `free` lets a new task start. `full`
 continues runs that exist. `low_disk` (less than 20 GiB free on the worker VM)
 gives no lane any work: the cycle's one action is `reclaim`, which sends

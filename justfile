@@ -269,8 +269,8 @@ test-research-task-workflow:
     python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py"
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
-test-openmath-orchestrator:
-    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py
+test-openmath-orchestrator case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
 
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
 test-reclaim:
