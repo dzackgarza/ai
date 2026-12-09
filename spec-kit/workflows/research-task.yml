@@ -193,7 +193,8 @@ steps:
     verdict_input: falsify_result
     message: 'Try to refute {{ steps.bind-lean-proof.output.data.proposition }} before you try to prove
       it: test the smallest cases, the degenerate objects and each hypothesis that a route in scout.md
-      does not use. Write what you tested and what it gave in .specify/workflows/runs/{{ context.run_id
+      does not use. When scout.md records a compiled term of type P, run no test and write the name of
+      that term. Otherwise write what you tested and what it gave in .specify/workflows/runs/{{ context.run_id
       }}/falsification.md. counterexample: you hold a concrete object that contradicts P; the first attempt
       is refuted. no_counterexample: none was found.'
     options:
@@ -333,13 +334,19 @@ steps:
           }} (native-proof-check.log or reduction-check.log). Append to .specify/workflows/runs/{{ context.run_id
           }}/attempts.md: the attempt number, the first error copied from the log, and one cause. missing_lemma:
           the route is sound and one named statement is not proved; the next attempt is decompose with
-          that statement as a child. wrong_route: this argument cannot give P; name in attempts.md the
-          different route from scout.md that the next attempt takes. tooling_defect: Lean, lake or the
+          that statement as a child, or a proof of that statement. wrong_route: this argument cannot give
+          P; name in attempts.md the different route that the next attempt takes. new_obstruction: return
+          to scouting for this obstruction. Write the mathematical reason of the failure in attempts.md,
+          search the literature and the formalizations for that obstruction by the method of the section
+          Proof discovery in opencode/skills/mathematics/research/research.md, and add each new route
+          to scout.md. The next approach comes from that search and is not limited to the routes that
+          scout.md listed before. The return does not use an attempt. tooling_defect: Lean, lake or the
           environment failed before it checked the mathematics; record the command and its output, and
           use speckit-flow block when the defect is outside this repository.'
         options:
         - missing_lemma
         - wrong_route
+        - new_obstruction
         - tooling_defect
         - reject
         on_reject: retry
