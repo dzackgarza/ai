@@ -1,4 +1,3 @@
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -82,7 +81,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (helper.parent / "research-review.allowed-signers").write_text(signer + "\n")
             old_signer = (source / "spec-kit/workflows/research-review.allowed-signers").read_text().strip()
             helper_blobs = set()
-            for name in ("research-task.yml", "research-plan.yml"):
+            shutil.copytree(source / "spec-kit/workflows/review-policies", helper.parent / "review-policies")
+            for name in ("research-task.yml", "research-plan.yml", "review.yml"):
                 workflow = (source / "spec-kit/workflows" / name).read_text()
                 helper_blobs.update(re.findall(r"cat-file blob ([0-9a-f]{40})", workflow))
                 (helper.parent / name).write_text(workflow.replace(old_signer, signer))
@@ -148,22 +148,34 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     runner, "advance", state["run_id"], state["occurrence_id"], result, *extra,
                 ).stdout)
 
-            def fixture_receipt(directory, disposition, publication=None):
-                verdict = {
-                    "verdict": disposition,
-                    "findings": [] if disposition == "accepted" else ["Fixture correction"],
-                    "evidence": ["Local fixture source"],
-                    "request_sha256": hashlib.sha256((directory / "request.json").read_bytes()).hexdigest(),
-                    "reviewer": {"author": "fixture-author", "reviewer": "fixture-reader",
-                                 "model": "test-fixture", "returned_report": "test-only"},
-                    "report": "Test-only structural receipt; no independent semantic approval.",
-                }
+            def fixture_review(directory, disposition, publication=None):
+                request = directory.relative_to(workspace) if directory.is_absolute() else directory
+                review = json.loads(command(
+                    runner, "start", "--workflow", "review", "--request", request, f"review:{request}",
+                ).stdout)
+                self.assertEqual(review["current_step_id"], "reconstruct", review)
+                policies = json.loads((workspace / request / "policies.json").read_text())
+                (workspace / request / "reconstruction.md").write_text("Fixture reconstruction; not a real reading.\n")
+                review = advance(review, "written")
+                self.assertEqual(review["current_step_id"], "judge", review)
+                failed = None if disposition == "accepted" else next(
+                    policy["id"] for policy in policies if policy["on_fail"] == disposition
+                )
+                judged = {"policies": [
+                    {"policy": policy["id"], "result": "fail", "evidence": ["Local fixture source"], "finding": "Fixture correction"}
+                    if policy["id"] == failed else
+                    {"policy": policy["id"], "result": "pass", "evidence": ["Local fixture source"]}
+                    for policy in policies
+                ]}
                 if publication:
-                    verdict["publication"] = publication
-                payload = json.dumps(verdict, sort_keys=True) + "\n"
-                signature = command("ssh-keygen", "-Y", "sign", "-f", key,
-                                    "-n", "speckit-research-review", data=payload).stdout
-                (directory / "receipt.json").write_text(json.dumps({"payload": payload, "signature": signature}))
+                    judged["publication"] = publication
+                (workspace / request / "findings.json").write_text(json.dumps(judged))
+                review = advance(review, "judged")
+                self.assertEqual(review["status"], "completed", review)
+                verdict = json.loads((workspace / request / "verdict.json").read_text())
+                self.assertEqual(verdict["verdict"], disposition, verdict)
+                if failed:
+                    self.assertEqual(verdict["findings"], [failed + ": Fixture correction"], verdict)
 
             if publication_kind == "missing-statement":
                 result = command(
@@ -216,7 +228,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     state = advance(state, choice)
                     self.assertEqual(state["current_step_id"], "await-" + phase + "-review", state)
                     review = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-" + phase + "-review"]["output"]["data"]["directory"]
-                    fixture_receipt(review, verdict, {"kind": "git", "ref": "refs/heads/main"} if phase == "plan" and verdict == "accepted" else None)
+                    fixture_review(review, verdict, {"kind": "git", "ref": "refs/heads/main"} if phase == "plan" and verdict == "accepted" else None)
                     return advance(state, "received")
 
                 state = submit_phase(state, "design")
@@ -290,7 +302,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
             refused = command(runner, "advance", state["run_id"], state["occurrence_id"], "received", ok=False)
             self.assertNotEqual(refused.returncode, 0, refused.stdout)
-            fixture_receipt(review, "accepted", {"kind": publication_kind, "ref": "refs/heads/main"})
+            fixture_review(review, "accepted", {"kind": publication_kind, "ref": "refs/heads/main"})
             state = json.loads(command(runner, "resume", state["run_id"]).stdout)
             self.assertEqual(state["current_step_id"], "deliver-task", state)
             command("git", "push", "-q", "origin", "main")
@@ -299,7 +311,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 self.assertEqual(state["current_step_id"], "await-delivery-review", state)
                 delivery = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-delivery-review"]["output"]["data"]["directory"]
                 self.assertEqual(json.loads((delivery / "request.json").read_text())["candidate"], request["candidate"])
-                fixture_receipt(delivery, "accepted")
+                fixture_review(delivery, "accepted")
                 state = advance(state, "received")
             self.assertEqual(state["current_step_id"], "complete-task", state)
             tasks.write_text(original.replace("- [ ] T001", "- [x] T001"))

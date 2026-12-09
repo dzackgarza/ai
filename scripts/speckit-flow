@@ -18,13 +18,13 @@ from pathlib import Path
 from collections.abc import Iterator
 from typing import TypeVar
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from lean_actions import (
-    AcceptedStatementReview, CheckedProofResult, ComparatorInputs, GateChoice,
+    AcceptedStatementReview, CheckedProofResult, CheckedReduction, ComparatorInputs, Decomposition, GateChoice,
     MathAssignment, NativeRun, PreparedReview, ProofBinding,
     ProofExport, PublicationResult, ReadyResult, ReviewedStatement, ShellOutput,
-    StatementBinding, StatementDefinition, StatementReviewRecord, compare_proof,
+    StatementBinding, StatementDefinition, StatementReviewRecord, check_reduction, compare_proof,
 )
 from lean_statement import ComparatorConfiguration, LeanName, StatementArtifacts
 
@@ -36,7 +36,7 @@ EXHAUSTION_STEPS = {
     "analysis-not-complete-failure", "design-not-complete-failure",
     "delivery-not-complete-failure", "writing-not-complete-failure",
     "task-not-complete-failure", "planning-not-delivered-failure",
-    "cycle-not-reconciled-failure",
+    "cycle-not-reconciled-failure", "proposition-not-settled-failure",
 }
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
@@ -342,6 +342,25 @@ def proof_publication(state: NativeRun) -> PublicationResult:
 
 
 
+def count_attempt(state: NativeRun) -> dict:
+    budget = int(state.inputs["attempt_budget"])
+    ledger = run_directory(state.run_id) / "attempts.txt"
+    used = len(ledger.read_text().splitlines()) + 1 if ledger.exists() else 1
+    with ledger.open("a") as stream:
+        stream.write(f"{used}\n")
+    return {"used": used, "budget": budget, "remaining": budget - used}
+
+
+def reduction(state: NativeRun) -> CheckedReduction:
+    bound = proof_inputs(state)
+    project = lean_project(bound.project)
+    lean_sources(project, bound.solution_module)
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    decomposition = Decomposition.model_validate_json((run_directory(state.run_id) / "decomposition.json").read_text())
+    subprocess.run(["lake", "build", f"+{bound.solution_module}:olean"], cwd=project, stdout=sys.stderr, check=True)
+    return check_reduction(project, bound.solution_module, bound.proposition, decomposition, run_directory(state.run_id), revision)
+
+
 def retired_mathematical_task(state: dict) -> bool:
     return (
         state["workflow_id"] == "research-task"
@@ -370,8 +389,10 @@ def gates(steps: list[dict]) -> Iterator[dict]:
     for step in steps:
         if step.get("type") == "gate":
             yield step
-        for key in ("steps", "then", "else"):
+        for key in ("steps", "then", "else", "default"):
             yield from gates(step.get(key, []))
+        for branch in step.get("cases", {}).values():
+            yield from gates(branch)
 
 
 @contextmanager
@@ -467,7 +488,7 @@ def describe(state: dict, *, include_context: bool = False) -> dict:
         state["execution_state"] = "blocked_dependency"
         state["block"] = {"reason": block_reason}
     if state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
-        state["workflow_id"] == "openmath-orchestrator" and "reconcile_result" not in inputs
+        state["workflow_id"] == "openmath-orchestrator" and "select_lane_result" not in inputs
     ):
         state["execution_state"] = "retired_workflow"
         return state
@@ -536,6 +557,8 @@ def main() -> None:
     start.add_argument("--proposition", help="Statement phase: fully qualified declaration of type Prop.")
     start.add_argument("--statement-run", help="Proof phase: completed native mathematical research-plan run.")
     start.add_argument("--solution-module", help="Proof phase: Lean module providing theorem result for P or Not P.")
+    start.add_argument("--budget", help="Proof phase: the number of submitted candidates that the run may check before it ends unsettled.")
+    start.add_argument("--request", help="Review: the frozen review directory that an author's run prepared in this checkout.")
     start.add_argument("work_unit")
     commands.add_parser(
         "list", help="List the runs of every shared workflow in the current project."
@@ -584,6 +607,13 @@ def main() -> None:
     check_proof = commands.add_parser("check-proof", help="Compile the committed candidate and invoke native Lean Comparator.")
     check_proof.add_argument("run_id")
     check_proof.add_argument("--report", type=Path, required=True)
+    check_proof.add_argument("--attempt", action="store_true", help="Report a rejected candidate as accepted=false; the run goes on to its next budgeted attempt.")
+    for name, help_text in (
+        ("attempt", "Count one submitted candidate against the run's attempt budget."),
+        ("check-reduction", "Check with Lean that the recorded child propositions imply the bound proposition."),
+    ):
+        internal = commands.add_parser(name, help=help_text)
+        internal.add_argument("run_id")
     args = parser.parse_args()
     root_override = os.environ.get("SPECIFY_INIT_DIR")
     if root_override:
@@ -593,8 +623,25 @@ def main() -> None:
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
     if args.command == "check-proof":
-        result = compare_proof(proof_export(run_state(args.run_id)), args.report)
-        print(result.model_dump_json(by_alias=True))
+        if not args.attempt:
+            result = compare_proof(proof_export(run_state(args.run_id)), args.report)
+            print(result.model_dump_json(by_alias=True))
+            return
+        try:
+            result = compare_proof(proof_export(run_state(args.run_id)), args.report)
+        except (SystemExit, subprocess.CalledProcessError) as rejection:
+            print(json.dumps({"accepted": False, "reason": str(rejection)}))
+            return
+        print(json.dumps({"accepted": True, **json.loads(result.model_dump_json(by_alias=True))}))
+        return
+    if args.command == "attempt":
+        print(json.dumps(count_attempt(run_state(args.run_id))))
+        return
+    if args.command == "check-reduction":
+        try:
+            print(reduction(run_state(args.run_id)).model_dump_json(by_alias=True))
+        except (SystemExit, subprocess.CalledProcessError, ValidationError, FileNotFoundError) as rejection:
+            print(json.dumps({"checked": False, "reason": str(rejection)}))
         return
     if args.command in {"statement-inputs", "proof-inputs", "proof-config", "proof-export", "statement-publication", "proof-publication"}:
         actions = {
@@ -645,14 +692,18 @@ def main() -> None:
                     "proposition": args.proposition,
                     "statement_run": args.statement_run,
                     "solution_module": args.solution_module,
+                    "request": args.request,
+                    "attempt_budget": args.budget,
                 }.items() if value is not None
             }
             if args.workflow == "research-task":
                 required = {"feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "allocation"}
                 if args.domain in MATHEMATICAL_DOMAINS:
-                    required.update({"statement_run", "solution_module"})
+                    required.update({"statement_run", "solution_module", "attempt_budget"})
                     if not args.statement_run or not args.solution_module:
                         raise SystemExit("Mathematical proof requires --statement-run for a completed statement workflow and --solution-module.")
+                    if not args.budget or not re.fullmatch(r"[1-9]|1[0-9]|20", args.budget):
+                        raise SystemExit("Mathematical proof requires --budget, a whole number of checked candidates from 1 to 20.")
                 if set(binding) != required or not args.authority.strip():
                     raise SystemExit("Bind the assigned task with --feature, --tasks, --plan-revision, --domain, --authority and --allocation.")
                 if not re.fullmatch(r"T[0-9]+(?:,T[0-9]+)*", args.tasks):
@@ -685,6 +736,9 @@ def main() -> None:
                 if args.domain in MATHEMATICAL_DOMAINS:
                     supplied = StatementDefinition.model_validate_json(json.dumps({"work_unit": identity, **binding}))
                     lean_project(supplied.lean_project)
+            elif args.workflow == "review":
+                if set(binding) != {"request"} or not (Path(args.request) / "request.json").is_file():
+                    raise SystemExit("Bind a review with --request REVIEW_DIRECTORY, the directory that holds request.json.")
             elif binding:
                 raise SystemExit("Feature/task binding options belong to the research planning/execution workflows.")
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
@@ -740,7 +794,9 @@ def main() -> None:
                     if previous.get("domain") in MATHEMATICAL_DOMAINS:
                         if args.workflow != "research-task" or args.domain != previous["domain"]:
                             raise SystemExit("A mathematical proof run cannot return to statement planning or change domain.")
-                        if not retired_mathematical_task(predecessor):
+                        if not retired_mathematical_task(predecessor) and not (
+                            predecessor["status"] == "failed" and predecessor.get("current_step_id") == "proposition-not-settled-failure"
+                        ):
                             raise SystemExit("Resume the same proof workflow against its original statement output.")
                         if any(previous.get(key) != binding.get(key) for key in ("feature_directory", "task_ids", "plan_revision")):
                             raise SystemExit("Retiring the old mathematical route does not change its assigned task or approved revision.")
@@ -847,8 +903,8 @@ def main() -> None:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
         if retired_mathematical_task(state):
             raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
-        if state["workflow_id"] == "openmath-orchestrator" and "reconcile_result" not in run_inputs(args.run_id):
-            raise SystemExit("This obsolete cycle predates role separation; preserve it and start the authorized successor.")
+        if state["workflow_id"] == "openmath-orchestrator" and "select_lane_result" not in run_inputs(args.run_id):
+            raise SystemExit("This cycle uses an earlier graph; preserve it and start its successor with --supersede.")
         saved_inputs = run_inputs(args.run_id)
         stage_gates = list(gates(definition(args.run_id)["steps"]))
         inputs = {stage["verdict_input"]: "" for stage in stage_gates}

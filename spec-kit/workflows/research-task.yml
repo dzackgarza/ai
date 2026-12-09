@@ -2,10 +2,9 @@ schema_version: '1.0'
 workflow:
   id: research-task
   name: Execute an assigned Spec Kit task round
-  version: 2.0.0
-  description: Mathematical proof or disproof consumes a completed statement workflow, obtains native
-    Lean Comparator acceptance, and publishes the actual result with its required delivery; other domains
-    retain assigned task execution.
+  version: 3.0.0
+  description: A mathematical task settles its fixed proposition within an attempt budget, or ends unsettled
+    with a checked reduction or a diagnosis; other domains execute their assigned task.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -87,6 +86,18 @@ inputs:
   await_mathematical_delivery_review_result:
     type: string
     default: ''
+  attempt_budget:
+    type: string
+    default: ''
+  scout_result:
+    type: string
+    default: ''
+  falsify_result:
+    type: string
+    default: ''
+  diagnose_attempt_result:
+    type: string
+    default: ''
 steps:
 - id: mathematical-task-route
   type: if
@@ -111,10 +122,13 @@ steps:
       REVIEW_PLAN: '{{ inputs.plan_revision }}'
       REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-    run: 'set -euo pipefail
+    run: 'set -eu
 
-      git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-      uv run --no-project - capture "$REVIEW_RUN_ID"'
+
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+      printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"'
   - id: read-mathematical-task
     type: shell
     strict: true
@@ -132,10 +146,13 @@ steps:
       REVIEW_PLAN: '{{ inputs.plan_revision }}'
       REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-    run: 'set -euo pipefail
+    run: 'set -eu
 
-      git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-      uv run --no-project - check-plan'
+
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+      printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - check-plan'
   - id: bind-lean-proof
     type: shell
     strict: true
@@ -146,243 +163,399 @@ steps:
     run: 'set -eu
 
       "$HOME/ai/scripts/speckit-flow" proof-inputs "$NATIVE_RUN_ID"'
-  - id: solve-mathematical-task
+  - id: scout
     type: gate
-    verdict_input: solve_mathematical_task_result
-    message: Prove or disprove the literal proposition {{ steps.bind-lean-proof.output.data.proposition
-      }} from completed statement workflow {{ steps.bind-lean-proof.output.data.statement_run }} for the
-      exact ordered tasks {{ inputs.task_ids }} at {{ inputs.plan_revision }}. Read that producer's actual
-      source, definitions, fidelity review and checked exports. Work in {{ steps.bind-lean-proof.output.data.project
-      }} using the actual available Lean agent tools and existing library declarations. Complete speckit-implement
-      in proof/disproof mode. Auxiliary definitions, lemmas, statements and exploratory work are available
-      as needed. The producer's P remains the input to this workflow. In output module {{ steps.bind-lean-proof.output.data.solution_module
-      }}, submit theorem result with type {{ steps.bind-lean-proof.output.data.proposition }} using proved,
-      or type Not {{ steps.bind-lean-proof.output.data.proposition }} using refuted. These choices submit
-      the corresponding candidate term; native Lean Comparator determines mathematical acceptance. Record
-      actual source and command evidence in the existing native work context. Commit the candidate module
-      and its owned dependencies before submitting; native checking compiles committed source privately.
+    verdict_input: scout_result
+    message: 'Before any proof text, search for what exists. Read the statement run''s source and definitions.
+      Search the project and its libraries for declarations that state or imply parts of {{ steps.bind-lean-proof.output.data.proposition
+      }} (the project''s declaration search and the Lean skill''s retrieval tools). Write .specify/workflows/runs/{{
+      context.run_id }}/scout.md: each reusable declaration with its full name and signature; each candidate
+      route from the source to P, as an ordered list of statements; and for each route the statements
+      that no declaration supplies.'
     options:
-    - proved
-    - refuted
+    - scouted
     - reject
     on_reject: retry
-  - id: check-mathematical-task-authority
+  - id: check-scout
     type: shell
     strict: true
     timeout: 120
-    output_format: json
     env:
-      REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      REVIEW_ROLE: task
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_TASKS: '{{ inputs.task_ids }}'
-      REVIEW_PLAN: '{{ inputs.plan_revision }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-    run: 'set -euo pipefail
+      NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: 'set -eu
 
-      git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-      uv run --no-project - check-plan'
-  - id: prepare-lean-comparator
+
+      test -s "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/scout.md"'
+  - id: falsify
+    type: gate
+    verdict_input: falsify_result
+    message: 'Try to refute {{ steps.bind-lean-proof.output.data.proposition }} before you try to prove
+      it: test the smallest cases, the degenerate objects and each hypothesis that a route in scout.md
+      does not use. Write what you tested and what it gave in .specify/workflows/runs/{{ context.run_id
+      }}/falsification.md. counterexample: you hold a concrete object that contradicts P; the first attempt
+      is refuted. no_counterexample: none was found.'
+    options:
+    - no_counterexample
+    - counterexample
+    - reject
+    on_reject: retry
+  - id: check-falsification
     type: shell
     strict: true
     timeout: 120
-    output_format: json
     env:
       NATIVE_RUN_ID: '{{ context.run_id }}'
     run: 'set -eu
 
-      "$HOME/ai/scripts/speckit-flow" proof-config "$NATIVE_RUN_ID"'
-  - id: check-lean-result
-    type: shell
-    strict: true
-    timeout: 600
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: 'set -eu
 
-      "$HOME/ai/scripts/speckit-flow" check-proof "$NATIVE_RUN_ID" --report "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/native-proof-check.json"'
-  - id: publish-mathematical-proof
-    type: gate
-    verdict_input: publish_mathematical_proof_result
-    message: The native Lean Comparator has accepted the submitted proof or disproof of the producer's
-      P. Publish that actual Lean source and its owned dependencies at lean-categories on origin/main
-      through the authorized repository contribution path. Preserve P and the exact task assignment. Do
-      not publish only an acceptance report. The next shell recompiles the committed solution source privately
-      and runs native Comparator again against the same reviewed statement export; publication is verified
-      from actual Git source and remote main reachability.
-    options:
-    - submitted
-    - reject
-    on_reject: retry
-  - id: check-published-lean-result
-    type: shell
-    strict: true
-    timeout: 600
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: 'set -eu
+      test -s "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/falsification.md"'
+  - id: proof-attempts
+    type: do-while
+    condition: '{{ not ((steps.solve-mathematical-task.output.choice == ''proved'' or steps.solve-mathematical-task.output.choice
+      == ''refuted'') and steps.check-lean-result.output.data.accepted == true) and not (steps.solve-mathematical-task.output.choice
+      == ''decompose'' and steps.check-reduction.output.data.checked == true) and not (steps.solve-mathematical-task.output.choice
+      == ''fail'') and steps.count-attempt.output.data.remaining > 0 }}'
+    max_iterations: 20
+    steps:
+    - id: solve-mathematical-task
+      type: gate
+      verdict_input: solve_mathematical_task_result
+      message: 'Settle the fixed proposition {{ steps.bind-lean-proof.output.data.proposition }} in {{
+        steps.bind-lean-proof.output.data.project }}. P and its definitions do not change in this run.
+        Work in module {{ steps.bind-lean-proof.output.data.solution_module }} with the Lean tools of
+        the project; build that module locally and use its diagnostics until it compiles. One attempt
+        is one submitted candidate, not one edit. Commit the module and its owned dependencies, then choose.
+        proved: theorem result has type {{ steps.bind-lean-proof.output.data.proposition }}. refuted:
+        theorem result has type Not {{ steps.bind-lean-proof.output.data.proposition }}. decompose: the
+        route needs statements that are not proved; write them as Prop declarations, prove a theorem of
+        type C1 → … → Cn → {{ steps.bind-lean-proof.output.data.proposition }} from them, and record it
+        in .specify/workflows/runs/{{ context.run_id }}/decomposition.json with the keys reduction (the
+        theorem''s full name) and children (an array; each child has proposition and basis formal, or
+        basis citation with source, locator and quote, or basis certificate with command and sha256).
+        fail: no route in scout.md can settle P; the run ends unsettled. The next steps count the attempt
+        and check the candidate with Lean; a candidate that proves a different or weaker proposition is
+        rejected.'
+      options:
+      - proved
+      - refuted
+      - decompose
+      - fail
+      - reject
+      on_reject: retry
+    - id: count-attempt
+      type: shell
+      strict: true
+      timeout: 120
+      output_format: json
+      env:
+        NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: 'set -eu
 
-      "$HOME/ai/scripts/speckit-flow" check-proof "$NATIVE_RUN_ID" --report "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/published-proof-check.json"'
-  - id: verify-proof-publication
-    type: shell
-    strict: true
-    timeout: 600
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: 'set -eu
 
-      "$HOME/ai/scripts/speckit-flow" proof-publication "$NATIVE_RUN_ID"'
-  - id: required-mathematical-delivery
-    type: if
-    condition: '{{ steps.bind-lean-proof.output.data.publication.kind == ''independent'' }}'
-    then:
-    - id: mathematical-delivery-loop
-      type: do-while
-      condition: '{{ steps.review-mathematical-delivery.output.data.verdict != ''accepted'' }}'
-      max_iterations: 100
-      steps:
-      - id: deliver-mathematical-obligations
-        type: gate
-        verdict_input: deliver_mathematical_obligations_result
-        message: Complete the original assignment's remaining reader-facing, editorial, computational,
-          record or external-consumer obligations for {{ inputs.feature_directory }}/{{ inputs.task_ids
-          }}. Use the prescribed writing workflow for reader-facing work and perform the actual authorized
-          publication or consumer action. Preserve the producer's P and the natively accepted proof or
-          disproof. Record actual delivery evidence in this run's work.md and attributable feature-owner
-          artifact commit SHAs in its existing commits.txt. That file may be empty when all source is
-          at the separately verified Lean owner. Submit the actual delivered result for the existing independent
-          delivery review; repair findings here without returning to statement planning.
-        options:
-        - submitted
-        - reject
-        on_reject: retry
-      - id: prepare-mathematical-delivery-review
-        type: shell
-        strict: true
-        timeout: 120
-        output_format: json
-        env:
-          REVIEW_RUN_ID: '{{ context.run_id }}'
-          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          REVIEW_ROLE: task
-          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-          REVIEW_DOMAIN: '{{ inputs.domain }}'
-          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-          REVIEW_TASKS: '{{ inputs.task_ids }}'
-          REVIEW_PLAN: '{{ inputs.plan_revision }}'
-          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-          REVIEW_ORIGINAL_SHA: '{{ steps.capture-mathematical-task.output.data.original_sha256 }}'
-          REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision
-            }}'
-        run: 'set -euo pipefail
-
-          git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-          uv run --no-project - prepare "$REVIEW_RUN_ID" delivery'
-      - id: await-mathematical-delivery-review
-        type: gate
-        verdict_input: await_mathematical_delivery_review_result
-        message: Obtain the independent review of the actual remaining delivery obligations at {{ steps.prepare-mathematical-delivery-review.output.data.directory
-          }}. The request attaches the native accepted proof export and report and the accepted statement
-          review. Mathematical acceptance remains the native Comparator's result. Return received only
-          after the actual signed receipt is available; the following shell consumes accepted or repair.
-        options:
-        - received
-        - reject
-        on_reject: retry
-      - id: review-mathematical-delivery
-        type: shell
-        strict: true
-        timeout: 120
-        output_format: json
-        env:
-          REVIEW_RUN_ID: '{{ context.run_id }}'
-          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          REVIEW_ROLE: task
-          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-          REVIEW_DOMAIN: '{{ inputs.domain }}'
-          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-          REVIEW_TASKS: '{{ inputs.task_ids }}'
-          REVIEW_PLAN: '{{ inputs.plan_revision }}'
-          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-          REVIEW_ORIGINAL_SHA: '{{ steps.capture-mathematical-task.output.data.original_sha256 }}'
-          REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision
-            }}'
-          REVIEW_DIRECTORY: '{{ steps.prepare-mathematical-delivery-review.output.data.directory }}'
-          REVIEW_REQUEST_SHA: '{{ steps.prepare-mathematical-delivery-review.output.data.request_sha256
-            }}'
-          REVIEW_PHASE: delivery
-        run: 'set -euo pipefail
-
-          git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-          uv run --no-project - consume "$REVIEW_DIRECTORY"'
-    - id: require-mathematical-delivery
+        "$HOME/ai/scripts/speckit-flow" attempt "$NATIVE_RUN_ID"'
+    - id: check-submitted-proof
       type: if
-      condition: '{{ steps.review-mathematical-delivery.output.data.verdict != ''accepted'' }}'
+      condition: '{{ steps.solve-mathematical-task.output.choice == ''proved'' or steps.solve-mathematical-task.output.choice
+        == ''refuted'' }}'
       then:
-      - id: mathematical-delivery-not-complete
+      - id: check-mathematical-task-authority
         type: shell
         strict: true
-        run: printf '%s\n' 'Required mathematical delivery is not complete' >&2; exit 1
-  - id: complete-mathematical-task
-    type: gate
-    verdict_input: complete_mathematical_task_result
-    message: The actual statement and native proof or disproof are published and the required delivery
-      is complete. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory
-      }}/tasks.md. Preserve all other tasks and governing requirement text. Record attributable feature-owner
-      artifact commits in this run's existing commits.txt, empty when all source is at the separately
-      verified Lean owner. Use the existing checklist-only completion commit and record its exact SHA
-      in this run's completion.txt, then publish that commit to the feature owner's required branch. The
-      following native steps verify the checked Lean source's publication, required delivery receipt,
-      exact checklist transition and actual remote completion.
-    options:
-    - submitted
-    - reject
-    on_reject: retry
-  - id: verify-completion-proof
-    type: shell
-    strict: true
-    timeout: 600
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: 'set -eu
+        timeout: 120
+        output_format: json
+        env:
+          REVIEW_RUN_ID: '{{ context.run_id }}'
+          REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+          REVIEW_ROLE: task
+          REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+          REVIEW_DOMAIN: '{{ inputs.domain }}'
+          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+          REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+          REVIEW_TASKS: '{{ inputs.task_ids }}'
+          REVIEW_PLAN: '{{ inputs.plan_revision }}'
+          REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+          REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        run: 'set -eu
 
-      "$HOME/ai/scripts/speckit-flow" proof-publication "$NATIVE_RUN_ID"'
-  - id: verify-mathematical-completion
-    type: shell
-    strict: true
-    timeout: 600
-    output_format: json
-    env:
-      REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      REVIEW_ROLE: task
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_TASKS: '{{ inputs.task_ids }}'
-      REVIEW_PLAN: '{{ inputs.plan_revision }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_ORIGINAL_SHA: '{{ steps.capture-mathematical-task.output.data.original_sha256 }}'
-      REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision }}'
-    run: 'set -euo pipefail
 
-      git -C "$HOME/ai" cat-file blob 66d86a4b66a795c23d44278ca659ed63406993cb | PYTHONPATH="$HOME/ai/scripts"
-      uv run --no-project - complete-mathematical "$REVIEW_RUN_ID"'
+          helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+          printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - check-plan'
+      - id: prepare-lean-comparator
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: 'set -eu
+
+          "$HOME/ai/scripts/speckit-flow" proof-config "$NATIVE_RUN_ID"'
+      - id: check-lean-result
+        type: shell
+        strict: true
+        timeout: 600
+        output_format: json
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: 'set -eu
+
+          "$HOME/ai/scripts/speckit-flow" check-proof "$NATIVE_RUN_ID" --attempt --report "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/native-proof-check.json"'
+    - id: check-submitted-reduction
+      type: if
+      condition: '{{ steps.solve-mathematical-task.output.choice == ''decompose'' }}'
+      then:
+      - id: check-reduction
+        type: shell
+        strict: true
+        timeout: 600
+        output_format: json
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: 'set -eu
+
+
+          "$HOME/ai/scripts/speckit-flow" check-reduction "$NATIVE_RUN_ID"'
+    - id: rejected-attempt
+      type: if
+      condition: '{{ not ((steps.solve-mathematical-task.output.choice == ''proved'' or steps.solve-mathematical-task.output.choice
+        == ''refuted'') and steps.check-lean-result.output.data.accepted == true) and not (steps.solve-mathematical-task.output.choice
+        == ''decompose'' and steps.check-reduction.output.data.checked == true) and not (steps.solve-mathematical-task.output.choice
+        == ''fail'') and steps.count-attempt.output.data.remaining > 0 }}'
+      then:
+      - id: diagnose-attempt
+        type: gate
+        verdict_input: diagnose_attempt_result
+        message: 'Lean rejected the candidate. Read the check log in .specify/workflows/runs/{{ context.run_id
+          }} (native-proof-check.log or reduction-check.log). Append to .specify/workflows/runs/{{ context.run_id
+          }}/attempts.md: the attempt number, the first error copied from the log, and one cause. missing_lemma:
+          the route is sound and one named statement is not proved; the next attempt is decompose with
+          that statement as a child. wrong_route: this argument cannot give P; name in attempts.md the
+          different route from scout.md that the next attempt takes. tooling_defect: Lean, lake or the
+          environment failed before it checked the mathematics; record the command and its output, and
+          use speckit-flow block when the defect is outside this repository.'
+        options:
+        - missing_lemma
+        - wrong_route
+        - tooling_defect
+        - reject
+        on_reject: retry
+      - id: check-diagnosis
+        type: shell
+        strict: true
+        timeout: 120
+        env:
+          NATIVE_RUN_ID: '{{ context.run_id }}'
+        run: 'set -eu
+
+
+          test -s "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/attempts.md"'
+  - id: proof-outcome
+    type: if
+    condition: '{{ ((steps.solve-mathematical-task.output.choice == ''proved'' or steps.solve-mathematical-task.output.choice
+      == ''refuted'') and steps.check-lean-result.output.data.accepted == true) }}'
+    then:
+    - id: publish-mathematical-proof
+      type: gate
+      verdict_input: publish_mathematical_proof_result
+      message: The native Lean Comparator has accepted the submitted proof or disproof of the producer's
+        P. Publish that actual Lean source and its owned dependencies at lean-categories on origin/main
+        through the authorized repository contribution path. Preserve P and the exact task assignment.
+        Do not publish only an acceptance report. The next shell recompiles the committed solution source
+        privately and runs native Comparator again against the same reviewed statement export; publication
+        is verified from actual Git source and remote main reachability.
+      options:
+      - submitted
+      - reject
+      on_reject: retry
+    - id: check-published-lean-result
+      type: shell
+      strict: true
+      timeout: 600
+      output_format: json
+      env:
+        NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: 'set -eu
+
+        "$HOME/ai/scripts/speckit-flow" check-proof "$NATIVE_RUN_ID" --report "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/published-proof-check.json"'
+    - id: verify-proof-publication
+      type: shell
+      strict: true
+      timeout: 600
+      output_format: json
+      env:
+        NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: 'set -eu
+
+        "$HOME/ai/scripts/speckit-flow" proof-publication "$NATIVE_RUN_ID"'
+    - id: required-mathematical-delivery
+      type: if
+      condition: '{{ steps.bind-lean-proof.output.data.publication.kind == ''independent'' }}'
+      then:
+      - id: mathematical-delivery-loop
+        type: do-while
+        condition: '{{ steps.review-mathematical-delivery.output.data.verdict != ''accepted'' }}'
+        max_iterations: 5
+        steps:
+        - id: deliver-mathematical-obligations
+          type: gate
+          verdict_input: deliver_mathematical_obligations_result
+          message: Complete the original assignment's remaining reader-facing, editorial, computational,
+            record or external-consumer obligations for {{ inputs.feature_directory }}/{{ inputs.task_ids
+            }}. Use the prescribed writing workflow for reader-facing work and perform the actual authorized
+            publication or consumer action. Preserve the producer's P and the natively accepted proof
+            or disproof. Record actual delivery evidence in this run's work.md and attributable feature-owner
+            artifact commit SHAs in its existing commits.txt. That file may be empty when all source is
+            at the separately verified Lean owner. Submit the actual delivered result for the existing
+            independent delivery review; repair findings here without returning to statement planning.
+          options:
+          - submitted
+          - reject
+          on_reject: retry
+        - id: prepare-mathematical-delivery-review
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+            REVIEW_ORIGINAL_SHA: '{{ steps.capture-mathematical-task.output.data.original_sha256 }}'
+            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision
+              }}'
+          run: 'set -eu
+
+
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+            printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID"
+            delivery'
+        - id: await-mathematical-delivery-review
+          type: gate
+          verdict_input: await_mathematical_delivery_review_result
+          message: 'The candidate is frozen at {{ steps.prepare-mathematical-delivery-review.output.data.directory
+            }}. A fresh agent that did not write it runs the review in this checkout: your own new subagent,
+            or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+            start --workflow review --request {{ steps.prepare-mathematical-delivery-review.output.data.directory
+            }} review:{{ steps.prepare-mathematical-delivery-review.output.data.directory }} . Do not
+            state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md,
+            findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json
+            exists. The next step reads the verdict; you do not choose it.'
+          options:
+          - received
+          - reject
+          on_reject: retry
+        - id: review-mathematical-delivery
+          type: shell
+          strict: true
+          timeout: 120
+          output_format: json
+          env:
+            REVIEW_RUN_ID: '{{ context.run_id }}'
+            REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+            REVIEW_ROLE: task
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_TASKS: '{{ inputs.task_ids }}'
+            REVIEW_PLAN: '{{ inputs.plan_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+            REVIEW_ORIGINAL_SHA: '{{ steps.capture-mathematical-task.output.data.original_sha256 }}'
+            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision
+              }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-mathematical-delivery-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-mathematical-delivery-review.output.data.request_sha256
+              }}'
+            REVIEW_PHASE: delivery
+          run: 'set -eu
+
+
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+            printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"'
+      - id: require-mathematical-delivery
+        type: if
+        condition: '{{ steps.review-mathematical-delivery.output.data.verdict != ''accepted'' }}'
+        then:
+        - id: mathematical-delivery-not-complete
+          type: shell
+          strict: true
+          run: printf '%s\n' 'Required mathematical delivery is not complete' >&2; exit 1
+    - id: complete-mathematical-task
+      type: gate
+      verdict_input: complete_mathematical_task_result
+      message: The actual statement and native proof or disproof are published and the required delivery
+        is complete. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory
+        }}/tasks.md. Preserve all other tasks and governing requirement text. Record attributable feature-owner
+        artifact commits in this run's existing commits.txt, empty when all source is at the separately
+        verified Lean owner. Use the existing checklist-only completion commit and record its exact SHA
+        in this run's completion.txt, then publish that commit to the feature owner's required branch.
+        The following native steps verify the checked Lean source's publication, required delivery receipt,
+        exact checklist transition and actual remote completion.
+      options:
+      - submitted
+      - reject
+      on_reject: retry
+    - id: verify-completion-proof
+      type: shell
+      strict: true
+      timeout: 600
+      output_format: json
+      env:
+        NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: 'set -eu
+
+        "$HOME/ai/scripts/speckit-flow" proof-publication "$NATIVE_RUN_ID"'
+    - id: verify-mathematical-completion
+      type: shell
+      strict: true
+      timeout: 600
+      output_format: json
+      env:
+        REVIEW_RUN_ID: '{{ context.run_id }}'
+        REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
+        REVIEW_ROLE: task
+        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+        REVIEW_DOMAIN: '{{ inputs.domain }}'
+        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+        REVIEW_TASKS: '{{ inputs.task_ids }}'
+        REVIEW_PLAN: '{{ inputs.plan_revision }}'
+        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        REVIEW_ORIGINAL_SHA: '{{ steps.capture-mathematical-task.output.data.original_sha256 }}'
+        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision }}'
+      run: 'set -eu
+
+
+        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - complete-mathematical
+        "$REVIEW_RUN_ID"'
+    else:
+    - id: proposition-not-settled-failure
+      type: shell
+      strict: true
+      timeout: 120
+      env:
+        NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: printf '%s\n' 'The proposition is not settled within the attempt budget; the planner decomposes
+        or removes the task' >&2; exit 1
   else:
   - id: capture-baseline
     type: shell
@@ -403,7 +576,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
       python3 -c "$helper" capture "$REVIEW_RUN_ID"'
   - id: freeze-request
@@ -425,7 +598,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
       python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
   - id: execution-loop
@@ -437,7 +610,7 @@ steps:
       == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and ((not (steps.review-result.output.data.publication.kind
       == ''independent'') and steps.verify-git-task-completion.output.data.verified == true) or (steps.review-result.output.data.publication.kind
       == ''independent'' and steps.verify-external-task-completion.output.data.verified == true))) }}'
-    max_iterations: 100
+    max_iterations: 5
     steps:
     - id: read-task
       type: shell
@@ -458,7 +631,7 @@ steps:
         REVIEW_ALLOCATION: '{{ inputs.allocation }}'
       run: 'set -eu
 
-        helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
         python3 -c "$helper" check-plan'
     - id: execute-bound-task
@@ -519,7 +692,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
             python3 -c "$helper" check-plan'
         - id: review-fixed-task
@@ -547,17 +720,20 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" prepare "$REVIEW_RUN_ID" result'
           - id: await-result-review
             type: gate
             verdict_input: await_result_review_result
-            message: 'Independent review of actual attributable contribution against the approved task
-              and domain standard. Actual frozen review request: {{ steps.prepare-result-review.output.data.directory
-              }}. Pause for the distinct coordinator-owned reviewer. Advance received only after receipt.json
-              from the actual review exists; the next native step verifies it and consumes its verdict.
-              You do not choose that verdict.'
+            message: 'The candidate is frozen at {{ steps.prepare-result-review.output.data.directory
+              }}. A fresh agent that did not write it runs the review in this checkout: your own new subagent,
+              or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+              start --workflow review --request {{ steps.prepare-result-review.output.data.directory }}
+              review:{{ steps.prepare-result-review.output.data.directory }} . Do not state the task,
+              your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md,
+              findings.json, verdict.json and receipt.json into that directory. Advance received when
+              receipt.json exists. The next step reads the verdict; you do not choose it.'
             options:
             - received
             - reject
@@ -584,7 +760,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: deliver-accepted-task
@@ -604,7 +780,7 @@ steps:
           == ''repair_result'')))) and not (steps.deliver-task.output.choice == ''submitted'' and (steps.verify-publication.output.data.plan_defect
           == true or (steps.verify-publication.output.data.verified == true and steps.review-result.output.data.publication.kind
           == ''independent'' and steps.review-delivery.output.data.verdict == ''plan_defect''))) }}'
-        max_iterations: 100
+        max_iterations: 5
         steps:
         - id: deliver-task
           type: gate
@@ -645,7 +821,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" published "$REVIEW_DIRECTORY"'
           - id: independent-external-delivery
@@ -676,17 +852,20 @@ steps:
                 REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               run: 'set -eu
 
-                helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+                helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
                 python3 -c "$helper" prepare "$REVIEW_RUN_ID" delivery'
             - id: await-delivery-review
               type: gate
               verdict_input: await_delivery_review_result
-              message: 'Verify actual external acceptance for this unchanged independently reviewed result,
-                not the mathematical proof again. Actual frozen review request: {{ steps.prepare-delivery-review.output.data.directory
-                }}. Pause for the distinct coordinator-owned reviewer. Advance received only after receipt.json
-                from the actual review exists; the next native step verifies it and consumes its verdict.
-                You do not choose that verdict.'
+              message: 'The candidate is frozen at {{ steps.prepare-delivery-review.output.data.directory
+                }}. A fresh agent that did not write it runs the review in this checkout: your own new
+                subagent, or a chat that the coordinator starts. Give it this command and nothing else:
+                speckit-flow start --workflow review --request {{ steps.prepare-delivery-review.output.data.directory
+                }} review:{{ steps.prepare-delivery-review.output.data.directory }} . Do not state the
+                task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md,
+                findings.json, verdict.json and receipt.json into that directory. Advance received when
+                receipt.json exists. The next step reads the verdict; you do not choose it.'
               options:
               - received
               - reject
@@ -713,7 +892,7 @@ steps:
                 REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               run: 'set -eu
 
-                helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+                helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
                 python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: complete-delivered-task
@@ -762,7 +941,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
         - id: verify-external-completion
@@ -792,7 +971,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob a72e8330177b1dbce3a0c61d97c5f3b9b0785e85)"
+              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
 
               python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
     - id: return-to-planning
