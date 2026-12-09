@@ -272,6 +272,10 @@ test-research-task-workflow:
 test-lean-reduction:
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_lean_reduction.py
 
+[doc("Check that a premise is accepted only with a quote in its source or a certificate that reproduces.")]
+test-research-premises:
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_research_premises.py
+
 [doc("Pin the research workflows to the current review helper and policy registry.")]
 pin-research-blobs:
     "{{ repo }}/scripts/pin-research-blobs"
