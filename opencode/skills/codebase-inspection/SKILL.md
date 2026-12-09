@@ -1,9 +1,9 @@
 ---
 name: codebase-inspection
 description: "Use when measuring a codebase with pygount: lines of code, languages, ratios."
-version: 1.0.0
 license: MIT
 metadata:
+  version: 1.0.0
   hermes:
     tags:
     - LOC
@@ -14,9 +14,9 @@ metadata:
     - Repository
     related_skills:
     - - - git-guidelines/SKILL|git-guidelines
-prerequisites:
-  commands:
-  - pygount
+  prerequisites:
+    commands:
+    - pygount
 ---
 # Codebase Inspection with pygount
 

@@ -69,6 +69,7 @@ test-lit-search:
 test:
     @just --justfile {{ justfile() }} check-markdown README.md AGENTS.md AGENTS.global.md
     @just --justfile {{ justfile() }} check-skill-wikilinks
+    @just --justfile {{ justfile() }} check-skill-frontmatter
     @just --justfile {{ justfile() }} _test-skill-cli
     @python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback.py"
 
@@ -572,6 +573,28 @@ check-skill-wikilinks:
     lychee --offline --no-progress --include-wikilinks \
         --base-url "$vault/skills" --fallback-extensions md \
         --include '/SKILL' "${skill_files[@]}"
+
+[doc("Validate each installed skill with the official Agent Skills validator at a pinned revision.")]
+[private]
+check-skill-frontmatter:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    exempt="reading-transcripts design-taste-frontend"
+    uvx --from "git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" \
+        python -I -c '
+    import sys
+    from pathlib import Path
+    from skills_ref import validate
+    exempt = set(sys.argv[2].split())
+    failed = False
+    for skill in sorted(Path(sys.argv[1]).iterdir()):
+        if not (skill / "SKILL.md").is_file():
+            continue
+        for message in validate(skill):
+            print(skill.name + ": " + message)
+            failed = failed or skill.name not in exempt
+    sys.exit(1 if failed else 0)
+    ' "{{ skills_dir }}" "$exempt"
 
 [private]
 check-markdown *args:

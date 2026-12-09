@@ -1,9 +1,9 @@
 ---
 name: test-driven-development
 description: "Use when implementing a feature or bug fix: red test first, then the smallest passing change."
-version: 1.1.0
 license: MIT
 metadata:
+  version: 1.1.0
   hermes:
     tags:
     - testing
