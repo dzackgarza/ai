@@ -19,7 +19,7 @@ any repo:
 - Add or extend the focused recipe when absent. A runner's help or discovery
   command can establish its selector syntax; do not turn that investigation into
   another permanent test interface.
-- Keep preparation, focused feedback, cheap Git hooks, and final acceptance separate.
+- Keep preparation, focused feedback, task acceptance, and milestone acceptance separate.
   Apply the execution budget and evidence-reuse rules in `AGENTS.global.md`.
 
 ## Public vs private discipline
@@ -156,9 +156,10 @@ one-shot prompts. Apply them before adding any project-specific recipe.
    ```
 3. **A `[doc("...")]` attribute on every public recipe** (see *Self-documenting
    `just --list`* below). A public recipe without a description is undocumented.
-4. **QC delegated upstream**, not reimplemented: Git hooks use the upstream
-   changed-file checks, and `test-ci` owns required broad QC. Expose the project's
-   focused runner. Keep preparation private.
+4. **QC delegated upstream**, not reimplemented: `test-commit` and `test-push` run the
+   acceptance that the plan assigns to a task and to a milestone, and `test-ci` owns
+   required broad QC. A planning agent writes these recipes and their hook wiring before
+   implementation starts. Expose the project's focused runner. Keep preparation private.
 5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). Only a focused check of one file or one exact case is public.
 
 Canonical skeleton for a project under global QC:
@@ -184,15 +185,17 @@ serve: build
 test:
     @<native-test-command>
 
-[doc("Check staged source syntax")]
+[doc("Run the acceptance of the task that this commit lands")]
 [private]
 test-commit:
     @ai-review-ci local-check --scope staged
+    @<task-acceptance-command>
 
-[doc("Check outgoing source syntax")]
+[doc("Run the acceptance of the milestone that this push lands")]
 [private]
 test-push:
     @ai-review-ci local-check --scope push
+    @<milestone-acceptance-command>
 
 [doc("Run the full shared CI diagnostics")]
 [private]
@@ -259,8 +262,8 @@ Expose the focused test and a static check that belongs in layer 1. Keep prepara
 | `test-file FILE [CASE]` | Public | One explicit file or exact case; reject missing targets and zero tests. |
 | `check-file FILE` | Public when each of its rules belongs in layer 1 (*Feedback layers*); private otherwise | A needed static check of the selected source; state any dependency analysis. |
 | `test-prepare [TARGET]` | Private | Explicit dependency/asset preparation, only when required inputs change. |
-| `test-commit` | Private | Bounded checks of staged files, delegated to shared QC. |
-| `test-push` | Private | Bounded checks of outgoing changes, delegated to shared QC. |
+| `test-commit` | Private | The acceptance of the task that the workflow's commit lands, with the shared checks of staged files. |
+| `test-push` | Private | The acceptance of the milestone that the workflow's push lands, with the shared checks of outgoing changes. |
 | `test` / `test-ci` | Private | Required broader acceptance at a milestone or CI, with an explicit budget. |
 
 A selector is a first-class recipe parameter. Keep the selected runner's actual

@@ -35,8 +35,8 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
 
 - **One task, one commit.** A task is atomic: no partial-progress commits. The workflow's commit at a task boundary runs that task's acceptance through private `just` recipes (builds, suites, long lints, regressions). A failure means keep working until the task lands.
 - **Implementers run only the focused public recipe.** Compilation, builds, suites, installs, commits and pushes sit behind the workflow and its hooks. You cannot reach them except by finishing a task, and you do not bypass them.
-- **Acceptance is fixed before implementation** by the planning agent and the test author. The implementer hill-climbs to it and never changes it. Only a catastrophic planning flaw that passed every review reopens it, and it reopens in planning.
-- **A task that won't land after significant work is too big.** Stop. A fresh planning agent decomposes it (task, spec, proof) in its own workflow, which finishes before implementation advances. The implementer does not decompose its own task.
+- **Acceptance is fixed before implementation** by the planning agent and the test author. Planning also scaffolds, up front, the private recipes and the hook wiring that run it at each boundary. The implementer hill-climbs to it and never changes it. Only a catastrophic planning flaw that passed every review reopens it, and it reopens in planning.
+- **A task that won't land after significant work is too big.** Stop and report the task as failed; do not commit what you have. A fresh planning agent decomposes it (task, spec, proof) in its own workflow, which finishes before implementation advances. The implementer does not decompose its own task.
 - **Force every repo into this shape.** Align its justfile visibility, Git hooks and Spec Kit workflow, and enroll it (`git config speckit.nativeGit true`), until work that did not follow a Spec Kit task cannot land. See the `justfile` skill.
 
 - **Branch** only when concurrent tasks edit interacting files and concurrency beats merge/re-verification cost (sequential work on `main` is almost always cheaper).

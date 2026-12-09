@@ -64,7 +64,8 @@ feature directory, exact ordered task IDs and approved planning revision.
    hooks and shared Frontier hooks at their prescribed boundaries. Keep
    feedback on the exact focused case; reuse unchanged evidence. Do not
    perform generic project setup or alter unrelated files.
-4. Record actual attributable commits and the required source, check and
+4. Do not commit or push: stage the task's paths and advance, and the workflow
+   lands the task and runs its acceptance. Record the resulting commits and the required source, check and
    consumer evidence. Verify each assigned task's full acceptance, then
    submit at the applicable native result boundary. Do not choose more tasks,
    mark them complete, regenerate planning artifacts or close issues.
@@ -251,7 +252,7 @@ separate named owners and measured bounds; imports/preloads do none of them.
 9. Completion validation:
    - Verify all required tasks are completed
    - Check that implemented features match the original specification
-   - Validate focused regressions and every specified acceptance condition. Run required broader suites/coverage once at the delivery milestone or in CI; do not invent coverage requirements or repeat unchanged checks.
+   - Validate focused regressions and every specified acceptance condition. The workflow runs each task's and milestone's acceptance at its commit and push, and broader suites/coverage in CI; do not run them by hand; do not invent coverage requirements or repeat unchanged checks.
    - Confirm the implementation follows the technical plan
 
 Note: This command assumes a complete task breakdown exists in tasks.md. If tasks are incomplete or missing, suggest running `$speckit-tasks` first to regenerate the task list.

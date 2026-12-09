@@ -168,6 +168,11 @@ The tasks.md should be immediately executable - each task must be specific enoug
 
 ## Task Generation Rules
 
+**One task is one commit.** Each task names its acceptance check and the private `just`
+recipe that runs it at the task's commit. Each milestone names the same for its push. The
+implementing agent cannot change these and cannot commit; write them so that a task lands
+whole. See `AGENTS.global.md`, *Git delivery*.
+
 **CRITICAL**: Tasks MUST be organized by user story to enable independent implementation and testing.
 
 **Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.

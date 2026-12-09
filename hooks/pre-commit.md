@@ -7,14 +7,15 @@ Read the repository's `AGENTS.md` (for chat-on-steroids, **Workflow-owned Git
 checkpoints**) and [Native Git checkpoints](../spec-kit/workflows/README.md#native-git-checkpoints).
 Stage only the current committable work unit and advance its native stage.
 For a new defect reproduction, stage the failing regression and select
-`red_verified`; the native workflow makes the red commit. The legacy raw
-commit and red-commit instructions below apply only outside native-Git mode.
+`red_verified`; the native workflow makes the red commit. A repository that is
+not yet enrolled is a defect: enroll it (`git config speckit.nativeGit true`)
+and align its justfile and hooks, as `AGENTS.global.md` *Git delivery* states.
 
 Every commit removes all code comments from each changed file. Keep design rationale in the specification.
 
 - Autoformatter output is canonical. Re-stage and commit formatter rewrites.
-- Commit everything this session produced. No undecided untracked files.
-- A checkpoint may be red when it marks a step toward a fix.
-- A deliberately failing red proof uses `ai-review-ci red-commit` with the focused test command and its fresh native test report; consult its help for the required arguments. A passing syntax hook is compatible with a failing behavioral regression.
-- Keep commit and push hooks bounded to their declared changed-file checks. Move builds, test suites, dependency installation, and provisioning into explicit preparation or milestone/CI recipes. Keep hooks active; repair an expensive hook at its owner rather than bypassing it or manually duplicating it.
+- A commit is one complete task. Do not commit partial progress. No undecided untracked files.
+- The only red commit is the planned failing regression of a defect, which the workflow makes at `red_verified`.
+- The commit runs the acceptance that planning assigned to this task boundary. When it fails, continue the task; do not change the acceptance. When the task does not land after a large effort, stop: a new planning agent divides it.
+- Keep hooks active. Repair a wrong hook at its owner; do not bypass it or run its recipes by hand.
 - The commit message body carries the reasoning: what changed and why, what was ruled out, what evidence settled it.
