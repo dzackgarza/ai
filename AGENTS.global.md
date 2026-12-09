@@ -31,7 +31,13 @@ Everything is logged for model research. *How* you worked — method, reasoning,
 
 ## Git delivery
 
-Commit and push directly to `main`, checkpoints included. No branches or PRs for ordinary work.
+Planning decides what lands and when. The Spec Kit workflow commits and pushes to `main` at the task and milestone boundaries that the plan fixed; the implementing agent never does. The only commits an agent makes itself are a trivial task's and a workflow-definition edit's ([Spec Kit workflows](#spec-kit-workflows)). No branches or PRs for ordinary work.
+
+- **One task, one commit.** A task is atomic: no partial-progress commits. The workflow's commit at a task boundary runs that task's acceptance through private `just` recipes (builds, suites, long lints, regressions). A failure means keep working until the task lands.
+- **Implementers run only the focused public recipe.** Compilation, builds, suites, installs, commits and pushes sit behind the workflow and its hooks. You cannot reach them except by finishing a task, and you do not bypass them.
+- **Acceptance is fixed before implementation** by the planning agent and the test author. Planning also scaffolds, up front, the private recipes and the hook wiring that run it at each boundary. The implementer hill-climbs to it and never changes it. Only a catastrophic planning flaw that passed every review reopens it, and it reopens in planning.
+- **A task that won't land after significant work is too big.** Stop and report the task as failed; do not commit what you have. A fresh planning agent decomposes it (task, spec, proof) in its own workflow, which finishes before implementation advances. The implementer does not decompose its own task.
+- **Force every repo into this shape.** Align its justfile visibility, Git hooks and Spec Kit workflow, and enroll it (`git config speckit.nativeGit true`), until work that did not follow a Spec Kit task cannot land. See the `justfile` skill.
 
 - **Branch** only when concurrent tasks edit interacting files and concurrency beats merge/re-verification cost (sequential work on `main` is almost always cheaper).
 - **PR** only when direct push is impossible (some cloud setups) or for occasional heavy CI. If repo settings block `main`, change them or ask me — don't switch to PRs.
@@ -70,7 +76,7 @@ Before starting work in any repo:
 - **Theory of mind & precision.** Explain before building on what you read; use standard technical/mathematical English, no agent-invented jargon. If I name an object (category, functor, lattice class) missing from code, surface that gap — don't approximate it.
 - **No proxy metrics.** Call counts ≠ efficiency; passing tests ≠ correctness; moved numbers ≠ fixed defects.
 - **Success is expected.** Completion reports give outcome plus delta (gaps, surprises, decisions, remaining required work).
-- **Commit everything.** Leave every touched repo committed with no undecided untracked files; red checkpoints are fine; don't ask permission.
+- **Land everything.** Leave every touched repo with each finished task landed by its workflow and no undecided untracked files; don't ask permission.
 - **Don't tolerate papercuts & accumulate tooling.** Fix failing commands, stale docs, dirty trees, and missing repo-local tools now (delegate to a subagent; ask me for system packages or add them to the container; file an issue only if out of reach). Working around the same inefficiency twice means you tolerated it. By the third time you write an ad-hoc script, encode it as a `just` recipe or repo script and document it.
 - **Removal means deletion.** When asked to remove X, X is gone — never write "X is not included", "do not do X", or what you avoided anywhere (artifact, commit, reply). Git history owns why.
 - **My messages are private.** Never expose my messages verbatim or near-verbatim outside this machine (repos, commits, issues, bug reports, external services) without asking. Replace leaks with a neutral one-line summary of the instruction or fact.
@@ -142,7 +148,7 @@ Limited CPU, memory, and disk are shared across workstreams. During editing, run
 - Budget each focused process at 60 seconds by default. A slower required scenario needs its measured cause, explicit bound, and necessary setup in the existing plan. A timeout means inspect retained logs and load, then repair setup or the scenario; it never licenses retries, wider selection, increased timeouts, or a skipped assertion.
 - Run the regression once red and once after the fix. After a failure, read the complete log, trace, and screenshot before choosing the next changed input or diagnostic. Preserve stdout, stderr, exit status, elapsed time, and the exact selector; never pipe away the only failure evidence.
 - Delegate with the exact case/file, process bound, run budget, log path, and build/install ownership. Parent and workers share one build/test resource budget per checkout. Reuse a worker's valid evidence; do not repeat it merely to obtain parent-owned output.
-- Commit/push hooks perform their declared cheap checks; syntax success establishes syntax only. Run required behavioral acceptance separately once. Do not manually stack hook recipes around Git operations or start a new audit after a push with no relevant change.
+- The workflow's commit at a task or milestone boundary runs the acceptance that planning assigned to that boundary; you never run it by hand. Do not manually stack hook recipes around Git operations or start a new audit after a push with no relevant change.
 - Evidence remains valid while the tested code, tests, fixtures, configuration, dependencies, and required environment are unchanged. Recheck the affected obligations after a change; a documentation edit, checkbox, formatter change outside the dependency path, new commit ID, or new chat turn does not invalidate unrelated proof. Required delivery/CI checks still run at their specified boundary.
 
 Check repo wiring:
@@ -266,7 +272,7 @@ Step one for every reported bug or unwanted behaviour is reproduction — my obs
 1. Reproduce the reported workflow and conditions faithfully on existing code.
 2. Turn it into a regression test asserting *intended* behaviour through the real affected path.
 3. Run unfixed and verify failure demonstrates the reported defect (expected, observed, connecting assertion — no unrelated errors, broken fixtures, or mocks).
-4. Commit the failing test first (`ai-review-ci red-commit --issue <owning-issue> -m "<message>"` if a hook rejects it).
+4. Land the failing test first, as its own task boundary: advance the workflow with `red_verified` and it makes the red commit.
 
 Only then fix, rerun the unchanged test, and keep it. Applies even to obvious one-line fixes — never patch speculatively. Diagnosis-only stops at reproduction and diagnosis.
 

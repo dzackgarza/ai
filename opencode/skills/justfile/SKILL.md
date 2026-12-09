@@ -19,7 +19,7 @@ any repo:
 - Add or extend the focused recipe when absent. A runner's help or discovery
   command can establish its selector syntax; do not turn that investigation into
   another permanent test interface.
-- Keep preparation, focused feedback, cheap Git hooks, and final acceptance separate.
+- Keep preparation, focused feedback, task acceptance, and milestone acceptance separate.
   Apply the execution budget and evidence-reuse rules in `AGENTS.global.md`.
 
 ## Public vs private discipline
@@ -29,9 +29,15 @@ The owner uses it to direct agent work into one workflow:
 
 1. The agent edits.
 2. The agent gets feedback from one focused test: one small file or one exact case.
-3. The agent commits and pushes.
-4. The commit hook, the push hook and CI run the checks that they own. They decide when a
-   check runs and which check runs.
+3. The agent stages its paths and advances its Spec Kit task. The workflow commits and
+   pushes at the task and milestone boundaries that planning fixed. The agent does neither.
+4. The workflow's commit, the Git hooks and CI run the checks that they own. Planning
+   decided, before implementation, which check runs at which boundary and what it must
+   show. The agent does not change the time, the scope or the acceptance criteria.
+
+A commit is one complete task. When a task does not pass its checks after a large effort,
+the task is too large: a new planning agent divides it, and the implementing agent does
+not. `AGENTS.global.md`, *Git delivery*, gives the full rule.
 
 Agents did not stay in this workflow when each recipe was public. An agent ran a suite, a
 linter, a build or a hook recipe by hand, read the output, and ran it again. Three results
@@ -48,7 +54,7 @@ Visibility removes that path:
 | Visibility | Recipes | Caller |
 | --- | --- | --- |
 | Public | A focused check of the edit that gives its result in seconds, 60 at most. | Agents, people. |
-| `[private]` | Each other recipe and each alias to it: installation, builds, formatting, suite runs, debt checks, serving, export, Git hooks, CI. | People, Git hooks, CI, other recipes. |
+| `[private]` | Each other recipe and each alias to it: installation, builds, formatting, suite runs, debt checks, serving, export, Git hooks, CI. | Spec Kit workflow steps, Git hooks, CI, other recipes, people. |
 
 ### Feedback layers
 
@@ -58,8 +64,8 @@ and can be stricter.
 | Layer | Trigger | Scope |
 | --- | --- | --- |
 | 1. Public recipe | The agent, in the edit loop | One file or one exact case. |
-| 2. Commit hook | `git commit` | The staged files. |
-| 3. Push hook | `git push` | The outgoing changes. |
+| 2. Commit hook | The workflow's commit at a task boundary | The acceptance of that task. |
+| 3. Push hook | The workflow's push at a milestone | The acceptance of that milestone. |
 | 4. CI | The pushed commit | The whole project: full suites, full static analysis, builds. |
 | 5. PR review | The pull request | The whole change, with judgement. |
 
@@ -117,7 +123,7 @@ across harnesses. The denial is the intended result, not an obstacle. After a de
 | --- | --- |
 | Feedback on an edit | Run the public focused recipe on the one file or case. |
 | Feedback, and no focused recipe selects the file | Add a public recipe with a file or case selector, as `test-file FILE [CASE]` does. |
-| The lint, build or suite result | Commit and push. The hooks and CI run those checks and report. |
+| The lint, build or suite result | Complete the task and advance its Spec Kit stage. The workflow commits, and its checks report. |
 
 Three actions defeat the policy and are not permitted:
 
@@ -150,9 +156,10 @@ one-shot prompts. Apply them before adding any project-specific recipe.
    ```
 3. **A `[doc("...")]` attribute on every public recipe** (see *Self-documenting
    `just --list`* below). A public recipe without a description is undocumented.
-4. **QC delegated upstream**, not reimplemented: Git hooks use the upstream
-   changed-file checks, and `test-ci` owns required broad QC. Expose the project's
-   focused runner. Keep preparation private.
+4. **QC delegated upstream**, not reimplemented: `test-commit` and `test-push` run the
+   acceptance that the plan assigns to a task and to a milestone, and `test-ci` owns
+   required broad QC. A planning agent writes these recipes and their hook wiring before
+   implementation starts. Expose the project's focused runner. Keep preparation private.
 5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). Only a focused check of one file or one exact case is public.
 
 Canonical skeleton for a project under global QC:
@@ -178,15 +185,17 @@ serve: build
 test:
     @<native-test-command>
 
-[doc("Check staged source syntax")]
+[doc("Run the acceptance of the task that this commit lands")]
 [private]
 test-commit:
     @ai-review-ci local-check --scope staged
+    @<task-acceptance-command>
 
-[doc("Check outgoing source syntax")]
+[doc("Run the acceptance of the milestone that this push lands")]
 [private]
 test-push:
     @ai-review-ci local-check --scope push
+    @<milestone-acceptance-command>
 
 [doc("Run the full shared CI diagnostics")]
 [private]
@@ -253,8 +262,8 @@ Expose the focused test and a static check that belongs in layer 1. Keep prepara
 | `test-file FILE [CASE]` | Public | One explicit file or exact case; reject missing targets and zero tests. |
 | `check-file FILE` | Public when each of its rules belongs in layer 1 (*Feedback layers*); private otherwise | A needed static check of the selected source; state any dependency analysis. |
 | `test-prepare [TARGET]` | Private | Explicit dependency/asset preparation, only when required inputs change. |
-| `test-commit` | Private | Bounded checks of staged files, delegated to shared QC. |
-| `test-push` | Private | Bounded checks of outgoing changes, delegated to shared QC. |
+| `test-commit` | Private | The acceptance of the task that the workflow's commit lands, with the shared checks of staged files. |
+| `test-push` | Private | The acceptance of the milestone that the workflow's push lands, with the shared checks of outgoing changes. |
 | `test` / `test-ci` | Private | Required broader acceptance at a milestone or CI, with an explicit budget. |
 
 A selector is a first-class recipe parameter. Keep the selected runner's actual
@@ -270,9 +279,9 @@ measured bound. Preloads and collection must not install dependencies or rebuild
 application. Reuse a prepared debug binary or asset until its actual inputs change;
 document-only changes do not force a release build or provisioning.
 
-Keep full acceptance in CI and the documented delivery milestone. Run it once for
-the accepted inputs, then repeat only affected checks after repairs. Do not add
-builds, cache sweeps, installs, or full suites to every checkpoint hook.
+The plan assigns each acceptance check to a task boundary, a milestone boundary or CI.
+The workflow runs it there, once for the accepted inputs, and repeats only affected
+checks after repairs. No other caller runs it.
 
 ### One entry point per concern
 
