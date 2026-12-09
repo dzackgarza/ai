@@ -363,12 +363,15 @@ simpler existing pattern achieves the same purpose? Require a concrete user
 need or an explicit owner decision to justify a departure; implementation
 convenience and a pre-existing bad design are not grounds. Check the author's
 actual cited examples. Do not make up new user requirements, redesign unrelated
-features, or demand generality that the owner did not request. Reject any
-material design flaw even if requirements could be precise and testable.
-Report your independently derived baseline, the walkthrough, the evidence
-for each substantive objection and a concrete correction. Return redesign
-if any material objection remains or required evidence is absent; accepted
-only if the design makes sense, meets the goal and justifies its choices.
+features, or demand generality that the owner did not request. The depth of
+the design matches the size of the request: a small request needs a short
+design, and an absent alternative, walkthrough or citation is a finding only
+when a holding finding rests on it.
+Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
+it: one complete report, a source for each finding, the two score questions,
+and the findings table. Report your independently derived baseline and the
+walkthrough above the table. Return redesign only when the table has a
+holding finding; otherwise return accepted.
 Read only; do not edit or advance the run.
 ```
 
@@ -393,18 +396,18 @@ requirements, user stories, acceptance scenarios and negative obligations;
 ensure they prove the expected user-visible behavior, not an internal flag.
 No new material design decision can be accepted without the independent
 design review. Check any changed constitution or policy against pre-change
-authority and the request: it cannot authorize its own deviation. Report
-each concrete mismatch, the source and a correction. Return repair if any
-material defect, unreviewed design change or missing required evidence
-remains. If the spec is sound but changed governing behavior invalidates
+authority and the request: it cannot authorize its own deviation.
+Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
+it: one complete report, a source for each finding, the two score questions,
+and the findings table. Return repair only when the table has a holding
+finding. If the spec is sound but changed governing behavior invalidates
 existing feature plan/tasks/acceptance, return aligned_replan; otherwise
-return aligned only when the specification preserves the accepted design
-and all obligations. Read only; do not edit or advance the run.
+return aligned. Read only; do not edit or advance the run.
 ```
 
-The design/specification loop ends only with accepted design and aligned
-specification evidence. Exhaustion fails the native run; it never authorizes
-planning or implementation. The contribution reviewer also checks that
+The design/specification loop ends with an accepted design and an aligned
+specification, or at the third review of a kind under
+[Review findings](#review-findings). The contribution reviewer also checks that
 any subsequent material change in behavior received these same design and
 specification reviews before implementation. Existing immutable native runs
 retain their identity; where their graph predates these stages, perform these
@@ -1076,6 +1079,74 @@ proof or citation that is wrong or not checked is work that remains. This
 check is part of the reading of a text; the rule against a local bug review
 is about code.
 
+## Review findings
+
+These rules govern each independent review of the general graphs: the product
+design review, the specification review, the contribution audit of
+`owner-sdd` and the independent reading of `writing`. The artifact analysis
+has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
+
+**One complete report.** The first review of a kind in a run is the complete
+review. The reviewer reads the whole candidate and reports every finding in
+that one report. A reviewer that stops at the first defects has not done the
+review. Each later review of that kind is a check of the correction. The
+author lists the paths of the earlier reports below the prompt. The reviewer
+marks each earlier holding finding closed or open, reports each defect that
+the correction introduced, and reports nothing else. A defect in text that
+the correction did not change, and that the complete review did not report,
+is a debt finding.
+
+**A source for each finding.** Each finding cites exactly one of these:
+
+- a sentence of the owner's recorded request, quoted;
+- a rule of the repository by its ID or locator at the starting revision (a
+  `CONTRIBUTING.md` policy such as `TEST001`, a principle of the
+  constitution, a section of an `AGENTS.md`);
+- a policy of one of the owner's skills by its code. `skill-cli get
+  policy-index` gives the index of the codes; a skill's own policy index
+  gives the others.
+
+The reviewer finds the ID before it reports the finding. A concern with no
+such source is not a finding, and the report omits it. The reviewer's own
+preference, a general best practice and the internal elegance of the
+candidate are not sources.
+
+**Score.** The reviewer answers two questions for each finding, each with
+yes or no and one line of evidence:
+
+1. **Outcome.** With the candidate as written, does the result fail to do a
+   thing that the request asks, or do a thing that the cited source forbids?
+2. **Consequence.** Does the correction change what an implementer builds,
+   what a test asserts, or what a reader of the text is told to do?
+
+A finding with two yes answers is a **holding** finding. Every other finding
+is a **debt** finding. These are debt at most: wording, a term used two
+ways, a locator, a missing or weak citation, an example, an alternative that
+the candidate did not compare, a case that the request does not state, and
+an inconsistency that an implementer resolves the same way under each
+reading.
+
+**Report form.** The findings are one table, holding findings first:
+
+| ID | Source (quoted sentence, rule ID or policy code) | Location | Finding | Outcome | Consequence | Class | Correction |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+**Disposition.** Only a holding finding returns the work for correction and
+another review (`redesign`, `repair`, `tasks_appended`, or work that remains
+for the writer). With no holding finding the verdict is the passing one. The
+author corrects a debt finding at once when a short edit closes it. Each
+other debt finding becomes one row of `debt.md` in the feature directory, or
+in the run directory when the run has no feature directory. A debt finding
+never starts a review.
+
+**Three reviews.** A run has at most three reviews of each kind. When the
+third report still has a holding finding, the author starts no fourth
+review. It gives each open finding its owner: a correction in place, an open
+task, a row of `debt.md`, or a decision that only the owner can make,
+recorded at the owning issue. It records the owners in
+`review-not-converged.md` in the run directory and continues the run
+(`not_converged` at the design and specification gates).
+
 ## Contribution alignment
 
 ### Independent execution
@@ -1141,13 +1212,12 @@ author's account. Then read "Contribution alignment" in
 the WORKFLOW workflow. For a writing run, that procedure is the last
 paragraph of "Writing workflow" in the same file.
 
-Read the texts themselves and judge what they say. Give your full
-assessment in the form that states it best: what the contribution does
-with each thing that the owner asked, where it departs from the request,
-the rules or the skills, and what you could not establish. Give the
-evidence for each point. For each departure, name the sentence of the
-owner's request, the rule or the skill policy. End with your conclusion:
-whether work remains for the author, and which work.
+Read the texts themselves and judge what they say. State what the
+contribution does with each thing that the owner asked and what you could
+not establish. Then read "Review findings" in the same file and follow it:
+one complete report, a source for each finding, the two score questions,
+and the findings table. End with your conclusion: work remains for the
+author only when the table has a holding finding.
 
 Inspect only. Do not search code for bugs: a defect in code is a finding
 only when the output of a compiler, a type checker or a linter reports it.
@@ -1203,13 +1273,9 @@ A review that returns findings does not start an unbounded series of reviews.
   lists the paths of the earlier reviews under the prompt. The reviewer marks
   each earlier finding closed or open and reviews only the diff of the
   correction.
-- **The author decides how the work continues when the reviews do not
-  converge.** The reviews do not converge when a review returned more
-  findings than the review before it, or when it is the third review of the
-  run that returned findings. A rising count shows that the corrections make
-  the defects. Repeating the same correction does not repair that. The
-  author decides with its best judgement how the work continues, and
-  continues the run.
+- **The third review is the last.** [Review findings](#review-findings)
+  gives the rule: after the third review of a kind, the author gives each
+  open finding its owner and continues the run with no fourth review.
 
 ### Focused feedback and evidence reuse
 

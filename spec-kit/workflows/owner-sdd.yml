@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 6.0.0
+  version: 7.0.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -190,9 +190,10 @@ steps:
   then:
   - id: design-specification-loop
     type: do-while
-    condition: '{{ steps.review-product-design.output.choice != ''accepted'' or (steps.review-specification.output.choice
-      != ''aligned'' and steps.review-specification.output.choice != ''aligned_replan'') }}'
-    max_iterations: 10
+    condition: '{{ (steps.review-product-design.output.choice != ''accepted'' and steps.review-product-design.output.choice
+      != ''not_converged'') or (steps.review-specification.output.choice != ''aligned'' and steps.review-specification.output.choice
+      != ''aligned_replan'' and steps.review-specification.output.choice != ''not_converged'') }}'
+    max_iterations: 5
     steps:
     - id: product-ideation
       type: gate
@@ -248,19 +249,28 @@ steps:
         behavior and prior art before reading the proposal, then walks the proposed interaction and challenges
         its utility, novelty and complexity. It must review the actual examples and challenge the simpler conventional
         alternative; agreement, internal consistency and precise testability are not evidence of a sound design.
-        Retain the completed report in the private run directory and submit its unchanged verdict accepted
-        or redesign. Every material objection returns to product-ideation and interaction-design for correction
-        and fresh review. Do not proceed to specification while any substantive design objection remains; missing
-        or stale review is not acceptance. Use the explicit dependency block only for a real unavailable review
-        capability.'
+        Retain the completed report in the private run directory as design-review-N.md. The rules of Review
+        findings in the runbook govern this gate. The first design review of the run is the one complete review.
+        Each later design review checks the correction only: list the paths of the earlier reports below the
+        prompt. Only a holding finding of the report returns the design to product-ideation and interaction-design:
+        submit redesign. With no holding finding submit accepted; correct a debt finding now when a short edit
+        closes it, and record each other debt finding as one row of debt.md. When the design did not change
+        after the review that accepted it, start no review and submit accepted again. A run has at most three
+        design reviews. When the third report still has a holding finding, start no fourth review: give each
+        open finding its owner (a correction in place, a requirement of the specification, a row of debt.md,
+        or a decision that only the owner can make, recorded at the owning issue), record the owners in review-not-converged.md
+        in the run directory, and submit not_converged. A missing review is not acceptance. Use the explicit
+        dependency block only for a real unavailable review capability.'
       options:
       - accepted
       - redesign
+      - not_converged
       - reject
       on_reject: retry
     - id: formalize-reviewed-design
       type: if
-      condition: '{{ steps.review-product-design.output.choice == ''accepted'' }}'
+      condition: '{{ steps.review-product-design.output.choice == ''accepted'' or steps.review-product-design.output.choice
+        == ''not_converged'' }}'
       then:
       - id: new-spec
         type: if
@@ -419,23 +429,31 @@ steps:
           behavior, including restrictions introduced by a simultaneous constitution change. Distinguish explicit
           owner-authorized changes to governing behavior from unapproved changes to the rules. Compare the
           exact user journey, requirements and acceptance scenarios; no loss of intended outcome, extra unrelated
-          action, or unstated prerequisite may survive. Retain the completed report and submit its unchanged
-          verdict. Return repair for any substantive mismatch or new unreviewed product decision; the workflow
-          returns through design and specification, not planning. Return aligned_replan when the spec is sound
-          but existing feature plan/tasks/acceptance are stale because governing behavior changed during this
-          run; this forces downstream replanning even for resumed routes. Otherwise return aligned. Missing,
-          incomplete or stale independent review cannot pass. Do not advance to implementation or planning
-          on repair.'
+          action, or unstated prerequisite may survive. Retain the completed report in the private run directory
+          as spec-review-N.md. The rules of Review findings in the runbook govern this gate. The first specification
+          review of the run is the one complete review. Each later specification review checks the correction
+          only: list the paths of the earlier reports below the prompt. Only a holding finding of the report
+          returns the run through design and specification: submit repair. With no holding finding, correct
+          a debt finding now when a short edit closes it, record each other debt finding as one row of debt.md,
+          and submit aligned, or aligned_replan when the spec is sound but existing feature plan/tasks/acceptance
+          are stale because governing behavior changed during this run; this forces downstream replanning even
+          for resumed routes. A run has at most three specification reviews. When the third report still has
+          a holding finding, start no fourth review: give each open finding its owner (a correction in place,
+          a row of debt.md, or a decision that only the owner can make, recorded at the owning issue), record
+          the owners in review-not-converged.md in the run directory, and submit not_converged. A missing review
+          cannot pass. Do not advance to implementation or planning on repair.'
         options:
         - aligned
         - aligned_replan
         - repair
+        - not_converged
         - reject
         on_reject: retry
   - id: design-not-complete
     type: if
-    condition: '{{ steps.review-product-design.output.choice != ''accepted'' or (steps.review-specification.output.choice
-      != ''aligned'' and steps.review-specification.output.choice != ''aligned_replan'') }}'
+    condition: '{{ (steps.review-product-design.output.choice != ''accepted'' and steps.review-product-design.output.choice
+      != ''not_converged'') or (steps.review-specification.output.choice != ''aligned'' and steps.review-specification.output.choice
+      != ''aligned_replan'' and steps.review-specification.output.choice != ''not_converged'') }}'
     then:
     - id: design-not-complete-failure
       type: shell
@@ -842,11 +860,12 @@ steps:
         It must not edit, repair, publish, advance this run, start another workflow, or delegate another audit.
         Wait for the reviewer''s completed answer, record its actual findings at their existing owner, and
         submit its unchanged verdict with speckit-flow advance. A review after a correction that added anything
-        is a follow-up: list the paths of the earlier reviews below the prompt. When the reviewer returns findings,
-        the author corrects them through the existing execution and convergence loop. When the reviews do not
-        converge (this review returned more findings than the review before it, or it is the third review of
-        this run that returned findings), repeating the same correction does not repair that: decide with your
-        best judgement how the work continues, and continue the run. Except under findings_applied, reuse actual
+        is a follow-up: list the paths of the earlier reviews below the prompt. The rules of Review findings
+        in the runbook govern this gate: the first audit is the one complete review, only a holding finding
+        returns the work through the execution and convergence loop, and each debt finding is corrected by
+        a short edit or becomes one row of debt.md. A run has at most three audits: when the third report still
+        has a holding finding, start no fourth, give each open finding its owner, record the owners in review-not-converged.md
+        in the run directory, and continue the run. Except under findings_applied, reuse actual
         independent review only while its relevant contribution, requirements and evidence remain unchanged.
         Missing, incomplete or stale independent review cannot pass; use the existing blocker state for a genuine
         unavailable review capability instead of self-approval.'
