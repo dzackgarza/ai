@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.11.0
+  version: 3.12.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -116,30 +116,35 @@ steps:
   - id: select-lane
     type: gate
     verdict_input: select_lane_result
-    message: 'Read lane state from one command only: `~/ai/scripts/openmath-lanes`. It prints, for each
-      project that has a repository, the chats with their states and the lane index of the project (`lanes`
-      is null when the project has none). The index lists, for each checkout of the project, each open
-      run with its state, its step, the time of its last advance (updated) and, where known, its holder
-      chat and the number of handovers since that advance (handed). A chat is busy or idle as the command
-      prints it. A message queued in an idle chat never started, because the chat had no agent; it is
-      an old relay, and the lane''s state is in the index. Before a command line goes to an idle chat
-      with queued messages, withdraw each one: `uv run openmath-status queue withdraw CHAT ID`. In a command
-      line, CHECKOUT is the index key of the entry''s checkout. Do not browse run directories and do not
-      read chat replies to find a lane. Take the first index entry, in the order of the index, that this
-      cycle has not acted on and that is due, and name the lane. no_index: one chat of a project is idle,
-      and the project has no lanes.json or its lanes.json has an entry with no updated field (an earlier
-      driver wrote that file). review_pending: the entry''s state is review_pending. author_idle: the
-      entry''s state is paused or review_issued, it has a holder and that chat is idle. An entry with
-      no holder is due as author_idle only when its updated time is less than 24 hours old and no chat
-      of its project is busy; an older entry with no holder is work that no one holds, and only task_ready
-      hands it out. engine_failed: the entry''s state is failed. unsettled: the entry''s state is unsettled
-      and the owning issue of its task has no comment that names the run. task_ready: capacity is {{ steps.capacity.output.choice
-      }}; when it is free, an approved open task has complete prerequisites, no held entry and a free
-      chat. none_due: no entry is due. An entry in state review_running, review_failed, blocked, stalled
-      or retired_workflow is not due, and neither is an entry whose holder chat is busy. stalled: the
-      holder got the run twice and did not advance it. When capacity is low_disk, an entry is due only
-      as no_index, or when its work unit starts with `vm-disk`, or when it is a review whose request directory
-      is in the run directory of such an entry: the other lanes wait until the disk has room.'
+    message: 'Read lane state from one command only, run once in this cycle: `~/ai/scripts/openmath-lanes
+      > .specify/workflows/runs/RUN_ID/openmath-lanes.json`, with the run ID of this cycle. When the cycle''s
+      run directory already has that file, read the file and do not run the command again: each entry
+      gets at most one action in a cycle, and an entry that this cycle acted on is not due again in this
+      cycle, whatever its state. A chat that this cycle sent a line to is busy for the rest of the cycle.
+      The command prints, for each project that has a repository, the chats with their states and the
+      lane index of the project (`lanes` is null when the project has none). The index lists, for each
+      checkout of the project, each open run with its state, its step, the time of its last advance (updated)
+      and, where known, its holder chat and the number of handovers since that advance (handed). A chat
+      is busy or idle as the command prints it. A message queued in an idle chat never started, because
+      the chat had no agent; it is an old relay, and the lane''s state is in the index. Before a command
+      line goes to an idle chat with queued messages, withdraw each one: `uv run openmath-status queue
+      withdraw CHAT ID`. In a command line, CHECKOUT is the index key of the entry''s checkout. Do not
+      browse run directories and do not read chat replies to find a lane. Take the first index entry,
+      in the order of the index, that this cycle has not acted on and that is due, and name the lane.
+      no_index: one chat of a project is idle, and the project has no lanes.json or its lanes.json has
+      an entry with no updated field (an earlier driver wrote that file). review_pending: the entry''s
+      state is review_pending. author_idle: the entry''s state is paused or review_issued, it has a holder
+      and that chat is idle. An entry with no holder is due as author_idle only when its updated time
+      is less than 24 hours old and no chat of its project is busy; an older entry with no holder is work
+      that no one holds, and only task_ready hands it out. engine_failed: the entry''s state is failed.
+      unsettled: the entry''s state is unsettled and the owning issue of its task has no comment that
+      names the run. task_ready: capacity is {{ steps.capacity.output.choice }}; when it is free, an approved
+      open task has complete prerequisites, no held entry and a free chat. none_due: no entry is due.
+      An entry in state review_running, review_failed, blocked, stalled or retired_workflow is not due,
+      and neither is an entry whose holder chat is busy. stalled: the holder got the run twice and did
+      not advance it. When capacity is low_disk, an entry is due only as no_index, or when its work unit
+      starts with `vm-disk`, or when it is a review whose request directory is in the run directory of
+      such an entry: the other lanes wait until the disk has room.'
     options:
     - no_index
     - review_pending
