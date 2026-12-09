@@ -3,7 +3,6 @@
   "model": "openmathos/moonshotai/kimi-k3.1-pro",
   "snapshot": false,
   "disabled_providers": [
-    "anthropic",
     "bai",
     "cloudflare-ai-gateway",
     "cloudflare-workers-ai",
