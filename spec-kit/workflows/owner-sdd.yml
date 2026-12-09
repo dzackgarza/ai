@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.0.0
+  version: 7.0.1
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -55,6 +55,9 @@ inputs:
     type: string
     default: ''
   execute_result:
+    type: string
+    default: ''
+  unit_landed_result:
     type: string
     default: ''
   await_decomposition_result:
@@ -780,6 +783,18 @@ steps:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
           SPECKIT_GIT_STEP: git-push-execute
         run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+    - id: pause-after-unit
+      type: if
+      condition: '{{ steps.execute.output.choice == ''task_done'' }}'
+      then:
+      - id: unit-landed
+        type: gate
+        verdict_input: unit_landed_result
+        message: The unit landed. speckit-flow passes this gate itself; the next pass starts at the execute gate.
+        options:
+        - next_unit
+        - reject
+        on_reject: retry
     - id: decompose-if-too-large
       type: if
       condition: '{{ steps.execute.output.choice == ''task_too_large'' }}'

@@ -1259,7 +1259,15 @@ def main() -> None:
             for name, value in inputs.items()
             for part in ("--input", f"{name}={value}")
         ]
-        output(describe(native("resume", args.run_id, *options), include_context=True))
+        resumed = native("resume", args.run_id, *options)
+        if "unit-landed" in ((resumed.get("gate") or {}).get("step_id") or "").split(":"):
+            passed = {**{name: "" for name in inputs}, "unit_landed_result": "next_unit"}
+            resumed = native(
+                "resume",
+                args.run_id,
+                *[part for name, value in passed.items() for part in ("--input", f"{name}={value}")],
+            )
+        output(describe(resumed, include_context=True))
 
 
 if __name__ == "__main__":
