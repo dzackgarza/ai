@@ -45,7 +45,7 @@ For the symbol operations of FR-004: no mature command-line client was found for
 
 ## Owner decisions
 
-The defaults below are applied. Scope: the table applies uniformly to every harness on both hosts (Claude Code, OpenCode, Codex, Amp, Qwen, Gemini, Antigravity). The symbol-operation surface for FR-004 is the harness LSP tool, `ast-grep`, and the two Jedi and ts-morph scripts of OD-1 for the operations those two lack, for Python and TypeScript.
+The defaults below are applied. Scope: the table applies to Claude Code, OpenCode and Codex on both hosts; for Amp, Qwen, Gemini and Antigravity, which have no project-level place, a definition with `projects` stays at user level (OD-3). The symbol-operation surface for FR-004 is the harness LSP tool, `ast-grep`, and the two Jedi and ts-morph scripts of OD-1 for the operations those two lack, for Python and TypeScript.
 
 - **OD-1** The two scripts are hand-written glue over mature libraries. Default: they are written. Alternative: `@lsproxy/cli` with a language server for each language.
 - **OD-2** `lean-lsp` in Claude Code holds one Lean server (about 67 MB) for each session, and few Claude Code sessions call it. Default: it stays. Alternative: exclude Claude Code.
