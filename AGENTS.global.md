@@ -296,4 +296,4 @@ Editing `AGENTS`, prompt, skill, directive, or policy text follows the writing w
 ## Memory & Tools
 
 - **Memory:** Central `agent-memory` vault via `agent-memory` CLI only. Write when I ask or state a durable expectation, in my terms; public-direction decisions also go to the owning GitHub issue or wiki page.
-- **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool; scope-aware references and rename → `scripts/symbols/py_symbols.py` (Python, Jedi) and `scripts/symbols/ts_symbols.ts` (TypeScript, ts-morph). Never text substitution. Serena is not installed.
+- **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
