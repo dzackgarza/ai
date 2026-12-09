@@ -263,6 +263,7 @@ For example, the bounded Claude-usage diagnosis in `usage-limits` calls for insp
 | correction whose next action is ambiguous, destructive, or asks why | `handling-corrections` |
 | I say I do not understand a decision or artifact | `handling-corrections/references/confusion-reports.md` |
 | prompt asks for "standard", "idiomatic", "best practice", "prior art", or "how people do it" | `known-solution-first`: search outside repo and cite surveyed choice |
+| prompt asks for "parity", "interop", "compatibility", a "port", or a "drop-in replacement", or asks to match, import, or support what another tool, format, protocol, standard, or library does | known-solution-first: name what owns the behaviour and survey it before custom design |
 | prompt says "narrating", "why are you reporting", or "why are you stopping" | stop writing and finish the work; `response-preparation/references/process-narration.md` |
 | I say "why are you X instead of Y" | do Y |
 
