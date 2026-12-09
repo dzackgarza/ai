@@ -3,8 +3,9 @@
 
 Output: one JSON object. Its keys are repositories (OWNER/NAME). Each value has
 `chats` (chat, state, IDs of queued messages, model of the last turn), `lanes` (the
-project's .specify/workflows/lanes.json) and `reclaim` (its
-.specify/workflows/reclaim.json). A file that the project does not have is null.
+project's .specify/workflows/lanes.json), `reclaim` (its
+.specify/workflows/reclaim.json) and `disk` (its .specify/workflows/disk.json,
+the last disk measurement). A file that the project does not have is null.
 A chat is busy when its agent runs a turn or one of its swarms runs; otherwise
 it is idle. A message queued in a chat that has no agent does not make it busy.
 """
@@ -17,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
-FILES = ("lanes", "reclaim")
+FILES = ("lanes", "reclaim", "disk")
 
 
 def record(repository: str, name: str, directory: Path) -> dict | None:

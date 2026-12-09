@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Measure the disk of a worker for the disk-repair workflow.
 
-    disk.py measure BYTES   each directory of BYTES or more below the parent of
-                            HOME (the homes of all projects), to depth 4
+    disk.py measure BYTES   each directory of BYTES or more below the directory
+                            two levels above HOME (every project home and the
+                            shared home beside them), to depth 5; the report
+                            also goes to ~/repo/.specify/workflows/disk.json
     disk.py floor BYTES     whether the filesystem of HOME has BYTES free
 """
 
@@ -13,21 +15,34 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 GIB = 1 << 30
 
 
+def publish(report: dict) -> None:
+    repository = Path.home() / "repo"
+    path = repository / ".specify/workflows/disk.json"
+    if subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=repository).returncode:
+        common = subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repository, text=True).strip()
+        with (Path(common) / "info/exclude").open("a") as exclude:
+            exclude.write("\n/.specify/workflows/disk.json\n")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(report, indent=1) + "\n")
+
+
 def measure(least: int) -> dict:
-    root = Path.home().parent
-    listing = subprocess.run(["du", "-x", "-B1", "-d", "4", str(root)], capture_output=True, text=True)
+    root = Path.home().parent.parent
+    listing = subprocess.run(["du", "-B1", "-d", "5", str(root)], capture_output=True, text=True)
     stores = []
     for line in listing.stdout.splitlines():
         size, path = line.split("\t", 1)
         if int(size) >= least:
             stores.append({"path": path, "bytes": int(size), "gib": round(int(size) / GIB, 1), "uid": os.stat(path).st_uid})
-    usage = shutil.disk_usage(root)
-    return {
+    usage = shutil.disk_usage(Path.home())
+    report = {
+        "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "uid": os.getuid(),
         "root": str(root),
         "free_gib": round(usage.free / GIB, 1),
@@ -35,6 +50,8 @@ def measure(least: int) -> dict:
         "unreadable": len(listing.stderr.splitlines()),
         "stores": sorted(stores, key=lambda store: store["path"]),
     }
+    publish(report)
+    return report
 
 
 def floor(least: int) -> dict:

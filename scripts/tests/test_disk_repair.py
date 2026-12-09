@@ -51,52 +51,40 @@ class DiskRepairTest(unittest.TestCase):
     def advance(self, state, result):
         return json.loads(self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], result).stdout)
 
-    def test_measure_lists_the_stores_of_every_project_home_and_floor_compares_the_free_space(self):
+    def test_measure_lists_the_stores_of_every_home_publishes_the_report_and_floor_compares_the_free_space(self):
         measured = json.loads(self.command("python3", self.helper, "measure", 200_000).stdout)
         free = shutil.disk_usage(self.homes).free
 
-        self.assertEqual(measured["root"], str(self.homes))
+        self.assertEqual(measured["root"], str(self.homes.parent))
         self.assertEqual(measured["uid"], os.getuid())
         self.assertEqual(
             [store["path"] for store in measured["stores"]],
-            [str(self.homes / path) for path in (
+            [str(self.homes.parent), *(str(self.homes / path) for path in (
                 "", "p-other", "p-other/.cache", "p-other/.cache/image", "p-own", "p-own/.cache", "p-own/.cache/image",
-            )],
+            ))],
             measured,
         )
         self.assertTrue(all(store["bytes"] >= 300_000 and store["uid"] == os.getuid() for store in measured["stores"]), measured)
+        self.assertEqual(json.loads((self.workspace / ".specify/workflows/disk.json").read_text()), measured)
+        self.assertEqual(self.command("git", "check-ignore", ".specify/workflows/disk.json").stdout.strip(), ".specify/workflows/disk.json")
         self.assertEqual(json.loads(self.command("python3", self.helper, "floor", free // 2).stdout)["met"], "yes")
         self.assertEqual(json.loads(self.command("python3", self.helper, "floor", free * 2).stdout)["met"], "no")
 
-    def test_a_repair_run_measures_then_walks_attribution_and_correction_and_ends_only_with_the_floor_free(self):
+    def test_a_repair_run_is_one_pass_of_measure_attribute_and_correct_and_records_the_floor(self):
         state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)
         record = self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json"
 
-        self.assertIn("attribute", state["current_step_id"], state)
-        measured = [result for step, result in json.loads(record.read_text())["step_results"].items() if "measure" in step.split(":")]
-        self.assertEqual([result["output"]["data"]["root"] for result in measured], [str(self.homes)], measured)
+        self.assertEqual(state["current_step_id"], "attribute", state)
+        self.assertEqual(json.loads(record.read_text())["step_results"]["measure"]["output"]["data"]["root"], str(self.homes.parent))
         state = self.advance(state, "attributed")
-        self.assertIn("correct", state["current_step_id"], state)
+        self.assertEqual(state["current_step_id"], "correct", state)
         state = self.advance(state, "corrected")
-        if shutil.disk_usage(self.homes).free >= 20 << 30:
-            self.assertEqual(state["status"], "completed", state)
-        else:
-            self.assertIn("attribute", state["current_step_id"], state)
-            self.assertEqual(state["status"], "paused", state)
+        self.assertEqual(state["status"], "completed", state)
+        self.assertEqual(
+            json.loads(record.read_text())["step_results"]["floor"]["output"]["data"]["met"],
+            "yes" if shutil.disk_usage(self.homes).free >= 20 << 30 else "no",
+        )
 
-    def test_a_run_whose_disk_stays_under_the_floor_repeats_the_walk_and_fails_after_three_passes(self):
-        definition = self.helper.parent / "disk-repair.yml"
-        definition.write_text(definition.read_text().replace(f"floor {20 << 30}", f"floor {shutil.disk_usage(self.homes).total * 2}"))
-        state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)
-
-        for _ in range(2):
-            state = self.advance(self.advance(state, "attributed"), "corrected")
-            self.assertIn("attribute", state["current_step_id"], state)
-        state = self.advance(state, "attributed")
-        failed = self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], "corrected", ok=False)
-        record = json.loads((self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json").read_text())
-        self.assertEqual((record["status"], record["current_step_id"].split("/")[-1]), ("failed", "floor-not-met-failure"), failed.stdout + failed.stderr)
-        self.assertEqual(len([step for step in record["step_results"] if "measure" in step.split(":")]), 3, record["step_results"].keys())
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.9.0
+  version: 3.10.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -87,17 +87,18 @@ steps:
   - id: disk-repair
     type: gate
     verdict_input: disk_repair_result
-    message: '`~/ai/scripts/openmath-lanes` prints the chats and the lane index of each project. For each
-      project that has an idle chat and an index, and whose index has no entry of workflow disk-repair,
-      send that chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow start --workflow
-      disk-repair --holder CHAT vm-disk:DATE`, where CHECKOUT is the first key of the project''s index
-      and DATE is today''s UTC date as YYYYMMDD. The message is that one command line, copied exactly
-      with the names filled in, and nothing else: no task text, no summary, no finding and no opinion
-      go through chat. The command''s own output tells the chat what to do. The run measures the disk,
-      names the writer of each store, corrects the writers at their owners and ends when the disk has
-      20 GiB free. Its entry is then a lane, and the lane loop continues it. Do not delete anything on
-      the worker yourself. sent: at least one line went out. none: each project with an idle chat and
-      an index has a disk-repair entry.'
+    message: '`~/ai/scripts/openmath-lanes` prints for each project its chats, its lane index and `disk`,
+      the report of the project''s last disk measurement (null when it has none). For each project that
+      has an idle chat and an index, whose index has no entry of workflow disk-repair, and whose `disk`
+      is null or has a `time` more than 24 hours old, send that chat: `git -C ~/ai pull -q --ff-only &&
+      cd ~/repo/CHECKOUT && speckit-flow start --workflow disk-repair --holder CHAT vm-disk:DATE`, where
+      CHECKOUT is the first key of the project''s index and DATE is today''s UTC date as YYYYMMDD. The
+      message is that one command line, copied exactly with the names filled in, and nothing else: no
+      task text, no summary, no finding and no opinion go through chat. The command''s own output tells
+      the chat what to do. The run is one pass: it measures the disk, names the writer of each store and
+      corrects what its project owns. Its entry is then a lane, and the lane loop continues it. Do not
+      delete anything on the worker yourself. sent: at least one line went out. none: each project with
+      an idle chat and an index has a disk-repair entry or a measurement from the last 24 hours.'
     options:
     - sent
     - none
