@@ -936,7 +936,8 @@ that the state has in the graph: start a review run, resume an idle author,
 repair a failed engine step, record an unsettled proposition for the feature's
 planning authority, or start a ready task. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
-`~/ai/scripts/openmath-lanes` prints every project's chats and index in one call. Each of its
+`~/ai/scripts/openmath-lanes` prints every project's chats, index and reclaim
+report in one call. Each of its
 messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
@@ -950,9 +951,16 @@ run is then `stalled`. A run with no holder whose last advance is older than
 in the repository's task order.
 
 The `capacity` stage has three outcomes. `free` lets a new task start. `full`
-continues runs that exist. `exhausted` (less than 32 MiB free on the worker
-VM) ends the cycle before any message: a write on a full disk can cut a run
-record short.
+continues runs that exist. `low_disk` (less than 20 GiB free on the worker VM)
+gives no lane any work: the cycle's one action is `reclaim`, which sends
+`speckit-flow reclaim` to an idle chat of each project that has no reclaim
+report from the last 24 hours.
+
+`speckit-flow reclaim` binds the life of a workspace to the life of its run. It
+removes each linked worktree of the repository that has no open run, no
+uncommitted or untracked file, and a HEAD on a remote branch. It writes
+`.specify/workflows/reclaim.json` beside the lane index: the time, the
+worktrees removed, each worktree kept with the reason, and the free bytes.
 
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in

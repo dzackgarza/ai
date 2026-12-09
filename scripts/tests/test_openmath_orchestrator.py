@@ -47,11 +47,13 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
             command("git", "init", "-q", "-b", "main")
 
-            exhausted = cycle("cycle:exhausted")
-            self.assertEqual(exhausted["current_step_id"], "capacity", exhausted)
-            exhausted = advance(exhausted, "exhausted")
-            self.assertEqual(exhausted["status"], "completed", exhausted)
-            record = json.loads((workspace / ".specify/workflows/runs" / exhausted["run_id"] / "state.json").read_text())
+            low = cycle("cycle:low-disk")
+            self.assertEqual(low["current_step_id"], "capacity", low)
+            low = advance(low, "low_disk")
+            self.assertEqual(low["current_step_id"], "reclaim", low)
+            low = advance(low, "none")
+            self.assertEqual(low["status"], "completed", low)
+            record = json.loads((workspace / ".specify/workflows/runs" / low["run_id"] / "state.json").read_text())
             self.assertFalse([step for step in record["step_results"] if "select-lane" in step], record["step_results"].keys())
 
             full = advance(cycle("cycle:full"), "full")

@@ -272,6 +272,10 @@ test-research-task-workflow:
 test-openmath-orchestrator:
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py
 
+[doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
+test-reclaim:
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py
+
 [doc("Check the Lean reduction guard of a proof run against its fixture project.")]
 test-lean-reduction:
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_lean_reduction.py

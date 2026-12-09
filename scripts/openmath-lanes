@@ -2,8 +2,9 @@
 """Print the chats and the lane index of every Open Math project that has a repository.
 
 Output: one JSON object. Its keys are repositories (OWNER/NAME). Each value has
-`chats` (chat, state, queued messages, model of the last turn) and `lanes`: the
-project's .specify/workflows/lanes.json, or null when the project has none.
+`chats` (chat, state, queued messages, model of the last turn), `lanes` (the
+project's .specify/workflows/lanes.json) and `reclaim` (its
+.specify/workflows/reclaim.json). A file that the project does not have is null.
 """
 
 import json
@@ -14,10 +15,13 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 
-def lanes(repository: str, directory: Path) -> dict | None:
-    target = directory / (repository.replace("/", "_") + ".json")
+FILES = ("lanes", "reclaim")
+
+
+def record(repository: str, name: str, directory: Path) -> dict | None:
+    target = directory / f"{repository.replace('/', '_')}.{name}.json"
     got = subprocess.run(
-        ["openmath-status", "files", "get", repository, ".specify/workflows/lanes.json", "--output", str(target)],
+        ["openmath-status", "files", "get", repository, f".specify/workflows/{name}.json", "--output", str(target)],
         capture_output=True, text=True,
     )
     if got.returncode == 0:
@@ -37,9 +41,10 @@ def main() -> None:
         project["chats"].append({
             "chat": chat["ref"]["session"], "state": chat["state"], "queued": len(chat["queue"]), "model": chat["turn_model"],
         })
+    wanted = [(repository, name) for repository in projects for name in FILES]
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor() as pool:
-        for repository, index in zip(projects, pool.map(lambda name: lanes(name, Path(directory)), projects)):
-            projects[repository]["lanes"] = index
+        for (repository, name), content in zip(wanted, pool.map(lambda pair: record(*pair, Path(directory)), wanted)):
+            projects[repository][name] = content
     print(json.dumps(projects, indent=1))
 
 
