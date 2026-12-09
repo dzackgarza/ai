@@ -5,7 +5,7 @@ Consolidated from the former `github-issues` skill.
 Issue *filing rules and templates* are in the Issue Workflow section of
 [[git-guidelines/operations/operations|operations]].
 This reference covers the CLI mechanics for viewing, creating, managing, and triaging
-issues. It is mechanics only.
+issues. Apply the Issue Workflow when creating, triaging, changing, closing or selecting work.
 
 For planning-tree issues — roadmap, phase, feature, story, proof obligation, or
 implementation node — load and read `plan/references/externalization.md` before
@@ -257,10 +257,8 @@ Resolves #42
 gh issue list --label "needs-triage" --state open
 ```
 
-2. **Read and categorize** each issue
-3. **Apply labels and priority**
-4. **Assign** if the owner is clear
-5. **Comment with triage notes** if needed
+2. Apply [[git-guidelines/operations/operations#validate-the-need-before-retaining-or-assigning-work|the issue validity rule]] to each issue, including issues already labeled or assigned.
+3. Categorize, label, prioritize and assign only the outstanding work that survives that check.
 
 ## 5. Bulk Operations
 

@@ -375,6 +375,33 @@ Do not file speculative bugs. Do not create issues for vague dissatisfaction wit
 observed example. Do not bury observed owned-repo defects only in memory; memory can note
 the durable lesson, but the actionable project gap belongs on GitHub.
 
+### Validate the need before retaining or assigning work
+
+An open issue is a claim that work is needed now, not evidence that it is needed.
+Establish the need before filing. Before triaging, changing the scope of, or starting
+work on an existing issue (including one selected by `itree next`), read its requirements
+and comments. Check current source, behavior, owner decisions and delivery evidence.
+Would the present need justify opening this issue if it did not already exist?
+
+- Keep a work unit open only for a specific, independently justified outstanding need.
+  Preserve all valid original requirements, including difficult or blocked work and
+  owner-requested research. Keep only the outstanding scope actionable in the body.
+- Close a work unit as completed only when evidence establishes all valid requirements
+  are satisfied. Close obsolete, refuted, superseded or no-longer-warranted work as
+  not planned; link the actual owning issue for duplicate obligations. State the
+  evidence in a concise comment.
+  Use `itree` for governed closure and placement; tree validity is not issue validity.
+- When the motivating evidence fails, establish the current need before proposing
+  replacement requirements. Missing historical evidence, an unperformed old experiment,
+  and the mere existence of an acceptance list do not establish a need. Do not turn an
+  invalidated issue into archaeology, a substitute investigation or a process task.
+  Investigate uncertainty only when a current need or owner request warrants it.
+
+For example, when an issue's cited failure is unsupported and its proposed mechanism
+is superseded, retire it unless current evidence establishes an outstanding need. If
+the original failure still occurs on the current implementation, retain the original
+behavioral obligation; a new mechanism or incomplete proof does not satisfy it.
+
 ### Filing Issues
 
 **All issues must be labeled immediately upon creation.**
