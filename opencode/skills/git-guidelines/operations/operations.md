@@ -376,30 +376,41 @@ the durable lesson, but the actionable project gap belongs on GitHub.
 
 ### Validate the need before retaining or assigning work
 
-An open issue is a claim that work is needed now, not evidence that it is needed.
-Establish the need before filing. Before triaging, changing the scope of, or starting
-work on an existing issue (including one selected by `itree next`), read its requirements
-and comments. Check current source, behavior, owner decisions and delivery evidence.
-Would the present need justify opening this issue if it did not already exist?
+Establish the need before filing. Before triaging, changing, closing or taking an
+existing issue (including one selected by `itree next`), read its original outcome,
+requirements, comments and owner decisions. Separate the intended result from its
+motivating evidence, suggested implementation, and later administrative tasks.
+Check current source, behavior and delivery evidence against that original result.
 
-- Keep a work unit open only for a specific, independently justified outstanding need.
-  Preserve all valid original requirements, including difficult or blocked work and
-  owner-requested research. Keep only the outstanding scope actionable in the body.
-- Close a work unit as completed only when evidence establishes all valid requirements
-  are satisfied. Close obsolete, refuted, superseded or no-longer-warranted work as
-  not planned; link the actual owning issue for duplicate obligations. State the
-  evidence in a concise comment.
-  Use `itree` for governed closure and placement; tree validity is not issue validity.
-- When the motivating evidence fails, establish the current need before proposing
-  replacement requirements. Missing historical evidence, an unperformed old experiment,
-  and the mere existence of an acceptance list do not establish a need. Do not turn an
-  invalidated issue into archaeology, a substitute investigation or a process task.
-  Investigate uncertainty only when a current need or owner request warrants it.
+- A requested feature, design question or research objective is a need in its own
+  right; it need not report a defect. Preserve its actual scope and acceptance.
+  A new implementation, corrected research premise or missing reproduction does
+  not establish that the objective is obsolete.
+- Close as completed only when evidence establishes the entire valid result. Retire
+  an issue as not planned when its actual objective was withdrawn, its sole
+  motivating premise is refuted, or its target is obsolete and no independent
+  outcome remains. For a duplicate, identify the existing owner and establish that
+  it covers the same requirements, users, data, scope and acceptance, not just
+  related functionality or a common architectural term.
+- If some requirements remain, retain them at their owner and remove only the
+  obligations actually discharged or invalidated. Do not replace an unanswered
+  research question with a documentation correction or discard a product feature
+  because another product uses similar concepts.
+- If an agent's report alleges a defect and its premise fails, do not keep its
+  issue number alive by inventing source archaeology, a replacement investigation
+  or process work. Would the established remaining need justify filing an issue
+  today? Prior acceptance lists alone are not evidence of a need.
 
-For example, when an issue's cited failure is unsupported and its proposed mechanism
-is superseded, retire it unless current evidence establishes an outstanding need. If
-the original failure still occurs on the current implementation, retain the original
-behavioral obligation; a new mechanism or incomplete proof does not satisfy it.
+Before closing or reducing scope, cite the original outcome and the evidence
+that discharges or invalidates each removed requirement in the correction comment.
+When evidence is insufficient to make that disposition, retain the original valid
+obligation; do not manufacture a new task to explain the uncertainty.
+Use `itree` for governed closure and placement; tree validity is not issue validity.
+
+A replacement runner may make a defect of the retired runner moot, but it does
+not answer a study of the quality of the reviews that agents produce. A report
+whose alleged failure never occurred and which has no other intended outcome
+does not warrant a new study just to keep the issue open.
 
 ### Filing Issues
 
