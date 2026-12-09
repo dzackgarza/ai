@@ -273,8 +273,8 @@ test-openmath-orchestrator case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
 
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
-test-reclaim:
-    cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py
+test-reclaim case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py {{ case }}
 
 [doc("Check the Lean reduction guard of a proof run against its fixture project.")]
 test-lean-reduction:

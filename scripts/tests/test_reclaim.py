@@ -8,74 +8,103 @@ import unittest
 
 
 class ReclaimTest(unittest.TestCase):
+    def setUp(self):
+        self.home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="reclaim-test-")))
+        shared = self.home / "ai"
+        source = Path(__file__).resolve().parents[2]
+        self.workspace = self.home / "project"
+        (shared / "scripts").mkdir(parents=True)
+        (shared / "spec-kit/workflows").mkdir(parents=True)
+        self.runner = shared / "scripts/speckit-flow"
+        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
+            shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
+        shutil.copy2(source / "spec-kit/workflows/openmath-orchestrator.yml", shared / "spec-kit/workflows")
+        self.env = {**os.environ, "HOME": str(self.home), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        self.workspace.mkdir()
+        self.git("init", "-q", "--bare", "-b", "main", self.home / "remote.git", cwd=self.home)
+        self.git("init", "-q", "-b", "main")
+        self.git("remote", "add", "origin", self.home / "remote.git")
+
+    def command(self, *args, cwd=None, root=None):
+        variables = {**self.env, "SPECIFY_INIT_DIR": str(root)} if root else self.env
+        result = subprocess.run(
+            list(map(str, args)), cwd=cwd or self.workspace, env=variables, capture_output=True, text=True, timeout=60
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def git(self, *args, cwd=None):
+        return self.command("git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args, cwd=cwd)
+
+    def spec_kit(self, checkout):
+        (checkout / ".gitignore").write_text(".specify/workflows/runs/\n")
+        (checkout / ".specify/memory").mkdir(parents=True)
+        (checkout / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
+        (checkout / ".specify/integration.json").write_text(json.dumps({
+            "version": "1.4.4", "integration_state_schema": 1,
+            "installed_integrations": ["claude"],
+            "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
+            "integration": "claude", "default_integration": "claude",
+        }))
+        self.git("add", ".", cwd=checkout)
+        self.git("commit", "-q", "-m", "Spec Kit project", cwd=checkout)
+
+    def cycle(self, checkout):
+        return json.loads(
+            self.command(self.runner, "start", "--workflow", "openmath-orchestrator", "cycle:reclaim", cwd=checkout, root=checkout).stdout
+        )
+
     def test_reclaim_removes_only_worktrees_that_are_clean_pushed_and_have_no_open_run(self):
-        with tempfile.TemporaryDirectory(prefix="reclaim-test-") as temp:
-            home = Path(temp)
-            shared = home / "ai"
-            source = Path(__file__).resolve().parents[2]
-            workspace = home / "project"
-            (shared / "scripts").mkdir(parents=True)
-            (shared / "spec-kit/workflows").mkdir(parents=True)
-            runner = shared / "scripts/speckit-flow"
-            for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
-                shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-            shutil.copy2(source / "spec-kit/workflows/openmath-orchestrator.yml", shared / "spec-kit/workflows")
-            env = {**os.environ, "HOME": str(home), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        home, workspace = self.home, self.workspace
+        self.spec_kit(workspace)
+        self.git("push", "-q", "-u", "origin", "main")
+        for name in ("delivered", "dirty", "unpushed", "running", "locked"):
+            self.git("worktree", "add", "-q", "-b", name, home / name)
+        self.git("worktree", "lock", home / "locked")
+        (home / "dirty/note.txt").write_text("not committed\n")
+        (home / "unpushed/work.txt").write_text("committed, on no remote branch\n")
+        self.git("add", ".", cwd=home / "unpushed")
+        self.git("commit", "-q", "-m", "local work", cwd=home / "unpushed")
+        cycle = self.cycle(home / "running")
 
-            def command(*args, cwd=workspace, variables=env):
-                result = subprocess.run(list(map(str, args)), cwd=cwd, env=variables, capture_output=True, text=True, timeout=60)
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                return result
+        report = json.loads(self.command(self.runner, "reclaim").stdout)
 
-            def git(*args, cwd=workspace):
-                return command("git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", *args, cwd=cwd)
+        self.assertEqual(report["removed"], [str(home / "delivered")], report)
+        self.assertEqual(
+            {Path(entry["path"]).name: entry["reason"] for entry in report["kept"]},
+            {
+                "dirty": "it has uncommitted or untracked files",
+                "unpushed": "its HEAD is on no remote branch",
+                "running": f"run {cycle['run_id']} is paused",
+                "locked": "fatal: cannot remove a locked working tree;\nuse 'remove -f -f' to override or unlock first",
+            },
+            report,
+        )
+        self.assertFalse((home / "delivered").exists())
+        self.assertEqual((home / "unpushed/work.txt").read_text(), "committed, on no remote branch\n")
+        self.assertEqual((home / "dirty/note.txt").read_text(), "not committed\n")
+        self.assertEqual(json.loads((workspace / ".specify/workflows/reclaim.json").read_text()), report)
+        self.assertEqual(self.git("status", "--porcelain").stdout, "")
 
-            workspace.mkdir()
-            git("init", "-q", "--bare", "-b", "main", home / "remote.git", cwd=home)
-            git("init", "-q", "-b", "main")
-            (workspace / ".gitignore").write_text(".specify/workflows/runs/\n")
-            (workspace / ".specify/memory").mkdir(parents=True)
-            (workspace / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
-            (workspace / ".specify/integration.json").write_text(json.dumps({
-                "version": "1.4.4", "integration_state_schema": 1,
-                "installed_integrations": ["claude"],
-                "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
-                "integration": "claude", "default_integration": "claude",
-            }))
-            git("add", ".")
-            git("commit", "-q", "-m", "base")
-            git("remote", "add", "origin", home / "remote.git")
-            git("push", "-q", "-u", "origin", "main")
-            for name in ("delivered", "dirty", "unpushed", "running", "locked"):
-                git("worktree", "add", "-q", "-b", name, home / name)
-            git("worktree", "lock", home / "locked")
-            (home / "dirty/note.txt").write_text("not committed\n")
-            (home / "unpushed/work.txt").write_text("committed, on no remote branch\n")
-            git("add", ".", cwd=home / "unpushed")
-            git("commit", "-q", "-m", "local work", cwd=home / "unpushed")
-            cycle = json.loads(command(
-                runner, "start", "--workflow", "openmath-orchestrator", "cycle:reclaim",
-                cwd=home / "running", variables={**env, "SPECIFY_INIT_DIR": str(home / "running")},
-            ).stdout)
+    def test_a_main_checkout_with_no_spec_kit_and_no_index_yet_indexes_and_keeps_the_worktree_that_holds_a_run(self):
+        home, workspace = self.home, self.workspace
+        (workspace / "README.md").write_text("A checkout from before the project had Spec Kit.\n")
+        self.git("add", ".")
+        self.git("commit", "-q", "-m", "base")
+        self.git("push", "-q", "-u", "origin", "main")
+        self.git("worktree", "add", "-q", "-b", "task", home / "task")
+        self.spec_kit(home / "task")
+        self.git("push", "-q", "-u", "origin", "task", cwd=home / "task")
+        cycle = self.cycle(home / "task")
+        shutil.rmtree(workspace / ".specify")
 
-            report = json.loads(command(runner, "reclaim").stdout)
+        lanes = json.loads(self.command(self.runner, "lanes").stdout)
+        report = json.loads(self.command(self.runner, "reclaim").stdout)
 
-            self.assertEqual(report["removed"], [str(home / "delivered")], report)
-            self.assertEqual(
-                {Path(entry["path"]).name: entry["reason"] for entry in report["kept"]},
-                {
-                    "dirty": "it has uncommitted or untracked files",
-                    "unpushed": "its HEAD is on no remote branch",
-                    "running": f"run {cycle['run_id']} is paused",
-                    "locked": f"fatal: cannot remove a locked working tree;\nuse 'remove -f -f' to override or unlock first",
-                },
-                report,
-            )
-            self.assertFalse((home / "delivered").exists())
-            self.assertEqual((home / "unpushed/work.txt").read_text(), "committed, on no remote branch\n")
-            self.assertEqual((home / "dirty/note.txt").read_text(), "not committed\n")
-            self.assertEqual(json.loads((workspace / ".specify/workflows/reclaim.json").read_text()), report)
-            self.assertEqual(git("status", "--porcelain").stdout, "")
+        self.assertEqual([(entry["run_id"], entry["state"]) for entry in lanes["../task"]], [(cycle["run_id"], "paused")], lanes)
+        self.assertEqual(report["removed"], [], report)
+        self.assertEqual(report["kept"], [{"path": str(home / "task"), "reason": f"run {cycle['run_id']} is paused"}], report)
+        self.assertEqual(self.git("status", "--porcelain").stdout, "")
 
 
 if __name__ == "__main__":
