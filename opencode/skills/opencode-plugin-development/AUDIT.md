@@ -1,6 +1,6 @@
 # Repo Audit
 
-This is the post-hoc audit rubric for repos under `/home/dzack/opencode-plugins`.
+This is the post-hoc audit rubric for OpenCode plugin repositories.
 
 Use it after implementation and before pushing or opening a PR. Record findings in task
 output, PR review, commit messages, or GitHub issues.
@@ -83,8 +83,7 @@ patterns, use `opencode-cli/async-injection.md`.
 
 ## Config and Environment
 
-- `.envrc` starts with `source_up` and `source /home/dzack/opencode-plugins/.testrc` (or
-  equivalent absolute path) and `dotenv_if_exists .env` when the repo has a local
+- `.envrc` starts with `source_up` and `dotenv_if_exists .env` when the repo has a local
   `.envrc`.
 
 - Tracked `.envrc` files contain placeholders or documented exports only, never live
@@ -299,9 +298,9 @@ patterns, use `opencode-cli/async-injection.md`.
   It must not carry a second implementation of the same behavior.
 
 - The remote install path is
-  `uvx --from git+https://github.com/dzackgarza/opencode-plugins.git <entrypoint>` for
+  `uvx --from git+https://github.com/dzackgarza/<repository>.git <entrypoint>` for
   Python and
-  `bunx --yes --package=git+https://github.com/dzackgarza/opencode-plugins.git <entrypoint>`
+  `bunx --yes --package=git+https://github.com/dzackgarza/<repository>.git <entrypoint>`
   for TypeScript.
 
 - The only valid exception to CLI-first is when a plugin relies on OpenCode internals

@@ -21,23 +21,13 @@ owning subtrees instead of adding new root clutter.
 
 - Top-level OpenCode defaults: `configs/config_skeleton.json`
 
-- Plugin code: `plugins/`
-
-- Plugin-local runtime config: `configs/local-plugins.json`
-
 ### Stable Paths
 
 - `agents/`
 
 - `configs/`
 
-- `docs/`
-
-- `plugins/`
-
 - `opencode.json`
-
-- `configs/local-plugins.json`
 
 ### Canonical Pathways
 
@@ -50,10 +40,6 @@ owning subtrees instead of adding new root clutter.
 - `just build-config`
 
 - `just providers-validate`
-
-- `just check-plugins`
-
-- `just opencode-harness run --help`
 
 ### Plugin Installation
 
@@ -90,14 +76,7 @@ the unbounded install. Local plugin directories separate installation from start
 
 - `configs/providers/`: provider source files, notes, and maintenance scripts.
 
-- `plugins/`: runtime-loaded plugins and plugin-owned utilities.
-
-- `plugins/utilities/harness/`: compatibility wrapper/docs for the extracted session
-  automation CLI.
-
 - `scripts/`: repo-wide maintenance entrypoints.
-
-- `docs/`: policy and organization docs.
 
 ### Prompt Templating
 

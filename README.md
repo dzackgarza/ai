@@ -72,7 +72,7 @@ just install
 # Register the private Just recipe check and both Stop hooks for Claude Code and Codex
 python3 hooks/install-just-privacy.py
 
-# Build OpenCode config and materialize agents (required)
+# Build the OpenCode config and validate the agents (required)
 just build
 
 # Sync MCP configurations across all harnesses
@@ -355,8 +355,6 @@ prompt.
 **Gemini CLI** ([docs](https://geminicli.com/docs/cli/system-prompt/)):
 
 Set `GEMINI_SYSTEM_MD` environment variable.
-**Note:** `just install` automatically configures this in your shell RC files to point
-to the interactive agent at `opencode/agents/interactive.md`.
 
 ```bash
 # Use .gemini/system.md in project (fixed path)
@@ -713,16 +711,12 @@ or `with:` inputs in this repository.
 
 ## Environment Configuration
 
-The AI Configuration repository uses a modular approach for managing environment
-variables:
+`~/ai/.envrc` holds the repository-local environment. It exports `QWEN_SYSTEM_MD`, the path of
+`opencode/agents/interactive.md`, through direnv's `expand_path`, so the value follows the checkout.
+The file sets no Gemini variable and defines no `codex` wrapper.
 
-- Repository-local environment variables are stored in `~/ai/.envrc`
-
-- The `just install` command adds a reference to source this file in your shell
-  configuration (`.bashrc` or `.zshrc`)
-
-- This approach keeps environment configuration tied to the repository while keeping
-  shell configuration clean
+`just install` adds only the tmux resurrection alias to `.bashrc` and `.zshrc`. It does not source
+`.envrc`.
 
 ## LLM Tooling
 

@@ -36,19 +36,7 @@ MODELS_DEV_API = "https://models.dev/api.json"
 OPENROUTER_CHAT_COMPLETIONS_API = "https://openrouter.ai/api/v1/chat/completions"
 SCHEMA_USER_AGENT = "opencode-config-builder/1.0"
 IGNORED_PROVIDERS = {"qwen-code"}
-# Providers whose live catalog is a large multi-modal reseller marketplace
-# (TTS/image/video/etc.) rather than a curated text-model list: only the
-# "did our chosen models rot" half of the live check is meaningful for them.
-# Flagging every uncurated model as "unaccounted" would produce hundreds of
-# unactionable findings and teach people to ignore --strict failures.
 NARROW_ALLOWLIST_PROVIDERS = {"vectorengine"}
-# models.dev's own provider registry (not just its per-provider model lists)
-# publishes the real api base URL and auth env var name for providers we
-# don't self-host connection details for locally. That structural metadata
-# (which provider, which base URL) changes far less often than the model
-# list itself, so it's a reasonable source for *where to check live* even
-# though the model list it reports can lag. Some of models.dev's declared
-# env var names don't match this repo's .envrc naming; known aliases here.
 KNOWN_ENV_ALIASES = {
     "OLLAMA_API_KEY": "OLLAMA_CLOUD_API_KEY",
 }
@@ -64,7 +52,6 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
     with path.open("w") as handle:
         json.dump(data, handle, indent=2)
         handle.write("\n")
-
 
 
 def _fetch_json(url: str, timeout: int = 30) -> dict[str, Any]:
@@ -106,7 +93,6 @@ def _extract_error_message(body: str) -> str:
 
 def load_config_sources() -> dict[str, Any]:
     config = _read_json(SKELETON_PATH)
-    config.pop("permission", None)
     config["provider"] = {}
     provider_files = sorted(glob.glob(str(PROVIDERS_DIR / "*.json")))
     if not provider_files:
@@ -346,9 +332,6 @@ def _diff_live_ids(
             extra={"markup": True},
         )
     elif not whitelist:
-        # Empty whitelist means default-allow (e.g. anthropic.json is
-        # blacklist-only): every non-blacklisted live model is expected and
-        # not drift, so there's nothing to triage here.
         logger.info(
             "[dim]%s: default-allow (blacklist-only), skipping "
             "unaccounted-model check[/dim]",
@@ -422,7 +405,7 @@ def validate_openai_compatible_provider(
 
     try:
         live_models = fetch_openai_compatible_models(base_url, api_key)
-    except Exception as exc:  # noqa: BLE001 - live endpoints fail in many ways
+    except Exception as exc:
         logger.warning(
             "[yellow]%s: live model list unreachable (%s), falling back to "
             "models.dev[/yellow]",
@@ -448,7 +431,7 @@ def validate_google_provider(
     back to the models.dev diff instead of leaving the provider unchecked."""
     try:
         live_ids = set(fetch_google_models(api_key))
-    except Exception as exc:  # noqa: BLE001 - live endpoints fail in many ways
+    except Exception as exc:
         logger.warning(
             "[yellow]%s: live model list unreachable (%s), falling back to "
             "models.dev[/yellow]",
@@ -495,11 +478,6 @@ def show_provider_partition_diff(
         )
         return whitelist, []
 
-    # Stale blacklist entries (no longer resolving in models.dev at all) are
-    # dead weight, not drift: the model is already rejected either way, so
-    # there's nothing to act on. Only whitelist entries going dead, or new
-    # live models needing triage, are real issues -- the same rule
-    # _diff_live_ids already applies to every live-endpoint-checked provider.
     issues = _diff_live_ids(provider_id, models_dev_models, whitelist, blacklist)
     return whitelist, issues
 
@@ -592,9 +570,6 @@ def validate_openrouter(config: dict[str, Any]) -> list[str]:
         (rate_limited if is_rate_limit else invocation_failures)[model_id] = error
 
     if rate_limited:
-        # Real, reachable, viable free models -- the upstream inference
-        # backend (e.g. Venice) is temporarily saturated for that specific
-        # model. Not evidence of breakage, informational only.
         logger.info(
             "[dim]OpenRouter: %d whitelisted model(s) temporarily rate-limited "
             "upstream (still viable, kept whitelisted): %s[/dim]",
@@ -620,10 +595,6 @@ def validate_openrouter(config: dict[str, Any]) -> list[str]:
     free_live_ids = {
         str(model.get("id", "")) for model in live_models if is_openrouter_free(model)
     }
-    # Being free does not make blacklisting wrong: notes/openrouter-model-
-    # vetting.md documents deliberate quality exclusions (failed tool-calling,
-    # <35B parameter issues) among exactly these ids. This is expected state,
-    # not drift, so it's informational only and does not fail --strict.
     blacklisted_free = sorted(free_live_ids & blacklist)
     if blacklisted_free:
         logger.info(
@@ -670,7 +641,6 @@ def validate_provider_partitions(
     for provider_id in provider_ids:
         provider_cfg = config["provider"][provider_id]
         if provider_id == "openrouter":
-            # OpenRouter uses live API validation, not models.dev
             all_issues.extend(validate_openrouter(config))
             continue
         if provider_id in IGNORED_PROVIDERS:
@@ -684,9 +654,6 @@ def validate_provider_partitions(
         if provider_cfg.get("npm") == "@ai-sdk/openai-compatible" and (
             provider_cfg.get("options") or {}
         ).get("baseURL"):
-            # Directly-queryable providers (NVIDIA NIM, VectorEngine, ...) are
-            # validated against their own live catalog, which is authoritative
-            # over the third-party models.dev mirror.
             live_issues = validate_openai_compatible_provider(
                 provider_id, provider_cfg
             )
@@ -694,11 +661,6 @@ def validate_provider_partitions(
                 all_issues.extend(live_issues)
                 continue
 
-        # Providers that don't self-declare options.baseURL locally (they
-        # rely on opencode's own built-in provider registry) but whose real
-        # base URL and auth env var are published in models.dev's provider
-        # metadata (not its lagging model list). If we hold a working
-        # credential, check live truth instead of the model-list mirror.
         meta = get_models_dev_provider_meta(models_dev_data, provider_id)
         if meta:
             api_key = resolve_first_env(meta.get("env") or [])

@@ -718,7 +718,7 @@ Register in OpenCode:
 ```json
 {
   "plugin": [
-    "@dzackgarza/<package-name>@git+https://github.com/dzackgarza/opencode-plugins#subdirectory=<dir>"
+    "@dzackgarza/<package-name>@git+https://github.com/dzackgarza/<repository>"
   ]
 }
 ```
@@ -740,7 +740,7 @@ Add to any MCP client config:
     "<slug>": {
       "command": "uvx",
       "args": [
-        "--from", "git+https://github.com/dzackgarza/opencode-plugins.git",
+        "--from", "git+https://github.com/dzackgarza/<repository>.git",
         "<entrypoint>",
         "mcp"
       ]
