@@ -10,7 +10,7 @@ import unittest
 class DiskRepairTest(unittest.TestCase):
     def setUp(self):
         top = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="disk-repair-test-")))
-        self.homes = top / "homes"
+        self.homes = top / "projects"
         home = self.homes / "p-own"
         shared = home / "ai"
         source = Path(__file__).resolve().parents[2]
@@ -35,7 +35,11 @@ class DiskRepairTest(unittest.TestCase):
         (home / ".cache/image/rootfs").write_bytes(b"x" * 300_000)
         (self.homes / "p-other/.cache/image").mkdir(parents=True)
         (self.homes / "p-other/.cache/image/rootfs").write_bytes(b"x" * 300_000)
+        (top / "home/.cache/image").mkdir(parents=True)
+        (top / "home/.cache/image/rootfs").write_bytes(b"x" * 300_000)
         (home / "notes").write_bytes(b"x" * 1_000)
+        top.chmod(0o311)
+        self.addCleanup(top.chmod, 0o700)
         self.env = {
             **os.environ, "HOME": str(home), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
             "SPECIFY_INIT_DIR": str(self.workspace),
@@ -55,15 +59,16 @@ class DiskRepairTest(unittest.TestCase):
         measured = json.loads(self.command("python3", self.helper, "measure", 200_000).stdout)
         free = shutil.disk_usage(self.homes).free
 
-        self.assertEqual(measured["root"], str(self.homes.parent))
-        self.assertEqual(measured["uid"], os.getuid())
+        shared = self.homes.with_name("home")
         self.assertEqual(
             [store["path"] for store in measured["stores"]],
-            [str(self.homes.parent), *(str(self.homes / path) for path in (
+            [str(shared), str(shared / ".cache"), str(shared / ".cache/image"), *(str(self.homes / path) for path in (
                 "", "p-other", "p-other/.cache", "p-other/.cache/image", "p-own", "p-own/.cache", "p-own/.cache/image",
             ))],
             measured,
         )
+        self.assertEqual(measured["roots"], [str(self.homes), str(shared)])
+        self.assertEqual(measured["uid"], os.getuid())
         self.assertTrue(all(store["bytes"] >= 300_000 and store["uid"] == os.getuid() for store in measured["stores"]), measured)
         self.assertEqual(json.loads((self.workspace / ".specify/workflows/disk.json").read_text()), measured)
         self.assertEqual(self.command("git", "check-ignore", ".specify/workflows/disk.json").stdout.strip(), ".specify/workflows/disk.json")
@@ -75,7 +80,7 @@ class DiskRepairTest(unittest.TestCase):
         record = self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json"
 
         self.assertEqual(state["current_step_id"], "attribute", state)
-        self.assertEqual(json.loads(record.read_text())["step_results"]["measure"]["output"]["data"]["root"], str(self.homes.parent))
+        self.assertEqual(json.loads(record.read_text())["step_results"]["measure"]["output"]["data"]["roots"][0], str(self.homes))
         state = self.advance(state, "attributed")
         self.assertEqual(state["current_step_id"], "correct", state)
         state = self.advance(state, "corrected")
