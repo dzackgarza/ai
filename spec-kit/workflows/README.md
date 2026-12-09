@@ -1332,9 +1332,9 @@ speckit-flow unblock RUN_ID OCCURRENCE_ID 'Evidence that the prerequisite was re
 Only unblock after the actual resolution; this reopens the same stage.
 The wrapper reports the native run status plus an `execution_state`: ready,
 blocked_dependency, engine_paused, failed, running, created,
-completed, or aborted. `list` exposes each work unit and its state so a
+completed, or aborted. `list` exposes each open work unit and its state so a
 scheduler can select ready work instead of repeatedly prompting blocked
-work. A blocked stage cannot advance. Failed or interrupted native steps can
+work; `list --all` adds the completed and the superseded runs. A blocked stage cannot advance. Failed or interrupted native steps can
 be retried with `speckit-flow resume RUN_ID` when the native engine permits
 resumption; no status is converted into a success verdict.
 

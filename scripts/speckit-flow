@@ -562,9 +562,10 @@ def main() -> None:
     start.add_argument("--budget", help="Proof phase: the number of submitted candidates that the run may check before it ends unsettled.")
     start.add_argument("--request", help="Review: the frozen review directory that an author's run prepared in this checkout.")
     start.add_argument("work_unit")
-    commands.add_parser(
-        "list", help="List the runs of every shared workflow in the current project."
+    listing = commands.add_parser(
+        "list", help="List the open runs of every shared workflow in the current project."
     )
+    listing.add_argument("--all", action="store_true", help="Also list completed and superseded runs.")
     inspect = commands.add_parser(
         "next", help="Return the exact pending stage and permitted outcomes."
     )
@@ -672,6 +673,8 @@ def main() -> None:
             if args.command == "list":
                 summaries = []
                 for row in shared_runs:
+                    if not args.all and (row["status"] == "completed" or row["run_id"] in successors):
+                        continue
                     summary = describe(current(row["run_id"]))
                     if row["run_id"] in successors:
                         summary["execution_state"] = "superseded"
