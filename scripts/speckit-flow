@@ -1011,7 +1011,7 @@ def main() -> None:
                         and predecessor.get("current_step_id") in EXHAUSTION_STEPS
                     ):
                         raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
-                elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator"}:
+                elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator", "disk-repair"}:
                     raise SystemExit("Explicit reassignment requires a repaired research workflow or exhausted general graph.")
                 if args.workflow == "openmath-orchestrator" and work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                     raise SystemExit("Use the predecessor's original cycle identity.")
