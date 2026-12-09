@@ -940,6 +940,11 @@ messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
 
+A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
+needs an action outside the driver's reach gets its blocker on its own run, in
+its checkout. The index then reports the lane as `blocked` with the cause, and
+the cycle continues with the other lanes.
+
 A completed cycle is a scheduling pause, not completion of any open task. An
 orchestration run of an earlier graph is retired; start its successor with
 `--supersede`.
@@ -947,10 +952,13 @@ orchestration run of an earlier graph is retired; start its successor with
 ### Lane index
 
 Every `speckit-flow` command rewrites `.specify/workflows/lanes.json` in the
-main checkout of the repository (the parent of the Git common directory). Git
-does not track the file. It maps each checkout of the repository, by its path
-from the main checkout, to the open runs of that checkout. A completed or
-superseded run has no entry.
+main checkout of the repository (the parent of the Git common directory). When
+that checkout is inside another initialized Spec Kit project, for example a
+package checkout below a project, the file is in the outermost such project.
+Git does not track the file. It maps each checkout, by its path from that
+root, to the open runs of that checkout. A completed or superseded run has no
+entry. `speckit-flow lanes` publishes every checkout below the root and prints
+the index.
 
 | Field | Content |
 | --- | --- |
@@ -958,6 +966,7 @@ superseded run has no entry.
 | `status`, `step` | Native status and current step |
 | `holder` | The chat or agent that `--holder NAME` of `start` or `next` recorded last |
 | `request` | The frozen review directory, when the run waits for a review |
+| `block` | The recorded cause, when the state is `blocked` |
 | `state` | One value of the next table |
 
 | `state` | Meaning |
@@ -967,7 +976,7 @@ superseded run has no entry.
 | `review_running` | A review run for that directory is open. |
 | `review_failed` | The review run for that directory failed. |
 | `review_issued` | The directory holds `verdict.json`, and the run still waits at its review gate. |
-| `blocked` | The run has a recorded block reason. |
+| `blocked` | A stage or a failed step of the run has a recorded blocker. |
 | `failed` | A native step failed, and the run does not wait for a review. |
 | `unsettled` | A proof run used its budget and did not settle its proposition. |
 | `retired_workflow` | The run uses a retired graph; its task needs a successor run. |
@@ -1359,6 +1368,9 @@ speckit-flow unblock RUN_ID OCCURRENCE_ID 'Evidence that the prerequisite was re
 ```
 
 Only unblock after the actual resolution; this reopens the same stage.
+A failed native step takes the same two commands with the failed step ID (the
+`step` of its lane index entry) as `OCCURRENCE_ID`; `resume` refuses that run
+until `unblock`.
 The wrapper reports the native run status plus an `execution_state`: ready,
 blocked_dependency, engine_paused, failed, running, created,
 completed, or aborted. `list` exposes each open work unit and its state so a

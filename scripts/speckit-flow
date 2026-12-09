@@ -431,33 +431,42 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
         "run_id": state["run_id"], "workflow": state["workflow_id"], "work_unit": inputs["work_unit"],
         "tasks": inputs.get("task_ids", ""), "status": state["status"], "step": step, "state": "paused",
     }
-    holder = Path(".specify/workflows/runs") / state["run_id"] / "holder"
-    if holder.is_file():
-        entry["holder"] = holder.read_text().strip()
+    directory = Path(".specify/workflows/runs") / state["run_id"]
+    if (directory / "holder").is_file():
+        entry["holder"] = (directory / "holder").read_text().strip()
+    if retired_graph(state, inputs):
+        entry["state"] = "retired_workflow"
+        return entry
+    block = (directory / "block").read_text().strip() if (directory / "block").is_file() else inputs.get("block_reason")
+    if block:
+        entry["state"] = "blocked"
+        entry["block"] = block
+        return entry
     prepared = [
         Path(result["output"]["data"]["directory"]) for key, result in state["step_results"].items()
         if step_name(key).startswith("prepare-") and step_name(key).endswith("-review") and result["status"] == "completed"
     ]
     request = max(prepared, key=lambda directory: (directory / "request.json").stat().st_mtime, default=None)
     waits = state["status"] == "failed" or name.startswith("await-")
-    if retired_graph(state, inputs):
-        entry["state"] = "retired_workflow"
-    elif request and waits and not (request / "verdict.json").is_file():
+    if request and waits and not (request / "verdict.json").is_file():
         entry["request"] = str(request)
         entry["state"] = "review_" + reviews.get(request.resolve(), "pending")
     elif state["status"] == "failed":
         entry["state"] = "unsettled" if name == "proposition-not-settled-failure" else "failed"
-    elif inputs.get("block_reason"):
-        entry["state"] = "blocked"
     elif request and name.startswith("await-"):
         entry["request"] = str(request)
         entry["state"] = "review_issued"
     return entry
 
 
+def index_root() -> Path:
+    root = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip()).parent
+    return next((parent for parent in reversed(root.parents) if (parent / ".specify").is_dir()), root)
+
+
 def publish_lanes() -> None:
-    common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip())
-    root = common.parent
+    root = index_root()
+    common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root, text=True).strip())
     states = [json.loads(path.read_text()) for path in sorted(Path(".specify/workflows/runs").glob("*/state.json"))]
     superseded = {state["inputs"].get("supersedes") for state in states}
     reviews = {
@@ -483,7 +492,7 @@ def publish_lanes() -> None:
 
 def retired_graph(state: dict, inputs: dict) -> bool:
     return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
-        state["workflow_id"] == "openmath-orchestrator" and "select_lane_result" not in inputs
+        state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in inputs
     )
 
 
@@ -716,15 +725,15 @@ def main() -> None:
         print(json.dumps({"accepted": True, **json.loads(result.model_dump_json(by_alias=True))}))
         return
     if args.command == "lanes":
-        common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip())
-        listed = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"], text=True).split("\0")
-        for checkout in (Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree ")):
-            if (checkout / ".specify/workflows/runs").is_dir():
-                os.chdir(checkout)
-                os.environ["SPECIFY_INIT_DIR"] = str(checkout)
+        root = index_root()
+        for directory, names, _ in os.walk(root):
+            names[:] = [name for name in names if name != ".git"]
+            if (Path(directory) / ".specify/workflows/runs").is_dir():
+                os.chdir(directory)
+                os.environ["SPECIFY_INIT_DIR"] = directory
                 with lock():
                     pass
-        print((common.parent / ".specify/workflows/lanes.json").read_text(), end="")
+        print((root / ".specify/workflows/lanes.json").read_text(), end="")
         return
     if args.command == "attempt":
         print(json.dumps(count_attempt(run_state(args.run_id))))
@@ -1018,8 +1027,27 @@ def main() -> None:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
         if retired_mathematical_task(state):
             raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
-        if state["workflow_id"] == "openmath-orchestrator" and "select_lane_result" not in run_inputs(args.run_id):
+        if state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in run_inputs(args.run_id):
             raise SystemExit("This cycle uses an earlier graph; preserve it and start its successor with --supersede.")
+        if args.command == "block" and state["workflow_id"] == "openmath-orchestrator":
+            raise SystemExit("A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, and advance the cycle.")
+        failed_block = run_directory(args.run_id) / "block"
+        if args.command in {"block", "unblock"} and state["status"] == "failed":
+            if args.occurrence_id != state["current_step_id"]:
+                raise SystemExit(f"Name the failed step: {state['current_step_id']}")
+            if args.command == "block":
+                if failed_block.is_file() or not args.reason.strip():
+                    raise SystemExit("One blocker with specific evidence is recorded for a failed step.")
+                failed_block.write_text(args.reason.strip() + "\n")
+            else:
+                if not failed_block.is_file() or not args.evidence.strip():
+                    raise SystemExit("An existing blocker and specific resolution evidence are required.")
+                (run_directory(args.run_id) / "block-resolved").write_text(failed_block.read_text() + args.evidence.strip() + "\n")
+                failed_block.unlink()
+            print(json.dumps(describe(state), indent=2, ensure_ascii=False))
+            return
+        if args.command == "resume" and failed_block.is_file():
+            raise SystemExit("This failed step is blocked. Record the actual resolution with speckit-flow unblock before the resume.")
         saved_inputs = run_inputs(args.run_id)
         stage_gates = list(gates(definition(args.run_id)["steps"]))
         inputs = {stage["verdict_input"]: "" for stage in stage_gates}

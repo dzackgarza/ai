@@ -317,6 +317,14 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
             refused = command(runner, "advance", state["run_id"], state["occurrence_id"], "received", ok=False)
             self.assertNotEqual(refused.returncode, 0, refused.stdout)
+            failed_step = json.loads((run / "state.json").read_text())["current_step_id"]
+            command(runner, "block", state["run_id"], failed_step, "fixture cause")
+            index = json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
+            blocked = next(entry for entry in index if entry["run_id"] == state["run_id"])
+            self.assertEqual((blocked["state"], blocked["block"]), ("blocked", "fixture cause"))
+            held = command(runner, "resume", state["run_id"], ok=False)
+            self.assertIn("speckit-flow unblock", held.stderr + held.stdout)
+            command(runner, "unblock", state["run_id"], failed_step, "fixture resolution")
             fixture_review(review, "accepted", {"kind": publication_kind, "ref": "refs/heads/main"})
             state = json.loads(command(runner, "resume", state["run_id"]).stdout)
             self.assertEqual(state["current_step_id"], "deliver-task", state)

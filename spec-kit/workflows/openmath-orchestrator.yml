@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.1.0
+  version: 3.2.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -69,15 +69,14 @@ steps:
       index lists, for each checkout of the project, each open run with its state, its step and, where
       known, its holder chat. Do not browse run directories and do not read chat replies to find a lane.
       Take the first index entry, in the order of the index, that this cycle has not acted on and that
-      is due, and name the lane. no_index: a project has no lanes.json, one of its chats is idle and none
-      is busy. review_pending: the entry''s state is review_pending. author_idle: the entry''s state is
-      paused or review_issued and its holder chat is idle; an entry with no holder is due when no chat
-      of its project is busy. engine_failed: the entry''s state is failed. unsettled: the entry''s state
-      is unsettled and the owning issue of its task has no comment that names the run. task_ready: capacity
-      is {{ steps.capacity.output.choice }}; when it is free, an approved open task has complete prerequisites,
-      no entry other than a retired_workflow entry and a free chat. none_due: no entry is due. An entry
-      in state review_running, review_failed, blocked or retired_workflow is not due, and neither is an
-      entry whose holder chat is busy.'
+      is due, and name the lane. no_index: a project has no lanes.json and one of its chats is idle. review_pending:
+      the entry''s state is review_pending. author_idle: the entry''s state is paused or review_issued
+      and its holder chat is idle; an entry with no holder is due when no chat of its project is busy.
+      engine_failed: the entry''s state is failed. unsettled: the entry''s state is unsettled and the
+      owning issue of its task has no comment that names the run. task_ready: capacity is {{ steps.capacity.output.choice
+      }}; when it is free, an approved open task has complete prerequisites, no entry other than a retired_workflow
+      entry and a free chat. none_due: no entry is due. An entry in state review_running, review_failed,
+      blocked or retired_workflow is not due, and neither is an entry whose holder chat is busy.'
     options:
     - no_index
     - review_pending
@@ -135,13 +134,17 @@ steps:
       - id: repair-engine
         type: gate
         verdict_input: repair_engine_result
-        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state failed. Read the failed
-          step''s stderr in the run''s state.json (openmath-status files get PROJECT CHECKOUT/.specify/workflows/runs/RUN_ID/state.json
-          --output FILE). When the cause is tooling of this machine or of the worker image, repair it
-          at its owner first. Then send the holder, or an idle chat of the project: cd CHECKOUT && speckit-flow
-          resume RUN_ID . Send that one line and nothing else: no task text, no summary, no finding and
-          no opinion go through chat. Choose blocked when the cause is outside your reach; record it with
-          speckit-flow block.'
+        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state failed at step STEP. Read
+          the failed step''s stderr in the run''s state.json (openmath-status files get PROJECT CHECKOUT/.specify/workflows/runs/RUN_ID/state.json
+          --output FILE). When the cause is tooling of this machine or of the worker image and you can
+          repair it, repair it at its owner first. Then send the holder, or an idle chat of the project:
+          cd CHECKOUT && speckit-flow resume RUN_ID . blocked: the repair needs an action that you cannot
+          do (a privileged command, an owner decision, an external service). Send that chat instead: cd
+          CHECKOUT && speckit-flow block RUN_ID STEP ''CAUSE'' , where CAUSE is one sentence that names
+          the failing command and the action that removes the failure. The entry then has state blocked
+          with that cause, and no cycle diagnoses it again. Do not block this cycle: the other lanes continue.
+          Send that one line and nothing else: no task text, no summary, no finding and no opinion go
+          through chat.'
         options:
         - sent
         - blocked
