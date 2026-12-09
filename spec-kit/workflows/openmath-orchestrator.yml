@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.2.0
+  version: 3.2.1
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -48,9 +48,10 @@ steps:
 - id: capacity
   type: gate
   verdict_input: capacity_result
-  message: 'Read the provider meter (openmath-status meter), the free disk of the host and of the worker
-    VM, and the number of chats against the VM limit. free: a new task may start. full: the cycle continues
-    runs that exist and starts no new task.'
+  message: 'Read the provider meter (openmath-status meter), the free disk of the host (df -h /) and of
+    the worker VM (openmath-status vm resources), and the number of chats against the VM limit (openmath-status
+    status --json). free: a new task may start. full: the cycle continues runs that exist and starts no
+    new task.'
   options:
   - free
   - full

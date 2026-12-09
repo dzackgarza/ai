@@ -726,13 +726,18 @@ def main() -> None:
         return
     if args.command == "lanes":
         root = index_root()
-        for directory, names, _ in os.walk(root):
-            names[:] = [name for name in names if name != ".git"]
-            if (Path(directory) / ".specify/workflows/runs").is_dir():
-                os.chdir(directory)
-                os.environ["SPECIFY_INIT_DIR"] = directory
-                with lock():
-                    pass
+        listed = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"], cwd=root, text=True).split("\0")
+        checkouts = set()
+        for top in [root, *(Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree "))]:
+            for directory, names, _ in os.walk(top):
+                names[:] = [name for name in names if name != ".git"]
+                if (Path(directory) / ".specify/workflows/runs").is_dir():
+                    checkouts.add(directory)
+        for directory in sorted(checkouts):
+            os.chdir(directory)
+            os.environ["SPECIFY_INIT_DIR"] = directory
+            with lock():
+                pass
         print((root / ".specify/workflows/lanes.json").read_text(), end="")
         return
     if args.command == "attempt":
