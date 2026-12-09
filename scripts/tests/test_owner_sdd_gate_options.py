@@ -201,6 +201,26 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), self.git("rev-parse", "HEAD"))
 
+    def test_landed_task_unit_waits_for_the_next_unit(self):
+        env, hosted, _ = self.enrolled_feature()
+        result, state = self.flow("start", "fixture landed unit", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "source", env=env)
+        first_gate = state["occurrence_id"]
+        planned = self.git("rev-parse", "HEAD")
+
+        (self.workspace / "first.txt").write_text("first\n")
+        self.git("add", "first.txt")
+        (run / "commit-message.txt").write_text("T001 Write first.txt\n")
+        result, state = self.flow("advance", run_id, first_gate, "task_done", env=env)
+        self.assertEqual((result.returncode, state["status"]), (0, "paused"), state)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        self.assertNotEqual(state["occurrence_id"], first_gate)
+        self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), self.git("rev-parse", "HEAD"))
+
     def test_too_large_unit_stops_implementation_until_its_decomposition_completes(self):
         env, hosted, feature = self.enrolled_feature()
         result, state = self.flow("start", "fixture too large unit", env=env)
