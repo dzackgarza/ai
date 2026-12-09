@@ -2,9 +2,11 @@
 """Print the chats and the lane index of every Open Math project that has a repository.
 
 Output: one JSON object. Its keys are repositories (OWNER/NAME). Each value has
-`chats` (chat, state, whether its agent runs, queued messages, model of the last turn), `lanes` (the
+`chats` (chat, state, IDs of queued messages, model of the last turn), `lanes` (the
 project's .specify/workflows/lanes.json) and `reclaim` (its
 .specify/workflows/reclaim.json). A file that the project does not have is null.
+A chat is busy when its agent runs a turn or one of its swarms runs; otherwise
+it is idle. A message queued in a chat that has no agent does not make it busy.
 """
 
 import json
@@ -39,8 +41,9 @@ def main() -> None:
             continue
         project = projects.setdefault(chat["repository"]["repository"], {"chats": []})
         project["chats"].append({
-            "chat": chat["ref"]["session"], "state": chat["state"], "live": chat["live"], "queued": len(chat["queue"]),
-            "model": chat["turn_model"],
+            "chat": chat["ref"]["session"],
+            "state": "busy" if chat["active_swarms"] or (chat["live"] and chat["state"] != "Idle") else "idle",
+            "queued": [message["id"] for message in chat["queue"]], "model": chat["turn_model"],
         })
     wanted = [(repository, name) for repository in projects for name in FILES]
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor() as pool:
