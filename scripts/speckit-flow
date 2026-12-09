@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from contextlib import contextmanager, ExitStack
@@ -71,6 +72,25 @@ def native(*args: str) -> dict:
     if result.returncode and "run_id" not in value:
         raise SystemExit(result.returncode)
     return value
+
+
+def record_interruption(run_id: str) -> None:
+    interpreter = Path(shutil.which("specify")).read_text().splitlines()[0].removeprefix("#!")
+    subprocess.run(
+        [
+            interpreter,
+            "-c",
+            "import sys\n"
+            "from pathlib import Path\n"
+            "from specify_cli.workflows.engine import RunState, RunStatus\n"
+            "state = RunState.load(sys.argv[1], Path.cwd())\n"
+            "state.status = RunStatus.PAUSED\n"
+            "state.save()\n"
+            "state.append_log({'event': 'workflow_interrupted'})\n",
+            run_id,
+        ],
+        check=True,
+    )
 
 
 def output(value: dict) -> None:
@@ -1076,6 +1096,9 @@ def main() -> None:
             return
         if args.command == "resume" and failed_block.is_file():
             raise SystemExit("This failed step is blocked. Record the actual resolution with speckit-flow unblock before the resume.")
+        if args.command == "resume" and state["status"] == "running":
+            record_interruption(args.run_id)
+            state = current(args.run_id)
         saved_inputs = run_inputs(args.run_id)
         stage_gates = list(gates(definition(args.run_id)["steps"]))
         inputs = {stage["verdict_input"]: "" for stage in stage_gates}
