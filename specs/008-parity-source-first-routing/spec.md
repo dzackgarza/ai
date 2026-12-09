@@ -34,7 +34,12 @@ One new row in the Skills table, one changed skill description, and one new sect
 
 ## Evidence for the examples
 
-Recover the original records before writing the examples: `dzackgarza/agent-transcripts`, session `469e51e5-3393-4fae-b600-9c8fa72f5877` (pandoc-preview, QuickTeX) and session `7f770ddd-6c53-493a-adb9-259f882e9f31` (zotero-gui, fzf). Format of the definition files: `https://github.com/brennier/quicktex`, README, "Configuration".
+The original records are recovered, in `dzackgarza/agent-transcripts` at `dd2143484e79f4ca268a51ddba8c80222a8b1c7a`:
+
+- QuickTeX: `hosts/racknerd-dd7c4e1/claude/projects/-home-dzack-pandoc-preview-greenfield2/469e51e5-3393-4fae-b600-9c8fa72f5877.jsonl.zst`, records from 2026-06-16T23:05Z to 2026-06-17T15:20Z. Result in `dzackgarza/pandoc-preview` at `4df79ece`: `src-tauri/resources/snippets/quicktex_dict.vim`, `tests/proof/p81-quicktex-native.spec.ts`. Format of the definition files: `https://github.com/brennier/quicktex`, README, "Configuration".
+- fzf: `hosts/bahamut/claude/projects/-home-dzack-gitclones-zotero-gui/7f770ddd-6c53-493a-adb9-259f882e9f31.jsonl.zst`, records on 2026-06-21 from 17:12Z to 20:48Z. Result in `dzackgarza/zotero-gui` at `63e50926`: `package.json:36` lists `fzf` and no `fuse.js`.
+
+The gap at `08f283a8`: the request "add snippet expansion; users must be able to import the snippet files that they already have" names no tool, so the row at `AGENTS.global.md:251` does not match, and it has none of the words of the row at line 265. The words "parity" and "interop" do not occur in the skill.
 
 ## Out of scope
 

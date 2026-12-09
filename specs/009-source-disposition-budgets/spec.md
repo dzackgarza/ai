@@ -8,7 +8,7 @@ A loop that asks several external sources for each item of a batch can hang on o
 
 ## Solution
 
-One section, "External-source cascades", in `opencode/skills/zotero/SKILL.md`. `zotero-metadata-proof.md` links to it in one sentence. No new skill, gate, ledger file or code.
+One section, "External-source cascades", in `opencode/skills/zotero/SKILL.md`. `zotero-metadata-proof.md` links to it in one sentence. No new skill, gate or ledger file. One code correction (FR-009).
 
 ## Requirements
 
@@ -26,7 +26,8 @@ One section, "External-source cascades", in `opencode/skills/zotero/SKILL.md`. `
   A `needs_review` with status `decided` is legitimate. An `incomplete` search never claims exhaustion.
 - **FR-005 Resume.** A later agent reads the dispositions and asks no `queried` source again.
 - **FR-006 Calibration.** The section holds the two-hour to 44-second case with its recovered locator, and three items that show the distinction: an exact-ID edition conflict (`needs_review`, `decided`); a search in which each applicable source answered with no clean match (`exhausted`); a timed-out or quota-dead source with other sources unqueried (`incomplete`).
-- **FR-007 Application.** The section names the workflows that it governs: the metadata proof cascade and the acquisition ladder of the Zotero skill. `zotero-metadata-proof.md` gets one sentence with a link; its lanes, approval conditions and capsule shape do not change.
+- **FR-007 Application.** The section names the workflows that it governs: the metadata proof cascade and the PDF acquisition ladder. The ladder keeps the outcome words of its own ledger in `zotero-library`; the section maps them to the dispositions and does not rename them. `zotero-metadata-proof.md` gets one sentence with a link; its lanes, approval conditions and capsule shape do not change.
+- **FR-009 Literature script.** `literature-review/scripts/lit_search.py` prints, in its combined output, each requested source with its answer state and error. `literature-review.md` links the section.
 - **FR-008 Downstream.** When a PR carries results of such a cascade, its description cites the search status of the affected items. No QC gate is added in `ai-review-ci`.
 
 ## Acceptance
@@ -37,7 +38,14 @@ One section, "External-source cascades", in `opencode/skills/zotero/SKILL.md`. `
 
 ## Evidence for the case
 
-Recover before writing: `dzackgarza/agent-transcripts`, the Zotero metadata session that the workstream report cites as `7a344105`, records about the HTTP timeouts and the Google Books quota; and the commit of the Zotero tooling that added the timeouts.
+Established on 2026-12-09:
+
+- The primary record is commit `172b0351f44e99e224830a276290c6df19df76ae` of `dzackgarza/zotero-library` (2026-06-21). Its body gives the cause: `urllib.urlopen` had no timeout, so a stalled connection blocked the run; it adds `HTTP_TIMEOUT_SECONDS=30`. Google Books had a spent daily quota and sat early in the cascade, so nearly every book spent about 155 seconds in retry backoff on it.
+- The transcript that the report anchors (`7a344105`) is not on `rack`. The report itself is in the memory vault: `global/references/claude-workstream-inefficiency-report-2026-06-16-to-2026-06-23`, lines 138-147.
+- The engine of the case no longer exists; commit `854914b6` of `zotero-library` replaced it. Today `lib/resolve.py` has `_TIMEOUT = 30`, and its `_get_json` returns `None` alike for a timeout, a network error and a bad body, so a caller cannot tell "did not answer" from "has no record".
+- `zotero-library` `PDF_ACQUISITION.md` already has a per-item ledger (`work/<KEY>/pdf.md`) with its own closed outcome words and a skip rule for settled (item, source) pairs. `opencode/skills/zotero/SKILL.md` lines 364-368 point to it.
+- `opencode/skills/zotero` did not change between the revision that the issue cites and `08f283a8`. `SKILL.md` does not link `zotero-metadata-proof.md`.
+- The multi-source literature script (`literature-review/scripts/lit_search.py`) has a 30-second timeout and drops each source's error from its combined output.
 
 ## Out of scope
 

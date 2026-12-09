@@ -8,7 +8,7 @@
 
 ## Solution
 
-Rewrite the "Plan ownership" section of the `plan` skill. Add one "Resume" paragraph and three calibration cases to it. No new ledger, file or gate.
+One runbook section, "Resuming an assignment", in `spec-kit/workflows/README.md` holds the resume rule and the cases (FR-003 to FR-006). An agent that asks how to resume looks there, and the sentence that contradicts the rule is there ("Single entry point", lines 199-202). The `plan` skill's "Plan ownership" section states the owners (FR-001) and links to it. The other texts with the same conflict are corrected and link to it. No new ledger, file or gate; `AGENTS.global.md` does not change.
 
 ## Requirements
 
@@ -33,6 +33,7 @@ Rewrite the "Plan ownership" section of the `plan` skill. Add one "Resume" parag
   1. An issue status says "done" and `tasks.md` has an unchecked task: the task is open.
   2. A software plan is accepted and committed, with no code yet: the state is "implementation not started". The agent starts execution. This is the pandoc-preview ratification incident (negative case): an agent reported "ratification not done" for a committed corrected plan.
   3. A mathematical plan is approved and no statement run exists for its tasks: the agent does not start the proof; the statement run comes first.
+- **FR-008 Other texts.** `project-initialization` and the runbook sentence at lines 199-202 are corrected to FR-001. The `agent-memory` skill names plan cards as the plan store; its text is corrected in `dzackgarza/agent-memory`, and the installed checkout is brought to that revision. The plan-card commands stay.
 - **FR-007** The "approval" instruction elsewhere in the skill is read with FR-004: where the skill asks for approval of a plan, it names plan-only work.
 
 ## Acceptance
@@ -43,8 +44,12 @@ Rewrite the "Plan ownership" section of the `plan` skill. Add one "Resume" parag
 
 ## Evidence for the incident
 
-Recover the record before writing case 2: `dzackgarza/agent-transcripts`, session `469e51e5-3393-4fae-b600-9c8fa72f5877` (pandoc-preview), the planning thread about ratification.
+The record is recovered: `dzackgarza/agent-transcripts` at `9e745d221bcb6c1f181d164567fcc04b793aca59`, `hosts/racknerd-dd7c4e1/claude/projects/-home-dzack-pandoc-preview-greenfield2/469e51e5-3393-4fae-b600-9c8fa72f5877.jsonl.zst`, JSONL lines 609-643 (2026-06-18).
+
+What happened: the owner commissioned a roadmap and eight phase plans, corrected them, and had them committed. Asked if the work was done, the agent listed the plans as unratified proposals and then reported "ratification: not done" as an open item. The committed, corrected plan was the ratification; the only open item was implementation. The agent had also written a "pending ratification" gate into each plan and into the project's `AGENTS.md`, so the invented state was stored where the next reader would take it for authority.
+
+Case 2 of FR-006 states both defects: the invented approval state, and its storage in the planning artifacts. Other texts that send an agent to the issue or to memory for plan state, found by the same reading: the `project-initialization` skill, the `agent-memory` skill (plan cards) and the runbook section "Single entry point".
 
 ## Out of scope
 
-`speckit-plan`, the runbook, agent-memory tooling, issue #22.
+`speckit-plan`, agent-memory tooling, issue #22.

@@ -1,27 +1,44 @@
-# Which recovery and isolation practices preserve progress in long agent loops
+# A recovery and isolation rule for long agent loops
 
-**Issue**: [dzackgarza/ai#15](https://github.com/dzackgarza/ai/issues/15), section "Current contract". Research route: the deliverable is evidence and, where the evidence requires it, the smallest change at the owner of a mechanism.
+**Issue**: [dzackgarza/ai#15](https://github.com/dzackgarza/ai/issues/15), section "Current contract".
 
-## Question
+## Problem
 
-Across the native long-horizon workflows, which existing mechanisms let interrupted work resume and reach its original acceptance, with no duplicated and no skipped work, and what is missing?
+A coordinator gives the units of one assignment to workers through several rounds. A stop (for example at the usage limit) can fall before a unit's effect, after it and before its report, or in the middle of an edit. A fresh coordinator then repeats work, skips work, or throws away half-made work. A second writer in the same checkout can break the first writer's check or commit its files.
+
+## Solution
+
+No ledger, scheduler or new engine. Three rules and two decision diagrams, in one short reference card of the `procedure-enforcement` skill.
+
+1. **The key lands with the effect.** A loop uses the plan that it already has. Each unit that writes has a stable key that lands on the same surface as its effect:
+
+   | Loop | Key | Where it lands |
+   | --- | --- | --- |
+   | Task list | Task ID | The checkbox, in the same commit as the work |
+   | PR feedback | The collector's finding ID | A commit trailer `Finding: <ID>`; the reply on the thread |
+   | Runs of one checkout | Run ID | The pending gate of the run |
+
+2. **After any stop, observe; do not trust a report.** For each unit the coordinator walks [`reconcile.dot`](reconcile.dot): it reads the effect surface for the key, checks for a live worker, then looks for unlanded changes and runs the unit's check. Half-made work is kept and continued.
+3. **Before a second writer starts,** the coordinator walks [`execution-mode.dot`](execution-mode.dot). One writer for a checkout is the default. Parts of one unit run at the same time only when their paths and their checks are separate and no worker changes Git state; the unit's author lands them as one commit.
 
 ## Requirements
 
-- **FR-001 Inventory of what exists.** For each mechanism, state what it records and what it resumes from, with source locators: native run records and `speckit-flow next`/`resume`; the lane index and the orchestrator's handling of held runs and worktree reclaim; Control Plane and harness session resume; the OPEN-PENDING recovery of the canonical PR-feedback collector; shared-worktree ownership rules.
-- **FR-002 Incidents.** Recover real incidents with transcript or source anchors: at least one usage-limit or other interruption of a multi-round loop, and at least one concurrent-writer conflict. The PR #7 account alone is not an anchor. The December 9 lane-blocking defect is corrected and is context only.
-- **FR-003 Two interruption cases.** On a real run, show recovery from (a) an interruption before an external effect (a push, a GitHub reply) and (b) an interruption after the effect succeeded and before its acknowledgment was recorded. For each, read the external state (remote ref, thread state) and show that the resumed run neither repeats the effect nor skips it.
-- **FR-004 Isolation comparison.** On real overlapping files and shared Git state (index, HEAD, stash), compare: one shared tree with serialized writers; one shared tree with disjoint files; isolated worktrees. Record what each prevents and what it costs.
-- **FR-005 Result.** One table: mechanism, the cases for which it is sufficient, the case that it misses. For each miss, adapt the simplest supported mechanism at its owner (the workflow YAML, `speckit-flow`, or `ai-review-ci` for PR feedback). Each such change is its own bug or feature run with its own test. No resume ledger and no scheduler is added.
-- **FR-006 Proof of effect.** For each change of FR-005, a real interrupted piece of work resumes and reaches its original acceptance with no unrelated change. A plumbing test alone does not count.
-- **FR-007 Record.** The inventory, the incidents, the two demonstrations, the comparison and the table go in one report in `docs/` of this repository, and a summary comment on #15 links it.
+- **FR-001 Card.** `opencode/skills/procedure-enforcement/references/` gets the card with the three rules, the table and both diagrams (rendered from the `.dot` files, which move there). It says that `speckit-flow lanes` is the read of runs and holders.
+- **FR-002 Links.** The dispatch step of `opencode/agents/orchestrator.md`, the runbook's lane section and the PR-feedback convergence card link to the card. None restates it.
+- **FR-003 Incidents.** The card cites at least one real interruption and one real concurrent-writer conflict with a transcript or source locator. The PR #7 account alone is not an anchor.
+- **FR-004 Demonstration.** One real run on real work in `~/ai` under the card, recorded on #15:
+  - a stop before any effect of a unit: the unit is started once and one effect exists;
+  - a stop after the effect landed and before any report: the unit is seen complete from its key, and no second worker starts;
+  - a stop with half-made edits: a fresh worker continues from them;
+  - two writers with one shared check, in a disposable worktree: first without the rule (the second writer's check fails on the first writer's half-made file), then serialized under the rule.
+- **FR-005 Gaps.** When the demonstration shows a case that an existing mechanism (`speckit-flow`, the workflow YAML, the PR-feedback collector) gets wrong, the correction is its own bug run at that owner.
 
 ## Acceptance
 
-- Each incident has an anchor that opens.
-- Each of the two interruption cases has the external-state readback before and after the resume.
-- The table of FR-005 has no mechanism without a stated limit or "none found in the tested cases".
+- `dot -Tsvg` parses both diagrams, and each leaf of each diagram is reached by one case of the card or of FR-004.
+- Each of the four demonstrations has its record on #15, with the external state read before and after.
+- The three linking texts hold a link and no copy of a rule.
 
 ## Out of scope
 
-State ownership wording (#21); PR-feedback integration (#39); mathematical search state (#53).
+State ownership wording (#21); PR-feedback integration (#39); task-bound commits (#50); mathematical search state (#53).

@@ -6,6 +6,14 @@
 
 Each agent session starts the MCP servers of `mcp/mcp-servers.yml` and of the harness overrides. Some are long-lived local processes that few sessions use; some duplicate a native harness tool, a CLI or an LSP. The old five-server inventory and its 80% estimate are stale.
 
+## Established facts (2026-12-09)
+
+- `mcp/mcp-servers.yml` has eight entries: `improved-webtools`, `lean-lsp`, `blender`, `blender-b`, `unreal`, `node_repl`, `aseprite`, `octo`. Its only scoping field is `exclude_harnesses`, used once. Each other definition goes to each harness on each host.
+- `rack`: OpenCode has `lean-lsp`, `blender`, `blender-b`, `unreal`, `aseprite`, `octo`. Claude Code, Codex, Amp and Qwen have `sdl-mcp`, `improved-webtools` and `octo`. `sdl-mcp` left the manifest in `a45918f`, and nothing listens on its port 39150. `improved-webtools` there starts from the repository's old name. The sync has not run on `rack` since `a45918f`; a sync today adds `lean-lsp`, `blender`, `blender-b`, `unreal` and `aseprite` to those four harnesses. `rack` has no Blender, Aseprite or Unreal Editor.
+- `bahamut` (reached with `ssh -F ~/.config/bahamut-login/client.conf bahamut` while the laptop tunnel is up): OpenCode as on `rack`; Claude Code has `improved-webtools` and `lean-lsp`; Codex, Amp, Gemini and Antigravity have `aseprite`, `blender`, `blender-b`, `improved-webtools`, `lean-lsp`, `unreal` (Codex also `node_repl`).
+- No Serena definition and no Serena process exists on either host.
+- Not yet measured: memory and process cost (FR-002), and the six symbol operations (FR-004).
+
 ## Requirements
 
 - **FR-001 Inventory.** For each host (`rack`, `bahamut`) and each harness (Claude Code, OpenCode, Codex), list each effective enabled MCP definition, with its source file and its kind: local persistent process, remote endpoint, or app-owned section (for example `node_repl`). Serena's presence is checked in the effective configs, not assumed.
@@ -19,6 +27,27 @@ Each agent session starts the MCP servers of `mcp/mcp-servers.yml` and of the ha
 - **FR-005 improved-webtools.** Its search, fetch and domain adapters stay at its maintained owner. No `webtools-manager` copy.
 - **FR-006 Change.** The manifest and the harness configs are edited to the decisions. The canonical tool-discovery text (the Skills table and the tool rows of `AGENTS.global.md`) names the surface for each removed interface.
 - **FR-007 Result.** The measurement of FR-002 is repeated on the same workload after the change. The before and after numbers, the decision table and the six operation checks go in one comment on #2.
+
+## Proposed decisions (from the facts; T001 and T002 confirm them)
+
+| Definition | Decision | Reason |
+| --- | --- | --- |
+| `sdl-mcp` on `rack` | Remove | Not in the manifest; endpoint dead |
+| `node_repl` | Unchanged | Owned by the desktop application |
+| `octo` | Keep | Remote; no local process |
+| `blender`, `blender-b`, `unreal`, `aseprite` | Project scope: `~/Dropbox/yipe-remake` on `bahamut` | The only project with their files; `rack` has no editor |
+| `lean-lsp` | Keep in every session | Lean calls come from directories that are not Lean projects |
+| `improved-webtools` | Replace the MCP server by the same repository's command, after the same calls give the same output through both | The server keeps no state and starts a process for each call |
+
+Project scope needs one new manifest field, `projects`: the sync writes such a definition into the project-level configuration of each listed directory (Claude Code, OpenCode, Codex) and into no user-level section. A harness with no project-level place keeps the definition at user level.
+
+For the symbol operations of FR-004: no mature command-line client was found for references, rename and symbol range. The earlier design proposes two short scripts over Jedi (Python) and ts-morph (TypeScript), in one skill.
+
+## Owner decisions
+
+- **OD-1** The two scripts are hand-written glue over mature libraries. Default: they are written. Alternative: `@lsproxy/cli` with a language server for each language.
+- **OD-2** `lean-lsp` in Claude Code holds one Lean server (about 67 MB) for each session, and few Claude Code sessions call it. Default: it stays. Alternative: exclude Claude Code.
+- **OD-3** Antigravity has no project scope and starts the editor servers in each session on `bahamut`. Default: they stay there. Alternative: exclude Antigravity.
 
 ## Acceptance
 

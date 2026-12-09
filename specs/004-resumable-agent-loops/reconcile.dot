@@ -1,0 +1,21 @@
+digraph reconcile {
+  rankdir=TB;
+  node [shape=diamond];
+  surface [label="Does the effect surface of the unit answer?"];
+  key [label="Is the key of the unit on the effect surface?"];
+  live [label="Does a worker run on the unit?"];
+  exists [label="Does a change that is not landed exist in the paths of the unit?"];
+  check [label="Does the check of the unit pass?"];
+  node [shape=box];
+  unknown; skip; leave; start; land; continue;
+  surface -> unknown [label="no"];
+  surface -> key [label="yes"];
+  key -> skip [label="yes"];
+  key -> live [label="no"];
+  live -> leave [label="yes"];
+  live -> exists [label="no"];
+  exists -> start [label="no"];
+  exists -> check [label="yes"];
+  check -> land [label="yes"];
+  check -> continue [label="no"];
+}
