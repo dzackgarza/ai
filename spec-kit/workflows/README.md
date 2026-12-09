@@ -1042,6 +1042,9 @@ orchestration run of an earlier graph is retired; start its successor with
 
 ### Lane index
 
+After a stop, and before a second writer starts in a checkout, follow
+[resumable loops](../../opencode/skills/procedure-enforcement/references/resumable-loops.md).
+
 Every `speckit-flow` command rewrites `.specify/workflows/lanes.json` in the
 main checkout of the repository (the parent of the Git common directory). When
 that checkout is inside another initialized Spec Kit project, for example a

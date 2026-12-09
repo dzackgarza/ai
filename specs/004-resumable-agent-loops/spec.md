@@ -18,8 +18,8 @@ No ledger, scheduler or new engine. Three rules and two decision diagrams, in on
    | PR feedback | The collector's finding ID | A commit trailer `Finding: <ID>`; the reply on the thread |
    | Runs of one checkout | Run ID | The pending gate of the run |
 
-2. **After any stop, observe; do not trust a report.** For each unit the coordinator walks [`reconcile.dot`](reconcile.dot): it reads the effect surface for the key, checks for a live worker, then looks for unlanded changes and runs the unit's check. Half-made work is kept and continued.
-3. **Before a second writer starts,** the coordinator walks [`execution-mode.dot`](execution-mode.dot). One writer for a checkout is the default. Parts of one unit run at the same time only when their paths and their checks are separate and no worker changes Git state; the unit's author lands them as one commit.
+2. **After any stop, observe; do not trust a report.** For each unit the coordinator walks [`reconcile.dot`](../../opencode/skills/procedure-enforcement/references/reconcile.dot): it reads the effect surface for the key, checks for a live worker, then looks for unlanded changes and runs the unit's check. Half-made work is kept and continued.
+3. **Before a second writer starts,** the coordinator walks [`execution-mode.dot`](../../opencode/skills/procedure-enforcement/references/execution-mode.dot). One writer for a checkout is the default. Parts of one unit run at the same time only when their paths and their checks are separate and no worker changes Git state; the unit's author lands them as one commit.
 
 ## Requirements
 

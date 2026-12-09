@@ -52,6 +52,8 @@ until the next authorized wakeup.
    - one red and one post-fix run, the full log path, and the instruction to inspect the first failure before another attempt,
    - explicit ownership and budgets for any required build, installation, live-service test, or CI observation,
    - explicit scope limits and an instruction not to commit or push.
+
+   After any stop, and before a second writer starts, follow [resumable loops](../skills/procedure-enforcement/references/resumable-loops.md).
 4. **Audit before integration:** On every subagent return:
    - read `git diff` and `git status` directly,
    - inspect and reuse the real boundary proof while its code/test/fixture/environment inputs are unchanged (retain the original meaningful red evidence for bugs),
