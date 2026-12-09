@@ -29,9 +29,15 @@ The owner uses it to direct agent work into one workflow:
 
 1. The agent edits.
 2. The agent gets feedback from one focused test: one small file or one exact case.
-3. The agent commits and pushes.
-4. The commit hook, the push hook and CI run the checks that they own. They decide when a
-   check runs and which check runs.
+3. The agent stages its paths and advances its Spec Kit task. The workflow commits and
+   pushes at the task and milestone boundaries that planning fixed. The agent does neither.
+4. The workflow's commit, the Git hooks and CI run the checks that they own. Planning
+   decided, before implementation, which check runs at which boundary and what it must
+   show. The agent does not change the time, the scope or the acceptance criteria.
+
+A commit is one complete task. When a task does not pass its checks after a large effort,
+the task is too large: a new planning agent divides it, and the implementing agent does
+not. `AGENTS.global.md`, *Git delivery*, gives the full rule.
 
 Agents did not stay in this workflow when each recipe was public. An agent ran a suite, a
 linter, a build or a hook recipe by hand, read the output, and ran it again. Three results
@@ -48,7 +54,7 @@ Visibility removes that path:
 | Visibility | Recipes | Caller |
 | --- | --- | --- |
 | Public | A focused check of the edit that gives its result in seconds, 60 at most. | Agents, people. |
-| `[private]` | Each other recipe and each alias to it: installation, builds, formatting, suite runs, debt checks, serving, export, Git hooks, CI. | People, Git hooks, CI, other recipes. |
+| `[private]` | Each other recipe and each alias to it: installation, builds, formatting, suite runs, debt checks, serving, export, Git hooks, CI. | Spec Kit workflow steps, Git hooks, CI, other recipes, people. |
 
 ### Feedback layers
 
@@ -58,8 +64,8 @@ and can be stricter.
 | Layer | Trigger | Scope |
 | --- | --- | --- |
 | 1. Public recipe | The agent, in the edit loop | One file or one exact case. |
-| 2. Commit hook | `git commit` | The staged files. |
-| 3. Push hook | `git push` | The outgoing changes. |
+| 2. Commit hook | The workflow's commit at a task boundary | The acceptance of that task. |
+| 3. Push hook | The workflow's push at a milestone | The acceptance of that milestone. |
 | 4. CI | The pushed commit | The whole project: full suites, full static analysis, builds. |
 | 5. PR review | The pull request | The whole change, with judgement. |
 
@@ -117,7 +123,7 @@ across harnesses. The denial is the intended result, not an obstacle. After a de
 | --- | --- |
 | Feedback on an edit | Run the public focused recipe on the one file or case. |
 | Feedback, and no focused recipe selects the file | Add a public recipe with a file or case selector, as `test-file FILE [CASE]` does. |
-| The lint, build or suite result | Commit and push. The hooks and CI run those checks and report. |
+| The lint, build or suite result | Complete the task and advance its Spec Kit stage. The workflow commits, and its checks report. |
 
 Three actions defeat the policy and are not permitted:
 
@@ -270,9 +276,9 @@ measured bound. Preloads and collection must not install dependencies or rebuild
 application. Reuse a prepared debug binary or asset until its actual inputs change;
 document-only changes do not force a release build or provisioning.
 
-Keep full acceptance in CI and the documented delivery milestone. Run it once for
-the accepted inputs, then repeat only affected checks after repairs. Do not add
-builds, cache sweeps, installs, or full suites to every checkpoint hook.
+The plan assigns each acceptance check to a task boundary, a milestone boundary or CI.
+The workflow runs it there, once for the accepted inputs, and repeats only affected
+checks after repairs. No other caller runs it.
 
 ### One entry point per concern
 
