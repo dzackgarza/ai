@@ -452,6 +452,8 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
     if (directory / "holder").is_file():
         entry["holder"] = (directory / "holder").read_text().strip()
         entry["handed"] = handovers(directory)
+    if state["workflow_id"] == "review":
+        entry["request"] = inputs["request"]
     if retired_graph(state, inputs):
         entry["state"] = "retired_workflow"
         return entry
@@ -497,6 +499,10 @@ def publish_lanes() -> None:
         lane(state, reviews) for state in states
         if state["status"] != "completed" and state["run_id"] not in superseded and state["workflow_id"] in WORKFLOWS
     ]
+    retired = {entry["run_id"] for entry in runs if entry["state"] == "retired_workflow"}
+    for entry in runs:
+        if entry["workflow"] == "review" and Path(entry["request"]).parts[-3] in retired:
+            entry["state"] = "retired_workflow"
     index = root / ".specify/workflows/lanes.json"
     index.parent.mkdir(parents=True, exist_ok=True)
     if subprocess.run(["git", "check-ignore", "-q", str(index)], cwd=root).returncode:

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.4.0
+  version: 3.4.1
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -140,8 +140,10 @@ steps:
           verdict_input: resume_author_result
           message: 'The index entry of run RUN_ID in checkout CHECKOUT has state paused or review_issued.
             Send its holder, or an idle chat of the project when the entry has no holder: `git -C ~/ai
-            pull -q --ff-only && cd CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. The message is
-            that one command line, copied exactly with the names filled in, and nothing else: no task
+            pull -q --ff-only && cd CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. An entry of workflow
+            review with no holder goes to a chat that uses the reviewer model of the repository''s standing
+            rules and is not the holder of the run that owns the entry''s request directory. The message
+            is that one command line, copied exactly with the names filled in, and nothing else: no task
             text, no summary, no finding and no opinion go through chat. The command''s own output tells
             the chat what to do.'
           options:

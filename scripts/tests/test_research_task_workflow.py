@@ -165,7 +165,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 self.assertEqual(review["current_step_id"], "reconstruct", review)
                 self.assertEqual(author_lane()["state"], "review_running")
                 self.assertEqual(
-                    [entry["holder"] for entry in lanes() if entry["run_id"] == review["run_id"]], ["chat-reviewer"],
+                    [(entry["holder"], entry["request"]) for entry in lanes() if entry["run_id"] == review["run_id"]],
+                    [("chat-reviewer", str(request))],
                 )
                 policies = json.loads((workspace / request / "policies.json").read_text())
                 (workspace / request / "reconstruction.md").write_text("Fixture reconstruction; not a real reading.\n")
