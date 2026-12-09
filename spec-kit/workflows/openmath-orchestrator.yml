@@ -35,7 +35,7 @@ inputs:
   repair_engine_result:
     type: string
     default: ''
-  return_to_planner_result:
+  return_to_planning_result:
     type: string
     default: ''
   start_task_result:
@@ -67,10 +67,11 @@ steps:
       on, and name its state. review_pending: a run is paused at an await-…-review gate and no review
       run exists for its request directory. author_idle: a run is paused at any other gate and its chat
       is idle. engine_failed: a run has status failed at a step other than proposition-not-settled-failure.
-      unsettled: a proof run failed at proposition-not-settled-failure and no planning run owns its task.
-      task_ready: capacity is {{ steps.capacity.output.choice }}; when it is free, an approved open task
-      has complete prerequisites, no run and a free chat. none_due: no lane is in one of these states;
-      a busy chat and a pending review are not due.'
+      unsettled: a proof run failed at proposition-not-settled-failure and the owning issue of its task
+      has no comment that names the run. task_ready: capacity is {{ steps.capacity.output.choice }}; when
+      it is free, an approved open task has complete prerequisites, no run at its plan revision and a
+      free chat. none_due: no lane is in one of these states; a busy chat and a pending review are not
+      due.'
     options:
     - review_pending
     - author_idle
@@ -124,18 +125,18 @@ steps:
         - reject
         on_reject: retry
       unsettled:
-      - id: return-to-planner
+      - id: return-to-planning
         type: gate
-        verdict_input: return_to_planner_result
-        message: 'The proof run ended at proposition-not-settled-failure. Its proposition does not change
-          and the solver does not get the same task again without a planning decision. Bind a planning
-          assignment for the same feature (runbook, Binding an assignment) and send a planner chat its
-          start command with the unsettled run''s directory. The planner reads attempts.md, and decomposition.json
-          when the run reduced P, and either adds the child statements as new tasks ahead of this one
-          or removes the task. Send that one line and nothing else: no task text, no summary, no finding
-          and no opinion go through chat.'
+        verdict_input: return_to_planning_result
+        message: 'The proof run RUN_ID ended at proposition-not-settled-failure. Its proposition does
+          not change, and the task gets no other proof run on its present plan revision. The decision
+          belongs to the feature''s planning authority: a new approved plan revision that puts the child
+          propositions of decomposition.json ahead of the task as tasks, or that removes the task. Put
+          one comment on the task''s owning issue: the run ID, the path of attempts.md, and the path of
+          decomposition.json when the run reduced P. Start nothing for this task until that plan revision
+          exists.'
         options:
-        - sent
+        - recorded
         - reject
         on_reject: retry
       task_ready:

@@ -794,11 +794,13 @@ def main() -> None:
                     if previous.get("domain") in MATHEMATICAL_DOMAINS:
                         if args.workflow != "research-task" or args.domain != previous["domain"]:
                             raise SystemExit("A mathematical proof run cannot return to statement planning or change domain.")
-                        if not retired_mathematical_task(predecessor) and not (
-                            predecessor["status"] == "failed" and predecessor.get("current_step_id") == "proposition-not-settled-failure"
-                        ):
+                        unsettled = predecessor["status"] == "failed" and predecessor.get("current_step_id") == "proposition-not-settled-failure"
+                        if not retired_mathematical_task(predecessor) and not unsettled:
                             raise SystemExit("Resume the same proof workflow against its original statement output.")
-                        if any(previous.get(key) != binding.get(key) for key in ("feature_directory", "task_ids", "plan_revision")):
+                        same_task = all(previous.get(key) == binding.get(key) for key in ("feature_directory", "task_ids"))
+                        if unsettled and not (same_task and previous.get("plan_revision") != binding.get("plan_revision")):
+                            raise SystemExit("An unsettled proposition gets another proof run only for the same task on a new approved plan revision.")
+                        if not unsettled and not (same_task and previous.get("plan_revision") == binding.get("plan_revision")):
                             raise SystemExit("Retiring the old mathematical route does not change its assigned task or approved revision.")
                     elif args.workflow == "research-task" and previous.get("feature_directory") == args.feature and previous.get("task_ids") == args.tasks:
                         terminal = predecessor["status"] == "failed" and predecessor.get("current_step_id") == "task-not-complete-failure"

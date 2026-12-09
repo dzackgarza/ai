@@ -662,9 +662,10 @@ one of two ways. Native comparison accepts `result : P` or `result : Not P`, and
 the run goes on to publication. Or the run stops at
 `proposition-not-settled-failure`: the budget is used, or the solver chose `fail`,
 or Lean checked a reduction of `P` to child propositions. A checked reduction is
-not a proof of `P`. The planner reads the run directory and adds the children as
-new tasks ahead of the task, or removes the task. A later proof run of the same
-task starts with `--supersede` and the same statement run.
+not a proof of `P`. The task gets no other proof run on its plan revision. The
+feature's planning authority reads the run directory and publishes a new plan
+revision that puts the children ahead of the task as tasks, or that removes the
+task.
 
 ### Review runs
 
@@ -728,8 +729,8 @@ Never reopen a delivered task, or resume an owner-paused project.
 The research driver runs [openmath-orchestrator.yml](openmath-orchestrator.yml).
 Each pass of its loop names the state of one lane and performs the one action
 that the state has in the graph: start a review run, resume an idle author,
-repair a failed engine step, return an unsettled proposition to the planner, or
-start a ready task. The driver reads lane state from the run records in each
+repair a failed engine step, record an unsettled proposition for the feature's
+planning authority, or start a ready task. The driver reads lane state from the run records in each
 repository. Each of its messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
