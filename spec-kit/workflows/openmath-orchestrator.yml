@@ -91,9 +91,10 @@ steps:
         verdict_input: start_review_result
         message: 'The author''s run is paused at an await-…-review gate, and its prepare-…-review step
           result names the request directory DIR. Send one message to a chat of the same project that
-          did not write the candidate, or tell the author to use its own new subagent: speckit-flow start
-          --workflow review --request DIR review:DIR . Send that one line and nothing else: no task text,
-          no summary, no finding and no opinion go through chat.'
+          did not write the candidate and that uses the reviewer model of the repository''s standing rules,
+          or tell the author to use its own new subagent: speckit-flow start --workflow review --request
+          DIR review:DIR . Send that one line and nothing else: no task text, no summary, no finding and
+          no opinion go through chat.'
         options:
         - sent
         - reject
