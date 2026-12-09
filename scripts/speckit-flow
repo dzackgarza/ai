@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 from contextlib import contextmanager, ExitStack
+from datetime import UTC, datetime
 from pathlib import Path
 from collections.abc import Iterator
 from typing import TypeVar
@@ -418,6 +419,21 @@ def lock(*, allocate=False) -> Iterator[None]:
             publish_lanes()
 
 
+HANDOVERS = 2
+ASSIGNMENT = (
+    "The orchestration cycle hands this run to {holder}. Do the pending stage now, without a confirmation from anyone, and "
+    "advance it. No one reads a reply in chat. When the stage needs a decision or an action that you cannot take, record "
+    "that on the run with speckit-flow block and stop."
+)
+
+
+def handovers(directory: Path) -> int:
+    handed = directory / "handed"
+    if handed.is_file() and handed.stat().st_mtime_ns >= (directory / "state.json").stat().st_mtime_ns:
+        return int(handed.read_text())
+    return 0
+
+
 def step_name(step_id: str) -> str:
     parts = step_id.split(":")
     return parts[1] if len(parts) == 3 else step_id
@@ -432,8 +448,10 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
         "tasks": inputs.get("task_ids", ""), "status": state["status"], "step": step, "state": "paused",
     }
     directory = Path(".specify/workflows/runs") / state["run_id"]
+    entry["updated"] = datetime.fromtimestamp((directory / "state.json").stat().st_mtime, UTC).isoformat(timespec="seconds")
     if (directory / "holder").is_file():
         entry["holder"] = (directory / "holder").read_text().strip()
+        entry["handed"] = handovers(directory)
     if retired_graph(state, inputs):
         entry["state"] = "retired_workflow"
         return entry
@@ -456,6 +474,8 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
     elif request and name.startswith("await-"):
         entry["request"] = str(request)
         entry["state"] = "review_issued"
+    if entry["state"] in {"paused", "review_issued"} and entry.get("handed", 0) >= HANDOVERS:
+        entry["state"] = "stalled"
     return entry
 
 
@@ -546,7 +566,10 @@ def require_work_context(run_id: str, current_occurrence: str, outcome: str) -> 
 def describe(state: dict, *, include_context: bool = False, holder: str = "") -> dict:
     run_id = state["run_id"]
     if holder:
-        (run_directory(run_id) / "holder").write_text(holder + "\n")
+        directory = run_directory(run_id)
+        (directory / "holder").write_text(holder + "\n")
+        (directory / "handed").write_text(f"{handovers(directory) + 1}\n")
+        state["assignment"] = ASSIGNMENT.format(holder=holder)
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
