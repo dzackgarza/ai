@@ -85,6 +85,15 @@ class DiskRepairTest(unittest.TestCase):
             "yes" if shutil.disk_usage(self.homes).free >= 20 << 30 else "no",
         )
 
+    def test_a_new_pass_supersedes_a_repair_run_that_stopped(self):
+        old = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)
+
+        new = self.command(self.runner, "start", "--workflow", "disk-repair", "--supersede", old["run_id"], "vm-disk:20261210", ok=False)
+
+        self.assertEqual(new.returncode, 0, new.stdout + new.stderr)
+        self.assertEqual(json.loads(new.stdout)["current_step_id"], "attribute", new.stdout)
+        lanes = json.loads(self.command(self.runner, "lanes").stdout)
+        self.assertEqual([entry["run_id"] for entry in lanes["."]], [json.loads(new.stdout)["run_id"]], lanes)
 
 if __name__ == "__main__":
     unittest.main()
