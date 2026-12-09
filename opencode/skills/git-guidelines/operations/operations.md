@@ -347,7 +347,6 @@ Completion still requires all applicable checks and findings to be resolved.
 Returned review feedback is owned by [[pr-feedback-triage/SKILL|pr-feedback-triage]].
 Load that skill before using GitHub mechanics; it owns collection, policy-routed disposition, first-principles remediation, thread-local replies, resolution, and convergence.
 This leaf supplies only staging, commit, push, authentication, and API mechanics.
-The review thread or comment surface is the only disposition audit trail; do not create a top-level disposition ledger or a tracked review-log file.
 
 ### Jules Review Delegation
 

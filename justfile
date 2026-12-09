@@ -113,6 +113,7 @@ install:
              "{{ agents_home }}" "{{ kilocode_home }}" "{{ opencode_root }}" "{{ home }}/.config/agents"
 
     ln -snf "{{ agents_md }}" "{{ claude_home }}/CLAUDE.md"
+    ln -snfT "{{ opencode_dir }}/workflows" "{{ claude_home }}/workflows"
     ln -snf "{{ agents_md }}" "{{ codex_home }}/AGENTS.md"
     ln -snf "{{ agents_md }}" "{{ gemini_home }}/GEMINI.md"
     ln -snf "{{ agents_md }}" "{{ kilo_home }}/AGENTS.md"
