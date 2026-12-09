@@ -150,10 +150,23 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
             def fixture_review(directory, disposition, publication=None):
                 request = directory.relative_to(workspace) if directory.is_absolute() else directory
+
+                def lanes():
+                    return json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
+
+                def author_lane():
+                    return next(entry for entry in lanes() if entry["run_id"] == request.parts[-3])
+
+                refused_early = author_lane()["status"] == "failed"
+                self.assertEqual(author_lane()["state"], "review_pending")
                 review = json.loads(command(
-                    runner, "start", "--workflow", "review", "--request", request, f"review:{request}",
+                    runner, "start", "--workflow", "review", "--holder", "chat-reviewer", "--request", request, f"review:{request}",
                 ).stdout)
                 self.assertEqual(review["current_step_id"], "reconstruct", review)
+                self.assertEqual(author_lane()["state"], "review_running")
+                self.assertEqual(
+                    [entry["holder"] for entry in lanes() if entry["run_id"] == review["run_id"]], ["chat-reviewer"],
+                )
                 policies = json.loads((workspace / request / "policies.json").read_text())
                 (workspace / request / "reconstruction.md").write_text("Fixture reconstruction; not a real reading.\n")
                 review = advance(review, "written")
@@ -172,6 +185,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 (workspace / request / "findings.json").write_text(json.dumps(judged))
                 review = advance(review, "judged")
                 self.assertEqual(review["status"], "completed", review)
+                self.assertEqual(author_lane()["state"], "failed" if refused_early else "review_issued")
+                self.assertNotIn(review["run_id"], [entry["run_id"] for entry in lanes()])
                 verdict = json.loads((workspace / request / "verdict.json").read_text())
                 self.assertEqual(verdict["verdict"], disposition, verdict)
                 if failed:
