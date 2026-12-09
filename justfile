@@ -26,7 +26,7 @@ skill_config_dir := home / ".config" / "skill"
 skill_config := skill_config_dir / "config.toml"
 
 
-specify_cli_release := "v1.4.4-dzack.1"
+specify_cli_release := "v1.4.4-dzack.2"
 
 
 tmux_conf := dotfiles_dir / "tmux.conf"
