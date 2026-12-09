@@ -65,5 +65,5 @@ The microagent stack (#52); permission machinery (#31); SearXNG engines (#1).
 ## Defaults added at intake
 
 - Project-level files written by the sync for a `projects` entry: Claude Code `<dir>/.mcp.json` (key `mcpServers`), OpenCode `<dir>/opencode.json` (key `mcp`), Codex `<dir>/.codex/config.toml` (table `mcp_servers`).
-- A listed directory that does not exist on the host is skipped with a printed notice; nothing is created. The definition is written to no user-level section.
+- A listed directory that does not exist on the host is skipped with a printed notice; nothing is created. The definition is written to no user-level section, including for a harness with no project-level place: such a harness gets it at user level only on a host where a listed directory exists.
 - `improved-webtools` on 2026-12-09: the repository `dzackgarza/improved-webtools` holds an OpenCode plugin and `mcp-server` (FastMCP); it holds no command-line entry point. The comparison "same calls through both" therefore cannot run; the manifest row stays until the owner's repository ships one.
