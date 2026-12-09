@@ -412,7 +412,88 @@ def lock(*, allocate=False) -> Iterator[None]:
             ).strip()
             shared = stack.enter_context((Path(common) / "speckit-allocation.lock").open("a"))
             fcntl.flock(shared, fcntl.LOCK_EX)
-        yield
+        try:
+            yield
+        finally:
+            publish_lanes()
+
+
+def step_name(step_id: str) -> str:
+    parts = step_id.split(":")
+    return parts[1] if len(parts) == 3 else step_id
+
+
+def lane(state: dict, reviews: dict[Path, str]) -> dict:
+    inputs = state["inputs"]
+    step = state.get("current_step_id") or ""
+    name = step_name(step)
+    entry = {
+        "run_id": state["run_id"], "workflow": state["workflow_id"], "work_unit": inputs["work_unit"],
+        "tasks": inputs.get("task_ids", ""), "status": state["status"], "step": step, "state": "paused",
+    }
+    directory = Path(".specify/workflows/runs") / state["run_id"]
+    if (directory / "holder").is_file():
+        entry["holder"] = (directory / "holder").read_text().strip()
+    if retired_graph(state, inputs):
+        entry["state"] = "retired_workflow"
+        return entry
+    block = (directory / "block").read_text().strip() if (directory / "block").is_file() else inputs.get("block_reason")
+    if block:
+        entry["state"] = "blocked"
+        entry["block"] = block
+        return entry
+    prepared = [
+        Path(result["output"]["data"]["directory"]) for key, result in state["step_results"].items()
+        if step_name(key).startswith("prepare-") and step_name(key).endswith("-review") and result["status"] == "completed"
+    ]
+    request = max(prepared, key=lambda directory: (directory / "request.json").stat().st_mtime, default=None)
+    waits = state["status"] == "failed" or name.startswith("await-")
+    if request and waits and not (request / "verdict.json").is_file():
+        entry["request"] = str(request)
+        entry["state"] = "review_" + reviews.get(request.resolve(), "pending")
+    elif state["status"] == "failed":
+        entry["state"] = "unsettled" if name == "proposition-not-settled-failure" else "failed"
+    elif request and name.startswith("await-"):
+        entry["request"] = str(request)
+        entry["state"] = "review_issued"
+    return entry
+
+
+def index_root() -> Path:
+    root = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip()).parent
+    return next((parent for parent in reversed(root.parents) if (parent / ".specify").is_dir()), root)
+
+
+def publish_lanes() -> None:
+    root = index_root()
+    common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root, text=True).strip())
+    states = [json.loads(path.read_text()) for path in sorted(Path(".specify/workflows/runs").glob("*/state.json"))]
+    superseded = {state["inputs"].get("supersedes") for state in states}
+    reviews = {
+        Path(state["inputs"]["request"]).resolve(): "failed" if state["status"] == "failed" else "running"
+        for state in states if state["workflow_id"] == "review" and state["status"] != "completed"
+    }
+    runs = [
+        lane(state, reviews) for state in states
+        if state["status"] != "completed" and state["run_id"] not in superseded and state["workflow_id"] in WORKFLOWS
+    ]
+    index = root / ".specify/workflows/lanes.json"
+    index.parent.mkdir(parents=True, exist_ok=True)
+    if subprocess.run(["git", "check-ignore", "-q", str(index)], cwd=root).returncode:
+        with (common / "info/exclude").open("a") as exclude:
+            exclude.write("\n/.specify/workflows/lanes.json\n")
+    with (common / "speckit-lanes.lock").open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        lanes = json.loads(index.read_text()) if index.is_file() else {}
+        lanes = {checkout: entries for checkout, entries in lanes.items() if (root / checkout / ".specify/workflows/runs").is_dir()}
+        lanes[os.path.relpath(Path.cwd(), root)] = runs
+        index.write_text(json.dumps(lanes, indent=1, sort_keys=True) + "\n")
+
+
+def retired_graph(state: dict, inputs: dict) -> bool:
+    return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
+        state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in inputs
+    )
 
 
 def occurrence(gate: dict) -> str:
@@ -462,8 +543,10 @@ def require_work_context(run_id: str, current_occurrence: str, outcome: str) -> 
         )
 
 
-def describe(state: dict, *, include_context: bool = False) -> dict:
+def describe(state: dict, *, include_context: bool = False, holder: str = "") -> dict:
     run_id = state["run_id"]
+    if holder:
+        (run_directory(run_id) / "holder").write_text(holder + "\n")
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
@@ -488,9 +571,7 @@ def describe(state: dict, *, include_context: bool = False) -> dict:
     if block_reason and state["status"] == "paused" and gate:
         state["execution_state"] = "blocked_dependency"
         state["block"] = {"reason": block_reason}
-    if state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
-        state["workflow_id"] == "openmath-orchestrator" and "select_lane_result" not in inputs
-    ):
+    if retired_graph(state, inputs):
         state["execution_state"] = "retired_workflow"
         return state
     if state["status"] == "paused" and gate:
@@ -561,14 +642,20 @@ def main() -> None:
     start.add_argument("--parent", metavar="RUN_ID", help="Decomposition: implementing owner-sdd run that waits at await-decomposition.")
     start.add_argument("--budget", help="Proof phase: the number of submitted candidates that the run may check before it ends unsettled.")
     start.add_argument("--request", help="Review: the frozen review directory that an author's run prepared in this checkout.")
+    start.add_argument("--holder", default="", help="Chat or agent that works on this run; the lane index reports it.")
     start.add_argument("work_unit")
+    listing = commands.add_parser(
+        "list", help="List the open runs of every shared workflow in the current project."
+    )
+    listing.add_argument("--all", action="store_true", help="Also list completed and superseded runs.")
     commands.add_parser(
-        "list", help="List the runs of every shared workflow in the current project."
+        "lanes", help="Publish and print the lane index: the open runs of every checkout of this repository, with their states."
     )
     inspect = commands.add_parser(
         "next", help="Return the exact pending stage and permitted outcomes."
     )
     inspect.add_argument("run_id")
+    inspect.add_argument("--holder", default="", help="Chat or agent that now works on this run; the lane index reports it.")
     advance = commands.add_parser(
         "advance",
         help="Record the completed current occurrence and stop at the next stage.",
@@ -637,6 +724,22 @@ def main() -> None:
             return
         print(json.dumps({"accepted": True, **json.loads(result.model_dump_json(by_alias=True))}))
         return
+    if args.command == "lanes":
+        root = index_root()
+        listed = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"], cwd=root, text=True).split("\0")
+        checkouts = set()
+        for top in [root, *(Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree "))]:
+            for directory, names, _ in os.walk(top):
+                names[:] = [name for name in names if name != ".git"]
+                if (Path(directory) / ".specify/workflows/runs").is_dir():
+                    checkouts.add(directory)
+        for directory in sorted(checkouts):
+            os.chdir(directory)
+            os.environ["SPECIFY_INIT_DIR"] = directory
+            with lock():
+                pass
+        print((root / ".specify/workflows/lanes.json").read_text(), end="")
+        return
     if args.command == "attempt":
         print(json.dumps(count_attempt(run_state(args.run_id))))
         return
@@ -672,6 +775,8 @@ def main() -> None:
             if args.command == "list":
                 summaries = []
                 for row in shared_runs:
+                    if not args.all and (row["status"] == "completed" or row["run_id"] in successors):
+                        continue
                     summary = describe(current(row["run_id"]))
                     if row["run_id"] in successors:
                         summary["execution_state"] = "superseded"
@@ -836,7 +941,7 @@ def main() -> None:
                     existing = current(target)
                     if existing["workflow_id"] != args.workflow or any(run_inputs(target).get(k) != v for k, v in binding.items()):
                         raise SystemExit("A different successor already owns this work unit.")
-                    output(describe(existing, include_context=True))
+                    output(describe(existing, include_context=True, holder=args.holder))
                     return
                 if predecessor["status"] not in {"paused", "failed", "completed", "aborted"}:
                     raise SystemExit("The predecessor must be stopped before reassignment.")
@@ -853,7 +958,7 @@ def main() -> None:
                     "--input", f"supersedes={args.supersede}",
                     *native_inputs,
                 )
-                output(describe(state, include_context=True))
+                output(describe(state, include_context=True, holder=args.holder))
                 return
             other_active = [
                 r
@@ -899,7 +1004,7 @@ def main() -> None:
                     raise SystemExit(f"Mathematical run {existing} is retired. Use --supersede with the same assignment and a completed statement workflow.")
                 if any(run_inputs(existing).get(k) != v for k, v in binding.items()):
                     raise SystemExit(f"Existing run {existing} has a different binding. Resume it at its actual native stage.")
-                output(describe(current(existing), include_context=True))
+                output(describe(current(existing), include_context=True, holder=args.holder))
                 return
             state = native(
                 "run",
@@ -908,7 +1013,7 @@ def main() -> None:
                 f"work_unit={identity}",
                 *native_inputs,
             )
-            output(describe(state, include_context=True))
+            output(describe(state, include_context=True, holder=args.holder))
             return
 
         if args.run_id in successors:
@@ -917,18 +1022,37 @@ def main() -> None:
                 target = successors[target]
             if args.command != "next":
                 raise SystemExit(f"Run {args.run_id} was superseded. Continue {target}.")
-            output(describe(current(target), include_context=True))
+            output(describe(current(target), include_context=True, holder=args.holder))
             return
         state = current(args.run_id)
         if args.command == "next":
-            output(describe(state, include_context=True))
+            output(describe(state, include_context=True, holder=args.holder))
             return
         if state["workflow_id"] in RETIRED:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
         if retired_mathematical_task(state):
             raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
-        if state["workflow_id"] == "openmath-orchestrator" and "select_lane_result" not in run_inputs(args.run_id):
+        if state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in run_inputs(args.run_id):
             raise SystemExit("This cycle uses an earlier graph; preserve it and start its successor with --supersede.")
+        if args.command == "block" and state["workflow_id"] == "openmath-orchestrator":
+            raise SystemExit("A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, and advance the cycle.")
+        failed_block = run_directory(args.run_id) / "block"
+        if args.command in {"block", "unblock"} and state["status"] == "failed":
+            if args.occurrence_id != state["current_step_id"]:
+                raise SystemExit(f"Name the failed step: {state['current_step_id']}")
+            if args.command == "block":
+                if failed_block.is_file() or not args.reason.strip():
+                    raise SystemExit("One blocker with specific evidence is recorded for a failed step.")
+                failed_block.write_text(args.reason.strip() + "\n")
+            else:
+                if not failed_block.is_file() or not args.evidence.strip():
+                    raise SystemExit("An existing blocker and specific resolution evidence are required.")
+                (run_directory(args.run_id) / "block-resolved").write_text(failed_block.read_text() + args.evidence.strip() + "\n")
+                failed_block.unlink()
+            print(json.dumps(describe(state), indent=2, ensure_ascii=False))
+            return
+        if args.command == "resume" and failed_block.is_file():
+            raise SystemExit("This failed step is blocked. Record the actual resolution with speckit-flow unblock before the resume.")
         saved_inputs = run_inputs(args.run_id)
         stage_gates = list(gates(definition(args.run_id)["steps"]))
         inputs = {stage["verdict_input"]: "" for stage in stage_gates}

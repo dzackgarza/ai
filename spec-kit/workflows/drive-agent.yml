@@ -122,7 +122,10 @@ steps:
       a review. Read the worker''s uncommitted diff and new commits in full, and the chat since the last review. Judge them
       against the assigned plan entry, the target repository''s AGENTS.md and the primary sources the work must follow (for
       stubs, the library source at the cited lines). Spot-check signatures and claims against those sources yourself. Check
-      that fixed inputs are unchanged.
+      that fixed inputs are unchanged. Check throughput: the time since the worker''s last commit, and what the worker spent
+      it on (repeated slow checks, re-reading, approaches it then reverses). No commit for 30 minutes of work, or a slow check
+      repeated after each small edit, is drift: correct the method in the same occurrence, tell the worker to commit what
+      it has, and put the method rule into the brief.
 
 
       Act on what you find in the same occurrence. A wrong result, scope drift or edit of fixed input: interrupt the worker,
