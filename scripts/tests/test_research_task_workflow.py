@@ -278,6 +278,16 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             self.assertEqual(state["current_step_id"], "execute-task", state)
             run = spec / "workflows/runs" / state["run_id"]
 
+            def held():
+                index = json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
+                return next(entry for entry in index if entry["run_id"] == state["run_id"])
+
+            handed = json.loads(command(runner, "next", state["run_id"], "--holder", "chat-author").stdout)
+            self.assertIn("chat-author", handed["assignment"])
+            self.assertEqual((held()["state"], held()["handed"]), ("paused", 1))
+            command(runner, "next", state["run_id"], "--holder", "chat-author")
+            self.assertEqual((held()["state"], held()["handed"]), ("stalled", 2))
+
             other = home / "parallel"
             command("git", "worktree", "add", "-q", "--detach", other, plan)
             duplicate = command(
@@ -309,6 +319,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (run / "work.md").write_text("Fixture: a.txt changed to new. b.txt belongs to a different task.\n")
             state = advance(state, "submitted")
             self.assertEqual(state["current_step_id"], "await-result-review", state)
+            self.assertEqual((held()["state"], held()["handed"]), ("review_pending", 0))
             review = Path(json.loads((run / "state.json").read_text())["step_results"]["prepare-result-review"]["output"]["data"]["directory"])
             if not review.is_absolute():
                 review = workspace / review

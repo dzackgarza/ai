@@ -940,6 +940,14 @@ messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
 
+A command with `--holder NAME` prints an `assignment` field: the holder does
+the pending stage without a confirmation, and records a decision or action
+that it cannot take with `block`, because no one reads a reply in chat. The
+cycle hands a run to a holder at most twice between two advances; the
+run is then `stalled`. A run with no holder whose last advance is older than
+24 hours is work that no one holds: only the `task_ready` state hands it out,
+in the repository's task order.
+
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
@@ -964,7 +972,9 @@ the index.
 | --- | --- |
 | `run_id`, `workflow`, `work_unit`, `tasks` | Identity of the run |
 | `status`, `step` | Native status and current step |
+| `updated` | Time of the run's last advance (UTC) |
 | `holder` | The chat or agent that `--holder NAME` of `start` or `next` recorded last |
+| `handed` | Number of `--holder` calls since the last advance |
 | `request` | The frozen review directory, when the run waits for a review |
 | `block` | The recorded cause, when the state is `blocked` |
 | `state` | One value of the next table |
@@ -976,6 +986,7 @@ the index.
 | `review_running` | A review run for that directory is open. |
 | `review_failed` | The review run for that directory failed. |
 | `review_issued` | The directory holds `verdict.json`, and the run still waits at its review gate. |
+| `stalled` | The holder got the run twice and did not advance it. |
 | `blocked` | A stage or a failed step of the run has a recorded blocker. |
 | `failed` | A native step failed, and the run does not wait for a review. |
 | `unsettled` | A proof run used its budget and did not settle its proposition. |
