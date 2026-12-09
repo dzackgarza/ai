@@ -37,13 +37,15 @@ Each agent session starts the MCP servers of `mcp/mcp-servers.yml` and of the ha
 | `octo` | Keep | Remote; no local process |
 | `blender`, `blender-b`, `unreal`, `aseprite` | Project scope: `~/Dropbox/yipe-remake` on `bahamut` | The only project with their files; `rack` has no editor |
 | `lean-lsp` | Keep in every session | Lean calls come from directories that are not Lean projects |
-| `improved-webtools` | Replace the MCP server by the same repository's command, after the same calls give the same output through both | The server keeps no state and starts a process for each call |
+| `improved-webtools` | Keep for now; replace by the repository's command once it ships one and the same calls give the same output through both | The server keeps no state and starts a process for each call; the repository has no command today |
 
 Project scope needs one new manifest field, `projects`: the sync writes such a definition into the project-level configuration of each listed directory (Claude Code, OpenCode, Codex) and into no user-level section. A harness with no project-level place keeps the definition at user level.
 
 For the symbol operations of FR-004: no mature command-line client was found for references, rename and symbol range. The earlier design proposes two short scripts over Jedi (Python) and ts-morph (TypeScript), in one skill.
 
 ## Owner decisions
+
+The defaults below are applied. Scope: the table applies uniformly to every harness on both hosts (Claude Code, OpenCode, Codex, Amp, Qwen, Gemini, Antigravity). The symbol-operation surface for FR-004 is the harness LSP tool, `ast-grep`, and the two Jedi and ts-morph scripts of OD-1 for the operations those two lack, for Python and TypeScript.
 
 - **OD-1** The two scripts are hand-written glue over mature libraries. Default: they are written. Alternative: `@lsproxy/cli` with a language server for each language.
 - **OD-2** `lean-lsp` in Claude Code holds one Lean server (about 67 MB) for each session, and few Claude Code sessions call it. Default: it stays. Alternative: exclude Claude Code.
