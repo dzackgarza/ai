@@ -47,8 +47,6 @@ AGENT	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_refacto
 AGENT	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_sagemath.py	/^AGENT = WriterSageMath("sub-agents\/sagemath-code-writer")$/;"	v
 AGENT	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_tests.py	/^AGENT = WriterTests("sub-agents\/test-writer")$/;"	v
 AGENT	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_typescript.py	/^AGENT = WriterTypeScript("sub-agents\/typescript-code-writer")$/;"	v
-AGENT	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    from agents.primary.minimal import AGENT$/;"	x	module:agents.primary.minimal
-AGENT	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    from agents.primary.ralph_planner import AGENT$/;"	x	module:agents.primary.ralph_planner
 AGENT	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^    from agents.primary.unrestricted_test import AGENT$/;"	x	module:agents.primary.unrestricted_test
 AGENTS	/home/dzack/ai/opencode/permissions/agents/__init__.py	/^AGENTS: list[Agent] = []$/;"	v	typeref:typename:list[Agent]
 AGENTS	/home/dzack/ai/opencode/permissions/main.py	/^from agents import AGENTS$/;"	x	module:agents
@@ -66,14 +64,12 @@ API_BASE	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^
 API_BASE	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^API_BASE = "https:\/\/api.zotero.org"$/;"	v
 AUTH_HEADER	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^let AUTH_HEADER = "";$/;"	v
 Agent	/home/dzack/ai/opencode/permissions/agents/__init__.py	/^from src.base import Agent$/;"	x	module:src.base
-Agent	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from src.base import Agent$/;"	x	module:src.base
 Agent	/home/dzack/ai/opencode/permissions/src/base.py	/^class Agent(ABC):$/;"	c
 Agent	/home/dzack/ai/opencode/permissions/src/compiler.py	/^    from base import Agent$/;"	x	module:base
 Agent	/home/dzack/ai/opencode/permissions/src/display.py	/^    from src.base import Agent$/;"	x	module:src.base
 AgentDef	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^class AgentDef:$/;"	c
 Annotated	/home/dzack/ai/scripts/openrouter_tool.py	/^from typing import Annotated$/;"	x	module:typing
 Any	/home/dzack/ai/mcp/sync_mcp_configs.py	/^from typing import Any$/;"	x	module:typing
-Any	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from typing import Any$/;"	x	module:typing
 Any	/home/dzack/ai/opencode/permissions/src/compiler.py	/^from typing import TYPE_CHECKING, Any$/;"	x	module:typing
 Any	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^from typing import Any$/;"	x	module:typing
 Any	/home/dzack/ai/opencode/scripts/build_config.py	/^from typing import Any$/;"	x	module:typing
@@ -104,7 +100,6 @@ BaseModel	/home/dzack/ai/scripts/openrouter_tool.py	/^from pydantic import BaseM
 BaseType	/home/dzack/ai/opencode/permissions/src/base.py	/^from src.models import BaseType$/;"	x	module:src.models
 BaseType	/home/dzack/ai/opencode/permissions/src/models.py	/^BaseType = Literal["pure_agent", "subagent"]$/;"	v
 BeautifulSoup	/home/dzack/ai/opencode/plugins/utilities/scripts/wikipedia_html_to_markdown.py	/^from bs4 import BeautifulSoup$/;"	x	module:bs4
-Bindings	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    Bindings,$/;"	x	module:llm_templating_engine
 Bindings	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export interface Bindings {$/;"	i
 CONFIG_PATH	/home/dzack/ai/opencode/plugins/scripts/preflight.ts	/^const CONFIG_PATH = resolve(OPENCODE_ROOT, "opencode.json");$/;"	C
 CONTEXT_RULES	/home/dzack/ai/opencode/plugins/dev/context-injector.ts	/^const CONTEXT_RULES: Record<string, string> = {$/;"	C
@@ -140,7 +135,6 @@ CustomToolsPlugin	/home/dzack/ai/opencode/plugins/dev/custom-tools.ts	/^export c
 DEFAULT_ENVRC_PATH	/home/dzack/ai/opencode/skills/model-selection/scripts/fetch_provider_models.py	/^DEFAULT_ENVRC_PATH = Path.home() \/ ".envrc"$/;"	v
 DEFAULT_OUTPUT_PATH	/home/dzack/ai/opencode/skills/model-selection/scripts/fetch_provider_models.py	/^DEFAULT_OUTPUT_PATH = Path.home() \/ "ai\/skills\/model-selection\/provider-models.yaml"$/;"	v
 DEFAULT_PATH	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/list-skills.py	/^DEFAULT_PATH = "skills\/.curated"$/;"	v
-DEFAULT_PROMPT_TOKEN_ENCODING	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^DEFAULT_PROMPT_TOKEN_ENCODING = os.environ.get($/;"	v
 DEFAULT_REF	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^DEFAULT_REF = "main"$/;"	v
 DEFAULT_REF	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/list-skills.py	/^DEFAULT_REF = "main"$/;"	v
 DEFAULT_REPO	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/list-skills.py	/^DEFAULT_REPO = "openai\/skills"$/;"	v
@@ -171,8 +165,6 @@ GLOBAL_DEFAULTS	/home/dzack/ai/opencode/permissions/main.py	/^from src.compiler 
 GLOBAL_DEFAULTS	/home/dzack/ai/opencode/permissions/src/compiler.py	/^GLOBAL_DEFAULTS: dict[str, Any] = {$/;"	v	typeref:typename:dict[str, Any]
 GLOBAL_PERMISSION	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^GLOBAL_PERMISSION = deep_merge($/;"	v
 GeneralAgent	/home/dzack/ai/opencode/permissions/agents/subagents/general.py	/^class GeneralAgent(Subagent):$/;"	c
-GeneratedAgentArtifact	/home/dzack/ai/opencode/permissions/main.py	/^    GeneratedAgentArtifact,$/;"	x	module:src.agent_markdown
-GeneratedAgentArtifact	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^class GeneratedAgentArtifact:$/;"	c
 GitAddPlugin	/home/dzack/ai/opencode/plugins/dev/git-add/index.ts	/^export const GitAddPlugin: Plugin = async ({ $ }) => {$/;"	C
 GitCommitPlugin	/home/dzack/ai/opencode/plugins/dev/git-commit/index.ts	/^export const GitCommitPlugin: Plugin = async ({ $ }) => {$/;"	C
 IGNORED_PROVIDERS	/home/dzack/ai/opencode/scripts/build_config.py	/^IGNORED_PROVIDERS = {"qwen-code"}$/;"	v
@@ -212,7 +204,6 @@ MODELS_DEV_API	/home/dzack/ai/opencode/scripts/build_config.py	/^MODELS_DEV_API 
 MODELS_DEV_URL	/home/dzack/ai/opencode/skills/model-selection/scripts/fetch_provider_models.py	/^MODELS_DEV_URL = "https:\/\/models.dev\/api.json"$/;"	v
 MODELS_DEV_URL	/home/dzack/ai/scripts/openrouter_tool.py	/^MODELS_DEV_URL = "https:\/\/models.dev\/api.json"$/;"	v
 MagicMock	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^from unittest.mock import Mock, patch, mock_open, MagicMock$/;"	x	module:unittest.mock
-Mapping	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from collections.abc import Mapping$/;"	x	module:collections.abc
 Markdown	/home/dzack/ai/opencode/skills/jules/scripts/extract_unresolved_issues.py	/^            from rich.markdown import Markdown$/;"	x	module:rich.markdown
 Message	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^interface Message {$/;"	i
 MessageLogger	/home/dzack/ai/opencode/plugins/dev/message-logger.js	/^export const MessageLogger = async ({ $, directory }) => {$/;"	C
@@ -252,19 +243,14 @@ PLUGINS_ROOT	/home/dzack/ai/opencode/plugins/scripts/preflight.ts	/^const PLUGIN
 PLUGIN_TOOLS	/home/dzack/ai/opencode/permissions/src/models.py	/^PLUGIN_TOOLS: list[str] = [$/;"	v	typeref:typename:list[str]
 PM_BASE_URL	/home/dzack/ai/opencode/skills/literature-review/scripts/lit_search.py	/^PM_BASE_URL = "https:\/\/eutils.ncbi.nlm.nih.gov\/entrez\/eutils"$/;"	v
 PREVIEW_LINES	/home/dzack/ai/opencode/plugins/dev/read-transcript/index.ts	/^const PREVIEW_LINES = 30;$/;"	C
-PROJECT_ROOT	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^PROJECT_ROOT = Path(__file__).resolve().parents[1]$/;"	v
 PROJECT_ROOT	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^PROJECT_ROOT = Path(__file__).resolve().parents[1]$/;"	v
-PROMPT_TOKEN_WARNING_THRESHOLD	/home/dzack/ai/opencode/permissions/main.py	/^    PROMPT_TOKEN_WARNING_THRESHOLD,$/;"	x	module:src.agent_markdown
-PROMPT_TOKEN_WARNING_THRESHOLD	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^PROMPT_TOKEN_WARNING_THRESHOLD = int($/;"	v
 PROVIDERS_DIR	/home/dzack/ai/opencode/scripts/build_config.py	/^PROVIDERS_DIR = BASE_DIR \/ "configs" \/ "providers"$/;"	v
 PYTHON	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^const PYTHON = resolve(_dir, "..\/..\/..\/.venv\/bin\/python");$/;"	C
 Part	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^interface Part {$/;"	i
 Path	/home/dzack/ai/mcp/sync_mcp_configs.py	/^from pathlib import Path$/;"	x	module:pathlib
 Path	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^from pathlib import Path$/;"	x	module:pathlib
 Path	/home/dzack/ai/opencode/permissions/main.py	/^from pathlib import Path$/;"	x	module:pathlib
-Path	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from pathlib import Path$/;"	x	module:pathlib
 Path	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^from pathlib import Path$/;"	x	module:pathlib
-Path	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from pathlib import Path$/;"	x	module:pathlib
 Path	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^from pathlib import Path$/;"	x	module:pathlib
 Path	/home/dzack/ai/opencode/scripts/build_config.py	/^from pathlib import Path$/;"	x	module:pathlib
 Path	/home/dzack/ai/opencode/skills/creating-skills/scripts/generate_openai_yaml.py	/^from pathlib import Path$/;"	x	module:pathlib
@@ -326,7 +312,6 @@ RUNNER_INVOKE	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^const RU
 RUNNER_RUN	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^const RUNNER_RUN = "llm-run";$/;"	C
 RalphPlannerAgent	/home/dzack/ai/opencode/permissions/agents/primary/ralph_planner.py	/^class RalphPlannerAgent(PureAgent):$/;"	c
 ReadTranscriptPlugin	/home/dzack/ai/opencode/plugins/dev/read-transcript/index.ts	/^export const ReadTranscriptPlugin: Plugin = async ({ $, client }) => {$/;"	C
-RenderTemplateRequest	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    RenderTemplateRequest,$/;"	x	module:llm_templating_engine
 RenderTemplateResponse	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export interface RenderTemplateResponse {$/;"	i
 RepomixBatchProcessor	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/^class RepomixBatchProcessor:$/;"	c
 RepomixBatchProcessor	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    RepomixBatchProcessor,$/;"	x	module:repomix_batch
@@ -432,7 +417,6 @@ Table	/home/dzack/ai/scripts/openrouter_tool.py	/^from rich.table import Table$/
 TaskPlugin	/home/dzack/ai/opencode/plugins/tests/unit/callback-integration.test.ts	/^    const { SleepPlugin, AsyncCommandPlugin, TaskPlugin } = await loadPluginsForTest();$/;"	C
 TemplateDocument	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export interface TemplateDocument {$/;"	i
 TemplateOptions	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export interface TemplateOptions {$/;"	i
-TemplateReference	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    TemplateReference,$/;"	x	module:llm_templating_engine
 TemplateReference	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export interface TemplateReference {$/;"	i
 TestEnvLoader	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^class TestEnvLoader:$/;"	c
 TestLoadRepositoriesFromFile	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^class TestLoadRepositoriesFromFile:$/;"	c
@@ -456,8 +440,6 @@ UndeclaredToolError	/home/dzack/ai/opencode/permissions/src/validate_inventory.p
 Union	/home/dzack/ai/opencode/permissions/src/models.py	/^from typing import Literal, Union$/;"	x	module:typing
 UnrestrictedTestAgent	/home/dzack/ai/opencode/permissions/agents/primary/unrestricted_test.py	/^class UnrestrictedTestAgent(PureAgent):$/;"	c
 UserMessage	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^interface UserMessage extends Message {$/;"	i
-VENV_PYTHON	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^VENV_PYTHON = WORKSPACE_ROOT \/ "opencode" \/ ".venv" \/ "bin" \/ "python"$/;"	v
-WORKSPACE_ROOT	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^WORKSPACE_ROOT = PROJECT_ROOT.parent.parent$/;"	v
 WaitResult	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^type WaitResult = {$/;"	a
 WritePlanPlugin	/home/dzack/ai/opencode/plugins/dev/write-plan/index.ts	/^export const WritePlanPlugin: Plugin = async () => {$/;"	C
 WriterDocumentation	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_documentation.py	/^class WriterDocumentation(Subagent):$/;"	c
@@ -468,18 +450,15 @@ WriterSageMath	/home/dzack/ai/opencode/permissions/agents/subagents/writer/write
 WriterTests	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_tests.py	/^class WriterTests(Subagent):$/;"	c
 WriterTypeScript	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_typescript.py	/^class WriterTypeScript(Subagent):$/;"	c
 ZoteroLibrarianAgent	/home/dzack/ai/opencode/permissions/agents/primary/zotero_librarian.py	/^class ZoteroLibrarianAgent(PureAgent):$/;"	c
-_AI_PROMPTS_PKG	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^_AI_PROMPTS_PKG = "git+https:\/\/github.com\/dzackgarza\/ai-prompts"$/;"	v
 _BASE_DIR	/home/dzack/ai/opencode/permissions/main.py	/^_BASE_DIR = Path(os.path.expanduser("~\/.config\/opencode"))$/;"	v
 _BASE_TYPE_PERMS	/home/dzack/ai/opencode/permissions/src/compiler.py	/^_BASE_TYPE_PERMS: dict[str, dict[str, str]] = {$/;"	v	typeref:typename:dict[str, dict[str, str]]
 _BUILD_CONFIG_SCRIPT	/home/dzack/ai/opencode/permissions/main.py	/^_BUILD_CONFIG_SCRIPT = _PROJECT_ROOT \/ "scripts" \/ "build_config.py"$/;"	v
-_FRONTMATTER_ORDER	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^_FRONTMATTER_ORDER = ($/;"	v
 _HEADER_RE	/home/dzack/ai/opencode/permissions/src/display.py	/^_HEADER_RE = re.compile(r"^(\\S.*?)\\s+\\((?:primary|subagent)\\)\\s*$")$/;"	v
 _INTERNAL_PREFIXES	/home/dzack/ai/opencode/permissions/src/display.py	/^_INTERNAL_PREFIXES: tuple[str, ...] = tuple($/;"	v	typeref:typename:tuple[str, ...]
 _MARKDOWN_AGENTS_DIR	/home/dzack/ai/opencode/permissions/main.py	/^_MARKDOWN_AGENTS_DIR = _BASE_DIR \/ "agents"$/;"	v
 _MAX_RETRIES	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^_MAX_RETRIES = 2$/;"	v
 _PROJECT_ROOT	/home/dzack/ai/opencode/permissions/main.py	/^_PROJECT_ROOT = Path(__file__).resolve().parents[1]$/;"	v
 _PURE_AGENT_BASE	/home/dzack/ai/opencode/permissions/src/compiler.py	/^_PURE_AGENT_BASE: dict[str, str] = {$/;"	v	typeref:typename:dict[str, str]
-_PromptEntry	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^class _PromptEntry:$/;"	c
 _RETRY_CODES	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^_RETRY_CODES = {429, 503}$/;"	v
 _SKELETON	/home/dzack/ai/opencode/permissions/main.py	/^_SKELETON = _BASE_DIR \/ "configs" \/ "config_skeleton.json"$/;"	v
 _SUBAGENT_BASE	/home/dzack/ai/opencode/permissions/src/compiler.py	/^_SUBAGENT_BASE: dict[str, str] = {$/;"	v	typeref:typename:dict[str, str]
@@ -487,7 +466,6 @@ __future__	/home/dzack/ai/opencode/permissions/agents/__init__.py	/^from __futur
 __future__	/home/dzack/ai/opencode/permissions/agents/primary/lattice_orchestrator.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/agents/primary/orchestrator.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/agents/primary/zotero_librarian.py	/^from __future__ import annotations$/;"	i
-__future__	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/src/base.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/src/compiler.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/src/display.py	/^from __future__ import annotations$/;"	i
@@ -495,7 +473,6 @@ __future__	/home/dzack/ai/opencode/permissions/src/mixins.py	/^from __future__ i
 __future__	/home/dzack/ai/opencode/permissions/src/rulesets/coordinator.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/src/rulesets/orchestrator.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^from __future__ import annotations$/;"	i
-__future__	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/scripts/build_config.py	/^from __future__ import annotations$/;"	i
 __future__	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/github_utils.py	/^from __future__ import annotations$/;"	i
@@ -529,14 +506,12 @@ _doi_to_item	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _doi_
 _download_pdf	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _download_pdf(url, dest_path):$/;"	f
 _download_repo_zip	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^def _download_repo_zip(owner: str, repo: str, ref: str, dest_dir: str) -> str:$/;"	f	typeref:typename:str
 _enable_json_mode	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _enable_json_mode():$/;"	f
-_encoding_for_model	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def _encoding_for_model(model: str | None):$/;"	f
 _extract_year	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _extract_year(date_str):$/;"	f
 _fetch_json	/home/dzack/ai/opencode/scripts/build_config.py	/^def _fetch_json(url: str, timeout: int = 30) -> dict[str, Any]:$/;"	f	typeref:typename:dict[str,Any]
 _find_markdown_files	/home/dzack/ai/opencode/skills/marker/scripts/marker_to_markdown.py	/^def _find_markdown_files(folder: Path) -> list[Path]:$/;"	f	typeref:typename:list[Path]
 _find_pdf_source	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _find_pdf_source(doi, sources):$/;"	f
 _first_author_last	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _first_author_last(item_data):$/;"	f
 _get_extension	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/^    def _get_extension(style: str) -> str:$/;"	m	class:RepomixBatchProcessor	typeref:typename:str
-_get_prompt_lib	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^            from ai_prompts import get_prompt as _get_prompt_lib$/;"	x	function:get_prompt	file:	nameref:unknown:get_prompt
 _git_sparse_checkout	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^def _git_sparse_checkout(repo_url: str, ref: str, paths: list[str], dest_dir: str) -> str:$/;"	f	typeref:typename:str
 _handler	/home/dzack/ai/opencode/permissions/main.py	/^_handler = RichHandler(console=_build_console, markup=True, show_path=False, rich_tracebacks=Tru/;"	v
 _handler	/home/dzack/ai/opencode/scripts/build_config.py	/^_handler = RichHandler(console=_console, markup=True, show_path=False, rich_tracebacks=True)$/;"	v
@@ -557,7 +532,6 @@ _mod	/home/dzack/ai/opencode/permissions/agents/__init__.py	/^    _mod = importl
 _mod	/home/dzack/ai/opencode/permissions/src/rulesets/__init__.py	/^    _mod = importlib.import_module(f"src.rulesets.{_name}")$/;"	v
 _normalize_text	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _normalize_text(text):$/;"	f
 _opencode_mcp_servers	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^def _opencode_mcp_servers() -> dict[str, dict[str, Any]]:$/;"	f	typeref:typename:dict[str,dict[str,Any]]
-_ordered_frontmatter	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def _ordered_frontmatter(source: Mapping[str, Any], permission: dict[str, Any]) -> dict[str, Any/;"	f	typeref:typename:dict[str,Any]
 _parse_args	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^def _parse_args(argv: list[str]) -> Args:$/;"	f	typeref:typename:Args
 _parse_args	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/list-skills.py	/^def _parse_args(argv: list[str]) -> Args:$/;"	f	typeref:typename:Args
 _parse_env_file	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/^    def _parse_env_file(path: Path) -> Dict[str, str]:$/;"	m	class:EnvLoader	typeref:typename:Dict[str,str]
@@ -578,12 +552,9 @@ _run	/home/dzack/ai/scripts/openrouter_tool.py	/^    async def _run():$/;"	f	fun
 _run	/home/dzack/ai/scripts/openrouter_tool.py	/^    async def _run():$/;"	f	function:ls	file:
 _run	/home/dzack/ai/scripts/openrouter_tool.py	/^    async def _run():$/;"	f	function:report	file:
 _run_git	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^def _run_git(args: list[str]) -> None:$/;"	f	typeref:typename:None
-_run_llm_run	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def _run_llm_run(request: dict[str, object]) -> subprocess.CompletedProcess[str]:$/;"	f	typeref:typename:subprocess.CompletedProcess[str]
 _run_marker	/home/dzack/ai/opencode/skills/marker/scripts/marker_to_markdown.py	/^def _run_marker(source: Path, output_dir: Path, timeout: int) -> subprocess.CompletedProcess[str/;"	f	typeref:typename:subprocess.CompletedProcess[str]
 _safe_extract_zip	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^def _safe_extract_zip(zip_file: zipfile.ZipFile, dest_dir: str) -> None:$/;"	f	typeref:typename:None
 _select_markdown	/home/dzack/ai/opencode/skills/marker/scripts/marker_to_markdown.py	/^def _select_markdown(output_dir: Path, pdf_stem: str, stdout: str) -> Path:$/;"	f	typeref:typename:Path
-_split_markdown_frontmatter	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def _split_markdown_frontmatter(text: str) -> tuple[dict[str, Any], str]:$/;"	f	typeref:typename:tuple[dict[str,Any],str]
-_split_markdown_frontmatter	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def _split_markdown_frontmatter(text: str) -> tuple[dict, str]:$/;"	f	typeref:typename:tuple[dict,str]
 _tail	/home/dzack/ai/opencode/skills/latex-compile-qa/scripts/run.py	/^    def _tail(s: str, n: int = 120) -> str:$/;"	f	function:_write_report	typeref:typename:str	file:
 _title_similarity	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def _title_similarity(a, b):$/;"	f
 _tmp_root	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^def _tmp_root() -> str:$/;"	f	typeref:typename:str
@@ -609,10 +580,7 @@ activePluginEntrypoints	/home/dzack/ai/opencode/plugins/scripts/preflight.ts	/^f
 agent	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const agent = getString(args, "agent") || undefined;$/;"	C	function:cmdResume
 agent	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const agent = getString(args, "agent") || undefined;$/;"	C	function:cmdRun
 agents	/home/dzack/ai/opencode/permissions/main.py	/^from agents import AGENTS$/;"	i
-agents.primary.minimal	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    from agents.primary.minimal import AGENT$/;"	i
-agents.primary.ralph_planner	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    from agents.primary.ralph_planner import AGENT$/;"	i
 agents.primary.unrestricted_test	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^    from agents.primary.unrestricted_test import AGENT$/;"	i
-ai_prompts	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^            from ai_prompts import get_prompt as _get_prompt_lib$/;"	i
 all	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const all = (result.data ?? [])$/;"	C	function:cmdLimitErrors
 allow_bash_standard	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def allow_bash_standard():$/;"	f
 allow_bash_unrestricted	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def allow_bash_unrestricted():$/;"	f
@@ -626,7 +594,6 @@ annotations	/home/dzack/ai/opencode/permissions/agents/__init__.py	/^from __futu
 annotations	/home/dzack/ai/opencode/permissions/agents/primary/lattice_orchestrator.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/agents/primary/orchestrator.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/agents/primary/zotero_librarian.py	/^from __future__ import annotations$/;"	x	module:__future__
-annotations	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/src/base.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/src/compiler.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/src/display.py	/^from __future__ import annotations$/;"	x	module:__future__
@@ -634,7 +601,6 @@ annotations	/home/dzack/ai/opencode/permissions/src/mixins.py	/^from __future__ 
 annotations	/home/dzack/ai/opencode/permissions/src/rulesets/coordinator.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/src/rulesets/orchestrator.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^from __future__ import annotations$/;"	x	module:__future__
-annotations	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/scripts/build_config.py	/^from __future__ import annotations$/;"	x	module:__future__
 annotations	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/github_utils.py	/^from __future__ import annotations$/;"	x	module:__future__
@@ -779,7 +745,6 @@ cmd_items	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def cmd_item
 cmd_search	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def cmd_search(args):$/;"	f
 cmd_tags	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def cmd_tags(args):$/;"	f
 cmd_update	/home/dzack/ai/opencode/skills/zotero/scripts/zotero.py	/^def cmd_update(args):$/;"	f
-collections.abc	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from collections.abc import Mapping$/;"	i
 collector	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const collector = (async () => {$/;"	C	function:cmdProbeLimitTrace
 command	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^  const command = args[0];$/;"	C	function:main
 command	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const [command = "help", maybeSubcommand = "", ...rest] = argv;$/;"	C
@@ -804,7 +769,6 @@ controller	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  cons
 controller	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const controller = new AbortController();$/;"	C	function:waitForIdle
 convert	/home/dzack/ai/opencode/skills/marker/scripts/marker_to_markdown.py	/^    def convert(output_dir: Path) -> str:$/;"	f	function:pdf_to_markdown	typeref:typename:str	file:
 cotAccumulator	/home/dzack/ai/opencode/plugins/dev/cot-trivial-test.ts	/^  const cotAccumulator = new Map<string, string>();$/;"	C
-count_prompt_tokens	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def count_prompt_tokens(prompt_body: str, model: str | None = None) -> int:$/;"	f	typeref:typename:int
 count_turns_claude	/home/dzack/ai/opencode/skills/reading-transcripts/scripts/list_all_sessions.py	/^def count_turns_claude(path):$/;"	f
 count_turns_codex	/home/dzack/ai/opencode/skills/reading-transcripts/scripts/list_all_sessions.py	/^def count_turns_codex(path):$/;"	f
 count_turns_gemini	/home/dzack/ai/opencode/skills/reading-transcripts/scripts/list_all_sessions.py	/^def count_turns_gemini(path):$/;"	f
@@ -843,11 +807,9 @@ data	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^  co
 data	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  data?: Record<string, unknown>;$/;"	p	interface:Bindings
 data	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  data?: T | null;$/;"	p	interface:FinalOutput
 dataclass	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^from dataclasses import dataclass, field$/;"	x	module:dataclasses
-dataclass	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from dataclasses import dataclass$/;"	x	module:dataclasses
 dataclass	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^from dataclasses import dataclass$/;"	x	module:dataclasses
 dataclass	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/^from dataclasses import dataclass$/;"	x	module:dataclasses
 dataclasses	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^from dataclasses import dataclass, field$/;"	i
-dataclasses	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from dataclasses import dataclass$/;"	i
 dataclasses	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^from dataclasses import dataclass$/;"	i
 dataclasses	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/^from dataclasses import dataclass$/;"	i
 datetime	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^from datetime import datetime, timezone$/;"	i
@@ -980,10 +942,6 @@ get_opencode_sessions	/home/dzack/ai/opencode/skills/reading-transcripts/scripts
 get_openrouter_key	/home/dzack/ai/scripts/openrouter_tool.py	/^def get_openrouter_key() -> str:$/;"	f	typeref:typename:str
 get_pr_details	/home/dzack/ai/opencode/skills/jules/scripts/extract_unresolved_issues.py	/^def get_pr_details(repo: str, pr_num: int) -> tuple[list[dict], list[dict]]:$/;"	f	typeref:typename:tuple[list[dict],list[dict]]
 get_pr_reviews	/home/dzack/ai/opencode/skills/jules/scripts/extract_unresolved_issues.py	/^def get_pr_reviews(repo: str, pr_num: int) -> tuple[list[dict], list[dict]]:$/;"	f	typeref:typename:tuple[list[dict],list[dict]]
-get_prompt	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^            from ai_prompts import get_prompt as _get_prompt_lib$/;"	x	module:ai_prompts
-get_prompt	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def get_prompt(slug: str) -> _PromptEntry:$/;"	f	typeref:typename:_PromptEntry
-get_prompt	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from src.agent_markdown import get_prompt$/;"	x	module:src.agent_markdown
-get_prompt	/home/dzack/ai/opencode/scripts/build_config.py	/^from src.agent_markdown import get_prompt$/;"	x	module:src.agent_markdown
 get_qwen_sessions	/home/dzack/ai/opencode/skills/reading-transcripts/scripts/list_all_sessions.py	/^def get_qwen_sessions():$/;"	f
 get_s2_headers	/home/dzack/ai/opencode/skills/literature-review/scripts/lit_search.py	/^def get_s2_headers():$/;"	f
 github_api_contents_url	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/github_utils.py	/^def github_api_contents_url(repo: str, path: str, ref: str) -> str:$/;"	f	typeref:typename:str
@@ -1045,10 +1003,8 @@ json	/home/dzack/ai/mcp/sync_mcp_configs.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/permissions/main.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^import json$/;"	i
-json	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/permissions/src/display.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^import json$/;"	i
-json	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/scripts/build_config.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/list-skills.py	/^import json$/;"	i
 json	/home/dzack/ai/opencode/skills/jules/scripts/extract_unresolved_issues.py	/^    import json$/;"	i
@@ -1109,7 +1065,6 @@ listSessions	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.t
 list_agents_cmd	/home/dzack/ai/opencode/permissions/main.py	/^def list_agents_cmd() -> None:$/;"	f	typeref:typename:None
 list_rulesets_cmd	/home/dzack/ai/opencode/permissions/main.py	/^def list_rulesets_cmd() -> None:$/;"	f	typeref:typename:None
 list_tags	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def list_tags():$/;"	f
-llm_templating_engine	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from llm_templating_engine import ($/;"	i
 loadKnownLimitPatterns	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^async function loadKnownLimitPatterns(): Promise<$/;"	f
 loadPluginsForTest	/home/dzack/ai/opencode/plugins/tests/unit/callback-integration.test.ts	/^async function loadPluginsForTest() {$/;"	f
 load_agent_rulesets	/home/dzack/ai/opencode/permissions/main.py	/^from src.display import load_agent_rulesets, show_effective, show_agents, show_rulesets, console$/;"	x	module:src.display
@@ -1119,9 +1074,6 @@ load_env_files	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/
 load_opencode_config	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^def load_opencode_config(config_path: Path = Path("opencode.json")) -> dict:$/;"	f	typeref:typename:dict
 load_repositories_from_file	/home/dzack/ai/opencode/skills/repomix/scripts/repomix_batch.py	/^def load_repositories_from_file(file_path: str) -> List[Dict[str, str]]:$/;"	f	typeref:typename:List[Dict[str,str]]
 load_repositories_from_file	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    load_repositories_from_file,$/;"	x	module:repomix_batch
-load_static_markdown_artifact	/home/dzack/ai/opencode/permissions/main.py	/^    load_static_markdown_artifact,$/;"	x	module:src.agent_markdown
-load_static_markdown_artifact	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def load_static_markdown_artifact(prompt_slug: str, output_name: str) -> GeneratedAgentArtifact:$/;"	f	typeref:typename:GeneratedAgentArtifact
-load_template_document	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    load_template_document,$/;"	x	module:llm_templating_engine
 load_yaml_config	/home/dzack/ai/mcp/sync_mcp_configs.py	/^def load_yaml_config(config_path: str) -> dict:$/;"	f	typeref:typename:dict
 localTools	/home/dzack/ai/opencode/plugins/scripts/preflight.ts	/^  const localTools = resolve(PLUGINS_ROOT, "local-tools.ts");$/;"	C	function:activePluginEntrypoints
 logLines	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^    const logLines = await readServiceLogLines($/;"	C	function:cmdTrace
@@ -1345,11 +1297,9 @@ os	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_tests.py	/
 os	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_typescript.py	/^import sys, os$/;"	i
 os	/home/dzack/ai/opencode/permissions/main.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^import os$/;"	i
-os	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/permissions/src/display.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/permissions/src/rulesets/__init__.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^import os$/;"	i
-os	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/scripts/build_config.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/github_utils.py	/^import os$/;"	i
 os	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^import os$/;"	i
@@ -1424,9 +1374,7 @@ path	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  path?: string;$
 pathlib	/home/dzack/ai/mcp/sync_mcp_configs.py	/^from pathlib import Path$/;"	i
 pathlib	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^from pathlib import Path$/;"	i
 pathlib	/home/dzack/ai/opencode/permissions/main.py	/^from pathlib import Path$/;"	i
-pathlib	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from pathlib import Path$/;"	i
 pathlib	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^from pathlib import Path$/;"	i
-pathlib	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from pathlib import Path$/;"	i
 pathlib	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^from pathlib import Path$/;"	i
 pathlib	/home/dzack/ai/opencode/scripts/build_config.py	/^from pathlib import Path$/;"	i
 pathlib	/home/dzack/ai/opencode/skills/creating-skills/scripts/generate_openai_yaml.py	/^from pathlib import Path$/;"	i
@@ -1542,13 +1490,7 @@ renderAssistantText	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts
 renderTemplate	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export async function renderTemplate($/;"	f
 renderTemplatePath	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^export async function renderTemplatePath($/;"	f
 renderTranscript	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^function renderTranscript(messages: Array<any>, tailLines: number): string {$/;"	f
-render_agent_artifact	/home/dzack/ai/opencode/permissions/main.py	/^    render_agent_artifact,$/;"	x	module:src.agent_markdown
-render_agent_artifact	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def render_agent_artifact(agent: Agent) -> GeneratedAgentArtifact:$/;"	f	typeref:typename:GeneratedAgentArtifact
-render_agent_markdown	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def render_agent_markdown(agent: Agent) -> str:$/;"	f	typeref:typename:str
-render_agent_markdown	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    from src.agent_markdown import render_agent_markdown$/;"	x	module:src.agent_markdown
-render_body	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    render_body,$/;"	x	module:llm_templating_engine
 render_mode	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  render_mode?: "body" | "document";$/;"	p	interface:TemplateOptions
-render_template	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    render_template,$/;"	x	module:llm_templating_engine
 rendered	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  rendered: {$/;"	p	interface:RenderTemplateResponse
 replacer	/home/dzack/ai/mcp/sync_mcp_configs.py	/^    def replacer(match: re.Match[str]) -> str:$/;"	f	function:resolve_env_tokens	typeref:typename:str	file:
 repomix_batch	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^from repomix_batch import ($/;"	i
@@ -1706,10 +1648,6 @@ slug	/home/dzack/ai/opencode/plugins/dev/write-plan/index.ts	/^          const s
 sm	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  const sm = { state: "running" as State };$/;"	C	function:waitForIdle
 sorted	/home/dzack/ai/opencode/plugins/dev/list-sessions/index.ts	/^          const sorted = [...sessions].sort($/;"	C
 sqlite3	/home/dzack/ai/opencode/skills/reading-transcripts/scripts/list_all_sessions.py	/^    import sqlite3$/;"	i
-src.agent_markdown	/home/dzack/ai/opencode/permissions/main.py	/^from src.agent_markdown import ($/;"	i
-src.agent_markdown	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^    from src.agent_markdown import render_agent_markdown$/;"	i
-src.agent_markdown	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^from src.agent_markdown import get_prompt$/;"	i
-src.agent_markdown	/home/dzack/ai/opencode/scripts/build_config.py	/^from src.agent_markdown import get_prompt$/;"	i
 src.base	/home/dzack/ai/opencode/permissions/agents/__init__.py	/^from src.base import Agent$/;"	i
 src.base	/home/dzack/ai/opencode/permissions/agents/primary/interactive.py	/^from src.base import PureAgent$/;"	i
 src.base	/home/dzack/ai/opencode/permissions/agents/primary/lattice_orchestrator.py	/^from src.base import PureAgent$/;"	i
@@ -1746,7 +1684,6 @@ src.base	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_refa
 src.base	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_sagemath.py	/^from src.base import Subagent$/;"	i
 src.base	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_tests.py	/^from src.base import Subagent$/;"	i
 src.base	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_typescript.py	/^from src.base import Subagent$/;"	i
-src.base	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from src.base import Agent$/;"	i
 src.base	/home/dzack/ai/opencode/permissions/src/display.py	/^    from src.base import Agent$/;"	i
 src.compiler	/home/dzack/ai/opencode/permissions/main.py	/^from src.compiler import GLOBAL_DEFAULTS$/;"	i
 src.compiler	/home/dzack/ai/opencode/permissions/src/base.py	/^        from src.compiler import compile_agent$/;"	i
@@ -1828,10 +1765,8 @@ subcommand	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  cons
 subcommand	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  let subcommand = "";$/;"	v
 subprocess	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^import subprocess$/;"	i
 subprocess	/home/dzack/ai/opencode/permissions/main.py	/^import subprocess$/;"	i
-subprocess	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^import subprocess$/;"	i
 subprocess	/home/dzack/ai/opencode/permissions/src/display.py	/^import subprocess$/;"	i
 subprocess	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^import subprocess$/;"	i
-subprocess	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^import subprocess$/;"	i
 subprocess	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^import subprocess$/;"	i
 subprocess	/home/dzack/ai/opencode/skills/.system/skill-installer/scripts/install-skill-from-github.py	/^import subprocess$/;"	i
 subprocess	/home/dzack/ai/opencode/skills/jules/scripts/extract_unresolved_issues.py	/^import subprocess$/;"	i
@@ -1895,9 +1830,7 @@ sys	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_tests.py	
 sys	/home/dzack/ai/opencode/permissions/agents/subagents/writer/writer_typescript.py	/^import sys, os$/;"	i
 sys	/home/dzack/ai/opencode/permissions/main.py	/^import sys$/;"	i
 sys	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^import sys$/;"	i
-sys	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^        import sys$/;"	i
 sys	/home/dzack/ai/opencode/permissions/src/display.py	/^import sys$/;"	i
-sys	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^import sys$/;"	i
 sys	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^import sys$/;"	i
 sys	/home/dzack/ai/opencode/plugins/utilities/scripts/wikipedia_html_to_markdown.py	/^import sys$/;"	i
 sys	/home/dzack/ai/opencode/scripts/build_config.py	/^import sys$/;"	i
@@ -1939,7 +1872,6 @@ template	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  template: T
 template	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  template: TemplateDocument;$/;"	p	interface:RenderTemplateResponse
 template	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  template: TemplateReference;$/;"	p	interface:RunRequest
 template_path	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  template_path: string;$/;"	p	interface:RunExecution
-test_ai_prompts_returns_opencode_general_prompt	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_ai_prompts_returns_opencode_general_prompt() -> None:$/;"	f	typeref:typename:None
 test_build_command_local	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_build_command_local(self):$/;"	m	class:TestRepomixBatchProcessor
 test_build_command_no_security_check	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_build_command_no_security_check(self):$/;"	m	class:TestRepomixBatchProcessor
 test_build_command_remote	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_build_command_remote(self):$/;"	m	class:TestRepomixBatchProcessor
@@ -1952,8 +1884,6 @@ test_custom_values	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_rep
 test_default_values	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_default_values(self):$/;"	m	class:TestRepomixConfig
 test_get_extension	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_get_extension(self):$/;"	m	class:TestRepomixBatchProcessor
 test_init	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_init(self):$/;"	m	class:TestRepomixBatchProcessor
-test_llm_run_returns_run_response_for_plain_text_prompt	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_llm_run_returns_run_response_for_plain_text_prompt(tmp_path: Path) -> None:$/;"	f	typeref:typename:None
-test_llm_run_returns_structured_run_response	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_llm_run_returns_structured_run_response() -> None:$/;"	f	typeref:typename:None
 test_load_env_files_process_env_priority	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_load_env_files_process_env_priority(self):$/;"	m	class:TestEnvLoader
 test_load_invalid_json	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_load_invalid_json(self, tmp_path):$/;"	m	class:TestLoadRepositoriesFromFile
 test_load_non_array_json	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_load_non_array_json(self, tmp_path):$/;"	m	class:TestLoadRepositoriesFromFile
@@ -1967,7 +1897,6 @@ test_main_with_file	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_re
 test_main_with_options	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_main_with_options(self, mock_process_batch, mock_check):$/;"	m	class:TestMain
 test_main_with_remote_flag	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_main_with_remote_flag(self, mock_process_batch, mock_check):$/;"	m	class:TestMain
 test_main_with_repos	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_main_with_repos(self, mock_process_batch, mock_check):$/;"	m	class:TestMain
-test_micro_agent_render_supports_frontmatter_aware_include	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_micro_agent_render_supports_frontmatter_aware_include(tmp_path: Path) -> None:$/;"	f	typeref:typename:None
 test_model	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^def test_model(model_config: ModelConfig, timeout: int = 20) -> TestResult:$/;"	f	typeref:typename:TestResult
 test_parse_env_file_basic	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_parse_env_file_basic(self, tmp_path):$/;"	m	class:TestEnvLoader
 test_parse_env_file_invalid	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_parse_env_file_invalid(self, tmp_path):$/;"	m	class:TestEnvLoader
@@ -1986,9 +1915,6 @@ test_process_repository_success	/home/dzack/ai/opencode/skills/repomix/scripts/t
 test_process_repository_timeout	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_process_repository_timeout(self, mock_mkdir, mock_run):$/;"	m	class:TestRepomixBatchProcessor
 test_process_repository_with_custom_output	/home/dzack/ai/opencode/skills/repomix/scripts/tests/test_repomix_batch.py	/^    def test_process_repository_with_custom_output(self, mock_mkdir, mock_run):$/;"	m	class:TestRepomixBatchProcessor
 test_read_write	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def test_read_write():$/;"	f
-test_render_agent_markdown_embeds_template_metadata_and_permissions	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_render_agent_markdown_embeds_template_metadata_and_permissions() -> None:$/;"	f	typeref:typename:None
-test_render_agent_markdown_inlines_child_prompt_body_only	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_render_agent_markdown_inlines_child_prompt_body_only(tmp_path: Path) -> None:$/;"	f	typeref:typename:None
-test_render_body_supports_frontmatter_aware_macro_import	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^def test_render_body_supports_frontmatter_aware_macro_import(tmp_path: Path) -> None:$/;"	f	typeref:typename:None
 test_unrestricted_test_agent_compiles_to_allow_every_known_tool	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^def test_unrestricted_test_agent_compiles_to_allow_every_known_tool() -> None:$/;"	f	typeref:typename:None
 test_wildcard_match_tracks_upstream_opencode_cases	/home/dzack/ai/opencode/permissions/tests/test_effective_permissions.py	/^def test_wildcard_match_tracks_upstream_opencode_cases($/;"	f	typeref:typename:None
 text	/home/dzack/ai/opencode/plugins/dev/command-interceptor/index.ts	/^        const text = lastUser.parts$/;"	C
@@ -2006,7 +1932,6 @@ text	/home/dzack/ai/opencode/plugins/utilities/shared/callbacks.ts	/^  text: str
 text	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  text?: string | null;$/;"	p	interface:FinalOutput
 text	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  text?: string;$/;"	p	interface:TemplateReference
 text_files	/home/dzack/ai/opencode/plugins/utilities/shared/llm.ts	/^  text_files?: TextFileBinding[];$/;"	p	interface:Bindings
-tiktoken	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^import tiktoken$/;"	i
 time	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^  const time = formatTime(msg.info.time?.created ?? Date.now());$/;"	C	function:formatMessage
 time	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^  time: {$/;"	p	interface:Session
 time	/home/dzack/ai/opencode/plugins/utilities/harness/session-harness.ts	/^  time?: {$/;"	p	interface:Message
@@ -2060,7 +1985,6 @@ typer	/home/dzack/ai/opencode/skills/jules/scripts/extract_unresolved_issues.py	
 typer	/home/dzack/ai/scripts/openrouter_tool.py	/^import typer$/;"	i
 typing	/home/dzack/ai/mcp/sync_mcp_configs.py	/^from typing import Any$/;"	i
 typing	/home/dzack/ai/opencode/permissions/main.py	/^from typing import Optional$/;"	i
-typing	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^from typing import Any$/;"	i
 typing	/home/dzack/ai/opencode/permissions/src/compiler.py	/^from typing import TYPE_CHECKING, Any$/;"	i
 typing	/home/dzack/ai/opencode/permissions/src/display.py	/^from typing import TYPE_CHECKING$/;"	i
 typing	/home/dzack/ai/opencode/permissions/src/models.py	/^from typing import Literal, Union$/;"	i
@@ -2117,24 +2041,18 @@ withServiceLog	/home/dzack/ai/opencode/plugins/utilities/harness/src/cli.ts	/^  
 word	/home/dzack/ai/opencode/plugins/dev/write-plan/index.ts	/^  const word =$/;"	C	function:generateSlug
 worktree	/home/dzack/ai/opencode/plugins/dev/custom-tools.ts	/^          const { directory, worktree: _worktree } = context;$/;"	C
 writePlanState	/home/dzack/ai/opencode/plugins/dev/plan-exit/index.ts	/^function writePlanState($/;"	f
-write_agent_markdown	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def write_agent_markdown(agent: Agent, output_dir: str | Path) -> Path:$/;"	f	typeref:typename:Path
 write_all	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def write_all():$/;"	f
 write_in	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def write_in(*globs):$/;"	f
-write_markdown_artifact	/home/dzack/ai/opencode/permissions/main.py	/^    write_markdown_artifact,$/;"	x	module:src.agent_markdown
-write_markdown_artifact	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def write_markdown_artifact(artifact: GeneratedAgentArtifact, output_dir: str | Path) -> Path:$/;"	f	typeref:typename:Path
 write_none	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def write_none():$/;"	f
 write_only_in	/home/dzack/ai/opencode/permissions/manage_permissions.py	/^def write_only_in(allow_globs, deny_globs=None):$/;"	f
 write_only_in	/home/dzack/ai/opencode/permissions/src/mixins.py	/^def write_only_in(allow_globs: list[str], deny_globs: list[str] | None = None) -> dict:$/;"	f	typeref:typename:dict
 write_openai_yaml	/home/dzack/ai/opencode/skills/creating-skills/scripts/generate_openai_yaml.py	/^def write_openai_yaml(skill_dir, skill_name, raw_overrides):$/;"	f
 write_openai_yaml	/home/dzack/ai/opencode/skills/creating-skills/scripts/init_skill.py	/^from generate_openai_yaml import write_openai_yaml$/;"	x	module:generate_openai_yaml
-write_static_markdown_template	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^def write_static_markdown_template($/;"	f	typeref:typename:Path
 write_yaml	/home/dzack/ai/opencode/skills/model-selection/scripts/fetch_provider_models.py	/^def write_yaml(path: Path, payload: Dict[str, Any]) -> None:$/;"	f	typeref:typename:None
 xml.etree.ElementTree	/home/dzack/ai/opencode/skills/literature-review/scripts/lit_search.py	/^import xml.etree.ElementTree as ET$/;"	i
 yaml	/home/dzack/ai/mcp/sync_mcp_configs.py	/^    import yaml$/;"	i
 yaml	/home/dzack/ai/opencode/configs/providers/scripts/smoke_test_models.py	/^import yaml$/;"	i
-yaml	/home/dzack/ai/opencode/permissions/src/agent_markdown.py	/^import yaml$/;"	i
 yaml	/home/dzack/ai/opencode/permissions/src/validate_inventory.py	/^import yaml$/;"	i
-yaml	/home/dzack/ai/opencode/permissions/tests/test_agent_markdown.py	/^import yaml$/;"	i
 yaml	/home/dzack/ai/opencode/skills/creating-skills/scripts/generate_openai_yaml.py	/^    import yaml$/;"	i
 yaml	/home/dzack/ai/opencode/skills/creating-skills/scripts/quick_validate.py	/^import yaml$/;"	i
 yaml_quote	/home/dzack/ai/opencode/skills/creating-skills/scripts/generate_openai_yaml.py	/^def yaml_quote(value):$/;"	f

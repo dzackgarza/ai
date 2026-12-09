@@ -369,11 +369,6 @@ reset-sandbox:
     fi
     {{ repo }}/scripts/scaffold-sandbox.sh
 
-[doc("Run a named OpenCode microagent with additional arguments.")]
-[private]
-run-microagent *args:
-    @cd {{ repo }}/opencode && uv run --python .venv/bin/python llm-run {{ args }}
-
 [doc("Build the full OpenCode pipeline in canonical order.")]
 [private]
 build: build-config build-agents
