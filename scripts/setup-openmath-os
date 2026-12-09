@@ -81,12 +81,7 @@ for entry in "$ai"/opencode/skills/*; do
     name="${entry##*/}"
     target="$entry"
     if [[ -L "$entry" ]]; then
-        link="$(readlink "$entry")"
-        if [[ "$link" == /home/dzack/* ]]; then
-            target="$HOME/${link#/home/dzack/}"
-        else
-            target="$(realpath "$entry")"
-        fi
+        target="$(realpath "$entry")"
     fi
     [[ -e "$target" ]] || { printf 'Missing skill source: %s\n' "$target" >&2; exit 1; }
     ln -sfnT "$target" "$skills/$name"

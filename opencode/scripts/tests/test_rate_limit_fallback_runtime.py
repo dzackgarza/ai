@@ -103,11 +103,11 @@ class RateLimitFallbackRuntimeTest(unittest.TestCase):
             config_dir = home / ".config/opencode"
             self.assertEqual(config_dir.resolve(), fixture_repo / "opencode")
             self.assertEqual((config_dir / "opencode-fallback.json").resolve(), fixture_source)
-            compiled = json.loads((OPENCODE / "opencode.json").read_text())
+            compiled = json.loads((OPENCODE / "configs/config_skeleton.json").read_text())
             plugin = next(
                 entry for entry in compiled["plugin"] if entry.endswith("/opencode-runtime-fallback")
             )
-            plugin_path = fixture_repo / Path(plugin.removeprefix("file://")).relative_to("/home/dzack/ai")
+            plugin_path = fixture_repo / "opencode" / plugin
             package = json.loads((plugin_path / "package.json").read_text())
             self.assertEqual(package["version"], "0.3.1")
             with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as provider:

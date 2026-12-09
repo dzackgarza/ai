@@ -58,13 +58,13 @@ common:
     command: uv
     args:
     - --directory
-    - /home/dzack/gitclones/aseprite-mcp
+    - {env:HOME}/gitclones/aseprite-mcp
     - run
     - -m
     - aseprite_mcp
     enabled: true
     env:
-      ASEPRITE_PATH: /home/dzack/gitclones/aseprite/build/bin/aseprite
+      ASEPRITE_PATH: {env:HOME}/gitclones/aseprite/build/bin/aseprite
   octo:
     description: Lean declaration retrieval for statement construction; list scopes
       and confirm the served repository version before search.

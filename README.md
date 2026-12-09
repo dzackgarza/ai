@@ -7,7 +7,7 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 
 ## Working in this repo
 
-`/home/dzack/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
+`~/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
 
 - `AGENTS.global.md` owns policy and skill routing. `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
 - `opencode/agents/` owns the hand-written OpenCode agent definitions.

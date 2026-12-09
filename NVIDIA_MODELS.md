@@ -7,8 +7,8 @@ Prompt shapes:
 
 - `small`: `Reply with OK and nothing else.`
 - `large`: real harness-shaped prompt built from
-  `/home/dzack/pdf-extraction/.opencode/agents/zotero-steward.md` plus
-  `/home/dzack/pdf-extraction/.agents/skills/zotero-pdf-extraction-maintainer/SKILL.md`
+  `~/pdf-extraction/.opencode/agents/zotero-steward.md` plus
+  `~/pdf-extraction/.agents/skills/zotero-pdf-extraction-maintainer/SKILL.md`
   and a final `reply with OK` instruction.
 
 Prompt sizes:
@@ -119,7 +119,7 @@ workflow tests.
 Hermes setup for these runs:
 
 - `direnv exec . hermes chat --provider nvidia -m <model> -s zotero-pdf-extraction-maintainer`
-- Repo cwd: `/home/dzack/pdf-extraction`
+- Repo cwd: `~/pdf-extraction`
 - Same bounded maintainer prompt for every model
 - Same stale-state fixture: `extraction-queue.json` contained a stale
   `active_job` for `pdf-extraction`, while the workstation had no matching live

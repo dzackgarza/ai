@@ -35,7 +35,7 @@ G6 Obligation preservation - no weakening without replacement
 CARD TO REVIEW: <path>
 
 WRITE '## 6-Gate Protocol Review Log' into card body with concrete evidence.
-Working directory: /home/dzack/research
+Working directory: ~/research
 ```
 
 ### PHASE card context (compact)
@@ -47,7 +47,7 @@ G3 task inventory complete, G4 no scope creep, G5 deps correct, G6 no weakening)
 CARD: <path>
 
 WRITE '## 6-Gate Protocol Review Log' into card body.
-Working directory: /home/dzack/research
+Working directory: ~/research
 ```
 
 ### PLAN card context (compact)
@@ -60,7 +60,7 @@ CARD: <path>
 
 Verify phase inventory, exit criteria, dependencies, scope.
 WRITE '## 6-Gate Protocol Review Log' into card body.
-Working directory: /home/dzack/research
+Working directory: ~/research
 ```
 
 ## Bugs found by subagents this session

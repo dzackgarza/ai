@@ -1,4 +1,4 @@
-skills_dir = "/home/dzack/ai/opencode/skills"
+skills_dir = "~/ai/opencode/skills"
 
 [fuzzy]
 minimum_score = 60.0

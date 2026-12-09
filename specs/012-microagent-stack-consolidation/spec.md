@@ -7,7 +7,7 @@
 - All seven predecessor repositories are archived: `llm-runner`, `llm-templating-engine`, `ai-prompts`, `prompt-transformer-manager`, `reminder-manager`, `todowrite-manager`, `opencode-plugins`.
 - No tracked file of `ai` imports `llm_runner`, `llm_templating_engine` or `ai_prompts`. The only references are: `opencode/pyproject.toml:9-10,26-27`, `scripts/pyproject.toml:10-11,20-21`, the two lockfiles, the private recipe `run-microagent` (`justfile:372-375`) and three documents.
 - Nothing calls `run-microagent`: no recipe, hook, script or skill, and no line of `~/.zsh_history` on `rack` has `llm-run`, `llm-invoke` or `run-microagent`. The documented example (`README.md:768`, `uv run ai-prompts`) cannot run: `ai-prompts` is not a dependency.
-- GitHub code search over the owner's repositories finds these names in `ai` only. A search of `/home/dzack` finds no other consumer. `bahamut` was not reached.
+- GitHub code search over the owner's repositories finds these names in `ai` only. A search of `~` finds no other consumer. `bahamut` was not reached.
 - The effective OpenCode plugin list on `rack` is `opencode-pty`, `@hueyexe/opencode-ensemble`, `context-mode`, `opencode-runtime-fallback`, `cc-safety-net`. None of the old plugin suite is loaded.
 - `improved-webtools` is not archived, and its MCP server depends on `fastmcp` only.
 - The Control Plane transcript command does not exist yet: `control-plane#24` is open with no specification. `opencode-manager`, which the OpenCode transcript scripts start, is archived.

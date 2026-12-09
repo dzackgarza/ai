@@ -8,7 +8,7 @@ The deployment on `rack` answers again (nginx, uWSGI and Valkey are active). A l
 
 ## Established facts (rack, 2026-12-09, read-only observation)
 
-- The instance is a script installation: checkout `/var/search/searxng`, branch `math-engines` of the fork `dzackgarza/searxng` at `bfda6d97e` (last upstream merge 2026-06-25). uWSGI reads `/etc/searxng/settings.yml`, which Git does not track. nginx loads `/etc/nginx/conf.d/searxng.conf`. `/home/dzack/web-server.conf` and the repository's `nginx.conf` are not loaded.
+- The instance is a script installation: checkout `/var/search/searxng`, branch `math-engines` of the fork `dzackgarza/searxng` at `bfda6d97e` (last upstream merge 2026-06-25). uWSGI reads `/etc/searxng/settings.yml`, which Git does not track. nginx loads `/etc/nginx/conf.d/searxng.conf`. `~/web-server.conf` and the repository's `nginx.conf` are not loaded.
 - The host settings disable `bing`, `brave` and `wikispecies`, activate `braveapi`, set `limiter: false` and enable metrics. Enabled general engines: `braveapi`, `google`, `startpage`, `duckduckgo browser`, `wikipedia`, `wikidata`.
 - `duckduckgo browser` needs a render service on port 3003. Its unit `searxng-scrape.service` has failed since 2026-10-28 and its directory does not exist.
 - Default engines: 20 results, all from `braveapi`, for each of the three queries. The default engines without `braveapi`: 0 results. `google` times out, `startpage` is suspended for CAPTCHA, `wikidata` is denied.

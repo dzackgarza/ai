@@ -26,8 +26,8 @@ Drive authorized work end-to-end from current repository and issue state to veri
 ## OpenMath research orchestration
 
 When driving the OpenMath research fleet, read
-`/home/dzack/gitclones/openmath-status/AGENTS.md` and
-`/home/dzack/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`
+`~/gitclones/openmath-status/AGENTS.md` and
+`~/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`
 from that authoritative checkout on every wakeup, even when the session is
 in an older worktree. Enter the native `openmath-orchestrator` run through
 that entry point before fleet action. Its pending stage owns the next

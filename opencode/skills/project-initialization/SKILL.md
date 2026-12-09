@@ -201,7 +201,7 @@ Check the project memory binding during initialization.
   then `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory doctor`.
   If either exits before showing help because a required runtime dependency is
   missing, treat that as setup failure and use the [[agent-memory/SKILL|agent-memory]] skill plus the
-  `/home/dzack/gitclones/agent-memory` checkout to provision dependencies.
+  `~/gitclones/agent-memory` checkout to provision dependencies.
 - Confirm that `.agents` and `.hermes` resolve to the project directory in the vault.
   To initialize a checkout for reusable memories, run
   `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory init project --vault <vault>`,
