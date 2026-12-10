@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Print the disk-repair start line that each Open Math project is due, from one openmath-lanes snapshot.
+
+Argument: the JSON file that `openmath-lanes` printed in this cycle.
+Output: one `uv run openmath-status say PROJECT/CHAT 'LINE'` command per project that has an
+idle chat and a lane index, no disk-repair run in progress, and no disk measurement from the
+last 24 hours. A disk-repair run that stopped is superseded in its own checkout.
+"""
+
+import json
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+IN_PROGRESS = {"paused", "review_pending", "review_running", "review_issued"}
+STOPPED = {"blocked", "stalled", "failed", "exhausted", "retired_workflow"}
+
+
+def main() -> None:
+    snapshot = json.loads(Path(sys.argv[1]).read_text())
+    now = datetime.now(UTC)
+    stamp = now.strftime("%Y%m%dT%H%M")
+    for project, record in snapshot.items():
+        idle = [chat["chat"] for chat in record["chats"] if chat["state"] == "idle"]
+        lanes = record["lanes"]
+        if not idle or lanes is None:
+            continue
+        repairs = [(checkout, entry) for checkout, entries in lanes.items() for entry in entries if entry["workflow"] == "disk-repair"]
+        if any(entry["state"] in IN_PROGRESS for _, entry in repairs):
+            continue
+        disk = record["disk"]
+        if disk is not None and now - datetime.fromisoformat(disk["time"]) < timedelta(hours=24):
+            continue
+        checkout = next(iter(lanes), ".")
+        supersede = ""
+        stopped = [(checkout, entry) for checkout, entry in repairs if entry["state"] in STOPPED]
+        if stopped:
+            checkout, entry = max(stopped, key=lambda pair: pair[1]["updated"])
+            supersede = f" --supersede {entry['run_id']}"
+        chat = idle[0]
+        line = f"git -C ~/ai pull -q --ff-only && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
+        print(f"uv run openmath-status say {project.split('/')[1]}/{chat} '{line}'")
+
+
+if __name__ == "__main__":
+    main()

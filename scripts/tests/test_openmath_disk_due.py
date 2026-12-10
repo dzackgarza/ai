@@ -1,0 +1,47 @@
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+SCRIPT = Path(__file__).resolve().parents[1] / "openmath-disk-due"
+
+
+def chat(name, state):
+    return {"chat": name, "state": state, "queued": [], "model": None}
+
+
+def repair(run_id, state, updated):
+    return {"run_id": run_id, "workflow": "disk-repair", "work_unit": f"vm-disk:{run_id}", "tasks": "", "status": "paused", "step": "measure", "state": state, "updated": updated}
+
+
+class OpenMathDiskDueTest(unittest.TestCase):
+    def test_only_projects_with_an_idle_chat_an_index_no_pass_in_progress_and_an_old_measurement_are_due(self):
+        now = datetime.now(UTC)
+        fresh = {"time": (now - timedelta(hours=2)).isoformat()}
+        old = {"time": (now - timedelta(hours=30)).isoformat()}
+        snapshot = {
+            "o/fresh": {"chats": [chat("c-fresh", "idle")], "lanes": {".": []}, "disk": fresh},
+            "o/busy": {"chats": [chat("c-busy", "busy")], "lanes": {".": []}, "disk": None},
+            "o/noindex": {"chats": [chat("c-noindex", "idle")], "lanes": None, "disk": None},
+            "o/running": {"chats": [chat("c-running", "idle")], "lanes": {".": [repair("r1", "paused", old["time"])]}, "disk": old},
+            "o/never": {"chats": [chat("c-busy2", "busy"), chat("c-never", "idle")], "lanes": {"wt": [], ".": []}, "disk": None},
+            "o/stopped": {"chats": [chat("c-stopped", "idle")], "lanes": {
+                ".": [repair("r2", "exhausted", "2026-12-09T08:00:00+00:00")],
+                "wt2": [repair("r3", "blocked", "2026-12-10T08:00:00+00:00")],
+            }, "disk": old},
+        }
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+            json.dump(snapshot, handle)
+            handle.flush()
+            printed = subprocess.run([str(SCRIPT), handle.name], capture_output=True, text=True, timeout=60, check=True).stdout.splitlines()
+        stamp = printed[0].rsplit("vm-disk:", 1)[1].rstrip("'")
+        self.assertEqual(printed, [
+            f"uv run openmath-status say never/c-never 'git -C ~/ai pull -q --ff-only && cd ~/repo/wt && speckit-flow start --workflow disk-repair --holder c-never vm-disk:{stamp}'",
+            f"uv run openmath-status say stopped/c-stopped 'git -C ~/ai pull -q --ff-only && cd ~/repo/wt2 && speckit-flow start --workflow disk-repair --holder c-stopped --supersede r3 vm-disk:{stamp}'",
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()
