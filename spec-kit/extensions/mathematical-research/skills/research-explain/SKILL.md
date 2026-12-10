@@ -23,6 +23,12 @@ Carry the clause correspondence into the manuscript: for each source hypothesis,
 
 Organize around the objects and mechanisms that make the proof work. Explain why a construction is introduced, what each main lemma supplies, and where the decisive difficulty is resolved. Include the derivations required by the intended audience and cite imported results precisely.
 
+Apply [the natural-statement and reader methods](../../references/mathematical-methods.md#natural-statements-and-reader-obligations). Name the reader's field and usable background. Distinguish standard imported mathematics from the argument specific to this construction: cite the former precisely and write out the latter. For each decisive estimate explain what is small, why it is small, and which loss it pays for. Display the identity behind a cancellation separately from the estimate that follows. Give parameters their mathematical jobs and choices in their actual order.
+
+Present public objects needed to state the result before it, with concrete definitions and interpreting sentences. Introduce private machinery when its purpose becomes visible. Translate source nicknames only after checking their definitions and uses against established terminology. State the main conclusion itself; put the map to supporting results after it. Keep the literal formal export and any definition-level comparison distinct from the natural mathematical statement when their forms differ.
+
+Use a published exemplar for concrete explanatory devices, such as a computable formula before a theorem or a short proof strategy before a long derivation. Do not import its statements as evidence for this argument. A representative case can replace repeated calculations only when the symmetry or translation to every omitted case is explained; it cannot replace the proof's central new estimate.
+
 Maintain provenance at the level of constructions, mechanisms, and proof ingredients. Rewriting a known argument does not transfer authorship. Distinguish the source's contribution, an adaptation, and any new argument.
 
 Do not replace a missing proof by confident prose, an unexplained appeal to standardness, or a package of assumptions containing the hard step. Preserve all necessary compatibility, uniformity, and existence arguments. Keeping formulas while altering their surrounding hypotheses changes mathematics.
@@ -39,9 +45,19 @@ A section's interface includes its statements, available prerequisites, definiti
 
 For a section-planning assignment, return only mathematically useful units. Every item carries its exact assigned statements and consumer, relevant source argument, fixed `statement_surface`, required definitions, and compatible parameter choices. Choose diagnostic pilots when they resolve uncertainty about detail or interfaces; do not invent extra sections to fill a quota. Source materials must reach the actual writer and fidelity examiner, rather than existing only in a predecessor's private context.
 
+Choose pilots that expose different difficult mechanisms or interfaces. Compare the intended reader's actual reconstruction of their arguments with the intended theorem and mechanism; carry the resulting corrections to detail, terminology and presentation into later sections. A page target is a planning estimate. If completeness needs more space, preserve the necessary proof and remove repetition or redesign the argument; do not shorten a statement by hiding a needed hypothesis.
+
 The current `subject.manuscript` identifies the actual text to read. Mark additional intended deliverables or prerequisites with `reader_visible: true` on their material entries only when the manuscript explicitly declares them and they belong to its intended reader's context. A planner's report, an earlier proposal, a source proof being explained, a statement-surface note, and a private repair are not reader prerequisites. The native projections exclude those inherited manuscripts and notes from cold reading even when their material kind would otherwise be allowed.
 
 After a revision, identify the changed mathematics and reader obligations. Reopen affected reviews rather than reusing favorable verdicts about earlier text. Retain valid evidence concerning unchanged content; a formatting-only correction need not restart every mathematical examination.
+
+## Check the mathematics at every handoff
+
+Use [content-based handoff repair](../../references/mathematical-methods.md#repair-a-handoff-by-content). At every cross-unit use, write the implication the consumer needs and compare it with the cited statement and its explicit standing setup. A stronger property buried inside the cited proof is not an exported interface. Check common witnesses, parameter order, arity, geometry, uniformity and quantitative rates; a qualitative conclusion cannot silently supply a quantitative bound.
+
+If the existing proof already establishes the needed result, state and justify that result explicitly or cite the actual supplying lemma. If the result is absent, prove it or return the exact implication to mathematical repair. Apply a correction to both the producer and the consumer and inspect the producer's other uses. Changes can create new mismatches even when the original finding is fixed.
+
+Examine candidate cycles clause by clause. A forward pointer, shared definition or later clause packaged with an earlier independent result need not be a circular proof. Expose the true order, splitting a statement when justified. A genuine mutual use requires a new argument or a valid simultaneous construction.
 
 ## Use genuinely distinct examinations
 
@@ -49,7 +65,7 @@ Dispatch independent reviewers in fresh agent processes or contexts. Roleplay wi
 
 - **Mathematical fidelity (`fidelity`):** read the actual source proof, target, fixed statement surface, manuscript, source correspondence and `self_check`. Check each proof-bearing claim against its evidence, including every clause's scope and every cited theorem's applicability. Investigate the writer's identified vulnerable sentence yourself. A proof that uses an unrelated source route is not automatically the argument being explained.
 - **Fresh reader (`fresh_read`):** read the manuscript using its stated prerequisites. Withhold the source proof, statement-surface notes, writer's `self_check`, hidden repairs and sibling reports. Record every necessary definition or inference the text leaves the reader to supply. End by stating exactly what it proves and which mechanism proves it.
-- **Explanatory prose (`prose`):** read the manuscript and fixed statement surface without the source proof or sibling verdicts. Examine substantive claims outside displayed statements, motivations, analogies, informal scope, and whether the mechanism is explained. If a claim needs source comparison, identify that exact obligation for fidelity examination; do not silently import a hidden explanation.
+- **Truth of explanatory prose (`prose`):** read the current manuscript, fixed statement surface, actual source proof and necessary sources, without sibling verdicts. Examine every substantive explanatory assertion and table entry outside displayed statements: causal attributions to estimates, motivations, analogies, informal scope and descriptions of constructions. For each questionable claim, give the sentence, the mathematical reason it is true, false or unsupported, and exact evidence. Trace removed or relocated conditions through their uses. The clause map does not exhaust claims made in prose. Use source knowledge to detect an error, not to silently supply an explanation absent from the manuscript. Earlier drafts and planning notes are not mathematical authority.
 - **Statement ownership (`ownership`):** read the manuscript and fixed surface. Locate each principal definition and result, its actual proof and its consumers. Check object identity, input availability, common choices and parameter compatibility. Identify missing, duplicated, circular or incompatible responsibilities; names and labels alone do not establish the required implication.
 
 Withhold sibling verdicts until independent reports are preserved. A fresh reader needing a hidden explanation has identified something to put into the manuscript; do not secretly explain it in chat and call the draft self-contained.
@@ -87,3 +103,7 @@ Use the protocol to preserve:
 ## Fidelity prompt
 
 > Compare [EXACT INTEGRATED MANUSCRIPT] with [AUTHORITATIVE SOURCE PROOF] and [FIXED STATEMENT SURFACE]. Check every source-to-text clause correspondence, proof-bearing explanatory claim, citation, quantifier, uniformity requirement and consumer interface. Examine the writer's concrete self_check and reconstruct the disputed inference yourself. Read no sibling verdict. Give exact mathematical findings and separate proposed repairs from their diagnoses. Your verdict applies to this manuscript and surface together, not to an earlier proposal.
+
+## Prose-truth prompt
+
+> Read [CURRENT MANUSCRIPT], [FIXED STATEMENT SURFACE], and [ACTUAL SOURCE PROOF AND NECESSARY SOURCES]. Examine substantive explanatory sentences and table entries as mathematical claims. Verify what each cited estimate actually supplies, which construction produces an object, what an analogy preserves, and whether a shortened explanation changes hypotheses or quantifier scope. State the evidence for each finding and distinguish a correct diagnosis from a proposed repair. Check every affected use of a condition moved or removed. Read no sibling verdict or old draft as authority. A true fact found in the source does not make an omitted manuscript explanation present; give the exact correction required by this reader.

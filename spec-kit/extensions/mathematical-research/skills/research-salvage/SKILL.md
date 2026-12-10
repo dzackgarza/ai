@@ -65,13 +65,17 @@ Use a stronger classification only when its proof supports it. Failure to find a
 
 For an estimate, compare the obtained strength with the exact strength needed by the consumer. Identify the term, dependence, or loss that prevents composition. This often gives a sharper successor question than asking the same broad problem again.
 
+Preserve the admissible domain of the failure. A counterexample found after removing a sign, phase, normalization, or compatibility restriction refutes that enlarged claim; it may identify why the original restriction matters. Failure of a componentwise sufficient estimate leaves the full coupled inequality open. Record the exact implication defeated and retain the original expression so the next worker can seek a different proof instead of inheriting a false impossibility claim.
+
+Retain the source of a quantitative ceiling: whether it comes from the actual native objects, an unattainable extremizer introduced by relaxation, or one particular way of assigning pieces to different estimates. Repartitioning the same construction can change its useful consequence without changing the underlying lemma. State the tested partition and consumer so that a local ceiling does not become a prohibition on the entire construction.
+
 ## Design a successor that changes the mathematics
 
 Formulate a reopening condition that would remove or bypass the actual obstruction. Examples include a new hypothesis proved from the original inputs, a different construction, an improved bound with the required uniformity, a changed representation preserving the target, or a source theorem supplying the missing implication.
 
 Check the proposed successor against the recorded failure before launching it. Explain what changes in the decisive step. Renaming variables, increasing confidence, or asking another agent the same unsupported question is not a new mechanism.
 
-Inspect a dual or complementary quantity only after defining it and deriving its connection to the target. If a toy proof survives, identify the structural feature it uses and the exact native construction still required.
+Define a dual or complementary quantity and its admissible objects before probing it. A small exploratory calculation may expose a pattern before its relation to the target is understood; preserve that pattern as a lead. Before investing substantial work in its optimization or claiming a target consequence, derive the bridge that would make the quantity useful and identify the new implication still needed. If a toy proof survives, identify the structural feature it uses and the exact native construction still required.
 
 Keep incidental theorems separate from completion of the original task. Reuse them when they provide a justified path toward the target. Do not offer a reduced theorem as a substitute for an unfulfilled request.
 

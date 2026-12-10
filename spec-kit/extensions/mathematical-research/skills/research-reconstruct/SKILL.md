@@ -20,6 +20,16 @@ Choose explicitly between two assignments:
 
 Do not conflate independent reproof with independent discovery. Reconstructing an existing argument requires attribution even if the reconstruction uses different notation. An alternative derivation also does not, by itself, establish novelty.
 
+## Use reconstruction to change the argument
+
+Commission independent reconstruction when a precise statement can be posed from permitted inputs, including while proof-visible reviewers are examining a candidate. The relevant question is whether the statement has an independently derivable argument, not whether every part of the first argument has already been cleared. The native review round can launch these investigations together and compares only their preserved results. Reuse a preserved complete derivation when its statement and background dependencies are unchanged. Repeat an unresolved reconstruction for a distinct question or new mathematical input, not merely because a local repair changed another proof. A counterexample or exact defect found in reconstruction demands resolution; inability to discover a proof is not itself a defect in a valid candidate. Any independent reconstruction expressly required by the original completion contract remains required.
+
+Select the exact mathematical unit. A source estimate, finite-dimensional inequality, or transfer lemma may be more informative to reconstruct than the full theorem, provided it is commissioned with its own exact statement and its relation to the original target. The current subject, hypotheses, and dependency binding stay fixed during that assignment. If a task names the whole theorem, deriving only a useful lemma leaves that assignment unresolved.
+
+State which inputs are available independently and which remain conditional. When a source estimate is under review elsewhere, either reconstruct it too or state the deduction conditional on that estimate; another worker's pending task does not make it an established import. Select background for its mathematical necessity, without embedding the candidate's chosen route or its repair in a definition, source list, or proposed attack.
+
+Do not tell the reconstructor which auxiliary premise the reviewers suspect. A fresh derivation may avoid it, prove it, reveal a different failure, or recover the same gap independently. Preserve those distinctions when comparing the results. A reconstruction is an investigation capable of finding new mathematics, not a request to agree with the first proof.
+
 ## Preserve independence where it is required
 
 For statement-only reproof, withhold the candidate proof, its key hints, the claimant's explanation, sibling verdicts, and research notes that disclose the route. Provide enough definitions and accepted background to pose the exact question. Do not hide a necessary hypothesis merely to make the assignment look more independent.
@@ -46,6 +56,10 @@ Only then permit access to the original argument, if the assignment calls for co
 
 If the reconstruction gives a simpler complete proof, preserve that proof as a candidate for the final argument, with its source and authorship. Compare its actual advantages and obligations with the earlier proof before adoption. Agreement is not the only useful outcome of reconstruction; a new derivation can change the mathematics that is ultimately presented.
 
+Compare the two proofs at their decisive implications. Determine which difficult premises each truly uses, which representation makes an implication immediate, and whether their quantitative requirements match. If the new proof omits a disputed auxiliary object, verify that every consumer needs only the invariant or estimate it supplies. If it yields an equality case, sharper hypothesis, or further consequence, write that result separately with its derivation and identify how it can improve the original target.
+
+Keep the original examination verdict intact. A complete replacement for a defective proof goes through repair and examination of its affected consumers; it does not retroactively clear the defective snapshot. Conversely, a failed reconstruction does not outweigh a valid original proof or refute the statement. Specify the precise mathematical question the attempt left open.
+
 An independently reproduced error is still possible. Route a concrete discrepancy through [review](../research-review/SKILL.md) or [repair](../research-repair/SKILL.md). Do not average confidence or count agreeing derivations as certification.
 
 The default goal-closing criterion remains a native-checked proof of the exact proposition, or its explicitly permitted negation for a settle goal, plus independent semantic agreement. An informal reconstruction supplies mathematics to that path; it does not replace it.
@@ -68,3 +82,5 @@ Use the protocol's artifacts and events. Supply:
 ## Source-reconstruction dispatch prompt
 
 > Read [PRIMARY SOURCE AND EXACT LOCATIONS] and reconstruct the argument for [SOURCE STATEMENT]. Check its actual hypotheses and dependencies. Explain the decisive mechanism and why its auxiliary objects are needed. Our intended problem is [TARGET]. Map the source's objects and proof steps to this setting, identify what survives, and isolate the first implication requiring new mathematics. Use a fully solved toy example or a diagnostic counterexample if it clarifies that boundary. Attribute the original argument to its authors and distinguish reproduction, adaptation, and any new claim. Return the faithful reconstruction, transfer map, source references, and exact remaining obligation through the supplied protocol.
+
+The use of reconstruction during diagnosis and repair is inferred from the [zeta campaign account, opening chapter §§7 and 9](https://assets.claude.com/d7f3ecf1d01392d887f8bc974ca187e2a121b1ed.pdf#page=11), where independent derivations ran before all surrounding work was complete. This package preserves that interaction without treating simultaneous work as evidence that its unsupplied premises hold.

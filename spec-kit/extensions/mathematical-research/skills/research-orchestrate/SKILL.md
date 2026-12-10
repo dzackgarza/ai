@@ -41,6 +41,10 @@ Use only action routes present in the active YAML. The schema's general vocabula
 
 Prefer useful established mathematics over unnecessary reinvention. Do not require every project to begin with a broad literature survey, every proof to follow one architecture, or every branch to expose the whole campaign.
 
+Read the relevant worked analysis in [mathematical methods](../../references/mathematical-methods.md) when selecting a representation, sharpening an estimate, partitioning a proof, or extracting a concept. The examples explain how a mathematical observation changes the next question; their numerical settings are not campaign defaults.
+
+Choose a representation by the operation it must make possible. Identify the actual role played by differentiation, multiplicity, transport, positivity, compactness, a choice of coordinates, or another source mechanism. Ask what native object could supply that role and what identity or estimate would certify it. A resemblance of names does not supply the operation. If a proposed construction requires increasingly elaborate repairs, examine whether the representation generated those obligations and whether another one removes them while preserving the target.
+
 ## Allocate genuinely different work
 
 Separate three purposes:
@@ -52,6 +56,10 @@ Separate three purposes:
 For each investigation, specify the exact question, selected sources, first missing implication, discriminating controls, expected mathematical artifact, and relationship to the target. Explain what a negative result would distinguish. Do not count persona changes or renamed copies of the same reduction as diversity.
 
 Respect the packet's iteration and concurrency bounds. The helper counts actual packets for the same scope and stage; do not rename scopes to reset an exhausted allowance. At each allocation, compare the prospective mathematical information with the remaining work. Concentrate after an obstruction is actually removed; give a promising construction enough continuous effort to discharge its obligations. Split improvements only when their mathematical responsibilities differ.
+
+Before splitting quantitative improvement work, write the complete chain from the construction to the target quantity. Express the final lower or upper bound in terms of the intermediate quantities and locate each loss. For every proposed improvement, determine the threshold that would change the final conclusion, the assumptions under which it matters, and any ceiling already forced by an extremizer or counterexample. Distinguish improving one input from improving the inequality that combines inputs. Send complementary workers the same composition formula and parameter conventions; assign different losses only when success at each would supply a genuinely different usable fact. A director's forecast about the attainable constant is a conjecture for the worker to examine.
+
+Before commissioning criticism, derive attacks from this candidate's proof. Identify the inference that carries its conclusion, the mathematical property on which that inference relies, and a concrete object, parameter regime, limiting operation, or alternative derivation that could expose its failure. Supply each examiner a self-contained mathematical question with the required definitions and source passages. Labels such as uniformity or dependency composition classify a question after it has been formulated; they do not constitute the assignment. Keep the planner's preferred verdict and sibling assignments out of the review packet.
 
 Emit work items using the protocol's exact schema and valid actions. Supply unique scope identifiers, deliberately selected typed materials, and relevant frozen receipts. Keep all items tied to the same original target. Do not supply forbidden commentary to a blind role through an innocent-looking material label.
 
@@ -80,6 +88,12 @@ Keep the target active while useful authorized work remains. When a bound is rea
 Inspect the dependency closure of the claimed result. Verify that every consumer receives the precise conclusion it needs, including object identity, common parameter choices, uniformity, limiting order, and simultaneous full-measure or subsequence requirements.
 
 Permit conditional downstream arguments to be developed in parallel with their inputs. Do not mark the global construction complete until those inputs are supplied for the actual objects. Expose circular imports and any assumption package containing the difficult conclusion.
+
+For complementary branches, decide how their witnesses will agree. Either fix the common object and parameter choices before dispatch, require estimates uniformly over an explicitly defined admissible family, or commission a separate compatibility argument that produces a joint choice. Separate existential witnesses do not provide a simultaneous witness. When a dependency appears circular, inspect which properties the downstream estimate actually consumes: prove it first for an independently specified class if possible, then construct the target object in that class and identify its relation to the intended object. The abstract implication and that construction remain distinct obligations.
+
+Use a preserved independent derivation while other criticism or repair is underway when it can resolve a specific mathematical uncertainty. Compare the mechanisms after the independent result is frozen. It may expose an unnecessary hypothesis or supply a different argument; the original candidate's verdict and the eligibility of the replacement still require their own mathematical judgments.
+
+When the authorized objective includes explanation, simplification, or a new framework, treat an established proof as data for that further work. Identify repeated structural requirements, reconstruct the proof through a candidate concept, and test examples not used to invent it. A completed argument can therefore trigger concept work even when no proof gap remains. A task whose entire objective is the fixed theorem does not acquire an unrelated follow-up research program automatically.
 
 Track provenance and versions. A changed definition or estimate reopens its affected consumers. A replacement proof of an unchanged established statement need not invalidate an independent proof already supporting that statement. Preserve the distinction between changing meaning and changing implementation.
 

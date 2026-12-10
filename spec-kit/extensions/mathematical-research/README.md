@@ -114,14 +114,14 @@ The campaign examines the contract and lets the director choose the next action 
 | Situation | Native route |
 | --- | --- |
 | Several plausible mechanisms | Seed distinct routes, supply common controls, explore concurrently; examine each surviving candidate within its branch before the other branches finish |
-| Candidate argument | Targeted blind examinations and statement-only reconstruction, followed by comparison and independent adjudication |
+| Candidate argument | Design concrete attacks from its mathematical hinges; run fresh proof-visible examinations alongside informative statement-only reconstruction, preserving applicable earlier derivations, then compare and adjudicate the actual arguments |
 | Concrete objection | Diagnose it, repair the actual argument, then re-examine the changed version while the repair allowance remains |
 | Incomplete formal implementation | Recover from actual surviving artifacts and feed that continuation into the next formalization attempt |
 | Argument ready for exposition | Two independent statement drafts, source-backed reconciliation, clause audit, section proposal and integration, four distinct manuscript examinations |
 | Expository correction | Rewrite the integrated manuscript and repeat the relevant examination; an underlying proof gap returns to mathematical work |
 | No new information from further internal review | Inspect saturation, choose a discriminating continuation or exact external question, and preserve unresolved obligations when internal work stops |
 
-The exposition route separates source fidelity, explanatory prose, statement ownership and cold reading. Fidelity receives the authoritative argument and writer's investigation of its least certain sentence. A cold reader receives the actual current manuscript and explicitly public prerequisites; it receives neither private proof material nor author self-assessments. The final assembled manuscript undergoes the same distinct examinations after section integration.
+The exposition route separates source fidelity, explanatory prose, statement ownership and cold reading. Fidelity compares the manuscript with the authoritative argument and writer's investigation of its least certain sentence. Prose examination also receives the source needed to check explanatory assertions outside displayed statements: an analogy, limiting explanation or claim of generality can be false even when each copied formula is correct. A cold reader receives the actual current manuscript and explicitly public prerequisites; it receives neither private proof material nor author self-assessments. The final assembled manuscript undergoes the same distinct examinations after section integration.
 
 The selected statement surface is an additional bound artifact. It contains the principal statements, deduction of the fixed target and source-to-text clause correspondence. It never replaces the original target or statement. Source and target locators make changes to hypotheses, quantifiers, uniformity and consumer interfaces inspectable.
 
@@ -189,7 +189,7 @@ Use fresh recovery packets for mathematical continuation. Native state resumptio
 | Explain and improve | research-explain, research-simplify, research-concepts |
 | Recover and hand off | research-recover |
 
-The skills contain mathematical decision procedures and prompt templates. [protocol.md](references/protocol.md) documents the actual interfaces; [context.md](references/context.md) specifies visibility; [provenance.md](references/provenance.md) distinguishes public evidence, historical adoption, and this implementation.
+The skills contain mathematical decision procedures and prompt templates. [mathematical-methods.md](references/mathematical-methods.md) develops the source episodes into methods for representation choice, quantitative search, attainable extremizers, compatible decomposition, independent reconstruction, and conceptual simplification. Read the relevant case when making that mathematical decision. [protocol.md](references/protocol.md) documents the actual interfaces; [context.md](references/context.md) specifies visibility; [provenance.md](references/provenance.md) distinguishes public evidence, historical adoption, and this implementation.
 
 ## Check and inspect the implementation
 

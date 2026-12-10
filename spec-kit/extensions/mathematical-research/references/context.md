@@ -30,7 +30,7 @@ Write reports and returned artifacts under the assigned output directory. Only f
 | Statement reconciler | Preserved drafts, sources and clause correspondence | Authority to resolve a mathematical disagreement by consensus |
 | Clause examiner | Exact chosen statement surface and authoritative source clauses | Earlier judgments about that surface |
 | Fidelity examiner | Exact manuscript, statement surface, source proof, correspondence and author's investigated self-check | Sibling verdicts |
-| Prose examiner | Manuscript, stated prerequisites, statement surface and investigated self-check | Hidden proof and sibling verdicts |
+| Prose examiner | Current manuscript, statement surface, authoritative argument and sources needed to assess substantive explanatory assertions | Sibling verdicts and superseded manuscript drafts |
 | Statement ownership examiner | Manuscript, statement surface and exact consumer interfaces | Sibling verdicts |
 | Fresh manuscript reader | Manuscript and explicitly stated prerequisites | Source notes, private explanations, earlier reader reports, and hidden repairs |
 | Closing examiner | Verified receipt ancestry and its bound artifacts | Unexamined claimant assurances |

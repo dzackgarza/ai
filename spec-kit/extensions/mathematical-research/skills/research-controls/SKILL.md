@@ -65,6 +65,16 @@ Keep the diagnosis separate from any repair. A correct objection does not valida
 
 When a mechanism underestimates a known example or yields a vacuous bound, identify what information it discarded. Investigate whether a different invariant, dual quantity, decomposition, or normalization retains that information. Treat this as a new mathematical question; do not reverse an inequality without proof.
 
+## Determine whether a loss is attainable
+
+For a weak inequality, write the complete functional and the actual admissible objects before estimating its terms. Identify every relaxation that replaces this class by a larger one, forgets a correlation, or treats coupled pieces independently. Derive the equality or near-equality conditions for the step responsible for the loss.
+
+Then ask whether an actual object can realize those conditions. Construct a native extremizing family if one exists. If it cannot, prove the incompatibility with the retained structure and formulate the improved global bound that this suggests. An extremizer of the relaxed problem does not by itself establish a ceiling for the original problem; failing to find a native extremizer does not establish an improvement.
+
+Inspect cross terms and shared constraints before seeking separate bounds on every component. A proposed termwise estimate can fail even while the desired bound for the coupled expression remains true. Test the full expression, then vary one structural restriction at a time to determine which relation a successful replacement must preserve. Scaling, signs, phase relations, multiplicities, and allowed masses are part of the assertion being tested.
+
+Use an under-certifying control to locate the discriminator. Trace where its data cease to satisfy the estimate that gives a useful certificate in the target case. A useful finding names the failed quantitative input and explains its role. Merely observing that the control received a smaller certificate does not establish that the mechanism recognizes the intended mathematical distinction. The [worked zeta analysis](../../references/mathematical-methods.md) illustrates this use of controls.
+
 ## Use computation at its warranted strength
 
 Preserve the input object, algorithm, arithmetic, precision, error estimates, and reproduction instructions. Distinguish:
@@ -112,3 +122,7 @@ Return a proposed repair as a separate candidate with its own obligations. Do no
 ### Resolve a numerical discrepancy
 
 > Reproduce the discrepancy on the exact object and parameter range. Check definitions, arithmetic, conditioning, truncation, and implementation. Compare an independently derived calculation where possible. Return a certified contradiction, a corrected computation, or the exact unresolved issue; do not promote numerical agreement to a general proof.
+
+### Recover structure lost by an inequality
+
+> Write the exact constrained expression and identify the relaxation responsible for the weak bound. Derive its equality conditions and determine whether the original objects can attain them. Examine the full coupled expression if a termwise estimate fails. Vary one constraint at a time and formulate the precise global inequality that would retain the useful structure. Return the native extremizer, proved incompatibility, or unresolved construction with its evidence.

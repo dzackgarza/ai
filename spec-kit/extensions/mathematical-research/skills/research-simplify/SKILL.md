@@ -5,13 +5,15 @@ description: Use when a proof, construction, or definition may be replaced by a 
 
 # Simplify the mathematics
 
-Read [the concepts workflow](../../workflows/concepts.yml), [the exploration workflow](../../workflows/exploration.yml), [the protocol](../../references/protocol.md), and [context boundaries](../../references/context.md). Use their native transitions, ownership, and artifact mechanics. This skill guides mathematical choices; it does not supply an automatic score proving that a workflow or simplification is effective.
+Read [the simplification workflow](../../workflows/simplification.yml), [the concepts workflow](../../workflows/concepts.yml), [the exploration workflow](../../workflows/exploration.yml), [the protocol](../../references/protocol.md), and [context boundaries](../../references/context.md). Use their native transitions, ownership, and artifact mechanics. This skill guides mathematical choices; it does not supply an automatic score proving that a workflow or simplification is effective.
 
 As a stage worker, perform the assigned role and return its artifact and disposition. Let the native workflow dispatch subsequent roles. The templates below serve its authorized dispatcher; do not recursively relaunch skills to simulate stages.
 
 ## Fix what must be preserved
 
 Receive the exact target statements, definitions, quantitative conclusions, source proof, and consumers. Read the actual proof dependencies. Determine which complications carry mathematical content and which arise from representation or bookkeeping.
+
+Read [the governing-picture diagnosis](../../references/mathematical-methods.md#governing-picture-and-architectural-diagnosis) and [complete-replacement audit](../../references/mathematical-methods.md#audit-a-simplification-as-a-complete-replacement). Recover the short argument organizing the proof, then place each major mechanism against an ingredient it supplies or a departure from the ideal picture it handles. Ask what scenario fails without that mechanism and whether that scenario is possible under the original hypotheses. Diagnose the cause of complexity before proposing a deletion; a new arrangement that retains that cause may only move the work.
 
 Distinguish three possible results:
 
@@ -27,6 +29,17 @@ Keep the required target fixed. A stronger intermediate statement can be weakene
 
 Identify the few constructions or implications doing most of the work. Look for repeated estimates, unnecessarily strong interfaces, parameters coupled without need, auxiliary objects whose purpose can be expressed intrinsically, and known results that replace hand-built arguments.
 
+Turn a specific diagnosis into a mathematical question before launching broad search:
+
+- **State and history:** determine which stored objects can be recomputed from current data. Prove that every update remains determined; preserve genuinely necessary delayed information.
+- **Invariant strength:** when consumers repeatedly recover the same missing bound, propose a joint invariant in the actual scales they use. Prove the strengthened base and update and compare its full cost with the recovery machinery removed.
+- **Tolerances and slack:** ask whether separating error scales permits a simpler estimate. Compute exponent and constant inequalities at the actual parameters, preserving the order of choices. Name the gain that must stay sharp and prove which losses can be absorbed.
+- **Shared mechanism:** derive one lemma for repeated constructions under their exact common hypotheses. Verify each application rather than hiding different cases behind one name.
+- **Deterministic and probabilistic roles:** where useful, separate an implication under explicit test inequalities from the argument controlling the tests' failure. Preserve measurability, common events, and the inputs of the endgame.
+- **Base and endgame:** test whether the general construction handles empty initial data, and isolate the final comparison and the proof of its hypotheses. Verify any removed special case.
+
+These are candidate transformations, not universal prescriptions. A failed transformation should reveal the exact data, estimate, or compatibility condition that obstructs it.
+
 Use mathematically distinct candidates when parallel work is useful: a different representation, dual quantity, sharper interface, existing theorem, different proof architecture, or better organizing definition. State which source steps each candidate would replace and what would expose failure.
 
 Use primary literature to identify existing mechanisms and definitions. Preserve attribution. Independence of local rediscovery does not make an established construction original.
@@ -36,6 +49,10 @@ Choose candidates for the value of the next mathematical investigation. Do not g
 ## Complete and challenge the replacement
 
 Write the full replacement argument, including its interfaces and quantitative effects. Prove that each affected consumer still receives its required inputs. Attempt to break the proposed simplification with cases that stress its assumptions, degeneracies, limits, or constants.
+
+Search consumers by mathematical content as well as names: equation references, prose appeals to the same argument, uses of derived objects, and unnumbered estimates. A claim that a clause is unused must survive that search. Compare the complete burden of construction, auxiliary hypotheses, new lemmas, and the final deduction with the original proof. State exactly what disappears and what replaces it.
+
+Check interactions between candidates and previously adopted repairs. Two changes can conflict, depend on each other, or claim the same deletion. Examine the exact combined proof when adoption is joint; do not combine approvals of incompatible versions. Separate savings in exposition from changes in mathematical structure, and credit a benefit only once after accounting for replacement work.
 
 For a new definition, construct examples satisfying it; identify examples excluded; recover the required results; and explain which new deductions it supports. Check that applicability or existence of the defined structure has not simply assumed the original target. Compare it with existing definitions before claiming conceptual novelty.
 
@@ -51,11 +68,15 @@ Do not combine a favorable verdict about candidate A with a favorable verdict ab
 
 For a changed proof or definition, refresh affected native proof checks and obtain semantic agreement for the required target. For exposition-only reorganization, preserve valid proof evidence and independently examine the new presentation through [exposition](../research-explain/SKILL.md).
 
+If the replacement changes a manuscript's principal interfaces, send its complete adopted argument to statement reconciliation and a new clause audit before writing dependent sections. If the proposed simplification exposes a missing implication in the source, send that mathematical defect to repair or exploration. Rewriting cannot resolve an unproved lemma.
+
 A proposed improvement counts only after the replacement mathematics is complete and the required examinations apply to the actual adopted version. Native-checked proof of a different proposition does not complete the original goal. A checked negation is a goal-closing outcome only when settlement is permitted.
 
 ## Decide the next investigation
 
 Continue while a different mechanism, unresolved objection, or discriminating example can change the decision. Stop spending effort on a candidate when the same unproved implication is merely restated. A judgment of diminishing mathematical yield is not a numerical certificate that no better proof exists.
+
+A thin first search does not prove the source is irreducible. Ask whether the governing picture, partition of the mathematical questions, or newly established obstruction now supports a substantively different investigation. Choose that investigation for what it can settle; do not repeat a broad search merely to accumulate proposals. Preserve every exact repair accepted during examination in the next round's mathematical inputs.
 
 Keep the source proof if a replacement fails. If a useful definition or side theorem emerges, record it separately and explain its relation to the target; do not treat it as completion of the original obligation.
 
@@ -73,7 +94,7 @@ Use the protocol's current artifacts and events. Supply:
 
 ## Simplification prompt
 
-> Simplify the argument for [EXACT TARGET] from [SOURCE PROOF AND DEFINITIONS] while preserving [HYPOTHESES, QUANTITATIVE CONTENT, AND CONSUMERS]. Identify the few mechanisms carrying the proof. Propose [ASSIGNED MATHEMATICAL LEVER] and explain which source steps it replaces. Write the complete replacement argument, inspect the relevant primary literature, and try seriously to break the candidate. Check every affected consumer and parameter dependency. Do not count hidden work, renamed helpers, omitted estimates, or a weakened target as a mathematical improvement. Preserve the original valid argument. Return the new proof, exact correspondence, attribution, self-critique, and unresolved obligations for independent examination through the supplied protocol.
+> Simplify the argument for [EXACT TARGET] from [SOURCE PROOF AND DEFINITIONS] while preserving [HYPOTHESES, QUANTITATIVE CONTENT, AND CONSUMERS]. Recover its short governing argument and diagnose the specific cause of complexity. For each mechanism you would remove, state what it currently prevents and how the replacement handles that obligation. Investigate [ASSIGNED MATHEMATICAL LEVER], including the actual invariant, state, tolerance or common lemma it changes. Write the full replacement and do the exponent and constant arithmetic at the actual parameters. Search every consumer, including prose uses, and check interactions with adopted changes. Try seriously to refute the candidate. Compare its complete construction and deduction burden; do not count hidden work, renamed helpers, omitted estimates, or a weakened target as improvement. Preserve the original valid proof and return the exact replacement, attribution, failed alternatives and unresolved obligations for independent examination.
 
 ## Definition-search prompt
 

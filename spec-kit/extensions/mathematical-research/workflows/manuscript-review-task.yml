@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-manuscript-review-task
   name: Examine one manuscript obligation
-  version: 0.1.1
-  description: Use a separate permitted context for clause fidelity, source fidelity, prose, ownership, or
-    cold reading.
+  version: 0.1.2
+  description: Use a separate permitted context for clause fidelity, source fidelity, prose, ownership,
+    or cold reading.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -53,19 +53,20 @@ steps:
           "candidate_proof", "formal_target", "formal_proof", "control", "construction", "prior_art"]'
         MR_EXAMINATION: clause_audit
       run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
-        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"MR_EXAMINATION\"\
-        ]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in\
-        \ kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\",None)\nif stage\
-        \ in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials if m.get(\"reader_visible\"\
-        ) is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n    if subject.get(\"\
-        manuscript\"):\n        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"\
-        })\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"):\n        selected.append({\"\
-        path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"})\n    if stage == \"prose\"\
-        :\n        selected.extend(m for m in materials if m[\"kind\"] == \"self_check\")\n    materials=selected\n\
-        else:\n    materials=[m for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"\
-        manuscript\")) and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"\
-        ))]\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"\
-        ]=subject\nx.pop(\"task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
+        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"\
+        MR_EXAMINATION\"]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[])\
+        \ if m[\"kind\"] in kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\"\
+        ,None)\nif stage in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials\
+        \ if m.get(\"reader_visible\") is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\"\
+        ,\"source\"]]\n    if subject.get(\"manuscript\"):\n        selected.append({\"path\":subject[\"\
+        manuscript\"],\"kind\":\"manuscript\"})\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"\
+        ):\n        selected.append({\"path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"\
+        })\n    if stage == \"prose\":\n        selected.extend(m for m in materials if m[\"kind\"] ==\
+        \ \"self_check\")\n    materials=selected\nelse:\n    materials=[m for m in materials if (m[\"\
+        kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"manuscript\")) and (m[\"kind\"] != \"\
+        statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"))]\nx[\"materials\"]=list({(m[\"\
+        path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"]=subject\nx.pop(\"task\",None)\n\
+        x.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
       output_format: json
     - id: clause-audit-packet
       type: shell
@@ -110,22 +111,24 @@ steps:
       env:
         MR_INPUT_JSON: '{{ inputs.input_json }}'
         MR_ALLOWED_KINDS: '["target", "statement", "statement_surface", "definition", "background", "source",
-          "candidate_proof", "formal_target", "formal_proof", "manuscript", "construction", "prior_art", "self_check"]'
+          "candidate_proof", "formal_target", "formal_proof", "manuscript", "construction", "prior_art",
+          "self_check"]'
         MR_EXAMINATION: fidelity
       run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
-        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"MR_EXAMINATION\"\
-        ]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in\
-        \ kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\",None)\nif stage\
-        \ in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials if m.get(\"reader_visible\"\
-        ) is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n    if subject.get(\"\
-        manuscript\"):\n        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"\
-        })\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"):\n        selected.append({\"\
-        path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"})\n    if stage == \"prose\"\
-        :\n        selected.extend(m for m in materials if m[\"kind\"] == \"self_check\")\n    materials=selected\n\
-        else:\n    materials=[m for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"\
-        manuscript\")) and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"\
-        ))]\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"\
-        ]=subject\nx.pop(\"task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
+        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"\
+        MR_EXAMINATION\"]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[])\
+        \ if m[\"kind\"] in kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\"\
+        ,None)\nif stage in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials\
+        \ if m.get(\"reader_visible\") is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\"\
+        ,\"source\"]]\n    if subject.get(\"manuscript\"):\n        selected.append({\"path\":subject[\"\
+        manuscript\"],\"kind\":\"manuscript\"})\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"\
+        ):\n        selected.append({\"path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"\
+        })\n    if stage == \"prose\":\n        selected.extend(m for m in materials if m[\"kind\"] ==\
+        \ \"self_check\")\n    materials=selected\nelse:\n    materials=[m for m in materials if (m[\"\
+        kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"manuscript\")) and (m[\"kind\"] != \"\
+        statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"))]\nx[\"materials\"]=list({(m[\"\
+        path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"]=subject\nx.pop(\"task\",None)\n\
+        x.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
       output_format: json
     - id: fidelity-packet
       type: shell
@@ -169,23 +172,21 @@ steps:
       timeout: 60
       env:
         MR_INPUT_JSON: '{{ inputs.input_json }}'
-        MR_ALLOWED_KINDS: '["target", "statement", "statement_surface", "definition", "background", "source",
-          "manuscript", "self_check"]'
+        MR_ALLOWED_KINDS: '["target", "statement", "definition", "background", "source", "manuscript",
+          "statement_surface", "self_check", "candidate_proof", "formal_target", "formal_proof"]'
         MR_EXAMINATION: prose
       run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
-        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"MR_EXAMINATION\"\
-        ]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in\
-        \ kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\",None)\nif stage\
-        \ in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials if m.get(\"reader_visible\"\
-        ) is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n    if subject.get(\"\
-        manuscript\"):\n        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"\
-        })\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"):\n        selected.append({\"\
-        path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"})\n    if stage == \"prose\"\
-        :\n        selected.extend(m for m in materials if m[\"kind\"] == \"self_check\")\n    materials=selected\n\
-        else:\n    materials=[m for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"\
-        manuscript\")) and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"\
-        ))]\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"\
-        ]=subject\nx.pop(\"task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
+        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nsubject=x.get(\"subject\"\
+        ,{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in kinds]\nselected=[m for\
+        \ m in materials if m[\"kind\"] in [\"target\",\"definition\",\"background\",\"source\",\"self_check\"\
+        ]]\nselected.extend(m for m in materials if m[\"kind\"] == \"manuscript\" and m.get(\"reader_visible\"\
+        ) is True)\nfield_kinds={\"statement\":\"statement\",\"proof\":\"candidate_proof\",\"formal_target\"\
+        :\"formal_target\",\"formal_proof\":\"formal_proof\",\"manuscript\":\"manuscript\",\"statement_surface\"\
+        :\"statement_surface\"}\nfor field,kind in field_kinds.items():\n    path=subject.get(field)\n\
+        \    if path:\n        entry=next((m for m in materials if m[\"path\"] == path and m[\"kind\"\
+        ] == kind),None)\n        selected.append(entry or {\"path\":path,\"kind\":kind})\nx[\"materials\"\
+        ]=list({(m[\"path\"],m[\"kind\"]):m for m in selected}.values())\nx[\"subject\"]=subject\nx.pop(\"\
+        task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
       output_format: json
     - id: prose-packet
       type: shell
@@ -232,19 +233,20 @@ steps:
         MR_ALLOWED_KINDS: '["target", "statement", "statement_surface", "definition", "background", "manuscript"]'
         MR_EXAMINATION: ownership
       run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
-        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"MR_EXAMINATION\"\
-        ]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in\
-        \ kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\",None)\nif stage\
-        \ in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials if m.get(\"reader_visible\"\
-        ) is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n    if subject.get(\"\
-        manuscript\"):\n        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"\
-        })\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"):\n        selected.append({\"\
-        path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"})\n    if stage == \"prose\"\
-        :\n        selected.extend(m for m in materials if m[\"kind\"] == \"self_check\")\n    materials=selected\n\
-        else:\n    materials=[m for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"\
-        manuscript\")) and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"\
-        ))]\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"\
-        ]=subject\nx.pop(\"task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
+        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"\
+        MR_EXAMINATION\"]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[])\
+        \ if m[\"kind\"] in kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\"\
+        ,None)\nif stage in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials\
+        \ if m.get(\"reader_visible\") is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\"\
+        ,\"source\"]]\n    if subject.get(\"manuscript\"):\n        selected.append({\"path\":subject[\"\
+        manuscript\"],\"kind\":\"manuscript\"})\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"\
+        ):\n        selected.append({\"path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"\
+        })\n    if stage == \"prose\":\n        selected.extend(m for m in materials if m[\"kind\"] ==\
+        \ \"self_check\")\n    materials=selected\nelse:\n    materials=[m for m in materials if (m[\"\
+        kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"manuscript\")) and (m[\"kind\"] != \"\
+        statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"))]\nx[\"materials\"]=list({(m[\"\
+        path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"]=subject\nx.pop(\"task\",None)\n\
+        x.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
       output_format: json
     - id: ownership-packet
       type: shell
@@ -291,19 +293,20 @@ steps:
         MR_ALLOWED_KINDS: '["manuscript", "definition", "background", "source"]'
         MR_EXAMINATION: fresh_read
       run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
-        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"MR_EXAMINATION\"\
-        ]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in\
-        \ kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\",None)\nif stage\
-        \ in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials if m.get(\"reader_visible\"\
-        ) is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n    if subject.get(\"\
-        manuscript\"):\n        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"\
-        })\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"):\n        selected.append({\"\
-        path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"})\n    if stage == \"prose\"\
-        :\n        selected.extend(m for m in materials if m[\"kind\"] == \"self_check\")\n    materials=selected\n\
-        else:\n    materials=[m for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"\
-        manuscript\")) and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"\
-        ))]\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"\
-        ]=subject\nx.pop(\"task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
+        MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"\
+        MR_EXAMINATION\"]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[])\
+        \ if m[\"kind\"] in kinds]\nif stage == \"statement_draft\":\n    subject.pop(\"statement_surface\"\
+        ,None)\nif stage in [\"fresh_read\",\"prose\",\"ownership\"]:\n    selected=[m for m in materials\
+        \ if m.get(\"reader_visible\") is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\"\
+        ,\"source\"]]\n    if subject.get(\"manuscript\"):\n        selected.append({\"path\":subject[\"\
+        manuscript\"],\"kind\":\"manuscript\"})\n    if stage != \"fresh_read\" and subject.get(\"statement_surface\"\
+        ):\n        selected.append({\"path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"\
+        })\n    if stage == \"prose\":\n        selected.extend(m for m in materials if m[\"kind\"] ==\
+        \ \"self_check\")\n    materials=selected\nelse:\n    materials=[m for m in materials if (m[\"\
+        kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"manuscript\")) and (m[\"kind\"] != \"\
+        statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"))]\nx[\"materials\"]=list({(m[\"\
+        path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"]=subject\nx.pop(\"task\",None)\n\
+        x.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
       output_format: json
     - id: fresh-read-packet
       type: shell
@@ -368,12 +371,12 @@ outputs:
       | default(steps.fresh-read-check.output.data.scope_id) }}'
   state:
     value: '{{ steps.clause-audit-check.output.data.state | default(steps.fidelity-check.output.data.state)
-      | default(steps.prose-check.output.data.state) | default(steps.ownership-check.output.data.state) |
-      default(steps.fresh-read-check.output.data.state) }}'
+      | default(steps.prose-check.output.data.state) | default(steps.ownership-check.output.data.state)
+      | default(steps.fresh-read-check.output.data.state) }}'
   items:
     value: '{{ steps.clause-audit-check.output.data.items | default(steps.fidelity-check.output.data.items)
-      | default(steps.prose-check.output.data.items) | default(steps.ownership-check.output.data.items) |
-      default(steps.fresh-read-check.output.data.items) }}'
+      | default(steps.prose-check.output.data.items) | default(steps.ownership-check.output.data.items)
+      | default(steps.fresh-read-check.output.data.items) }}'
   next-action:
     value: '{{ steps.clause-audit-check.output.data.next_action | default(steps.fidelity-check.output.data.next_action)
       | default(steps.prose-check.output.data.next_action) | default(steps.ownership-check.output.data.next_action)

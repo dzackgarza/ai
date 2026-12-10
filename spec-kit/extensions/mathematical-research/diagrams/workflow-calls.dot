@@ -64,10 +64,10 @@ digraph calls {
   "mr-repair" -> "mr-execute";
   "mr-review-round";
   "mr-review-round" -> "mr-execute";
-  "mr-review-round" -> "mr-reconstruction";
   "mr-review-round" -> "mr-review-task";
   "mr-review-task";
   "mr-review-task" -> "mr-execute";
+  "mr-review-task" -> "mr-reconstruction";
   "mr-review";
   "mr-review" -> "mr-execute";
   "mr-review" -> "mr-repair";

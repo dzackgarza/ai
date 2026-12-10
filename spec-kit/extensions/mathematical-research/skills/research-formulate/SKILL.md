@@ -51,7 +51,7 @@ For a proposed auxiliary proposition Q and the original target P, record one of 
 | Analogy | State the structural map and the point at which it lacks a proved transfer |
 | Independent incidental result | Give its statement separately and explain any usable connection to P |
 
-Prefer the weakest auxiliary statement that actually suffices for the chosen route. Do not weaken the original target. A stronger intermediate conjecture is a research choice, not an added requirement imposed on every possible proof.
+Prefer the weakest auxiliary statement that actually suffices for the chosen route, while examining whether a stronger inductive invariant would make that route easier to prove. Logical minimality and proof economy are different questions: a joint invariant can eliminate repeated recovery of bounds at several scales. Prove its initialization and preservation, account for the cost of every extra clause, and keep the original target unchanged. A stronger intermediate conjecture is a research choice, not an added requirement imposed on every possible proof.
 
 For a numerical, finite-dimensional, truncated, or toy formulation, state exactly how it would transfer to the original proposition. Include limiting, approximation, stability, compactness, or uniformity obligations rather than assuming them.
 
@@ -71,6 +71,16 @@ Separate a general conditional theorem from its application to the constructed o
 Distinguish alternative proofs of one obligation from complementary lemmas. Preserve alternative constructions separately until a justified mathematical map permits combining them. Synchronize complementary workers on the same interface version, not on a persuasive summary.
 
 Inspect the resulting mathematical dependency graph for circular use. A node cannot become an established import merely because another node assumes it. Locate a genuine foundational input or a justified simultaneous argument where apparent cycles occur.
+
+## Derive the architecture from the mathematical mechanism
+
+For a long source proof or a proposed construction, read [the governing-picture and interface methods](../../references/mathematical-methods.md#governing-picture-and-architectural-diagnosis). Write the short argument that should organize the work: tracked quantities and a recursion for an iteration, extraction and stability for a compactness argument, or the exact input-to-output implication for a reduction. Identify the endgame and the known departures from this ideal picture. A provisional picture is a question to compare with the source, not evidence about it. Read sources openly in ordinary reuse; only an explicitly assigned independent reconstruction withholds a competing proof.
+
+Place each substantial mechanism against that picture. Ask what fails without it, exhibit the relevant failure scenario, and determine whether the original hypotheses permit that scenario. Separate an obstacle inherent in the problem from complexity introduced by the current representation. A proposed module must supply a needed ingredient or handle a named departure. If its role is unclear, investigate its actual uses before deciding to remove or merge it.
+
+Work backward from the target's deduction and forward from the construction until their interfaces meet. For an iterative proof, identify primitive state, quantities computable from that state, and the invariant clauses. Name each clause's producer, initialization, preservation argument, and consumers. Do not store recoverable history as independent data; do not delete genuine history without proving that the update can be reconstructed from what remains. Consider a stronger joint invariant when consumers repeatedly recover information absent from the current statement.
+
+When appropriate, separate a deterministic implication under explicit tests from the proof that those tests hold, including probabilistic estimates of their failure. Keep the common objects, events, measurability requirements and quantitative dependencies compatible. Isolate a tentative replacement at one precise interface, with the prior valid argument retained where available; its condition remains an obligation to prove before adoption.
 
 ## Preserve the target through revisions
 
@@ -101,7 +111,11 @@ Preserve `subject.statement` as the exact original candidate statement. Put the 
 
 For an independent draft, recover the principal statements actually consumed by the deduction of the target. Each statement should express a substantial mathematical interface, rather than a convenient implementation helper or an unused alternative proof route. Inspect the actual proof dependencies; for a formal source, use the compiled dependency closure when available and verify every cited declaration's role. An unused declaration does not establish that the chosen proof uses its hypotheses or construction.
 
-Identify the exact theorem roots before extracting their closure. Use the source project's supported extractor or native dependency information when available; do not infer dependencies from file names or require a new extractor merely for this task. Separate private helpers of one argument from tools shared by several arguments and concepts that organize their common language. Give every needed result an appropriate mathematical owner and exact consumers. Source length can estimate reading effort; it does not measure a statement's mathematical importance or justify omitting a needed obligation.
+Identify the exact theorem roots before extracting their closure. Use the source project's supported extractor or native dependency information when available; do not infer dependencies from file names or require a new extractor merely for this task. Apply [dependency-to-unit reasoning](../../references/mathematical-methods.md#from-dependencies-to-mathematical-units): follow the consumers of a substantial result, fold helpers private to its argument into that unit, group genuinely shared tools, and inspect shared concepts separately. A proposed tool that depends on a main result belongs after it as a consequence. Give each unit one mathematical question and an exact handoff to its consumers. Source length can estimate reading effort; it does not measure mathematical importance.
+
+Distinguish source references, logical dependencies, and reading order. Search for unnumbered claims and uses by content, not just labels. A shared definition can create a reference without requiring another unit's proof. Inspect a putative cycle at the clauses actually used: separating an independently proved first clause from a later corollary may expose a valid order, whereas relabeling a genuine circular argument does not repair it.
+
+Perform the architectural diagnosis above within each independent statement draft before fixing its interfaces. Reconcile different architectures by their complete deductions and consumers. A missing implication goes to repair or exploration; a proposed complete replacement goes to simplification and its examinations. Return the adopted proof to statement reconciliation and a new clause audit before downstream writing when its interfaces change.
 
 Give each principal statement its exact hypotheses and conclusion, quantifier and parameter order, constant dependencies, source locations, consumers, and the deduction steps that use it. Write the deduction of the fixed target in the order in which objects and common choices are made. Include the definitions necessary to understand those statements. Identify the least certain substantive inference and investigate its actual source or proof before returning; do not write over an unresolved implication.
 
@@ -118,6 +132,8 @@ Include a clause correspondence in the surface itself:
 | Consumer | The deduction or downstream interface that needs the clause |
 
 Natural wording may move a clause into explicit setup or a later lemma. Verify that its new location retains its scope and is available before every use. Account for all clauses, including outer quantifiers and choices shared by several conclusions. Do not hide necessary mathematics in a label, a reference to an unnamed assumption package, or a name for the desired conclusion.
+
+Use [natural-statement methods](../../references/mathematical-methods.md#natural-statements-and-reader-obligations) to make that correspondence readable. State the actual conclusion, rather than a list of supporting labels. Introduce objects by their mathematical data or formula and explain their purpose; define private machinery near its use. Split packaged assertions by their mathematical roles without separating a common witness into unrelated existential choices. Keep each exported statement's necessary hypotheses explicit or incorporated through named standing setup. If a literal formal export differs from the natural theorem, present their precise relationship separately rather than copying the formal packaging or assuming the two forms are identical.
 
 As the independent clause auditor, inspect the chosen surface and authoritative source without reading sibling verdicts. Check every correspondence, the actual strength of each interface, and the complete deduction of the original target. A complete table does not establish that its contents are correct. Return exact source-backed defects or a reasoned comparison tied to this `statement_surface` version. A changed surface needs a new audit; approval of another surface cannot transfer through an unchanged theorem name.
 
@@ -139,7 +155,7 @@ For a concrete correction to the surface, return `revise` with `next_action: for
 
 ### Independently draft the proof interfaces
 
-> Read the fixed target and authoritative proof. Without seeing another draft, recover the principal statements actually needed and the exact deduction of the target from them. State every hypothesis, quantifier, common choice and quantitative dependence. Cite the proof-bearing source locations and identify each consumer. Investigate the least certain inference rather than concealing it. Preserve the original target statement and return the complete interface surface as a separate artifact for reconciliation.
+> Read the fixed target and authoritative proof. Without seeing another draft, derive its short governing argument, the mechanisms supplying each ingredient, and the departures they must handle. Ask what fails without each major mechanism; distinguish unavoidable difficulty from complexity caused by this representation. Recover principal statements by their actual consumers, including the needed shared choices and invariant clauses. Give the complete deduction of the target in the order of construction. Write natural statements with precise hypotheses and quantitative dependence, and cite the proof-bearing source for each. Investigate the least certain inference rather than concealing it. Preserve the original target and return the complete interface surface for reconciliation. A genuinely new proof route requires its own mathematical examination before its interfaces are adopted.
 
 ### Reconcile and examine clauses
 

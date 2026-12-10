@@ -15,6 +15,21 @@ Permit the concept proposer to inspect the selected proofs. Give independent con
 
 Keep the original target unchanged. A new framework earns a place in its proof only through a construction and a justified transfer to that target.
 
+## Decide what conceptual work the assignment requires
+
+Concept search can begin from a difficult successful proof as well as from a failed route. A complete argument may expose repeated structures whose intrinsic definition is still missing. When the authorized goal includes understanding, simplification, or developing a theory, use the established argument as mathematical input and investigate the better object while retaining the proved result. When the assignment asks only for a specified theorem and its required deliverables are complete, do not invent an additional research phase or withhold completion pending a new theory.
+
+Distinguish the role of the proposed concept:
+
+- Explain a mechanism already present in several proofs.
+- Supply a native object for a structure currently realized only in a toy model or analogy.
+- Replace a technical construction by one with a simpler intrinsic characterization.
+- Organize consequences and operations that presently require separate arguments.
+
+State the exact mathematical outcome required in that role. A definition can be useful without claiming an entire new theory; a claim to unify several arguments requires reconstructing those arguments through it. Do not infer necessity of a structure merely because one existing proof uses it.
+
+Alpöge's public remarks describe hard arguments as inputs to finding definitions, and later describe a definition as central to a new argument. They motivate this research direction; they do not disclose the definition-search algorithm or establish that the unpublished proposed objects satisfy the required properties. The procedures below are a mathematical reconstruction. See [the source cases](../../references/mathematical-methods.md).
+
 ## Extract the shared mechanism
 
 Identify what the successful arguments repeatedly require:
@@ -31,6 +46,18 @@ Separate indispensable structure from artifacts of notation, a chosen proof, or 
 Compare multiple examples and counterexamples. Record which features vary while the argument survives and which changes destroy it. Do not infer necessity from one successful proof route.
 
 Search for existing definitions under equivalent formulations and neighboring theories before proposing a new name. Use the sources workflow when the comparison requires substantial literature work.
+
+## Infer the object from the proof operations
+
+Read the proof at the points where the same structure does work, rather than collecting similar-looking terminology. For each occurrence, identify the input object, the operation performed, the property that makes it legal, the gain it produces, and the defect or cost that must be controlled. Look for a common explanation of those operations.
+
+Separate features of a chosen presentation from the structure the argument consumes. A coordinate, basis, cutoff, auxiliary complex, or lift may be essential to constructing the object without belonging in its intrinsic definition. Conversely, a normalization or compatibility condition that looks like bookkeeping may be what permits two operations to compose. Test this distinction by changing the presentation and reconstructing the particular operation used by the proof.
+
+For an analogy, identify the missing native operation precisely. Do not merely seek a noun resembling a source object. Ask what replaces its multiplication, differentiation, multiplicity, positivity, pairing, comparison map, or transport law, and prove the relation that the target argument needs. If repeated application is proposed, calculate both its accumulated gain and its accumulated cost before treating iteration as the solution. A toy operation whose benefit survives while its cost was suppressed can suggest the wrong native object.
+
+Use the hard proof as a collection of mathematical constraints on the definition. A candidate should explain why the working examples behave as they do, admit the operations actually used, and expose rather than hide the known obstruction. If no single candidate does this, identify which apparently shared mechanism was only an analogy, or which additional datum the construction requires. Return to the specific example or proof step that separates the candidates.
+
+The resulting loop is substantive: reconstruct examples and operations; propose an object; construct its instances; recover the required arguments; inspect what remains difficult; revise the object or its role. Independent probes examine precise claims within that loop. They do not replace the constructions and deductions.
 
 ## Propose a precise object or definition
 
@@ -61,6 +88,8 @@ For the original target, separate two obligations:
 - Prove that such an instance implies the original conclusion.
 
 Neither obligation supplies the other. A conditional abstract theorem is useful for parallel work, but the target remains open until the construction and application are both established.
+
+When several consequences must hold simultaneously, construct one instance carrying all their required structures. Proving that one object admits the first operation and some other object admits the second does not supply their composition. Provide the compatibility maps or common choices, and verify any equality that is meant only after evaluation, passage to a quotient, or an identification of representations. Keep these different senses of equality explicit.
 
 Compare with existing notions using proved maps, inclusions, equivalences, or explicit separating examples. Preserve attribution when the concept is known or the construction adapts a prior one.
 
@@ -121,3 +150,7 @@ Use protocol evidence types and artifact locations. Distinguish a candidate defi
 ### Assess conceptual simplification
 
 > Write the complete argument using this concept and compare its full construction burden with the source proof. Identify exactly what has been eliminated, unified, or newly explained. Preserve the original theorem and all quantitative requirements. If the difficult step has only moved into an unproved axiom, expose that obligation and continue the mathematical work.
+
+### Interpolate a definition from difficult proofs
+
+> Our authorized objective includes [CONCEPTUAL EXPLANATION OR THEORY]. Study [ESTABLISHED ARGUMENTS AND CONTRASTING EXAMPLES] at the points where their decisive operations occur. For each, identify the structure used, useful gain, compatibility, and quantitative cost. Propose a native object that explains those operations without importing the desired conclusion into an axiom. Construct the relevant instances and recover the stated consequences, including their simultaneous choices. Preserve the existing proofs. Return the new definition, constructions, recovered arguments, and the example or obstruction that should govern the next revision.

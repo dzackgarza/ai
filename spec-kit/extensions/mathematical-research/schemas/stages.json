@@ -834,7 +834,7 @@
       "clear",
       "revise"
     ],
-    "prompt": "Examine every substantive explanatory assertion in this manuscript, including prose outside displayed statements. Check whether intuition, analogy and shortened wording preserve hypotheses, logical scope and quantitative meaning. Identify text that requires mathematical repair. Read no source proof or sibling verdict; source fidelity is a separate examination.",
+    "prompt": "Examine every substantive explanatory assertion and table entry in the current manuscript against the actual source proof, fixed statement surface and necessary sources. Check causal attributions to estimates, descriptions of constructions, intuition, analogies, and shortened wording for truth, hypotheses, logical scope and quantitative meaning. Give the mathematical evidence for true, false or unsupported claims; trace every removed or relocated condition through its uses. A clause correspondence does not exhaust the claims in prose. Read no sibling verdict, and do not treat old drafts or planning notes as mathematical authority. Source knowledge may expose a defect but must not silently supply an explanation absent from the manuscript. Return exact findings and complete proposed corrections separately from their diagnoses.",
     "materials": [
       "target",
       "statement",
@@ -843,7 +843,10 @@
       "source",
       "manuscript",
       "statement_surface",
-      "self_check"
+      "self_check",
+      "candidate_proof",
+      "formal_target",
+      "formal_proof"
     ],
     "independent": true,
     "bound": "section_rounds",

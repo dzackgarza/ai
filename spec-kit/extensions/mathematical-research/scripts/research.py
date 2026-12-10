@@ -625,7 +625,7 @@ def finish() -> Record:
         "fresh_read": ["manuscript", "dependencies"],
         "sources": ["statement", "dependencies"],
         "fidelity": ["statement", "proof", "manuscript", "statement_surface", "dependencies"],
-        "prose": ["manuscript", "statement_surface", "dependencies"],
+        "prose": ["manuscript", "statement_surface", "dependencies", *(key for key in ["proof", "formal_target", "formal_proof"] if key in current)],
         "ownership": ["statement", "manuscript", "statement_surface", "dependencies"],
         "clause_audit": ["statement", "statement_surface", "dependencies"],
     }

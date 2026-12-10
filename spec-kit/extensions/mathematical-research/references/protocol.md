@@ -195,7 +195,7 @@ finish verifies the supplied receipts and traverses their receipt ancestry. It r
 | fresh_read | Manuscript and dependency files | clear |
 | clause_audit | Original statement, statement surface and dependency files | clear |
 | fidelity | Statement, source proof, manuscript, statement surface and dependency files | clear |
-| prose | Manuscript, statement surface and dependency files | clear |
+| prose | Manuscript, statement surface, dependency files, and source proof/formal artifacts when present | clear |
 | ownership | Statement, manuscript, statement surface and dependency files | clear |
 | sources | Statement and dependency files | ready |
 
