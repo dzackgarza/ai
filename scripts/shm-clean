@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+import os
+import stat
+import subprocess
+import time
+from pathlib import Path
+
+shm = Path("/dev/shm")
+uid = os.getuid()
+cutoff = time.time() - 86400
+
+active = set()
+for proc in Path("/proc").glob("[0-9]*"):
+    try:
+        if proc.stat().st_uid != uid:
+            continue
+        for link in [proc / "cwd", *(proc / "fd").iterdir()]:
+            try:
+                active.add(Path(os.readlink(link)))
+            except FileNotFoundError:
+                pass
+    except (FileNotFoundError, ProcessLookupError, PermissionError):
+        continue
+
+
+def expired(path: Path) -> bool:
+    try:
+        entries = [path, *path.rglob("*")] if path.is_dir() and not path.is_symlink() else [path]
+        return all(entry.lstat().st_mtime < cutoff for entry in entries)
+    except (FileNotFoundError, PermissionError):
+        return False
+
+
+trash = shm / f".Trash-{uid}"
+empty = ["trash-empty", "--trash-dir", trash, "-f"]
+if trash.is_dir():
+    subprocess.run(empty, check=True)
+before = sum(1 for _ in shm.iterdir())
+stale = []
+for path in shm.iterdir():
+    info = path.lstat()
+    if path == trash or stat.S_ISLNK(info.st_mode) or info.st_uid != uid:
+        continue
+    if any(item == path or path in item.parents for item in active):
+        print(f"Kept {path} (in use)")
+        continue
+    if expired(path):
+        stale.append(path)
+    elif path.is_dir():
+        stale.extend(child for child in path.iterdir() if child not in active and expired(child))
+for start in range(0, len(stale), 128):
+    subprocess.run(["trash", "--trash-dir", trash, "--", *stale[start:start + 128]], check=True)
+if stale:
+    subprocess.run(empty, check=True)
+print(f"/dev/shm: discarded {len(stale)} of {before} entries and children unchanged for a day")
