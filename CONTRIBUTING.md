@@ -31,3 +31,18 @@ packaged resources, supplied artifacts, and handoff or recovery summaries.
 Remove excluded information before delivery. An instruction to ignore it does
 not restore independence. Evaluate each input against the recipient's task;
 attribution and prior work needed to inspect the mathematics remain available.
+
+## Workflow requirements
+
+### FLOW001: justify each additional workflow requirement
+
+Use the evidence the system already produces. Before adding a mandatory check,
+approval, or record, explain in the commit body which required outcome can fail
+under the existing process, why the existing evidence or checks are insufficient,
+and how the addition prevents or detects that failure. If the outcome is already
+covered, omit the extra requirement.
+
+- Bad: reject a completed unit's push because the workflow has no record of
+  creating a clean merge commit.
+- Good: trigger the push when the unit finishes and return the hook results to
+  the agent. Git history shows which changes landed.
