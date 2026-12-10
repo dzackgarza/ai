@@ -23,9 +23,6 @@
     "z-ai",
     "zai"
   ],
-  "instructions": [
-    "/home/dzack/.config/opencode/AGENTS.caveman.md"
-  ],
   "formatter": {
     "ruff-check": {
       "command": [
@@ -129,13 +126,13 @@
       "command": [
         "uv",
         "--directory",
-        "/home/dzack/gitclones/aseprite-mcp",
+        "{env:HOME}/gitclones/aseprite-mcp",
         "run",
         "-m",
         "aseprite_mcp"
       ],
       "environment": {
-        "ASEPRITE_PATH": "/home/dzack/gitclones/aseprite/build/bin/aseprite"
+        "ASEPRITE_PATH": "{env:HOME}/gitclones/aseprite/build/bin/aseprite"
       }
     },
     "octo": {
@@ -148,10 +145,10 @@
     "reserved": 10000
   },
   "plugin": [
-    "file:///home/dzack/ai/opencode/node_modules/opencode-pty/dist/src/v2",
-    "file:///home/dzack/ai/opencode/node_modules/@hueyexe/opencode-ensemble/src",
-    "file:///home/dzack/ai/opencode/node_modules/context-mode/build/adapters/opencode",
-    "file:///home/dzack/ai/opencode/node_modules/opencode-runtime-fallback",
+    "./node_modules/opencode-pty/dist/src/v2",
+    "./node_modules/@hueyexe/opencode-ensemble/src",
+    "./node_modules/context-mode/build/adapters/opencode",
+    "./node_modules/opencode-runtime-fallback",
     "cc-safety-net@latest"
   ],
   "provider": {
@@ -217,9 +214,6 @@
     },
     "kilo": {
       "models": {
-        "stealth/glyph-cluster": {
-          "name": "[40] Glyph Cluster"
-        },
         "ai21/jamba-large-1.7": {
           "status": "deprecated"
         },
@@ -1984,6 +1978,9 @@
         "stealth/claude-sonnet-4.6": {
           "status": "deprecated"
         },
+        "stealth/glyph-cluster": {
+          "status": "deprecated"
+        },
         "stealth/gpt-5.6-sol": {
           "status": "deprecated"
         },
@@ -3209,6 +3206,9 @@
         "flint-40b-free": {
           "status": "deprecated"
         },
+        "flint-v1.1-free": {
+          "status": "deprecated"
+        },
         "gemini-3-flash": {
           "status": "deprecated"
         },
@@ -3702,10 +3702,7 @@
       "name": "OpenRouter",
       "models": {
         "openrouter/free": {
-          "name": "[19] OpenRouter Free router"
-        },
-        "particle-ai/particle-1:free": {
-          "name": "[42] Particle 1"
+          "name": "[17] OpenRouter Free router"
         },
         "meta/muse-ember-1.1:free": {
           "name": "[63] Muse Ember 1.1"
@@ -5553,6 +5550,9 @@
           "status": "deprecated"
         },
         "particle-ai/particle-1": {
+          "status": "deprecated"
+        },
+        "particle-ai/particle-1:free": {
           "status": "deprecated"
         },
         "perceptron/perceptron-mk1": {
