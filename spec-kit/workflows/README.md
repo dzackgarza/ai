@@ -1294,7 +1294,10 @@ speckit-flow start --workflow writing WORK_UNIT
 ```
 
 `next`, `advance`, `block`, `unblock`, `resume` and `list` work on a writing
-run as they do on an `owner-sdd` run.
+run as they do on an `owner-sdd` run. At intake, identify the requested artifact
+kind, destination paths and shared template or build owner before selecting a
+format. Apply the owner's explicit format corrections; a talk title or directory
+does not select slides.
 
 | Intake result | Assignment |
 | --- | --- |
@@ -1304,12 +1307,12 @@ run as they do on an `owner-sdd` run.
 
 | Stage | Routes | The agent |
 | --- | --- | --- |
-| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. |
-| `read-source` | `transfer`, `review` | Reads the whole source. For a transfer it names the operation, states what the source does that the standard treatment does not, and lists the units of the source. |
+| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. Mathematical transfers also read the owning sections of `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and `PROSE-17`. |
+| `read-source` | `transfer`, `review` | Reads the whole source, including original pages for handwritten or visually structured material. For a transfer it names the operation, states what the source does that the standard treatment does not, and lists complete units and their organizing relations (`SOURCE011`). |
 | `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. |
-| `compare` | all | Compares the destination with the source unit by unit and checks each sentence against the policy indexes of the skills read and the repository's writing rules. For mathematical text, checks the mathematics that it wrote or changed. |
-| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. The reader checks each sentence against the repository's writing rules. For mathematical text, the reader also checks the mathematics. |
-| `deliver` | all | Reports each unit of the source that is corrected or not kept, leaves the source in place, and publishes as the repository requires. |
+| `compare` | all | Compares names, defining data, rendered structure and defining roles under `SOURCE011`, then checks each sentence against the policy indexes of the skills read and the repository's writing rules. For mathematical text, checks the mathematics that it wrote or changed. |
+| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. The reader checks source preservation under `SOURCE014` and each sentence against the repository's writing rules. For mathematical text, the reader also checks the mathematics. |
+| `deliver` | all | Restores unauthorized losses, reports each unit that is corrected or not kept, leaves the source in place, and verifies the reviewed artifact at the requested repository paths, in the requested format and shared build conventions. A chat response does not replace repository delivery. |
 
 The native loop is:
 
@@ -1329,8 +1332,12 @@ first finding, before any sentence is checked. It then reads the repository's wr
 sentence that the contribution wrote or changed against each of them and
 against the policy indexes of those skills. It names the rule for each
 departure. For a transfer it applies `SOURCE014` of `source-fidelity`: it
-makes its own list of the units of the source, then answers for each unit where
-it is in the destination and whether it is the same. On the review route it
+makes its own list of complete source units and their organizing relations,
+then compares their defining data, explicit structure and roles under
+`SOURCE011`. For visually structured material it compares original pages with
+the rendered destination. Missing or dismantled constructions return to the
+writer for restoration; a correctness check or an equivalence proof does not
+complete the preservation check. On the review route it
 checks each finding against the text and against the rule that the finding
 cites. When the text is mathematical, the reader also checks the mathematics
 that the writer wrote or changed: each statement against its hypotheses, each

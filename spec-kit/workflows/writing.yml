@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: writing
   name: Writing work unit
-  version: 1.2.0
-  description: Required skills and source reading, comparison with the source, independent reader, verified delivery
+  version: 1.2.1
+  description: Required skills and source reading, comparison with the source, independent reader, verified
+    delivery
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -45,27 +46,34 @@ steps:
 - id: intake
   type: gate
   verdict_input: intake_result
-  message: 'Work unit: {{ inputs.work_unit }}. In native-Git repositories (chat-on-steroids or speckit.nativeGit=true), stage only your own paths and write the commit message to the run directory commit-message.txt before advancing a writing stage. The native workflow commits and pushes at its declared checkpoints. Do not run git commit or git push yourself. First, before any other act, record the acceptance standard. Write
-    the owner''s messages that assign this work, from every session that holds one, word for word, to `.specify/workflows/runs/RUN_ID/request.md`
-    (RUN_ID is this run''s run_id), with the output of `git rev-parse HEAD` and of `git status --short` at this
-    moment. Search the session records of every agent tool and every machine that the owner used for this work,
-    and list in the file the records that you searched. Append each later message of the owner about this work,
-    word for word, when it arrives. Never rewrite, shorten or summarize this file. The independent reviewer judges
-    the work against it, and you state no acceptance criteria at review time. Never commit the file or copy it to
-    an issue: before you write it, confirm with `git check-ignore` that Git excludes it, and add the run directory
+  message: 'Work unit: {{ inputs.work_unit }}. In native-Git repositories (chat-on-steroids or speckit.nativeGit=true),
+    stage only your own paths and write the commit message to the run directory commit-message.txt before
+    advancing a writing stage. The native workflow commits and pushes at its declared checkpoints. Do
+    not run git commit or git push yourself. First, before any other act, record the acceptance standard.
+    Write the owner''s messages that assign this work, from every session that holds one, word for word,
+    to `.specify/workflows/runs/RUN_ID/request.md` (RUN_ID is this run''s run_id), with the output of
+    `git rev-parse HEAD` and of `git status --short` at this moment. Search the session records of every
+    agent tool and every machine that the owner used for this work, and list in the file the records that
+    you searched. Append each later message of the owner about this work, word for word, when it arrives.
+    Never rewrite, shorten or summarize this file. The independent reviewer judges the work against it,
+    and you state no acceptance criteria at review time. Never commit the file or copy it to an issue:
+    before you write it, confirm with `git check-ignore` that Git excludes it, and add the run directory
     to `.git/info/exclude` when it does not. Read the assignment, its owning issue (if any) and the repository''s
-    rules for writing. This workflow is for a prose deliverable: a paper, a chapter, notes, a documentation page,
-    a report, or a review of one of these. An edit of AGENTS, prompt, skill, directive or policy text is prose and
-    uses this workflow: verify its meaning and its diff. Start code, test, configuration and tooling work with the
-    owner-sdd workflow. Select the route by the deliverable. draft = new prose with no source text; a text that
-    has a source is never a draft. transfer = a copy-edit, edit, rewrite, migration or synthesis of an existing
-    text. review = inspection of a text, with findings as the only deliverable. For a transfer, name the operation
-    in the word that the assignment uses; the operation fixes what may change. Identify the starting revision of
-    the text. Decide every open question yourself, with your best judgement, from the assignment, the source and
-    the repository rules. Use speckit-flow block only for an external dependency that is not met.
-    If inputs.supersedes names an exhausted predecessor ({{ inputs.supersedes }}), read its request, original
-    starting revision, evidence, and all outstanding findings. Preserve the original acceptance and starting
-    revision in the new private request; append the current recovery baseline. Reuse valid evidence and remedy the
+    rules for writing. Identify the requested artifact kind, destination paths and shared template or
+    build owner before choosing a format. Use the owner''s explicit corrections; a talk title or directory
+    does not select a slide format. This workflow is for a prose deliverable: a paper, a chapter, notes,
+    a documentation page, a report, or a review of one of these. An edit of AGENTS, prompt, skill, directive
+    or policy text is prose and uses this workflow: verify its meaning and its diff. Start code, test,
+    configuration and tooling work with the owner-sdd workflow. Select the route by the deliverable. draft
+    = new prose with no source text; a text that has a source is never a draft. transfer = a copy-edit,
+    edit, rewrite, migration or synthesis of an existing text. review = inspection of a text, with findings
+    as the only deliverable. For a transfer, name the operation in the word that the assignment uses;
+    the operation fixes what may change. Identify the starting revision of the text. Decide every open
+    question yourself, with your best judgement, from the assignment, the source and the repository rules.
+    Use speckit-flow block only for an external dependency that is not met. If inputs.supersedes names
+    an exhausted predecessor ({{ inputs.supersedes }}), read its request, original starting revision,
+    evidence, and all outstanding findings. Preserve the original acceptance and starting revision in
+    the new private request; append the current recovery baseline. Reuse valid evidence and remedy the
     cause of nonconvergence; the new run is not permission to weaken or replace the assignment.'
   options:
   - draft
@@ -89,35 +97,40 @@ steps:
     Read the section only as a source-location and correspondence method; observe the assigned review
     and source-access boundary. The text is a scholarly manuscript: `skill-cli get research-writing`,
     then `skill-cli get research-writing/revision` or `skill-cli get research-writing/synthesis` as the
-    operation requires. A summary, a brief or a list of policy identifiers is not a reading. A skill that
-    is complete in the current context needs no second reading.'
+    operation requires. For a mathematical transfer, also read PR-75, PR-77, DIA-7, DEF-51 and PROSE-17
+    at their owning sections in the mathematical-writing-policy family files. A summary, a brief or a
+    list of policy identifiers is not a reading. A skill that is complete in the current context needs
+    no second reading.'
   options:
   - skills_read
   - reject
   on_reject: retry
 - id: source-first
   type: if
-  condition: '{{ steps.intake.output.choice == ''transfer'' or steps.intake.output.choice == ''review'' }}'
+  condition: '{{ steps.intake.output.choice == ''transfer'' or steps.intake.output.choice == ''review''
+    }}'
   then:
   - id: read-source
     type: gate
     verdict_input: read_source_result
-    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Read the whole source
-      text with file tools, from its first line to its last, before you write. A search result, an excerpt or a
-      summary is not a reading. For a transfer, do these acts of the source-fidelity skill and keep their results
-      for the later stages: name the operation and its licence (`SOURCE001`); state what the source does that the
-      standard treatment does not (`SOURCE003`); list the units of the whole source with their locations (`SOURCE011`,
-      step 1). For a review, read the text under review in full; when it has a source, read the source in full and
-      list its units. Do not write or edit the destination at this stage.'
+    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Read the whole
+      source text with file tools, from its first line to its last, before you write. A search result,
+      an excerpt or a summary is not a reading. For a transfer, do these acts of the source-fidelity skill
+      and keep their results for the later stages: name the operation and its licence (`SOURCE001`); state
+      what the source does that the standard treatment does not (`SOURCE003`); list the complete units
+      and their organizing relations with their source locations (`SOURCE011`, step 1), including defining
+      displays and internal diagrams. Inspect the original pages of handwritten or visually structured
+      sources. For a review, read the text under review in full; when it has a source, read the source
+      in full and list its units. Do not write or edit the destination at this stage.'
     options:
     - source_read
     - reject
     on_reject: retry
 - id: writing-loop
   type: do-while
-  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice != ''aligned''
-    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered''
-    }}'
+  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice
+    != ''aligned'' and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice
+    != ''delivered'' }}'
   max_iterations: 10
   steps:
   - id: write
@@ -168,20 +181,24 @@ steps:
       reader of the text and the job that the reader does with it, and judge whether the whole text does
       that job. A text that does not do its job returns tasks_appended before any sentence is checked,
       because no sentence-level correction repairs it. transfer: compare the destination with the source
-      unit by unit, give each unit of your list one disposition, and check the names mechanically (`SOURCE011`,
-      steps 2 and 3). Every route: check each sentence of the text against the policy index of each skill
-      that the skills stage required and against each writing rule of the repository. Mathematical text:
-      check the mathematics that you wrote or changed. Read each statement against its hypotheses and
-      each proof step by step. Check each correction of the source against the error that you give for
-      it, and read each cited result at its locator in the cited source. For mathematical correspondences
-      established or changed by the assignment, check the actual source, declaration and relation under
-      the Literature Links procedure. Use existing source IDs and anchors; check the applicable owner-maintained
-      annotations or generated export as part of the writing contribution. A review route reports findings
-      and does not edit annotations. review: check each finding against the text and against the rule
-      that it cites. Return tasks_appended for any gap; return converged only when no gap remains. The
-      number of passes and the writer''s confidence are not evidence. Decide every open question yourself,
-      with your best judgement, from the assignment, the source and the repository rules. Use speckit-flow
-      block only for an external dependency that is not met.'
+      unit by unit, give each unit of your list one disposition, and perform the name, defining-data and
+      structural comparisons (`SOURCE011`, steps 2-4). For mathematical transfers, compare the source
+      pages with the rendered defining displays and diagrams, including their defining roles (`PR-75`,
+      `PR-77`, `DIA-7`, `DEF-51`). A missing or dismantled source construction returns tasks_appended;
+      mathematical correctness or equivalence does not waive preservation. Every route: check each sentence
+      of the text against the policy index of each skill that the skills stage required and against each
+      writing rule of the repository. Mathematical text: check the mathematics that you wrote or changed.
+      Read each statement against its hypotheses and each proof step by step. Check each correction of
+      the source against the error that you give for it, and read each cited result at its locator in
+      the cited source. For mathematical correspondences established or changed by the assignment, check
+      the actual source, declaration and relation under the Literature Links procedure. Use existing source
+      IDs and anchors; check the applicable owner-maintained annotations or generated export as part of
+      the writing contribution. A review route reports findings and does not edit annotations. review:
+      check each finding against the text and against the rule that it cites. Return tasks_appended for
+      any gap; return converged only when no gap remains. The number of passes and the writer''s confidence
+      are not evidence. Decide every open question yourself, with your best judgement, from the assignment,
+      the source and the repository rules. Use speckit-flow block only for an external dependency that
+      is not met.'
     options:
     - converged
     - tasks_appended
@@ -194,28 +211,33 @@ steps:
     - id: independent-review
       type: gate
       verdict_input: independent_review_result
-      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when an earlier
-        review of this run returned findings and the correction since then only applied those findings as the reviewer
-        stated them (a deletion or the stated change) and added nothing else, start no review and submit findings_applied.
-        In every other case use the running agent''s native subagent mechanism to give this review to a fresh reader
-        who did not write the text. The writer coordinates this stage and does not review or approve its own text.
-        The reviewer''s whole prompt is the Reviewer prompt block of ~/ai/spec-kit/workflows/README.md, with the
-        repository path, this run''s id and the workflow name filled in. Below it, list only the paths of logs and
-        other evidence. Do not state the task, the requirements, the scope, the acceptance criteria or your conclusions
-        to the reviewer, in the prompt or in a later message. The standard is the request file recorded at intake,
-        the repository''s rules and specifications at the starting revision, and the skills; you do not restate
-        it. If no request file was recorded at intake, do not write one now: say so below the prompt, and the reviewer
-        takes the owner''s words from the session record or the owning issue. Wait for the reader''s completed answer
-        and record its conclusion without change with speckit-flow advance. A review after a correction that added
-        anything is a follow-up: list the paths of the earlier reviews below the prompt. The rules of Review
-        findings in the runbook govern this gate: the first review is the one complete review, only a holding finding
-        returns the text to the write stage, and each debt finding is corrected by a short edit or becomes one
-        row of debt.md. A run has at most three reviews: when the third report still has a holding finding, start
-        no fourth, give each open finding its owner, record the owners in review-not-converged.md in the run directory,
-        and continue the run. For a mathematical text the reader also checks the mathematics that the writer wrote
-        or changed; when the answer does not cover it, the review is not done. A missing or incomplete review cannot
-        pass, and neither can a review of a text that changed afterwards, except under findings_applied. Use the
-        blocker state when no independent reader is available.'
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when
+        an earlier review of this run returned findings and the correction since then only applied those
+        findings as the reviewer stated them (a deletion or the stated change) and added nothing else,
+        start no review and submit findings_applied. In every other case use the running agent''s native
+        subagent mechanism to give this review to a fresh reader who did not write the text. The writer
+        coordinates this stage and does not review or approve its own text. The reviewer''s whole prompt
+        is the Reviewer prompt block of ~/ai/spec-kit/workflows/README.md, with the repository path, this
+        run''s id and the workflow name filled in. Below it, list only the paths of logs and other evidence.
+        Do not state the task, the requirements, the scope, the acceptance criteria or your conclusions
+        to the reviewer, in the prompt or in a later message. The standard is the request file recorded
+        at intake, the repository''s rules and specifications at the starting revision, and the skills;
+        you do not restate it. If no request file was recorded at intake, do not write one now: say so
+        below the prompt, and the reviewer takes the owner''s words from the session record or the owning
+        issue. Wait for the reader''s completed answer and record its conclusion without change with speckit-flow
+        advance. A review after a correction that added anything is a follow-up: list the paths of the
+        earlier reviews below the prompt. The rules of Review findings in the runbook govern this gate:
+        the first review is the one complete review, only a holding finding returns the text to the write
+        stage, and each debt finding is corrected by a short edit or becomes one row of debt.md. A run
+        has at most three reviews: when the third report still has a holding finding, start no fourth,
+        give each open finding its owner, record the owners in review-not-converged.md in the run directory,
+        and continue the run. For a transfer, the reader also performs SOURCE014: independently identify
+        complete source units and compare their defining data, explicit structure and roles, using original
+        pages and rendered displays for visually structured material. A review of correctness alone is
+        incomplete. For a mathematical text the reader also checks the mathematics that the writer wrote
+        or changed; when the answer does not cover it, the review is not done. A missing or incomplete
+        review cannot pass, and neither can a review of a text that changed afterwards, except under findings_applied.
+        Use the blocker state when no independent reader is available.'
       options:
       - aligned
       - findings_applied
@@ -224,7 +246,8 @@ steps:
       on_reject: retry
     - id: git-after-independent-review
       type: if
-      condition: '{{ steps.independent-review.output.choice == ''aligned'' or steps.independent-review.output.choice == ''findings_applied'' }}'
+      condition: '{{ steps.independent-review.output.choice == ''aligned'' or steps.independent-review.output.choice
+        == ''findings_applied'' }}'
       then:
       - id: git-commit-independent-review
         type: shell
@@ -244,25 +267,28 @@ steps:
         run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: deliver-if-aligned
     type: if
-    condition: '{{ steps.compare.output.choice == ''converged'' and (steps.independent-review.output.choice == ''aligned''
-      or steps.independent-review.output.choice == ''findings_applied'') }}'
+    condition: '{{ steps.compare.output.choice == ''converged'' and (steps.independent-review.output.choice
+      == ''aligned'' or steps.independent-review.output.choice == ''findings_applied'') }}'
     then:
     - id: deliver
       type: gate
       verdict_input: deliver_result
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Deliver only
         the text that passed the independent review. If the text changed after that review, except by
-        a correction that findings_applied covers, return tasks_appended. transfer: the delivery message
-        lists first, by name, each unit of the source that is corrected or not kept (`SOURCE012`), and
-        the source stays in place (`SOURCE013`). review: deliver the findings; the text under review is
-        unchanged. Verify native Git publication where enabled; otherwise commit and publish as the repository''s
-        rules require, and verify the result. Repair a publication failure at this stage when the text
-        is unchanged; it is not a tasks_appended result. Return tasks_appended if an obligation for the
-        text remains; return delivered only after verified delivery. For an applicable mathematical contribution,
-        verify the actual publication of the updated or generated Literature Links annotations with the
-        assigned text; do not publish annotations on a review-only route. Decide every open question yourself,
-        with your best judgement, from the assignment, the source and the repository rules. Use speckit-flow
-        block only for an external dependency that is not met.'
+        a correction that findings_applied covers, return tasks_appended. transfer: restore unauthorized
+        omissions and substitutions before delivery; the delivery message lists first, by name, each unit
+        of the source that is corrected or not kept (`SOURCE012`), and the source stays in place (`SOURCE013`).
+        review: deliver the findings; the text under review is unchanged. Verify that the reviewed text
+        exists at the requested repository paths, in the requested format and using its shared build conventions;
+        a chat response does not deliver a requested repository artifact. Verify native Git publication
+        where enabled; otherwise commit and publish as the repository''s rules require, and verify the
+        result. Repair a publication failure at this stage when the text is unchanged; it is not a tasks_appended
+        result. Return tasks_appended if an obligation for the text remains; return delivered only after
+        verified delivery. For an applicable mathematical contribution, verify the actual publication
+        of the updated or generated Literature Links annotations with the assigned text; do not publish
+        annotations on a review-only route. Decide every open question yourself, with your best judgement,
+        from the assignment, the source and the repository rules. Use speckit-flow block only for an external
+        dependency that is not met.'
       options:
       - delivered
       - tasks_appended
@@ -270,11 +296,11 @@ steps:
       on_reject: retry
 - id: writing-not-complete
   type: if
-  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice != ''aligned''
-    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered''
-    }}'
+  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice
+    != ''aligned'' and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice
+    != ''delivered'' }}'
   then:
   - id: writing-not-complete-failure
     type: shell
-    run: printf '%s\n' 'Writing, comparison, independent review and delivery did not converge; work is not complete'
-      >&2; exit 1
+    run: printf '%s\n' 'Writing, comparison, independent review and delivery did not converge; work is
+      not complete' >&2; exit 1
