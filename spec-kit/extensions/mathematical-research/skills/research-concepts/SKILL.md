@@ -28,8 +28,6 @@ Distinguish the role of the proposed concept:
 
 State the exact mathematical outcome required in that role. A definition can be useful without claiming an entire new theory; a claim to unify several arguments requires reconstructing those arguments through it. Do not infer necessity of a structure merely because one existing proof uses it.
 
-Alpöge's public remarks describe hard arguments as inputs to finding definitions, and later describe a definition as central to a new argument. They motivate this research direction; they do not disclose the definition-search algorithm or establish that the unpublished proposed objects satisfy the required properties. The procedures below are a mathematical reconstruction. See [the source cases](../../references/mathematical-methods.md).
-
 ## Extract the shared mechanism
 
 Identify what the successful arguments repeatedly require:

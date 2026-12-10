@@ -37,9 +37,6 @@ OPENROUTER_CHAT_COMPLETIONS_API = "https://openrouter.ai/api/v1/chat/completions
 SCHEMA_USER_AGENT = "opencode-config-builder/1.0"
 IGNORED_PROVIDERS = {"qwen-code"}
 NARROW_ALLOWLIST_PROVIDERS = {"vectorengine"}
-KNOWN_ENV_ALIASES = {
-    "OLLAMA_API_KEY": "OLLAMA_CLOUD_API_KEY",
-}
 GOOGLE_GENERATIVE_LANGUAGE_API = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -261,9 +258,7 @@ def get_models_dev_provider_meta(
 
 def resolve_first_env(env_names: list[str]) -> str | None:
     for name in env_names:
-        value = os.environ.get(name) or os.environ.get(
-            KNOWN_ENV_ALIASES.get(name, "")
-        )
+        value = os.environ.get(name)
         if value:
             return value
     return None
@@ -380,10 +375,8 @@ def validate_openai_compatible_provider(
     models that have not yet been triaged into the whitelist or blacklist.
 
     base_url_override/api_key_override let callers supply connection details
-    for providers that don't self-declare options.baseURL locally (e.g.
-    ollama-cloud, which relies on opencode's own built-in provider registry)
-    but whose base URL and auth env var are known from models.dev's provider
-    metadata.
+    for providers that don't self-declare options.baseURL locally but whose
+    base URL and auth env var are known from models.dev's provider metadata.
     """
     issues: list[str] = []
     options = provider_cfg.get("options") or {}
@@ -466,10 +459,6 @@ def show_provider_partition_diff(
             f"Provider '{provider_id}' has models in both whitelist and blacklist: "
             f"{overlap}"
         )
-
-    if provider_id == "ollama-cloud":
-        whitelist = {model.replace(":cloud", "") for model in whitelist}
-        blacklist = {model.replace(":cloud", "") for model in blacklist}
 
     models_dev_models = get_models_dev_provider_models(models_dev_data, provider_id)
     if models_dev_models is None:

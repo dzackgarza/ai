@@ -5,7 +5,7 @@ description: Use when a proof, construction, or definition may be replaced by a 
 
 # Simplify the mathematics
 
-Read [the simplification workflow](../../workflows/simplification.yml), [the concepts workflow](../../workflows/concepts.yml), [the exploration workflow](../../workflows/exploration.yml), [the protocol](../../references/protocol.md), and [context boundaries](../../references/context.md). Use their native transitions, ownership, and artifact mechanics. This skill guides mathematical choices; it does not supply an automatic score proving that a workflow or simplification is effective.
+Read [the simplification workflow](../../workflows/simplification.yml), [the concepts workflow](../../workflows/concepts.yml), [the exploration workflow](../../workflows/exploration.yml), [the protocol](../../references/protocol.md), and [context boundaries](../../references/context.md). Use their native transitions, ownership, and artifact mechanics. Judge a simplification by its complete mathematical argument and its effects on the required consumers.
 
 As a stage worker, perform the assigned role and return its artifact and disposition. Let the native workflow dispatch subsequent roles. The templates below serve its authorized dispatcher; do not recursively relaunch skills to simulate stages.
 

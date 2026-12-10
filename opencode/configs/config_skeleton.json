@@ -3,6 +3,7 @@
   "model": "openmathos/moonshotai/kimi-k3.1-pro",
   "snapshot": false,
   "disabled_providers": [
+    "antigravity",
     "bai",
     "cloudflare-ai-gateway",
     "cloudflare-workers-ai",
@@ -15,6 +16,7 @@
     "kaggle-ollama",
     "mistral",
     "morph",
+    "ollama-cloud",
     "openai",
     "opencode-go",
     "vectorengine",

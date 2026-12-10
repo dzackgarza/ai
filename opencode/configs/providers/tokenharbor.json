@@ -94,7 +94,11 @@
     "muse-wonder-1.0",
     "qwen4-max",
     "deepseek-v4-flash:free",
-    "gemini-4-neon-fast"
+    "gemini-4-neon-fast",
+    "glm-5.4",
+    "minimax-m4",
+    "qwen4-35b-a3b",
+    "step-5"
   ],
   "models": {
     "deepseek-v4.1-flash:free": {

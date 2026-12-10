@@ -676,18 +676,55 @@
     "upstage/solar-mini-4-5",
     "upstage/solar-pro-4-contributor",
     "xiaomi/mimo-v2.6-flash-mopd",
-    "~moonshotai/kimi-pro-latest"
+    "~moonshotai/kimi-pro-latest",
+    "amazon/ergo-1.0",
+    "amazon/ergo-1.0:tee",
+    "anthropic/claude-fable-5.2-fast",
+    "anthropic/claude-mythos-5",
+    "anthropic/claude-mythos-5.1",
+    "anthropic/claude-mythos-5.2",
+    "anthropic/claude-opus-5.5-fast",
+    "baidu/ernie-5.5-flash-preview",
+    "deepseek/deepseek-v4.1-flash-1017:tee",
+    "google/gemini-nano-banana-3",
+    "google/gemma-4-26b-a4b-it:tee",
+    "google/gemma-4-31b-it:free",
+    "google/gemma-4-31b-it:tee",
+    "inclusionai/ling-3.2-air",
+    "meta/muse-ember-1.1",
+    "meta/muse-ember-1.1:free",
+    "minimax/minimax-m4",
+    "qwen/qwen3.5-27b:tee",
+    "qwen/qwen3.6-27b:tee",
+    "qwen/qwen3.8-27b:tee",
+    "qwen/qwen4-35b-a3b",
+    "qwen/qwen4-35b-a3b:tee",
+    "recursive/flint-v1.1",
+    "recursive/flint-v1.1:free",
+    "scaledown/toolcall",
+    "scaledown/toolcall:free",
+    "stepfun/step-5",
+    "subquadratic/subq-savant-1.4",
+    "thinkingmachines/inkling-2-mini:tee",
+    "z-ai/glm-5.1:tee",
+    "z-ai/glm-5.3-flash:tee",
+    "z-ai/glm-5.4",
+    "~deepseek/deepseek-flash-latest:tee",
+    "~google/gemini-carbon-latest",
+    "~google/gemini-hydrogen-latest",
+    "~google/gemini-neon-latest",
+    "~z-ai/glm-flash-latest:tee"
   ],
   "models": {
     "stealth/glyph-cluster": {
       "name": "[40] Glyph Cluster"
     },
-    "reflection/beam-free": {
+    "reflection/beam-contributor": {
       "name": "[26] Beam"
     }
   },
   "whitelist": [
     "stealth/glyph-cluster",
-    "reflection/beam-free"
+    "reflection/beam-contributor"
   ]
 }
