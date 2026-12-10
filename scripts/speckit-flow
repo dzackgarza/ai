@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ProcessPoolExecutor
 import fcntl
 import hashlib
 import importlib.util
@@ -682,12 +683,13 @@ def research_review():
 
 
 def mirror(repository: str) -> Path:
-    path = Path.home() / ".cache/speckit-allocate" / f"{repository}.git"
+    path = Path.home() / ".local/share/speckit-allocate" / f"{repository}.git"
     if path.is_dir():
-        subprocess.run(["git", "-C", str(path), "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/heads/*"], check=True)
+        branch = subprocess.check_output(["git", "-C", str(path), "symbolic-ref", "HEAD"], text=True).strip()
+        subprocess.run(["git", "-C", str(path), "fetch", "-q", "origin", f"+{branch}:{branch}"], check=True)
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["git", "clone", "-q", "--bare", "--filter=blob:none", f"https://github.com/{repository}.git", str(path)], check=True)
+    subprocess.run(["git", "clone", "-q", "--bare", "--single-branch", "--filter=blob:none", f"https://github.com/{repository}.git", str(path)], check=True)
     return path
 
 
@@ -892,7 +894,9 @@ def allocate_cycle(snapshot: Path) -> None:
     target = snapshot.parent / "allocations.json"
     if target.exists():
         raise SystemExit(f"{target} exists: this cycle has allocated its repositories.")
-    allocations = {repository: readiness(repository, project) for repository, project in json.loads(snapshot.read_text()).items()}
+    projects = json.loads(snapshot.read_text())
+    with ProcessPoolExecutor() as pool:
+        allocations = dict(zip(projects, pool.map(readiness, projects, projects.values())))
     target.write_text(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
     print(target.read_text(), end="")
 

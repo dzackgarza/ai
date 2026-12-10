@@ -1,0 +1,3913 @@
+{
+ "source": "http://searxng.local, recorded 2026-12-10T16:26:39Z",
+ "config": {
+  "engines": [
+   {
+    "name": "mwmbl",
+    "enabled": true,
+    "categories": [
+     "general"
+    ]
+   },
+   {
+    "name": "duckduckgo browser",
+    "enabled": false,
+    "categories": [
+     "general",
+     "web"
+    ]
+   }
+  ]
+ },
+ "search": [
+  {
+   "q": "OpenAI",
+   "engines": "",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://openai.com/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://x.com/OpenAI",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://chatgpt.com/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.youtube.com/OpenAI",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/about/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/chatgpt/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.newscientist.com/article/2602472-openai-solved-a-huge-problem-in-computer-science-and-didnt-even-notice/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://finance.yahoo.com/markets/article/openai-revenue-worries-rattles-ai-trade-chips-and-neocloud-stocks-tumble-132809991.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/perplexity-and-intelligence/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://Openai.com/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.linkedin.com/company/openai",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://graph.openaire.eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/bot",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.reddit.com/r/OpenAI/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.instagram.com/openai/?hl=en",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/iis/tree/master/docs",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/academy/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://bugzilla.redhat.com/show_bug.cgi?id=469874",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/business/",
+      "engines": [
+       "braveapi",
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.co/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/curation-policy",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/nb-NO/signals/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/stories/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/blog/openai-lp",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/sora",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/advancing-chip-design-with-our-models/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://developers.openai.com/api/docs/bots",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.cnbc.com/2026/12/04/openai-revenue-target-wsj.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/research/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/research/index/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/api/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/openai-api/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.wsj.com/topics/subject/openai",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.theinformation.com/newsletters/ai-agenda/openais-growing-ecosystem-play",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.quora.com/What-is-OpenAI-and-why-is-it-important-in-artificial-intelligence",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/nb-NO/policies/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/solutions/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.eu/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI_Codex",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/charter",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.flarum.cloud",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://hackernoon.com/10-6-2022-noonification",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=400941",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/expanding-chatgpt-for-academic-researchers/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/business/pricing/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.crunchbase.com/organization/openai",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.weforum.org/organizations/openai",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://academy.openai.com/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/news/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/introducing-chatgpt-for-sales/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.wired.com/tag/openai/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://openai.com/brand",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/education/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/science/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/charter/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://lwn.net/Articles/109609/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/five/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/ojsde/openAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/corosync/openais/projects",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/five",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/apple",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/build-week/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/foundation/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/devday/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/residency/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ko-KR/news/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ja-JP/news/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7446666",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59206",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/4081549",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59208",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/members",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1120245",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1487968",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/about",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/guidelines/issues",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/2026_OpenAI_agent_cyberattacks",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ja-JP/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/de-DE/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ca-ES/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/hy-AM/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/docs/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/news",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/fund/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/blog",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mastodon.social/@OpenAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=509885",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/guidelines-literature-repositories",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/o1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/8050936",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7636541",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/4077212",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/6918",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1299203",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59204",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/5643458",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://lod.openaire.eu/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI_o1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/2316420",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikibooks.org/wiki/OpenAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doi.org/10.3030/731011",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doi.org/10.3030/777541",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/IQSS/dataverse/issues/5920",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/DSpace/DSpace/pull/8280",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mastodon.social/@OpenAIREGraph",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/ChatGPT",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/2674330/latest",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7525428",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7595272",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7802292",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=429655",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/6641829",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/53077",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/14622592",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://alteeve.ca/w/Openais",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://zenodo.org/record/17065",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.slideshare.net/slideshow/openaire-at/26607734",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://www.slideshare.net/OpenAIRE_eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zeldor.biz/tag/openais/",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "OpenAI",
+   "engines": "mwmbl",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://Openai.com/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://graph.openaire.eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/bot",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/iis/tree/master/docs",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/academy/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://bugzilla.redhat.com/show_bug.cgi?id=469874",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.co/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/curation-policy",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/nb-NO/signals/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/stories/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/blog/openai-lp",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/sora",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/nb-NO/policies/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/solutions/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.eu/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI_Codex",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/charter",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.flarum.cloud",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://hackernoon.com/10-6-2022-noonification",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=400941",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/brand",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/education/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/science/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/charter/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://lwn.net/Articles/109609/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/five/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/ojsde/openAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/corosync/openais/projects",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/five",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/apple",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/build-week/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/foundation/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/devday/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/residency/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ko-KR/news/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ja-JP/news/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7446666",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59206",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/4081549",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59208",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/members",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1120245",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1487968",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/about",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/business/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/guidelines/issues",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/2026_OpenAI_agent_cyberattacks",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ja-JP/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/de-DE/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ca-ES/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/hy-AM/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/docs/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/news",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/fund/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/blog",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mastodon.social/@OpenAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=509885",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/guidelines-literature-repositories",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/o1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/8050936",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7636541",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/4077212",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/6918",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1299203",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59204",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/5643458",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://lod.openaire.eu/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI_o1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/2316420",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikibooks.org/wiki/OpenAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doi.org/10.3030/731011",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doi.org/10.3030/777541",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/IQSS/dataverse/issues/5920",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/DSpace/DSpace/pull/8280",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mastodon.social/@OpenAIREGraph",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/ChatGPT",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/2674330/latest",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7525428",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7595272",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7802292",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=429655",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/6641829",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/53077",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/14622592",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://alteeve.ca/w/Openais",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://zenodo.org/record/17065",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.slideshare.net/slideshow/openaire-at/26607734",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://www.slideshare.net/OpenAIRE_eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zeldor.biz/tag/openais/",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "OpenAI",
+   "engines": "notanengine",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://openai.com/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://x.com/OpenAI",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.youtube.com/OpenAI",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://chatgpt.com/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/about/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/business/",
+      "engines": [
+       "braveapi",
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/chatgpt/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.newscientist.com/article/2602472-openai-solved-a-huge-problem-in-computer-science-and-didnt-even-notice/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/perplexity-and-intelligence/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://Openai.com/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.linkedin.com/company/openai",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://graph.openaire.eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/bot",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.instagram.com/openai/?hl=en",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/iis/tree/master/docs",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.reddit.com/r/OpenAI/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/academy/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://bugzilla.redhat.com/show_bug.cgi?id=469874",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.co/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/curation-policy",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/nb-NO/signals/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/stories/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/blog/openai-lp",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.quora.com/What-is-OpenAI-and-why-is-it-important-in-artificial-intelligence",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://openai.com/sora",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://finance.yahoo.com/markets/article/openai-revenue-worries-rattles-ai-trade-chips-and-neocloud-stocks-tumble-132809991.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/advancing-chip-design-with-our-models/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/careers/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.cnbc.com/2026/12/04/openai-revenue-target-wsj.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/introducing-openai/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/research/index/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://developers.openai.com/api/docs/bots",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/openai-api/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.wsj.com/topics/subject/openai",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/nb-NO/policies/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/solutions/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.eu/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI_Codex",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/charter",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openaire.flarum.cloud",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://hackernoon.com/10-6-2022-noonification",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=400941",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/brand",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.theinformation.com/newsletters/ai-agenda/openais-growing-ecosystem-play",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/expanding-chatgpt-for-academic-researchers/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.crunchbase.com/organization/openai",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/api/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/research/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://academy.openai.com/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.weforum.org/organizations/openai",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/index/introducing-chatgpt-for-sales/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openai.com/news/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://openai.com/education/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/science/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/charter/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://lwn.net/Articles/109609/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/five/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/ojsde/openAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/corosync/openais/projects",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/five",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/apple",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/build-week/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/foundation/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/devday/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/residency/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ko-KR/news/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ja-JP/news/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7446666",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59206",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/4081549",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59208",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/members",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1120245",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1487968",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire/about",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/guidelines/issues",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/2026_OpenAI_agent_cyberattacks",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ja-JP/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/de-DE/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/ca-ES/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/hy-AM/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/docs/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/news",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/fund/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://openai.com/blog",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/communities/openaire",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mastodon.social/@OpenAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=509885",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire/guidelines-literature-repositories",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://openai.com/o1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/8050936",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7636541",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/4077212",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/6918",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/1299203",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/59204",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/5643458",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://lod.openaire.eu/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/OpenAI_o1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/2316420",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikibooks.org/wiki/OpenAIRE",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doi.org/10.3030/731011",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doi.org/10.3030/777541",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/IQSS/dataverse/issues/5920",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/DSpace/DSpace/pull/8280",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mastodon.social/@OpenAIREGraph",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/ChatGPT",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/2674330/latest",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7525428",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7595272",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/7802292",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://bugzilla.redhat.com/show_bug.cgi?id=429655",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/6641829",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/record/53077",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zenodo.org/records/14622592",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://alteeve.ca/w/Openais",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://zenodo.org/record/17065",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.slideshare.net/slideshow/openaire-at/26607734",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://www.slideshare.net/OpenAIRE_eu",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/openaire",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://zeldor.biz/tag/openais/",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": [
+     [
+      "wikidata",
+      "timeout"
+     ]
+    ]
+   }
+  },
+  {
+   "q": "OpenAI",
+   "engines": "duckduckgo browser",
+   "status": 200,
+   "body": {
+    "results": [],
+    "unresponsive_engines": [
+     [
+      "duckduckgo browser",
+      "HTTP connection error"
+     ]
+    ]
+   }
+  },
+  {
+   "q": "Lean mathlib theorem prover",
+   "engines": "",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://mathlib.org/",
+      "engines": [
+       "braveapi",
+       "mwmbl",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/lean3/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathlib-initiative.org",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Lean_(proof_assistant)",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/lean",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2110.08453",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/mathematics_in_lean/mathematics_in_lean.pdf",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/mathlib",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover-community/mathlib4",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://auteng.ai/docs/math/verification/lean-theorem-proving",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://terrytao.wordpress.com/2026/10/09/what-mathematicians-should-know-about-the-lean-theorem-proverquestions-of-reliability-and-ai/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathlib-initiative.org/about/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://x.com/leanprover?lang=en",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.reddit.com/r/math/comments/1x5dbnk/what_mathematicians_should_know_about_the_lean/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/theorem_proving_in_lean",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/learn/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/100.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/lean2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/mathematics_in_lean/C02_Basics.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://reservoir.lean-lang.org/@leanprover-community/mathlib",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/blog/posts/searching-for-theorems-in-mathlib/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://lean-prover.org/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/pdf/1910.09336",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/lean_projects.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://wiki.archlinux.org/title/Lean",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/use-cases/mathlib/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover-community",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.effortlessmath.com/blog/lean-theorem-prover-explained/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://adam.math.hhu.de/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.youtube.com/watch?v=I2zaPoj3G50",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/blog/posts/riemann-hypothesis/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/papers/lean4.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/theorem_proving_in_lean4/Introduction/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://leanprover.github.io/theorem_proving_in_lean/theorem_proving_in_lean.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://math.mit.edu/~drew/grh/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://webhomes.maths.ed.ac.uk/~adona/files/honours_project.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "Lean mathlib theorem prover",
+   "engines": "mwmbl",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://mathlib.org/",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mathlib-initiative.org",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/lean",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2110.08453",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/mathlib",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/lean2",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "Lean mathlib theorem prover",
+   "engines": "notanengine",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://mathlib.org/",
+      "engines": [
+       "braveapi",
+       "mwmbl",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/lean3/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Lean_(proof_assistant)",
+      "engines": [
+       "braveapi",
+       "mwmbl",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/blog/posts/searching-for-theorems-in-mathlib/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathlib-initiative.org",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://lean-prover.org/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/lean",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/100.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover-community/mathlib4",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/use-cases/mathlib/",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/learn/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://auteng.ai/docs/math/verification/lean-theorem-proving",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://terrytao.wordpress.com/2026/10/09/what-mathematicians-should-know-about-the-lean-theorem-proverquestions-of-reliability-and-ai/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.reddit.com/r/math/comments/1x5dbnk/what_mathematicians_should_know_about_the_lean/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/theorem_proving_in_lean",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://medium.com/@robert.broeckelmann/lean-when-mathematical-proofs-become-executable-fd844db585d6",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/mathlib",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2110.08453",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover/lean2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://reservoir.lean-lang.org/@leanprover-community/mathlib",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/mathematics_in_lean/C02_Basics.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Riemann_hypothesis",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/lean_projects.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/pdf/1910.09336",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://leanmachinelearning.org/icml-tutorial/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/leanprover-community",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://www.microsoft.com/en-us/research/project/lean/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.effortlessmath.com/blog/lean-theorem-prover-explained/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://mathlib-initiative.org/playground/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://lean4.dev/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.youtube.com/watch?v=wyDeD61Cy40",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/html/2605.13137v2",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://leanprover-community.github.io/mathematics_in_lean/mathematics_in_lean.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://lean-lang.org/theorem_proving_in_lean4/Introduction/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://leanprover.github.io/theorem_proving_in_lean/theorem_proving_in_lean.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://webhomes.maths.ed.ac.uk/~adona/files/honours_project.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "Lean mathlib theorem prover",
+   "engines": "duckduckgo browser",
+   "status": 200,
+   "body": {
+    "results": [],
+    "unresponsive_engines": [
+     [
+      "duckduckgo browser",
+      "HTTP connection error"
+     ]
+    ]
+   }
+  },
+  {
+   "q": "SageMath quadratic forms",
+   "engines": "",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/binary_qf.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/genera/genus.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/qfsolve.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/bqf_class_group.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/ternary_qf.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/ternary.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/number_fields/sage/rings/number_field/number_field_element_quadratic.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/sagemath/FlintQS",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://eudml.org/doc/182754",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/index.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/q/69444",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/pdf/en/reference/quadratic_forms/quadratic_forms.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://dspace.mit.edu/handle/1721.1/143665",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://math.stackexchange.com/a/1964056",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Polynomial",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/html/en/reference/quadratic_forms/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/17119",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://math.mit.edu/research/highschool/primes/materials/2025/October/4-3-Chen.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/constructions.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/415999",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/q/466198",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://people.reed.edu/~ormsbyk/412/quadratic_notes.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://sage-doc.sis.uta.fi/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/a/419046",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/pdf/2305.00422",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/pdf/en/reference/quadratic_forms/quadratic_forms.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/345952",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://eprint.iacr.org/2021/1639.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://sporadic.stanford.edu/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/45300",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://c.pgdm.ch/publications/correspondence-bqf-qf.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/genindex-all.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1810.12289",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1101.3480v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://risencrypto.github.io/R1CSQAP/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/quadratic_form__evaluate.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2304.02985",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/random_quadraticform.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/math/0410266",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://scottviteri.github.io/post/geometric-algebra-and-sagemath/",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://math.bu.edu/people/jbala/2020BalakrishnanMuellerNotes.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://stackoverflow.com/questions/49897572/how-to-achieve-3d-plot-this-in-python-or-sagemath-with-contours",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://www.youtube.com/watch?v=S8pQW5DmQX0",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://talkpython.fm/episodes/show/59/sagemath-open-source-is-ready-to-compete-in-the-classroom",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/questions/374928/efficient-deterministic-algorithm-for-quadratic-residues",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/extras.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/modules/sage/modules/torsion_quadratic_module.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2109.10225",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/binary_qf.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1310.2093v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1905.13186",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1310.2093",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2308.01795",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1004.0964v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/0807.0199v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1004.0964",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/0807.0199v4",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/0807.0199v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/html/2404.09575v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1101.3480",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1304.0708",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1609.06563",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/0807.0199",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "SageMath quadratic forms",
+   "engines": "mwmbl",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://github.com/sagemath/FlintQS",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://eudml.org/doc/182754",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/q/69444",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://dspace.mit.edu/handle/1721.1/143665",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://math.stackexchange.com/a/1964056",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Polynomial",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/17119",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/415999",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/q/466198",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/a/419046",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/345952",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/45300",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1810.12289",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1101.3480v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2304.02985",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/math/0410266",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2109.10225",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1310.2093v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1905.13186",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1310.2093",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2308.01795",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1004.0964v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/0807.0199v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1004.0964",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/0807.0199v4",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/0807.0199v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/html/2404.09575v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1101.3480",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1304.0708",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1609.06563",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/0807.0199",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "SageMath quadratic forms",
+   "engines": "notanengine",
+   "status": 200,
+   "body": {
+    "results": [
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/binary_qf.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://github.com/sagemath/FlintQS",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/genera/genus.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://eudml.org/doc/182754",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/index.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/qfsolve.html",
+      "engines": [
+       "braveapi",
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/q/69444",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/pdf/en/reference/quadratic_forms/quadratic_forms.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://dspace.mit.edu/handle/1721.1/143665",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://math.stackexchange.com/a/1964056",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://en.wikipedia.org/wiki/Polynomial",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/html/en/reference/quadratic_forms/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/17119",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/constructions.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/bqf_class_group.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/ternary_qf.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/ternary.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/number_fields/sage/rings/number_field/number_field_element_quadratic.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/algebras/sage/algebras/clifford_algebra.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/415999",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://people.reed.edu/~ormsbyk/412/quadratic_notes.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/q/466198",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://sage-doc.sis.uta.fi/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/pdf/2403.07171",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://mathoverflow.net/a/419046",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/pdf/en/reference/quadratic_forms/quadratic_forms.pdf",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://ajitbkp.github.io/LinAlg-SageBook/frontmatter.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/345952",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://sporadic.stanford.edu/reference/quadratic_forms/sage/quadratic_forms/quadratic_form.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://c.pgdm.ch/publications/correspondence-bqf-qf.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://mathoverflow.net/a/45300",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/genindex-all.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://math.mit.edu/research/highschool/primes/materials/2025/October/4-3-Chen.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1810.12289",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1101.3480v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/quadratic_form__evaluate.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://eprint.iacr.org/2025/516.pdf",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2304.02985",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/random_quadraticform.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/math/0410266",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/extras.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/reference/modules/sage/modules/torsion_quadratic_module.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2109.10225",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2404.09575v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://www.sciencedirect.com/science/article/pii/S0022314X21003310",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://stackoverflow.com/questions/49897572/how-to-achieve-3d-plot-this-in-python-or-sagemath-with-contours",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc.sagemath.org/html/en/constructions/number_theory.html",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://link.springer.com/book/10.1007/978-3-319-01967-3",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "https://doc-gitlab.sagemath.org/html/en/reference/quadratic_forms/sage/quadratic_forms/binary_qf.html",
+      "engines": [
+       "braveapi"
+      ]
+     },
+     {
+      "url": "https://openresearch.okstate.edu/server/api/core/bitstreams/16185aa0-c77b-40ca-b2ef-577b27895fbc/content",
+      "engines": [
+       "google cse"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1310.2093v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1905.13186",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1310.2093",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/2308.01795",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1004.0964v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v1",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1309.1879",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/0807.0199v3",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1111.0979",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1004.0964",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/0807.0199v4",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/0807.0199v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/html/2404.09575v2",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1101.3480",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/1304.0708",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "https://arxiv.org/abs/1609.06563",
+      "engines": [
+       "mwmbl"
+      ]
+     },
+     {
+      "url": "http://arxiv.org/abs/0807.0199",
+      "engines": [
+       "mwmbl"
+      ]
+     }
+    ],
+    "unresponsive_engines": []
+   }
+  },
+  {
+   "q": "SageMath quadratic forms",
+   "engines": "duckduckgo browser",
+   "status": 200,
+   "body": {
+    "results": [],
+    "unresponsive_engines": [
+     [
+      "duckduckgo browser",
+      "HTTP connection error"
+     ]
+    ]
+   }
+  }
+ ]
+}

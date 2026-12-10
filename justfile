@@ -299,7 +299,7 @@ check-allocator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12; do
+    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
@@ -331,6 +331,10 @@ test-research-premises:
 [doc("Measure each enabled general SearXNG engine, and each named candidate engine, for the three ordinary queries.")]
 searxng-measure *engines:
     "{{ repo }}/scripts/searxng-measure" {{ engines }}
+
+[doc("Check the measurement of SearXNG engines against recorded responses of the instance on rack.")]
+test-searxng-measure case="":
+    python3 "{{ repo }}/scripts/tests/test_searxng_measure.py" {{ case }}
 
 [doc("Pin the research workflows to the current review helper and policy registry.")]
 pin-research-blobs:
