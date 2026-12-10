@@ -76,6 +76,12 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         cycle = self.advance(cycle, "repaired")
         self.assertIn("select-lane", cycle["current_step_id"], cycle)
 
+    def test_a_second_session_starting_a_cycle_continues_the_open_cycle(self):
+        first = self.advance(self.cycle("openmath-cycle:20261210T103603Z"), "free")
+        second = json.loads(self.command(self.runner, "start", "--workflow", "openmath-orchestrator", "openmath-cycle:20261210T104030Z").stdout)
+        self.assertEqual(second["run_id"], first["run_id"], second)
+        self.assertEqual(second["current_step_id"], "disk-repair", second)
+
 
 if __name__ == "__main__":
     unittest.main()
