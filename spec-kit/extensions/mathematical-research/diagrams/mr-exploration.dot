@@ -14,7 +14,7 @@ digraph workflow {
   "mr-exploration/join-branches" [label="join-branches\nfan-in",shape=box];
   "mr-exploration/join-branches" -> "mr-exploration/collection-context" [label=""];
   "mr-exploration/branches" [label="branches\nfan-out",shape=box];
-  "mr-exploration/branches/item/branch" [label="branch\nworkflow\nmr-branch",shape=box];
+  "mr-exploration/branches/item/branch" [label="branch\nworkflow\nmr-exploration-lane",shape=box];
   "mr-exploration/branches/item/branch" -> "mr-exploration/join-branches" [label=""];
   "mr-exploration/branches" -> "mr-exploration/branches/item/branch" [label="each item; concurrency 4"];
   "mr-exploration/branches" -> "mr-exploration/join-branches" [label="empty collection"];

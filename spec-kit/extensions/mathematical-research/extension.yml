@@ -2,7 +2,7 @@ schema_version: '1.0'
 extension:
   id: mathematical-research
   name: Mathematical Research
-  version: 0.1.2
+  version: 0.1.3
   description: Evidence-bound mathematical research with native Spec Kit workflows and isolated role packets.
   category: process
   effect: read-write

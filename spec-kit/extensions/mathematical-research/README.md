@@ -113,7 +113,7 @@ The campaign examines the contract and lets the director choose the next action 
 
 | Situation | Native route |
 | --- | --- |
-| Several plausible mechanisms | Seed distinct routes, supply common controls, explore concurrently; examine each surviving candidate within its branch before the other branches finish |
+| Several plausible mechanisms | Seed distinct routes into bounded continuation lanes; after each branch returns, use its mathematics and completed peers to choose the next investigation without waiting for the whole wave |
 | Candidate argument | Design concrete attacks from its mathematical hinges; run fresh proof-visible examinations alongside informative statement-only reconstruction, preserving applicable earlier derivations, then compare and adjudicate the actual arguments |
 | Concrete objection | Diagnose it, repair the actual argument, then re-examine the changed version while the repair allowance remains |
 | Incomplete formal implementation | Recover from actual surviving artifacts and feed that continuation into the next formalization attempt |
@@ -126,6 +126,10 @@ The exposition route separates source fidelity, explanatory prose, statement own
 The selected statement surface is an additional bound artifact. It contains the principal statements, deduction of the fixed target and source-to-text clause correspondence. It never replaces the original target or statement. Source and target locators make changes to hypotheses, quantifiers, uniformity and consumer interfaces inspectable.
 
 The director can inspect the verified accumulated evidence, including rejected routes and usable results. First-pass workers receive selected contexts. Adjudication deliberately receives the preserved reviews after they are frozen; independence from their authors does not require blindness to the findings being adjudicated.
+
+Exploration adapts at each completed branch. The lane's continuation decision reads the exact new argument, the frozen results already available from the same wave, and metadata describing active mathematical assignments. It can develop a newly useful construction, investigate a missing compatibility, reopen a route whose obstruction has changed, or stop that lane when no distinct useful successor is available. A completed peer can supply a new lemma or counterexample to a successor before slower peers finish. A task still running supplies an assignment to coordinate with, not a theorem to assume.
+
+Each successor receives selected mathematical artifacts and their retained assumptions. Live transcripts and approval labels do not become shared premises. Context is refreshed at assignment boundaries; running independent examinations keep their original packets. The native lanes make these decisions independently, and the outer integration collects their terminal returns. There is no globally serialized allocator or polling process between branch completions.
 
 ## Bind formal proof work
 
@@ -154,6 +158,7 @@ Inspect the campaign directory and native run record:
 | contract.json | Bound target, goal, deliverables, examinations, and limits |
 | packets/ | Per-role input copies, manifests, prompts, and proposal outputs |
 | assignments/ | Controller input metadata, outside the worker's supplied context |
+| portfolios/ | Published assignment events and immutable snapshots of completed same-wave results and active questions for continuation decisions |
 | receipts/ | Checked and frozen returns with content identities and dependencies |
 | verification/ | Actual native proof-check reports and logs |
 | completion/ | Records emitted for successfully resolved contractual goals |
@@ -206,7 +211,7 @@ The focused artifact exercises cover forbidden supplied context, private depende
 
 ## Operational limits
 
-Each fan-out is limited to four workers. Nested claim/review fan-outs can expose sixteen workers; this is not a global concurrency limit of four. Each native role command has a 14,400-second timeout and one same-packet process retry. Mathematical round limits are separately fixed by the campaign contract and bounded by the YAML. The helper counts existing packet manifests per scope and stage; a caller cannot reset the count by supplying a smaller iteration value.
+Exploration uses at most four continuation lanes and respects a smaller configured parallel_branches bound. Each lane has one stable continuation scope and an allowance bounded by campaign_rounds. Its successive branches retain their own branch and review bounds. Each fan-out is limited to four workers; nested claim/review fan-outs can expose sixteen workers, so four is not a global concurrency limit. Each native role command has a 14,400-second timeout and one same-packet process retry. The helper counts packets per scope and stage, and native continuation retains that scope. Do not rename an exhausted lane to obtain a new allowance.
 
 Packet-only context, read-only copies, hashes, and role declarations do not create an operating-system sandbox or authenticate which actor read a file. They support declared information boundaries and version checks. Report unexpected exposure and obtain fresh independent examination when required.
 

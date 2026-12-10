@@ -1,0 +1,29 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-exploration-lane";
+  "mr-exploration-lane/end" [label="Native return",shape=doublecircle];
+  "mr-exploration-lane/lane" [label="lane\ndo-while\nmax 32",shape=diamond];
+  "mr-exploration-lane/lane/body/successor" [label="successor\nshell",shape=box];
+  "mr-exploration-lane/lane/body/successor" -> "mr-exploration-lane/lane" [label=""];
+  "mr-exploration-lane/lane/body/lane-director-check" [label="lane-director-check\nshell",shape=box];
+  "mr-exploration-lane/lane/body/lane-director-check" -> "mr-exploration-lane/lane/body/successor" [label=""];
+  "mr-exploration-lane/lane/body/lane-director-work" [label="lane-director-work\nworkflow\nmr-execute",shape=box];
+  "mr-exploration-lane/lane/body/lane-director-work" -> "mr-exploration-lane/lane/body/lane-director-check" [label=""];
+  "mr-exploration-lane/lane/body/lane-director-packet" [label="lane-director-packet\nshell",shape=box];
+  "mr-exploration-lane/lane/body/lane-director-packet" -> "mr-exploration-lane/lane/body/lane-director-work" [label=""];
+  "mr-exploration-lane/lane/body/direction-context" [label="direction-context\nshell",shape=box];
+  "mr-exploration-lane/lane/body/direction-context" -> "mr-exploration-lane/lane/body/lane-director-packet" [label=""];
+  "mr-exploration-lane/lane/body/assignment-returned" [label="assignment-returned\nshell",shape=box];
+  "mr-exploration-lane/lane/body/assignment-returned" -> "mr-exploration-lane/lane/body/direction-context" [label=""];
+  "mr-exploration-lane/lane/body/return-context" [label="return-context\nshell",shape=box];
+  "mr-exploration-lane/lane/body/return-context" -> "mr-exploration-lane/lane/body/assignment-returned" [label=""];
+  "mr-exploration-lane/lane/body/branch-work" [label="branch-work\nworkflow\nmr-branch",shape=box];
+  "mr-exploration-lane/lane/body/branch-work" -> "mr-exploration-lane/lane/body/return-context" [label=""];
+  "mr-exploration-lane/lane/body/assignment-start" [label="assignment-start\nshell",shape=box];
+  "mr-exploration-lane/lane/body/assignment-start" -> "mr-exploration-lane/lane/body/branch-work" [label=""];
+  "mr-exploration-lane/lane" -> "mr-exploration-lane/lane/body/assignment-start" [label="{{ steps.successor.output.data.continue }}"];
+  "mr-exploration-lane/lane" -> "mr-exploration-lane/end" [label="false or native limit"];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-exploration-lane/lane/body/assignment-start" [label=""];
+}

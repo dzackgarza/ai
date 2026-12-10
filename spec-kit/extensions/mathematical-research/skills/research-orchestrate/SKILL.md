@@ -63,6 +63,21 @@ Before commissioning criticism, derive attacks from this candidate's proof. Iden
 
 Emit work items using the protocol's exact schema and valid actions. Supply unique scope identifiers, deliberately selected typed materials, and relevant frozen receipts. Keep all items tied to the same original target. Do not supply forbidden commentary to a blind role through an innocent-looking material label.
 
+## Adapt when a branch returns
+
+Use each completed branch as a new mathematical decision point. Do not wait for the entire exploration wave before acting on an informative result. Read that branch's full artifact, the frozen same-wave results now available, and the metadata describing active assignments. Derive the next question from what has changed:
+
+1. Identify the exact new argument, construction, calculation, or obstruction and the assumptions it retains. Determine which earlier uncertainty it settles and which obligation becomes accessible.
+2. Compare it with completed peer results. A new estimate can make another construction usable; a counterexample can eliminate a shared premise; two results can expose a missing compatibility. Write the required composition or failed implication before choosing a successor.
+3. Inspect active questions and mechanisms. Give a successor work that adds something distinct, or deliberately commission an independent method for a stated reason. An active assignment is not an available mathematical result.
+4. Choose the concrete next investigation: develop the construction, prove the newly isolated lemma, transfer a completed peer's method, resolve compatibility, or reopen a route because a new input evades its actual obstruction. Explain how its next result would advance the original target. Stop the lane when no distinct useful successor is available within its remaining allowance.
+5. Preserve the completed branch and its usable residue even when the route is rejected or the lane stops. Select the successor's exact imports and retain their hypotheses, dependencies, and attribution. Carry mathematical evidence forward without copying confidence or approval labels into its premises.
+6. Create the successor's context at the assignment boundary. Keep live transcripts private and preserve the packets of running blind examinations. New evidence can justify a later examination; it does not retrospectively alter what an earlier reviewer was assigned or allowed to read.
+
+The native wave has at most four continuation lanes, respecting a smaller parallel_branches setting. Each lane makes its decisions within campaign_rounds at one stable scope; each successor retains its own branch and review bounds. Lanes continue independently rather than passing every completion through a globally serialized allocator. At the next boundary, resolve any overlap between simultaneous choices by comparing their actual mathematical mechanisms and redirecting duplicated work. Do not introduce a polling process or rename a lane to reset its allowance.
+
+This is an inferred controller policy derived from the source pattern of overlapping investigations and evolving mathematical inputs. Implement it decisively without requiring proof that a private harness used the same loop. That attribution judgment does not weaken the evidence required to adopt a mathematical claim or complete the target.
+
 ## Inspect returns before routing
 
 Read the substantive artifact behind the return. Determine what it proves, under which assumptions, for which objects, and at what strength. Inspect the decisive step and its source rather than accepting a summary's confidence.
@@ -124,6 +139,10 @@ The guards check artifacts and declared contracts. They do not prove this workfl
 ### Partition work
 
 > Produce distinct investigations permitted by the active workflow. For each, give the exact obligation, mathematical mechanism, source inputs, control, first unresolved implication, and downstream use. Distinguish alternatives, complementary lemmas, and independent examinations. Select only the context each role needs, preserving the required blindness and exact interface versions.
+
+### Continue after a completed branch
+
+> Inspect this branch's exact returned mathematics, the frozen results already available from its wave, and the active mathematical assignments. Identify what new implication is now available or what obstruction has changed. Choose a distinct useful successor, a justified reopening, or a stop for this lane. A completed peer may supply an input; a running peer supplies only an assignment to coordinate with. Give the successor the actual selected arguments and retained assumptions, not live transcripts or approval labels. Preserve useful mathematics from rejected routes. Refresh context only at the new assignment boundary, keep the original target fixed, and obey the stable lane allowance and the successor's branch and review bounds.
 
 ### Integrate a candidate
 

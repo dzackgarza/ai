@@ -18,7 +18,7 @@ Write reports and returned artifacts under the assigned output directory. Only f
 | --- | --- | --- |
 | Source investigator | Exact claim, definitions, permitted source leads, mechanism to compare | Assertions of novelty treated as authority; excluded competing solutions |
 | Research worker | Narrow obligation, common definitions, selected sources, controls, relevant predecessor constructions | Unrelated campaign history and premature reviewer consensus |
-| Director and seed designer | Verified predecessor receipt ancestry, actual arguments, objections, failed mechanisms and reusable results | No campaign evidence needed to choose the next mathematical question |
+| Director and seed designer | Verified predecessor receipt ancestry, actual arguments, objections, failed mechanisms and reusable results; at continuation boundaries, frozen same-wave results and active assignment metadata | No campaign evidence needed to choose the next mathematical question |
 | Control investigator | Tested implication, control definitions, assigned failure mode; proof when diagnosis needs it | Other control investigators' verdicts |
 | Proof-visible reviewer | Fixed statement, candidate proof, permitted imports, assigned attack surface | Sibling verdicts and claimant commentary |
 | Statement-only reconstructor | Statement, definitions, permitted established background | Candidate proof, its explanation, and other reconstructions |
@@ -49,7 +49,13 @@ Supply each definition, lemma or other input needed by this role as an allowed t
 
 Carry useful results and precise obstructions between branches through explicit artifacts. Do not copy confidence or approval labels into the shared foundation as if they were proofs. Give each successor enough mathematics to avoid repeating a failed mechanism without inheriting an entire persuasive conversation.
 
-Apply the concurrency limits per fan-out: four branches or four reviews. Nested claim/review fan-outs can expose sixteen workers; the package does not enforce a global limit of four.
+At a completed branch's continuation boundary, the director receives that branch's preserved mathematics, frozen same-wave sibling results available at that moment, and active assignment metadata. The metadata identifies the questions, mechanisms, and obligations currently assigned; it does not disclose unfinished derivations or establish their conclusions. Use it to choose a complementary question, avoid duplicating an unchanged attempt, or identify a needed interface. Read completed peer artifacts for the actual lemma, construction, counterexample, or obstruction before using them.
+
+Select the successor's context from this accumulated mathematics. Preserve conditional hypotheses and the provenance of each imported result. A failed branch can supply a useful construction or exclusion without supplying its intended theorem. A peer's favorable verdict is not a substitute for its argument. A same-wave result remains subject to the successor's specific exposure restrictions; a completed proof cannot be inserted into a statement-only assignment by renaming it as background.
+
+Refresh context only when creating a new assignment. Do not mutate a running independent review's packet or inject a sibling conclusion into its live context. When new evidence changes the question, preserve the current examination at its assigned scope and commission the affected new examination through the workflow. A fresh successor may compare or combine completed work when its role permits that access.
+
+Exploration has at most four continuation lanes, respecting a smaller configured parallel_branches bound. Each lane makes a bounded continuation decision after its own branch returns, without waiting for other lanes. Concurrent decisions can initially overlap; at the next boundary distinguish deliberately independent mechanisms from duplicated work and redirect the latter using the actual findings. The lanes do not claim globally serialized allocation. Nested claim/review fan-outs can expose sixteen workers; the package does not enforce a global limit of four.
 
 ## Bind judgments to exact artifacts
 

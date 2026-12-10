@@ -33,9 +33,12 @@ digraph calls {
   "mr-dispatch" -> "mr-simplification";
   "mr-dispatch" -> "mr-sources";
   "mr-execute";
+  "mr-exploration-lane";
+  "mr-exploration-lane" -> "mr-branch";
+  "mr-exploration-lane" -> "mr-execute";
   "mr-exploration";
-  "mr-exploration" -> "mr-branch";
   "mr-exploration" -> "mr-execute";
+  "mr-exploration" -> "mr-exploration-lane";
   "mr-exposition";
   "mr-exposition" -> "mr-execute";
   "mr-exposition" -> "mr-manuscript-review";

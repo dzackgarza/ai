@@ -530,11 +530,61 @@ def decision() -> Record:
     if isinstance(values, dict):
         values = values.get("receipts", [])
     paths = receipt_paths(values)
+    portfolio_id = os.environ.get("MR_PORTFOLIO_ID", "")
+    portfolio: Record = {}
+    if portfolio_id:
+        require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,159}", portfolio_id) is not None, "Invalid exploration wave ID")
+        directory = campaign / "portfolios" / portfolio_id
+        event = os.environ.get("MR_PORTFOLIO_EVENT", "snapshot")
+        require(event in ["start", "returned", "snapshot"], "Unknown exploration publication event")
+        if event != "snapshot":
+            assignment_id = string(os.environ.get("MR_PORTFOLIO_ASSIGNMENT", ""), "exploration assignment")
+            for path in paths:
+                verify_receipt(path, campaign)
+            require(event != "returned" or bool(paths), "A completed branch must publish its frozen receipt")
+            publication: Record = {
+                "event": event, "lane": scope, "assignment_id": assignment_id,
+                "contract_digest": digest(campaign / "contract.json"), "created_at": now(),
+                "receipts": [str(path) for path in paths] if event == "returned" else [],
+            }
+            if event == "start":
+                publication["question"] = string(inputs.get("task", ""), "assigned mathematical question")
+                publication["subject"] = inputs.get("subject", {})
+            event_id = uuid.uuid4().hex
+            pending = directory / "events" / f"{event_id}.pending"
+            save_new(pending, publication)
+            pending.replace(pending.with_suffix(".json"))
+        publications = [load(path) for path in (directory / "events").glob("*.json")]
+        publications.sort(key=lambda item: str(item["created_at"]))
+        assignments: dict[str, Record] = {}
+        for publication in publications:
+            require(publication["contract_digest"] == digest(campaign / "contract.json"), "Exploration event belongs to another contract")
+            lane = string(publication["lane"], "exploration lane")
+            assignment_id = string(publication["assignment_id"], "exploration assignment")
+            if publication["event"] == "start":
+                assignments[lane] = {
+                    "lane": lane, "assignment_id": assignment_id, "status": "running",
+                    "question": publication["question"], "subject": publication.get("subject", {}),
+                }
+            elif publication["event"] == "returned":
+                paths.extend(receipt_paths(publication["receipts"]))
+                if lane in assignments and assignments[lane]["assignment_id"] == assignment_id:
+                    assignments[lane]["status"] = "returned"
+        paths = list(dict.fromkeys(paths))
+        portfolio = {"portfolio_id": portfolio_id, "assignments": list(assignments.values())}
     results: list[Json] = []
     for path in paths:
         receipt = verify_receipt(path, campaign)
         results.append(output_record(path, receipt))
-    return {"scope_id": scope, "stage": stage, "input": inputs, "receipts": [str(path) for path in paths], "results": results, **allowance(campaign, scope, stage, record(contract["bounds"], "bounds"))}
+    output: Record = {"scope_id": scope, "stage": stage, "input": inputs, "receipts": [str(path) for path in paths], "results": results, **allowance(campaign, scope, stage, record(contract["bounds"], "bounds"))}
+    if portfolio_id:
+        snapshot = campaign / "portfolios" / portfolio_id / "snapshots" / f"{uuid.uuid4().hex}.json"
+        save_new(snapshot, {**portfolio, "completed": results, "created_at": now()})
+        director_input = inputs.copy()
+        director_input["materials"] = [*array(inputs.get("materials", []), "materials"), {"path": str(snapshot), "kind": "construction"}]
+        director_input["receipts"] = list(dict.fromkeys([*array(inputs.get("receipts", []), "receipts"), *[str(path) for path in paths]]))
+        output.update({"director_input": director_input, "portfolio_snapshot": str(snapshot)})
+    return output
 
 
 def native_inputs(binding: Record, expected_target: str) -> Record:

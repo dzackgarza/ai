@@ -4,6 +4,8 @@ Use this reference to derive the mathematics of an assignment: which representat
 
 **Observed** identifies what an inspected paper, transcript, working outline, or author account actually says. **Interpretation** explains the mathematical reason it matters. **Procedure** gives this package’s developed instruction. In sections without those labels, the source episode is identified first and the subsequent method is our adaptation. Exact public prompts and chronological corrections are indexed in [provenance](provenance.md); the prompts here are newly written.
 
+Develop useful deductions into explicit procedures even when the public sources do not reveal the private implementation. An inference needs a stated reason and a concrete consequence for the work; it need not be proved to reproduce a hidden controller. Attribution labels preserve that distinction while allowing a decisive design. They do not turn conjectural mathematical premises into established inputs.
+
 The zeta material records the Sumner/Claude campaign later examined by Alpöge. Alpöge’s collaborative papers and posts supply different evidence about human interventions, transfer, rewriting, and concept formation. QED3 and YM4 outlines expose theorem contracts and dependency choices, whose existence alone does not establish their conclusions. Scott Armstrong’s historical workflow at [af3fe964](https://github.com/scottnarmstrong/enslopification/tree/af3fe9641768ee82642a5b81a2a396ec722e1499) is a workflow family explicitly credited by the Navier–Stokes project. Sections marked **later source** use [3d6bff2](https://github.com/scottnarmstrong/enslopification/tree/3d6bff2a246afa0d546f3914486189e1414426e5); those additions are not evidence about the earlier project’s implementation. Credit Armstrong’s published workflow ideas under its CC BY 4.0 license.
 
 ## Where each method acts
@@ -12,6 +14,7 @@ The zeta material records the Sumner/Claude campaign later examined by Alpöge. 
 | --- | --- | --- |
 | What can a known argument contribute here? | Sources and exploration | Recover the operation, identify the first changed implication, derive the native replacement |
 | What should the parallel branches investigate? | Orchestration and exploration | Separate mechanisms, quantitative losses and ceilings, with a discriminating next calculation |
+| A branch has finished while peers are still working | Continuation decision within exploration | Use the new mathematics, completed peer results and active questions to select a distinct successor immediately |
 | What are the proof’s real units? | Formulation and statement drafts | Distinguish source use, logic, concepts and reading order; expose exact consumer interfaces |
 | Can a construction be repeated and closed? | Exploration and integration | Prove renewal, admissible parameter choices, a common sequence, and the final deduction |
 | Why does a promising bound fail? | Controls and salvage | Compare native and relaxed extremizers; preserve global coupling and isolate the failed strengthening |
@@ -29,6 +32,7 @@ The zeta material records the Sumner/Claude campaign later examined by Alpöge. 
 - [From dependencies to mathematical units](#from-dependencies-to-mathematical-units)
 - [Governing picture and architectural diagnosis](#governing-picture-and-architectural-diagnosis)
 - [Derive the next search from the quantitative endgame](#derive-the-next-search-from-the-quantitative-endgame)
+- [Adapt search when mathematical information arrives](#adapt-search-when-mathematical-information-arrives)
 - [Distinguish the genuine object from its persuasive proxy](#distinguish-the-genuine-object-from-its-persuasive-proxy)
 - [An ansatz must prepare its successor as well as produce growth](#an-ansatz-must-prepare-its-successor-as-well-as-produce-growth)
 - [Transfer can require a different representation, not just new constants](#transfer-can-require-a-different-representation-not-just-new-constants)
@@ -138,6 +142,24 @@ For each lever, ask whether its best possible value within the current mechanism
 This produces complementary assignments with different mathematical responsibilities. Each brief should contain the actual objects, current equations, proposed implication, available inputs, suspected obstruction, first diagnostic construction, and intended consumer. Conjectural director reasoning should be marked as such and remain revisable. The worker must be able to reject the director's forecast without losing the target.
 
 **Worked allocation.** The recorded endgame has the schematic form \(n_+\ge cN\) and \(N_0\ge 2n_+-N\), hence \(N_0/N\ge 2c-1\) when \(N>0\). Thus \(c=3/4\) yields \(1/2\) in that deduction. Keeping the second inequality, reaching a proportion \(q\) would require \(c\ge(q+1)/2\). This elementary calculation distinguishes improving the input from replacing the conversion. The source’s actual finite-window argument also has localization and asymptotic errors: retain those terms and its counting conventions when applying the schematic calculation. Do not infer a better theorem from the simplified arithmetic alone.
+
+## Adapt search when mathematical information arrives
+
+**Source pattern and inference.** The [zeta campaign account, opening §§7–10](https://assets.claude.com/d7f3ecf1d01392d887f8bc974ca187e2a121b1ed.pdf#page=11), records overlapping investigation, reconstruction, repair, and application work. The [worker transcripts](https://assets.claude.com/8a0d1add3c637b858a9a181e98c40e9548c3f44f.pdf) show later assignments consuming selected predecessor mathematics. The inferred policy is to revise the search as informative results arrive, rather than freezing all assignments until the slowest branch finishes. The bounded lanes below implement that deduction.
+
+After each branch returns, reconstruct what has actually changed. Its most useful contribution may be an estimate, a construction, a newly isolated premise, or a counterexample to an assumption shared by several routes. Compare that contribution with the frozen peer results already available and the questions still assigned. An assignment to produce an input is not the input itself.
+
+Ask what becomes possible now. Suppose one branch has built an object conditional on an estimate, while a completed peer supplies an estimate for a related class. The immediate next investigation is whether the constructed object belongs to that class and whether the range, constants, and common choices match. If they do not, isolate the exact transfer that remains. A different completed branch might supply a counterexample showing the proposed estimate is too strong; that can redirect the successor toward the weaker condition its consumer actually uses. Neither situation requires unrelated branches to finish before the new question is posed.
+
+Choose among developing the newly useful construction, proving a newly exposed lemma, making completed peer results compose, or reopening a route whose recorded obstruction has changed. Compare the proposed successor with active assignments by mathematical mechanism and intended implication. Preserve a deliberately independent investigation when it answers a different question; redirect a duplicate that merely restates the same missing step. Simultaneous choices can overlap before either is visible, so inspect their actual overlap at the next assignment boundary rather than claiming perfect allocation from a snapshot.
+
+Preserve rejected work at the same time. The branch's valid identities, constructions, conditional deductions, diagnostic calculations, and exact failure scope remain available for later selected contexts. Its result should alter the common mathematical picture even when no successor is justified. Stop a lane when its next proposed action supplies no distinct useful question or its allowance is exhausted; stopping that lane does not declare the original target finished or impossible.
+
+Publish and read completed mathematics through frozen artifacts. Active assignment metadata supplies the question, mechanism, and obligation being pursued, not an unfinished transcript or a result to assume. The continuation decision may inspect the completed peer material permitted to it, then choose the successor's narrower context. Keep assumptions and exposure restrictions explicit. A running blind reviewer continues with its original packet; any new evidence requiring examination enters a later assignment.
+
+The native implementation uses at most four lanes, respecting a smaller parallel_branches setting. Each lane has one stable continuation scope bounded by campaign_rounds, and every successor retains its branch and review allowances. Lanes make their next decisions as their own work finishes; final integration collects their terminal results. This gives bounded adaptation without a globally serialized allocator or a polling daemon. The concrete lane count is a design choice, not an inferred private constant.
+
+**Dispatch prompt.** “This branch has returned. Read its exact mathematics, the completed peer results now available, and the active mathematical questions. What has changed, and which distinct investigation can use that change? Select a successor, a justified reopening, or a stop for this lane. State the decisive next implication, its actual inputs, and why it differs from work already assigned. Retain useful mathematics from rejected routes. Supply the next worker selected frozen arguments with their assumptions and provenance; do not supply live transcripts or approval labels as premises. Preserve running independent examinations and the original target.”
 
 ## Distinguish the genuine object from its persuasive proxy
 

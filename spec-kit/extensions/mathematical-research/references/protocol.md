@@ -64,6 +64,16 @@ Input paths resolve against project_root unless absolute. They must identify fil
 
 The director, seed designer, integrator, adjudicator, repairer, salvager and recovery roles can receive the verified receipt ancestry as specified in stages.json. Read the accumulated arguments and failures through those artifacts. This permission is explicit in their manifests and does not propagate to the narrower workers they commission. First-pass reviewers and reconstructors retain their selected contexts.
 
+## Continue exploration from each completed branch
+
+The exploration workflow starts a bounded wave of continuation lanes. A lane runs one assigned branch, preserves its returned mathematics, and makes its next decision as soon as that branch finishes. It need not wait for the other lanes' terminal returns. The decision uses its completed branch, frozen same-wave sibling results available at the boundary, and active assignment metadata. These inputs describe the current mathematical opportunities and work already assigned; they do not supply live worker transcripts.
+
+Inspect the actual new conclusion, assumptions, derivation, obstruction, and relationship to the original target. Choose a distinct useful successor, a justified reopening, or a stop for this lane. A successor can consume a completed peer's lemma, develop its construction, or attack a compatibility that becomes visible when the results are combined. Keep an unfinished peer obligation conditional. Retain failed-route residue and the precise reopening condition, including when no successor is selected.
+
+Publish the successor's question and selected context at its assignment boundary. Peer results enter through completed frozen artifacts, and the successor's own role restrictions still govern what it can see. A running blind reviewer retains its original context; new evidence reaches a later authorized assignment. Return the selected receipts and their mathematical dependencies so final integration can inspect the complete chain rather than only the last branch report.
+
+Each lane keeps a stable continuation scope, bounded by campaign_rounds. Each successor branch also obeys its branch, review, and repair allowances. Stop when the lane's allowance is exhausted; do not rename it or reissue an unchanged exhausted branch to obtain more attempts. The wave uses at most min(4, parallel_branches) lanes. Native bounded loops own continuation, and the outer integration collects the lanes' terminal results. No polling daemon or globally serialized allocator is required. A lane stopping or exhausting its allowance does not resolve the original research goal.
+
 ## The helper's actual operations
 
 Native shell nodes invoke:
@@ -90,6 +100,8 @@ Use the native workflow to invoke these operations. Do not fabricate environment
 packet returns packet_path, result_path, agent_args, the input context, and the current bounds, iteration, and iteration_limit. The command receives only its assigned packet arguments. A new packet is a new invocation; native run resumption does not resume an earlier agent session.
 
 check returns the frozen result and receipt_path, together with report_material, continuation_json and next_input_json. report_material gives the report its stage-appropriate material kind. continuation_json carries the original assignment and current receipt dependency. A nonindependent continuation also carries its updated subject, frozen feedback and returned task, attack, constraints and formal binding. next_input_json adds the proposed next action for native dispatch. An independent continuation receives the original permitted context without its earlier report; it does not inherit its predecessor's verdict merely because the role repeats. Every exported child item includes the parent receipt automatically, preserving the evidence that generated it while leaving its visible materials deliberately selected.
+
+For native exploration lanes, decision also accepts MR_PORTFOLIO_ID identifying the wave and optional MR_PORTFOLIO_EVENT=start, returned, or snapshot. A start or returned event uses MR_PORTFOLIO_ASSIGNMENT as its unique work-unit identifier; MR_RESULT_JSON supplies completed receipt paths as before. Events are published only after their contents are complete. The operation retains its ordinary input unchanged and adds director_input, portfolio_snapshot, and results. director_input contains an immutable coordination snapshot and verified completed sibling ancestry for the continuation decision. Snapshots reside under portfolios/<wave>/snapshots in the campaign directory. They report published assignments and completed receipts; they never read live worker outputs or replace the current mathematical subject. Only the permitted director assignment receives this expanded context. Its chosen successor is still supplied through the role-specific packet rules.
 
 inspect returns valid, retryable, diagnostic_path and recovery_args. It reuses the same validation as check without creating a receipt. A complete surviving return can be checked even when the command exited unsuccessfully. An incomplete representation receives the one permitted same-packet retry with its diagnostic and existing mathematical checkpoints. Unexpected prohibited exposure requires a fresh independent assignment; it cannot be erased by editing the return. Broken target or packet bindings fail their guards. check freezes an accepted return once.
 
@@ -176,7 +188,7 @@ Also require a current independent semantic comparison for the same formal_bindi
 
 ## Bounds, completion, and failure
 
-The native role command has a 14,400-second timeout and one same-packet operational retry. Every fan-out has a concurrency limit of four; nested claim/review fan-outs can expose up to sixteen workers. This is not a machine-wide global concurrency guarantee.
+The native role command has a 14,400-second timeout and one same-packet operational retry. Exploration uses at most four lanes, reduced by a smaller parallel_branches bound. Each lane's continuation allowance is campaign_rounds at a stable scope, with separate branch/review bounds on its successors. Every fan-out has a concurrency limit of four; nested claim/review fan-outs can expose up to sixteen workers. This is not a machine-wide global concurrency guarantee.
 
 Contract bounds limit campaign, branch, review, repair, concept, and section rounds within the static native loop ceilings. The helper counts existing packet manifests for the same scope and stage to compute iteration and enforce its limit; caller-supplied iteration values do not reset it. Reuse the same packet for the permitted operational retry. A rejected out-of-bound packet is not permission to rename a scope or start another loop privately.
 
