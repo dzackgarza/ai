@@ -1,0 +1,35 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-section";
+  "mr-section/end" [label="Native return",shape=doublecircle];
+  "mr-section/section-continuation" [label="section-continuation\nshell",shape=box];
+  "mr-section/section-continuation" -> "mr-section/end" [label=""];
+  "mr-section/section-cycle" [label="section-cycle\ndo-while\nmax 16",shape=diamond];
+  "mr-section/section-cycle/body/manuscript-review" [label="manuscript-review\nworkflow\nmr-manuscript-review",shape=box];
+  "mr-section/section-cycle/body/manuscript-review" -> "mr-section/section-cycle" [label=""];
+  "mr-section/section-cycle/body/integrated-review-context" [label="integrated-review-context\nshell",shape=box];
+  "mr-section/section-cycle/body/integrated-review-context" -> "mr-section/section-cycle/body/manuscript-review" [label=""];
+  "mr-section/section-cycle/body/editor-check" [label="editor-check\nshell",shape=box];
+  "mr-section/section-cycle/body/editor-check" -> "mr-section/section-cycle/body/integrated-review-context" [label=""];
+  "mr-section/section-cycle/body/editor-work" [label="editor-work\nworkflow\nmr-execute",shape=box];
+  "mr-section/section-cycle/body/editor-work" -> "mr-section/section-cycle/body/editor-check" [label=""];
+  "mr-section/section-cycle/body/editor-packet" [label="editor-packet\nshell",shape=box];
+  "mr-section/section-cycle/body/editor-packet" -> "mr-section/section-cycle/body/editor-work" [label=""];
+  "mr-section/section-cycle/body/editor-context" [label="editor-context\nshell",shape=box];
+  "mr-section/section-cycle/body/editor-context" -> "mr-section/section-cycle/body/editor-packet" [label=""];
+  "mr-section/section-cycle/body/draft-check" [label="draft-check\nshell",shape=box];
+  "mr-section/section-cycle/body/draft-check" -> "mr-section/section-cycle/body/editor-context" [label=""];
+  "mr-section/section-cycle/body/draft-work" [label="draft-work\nworkflow\nmr-execute",shape=box];
+  "mr-section/section-cycle/body/draft-work" -> "mr-section/section-cycle/body/draft-check" [label=""];
+  "mr-section/section-cycle/body/draft-packet" [label="draft-packet\nshell",shape=box];
+  "mr-section/section-cycle/body/draft-packet" -> "mr-section/section-cycle/body/draft-work" [label=""];
+  "mr-section/section-cycle/body/writer-context" [label="writer-context\nshell",shape=box];
+  "mr-section/section-cycle/body/writer-context" -> "mr-section/section-cycle/body/draft-packet" [label=""];
+  "mr-section/section-cycle" -> "mr-section/section-cycle/body/writer-context" [label="{{ steps.manuscript-review.output.decision == 'repair' and steps.manuscript-review.output.next-action == 'explain' and steps.draft-packet.output.data.iteration < steps.draft-packet.output.data.iteration_limit }}"];
+  "mr-section/section-cycle" -> "mr-section/section-continuation" [label="false or native limit"];
+  "mr-section/bind" [label="bind\nshell",shape=box];
+  "mr-section/bind" -> "mr-section/section-cycle/body/writer-context" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-section/bind" [label=""];
+}

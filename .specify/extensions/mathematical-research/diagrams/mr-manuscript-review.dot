@@ -1,0 +1,25 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-manuscript-review";
+  "mr-manuscript-review/end" [label="Native return",shape=doublecircle];
+  "mr-manuscript-review/adjudication-check" [label="adjudication-check\nshell",shape=box];
+  "mr-manuscript-review/adjudication-check" -> "mr-manuscript-review/end" [label=""];
+  "mr-manuscript-review/adjudication-work" [label="adjudication-work\nworkflow\nmr-execute",shape=box];
+  "mr-manuscript-review/adjudication-work" -> "mr-manuscript-review/adjudication-check" [label=""];
+  "mr-manuscript-review/adjudication-packet" [label="adjudication-packet\nshell",shape=box];
+  "mr-manuscript-review/adjudication-packet" -> "mr-manuscript-review/adjudication-work" [label=""];
+  "mr-manuscript-review/findings-context" [label="findings-context\nshell",shape=box];
+  "mr-manuscript-review/findings-context" -> "mr-manuscript-review/adjudication-packet" [label=""];
+  "mr-manuscript-review/join-reviewers" [label="join-reviewers\nfan-in",shape=box];
+  "mr-manuscript-review/join-reviewers" -> "mr-manuscript-review/findings-context" [label=""];
+  "mr-manuscript-review/reviewers" [label="reviewers\nfan-out",shape=box];
+  "mr-manuscript-review/reviewers/item/reviewer" [label="reviewer\nworkflow\nmr-manuscript-review-task",shape=box];
+  "mr-manuscript-review/reviewers/item/reviewer" -> "mr-manuscript-review/join-reviewers" [label=""];
+  "mr-manuscript-review/reviewers" -> "mr-manuscript-review/reviewers/item/reviewer" [label="each item; concurrency 4"];
+  "mr-manuscript-review/reviewers" -> "mr-manuscript-review/join-reviewers" [label="empty collection"];
+  "mr-manuscript-review/bind" [label="bind\nshell",shape=box];
+  "mr-manuscript-review/bind" -> "mr-manuscript-review/reviewers" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-manuscript-review/bind" [label=""];
+}

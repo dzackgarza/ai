@@ -1,0 +1,5 @@
+installed:
+- mathematical-research
+settings:
+  auto_execute_hooks: true
+hooks: {}

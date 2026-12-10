@@ -1,0 +1,18 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-statement-draft";
+  "mr-statement-draft/end" [label="Native return",shape=doublecircle];
+  "mr-statement-draft/draft-check" [label="draft-check\nshell",shape=box];
+  "mr-statement-draft/draft-check" -> "mr-statement-draft/end" [label=""];
+  "mr-statement-draft/draft-work" [label="draft-work\nworkflow\nmr-execute",shape=box];
+  "mr-statement-draft/draft-work" -> "mr-statement-draft/draft-check" [label=""];
+  "mr-statement-draft/draft-packet" [label="draft-packet\nshell",shape=box];
+  "mr-statement-draft/draft-packet" -> "mr-statement-draft/draft-work" [label=""];
+  "mr-statement-draft/source-context" [label="source-context\nshell",shape=box];
+  "mr-statement-draft/source-context" -> "mr-statement-draft/draft-packet" [label=""];
+  "mr-statement-draft/bind" [label="bind\nshell",shape=box];
+  "mr-statement-draft/bind" -> "mr-statement-draft/source-context" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-statement-draft/bind" [label=""];
+}

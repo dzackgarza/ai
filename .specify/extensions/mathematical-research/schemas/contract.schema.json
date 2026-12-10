@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "campaign_id",
+    "project_root",
+    "target",
+    "goal",
+    "source_roots",
+    "required_deliverables",
+    "required_examinations",
+    "bounds",
+    "isolation"
+  ],
+  "properties": {
+    "format": {
+      "const": 1
+    },
+    "campaign_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project_root": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "goal": {
+      "enum": [
+        "prove",
+        "settle",
+        "report"
+      ]
+    },
+    "source_roots": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "required_deliverables": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "required_examinations": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "review",
+          "reconstruct",
+          "semantics",
+          "fresh_read",
+          "sources",
+          "controls",
+          "adjudicate",
+          "clause_audit",
+          "fidelity",
+          "prose",
+          "ownership"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "campaign_rounds",
+        "branch_rounds",
+        "review_rounds",
+        "repair_rounds",
+        "concept_rounds",
+        "section_rounds",
+        "parallel_branches",
+        "parallel_reviews",
+        "job_timeout_seconds",
+        "process_retries"
+      ],
+      "properties": {
+        "campaign_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "branch_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "review_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32
+        },
+        "repair_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "concept_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "section_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "parallel_branches": {
+          "const": 4
+        },
+        "parallel_reviews": {
+          "const": 4
+        },
+        "job_timeout_seconds": {
+          "const": 14400
+        },
+        "process_retries": {
+          "const": 1
+        }
+      }
+    },
+    "isolation": {
+      "type": "object",
+      "required": [
+        "supplied_context",
+        "enforcement"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "supplied_context": {
+          "const": "fresh-process-packet"
+        },
+        "enforcement": {
+          "enum": [
+            "prompt",
+            "tool",
+            "container"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "authorization": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

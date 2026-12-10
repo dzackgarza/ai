@@ -1,0 +1,127 @@
+schema_version: '1.0'
+workflow:
+  id: mr-statement-draft
+  name: Independently draft statement interfaces
+  version: 0.1.1
+  description: Recover principal statements and their deduction from authoritative mathematics without seeing
+    another draft.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: source-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_ALLOWED_KINDS: '["target", "statement", "definition", "background", "source", "candidate_proof", "formal_target",
+      "formal_proof", "control", "construction", "prior_art"]'
+    MR_EXAMINATION: statement_draft
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_INPUT_JSON\"])\nkinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\nstage=os.environ[\"MR_EXAMINATION\"\
+    ]\nsubject=x.get(\"subject\",{})\nmaterials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in kinds]\n\
+    if stage == \"statement_draft\":\n    subject.pop(\"statement_surface\",None)\nif stage in [\"fresh_read\"\
+    ,\"prose\",\"ownership\"]:\n    selected=[m for m in materials if m.get(\"reader_visible\") is True and\
+    \ m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n    if subject.get(\"manuscript\"\
+    ):\n        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"})\n    if stage\
+    \ != \"fresh_read\" and subject.get(\"statement_surface\"):\n        selected.append({\"path\":subject[\"\
+    statement_surface\"],\"kind\":\"statement_surface\"})\n    if stage == \"prose\":\n        selected.extend(m\
+    \ for m in materials if m[\"kind\"] == \"self_check\")\n    materials=selected\nelse:\n    materials=[m\
+    \ for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"manuscript\"))\
+    \ and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"))]\nx[\"\
+    materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"subject\"]=subject\n\
+    x.pop(\"task\",None)\nx.pop(\"constraints\",None)\nx.pop(\"attack\",None)\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
+- id: draft-packet
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: statement_draft
+    MR_INPUT_JSON: '{{ steps.source-context.output.data | to_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    packet
+  output_format: json
+- id: draft-work
+  type: workflow
+  workflow: mr-execute
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    scope_id: '{{ inputs.scope_id }}'
+    input_json: '{"agent_args":{{ steps.draft-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+- id: draft-check
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: statement_draft
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.draft-packet.output.data.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    check
+  output_format: json
+outputs:
+  decision:
+    value: '{{ steps.draft-check.output.data.decision }}'
+  packet-path:
+    value: '{{ steps.draft-check.output.data.packet_path }}'
+  result-path:
+    value: '{{ steps.draft-check.output.data.result_path }}'
+  receipt-path:
+    value: '{{ steps.draft-check.output.data.receipt_path }}'
+  scope-id:
+    value: '{{ steps.draft-check.output.data.scope_id }}'
+  state:
+    value: '{{ steps.draft-check.output.data.state }}'
+  items:
+    value: '{{ steps.draft-check.output.data.items }}'
+  next-action:
+    value: '{{ steps.draft-check.output.data.next_action }}'
+  subject:
+    value: '{{ steps.draft-check.output.data.subject }}'
+  materials:
+    value: '{{ steps.draft-check.output.data.materials }}'
+  result:
+    value: '{{ steps.draft-check.output.data.result }}'
+  report-material:
+    value: '{{ steps.draft-check.output.data.report_material }}'
+  material-json:
+    value: '{{ steps.draft-check.output.data.report_material | to_json }}'
+  input-json:
+    value: '{{ steps.draft-check.output.data.continuation_json }}'
+  next-input-json:
+    value: '{{ steps.draft-check.output.data.next_input_json }}'

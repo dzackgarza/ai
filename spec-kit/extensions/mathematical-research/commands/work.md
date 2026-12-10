@@ -20,14 +20,12 @@ campaign or implement a second scheduler.
    target, statement version, actor identity, and output location agree with the
    invocation. A missing or inconsistent packet is an operational failure; do not
    invent a replacement assignment.
-2. Read the fixed role skill named by the packet. In a native skill installation,
-   the accompanying skills are under `skills/<skill-name>/SKILL.md` relative to
-   this command's installed `SKILL.md`. In a plain command installation, they
-   reside under `.specify/extensions/mathematical-research/skills/` from the
-   project root. Resolve this package location explicitly; the shell working
-   directory is not necessarily the skill directory.
-3. Read `references/protocol.md` and `references/context.md` from that same
-   package. The role skill supplies the mathematical method; the active packet
+2. Read the fixed role skill and artifact protocol at the exact paths in the
+   packet's `prompt.md`. These paths identify the installed Spec Kit extension
+   resources. Resolve them as written; the shell working directory need not be
+   the project root or the skill directory.
+3. Read the sibling `context.md` beside that protocol. The role skill supplies
+   the mathematical method; the active packet
    determines which material this invocation may see and what it must produce.
    A skill's instruction to use a native workflow refers to the workflow that is
    already dispatching this command.

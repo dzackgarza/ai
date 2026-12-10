@@ -1,0 +1,30 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-sources";
+  "mr-sources/end" [label="Native return",shape=doublecircle];
+  "mr-sources/exhausted" [label="exhausted\nif",shape=diamond];
+  "mr-sources/exhausted/then/exhausted-check" [label="exhausted-check\nshell",shape=box];
+  "mr-sources/exhausted/then/exhausted-check" -> "mr-sources/end" [label=""];
+  "mr-sources/exhausted/then/exhausted-work" [label="exhausted-work\nworkflow\nmr-execute",shape=box];
+  "mr-sources/exhausted/then/exhausted-work" -> "mr-sources/exhausted/then/exhausted-check" [label=""];
+  "mr-sources/exhausted/then/exhausted-packet" [label="exhausted-packet\nshell",shape=box];
+  "mr-sources/exhausted/then/exhausted-packet" -> "mr-sources/exhausted/then/exhausted-work" [label=""];
+  "mr-sources/exhausted/then/exhausted-context" [label="exhausted-context\nshell",shape=box];
+  "mr-sources/exhausted/then/exhausted-context" -> "mr-sources/exhausted/then/exhausted-packet" [label=""];
+  "mr-sources/exhausted" -> "mr-sources/exhausted/then/exhausted-context" [label="{{ steps.attempt-check.output.data.decision == 'needs_sources' }}"];
+  "mr-sources/exhausted" -> "mr-sources/end" [label="otherwise"];
+  "mr-sources/attempts" [label="attempts\ndo-while\nmax 8",shape=diamond];
+  "mr-sources/attempts/body/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-sources/attempts/body/attempt-check" -> "mr-sources/attempts" [label=""];
+  "mr-sources/attempts/body/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-sources/attempts/body/attempt-work" -> "mr-sources/attempts/body/attempt-check" [label=""];
+  "mr-sources/attempts/body/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-sources/attempts/body/attempt-packet" -> "mr-sources/attempts/body/attempt-work" [label=""];
+  "mr-sources/attempts" -> "mr-sources/attempts/body/attempt-packet" [label="{{ (steps.attempt-check.output.data.decision == 'needs_sources') and steps.attempt-packet.output.data.iteration < steps.attempt-packet.output.data.iteration_limit }}"];
+  "mr-sources/attempts" -> "mr-sources/exhausted" [label="false or native limit"];
+  "mr-sources/bind" [label="bind\nshell",shape=box];
+  "mr-sources/bind" -> "mr-sources/attempts/body/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-sources/bind" [label=""];
+}

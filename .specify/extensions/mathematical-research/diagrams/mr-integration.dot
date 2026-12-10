@@ -1,0 +1,16 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-integration";
+  "mr-integration/end" [label="Native return",shape=doublecircle];
+  "mr-integration/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-integration/attempt-check" -> "mr-integration/end" [label=""];
+  "mr-integration/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-integration/attempt-work" -> "mr-integration/attempt-check" [label=""];
+  "mr-integration/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-integration/attempt-packet" -> "mr-integration/attempt-work" [label=""];
+  "mr-integration/bind" [label="bind\nshell",shape=box];
+  "mr-integration/bind" -> "mr-integration/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-integration/bind" [label=""];
+}

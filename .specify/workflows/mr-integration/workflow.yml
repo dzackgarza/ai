@@ -1,0 +1,105 @@
+schema_version: '1.0'
+workflow:
+  id: mr-integration
+  name: Integrate
+  version: 0.1.1
+  description: Integrate the exact dependency closure and identify the next concrete mathematical action without
+    closing the original target on a review verdict.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: attempt-packet
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    packet
+  output_format: json
+- id: attempt-work
+  type: workflow
+  workflow: mr-execute
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    scope_id: '{{ inputs.scope_id }}'
+    input_json: '{"agent_args":{{ steps.attempt-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+- id: attempt-check
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.attempt-packet.output.data.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    check
+  output_format: json
+outputs:
+  decision:
+    value: '{{ steps.attempt-check.output.data.decision }}'
+  packet-path:
+    value: '{{ steps.attempt-check.output.data.packet_path }}'
+  result-path:
+    value: '{{ steps.attempt-check.output.data.result_path }}'
+  receipt-path:
+    value: '{{ steps.attempt-check.output.data.receipt_path }}'
+  scope-id:
+    value: '{{ steps.attempt-check.output.data.scope_id }}'
+  state:
+    value: '{{ steps.attempt-check.output.data.state }}'
+  items:
+    value: '{{ steps.attempt-check.output.data.items }}'
+  next-action:
+    value: '{{ steps.attempt-check.output.data.next_action }}'
+  subject:
+    value: '{{ steps.attempt-check.output.data.subject }}'
+  materials:
+    value: '{{ steps.attempt-check.output.data.materials }}'
+  result:
+    value: '{{ steps.attempt-check.output.data.result }}'
+  report-material:
+    value: '{{ steps.attempt-check.output.data.report_material }}'
+  material-json:
+    value: '{{ steps.attempt-check.output.data.report_material | to_json }}'
+  input-json:
+    value: '{{ steps.attempt-check.output.data.continuation_json }}'
+  iteration:
+    value: '{{ steps.attempt-packet.output.data.iteration }}'
+  iteration-limit:
+    value: '{{ steps.attempt-packet.output.data.iteration_limit }}'

@@ -1,0 +1,198 @@
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("research", Path(__file__).with_name("research.py"))
+assert spec is not None and spec.loader is not None
+research = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(research)
+
+
+class ArtifactContracts(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.project = Path(self.temporary.name)
+        self.campaign = self.project / "campaign"
+        self.campaign.mkdir()
+        self.target = self.project / "target.md"
+        self.target.write_text("Deliver the requested mathematical explanation.\n")
+        self.statement = self.project / "statement.md"
+        self.statement.write_text("The fixed proposition and hypotheses.\n")
+        self.proof = self.project / "argument.md"
+        self.proof.write_text("PRIVATE ARGUMENT TO WITHHOLD\n")
+        self.contract = {
+            "format": 1, "campaign_id": "guard-exercise", "project_root": str(self.project),
+            "target": {"path": str(self.target), "sha256": research.digest(self.target)},
+            "goal": "report", "source_roots": [], "required_deliverables": ["explanation"],
+            "required_examinations": ["fresh_read"],
+            "bounds": {"campaign_rounds": 4, "branch_rounds": 2, "review_rounds": 3,
+                       "repair_rounds": 2, "concept_rounds": 2, "section_rounds": 2,
+                       "parallel_branches": 4, "parallel_reviews": 4,
+                       "job_timeout_seconds": 14400, "process_retries": 1},
+            "isolation": {"supplied_context": "fresh-process-packet", "enforcement": "prompt"},
+        }
+        (self.campaign / "contract.json").write_text(json.dumps(self.contract))
+        self.env = patch.dict(os.environ, {"MR_CAMPAIGN_DIR": str(self.campaign), "MR_SCOPE_ID": "exercise", "MR_NATIVE_RUN_ID": "local-guard-exercise"})
+        self.env.start()
+
+    def tearDown(self) -> None:
+        self.env.stop()
+        self.temporary.cleanup()
+
+    def packet(self, stage: str, inputs: dict | None = None, scope: str = "exercise") -> dict:
+        os.environ.update(MR_STAGE=stage, MR_SCOPE_ID=scope, MR_INPUT_JSON=json.dumps(inputs or {}))
+        return research.packet()
+
+    def returned(self, packet: dict, decision: str, fields: dict | None = None) -> dict:
+        directory = Path(packet["packet_path"])
+        out = directory / "output"
+        (out / "report.md").write_text("Substantive diagnostic fixture for the declared artifact contract.\n")
+        result = json.loads((directory / "result-template.json").read_text())
+        result.update(decision=decision, next_action="none", first_unjustified_step=None)
+        result.update(fields or {})
+        (out / "result.json").write_text(json.dumps(result))
+        os.environ.update(MR_STAGE=packet["stage"], MR_SCOPE_ID=packet["scope_id"], MR_PACKET_PATH=str(directory))
+        return research.check()
+
+    def test_blind_packet_withholds_proof_and_untyped_commentary(self) -> None:
+        packet = self.packet("reconstruct", {"subject": {"statement": str(self.statement), "proof": str(self.proof), "private_outline": "PRIVATE ARGUMENT TO WITHHOLD"}, "constraints": {"claimant_view": "PRIVATE ARGUMENT TO WITHHOLD"}, "task": "PRIVATE ARGUMENT TO WITHHOLD", "attack": "Check the quantified boundary case."})
+        directory = Path(packet["packet_path"])
+        manifest = json.loads((directory / "manifest.json").read_text())
+        self.assertNotIn("PRIVATE ARGUMENT TO WITHHOLD", json.dumps(manifest))
+        self.assertNotIn("proof", manifest["subject"])
+        self.assertIn("Check the quantified boundary case.", (directory / "prompt.md").read_text())
+        self.assertEqual(manifest["constraints"], {})
+
+    def test_prohibited_material_is_rejected(self) -> None:
+        with self.assertRaises(research.ContractError):
+            self.packet("reconstruct", {"materials": [{"kind": "candidate_proof", "path": str(self.proof)}]})
+
+    def test_nested_branch_artifacts_and_evidence_are_frozen(self) -> None:
+        packet = self.packet("seeds")
+        out = Path(packet["packet_path"]) / "output"
+        (out / "lemma.md").write_text("Exact branch obligation.\n")
+        (out / "argument.md").write_text("Candidate derivation.\n")
+        checked = self.returned(packet, "ready", {"evidence": [{"kind": "proof", "path": "argument.md"}], "items": [{"scope_id": "route-a", "subject": {"statement": "lemma.md", "proof": "argument.md"}, "materials": [{"kind": "candidate_proof", "path": "argument.md"}]}]})
+        result = checked["result"]
+        paths = [result["evidence"][0]["path"], result["items"][0]["subject"]["statement"], result["items"][0]["materials"][0]["path"]]
+        self.assertTrue(all(Path(path).is_file() and "/receipts/" in path for path in paths))
+
+    def test_changed_original_input_invalidates_its_return(self) -> None:
+        packet = self.packet("review", {"subject": {"statement": str(self.statement), "proof": str(self.proof)}})
+        checked = self.returned(packet, "survives")
+        self.proof.write_text("A revised argument.\n")
+        with self.assertRaises(research.ContractError):
+            research.verify_receipt(Path(checked["receipt_path"]), self.campaign)
+
+    def test_bound_cannot_be_reset_by_supplied_iteration(self) -> None:
+        self.packet("sources", {"iteration": 1})
+        self.packet("sources", {"iteration": 1})
+        with self.assertRaises(research.ContractError):
+            self.packet("sources", {"iteration": 1})
+
+    def test_director_context_and_child_ancestry_survive_dispatch(self) -> None:
+        packet = self.packet("seeds", {"subject": {"statement": str(self.statement)}})
+        manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
+        self.assertEqual(manifest["receipt_context"], "full-dependency-closure")
+        checked = self.returned(packet, "ready", {"attack": "Audit the common parameter choice.", "next_action": "controls", "items": [{"scope_id": "route-a", "task": "Study the exact shared-parameter implication."}]})
+        self.assertIn(checked["receipt_path"], checked["items"][0]["receipts"])
+        dispatch = json.loads(checked["next_input_json"])
+        self.assertEqual(dispatch["attack"], "Audit the common parameter choice.")
+        self.assertEqual(dispatch["action"], "controls")
+        self.assertIn(checked["report_material"], dispatch["materials"])
+
+    def test_recovery_budget_is_inspected_without_consumption(self) -> None:
+        self.packet("recover", scope="recovery")
+        os.environ["MR_RESULT_JSON"] = "[]"
+        available = research.decision()
+        self.assertTrue(available["available"])
+        self.assertEqual(available["remaining"], 1)
+        self.packet("recover", scope="recovery")
+        exhausted = research.decision()
+        self.assertFalse(exhausted["available"])
+        self.assertEqual(exhausted["remaining"], 0)
+
+    def test_result_representation_recovery_does_not_freeze_evidence(self) -> None:
+        packet = self.packet("sources")
+        directory = Path(packet["packet_path"])
+        os.environ["MR_PACKET_PATH"] = str(directory)
+        (directory / "output" / "checkpoint.md").write_text("A completed exact source comparison.\n")
+        (directory / "output" / "result.json").write_text("{")
+        inspected = research.inspect_result()
+        self.assertFalse(inspected["valid"])
+        self.assertTrue(Path(inspected["diagnostic_path"]).is_file())
+        self.assertFalse((self.campaign / "receipts").exists())
+        result = json.loads((directory / "result-template.json").read_text())
+        result.update(decision="ready", next_action="none", report="checkpoint.md")
+        (directory / "output" / "result.json").write_text(json.dumps(result))
+        self.assertTrue(research.inspect_result()["valid"])
+        self.assertFalse((self.campaign / "receipts").exists())
+        frozen = research.check()
+        self.assertTrue(Path(frozen["receipt_path"]).is_file())
+
+    def test_blind_dependency_binding_does_not_expose_private_content(self) -> None:
+        dependency = self.project / "background-lemma.md"
+        dependency.write_text("The exact imported lemma and its available hypotheses.\n")
+        subject = {"statement": str(self.statement), "proof": str(self.proof), "dependencies": [str(dependency), str(self.proof)]}
+        packet = self.packet("reconstruct", {"subject": subject, "materials": [{"path": str(dependency), "kind": "background"}]})
+        manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
+        self.assertNotIn("proof", manifest["subject"])
+        self.assertIn(str(dependency), [item["source"] for item in manifest["materials"]])
+        self.assertNotIn(str(self.proof), [item["source"] for item in manifest["materials"]])
+        expected = research.subject_fingerprints(subject, self.project, [self.project])
+        self.assertEqual(manifest["subject_hashes"], expected)
+        self.assertEqual(manifest["receipt_context"], "integrity-only")
+
+    def report_chain(self, changed_manuscript: bool = False) -> dict:
+        packet = self.packet("write", {"subject": {"statement": str(self.statement)}}, "author")
+        manuscript = Path(packet["packet_path"]) / "output" / "manuscript.md"
+        manuscript.write_text("The complete requested explanation.\n")
+        author = self.returned(packet, "candidate", {"subject": {"manuscript": str(manuscript)}})
+        packet = self.packet("fresh_read", {"subject": author["subject"], "receipts": [author["receipt_path"]]}, "reader")
+        reader = self.returned(packet, "clear")
+        subject = reader["subject"].copy()
+        if changed_manuscript:
+            changed = self.project / "unread-version.md"
+            changed.write_text("A different, unexamined explanation.\n")
+            subject["manuscript"] = str(changed)
+        packet = self.packet("close", {"subject": subject, "receipts": [reader["receipt_path"]]}, "closer")
+        closed = self.returned(packet, "delivered", {"deliverables": {"explanation": subject["manuscript"]}, "open_obligations": [], "dispositions": {}})
+        os.environ["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
+        return research.finish()
+
+    def test_report_completion_uses_transitive_current_reader(self) -> None:
+        result = self.report_chain()
+        self.assertIs(result["resolved"], True)
+        self.assertTrue(Path(result["completion_path"]).is_file())
+
+    def test_old_reader_cannot_approve_changed_manuscript(self) -> None:
+        with self.assertRaises(research.ContractError):
+            self.report_chain(changed_manuscript=True)
+
+    def test_unresolved_is_not_completion(self) -> None:
+        packet = self.packet("close")
+        closed = self.returned(packet, "unresolved", {"open_obligations": ["The assigned proposition is still open."]})
+        os.environ["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
+        result = research.finish()
+        self.assertIs(result["resolved"], False)
+        self.assertEqual(result["completion_path"], "")
+        self.assertFalse((self.campaign / "completion").exists())
+
+    def test_proof_claim_without_native_semantic_evidence_is_rejected(self) -> None:
+        self.contract.update(goal="prove", required_examinations=[])
+        (self.campaign / "contract.json").write_text(json.dumps(self.contract))
+        packet = self.packet("close", {"subject": {"statement": str(self.statement), "proof": str(self.proof)}})
+        closed = self.returned(packet, "proved", {"deliverables": {"explanation": str(self.proof)}, "open_obligations": [], "dispositions": {}})
+        os.environ["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
+        with self.assertRaises(research.ContractError):
+            research.finish()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

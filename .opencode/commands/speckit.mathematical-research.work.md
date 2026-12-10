@@ -1,0 +1,1 @@
+../../.specify/extensions/mathematical-research/.specify-dev/agent-commands/opencode/speckit.mathematical-research.work.md

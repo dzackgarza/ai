@@ -1,0 +1,30 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-repair";
+  "mr-repair/end" [label="Native return",shape=doublecircle];
+  "mr-repair/exhausted" [label="exhausted\nif",shape=diamond];
+  "mr-repair/exhausted/then/exhausted-check" [label="exhausted-check\nshell",shape=box];
+  "mr-repair/exhausted/then/exhausted-check" -> "mr-repair/end" [label=""];
+  "mr-repair/exhausted/then/exhausted-work" [label="exhausted-work\nworkflow\nmr-execute",shape=box];
+  "mr-repair/exhausted/then/exhausted-work" -> "mr-repair/exhausted/then/exhausted-check" [label=""];
+  "mr-repair/exhausted/then/exhausted-packet" [label="exhausted-packet\nshell",shape=box];
+  "mr-repair/exhausted/then/exhausted-packet" -> "mr-repair/exhausted/then/exhausted-work" [label=""];
+  "mr-repair/exhausted/then/exhausted-context" [label="exhausted-context\nshell",shape=box];
+  "mr-repair/exhausted/then/exhausted-context" -> "mr-repair/exhausted/then/exhausted-packet" [label=""];
+  "mr-repair/exhausted" -> "mr-repair/exhausted/then/exhausted-context" [label="{{ steps.attempt-check.output.data.next_action == 'repair' }}"];
+  "mr-repair/exhausted" -> "mr-repair/end" [label="otherwise"];
+  "mr-repair/attempts" [label="attempts\ndo-while\nmax 16",shape=diamond];
+  "mr-repair/attempts/body/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-repair/attempts/body/attempt-check" -> "mr-repair/attempts" [label=""];
+  "mr-repair/attempts/body/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-repair/attempts/body/attempt-work" -> "mr-repair/attempts/body/attempt-check" [label=""];
+  "mr-repair/attempts/body/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-repair/attempts/body/attempt-packet" -> "mr-repair/attempts/body/attempt-work" [label=""];
+  "mr-repair/attempts" -> "mr-repair/attempts/body/attempt-packet" [label="{{ (steps.attempt-check.output.data.next_action == 'repair') and steps.attempt-packet.output.data.iteration < steps.attempt-packet.output.data.iteration_limit }}"];
+  "mr-repair/attempts" -> "mr-repair/exhausted" [label="false or native limit"];
+  "mr-repair/bind" [label="bind\nshell",shape=box];
+  "mr-repair/bind" -> "mr-repair/attempts/body/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-repair/bind" [label=""];
+}
