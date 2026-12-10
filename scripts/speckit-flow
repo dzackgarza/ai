@@ -1012,13 +1012,12 @@ def main() -> None:
                     if r["workflow_id"] == "openmath-orchestrator"
                     and r["status"] not in {"completed", "aborted"}
                     and r["run_id"] != args.supersede
-                    and "publish_index_result" in run_inputs(r["run_id"])
                 ]
                 if len(open_cycles) > 1:
                     raise SystemExit("Open cycles " + ", ".join(r["run_id"] for r in open_cycles) + " drive one fleet; complete all but one.")
                 if open_cycles:
-                    output(describe(current(open_cycles[0]["run_id"]), include_context=True, holder=args.holder))
-                    return
+                    args.supersede = open_cycles[0]["run_id"]
+                    identity = work_identity(run_inputs(args.supersede)["work_unit"])
             if args.supersede:
                 predecessor = current(args.supersede)
                 if args.workflow in {"writing", "owner-sdd", "decompose"}:
