@@ -135,9 +135,12 @@ install:
     ln -snf "{{ tmux_bin_dir }}/tmr" "{{ home }}/.local/bin/tmr"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
+    ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
+    ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
         systemctl --user daemon-reload
         systemctl --user enable --now tmux-autosave.timer
+        systemctl --user enable --now openmath-cycle.timer
     fi
     mkdir -p "{{ home }}/.cc-safety-net/rules"
     for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do

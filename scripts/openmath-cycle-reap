@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""End what earlier OpenMath cycle sessions left running, so that only the cycle about to start drives the fleet.
+
+Deletes every automation that is not done and belongs to a session titled "OpenMath cycle",
+and interrupts the turn of every such session that is still busy.
+"""
+
+import json
+import subprocess
+
+TITLE = "OpenMath cycle"
+OPENCODE = "/home/dzack/.opencode/bin/opencode"
+
+
+def api(*request: str) -> dict | list:
+    return json.loads(subprocess.run([OPENCODE, "api", *request], check=True, capture_output=True, text=True).stdout)
+
+
+def main() -> None:
+    sessions: dict[str, dict] = {}
+    for automation in api("GET", "/api/experimental/automation")["data"]:
+        if automation["status"] == "done":
+            continue
+        session = sessions.setdefault(automation["sessionID"], api("GET", f"/api/session/{automation['sessionID']}")["data"])
+        if session["title"] == TITLE:
+            api("DELETE", f"/api/experimental/automation/{automation['id']}")
+            print("deleted", automation["id"], automation["name"])
+    for session in api("GET", "/api/session"):
+        if session["title"] == TITLE and session["time"].get("busy", 0) > session["time"].get("idle", 0):
+            api("POST", f"/api/session/{session['id']}/interrupt")
+            print("interrupted", session["id"])
+
+
+if __name__ == "__main__":
+    main()
