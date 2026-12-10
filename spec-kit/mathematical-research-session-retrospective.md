@@ -67,10 +67,10 @@ that the earlier work or its completion reports had failed to meet.
 
 ## 2. The evidence that informed the reconstruction
 
-### Four distinct sources of authority
+### Distinct sources of authority
 
-The investigation had to keep four bodies of evidence separate. Treating them as
-one recovered Alpöge system would misattribute both the research and the code.
+The investigation had to keep the evidence bodies below separate. Treating them
+as a recovered Alpöge system would misattribute both the research and the code.
 
 | Evidence body | What it supplied | How it was used |
 | --- | --- | --- |
@@ -224,10 +224,15 @@ treating every plausible box in a dependency picture as globally complete.
 
 ### Parallel work, pruning, and adaptation
 
-Three forms of parallelism required different context policies. Alternative
-mechanisms share the target and common controls. Complementary lemmas share
-precise interfaces early. Independent examinations preserve their findings
-before comparison. Generic persona labels do not supply these distinctions.
+Parallel assignments required context policies suited to their relationship.
+
+| Relationship between assignments | Context policy |
+| --- | --- |
+| Alternative mechanisms | Share the target and common controls. |
+| Complementary lemmas | Share precise interfaces early. |
+| Independent examinations | Preserve findings before comparison. |
+
+Generic persona labels do not supply these distinctions.
 
 Seed diversity was mathematical: representation, construction, regime,
 structural property, direction of implication, or missing intermediate result.
@@ -275,12 +280,16 @@ These numbers did not become a mathematical certification rule.
 
 The delivered package separately declared operational limits. Its
 [contract example][package-readme] uses bounded campaign, branch, review,
-repair, concept, and section allowances. Exploration permits at most four
-continuation lanes and respects a smaller configured branch limit. Four is a
-per-fan-out bound; nested claim/review fan-outs can expose sixteen workers, so
-the package does not promise a global limit of four. The native role timeout is
-14,400 seconds with one same-packet process retry. Stable scopes prevent a
-renamed exhausted lane from acquiring a new allowance.
+repair, concept, and section allowances.
+
+| Package setting | Limit and scope |
+| --- | --- |
+| Exploration continuation lanes | At most 4 per fan-out; respects a smaller configured branch limit. |
+| Nested claim/review fan-outs | Can expose 16 workers; the package does not promise a global limit of 4. |
+| Native role timeout | 14,400 seconds. |
+| Process retry | 1 retry with the same packet. |
+
+Stable scopes prevent a renamed exhausted lane from acquiring a new allowance.
 
 Saturation was judged by information: what distinct question could another
 investigation answer? Repeated agreement, elapsed time, or a configured limit
@@ -372,7 +381,7 @@ sequence does not imply that every earlier version satisfied the assignment.
 | --- | --- | --- |
 | 10 December, 02:16 | [4541fb86][C0], 0.1.0 | Added native research workflows, role skills, packet contracts, exact-target binding, formal proof integration, and derived graph views. Also supplied a private ChatGPT package. |
 | 10 December, 15:40 | [2f7c34c0][C1], 0.1.1 | Added independent statement drafts and reconciliation; separate manuscript examinations; immediate examination of surviving branches; retained dispatch context; recovery-to-formalization input; result inspection before freezing; saturation handling; source-to-implementation correspondence. |
-| 10 December, 16:16 | [f71547e0][C2], 0.1.2 | Developed the mathematical decision procedures; derived concrete reviewer questions from each candidate; allowed independent reconstruction during repair; supplied sources for examining explanatory prose. |
+| 10 December, 16:16 | [f71547e0][C2], 0.1.2 | Developed the mathematical decision procedures; replaced 4 generic reviewer-category assignments with concrete questions derived from each candidate; allowed independent reconstruction during repair; supplied sources for examining explanatory prose. |
 | 10 December, 16:47 | [45b18865][C3], 0.1.3 | Replaced the whole-wave allocation barrier with bounded per-return continuation lanes and selected frozen peer context. |
 | 10 December, 17:40 | [91996b08][C4], 0.1.4 | Removed workflow-design provenance from operative skills and methods, preserved it in author documents, and restricted runtime resources. |
 | 10 December, 18:44 | [81296c00][CTX] | Added the downstream-context contribution policy through the explicitly authorized single-file GitHub API route. |
@@ -384,7 +393,7 @@ context needed by the next worker. The fix changed the actual graph and carried
 the missing mathematics into dispatch and recovery.
 
 The next correction addressed the gap between a role name and a mathematical
-assignment. Four generic reviewer categories had been used as complete attacks.
+assignment. Generic reviewer categories had been used as complete attacks.
 The revised review planning formulated the exact mathematical questions before
 dispatching fresh reviewers. Reconstruction had previously been gated on a clear
 adjudication; it was moved into the examination round so another architecture
@@ -499,7 +508,7 @@ changes made here.
 
 ### The narrow delivery exception
 
-The normal policy delivery encountered two different connector failures. The
+The normal policy delivery encountered distinct connector failures. The
 laptop's old approved path resolved to a checkout outside its approved roots at
 that time. The rack route encountered a dirty, diverged checkout and then
 timeouts during the attempted isolated delivery. The record did not establish a
@@ -517,7 +526,7 @@ was not a standing authorization to bypass future delivery hooks.
 
 After the context correction and contribution policy landed, the owner asked
 whether all session work was finished. The assistant inspected the then-current
-source and private ChatGPT release and obtained two bounded independent
+source and private ChatGPT release and obtained bounded independent
 assessments: source/method coverage and graph/context coverage. Neither found a
 concrete remaining obligation within its inspected scope.
 
@@ -609,7 +618,7 @@ The tool work had several distinct forms of failure:
 | The old laptop path was outside approved roots after resolution | The contribution-policy edit used the specifically approved API exception. Later native delivery used the newly approved canonical checkout. |
 | Native installation copied helper source files | A connector reuse guard initially refused further commands. Its expanded result identified `REUSE_SEARCH_PENDING`; the supplied reuse record accounted for the native installed copies. The guard was not bypassed. |
 | Native pre-push ran a provider-config build | The hook behavior was observed despite the README's instruction-only description. The work did not manually edit provider configuration; the native delivery ended with a clean checkout. |
-| Completion reviews inspected bounded content questions | Their scope did not include proving that a ChatGPT publication fulfilled a Spec Kit delivery request. The later host correction supplied that missing inspection. |
+| 2 completion reviews inspected bounded content questions | Their scope did not include proving that a ChatGPT publication fulfilled a Spec Kit delivery request. The later host correction supplied that missing inspection. |
 
 The contribution-policy exception and the native correction used different
 delivery paths. The former was an approved single-file API change. The latter
@@ -755,4 +764,3 @@ because they share the same branch.
 [november-post]: https://x.com/__alpoge__/status/2124987173439209561
 [december-post]: https://x.com/__alpoge__/status/2130080183470411888
 [interview]: https://www.lesswrong.com/posts/DgnQRGeGD27unRcGv/tristan-buckmaster-numberphile-interview-transcript
-
