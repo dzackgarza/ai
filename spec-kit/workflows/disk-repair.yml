@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: disk-repair
   name: Disk repair of a worker
-  version: 2.0.0
-  description: Delete what this project's uid holds that a tool re-creates, largest first, until the disk
-    is at most 70% used; fail when it is not.
+  version: 3.0.0
+  description: 'Remove duplication from the worker''s disk: one copy of each environment for every project,
+    no trash and no leftover scratch; fail when the disk stays over 70% used.'
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -53,21 +53,23 @@ steps:
 - id: correct
   type: gate
   verdict_input: correct_result
-  message: 'The disk is more than 80% used; this pass ends only when it is at most 70% used. Act now on
-    the stores in stores.md whose uid is this chat''s uid, largest first, and after each one run `python3
-    "$HOME/ai/spec-kit/workflows/disk.py" floor 70`; stop when it prints met yes. (1) A store that a tool
-    re-creates on demand is deleted now with `rm -rf`: an unpacked image, a toolchain, a build output
-    (`.lake`, a build directory), a package or download cache, a trash, a scratch copy. The trash is on
-    the same disk, so do not move it there. Keep it only when a process of this uid runs from it at this
-    moment (`ps -u "$(id -u)" -o args`). The worker holds what a fast local check needs; heavy validation
-    runs in CI, so a store that only heavy validation needs is deleted. A store that another listed path
-    copies goes first. (2) A linked worktree goes only through `speckit-flow reclaim`. (3) Authored content
-    is not deleted: records, `.ultramath` swarm records, data, notes, git objects. Then, for each deleted
-    store whose writer''s source is in this repository, start the change of that writer, so that the worker
-    keeps one copy for every project or none: `speckit-flow start vm-disk-writer:NAME` in this checkout,
-    where NAME names the writer. In stores.md record each deleted path with its size, each started writer
-    change with its run ID, and for each store of another uid or of root that remains, its owner. corrected:
-    the floor check prints met yes, or no store of this uid that (1) or (2) covers remains.'
+  message: 'The disk is more than 80% used; this pass ends when it is at most 70% used. The worker keeps
+    exactly one copy of each environment that work uses (the research image, each Lean toolchain version,
+    each Lake package tree), readable by every project; the disk fills only through duplication and leftovers.
+    Act on the stores in stores.md whose uid is this chat''s uid, largest first, and after each one run
+    `python3 "$HOME/ai/spec-kit/workflows/disk.py" floor 70`; stop when it prints met yes. (1) Delete
+    with `rm -rf` a trash, and a scratch or build directory of a run that is completed or superseded.
+    (2) Delete a store that is a second copy of content that another listed path holds and every project
+    can read: the same image digest, the same toolchain version, the same package revision. Compare the
+    stamps (image.json, the toolchain directory name, lake-manifest.json) before you delete. Never delete
+    the last readable copy of an environment, even when no process runs from it now. (3) A linked worktree
+    goes only through `speckit-flow reclaim`. (4) Authored content is not deleted: records, `.ultramath`
+    swarm records, data, notes, git objects. (5) For each copy that exists because its writer makes one
+    copy for each project home, open an issue in the writer''s repository with `gh issue create`, unless
+    an open issue there names the same writer and path: the paths and sizes of the copies, and the writer''s
+    file and line. In stores.md record each deleted path with its size and the copy that stays, each issue
+    with its URL, and the owner of each store that remains. corrected: the floor check prints met yes,
+    or no store of this uid that (1), (2) or (3) covers remains.'
   options:
   - corrected
   - reject
@@ -83,5 +85,5 @@ steps:
   - id: floor-not-met-failure
     type: shell
     strict: true
-    run: printf '%s\n' 'The disk is more than 70% used after this project deleted what it holds; stores.md
-      of this run names the owner of each store that remains' >&2; exit 1
+    run: printf '%s\n' 'The disk is more than 70% used after this project removed its duplicates and leftovers;
+      stores.md of this run names the owner of each store that remains' >&2; exit 1

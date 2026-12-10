@@ -1019,12 +1019,15 @@ A disk-repair run is one pass of its project. It measures the stores below
 the project homes and the shared home ([disk.py](disk.py)) and publishes the
 measurement as `.specify/workflows/disk.json` of the project, which
 `openmath-lanes` prints as `disk`. Its chat names the writer of each store in
-`stores.md`, then deletes the stores of its own uid that a tool re-creates
-(images, toolchains, build outputs, caches, trash, scratch copies), largest
-first, until the disk is at most 70% used, and starts the change of each such
-writer that its repository owns. Authored content stays. The pass fails when
-the disk is still more than 70% used, and `stores.md` names the owner of each
-store that remains.
+`stores.md`. The worker keeps exactly one copy of each environment that work
+uses (the research image, each Lean toolchain version, each Lake package tree),
+readable by every project. The chat deletes its own trash, the scratch and
+build directories of finished runs, and each second copy of an environment
+whose stamp matches a copy that every project can read; it never deletes the
+last readable copy. For a copy that exists because its writer makes one for
+each project home, it opens an issue in the writer's repository. The pass fails
+when the disk is still more than 70% used, and `stores.md` names the owner of
+each store that remains.
 
 `speckit-flow reclaim` binds the life of a workspace to the life of its run. It
 removes each linked worktree of the repository that has no open run, no
