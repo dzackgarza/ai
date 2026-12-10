@@ -665,3 +665,7 @@ push-commits +commits:
     git -C "$tree" push origin HEAD:main
     trash "$tree"
     git worktree prune
+
+[doc("Check which projects openmath-disk-due names for a disk-repair pass, from one lane snapshot.")]
+test-openmath-disk-due case="":
+    cd "{{ repo }}/scripts" && python3 tests/test_openmath_disk_due.py {{ case }}
