@@ -67,6 +67,14 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         full = self.advance(full, "none_due")
         self.assertEqual(full["status"], "completed", full)
 
+    def test_a_broken_issue_tree_sends_its_project_to_the_itree_maintenance_procedure(self):
+        cycle = self.advance(self.advance(self.cycle("cycle:tree"), "free"), "none")
+        cycle = self.advance(cycle, "tree_error")
+        self.assertIn("repair-tree", cycle["current_step_id"], cycle)
+        self.assertIn("itree help maintenance", cycle["gate"]["message"], cycle["gate"])
+        cycle = self.advance(cycle, "sent")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+
 
 if __name__ == "__main__":
     unittest.main()
