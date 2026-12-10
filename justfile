@@ -652,3 +652,16 @@ test-skill-cli case="":
 [doc("Run the Stop hook test file or one exact case in it.")]
 test-stop-hooks case="":
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
+
+[doc("Push the named local commits onto origin/main from a temporary clean worktree, when uncommitted changes of other agents block a merge in this checkout.")]
+push-commits +commits:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ repo }}"
+    git fetch -q origin
+    tree=$(mktemp -d "$HOME/.local/state/ai-push-XXXXXX")
+    git worktree add -q --detach "$tree" origin/main
+    git -C "$tree" cherry-pick {{ commits }}
+    git -C "$tree" push origin HEAD:main
+    trash "$tree"
+    git worktree prune
