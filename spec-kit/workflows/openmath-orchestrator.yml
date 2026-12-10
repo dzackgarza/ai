@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 4.1.0
+  version: 5.0.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -136,17 +136,15 @@ steps:
       and that chat is idle. An entry with no holder is due as author_idle only when its updated time
       is less than 24 hours old and no chat of its project is busy; an older entry with no holder is work
       that no one holds, and only task_ready hands it out. engine_failed: the entry''s state is failed
-      and its workflow is not disk-repair; a failed disk-repair pass is a measurement, and the next daily
-      pass replaces it. unsettled: the entry''s state is unsettled and the owning issue of its task has
-      no comment that names the run. task_ready: a project has a free chat and its repository has an open
-      issue with label vm-disk that no index entry has as its work unit; or capacity ({{ steps.capacity.output.choice
-      }}) is free, and an approved open task has complete prerequisites, no held entry and a free chat.
+      and its workflow is not disk-repair; the daily pass replaces a failed disk-repair pass. unsettled:
+      the entry''s state is unsettled and the owning issue of its task has no comment that names the run.
+      task_ready: capacity ({{ steps.capacity.output.choice }}) is free, a project has a free chat, and
+      no held index entry has the work unit that `itree next OWNER/REPO --json` names for its repository.
       none_due: no entry is due. An entry in state review_running, review_failed, blocked, stalled or
       retired_workflow is not due, and neither is an entry whose holder chat is busy. stalled: the holder
       got the run twice and did not advance it. When capacity is low_disk, an entry is due only as no_index,
-      as task_ready for a vm-disk issue, or when its work unit starts with `vm-disk` or is a vm-disk issue,
-      or when it is a review whose request directory is in the run directory of such an entry: the other
-      lanes wait until the disk has room.'
+      or when its work unit starts with `vm-disk`, or when it is a review whose request directory is in
+      the run directory of such an entry: the other lanes wait until the disk has room.'
     options:
     - no_index
     - review_pending
@@ -212,22 +210,14 @@ steps:
       - id: repair-engine
         type: gate
         verdict_input: repair_engine_result
-        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state failed at step STEP. Read
-          the failed step''s stderr in the run''s state.json (`openmath-status files get PROJECT CHECKOUT/.specify/workflows/runs/RUN_ID/state.json
-          --output FILE`). When the cause is tooling of this machine or of the worker image and you can
-          repair it, repair it at its owner first. Then send the holder, or an idle chat of the project:
-          `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow resume RUN_ID`. blocked:
-          the repair needs an action that you cannot do (a privileged command, an owner decision, an external
-          service). Send that chat instead: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow
-          block RUN_ID STEP ''CAUSE''`, where CAUSE is one sentence that names the failing command and
-          the action that removes the failure. The entry then has state blocked with that cause, and no
-          cycle diagnoses it again. Do not block this cycle: the other lanes continue. The message is
-          that one command line, copied exactly with the names filled in, and nothing else: no task text,
-          no summary, no finding and no opinion go through chat. The command''s own output tells the chat
-          what to do.'
+        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state failed. The run''s own
+          graph decides what follows: send its holder, or an idle chat of the project when it has none:
+          `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow resume RUN_ID`. The resume
+          runs the failed step again on the present state. The message is that one command line, copied
+          exactly with the names filled in, and nothing else: no task text, no summary, no finding and
+          no opinion go through chat. The command''s own output tells the chat what to do.'
         options:
         - sent
-        - blocked
         - reject
         on_reject: retry
       unsettled:
@@ -249,21 +239,17 @@ steps:
       - id: start-task
         type: gate
         verdict_input: start_task_result
-        message: 'A repository has a ready task and a chat of its project is free. A task is ready when
-          it is an open issue of the repository with label vm-disk (`gh issue list --repo OWNER/REPO --label
-          vm-disk --state open`) that no index entry has as its work unit, or an approved open task whose
-          prerequisites are complete and that no held index entry owns. A vm-disk issue comes first: send
-          the chat `git -C ~/ai pull -q --ff-only && cd ~/repo && speckit-flow start --holder CHAT OWNER/REPO#NUMBER`.
-          Otherwise take the first approved task in the repository''s own order. When a paused entry with
-          no holder owns the task, hand that run to the chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT
-          && speckit-flow next RUN_ID --holder CHAT`. Otherwise bind the task (runbook, Binding an assignment)
-          and send the chat the start command that the runbook gives for its domain, after `git -C ~/ai
-          pull -q --ff-only && cd ~/repo/CHECKOUT && `, with --holder CHAT, and with --supersede RUN_ID
-          when the task has a retired_workflow entry: the statement workflow when a mathematical task
-          has no completed statement run, the proof workflow with --budget otherwise.. The message is
-          that one command line, copied exactly with the names filled in, and nothing else: no task text,
-          no summary, no finding and no opinion go through chat. The command''s own output tells the chat
-          what to do.'
+        message: 'The work queue of a repository is its itree: `itree next OWNER/REPO --json` names the
+          one next work unit, and nothing else chooses or orders work. A chat of the project is free and
+          no held index entry has that work unit. When a paused entry with no holder owns the task, hand
+          that run to the chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next
+          RUN_ID --holder CHAT`. Otherwise bind the task (runbook, Binding an assignment) and send the
+          chat the start command that the runbook gives for its domain, after `git -C ~/ai pull -q --ff-only
+          && cd ~/repo/CHECKOUT && `, with --holder CHAT, and with --supersede RUN_ID when the task has
+          a retired_workflow entry: the statement workflow when a mathematical task has no completed statement
+          run, the proof workflow with --budget otherwise.. The message is that one command line, copied
+          exactly with the names filled in, and nothing else: no task text, no summary, no finding and
+          no opinion go through chat. The command''s own output tells the chat what to do.'
         options:
         - sent
         - reject

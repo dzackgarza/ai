@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: disk-repair
   name: Disk repair of a worker
-  version: 4.0.0
+  version: 4.1.0
   description: Measure the worker's disk each day; when it is over 80% used or a project home holds a
     copy of the research environment, remove duplication and leftovers; fail when the disk stays over
     70% used.
@@ -73,17 +73,11 @@ steps:
       Compare the stamps (image.json, the toolchain directory name, lake-manifest.json) before you delete.
       Never delete the last readable copy of an environment, even when no process runs from it now. (3)
       A linked worktree goes only through `speckit-flow reclaim`. (4) Authored content is not deleted:
-      records, `.ultramath` swarm records, data, notes, git objects. (5) For each copy that exists because
-      its writer makes one copy for each project home, open an issue in the writer''s repository with
-      `gh issue create --label vm-disk`, unless an open issue there names the same writer and path (make
-      the label first when the repository has none: `gh label create vm-disk`): the paths and sizes of
-      the copies, and the writer''s file and line. The orchestration cycle starts the run of each open
-      vm-disk issue in the project of its repository. In stores.md record each deleted path with its size
-      and the copy that stays, each issue with its URL, and the owner of each store that remains. Each
-      path in `copies` of this uid is deleted when the shared instance holds the same content, and it
-      is a store of (5) otherwise. corrected: the floor check prints met yes and no path of this uid in
-      `copies` has a match in the shared instance, or no store of this uid that (1), (2) or (3) covers
-      remains.'
+      records, `.ultramath` swarm records, data, notes, git objects. In stores.md record each deleted
+      path with its size and the copy that stays, and the owner and writer of each store that remains.
+      Each path in `copies` of this uid is deleted when the shared instance holds the same content. corrected:
+      the floor check prints met yes and no path of this uid in `copies` has a match in the shared instance,
+      or no store of this uid that (1), (2) or (3) covers remains.'
     options:
     - corrected
     - reject

@@ -1029,10 +1029,8 @@ measurement as `.specify/workflows/disk.json` of the project, which
 exists, the pass ends there. Otherwise its chat names the writer of each store
 in `stores.md`, deletes its own trash, the scratch and build directories of
 finished runs, and each copy whose content `openmath-env` holds; it never
-deletes the last readable copy. For a copy that exists because its writer makes
-one for each project home, it opens an issue with label `vm-disk` in the
-writer's repository, and the cycle starts that issue as a run in the project of
-that repository. The pass fails when the disk is still more than 70% used, and
+deletes the last readable copy, and names the writer of each store that remains.
+The pass fails when the disk is still more than 70% used, and
 `stores.md` names the owner of each store that remains.
 
 `speckit-flow reclaim` binds the life of a workspace to the life of its run. It
