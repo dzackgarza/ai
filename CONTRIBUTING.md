@@ -34,15 +34,22 @@ attribution and prior work needed to inspect the mathematics remain available.
 
 ## Workflow requirements
 
-### FLOW001: justify each additional workflow requirement
+### FLOW001: try the existing workflow before adding a requirement
 
-Use the evidence the system already produces. Before adding a mandatory check,
-approval, or record, explain in the commit body which required outcome can fail
-under the existing process, why the existing evidence or checks are insufficient,
-and how the addition prevents or detects that failure. If the outcome is already
-covered, omit the extra requirement.
+Start with the task the owner asked someone to do. Before introducing a check,
+approval, or record of your own, try that task through its normal entry point
+without the proposed requirement, or inspect an actual run. Judge the result
+using evidence independent of the proposed rule. If the task succeeded, leave
+the rule out. A missing record alone establishes a failure only when producing
+that record is itself part of the assignment.
 
-- Bad: reject a completed unit's push because the workflow has no record of
-  creating a clean merge commit.
-- Good: trigger the push when the unit finishes and return the hook results to
-  the agent. Git history shows which changes landed.
+If the task failed, use the same case to check whether the proposed change
+prevents or detects the observed failure. Cite the case and the observed
+results in the commit body. A test written to demand the new rule cannot
+establish that anyone needs it.
+
+- Bad: demonstrate that the push guard rejects a merge commit absent from its
+  records, then cite that rejection as evidence that authorship must be checked.
+- Good: have two writers change different files and advance the completed unit.
+  Inspect remote `main` for both changes and the workflow output for push-hook
+  feedback. Both outcomes can be checked directly from Git and the workflow.
