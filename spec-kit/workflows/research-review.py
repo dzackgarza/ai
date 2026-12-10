@@ -186,7 +186,8 @@ def binding():
 def plan_check(b, revision=None, completed=False):
     feature, plan = b["feature"], b["plan_revision"]
     path = feature + "/tasks.md"
-    require(subprocess.run(["git", "merge-base", "--is-ancestor", plan, head()]).returncode == 0, "Approved plan is not in this checkout")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", plan, head()]).returncode:
+        return "Approved plan is not in this checkout"
     for name in ("spec.md", "plan.md"):
         blob(plan, feature + "/" + name)
     original = blob(plan, path)

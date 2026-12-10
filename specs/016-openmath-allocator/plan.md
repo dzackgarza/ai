@@ -21,7 +21,7 @@ The per-artifact fixture is new-qual-site feature 200 at plan revision 239e54ed 
 
 The refusal cases start a `research-task` of sage feature 023 with the domain `qual-corpus` and no statement run through the real `speckit-flow start`, as cycles 46278c98, 04392f1c and f4bf2f10 did for new-qual-site 200; the driver refuses it, and the real `speckit-flow lanes` publishes the record. The completed T001 run records `qual-corpus`, so the start that the allocator computes has the refused start's binding. The exhausted writing case adds the captured shape of a `writing` run failed at `writing-not-complete-failure` for the first uncovered path.
 
-Eight test methods cover the ten acceptance scenarios: US2-1 (the start line); US1-1 with US2-3 (a held feature and the refused start form); US2-2 with US1-3 (a second start, a second cycle allocation); US1-2 (two domains); US1-4 (a refused start is in the lane index); US1-5 (a refused start is not allocated again); US2-4 (the writing start of the first uncovered artifact); US2-5 (the supersede of an exhausted writing run).
+Eight test methods cover the ten acceptance scenarios: US2-1 (the start line); US1-1 with US2-3 (a feature held by a run of a later task, and the refused start form); US2-2 with US1-3 (a second start, a second cycle allocation); US1-2 (two domains); US1-4 (a refused start is in the lane index); US1-5 (a refused start is not allocated again); US2-4 (the writing start of the first uncovered artifact); US2-5 (the supersede of an exhausted writing run).
 
 ## Order
 

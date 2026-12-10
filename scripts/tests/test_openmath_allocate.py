@@ -171,15 +171,15 @@ class AllocateTest(unittest.TestCase):
             "domain": "research-infrastructure", "authority": SAGE_AUTHORITY, "tasks": ["T002"], "plan_revision": self.plan,
         }})
 
-    def test_an_open_run_with_a_holder_holds_the_feature(self):
+    def test_an_open_run_of_a_later_task_holds_the_feature(self):
         self.sage()
         self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "research-infrastructure")
-        self.run_record(self.checkout, HELD, "paused", "execute-task", "T002", "research-infrastructure", holder="chat-b")
+        self.run_record(self.checkout, HELD, "paused", "execute-task", "T003", "research-infrastructure", holder="chat-b")
         self.publish(SAGE, self.checkout)
         self.allocate()
         entry = self.allocations()[SAGE]
         self.assertEqual((entry["state"], entry["held_by"]), ("not_ready", [{
-            "checkout": ".", "run_id": HELD, "work_unit": f"{SAGE_FEATURE}:T002", "state": "paused", "holder": "chat-b",
+            "checkout": ".", "run_id": HELD, "work_unit": f"{SAGE_FEATURE}:T003", "state": "paused", "holder": "chat-b",
         }]), entry)
         refused = self.allocate(SAGE, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)

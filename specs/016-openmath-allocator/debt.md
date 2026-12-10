@@ -9,3 +9,4 @@
 | Analysis 1, S10 | A task's `After:` prerequisite in another feature or repository is not read; the measured task lists name only earlier tasks of the same list. | The planning workflow (research-plan) of each project |
 | Analysis 1, C1 | No test case covers the `hand` action, the mathematical-domain stop, the `not_ready` branches of FR-010, `no_index` or `tree_error`. | `scripts/tests/test_openmath_allocate.py` |
 | Analysis 1, S2 | A refusal entry stays in the lane index as `blocked` until a run of its work unit is created, also after a new planning acceptance has released its start. It holds nothing. | speckit-flow `publish_lanes` |
+| Contribution audit 1, D2 | When every artifact of a per-artifact task has a completed `writing` run and the task is not checked, the entry is `not_ready`; the plan's range result review under the parent task has no route from the allocator. | The planning workflow (research-plan) of new-qual-site feature 200 |
