@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.14.0
+  version: 3.15.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -94,16 +94,16 @@ steps:
       review_pending, review_running or review_issued, and whose `disk` is null, has an empty `stores`
       list or has a `time` more than 24 hours old, send that chat: `git -C ~/ai pull -q --ff-only && cd
       ~/repo/CHECKOUT && speckit-flow start --workflow disk-repair --holder CHAT vm-disk:STAMP`, where
-      CHECKOUT is the first key of the project''s index and STAMP is the present UTC time as YYYYMMDDTHHMM.
-      When the index has a disk-repair entry in another state (blocked, stalled, failed, retired_workflow),
-      the line also has `--supersede RUN_ID` with the run of the newest such entry, in the checkout of
-      that entry: the new pass replaces the run that stopped. The message is that one command line, copied
-      exactly with the names filled in, and nothing else: no task text, no summary, no finding and no
-      opinion go through chat. The command''s own output tells the chat what to do. The run is one pass:
-      it measures the disk, names the writer of each store and corrects what its project owns. Its entry
-      is then a lane, and the lane loop continues it. Do not delete anything on the worker yourself. sent:
-      at least one line went out. none: each project with an idle chat and an index has a disk-repair
-      run in progress or a measurement from the last 24 hours.'
+      CHECKOUT is the first key of the project''s index, or `.` when the index has no key, and STAMP is
+      the present UTC time as YYYYMMDDTHHMM. When the index has a disk-repair entry in another state (blocked,
+      stalled, failed, retired_workflow), the line also has `--supersede RUN_ID` with the run of the newest
+      such entry, in the checkout of that entry: the new pass replaces the run that stopped. The message
+      is that one command line, copied exactly with the names filled in, and nothing else: no task text,
+      no summary, no finding and no opinion go through chat. The command''s own output tells the chat
+      what to do. The run is one pass: it measures the disk, names the writer of each store and corrects
+      what its project owns. Its entry is then a lane, and the lane loop continues it. Do not delete anything
+      on the worker yourself. sent: at least one line went out. none: each project with an idle chat and
+      an index has a disk-repair run in progress or a measurement from the last 24 hours.'
     options:
     - sent
     - none
