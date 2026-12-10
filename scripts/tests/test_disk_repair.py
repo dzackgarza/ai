@@ -144,5 +144,19 @@ class DiskRepairTest(unittest.TestCase):
         lanes = json.loads(self.command(self.runner, "lanes").stdout)
         self.assertEqual([entry["run_id"] for entry in lanes["."]], [json.loads(new.stdout)["run_id"]], lanes)
 
+    def test_a_run_that_fails_again_at_the_same_step_after_two_resumes_is_stuck_in_the_lane_index(self):
+        definition = self.helper.parent / "disk-repair.yml"
+        definition.write_text(definition.read_text().replace('disk.py" measure 1073741824 80', 'disk.py" no-such-operation'))
+        started = self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0900", ok=False)
+        run_id = json.loads((self.workspace / ".specify/workflows/runs").joinpath(next(p.name for p in (self.workspace / ".specify/workflows/runs").iterdir()), "state.json").read_text())["run_id"]
+        states = []
+        for _ in range(3):
+            states.append(next(entry["state"] for entry in json.loads(self.command(self.runner, "lanes").stdout)["."]))
+            self.command(self.runner, "resume", run_id, ok=False)
+        states.append(next(entry["state"] for entry in json.loads(self.command(self.runner, "lanes").stdout)["."]))
+
+        self.assertNotEqual(started.returncode, 0, started.stdout)
+        self.assertEqual(states, ["failed", "failed", "stuck", "stuck"])
+
 if __name__ == "__main__":
     unittest.main()
