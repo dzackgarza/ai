@@ -1,0 +1,36 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-statement-surface";
+  "mr-statement-surface/end" [label="Native return",shape=doublecircle];
+  "mr-statement-surface/surface-continuation" [label="surface-continuation\nshell",shape=box];
+  "mr-statement-surface/surface-continuation" -> "mr-statement-surface/end" [label=""];
+  "mr-statement-surface/reconcile-and-check" [label="reconcile-and-check\ndo-while\nmax 16",shape=diamond];
+  "mr-statement-surface/reconcile-and-check/body/reconciliation-feedback" [label="reconciliation-feedback\nshell",shape=box];
+  "mr-statement-surface/reconcile-and-check/body/reconciliation-feedback" -> "mr-statement-surface/reconcile-and-check" [label=""];
+  "mr-statement-surface/reconcile-and-check/body/clause-review" [label="clause-review\nworkflow\nmr-manuscript-review-task",shape=box];
+  "mr-statement-surface/reconcile-and-check/body/clause-review" -> "mr-statement-surface/reconcile-and-check/body/reconciliation-feedback" [label=""];
+  "mr-statement-surface/reconcile-and-check/body/clause-context" [label="clause-context\nshell",shape=box];
+  "mr-statement-surface/reconcile-and-check/body/clause-context" -> "mr-statement-surface/reconcile-and-check/body/clause-review" [label=""];
+  "mr-statement-surface/reconcile-and-check/body/reconcile-check" [label="reconcile-check\nshell",shape=box];
+  "mr-statement-surface/reconcile-and-check/body/reconcile-check" -> "mr-statement-surface/reconcile-and-check/body/clause-context" [label=""];
+  "mr-statement-surface/reconcile-and-check/body/reconcile-work" [label="reconcile-work\nworkflow\nmr-execute",shape=box];
+  "mr-statement-surface/reconcile-and-check/body/reconcile-work" -> "mr-statement-surface/reconcile-and-check/body/reconcile-check" [label=""];
+  "mr-statement-surface/reconcile-and-check/body/reconcile-packet" [label="reconcile-packet\nshell",shape=box];
+  "mr-statement-surface/reconcile-and-check/body/reconcile-packet" -> "mr-statement-surface/reconcile-and-check/body/reconcile-work" [label=""];
+  "mr-statement-surface/reconcile-and-check" -> "mr-statement-surface/reconcile-and-check/body/reconcile-packet" [label="{{ steps.clause-review.output.decision == 'revise' and steps.clause-review.output.next-action == 'formulate' and steps.reconcile-packet.output.data.iteration < steps.reconcile-packet.output.data.iteration_limit }}"];
+  "mr-statement-surface/reconcile-and-check" -> "mr-statement-surface/surface-continuation" [label="false or native limit"];
+  "mr-statement-surface/draft-comparison-context" [label="draft-comparison-context\nshell",shape=box];
+  "mr-statement-surface/draft-comparison-context" -> "mr-statement-surface/reconcile-and-check/body/reconcile-packet" [label=""];
+  "mr-statement-surface/join-drafts" [label="join-drafts\nfan-in",shape=box];
+  "mr-statement-surface/join-drafts" -> "mr-statement-surface/draft-comparison-context" [label=""];
+  "mr-statement-surface/drafts" [label="drafts\nfan-out",shape=box];
+  "mr-statement-surface/drafts/item/draft" [label="draft\nworkflow\nmr-statement-draft",shape=box];
+  "mr-statement-surface/drafts/item/draft" -> "mr-statement-surface/join-drafts" [label=""];
+  "mr-statement-surface/drafts" -> "mr-statement-surface/drafts/item/draft" [label="each item; concurrency 4"];
+  "mr-statement-surface/drafts" -> "mr-statement-surface/join-drafts" [label="empty collection"];
+  "mr-statement-surface/bind" [label="bind\nshell",shape=box];
+  "mr-statement-surface/bind" -> "mr-statement-surface/drafts" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-statement-surface/bind" [label=""];
+}

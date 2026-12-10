@@ -22,6 +22,36 @@ notes, papers, computation repositories and consumers cite its published
 declarations and exact revision. Apply the
 [[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] to code work.
 
+## Proof discovery
+
+Use this method in both workflows, for definitions, statements, proofs and every
+obstruction.
+
+1. **Start from the source.** Start from the exact problem, its source proof when
+   one exists, and the hypotheses and conclusions of the cited results. For a new
+   result, find the nearest established theorems. Read how their proofs work and
+   which parts transfer. Search under alternate names, dual formulations and
+   equivalent constructions.
+2. **Read actual formalizations.** Find the definitions, statements and proofs in
+   local declarations (also by goal or type in Lean search), Mathlib, external Lean
+   projects and paper formalizations, the `formalization-corpus` (read its agent
+   instructions and OpenAPI first), and the upstream repositories directly when an
+   index does not cover them. A proof in another prover can inform the argument.
+   Read the source and the proofs that it depends on, not names or summaries. An
+   index hit is not evidence that a result exists or is valid.
+3. **Check before reuse.** Check semantic correspondence, hypotheses, version
+   compatibility and proof dependencies. Then reuse the declaration or adapt the
+   construction.
+4. **Build what is missing.** Choose the approach from what you learned. Name the
+   steps that are really missing and build them. Use small compilable experiments,
+   actual goals, counterexamples and exact computation.
+5. **Search again at an obstruction.** At a new obstruction or a failed approach,
+   state the mathematical reason first. Then search again for that obstruction
+   before another tactic attempt.
+6. **Know when to stop searching.** Use a directly applicable known solution at
+   once. A novel argument is right when the known methods do not settle the
+   problem. You do not need to prove that prior art is absent.
+
 ## Statement workflow: discover before defining
 
 Read the exact source version, its definitions, theorem statements, proofs and

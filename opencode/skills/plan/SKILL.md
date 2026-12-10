@@ -42,7 +42,7 @@ When the user wants a plan instead of execution, for that turn you are planning 
 - You may inspect the repo or other context with read-only commands/tools when needed.
 - Your deliverable is a durable plan artifact, not a chat-only outline.
 
-Never begin implementation from a plan until the user has approved it.
+Plan-only work stops when the plan is delivered and authorizes no implementation. Software work with an accepted plan goes to execution with no further approval ([Resuming an assignment](../../../spec-kit/workflows/README.md#resuming-an-assignment)).
 
 ## Core Policy
 
@@ -124,7 +124,7 @@ that micro-plan internally, and the diff is no more auditable than the commits a
 Spend tightness on outcomes, criteria, and invariants, not on mechanism.
 
 **The tree.** Use itree groupings to order independently reviewable work units. Each
-work-unit issue is a leaf. Use Spec Kit to decompose its work into tasks in that issue.
+work-unit issue is a leaf. Use Spec Kit to decompose its work into tasks in the `tasks.md` of its feature directory.
 Keep the parent issue and original objective visible when reviewing the plan.
 
 The tree exists to stop the most common drift: an agent descends into a sub-sub-plan and
@@ -149,8 +149,18 @@ assigning its milestone, or linking a wiki page or PR to the owning issue.
 Every project uses Spec Kit for planning within the itree-selected GitHub work unit.
 Read the original issue contract, constitution, current plan, and unresolved findings.
 Use `speckit-plan` to produce the design and `speckit-tasks` for internal decomposition.
-Write current plans, tasks and progress to the issue; link research and decisions in
-its comments. Resolve the work from the live issue again when a session resumes.
+Each kind of state has one owner:
+
+| State | Owner |
+| --- | --- |
+| Intake, requirements, acceptance evidence | The owning GitHub issue |
+| Task order and completion | `tasks.md` of the feature directory |
+| Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
+| Durable knowledge and lessons | agent-memory |
+
+Link research and decisions in the issue comments. agent-memory holds no plan and no
+current-state record. An issue comment that reports progress is history, not state.
+To resume, follow [Resuming an assignment](../../../spec-kit/workflows/README.md#resuming-an-assignment).
 Keep durable product specifications and architecture in the project repository.
 
 ## Plan Fit Gate
@@ -241,8 +251,9 @@ checks before a plan proposes structure:
   approval tiers, and separation-of-duty rules are not planning placeholders. Plan them
   when there are real actors to fill them and a real boundary they enforce, not as
   front-loaded structure.
-- **Keep current state on the work-unit issue.** Use its body and comments for the
-  Spec Kit plan, tasks, progress and evidence. Keep the README focused on the product.
+- **Keep each kind of state at its owner.** The issue keeps intake, requirements and
+  acceptance evidence; `tasks.md` keeps task order and completion; the native run keeps
+  execution state. Keep the README focused on the product.
 
 ## Required Discovery
 
@@ -422,11 +433,11 @@ Before saving or handing off a plan, verify:
 | Inherited checkmark | Old local status is treated as current public truth | Re-evaluate against current acceptance criteria and evidence |
 | Duplicate corroboration | One claim repeated in several artifacts becomes several progress signals | Collapse repeats into one claim and require independent evidence |
 | Evidence dumping | Commits, runs, logs, or artifacts are listed without a criterion | Map each witness to the obligation and false positive it rejects |
-| Chat-only plan | Work cannot survive context rollover | Save the Spec Kit plan on its work-unit issue |
-| Frozen plan | Discoveries and decisions leave the artifact stale | Update progress, discoveries, decisions, and revision notes |
+| Chat-only plan | Work cannot survive context rollover | Save the Spec Kit plan in the feature directory, linked from its work-unit issue |
+| Frozen plan | Discoveries and decisions leave the artifact stale | Update the plan, `tasks.md`, discoveries, decisions, and revision notes |
 | Implementation-defined success | Code determines its own acceptance after the fact | Lock acceptance and proof before implementation |
 | Premature institution | Plan invents roles, owners, gates, or doctrine before actors or a demonstrated failure exist | Plan controls only against a demonstrated failure mode, using the simplest standard mechanism |
-| Status in the product | Plan routes ephemeral status, MVP state, or roadmap into a README or user-facing doc | Keep work state on the owning issue and link to it from the milestone |
+| Status in the product | Plan routes ephemeral status, MVP state, or roadmap into a README or user-facing doc | Keep each kind of state at its owner and link to the owning issue from the milestone |
 | Bespoke-over-standard | Plan designs a custom system where a database, git, PR review, or issues already fit | Justify any bespoke mechanism against the standard tool it replaces, or use the standard tool |
 | Line-edit leash | Plan prescribes the exact diff or files to touch, doing the implementer's job and tracking nothing more auditable than the commits | Constrain the endpoint and acceptance as a rubric; leave the mechanism to the implementer |
 | Feedback-blind plan | A plan so high-level it could run without ever consulting the gathered feedback, licensing reinvention on fresh context | Coalesce the actual feedback into typed workstreams with counts, shared shape, and shared acceptance |

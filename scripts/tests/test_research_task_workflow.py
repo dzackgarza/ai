@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 import unittest
 
+import yaml
+
 
 class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_mathematical_proof_requires_completed_statement_workflow(self):
@@ -26,6 +28,26 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
     def test_planning_rejections_require_the_affected_independent_review(self):
         self.exercise("planning-repair")
+
+    def test_obstruction_returns_to_scouting_without_using_an_attempt(self):
+        workflow = yaml.safe_load((Path(__file__).resolve().parents[2] / "spec-kit/workflows/research-task.yml").read_text())
+
+        def walk(steps):
+            for step in steps:
+                yield step
+                for key in ("steps", "then", "else"):
+                    yield from walk(step.get(key, []))
+
+        attempts = next(step for step in walk(workflow["steps"]) if step["id"] == "proof-attempts")
+        diagnosis = next(step for step in walk(attempts["steps"]) if step["id"] == "diagnose-attempt")
+        self.assertIn("new_obstruction", diagnosis["options"])
+        self.assertIn("scout.md", diagnosis["message"])
+        counters = [step["id"] for step in walk(attempts["steps"]) if step["type"] == "shell" and step["run"].rstrip().endswith('attempt "$NATIVE_RUN_ID"')]
+        self.assertEqual(counters, ["count-attempt"])
+        ids = [step["id"] for step in attempts["steps"]]
+        self.assertEqual(ids[ids.index("solve-mathematical-task") + 1], "count-attempt")
+        branch = next(step for step in attempts["steps"] if step["id"] == "rejected-attempt")
+        self.assertNotIn("count-attempt", [step["id"] for step in walk(branch["then"])])
 
     def exercise(self, publication_kind):
         with tempfile.TemporaryDirectory(prefix="research-task-test-") as temp:
@@ -165,7 +187,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 self.assertEqual(review["current_step_id"], "reconstruct", review)
                 self.assertEqual(author_lane()["state"], "review_running")
                 self.assertEqual(
-                    [entry["holder"] for entry in lanes() if entry["run_id"] == review["run_id"]], ["chat-reviewer"],
+                    [(entry["holder"], entry["request"]) for entry in lanes() if entry["run_id"] == review["run_id"]],
+                    [("chat-reviewer", str(request))],
                 )
                 policies = json.loads((workspace / request / "policies.json").read_text())
                 (workspace / request / "reconstruction.md").write_text("Fixture reconstruction; not a real reading.\n")

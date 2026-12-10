@@ -3,7 +3,7 @@
 Every project should converge toward one organized state model:
 
 - The `agent-memory` vault holds reusable decisions, corrections, traps, advice and project context.
-- GitHub issue tree, GitHub Milestones, and PR claim maps: public execution state for
+- GitHub issue tree, GitHub Milestones, and PR claim maps: public work structure for
   nontrivial work, active user stories, roadmap nodes, feature contracts, proof burdens,
   long-running handoffs, accepted work contracts, and auditable progress.
 - GitHub wiki: durable long-horizon project knowledge, feature doctrine, requirements,
@@ -29,7 +29,7 @@ and can include substantive but self-contained maintenance.
 Correct planning instructions that send work outside the issue workflow at their source. Classify each
 local note, plan, TODO, scratchpad, wiki page, issue, PR, and memory record by durable
 owner. Preserve durable narrative in the wiki, reusable lessons in `agent-memory`,
-and active execution state in GitHub issues, milestones, and PRs. Replace duplicate local
+and public work structure in GitHub issues, milestones, and PRs. Replace duplicate local
 status with links to the canonical surface. Delete only scratch this agent created and
 can prove has no continuing coordination value; unknown-origin artifacts require an
 explicit user decision.

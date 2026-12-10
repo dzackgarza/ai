@@ -1,0 +1,530 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "packet_id",
+    "packet_digest",
+    "job_id",
+    "target_digest",
+    "stage",
+    "decision",
+    "report",
+    "evidence",
+    "first_unjustified_step",
+    "dependencies",
+    "materials",
+    "subject",
+    "items",
+    "next_action",
+    "state",
+    "exposure"
+  ],
+  "properties": {
+    "packet_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "stage": {
+      "type": "string",
+      "minLength": 1
+    },
+    "decision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "report": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "kind"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "proof",
+              "counterexample",
+              "source",
+              "calculation",
+              "diagnosis",
+              "semantic-comparison",
+              "manuscript",
+              "provenance",
+              "formal-check",
+              "obstruction",
+              "construction"
+            ]
+          },
+          "locator": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "first_unjustified_step": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "materials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "kind"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "target",
+              "statement",
+              "definition",
+              "background",
+              "source",
+              "control",
+              "candidate_proof",
+              "failure",
+              "review",
+              "repair",
+              "manuscript",
+              "formal_target",
+              "formal_proof",
+              "semantic",
+              "prior_art",
+              "construction",
+              "self_check",
+              "statement_surface"
+            ]
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "subject": {
+      "type": "object",
+      "properties": {
+        "statement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "proof": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author_job": {
+          "type": "string",
+          "minLength": 1
+        },
+        "formal_target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "manuscript": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "formal_proof": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement_surface": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "scope_id"
+        ],
+        "properties": {
+          "scope_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$"
+          },
+          "action": {
+            "enum": [
+              "sources",
+              "formulate",
+              "explore",
+              "controls",
+              "review",
+              "reconstruct",
+              "repair",
+              "formalize",
+              "semantics",
+              "explain",
+              "simplify",
+              "concepts",
+              "integrate",
+              "external",
+              "recover",
+              "close",
+              "continue",
+              "stop",
+              "none"
+            ]
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "path",
+                "kind"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "kind": {
+                  "enum": [
+                    "target",
+                    "statement",
+                    "definition",
+                    "background",
+                    "source",
+                    "control",
+                    "candidate_proof",
+                    "failure",
+                    "review",
+                    "repair",
+                    "manuscript",
+                    "formal_target",
+                    "formal_proof",
+                    "semantic",
+                    "prior_art",
+                    "construction",
+                    "self_check",
+                    "statement_surface"
+                  ]
+                }
+              },
+              "additionalProperties": true
+            }
+          },
+          "receipts": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "subject": {
+            "type": "object",
+            "properties": {
+              "statement": {
+                "type": "string",
+                "minLength": 1
+              },
+              "proof": {
+                "type": "string",
+                "minLength": 1
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "author_job": {
+                "type": "string",
+                "minLength": 1
+              },
+              "formal_target": {
+                "type": "string",
+                "minLength": 1
+              },
+              "manuscript": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dependencies": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "formal_proof": {
+                "type": "string",
+                "minLength": 1
+              },
+              "statement_surface": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": true
+          },
+          "constraints": {
+            "type": "object"
+          },
+          "attack": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "next_action": {
+      "enum": [
+        "sources",
+        "formulate",
+        "explore",
+        "controls",
+        "review",
+        "reconstruct",
+        "repair",
+        "formalize",
+        "semantics",
+        "explain",
+        "simplify",
+        "concepts",
+        "integrate",
+        "external",
+        "recover",
+        "close",
+        "continue",
+        "stop",
+        "none"
+      ]
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "B": {
+          "enum": [
+            "queued",
+            "active",
+            "suspended",
+            "closed"
+          ]
+        },
+        "P": {
+          "enum": [
+            "open",
+            "candidate",
+            "defective_argument",
+            "refuted_statement"
+          ]
+        },
+        "R": {
+          "enum": [
+            "pending",
+            "challenged",
+            "cleared"
+          ]
+        },
+        "S": {
+          "enum": [
+            "unassessed",
+            "matched",
+            "mismatch"
+          ]
+        },
+        "N": {
+          "enum": [
+            "unassessed",
+            "known",
+            "adaptation",
+            "candidate_new",
+            "unresolved"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "exposure": {
+      "type": "object",
+      "required": [
+        "read_only_packet",
+        "unexpected_material"
+      ],
+      "properties": {
+        "read_only_packet": {
+          "type": "boolean"
+        },
+        "unexpected_material": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "open_obligations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "deliverables": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "formal_binding": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "project_root",
+        "inputs_digest",
+        "target_digest",
+        "outcome"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "project_root": {
+          "type": "string",
+          "minLength": 1
+        },
+        "inputs_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "target_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "outcome": {
+          "enum": [
+            "proved",
+            "refuted"
+          ]
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "dispositions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "status",
+          "reason",
+          "evidence"
+        ],
+        "properties": {
+          "status": {
+            "enum": [
+              "repaired",
+              "objection_rejected",
+              "evidence_for_refutation",
+              "route_not_used"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "attack": {
+      "type": "string",
+      "minLength": 1
+    },
+    "novelty": {
+      "enum": [
+        "unassessed",
+        "known",
+        "adaptation",
+        "candidate_new",
+        "unresolved"
+      ]
+    },
+    "classification": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1
+    },
+    "constraints": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

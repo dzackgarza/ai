@@ -196,10 +196,11 @@ not a type of work. A separately authorized inspection is its own work unit;
 review-only authorization does not grant permission to repair or publish the
 subject. The contribution auditor delegated by the coordinating agent is a
 step of the author's existing run. It does not start another workflow or an
-audit of its own review. The owning issue retains the actual requirements, plan,
-tasks, progress, and evidence. Migrate earlier vault or tracker records at
-their owner, preserving IDs, order, prerequisites, acceptance criteria, and
-evidence before retiring the old tracker.
+audit of its own review. The owning issue retains intake, requirements and
+acceptance evidence; [Resuming an assignment](#resuming-an-assignment) names
+the owner of every other kind of state. Migrate earlier vault or tracker
+records at their owner, preserving IDs, order, prerequisites, acceptance
+criteria, and evidence before retiring the old tracker.
 
 Every `.yml` file in this directory is a shared workflow; its file stem is the
 identifier that `--workflow` accepts. `start` reuses an existing run of the
@@ -235,6 +236,55 @@ unchanged regression must pass after the real fix. A direct text/policy
 correction without a behavioral defect does not require an artificial red
 test. A pure question is not an execution assignment, and a spec-only or
 planning-only request does not authorize product implementation.
+
+## Resuming an assignment
+
+Each kind of state has one owner:
+
+| State | Owner |
+| --- | --- |
+| Intake, requirements, acceptance evidence | The owning GitHub issue |
+| Task order and completion | `tasks.md` of the feature directory |
+| Execution state, bindings, blocked state | The native run (`speckit-flow next RUN_ID`, the lane index) |
+| Durable knowledge and lessons | agent-memory |
+
+agent-memory holds no plan and no current-state record. An issue comment that
+reports progress is history, not state.
+
+**Resume rule.** Find the run of the assignment with `speckit-flow list`. Read
+`speckit-flow next RUN_ID` and continue at the gate that it returns. Do not
+repeat a stage that the run accepted. Add no approval or ratification step that
+the graph of the run does not have. Do not pass a prerequisite that the graph
+requires.
+
+**Three kinds of work.**
+
+- Plan-only work stops when the plan is delivered. It authorizes no
+  implementation.
+- Software work with an accepted plan goes to execution with no further
+  approval.
+- Mathematical proof work needs the completed statement run (`research-plan`)
+  for the exact task IDs and plan revision before `research-task` starts.
+
+**Live state and history.** The run record and the unchecked boxes of
+`tasks.md` are live state. A changelog, an audit comment and an issue status
+line are history. When live state and history disagree, live state is correct.
+
+**Cases.**
+
+| Situation | Wrong action | Correct action |
+| --- | --- | --- |
+| An issue status line says "done". `tasks.md` has an unchecked task. | Report the work as done. | The task is open. Continue at the gate that `next` returns. |
+| A software plan is accepted and committed. No code exists yet. | Report "ratification not done", or write a "pending ratification" gate into the plan or into `AGENTS.md`. | The state is "implementation not started". Start execution. |
+| A mathematical plan is approved. No statement run exists for its tasks. | Start the proof. | Run the statement run (`research-plan`) first. |
+
+The second case is the pandoc-preview incident of 2026-06-18
+(`dzackgarza/agent-transcripts` at `9e745d221bcb6c1f181d164567fcc04b793aca59`,
+`hosts/racknerd-dd7c4e1/claude/projects/-home-dzack-pandoc-preview-greenfield2/469e51e5-3393-4fae-b600-9c8fa72f5877.jsonl.zst`,
+JSONL lines 609-643). A committed, corrected plan was the ratification. An
+agent reported ratification as open work and stored a "pending ratification"
+gate in each plan and in the project's `AGENTS.md`. The next reader takes a
+stored gate for authority.
 
 ## Coordination
 
@@ -363,12 +413,15 @@ simpler existing pattern achieves the same purpose? Require a concrete user
 need or an explicit owner decision to justify a departure; implementation
 convenience and a pre-existing bad design are not grounds. Check the author's
 actual cited examples. Do not make up new user requirements, redesign unrelated
-features, or demand generality that the owner did not request. Reject any
-material design flaw even if requirements could be precise and testable.
-Report your independently derived baseline, the walkthrough, the evidence
-for each substantive objection and a concrete correction. Return redesign
-if any material objection remains or required evidence is absent; accepted
-only if the design makes sense, meets the goal and justifies its choices.
+features, or demand generality that the owner did not request. The depth of
+the design matches the size of the request: a small request needs a short
+design, and an absent alternative, walkthrough or citation is a finding only
+when a holding finding rests on it.
+Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
+it: one complete report, a source for each finding, the two score questions,
+and the findings table. Report your independently derived baseline and the
+walkthrough above the table. Return redesign only when the table has a
+holding finding; otherwise return accepted.
 Read only; do not edit or advance the run.
 ```
 
@@ -393,18 +446,18 @@ requirements, user stories, acceptance scenarios and negative obligations;
 ensure they prove the expected user-visible behavior, not an internal flag.
 No new material design decision can be accepted without the independent
 design review. Check any changed constitution or policy against pre-change
-authority and the request: it cannot authorize its own deviation. Report
-each concrete mismatch, the source and a correction. Return repair if any
-material defect, unreviewed design change or missing required evidence
-remains. If the spec is sound but changed governing behavior invalidates
+authority and the request: it cannot authorize its own deviation.
+Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
+it: one complete report, a source for each finding, the two score questions,
+and the findings table. Return repair only when the table has a holding
+finding. If the spec is sound but changed governing behavior invalidates
 existing feature plan/tasks/acceptance, return aligned_replan; otherwise
-return aligned only when the specification preserves the accepted design
-and all obligations. Read only; do not edit or advance the run.
+return aligned. Read only; do not edit or advance the run.
 ```
 
-The design/specification loop ends only with accepted design and aligned
-specification evidence. Exhaustion fails the native run; it never authorizes
-planning or implementation. The contribution reviewer also checks that
+The design/specification loop ends with an accepted design and an aligned
+specification, or at the third review of a kind under
+[Review findings](#review-findings). The contribution reviewer also checks that
 any subsequent material change in behavior received these same design and
 specification reviews before implementation. Existing immutable native runs
 retain their identity; where their graph predates these stages, perform these
@@ -935,7 +988,9 @@ Each pass of its loop names the state of one lane and performs the one action
 that the state has in the graph: start a review run, resume an idle author,
 repair a failed engine step, record an unsettled proposition for the feature's
 planning authority, or start a ready task. The driver reads lane state from the
-[lane index](#lane-index) of each project, one file per project. Each of its
+[lane index](#lane-index) of each project, one file per project;
+`~/ai/scripts/openmath-lanes` prints every project's chats, index and reclaim
+report in one call. Each of its
 messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
@@ -948,6 +1003,42 @@ run is then `stalled`. A run with no holder whose last advance is older than
 24 hours is work that no one holds: only the `task_ready` state hands it out,
 in the repository's task order.
 
+The cycle's first stage, `agents`, stops the agents of archived chats
+(`openmath-status vm agents`, then `openmath-status stop`). The worker VM runs
+at most 32 agents, and an archived chat keeps its agent; at the ceiling a
+message to a chat with no agent is queued and does not start.
+
+The worker has one instance of the research environment (Sage, Lean with
+Mathlib, TeX Live, pandoc, Quarto), `openmath-env`, readable by every project;
+every project runs these tools from it, and no project home holds a copy.
+
+The `capacity` stage has three outcomes. `free` lets a new task start. `full`
+continues runs that exist. `low_disk` (the worker VM's disk more than 80% used)
+makes the repair of the disk the work of the fleet: the lane loop continues the
+[disk-repair](disk-repair.yml) runs and the runs that they start, and the other
+lanes wait. In every cycle, whatever the capacity, the cycle starts a
+disk-repair run in each project that has none in progress and no disk
+measurement from the last 24 hours, so each project measures the disk once a
+day.
+
+A disk-repair run is one pass of its project. It measures the stores below the
+project homes and the shared home ([disk.py](disk.py)), and each copy of the
+environment in a project home outside `openmath-env`, and publishes the
+measurement as `.specify/workflows/disk.json` of the project, which
+`openmath-lanes` prints as `disk`. When the disk is at most 80% used and no copy
+exists, the pass ends there. Otherwise its chat names the writer of each store
+in `stores.md`, deletes its own trash, the scratch and build directories of
+finished runs, and each copy whose content `openmath-env` holds; it never
+deletes the last readable copy, and names the writer of each store that remains.
+The pass fails when the disk is still more than 70% used, and
+`stores.md` names the owner of each store that remains.
+
+`speckit-flow reclaim` binds the life of a workspace to the life of its run. It
+removes each linked worktree of the repository that has no open run, no
+uncommitted or untracked file, and a HEAD on a remote branch. It writes
+`.specify/workflows/reclaim.json` beside the lane index: the time, the
+worktrees removed, each worktree kept with the reason, and the free bytes.
+
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
@@ -959,14 +1050,19 @@ orchestration run of an earlier graph is retired; start its successor with
 
 ### Lane index
 
+After a stop, and before a second writer starts in a checkout, follow
+[resumable loops](../../opencode/skills/procedure-enforcement/references/resumable-loops.md).
+
 Every `speckit-flow` command rewrites `.specify/workflows/lanes.json` in the
 main checkout of the repository (the parent of the Git common directory). When
 that checkout is inside another initialized Spec Kit project, for example a
 package checkout below a project, the file is in the outermost such project.
 Git does not track the file. It maps each checkout, by its path from that
 root, to the open runs of that checkout. A completed or superseded run has no
-entry. `speckit-flow lanes` publishes every checkout below the root and prints
-the index.
+entry. `speckit-flow lanes` publishes every checkout below the root and every
+linked worktree, and prints the index. `lanes` and `reclaim` also run in a main
+checkout that is not a Spec Kit project, because its linked worktrees can hold
+runs.
 
 | Field | Content |
 | --- | --- |
@@ -989,6 +1085,7 @@ the index.
 | `stalled` | The holder got the run twice and did not advance it. |
 | `blocked` | A stage or a failed step of the run has a recorded blocker. |
 | `failed` | A native step failed, and the run does not wait for a review. |
+| `exhausted` | The run ended at its graph's exhaustion step; its work unit needs a successor run (`--supersede`). |
 | `unsettled` | A proof run used its budget and did not settle its proposition. |
 | `retired_workflow` | The run uses a retired graph; its task needs a successor run. |
 
@@ -1055,6 +1152,74 @@ proof or citation that is wrong or not checked is work that remains. This
 check is part of the reading of a text; the rule against a local bug review
 is about code.
 
+## Review findings
+
+These rules govern each independent review of the general graphs: the product
+design review, the specification review, the contribution audit of
+`owner-sdd` and the independent reading of `writing`. The artifact analysis
+has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
+
+**One complete report.** The first review of a kind in a run is the complete
+review. The reviewer reads the whole candidate and reports every finding in
+that one report. A reviewer that stops at the first defects has not done the
+review. Each later review of that kind is a check of the correction. The
+author lists the paths of the earlier reports below the prompt. The reviewer
+marks each earlier holding finding closed or open, reports each defect that
+the correction introduced, and reports nothing else. A defect in text that
+the correction did not change, and that the complete review did not report,
+is a debt finding.
+
+**A source for each finding.** Each finding cites exactly one of these:
+
+- a sentence of the owner's recorded request, quoted;
+- a rule of the repository by its ID or locator at the starting revision (a
+  `CONTRIBUTING.md` policy such as `TEST001`, a principle of the
+  constitution, a section of an `AGENTS.md`);
+- a policy of one of the owner's skills by its code. `skill-cli get
+  policy-index` gives the index of the codes; a skill's own policy index
+  gives the others.
+
+The reviewer finds the ID before it reports the finding. A concern with no
+such source is not a finding, and the report omits it. The reviewer's own
+preference, a general best practice and the internal elegance of the
+candidate are not sources.
+
+**Score.** The reviewer answers two questions for each finding, each with
+yes or no and one line of evidence:
+
+1. **Outcome.** With the candidate as written, does the result fail to do a
+   thing that the request asks, or do a thing that the cited source forbids?
+2. **Consequence.** Does the correction change what an implementer builds,
+   what a test asserts, or what a reader of the text is told to do?
+
+A finding with two yes answers is a **holding** finding. Every other finding
+is a **debt** finding. These are debt at most: wording, a term used two
+ways, a locator, a missing or weak citation, an example, an alternative that
+the candidate did not compare, a case that the request does not state, and
+an inconsistency that an implementer resolves the same way under each
+reading.
+
+**Report form.** The findings are one table, holding findings first:
+
+| ID | Source (quoted sentence, rule ID or policy code) | Location | Finding | Outcome | Consequence | Class | Correction |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+
+**Disposition.** Only a holding finding returns the work for correction and
+another review (`redesign`, `repair`, `tasks_appended`, or work that remains
+for the writer). With no holding finding the verdict is the passing one. The
+author corrects a debt finding at once when a short edit closes it. Each
+other debt finding becomes one row of `debt.md` in the feature directory, or
+in the run directory when the run has no feature directory. A debt finding
+never starts a review.
+
+**Three reviews.** A run has at most three reviews of each kind. When the
+third report still has a holding finding, the author starts no fourth
+review. It gives each open finding its owner: a correction in place, an open
+task, a row of `debt.md`, or a decision that only the owner can make,
+recorded at the owning issue. It records the owners in
+`review-not-converged.md` in the run directory and continues the run
+(`not_converged` at the design and specification gates).
+
 ## Contribution alignment
 
 ### Independent execution
@@ -1120,13 +1285,12 @@ author's account. Then read "Contribution alignment" in
 the WORKFLOW workflow. For a writing run, that procedure is the last
 paragraph of "Writing workflow" in the same file.
 
-Read the texts themselves and judge what they say. Give your full
-assessment in the form that states it best: what the contribution does
-with each thing that the owner asked, where it departs from the request,
-the rules or the skills, and what you could not establish. Give the
-evidence for each point. For each departure, name the sentence of the
-owner's request, the rule or the skill policy. End with your conclusion:
-whether work remains for the author, and which work.
+Read the texts themselves and judge what they say. State what the
+contribution does with each thing that the owner asked and what you could
+not establish. Then read "Review findings" in the same file and follow it:
+one complete report, a source for each finding, the two score questions,
+and the findings table. End with your conclusion: work remains for the
+author only when the table has a holding finding.
 
 Inspect only. Do not search code for bugs: a defect in code is a finding
 only when the output of a compiler, a type checker or a linter reports it.
@@ -1182,13 +1346,9 @@ A review that returns findings does not start an unbounded series of reviews.
   lists the paths of the earlier reviews under the prompt. The reviewer marks
   each earlier finding closed or open and reviews only the diff of the
   correction.
-- **The author decides how the work continues when the reviews do not
-  converge.** The reviews do not converge when a review returned more
-  findings than the review before it, or when it is the third review of the
-  run that returned findings. A rising count shows that the corrections make
-  the defects. Repeating the same correction does not repair that. The
-  author decides with its best judgement how the work continues, and
-  continues the run.
+- **The third review is the last.** [Review findings](#review-findings)
+  gives the rule: after the third review of a kind, the author gives each
+  open finding its owner and continues the run with no fourth review.
 
 ### Focused feedback and evidence reuse
 

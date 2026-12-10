@@ -1,0 +1,33 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-exploration";
+  "mr-exploration/end" [label="Native return",shape=doublecircle];
+  "mr-exploration/collect-check" [label="collect-check\nshell",shape=box];
+  "mr-exploration/collect-check" -> "mr-exploration/end" [label=""];
+  "mr-exploration/collect-work" [label="collect-work\nworkflow\nmr-execute",shape=box];
+  "mr-exploration/collect-work" -> "mr-exploration/collect-check" [label=""];
+  "mr-exploration/collect-packet" [label="collect-packet\nshell",shape=box];
+  "mr-exploration/collect-packet" -> "mr-exploration/collect-work" [label=""];
+  "mr-exploration/collection-context" [label="collection-context\nshell",shape=box];
+  "mr-exploration/collection-context" -> "mr-exploration/collect-packet" [label=""];
+  "mr-exploration/join-branches" [label="join-branches\nfan-in",shape=box];
+  "mr-exploration/join-branches" -> "mr-exploration/collection-context" [label=""];
+  "mr-exploration/branches" [label="branches\nfan-out",shape=box];
+  "mr-exploration/branches/item/branch" [label="branch\nworkflow\nmr-exploration-lane",shape=box];
+  "mr-exploration/branches/item/branch" -> "mr-exploration/join-branches" [label=""];
+  "mr-exploration/branches" -> "mr-exploration/branches/item/branch" [label="each item; concurrency 4"];
+  "mr-exploration/branches" -> "mr-exploration/join-branches" [label="empty collection"];
+  "mr-exploration/common-controls" [label="common-controls\nshell",shape=box];
+  "mr-exploration/common-controls" -> "mr-exploration/branches" [label=""];
+  "mr-exploration/seed-check" [label="seed-check\nshell",shape=box];
+  "mr-exploration/seed-check" -> "mr-exploration/common-controls" [label=""];
+  "mr-exploration/seed-work" [label="seed-work\nworkflow\nmr-execute",shape=box];
+  "mr-exploration/seed-work" -> "mr-exploration/seed-check" [label=""];
+  "mr-exploration/seed-packet" [label="seed-packet\nshell",shape=box];
+  "mr-exploration/seed-packet" -> "mr-exploration/seed-work" [label=""];
+  "mr-exploration/bind" [label="bind\nshell",shape=box];
+  "mr-exploration/bind" -> "mr-exploration/seed-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-exploration/bind" [label=""];
+}

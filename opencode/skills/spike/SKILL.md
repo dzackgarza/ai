@@ -1,9 +1,9 @@
 ---
 name: spike
 description: "Use when running a throwaway experiment to validate an idea before building it."
-version: 1.0.0
 license: MIT
 metadata:
+  version: 1.0.0
   hermes:
     tags:
     - spike

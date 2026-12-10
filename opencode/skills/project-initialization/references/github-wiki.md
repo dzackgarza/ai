@@ -27,7 +27,7 @@ Do not use the wiki as a scratchpad, transcript, session log, task checklist, li
 implementation plan, or manually maintained status mirror.
 
 A wiki roadmap may render or link the GitHub issue tree, milestones, and draft PRs, but
-active execution state belongs in GitHub issues, GitHub Milestones, and PR claim maps. In
+public work structure belongs in GitHub issues, GitHub Milestones, and PR claim maps. In
 mixed-state repos, migrate live wiki status into those GitHub surfaces and leave the wiki
 as narrative context plus links.
 
@@ -63,4 +63,4 @@ page and find the related user stories, feature contracts, proof burdens, and ex
 artifacts.
 
 Use itree to select the owning issue and Spec Kit to plan the work there.
-Wiki pages link to the issues that carry the current requirements, plans and tasks.
+Wiki pages link to the issues that carry the current requirements and acceptance evidence.

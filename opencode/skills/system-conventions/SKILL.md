@@ -12,8 +12,7 @@ deviate only with explicit user approval.
 - **Read all READMEs and AGENTS.md files** encountered.
 
 - There are many symlinks on this system; check the file type if you find confusing
-  duplication. Reusable agent-facing prompts live in the `ai-prompts` repo and are
-  consumed by slug; `~/ai/prompts` is reserved for `local_context` overlays and
+  duplication. `~/ai/prompts` is reserved for `local_context` overlays and
   repo-specific guidance.
 
 - The `ai` project (`~/ai`) is a centralized configuration hub for AI agent harnesses

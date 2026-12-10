@@ -21,26 +21,13 @@ owning subtrees instead of adding new root clutter.
 
 - Top-level OpenCode defaults: `configs/config_skeleton.json`
 
-- Canonical template-driven LLM execution: `llm-run` (installed in `.venv` via
-  `pyproject.toml` and exposed locally through `just run-microagent`)
-
-- Plugin code: `plugins/`
-
-- Plugin-local runtime config: `configs/local-plugins.json`
-
 ### Stable Paths
 
 - `agents/`
 
 - `configs/`
 
-- `docs/`
-
-- `plugins/`
-
 - `opencode.json`
-
-- `configs/local-plugins.json`
 
 ### Canonical Pathways
 
@@ -53,10 +40,6 @@ owning subtrees instead of adding new root clutter.
 - `just build-config`
 
 - `just providers-validate`
-
-- `just check-plugins`
-
-- `just opencode-harness run --help`
 
 ### Plugin Installation
 
@@ -93,22 +76,14 @@ the unbounded install. Local plugin directories separate installation from start
 
 - `configs/providers/`: provider source files, notes, and maintenance scripts.
 
-- `plugins/`: runtime-loaded plugins and plugin-owned utilities.
-
-- `plugins/utilities/harness/`: compatibility wrapper/docs for the extracted session
-  automation CLI.
-
 - `scripts/`: repo-wide maintenance entrypoints.
-
-- `docs/`: policy and organization docs.
 
 ### Prompt Templating
 
 - OpenCode runtime agents are authored directly in `agents/*.md`; do not route them
   through external prompt slugs or generated permission blocks.
 
-- `llm-templating-engine` and `llm-run` remain the canonical path for template-driven
-  one-off LLM execution through `just run-microagent`.
+- For a one-off model call outside the conversation, use `claude -p`.
 
 - If a runtime OpenCode agent needs different behavior, edit the corresponding markdown
   file in `agents/` and keep its `permissions` ruleset explicit in that file.

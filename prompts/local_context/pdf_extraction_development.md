@@ -1,6 +1,6 @@
 # PDF Extraction Development
 
-This prompt applies to work in `/home/dzack/pdf-extraction`.
+This prompt applies to work in `~/pdf-extraction`.
 
 This repo is for developing and testing the PDF extraction workflow.
 Do not describe it as a globally canonical workflow yet.

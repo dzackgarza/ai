@@ -7,7 +7,7 @@ agent-facing project artifacts that are not durable memory or durable documentat
 - **Scripts** — Hygiene checks, anti-gaming measures, slop detection, hook scripts. Scripts that encode reusable diagnostic surfaces live here, referenced by the private justfile.
 
 Durable operational knowledge, corrections, decisions, and planning state are managed
-through `agent-memory` and bound by `.agent-memory.toml`; they are not maintained as loose
+through `agent-memory` and bound by the `.agents` and `.hermes` links; they are not maintained as loose
 markdown under `.agents/`.
 Durable project narrative and readable roadmap/proof projections belong on the wiki.
 Active user stories, roadmap nodes, feature contracts, proof burdens, and handoffs belong

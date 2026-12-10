@@ -82,7 +82,7 @@ treating local docs, plans, or transcripts as authoritative.
   and draft PR claim maps. Search by the repo name, user-provided feature names,
   active branch, failing gate, and touched module when those terms exist.
 - Treat the GitHub issue tree, sub-issue edges, blocker dependencies, GitHub Milestone
-  scopes, linked PR claim maps, and review threads as canonical execution state. Wiki
+  scopes, linked PR claim maps, and review threads as canonical public work structure. Wiki
   roadmap pages show the issue tree’s order. Local plans, `.agents` notes, memory records, transcripts, and
   scratchpads are leads unless the current GitHub surface confirms them.
 - Before characterizing or normalizing an existing planning tree, load and read
@@ -156,7 +156,9 @@ approval gate is needed.
 When repo-local docs, scratchpads, plans, TODO files, or agent process notes already
 exist, classify each one by durable owner before relying on it:
 
-- current plan, task order, progress, and open obligations -> the owning itree issue, through Spec Kit;
+- intake, requirements, and acceptance evidence -> the owning itree issue;
+- task order and completion -> `tasks.md` of the feature directory, through Spec Kit;
+- execution state, bindings, and blocked state -> the native run (`speckit-flow next RUN_ID`);
 - correction, trap, reusable decision, or durable agent behavior -> typed memory;
 - durable project narrative, feature doctrine, architecture rationale, and readable
   roadmap/proof projections -> wiki;
@@ -199,7 +201,7 @@ Check the project memory binding during initialization.
   then `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory doctor`.
   If either exits before showing help because a required runtime dependency is
   missing, treat that as setup failure and use the [[agent-memory/SKILL|agent-memory]] skill plus the
-  `/home/dzack/gitclones/agent-memory` checkout to provision dependencies.
+  `~/gitclones/agent-memory` checkout to provision dependencies.
 - Confirm that `.agents` and `.hermes` resolve to the project directory in the vault.
   To initialize a checkout for reusable memories, run
   `uvx --python 3.14 --from git+https://github.com/dzackgarza/agent-memory agent-memory init project --vault <vault>`,

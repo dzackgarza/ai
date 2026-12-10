@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="2549pt" height="479pt"
+ viewBox="0.00 0.00 2549.40 479.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 475)">
+<title>execution_mode</title>
+<polygon fill="white" stroke="transparent" points="-4,4 -4,-475 2545.4,-475 2545.4,4 -4,4"/>
+<g id="node1" class="node">
+<title>coordinator</title>
+<polygon fill="none" stroke="black" points="1158.79,-471 845.43,-453 1158.79,-435 1472.16,-453 1158.79,-471"/>
+<text text-anchor="middle" x="1158.79" y="-449.3" font-family="Times,serif" font-size="14.00">Do the pieces have one common coordinator?</text>
+</g>
+<g id="node2" class="node">
+<title>branch</title>
+<polygon fill="none" stroke="black" points="661.79,-384 0.21,-366 661.79,-348 1323.38,-366 661.79,-384"/>
+<text text-anchor="middle" x="661.79" y="-362.3" font-family="Times,serif" font-size="14.00">Can the work of the new session land from a branch other than the target branch of the checkout?</text>
+</g>
+<g id="edge1" class="edge">
+<title>coordinator&#45;&gt;branch</title>
+<path fill="none" stroke="black" d="M1084.12,-439.23C997.1,-424.35 853.09,-399.72 757.82,-383.42"/>
+<polygon fill="black" stroke="black" points="758.34,-379.96 747.9,-381.73 757.16,-386.86 758.34,-379.96"/>
+<text text-anchor="middle" x="948.79" y="-405.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="node3" class="node">
+<title>parts</title>
+<polygon fill="none" stroke="black" points="1656.79,-384 1341.75,-366 1656.79,-348 1971.84,-366 1656.79,-384"/>
+<text text-anchor="middle" x="1656.79" y="-362.3" font-family="Times,serif" font-size="14.00">Are the pieces parts of one committable unit?</text>
+</g>
+<g id="edge4" class="edge">
+<title>coordinator&#45;&gt;parts</title>
+<path fill="none" stroke="black" d="M1233.35,-439.27C1324.15,-423.78 1477.16,-397.66 1572.26,-381.43"/>
+<polygon fill="black" stroke="black" points="1572.87,-384.88 1582.14,-379.74 1571.69,-377.98 1572.87,-384.88"/>
+<text text-anchor="middle" x="1449.29" y="-405.8" font-family="Times,serif" font-size="14.00">yes</text>
+</g>
+<g id="node10" class="node">
+<title>isolated</title>
+<polygon fill="none" stroke="black" points="977.29,-210 904.29,-210 904.29,-174 977.29,-174 977.29,-210"/>
+<text text-anchor="middle" x="940.79" y="-188.3" font-family="Times,serif" font-size="14.00">isolated</text>
+</g>
+<g id="edge2" class="edge">
+<title>branch&#45;&gt;isolated</title>
+<path fill="none" stroke="black" d="M649.51,-347.99C635.05,-325.68 615.42,-286.41 635.79,-261 667.59,-221.33 816.33,-203.3 893.72,-196.48"/>
+<polygon fill="black" stroke="black" points="894.48,-199.93 904.15,-195.6 893.88,-192.96 894.48,-199.93"/>
+<text text-anchor="middle" x="648.29" y="-275.3" font-family="Times,serif" font-size="14.00">yes</text>
+</g>
+<g id="node11" class="node">
+<title>held</title>
+<polygon fill="none" stroke="black" points="723.79,-297 669.79,-297 669.79,-261 723.79,-261 723.79,-297"/>
+<text text-anchor="middle" x="696.79" y="-275.3" font-family="Times,serif" font-size="14.00">held</text>
+</g>
+<g id="edge3" class="edge">
+<title>branch&#45;&gt;held</title>
+<path fill="none" stroke="black" d="M668.88,-347.8C673.76,-335.93 680.35,-319.93 685.9,-306.45"/>
+<polygon fill="black" stroke="black" points="689.15,-307.75 689.72,-297.18 682.68,-305.09 689.15,-307.75"/>
+<text text-anchor="middle" x="690.79" y="-318.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="node4" class="node">
+<title>runs</title>
+<polygon fill="none" stroke="black" points="1286.79,-297 741.67,-279 1286.79,-261 1831.91,-279 1286.79,-297"/>
+<text text-anchor="middle" x="1286.79" y="-275.3" font-family="Times,serif" font-size="14.00">Are the pieces runs of a workflow that has no commit step on the target branch?</text>
+</g>
+<g id="edge5" class="edge">
+<title>parts&#45;&gt;runs</title>
+<path fill="none" stroke="black" d="M1597.35,-351.34C1533.29,-336.63 1431.21,-313.18 1361.71,-297.21"/>
+<polygon fill="black" stroke="black" points="1362.23,-293.74 1351.7,-294.91 1360.66,-300.56 1362.23,-293.74"/>
+<text text-anchor="middle" x="1502.79" y="-318.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="node5" class="node">
+<title>paths</title>
+<polygon fill="none" stroke="black" points="2195.79,-297 1850.09,-279 2195.79,-261 2541.5,-279 2195.79,-297"/>
+<text text-anchor="middle" x="2195.79" y="-275.3" font-family="Times,serif" font-size="14.00">Does a part write a path that another part writes?</text>
+</g>
+<g id="edge8" class="edge">
+<title>parts&#45;&gt;paths</title>
+<path fill="none" stroke="black" d="M1736.03,-352.5C1834.16,-337.03 2000.97,-310.72 2104.4,-294.41"/>
+<polygon fill="black" stroke="black" points="2105.18,-297.83 2114.52,-292.82 2104.09,-290.92 2105.18,-297.83"/>
+<text text-anchor="middle" x="1970.29" y="-318.8" font-family="Times,serif" font-size="14.00">yes</text>
+</g>
+<g id="node9" class="node">
+<title>serialized</title>
+<polygon fill="none" stroke="black" points="1703.79,-36 1617.79,-36 1617.79,0 1703.79,0 1703.79,-36"/>
+<text text-anchor="middle" x="1660.79" y="-14.3" font-family="Times,serif" font-size="14.00">serialized</text>
+</g>
+<g id="edge7" class="edge">
+<title>runs&#45;&gt;serialized</title>
+<path fill="none" stroke="black" d="M1291.87,-261.11C1299.23,-238.94 1314.68,-199.82 1338.79,-174 1413.27,-94.27 1537.37,-50.94 1607.77,-31.62"/>
+<polygon fill="black" stroke="black" points="1609,-34.91 1617.76,-28.94 1607.19,-28.15 1609,-34.91"/>
+<text text-anchor="middle" x="1382.79" y="-144.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="edge6" class="edge">
+<title>runs&#45;&gt;isolated</title>
+<path fill="none" stroke="black" d="M1225.73,-263C1157.55,-246.25 1048.72,-219.51 987.17,-204.39"/>
+<polygon fill="black" stroke="black" points="987.89,-200.97 977.34,-201.98 986.22,-207.76 987.89,-200.97"/>
+<text text-anchor="middle" x="1146.29" y="-231.8" font-family="Times,serif" font-size="14.00">yes</text>
+</g>
+<g id="node6" class="node">
+<title>checks</title>
+<polygon fill="none" stroke="black" points="1757.79,-210 1347.9,-192 1757.79,-174 2167.68,-192 1757.79,-210"/>
+<text text-anchor="middle" x="1757.79" y="-188.3" font-family="Times,serif" font-size="14.00">Does a check of a part read a path that another part writes?</text>
+</g>
+<g id="edge10" class="edge">
+<title>paths&#45;&gt;checks</title>
+<path fill="none" stroke="black" d="M2126.39,-264.53C2048.39,-249.39 1921.89,-224.85 1839.27,-208.81"/>
+<polygon fill="black" stroke="black" points="1839.9,-205.37 1829.42,-206.9 1838.57,-212.24 1839.9,-205.37"/>
+<text text-anchor="middle" x="2011.79" y="-231.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="edge9" class="edge">
+<title>paths&#45;&gt;serialized</title>
+<path fill="none" stroke="black" d="M2196.03,-260.99C2195.52,-222.27 2188.18,-127.79 2130.79,-87 2097.24,-63.15 1829.97,-35.12 1714.08,-23.96"/>
+<polygon fill="black" stroke="black" points="1714.3,-20.46 1704.02,-22.99 1713.64,-27.43 1714.3,-20.46"/>
+<text text-anchor="middle" x="2190.29" y="-144.8" font-family="Times,serif" font-size="14.00">yes</text>
+</g>
+<g id="node7" class="node">
+<title>git</title>
+<polygon fill="none" stroke="black" points="1892.79,-123 1664.05,-105 1892.79,-87 2121.53,-105 1892.79,-123"/>
+<text text-anchor="middle" x="1892.79" y="-101.3" font-family="Times,serif" font-size="14.00">Does a worker change Git state?</text>
+</g>
+<g id="edge12" class="edge">
+<title>checks&#45;&gt;git</title>
+<path fill="none" stroke="black" d="M1783.19,-175.01C1804.86,-161.37 1836.17,-141.65 1859.79,-126.78"/>
+<polygon fill="black" stroke="black" points="1861.83,-129.63 1868.42,-121.34 1858.1,-123.71 1861.83,-129.63"/>
+<text text-anchor="middle" x="1841.79" y="-144.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="edge11" class="edge">
+<title>checks&#45;&gt;serialized</title>
+<path fill="none" stroke="black" d="M1678.36,-177.42C1620.64,-165.75 1549.64,-147 1531.79,-123 1504.42,-86.17 1561.24,-54.86 1607.96,-36.49"/>
+<polygon fill="black" stroke="black" points="1609.34,-39.71 1617.44,-32.88 1606.85,-33.17 1609.34,-39.71"/>
+<text text-anchor="middle" x="1593.29" y="-101.3" font-family="Times,serif" font-size="14.00">yes or not known</text>
+</g>
+<g id="node8" class="node">
+<title>shared</title>
+<polygon fill="none" stroke="black" points="1925.29,-36 1860.29,-36 1860.29,0 1925.29,0 1925.29,-36"/>
+<text text-anchor="middle" x="1892.79" y="-14.3" font-family="Times,serif" font-size="14.00">shared</text>
+</g>
+<g id="edge14" class="edge">
+<title>git&#45;&gt;shared</title>
+<path fill="none" stroke="black" d="M1892.79,-86.8C1892.79,-75.16 1892.79,-59.55 1892.79,-46.24"/>
+<polygon fill="black" stroke="black" points="1896.29,-46.18 1892.79,-36.18 1889.29,-46.18 1896.29,-46.18"/>
+<text text-anchor="middle" x="1901.79" y="-57.8" font-family="Times,serif" font-size="14.00">no</text>
+</g>
+<g id="edge13" class="edge">
+<title>git&#45;&gt;serialized</title>
+<path fill="none" stroke="black" d="M1854.48,-89.96C1815.96,-75.85 1756.27,-53.98 1713.33,-38.25"/>
+<polygon fill="black" stroke="black" points="1714.49,-34.95 1703.9,-34.79 1712.08,-41.52 1714.49,-34.95"/>
+<text text-anchor="middle" x="1802.29" y="-57.8" font-family="Times,serif" font-size="14.00">yes</text>
+</g>
+</g>
+</svg>

@@ -10,7 +10,7 @@ This file is auto-generated. Any manual edits will be overwritten the next time
 ### .opencode Subdirectories Are Irrelevant To Global Config
 
 The `.opencode/` directories in project folders are local to those projects. The global
-config lives at `~/.config/opencode`, symlinked to `/home/dzack/ai/opencode`.
+config lives at `~/.config/opencode`, symlinked to `~/ai/opencode`.
 
 ### Edit OpenCode Agents Directly
 

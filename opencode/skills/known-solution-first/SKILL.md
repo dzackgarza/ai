@@ -1,6 +1,6 @@
 ---
 name: known-solution-first
-description: "Use when an error, tool, library, API, or diagnostic is owned by an external project, or when the user names a standard or prior art."
+description: "Use when an external project owns an error, tool, library, API, or diagnostic, or the user asks for parity, interop, a standard, or prior art."
 ---
 
 # Known-Solution-First Debugging
@@ -111,6 +111,53 @@ field.
 that solves the same problem, then the field's reference. Return with the standard named
 and sourced. If the search genuinely finds no standard, that is a finding worth one
 sentence — but it is the outcome of a search, not a substitute for one.
+
+## When the Request Asks for Parity or Interop
+
+The words: *parity*, *interop*, *compatibility*, *port*, *drop-in replacement*, or a
+request to match, import, or support what another tool, format, protocol, standard, or
+library does. The request may name no tool. The survey rule of "When the User Invokes a
+Standard" and the dependency rule of `AGENTS.global.md` apply; this section adds only what
+is specific to parity.
+
+1. **The first question.** Which existing standard, file format, protocol, library, or
+   tool owns this behaviour? The repository cannot answer it. Search outside the
+   repository, in the order of "Knowledge Source Hierarchy".
+2. **The survey.** List the owner of the behaviour, each alternative that the request
+   names, each dependency of the product that already gives the behaviour, and each mature
+   alternative that the search finds. Each entry has a source and what it gives and does
+   not give.
+3. **The preference.** Four routes need no approval and have no order: direct support of
+   the existing format or protocol, delegation to the existing tool, reuse of a library,
+   adaptation of a mature implementation.
+4. **A custom implementation** needs the survey, a sourced reason for each surveyed
+   alternative that names the required user-visible behaviour it does not give, and the
+   condition of the dependency rule (a mature reference cited in the specification, or the
+   owner's approval). The rejection of one proposed tool does not complete the survey.
+5. **The parity target** is the behaviour that the user sees, written as user stories. An
+   output that only a setting or a data structure of the old implementation produces is not
+   a requirement. Plans and tests use the user stories. A test that pins such an output is
+   replaced or removed through [[test-guidelines/SKILL|test-guidelines]].
+
+### Calibration: QuickTeX definition files
+
+- **Request.** Feature parity with a Vim plugin that expands keywords from user-written
+  definition files.
+- **Wrong result.** A one-way converter to another format, and a plan for a new expansion
+  engine. The conversion merged the prose and math dictionaries and lost entries.
+- **Correct disposition.** Direct support of the plugin's definition files, with the
+  editor component's snippet engine for expansion.
+- **Lesson.** Support the existing workflow. The lost prose/math split was user-visible
+  behaviour.
+
+### Calibration: fzf
+
+- **Request.** Replace two fuzzy-match libraries with one.
+- **Wrong result.** The replacement stopped because a test expected an empty result that
+  only a threshold setting of the old library produced.
+- **Correct disposition.** Reuse the one library for both search modes. Replace that test
+  with a user-story test.
+- **Lesson.** An output of an old setting is not parity.
 
 ## The Gate
 

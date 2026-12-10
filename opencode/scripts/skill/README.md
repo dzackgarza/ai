@@ -11,7 +11,7 @@ and creates `~/.config/skill/config.toml` when that file is absent. Re-run `just
 The configuration names the skills directory and the fuzzy-match policy:
 
 ```toml
-skills_dir = "/home/dzack/ai/opencode/skills"
+skills_dir = "~/ai/opencode/skills"
 
 [fuzzy]
 minimum_score = 60.0

@@ -26,6 +26,8 @@ common:
     args:
     - blender-mcp
     enabled: true
+    projects:
+    - ~/Dropbox/yipe-remake
   blender-b:
     description: A second Blender on port 9877, so two agents can work on different
       .blend files at once. One addon serves one Blender process holding one file,
@@ -36,6 +38,8 @@ common:
     args:
     - blender-mcp
     enabled: true
+    projects:
+    - ~/Dropbox/yipe-remake
     env:
       BLENDER_PORT: '9877'
   unreal:
@@ -45,6 +49,8 @@ common:
     type: remote
     url: http://127.0.0.1:8123/mcp
     enabled: true
+    projects:
+    - ~/Dropbox/yipe-remake
   node_repl:
     description: Node REPL that the ChatGPT desktop app injects into the Codex config
       and keeps pinned to its own build. Listed here so the sync keeps whatever the
@@ -58,13 +64,15 @@ common:
     command: uv
     args:
     - --directory
-    - /home/dzack/gitclones/aseprite-mcp
+    - '{env:HOME}/gitclones/aseprite-mcp'
     - run
     - -m
     - aseprite_mcp
     enabled: true
+    projects:
+    - ~/Dropbox/yipe-remake
     env:
-      ASEPRITE_PATH: /home/dzack/gitclones/aseprite/build/bin/aseprite
+      ASEPRITE_PATH: '{env:HOME}/gitclones/aseprite/build/bin/aseprite'
   octo:
     description: Lean declaration retrieval for statement construction; list scopes
       and confirm the served repository version before search.

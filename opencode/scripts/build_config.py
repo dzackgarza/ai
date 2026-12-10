@@ -51,7 +51,6 @@ def _write_json(path: Path, data: dict[str, Any]) -> None:
         handle.write("\n")
 
 
-
 def _fetch_json(url: str, timeout: int = 30) -> dict[str, Any]:
     request = urllib.request.Request(url, headers={"User-Agent": SCHEMA_USER_AGENT})
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -91,7 +90,6 @@ def _extract_error_message(body: str) -> str:
 
 def load_config_sources() -> dict[str, Any]:
     config = _read_json(SKELETON_PATH)
-    config.pop("permission", None)
     config["provider"] = {}
     provider_files = sorted(glob.glob(str(PROVIDERS_DIR / "*.json")))
     if not provider_files:

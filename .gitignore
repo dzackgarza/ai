@@ -146,3 +146,7 @@ opencode/skills/.system/
 # Generated code indexes and built configuration backups
 /*.scip
 /opencode/opencode.json.bak
+
+/.agents
+/.hermes
+.claude/settings.local.json

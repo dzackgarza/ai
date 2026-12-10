@@ -1,0 +1,35 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-review";
+  "mr-review/end" [label="Native return",shape=doublecircle];
+  "mr-review/review-exhausted" [label="review-exhausted\nif",shape=diamond];
+  "mr-review/review-exhausted/then/review-exhausted-check" [label="review-exhausted-check\nshell",shape=box];
+  "mr-review/review-exhausted/then/review-exhausted-check" -> "mr-review/end" [label=""];
+  "mr-review/review-exhausted/then/review-exhausted-work" [label="review-exhausted-work\nworkflow\nmr-execute",shape=box];
+  "mr-review/review-exhausted/then/review-exhausted-work" -> "mr-review/review-exhausted/then/review-exhausted-check" [label=""];
+  "mr-review/review-exhausted/then/review-exhausted-packet" [label="review-exhausted-packet\nshell",shape=box];
+  "mr-review/review-exhausted/then/review-exhausted-packet" -> "mr-review/review-exhausted/then/review-exhausted-work" [label=""];
+  "mr-review/review-exhausted/then/review-exhausted-context" [label="review-exhausted-context\nshell",shape=box];
+  "mr-review/review-exhausted/then/review-exhausted-context" -> "mr-review/review-exhausted/then/review-exhausted-packet" [label=""];
+  "mr-review/review-exhausted" -> "mr-review/review-exhausted/then/review-exhausted-context" [label="{{ steps.round.output.decision == 'repair' }}"];
+  "mr-review/review-exhausted" -> "mr-review/end" [label="otherwise"];
+  "mr-review/review-repair-loop" [label="review-repair-loop\ndo-while\nmax 32",shape=diamond];
+  "mr-review/review-repair-loop/body/repair-valid-objections" [label="repair-valid-objections\nif",shape=diamond];
+  "mr-review/review-repair-loop/body/repair-valid-objections/then/fix" [label="fix\nworkflow\nmr-repair",shape=box];
+  "mr-review/review-repair-loop/body/repair-valid-objections/then/fix" -> "mr-review/review-repair-loop" [label=""];
+  "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" [label="repair-context\nshell",shape=box];
+  "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" -> "mr-review/review-repair-loop/body/repair-valid-objections/then/fix" [label=""];
+  "mr-review/review-repair-loop/body/repair-valid-objections" -> "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" [label="{{ steps.round.output.decision == 'repair' and steps.round.output.iteration < steps.round.output.iteration-limit and steps.repair-allowance.output.data.available }}"];
+  "mr-review/review-repair-loop/body/repair-valid-objections" -> "mr-review/review-repair-loop" [label="otherwise"];
+  "mr-review/review-repair-loop/body/repair-allowance" [label="repair-allowance\nshell",shape=box];
+  "mr-review/review-repair-loop/body/repair-allowance" -> "mr-review/review-repair-loop/body/repair-valid-objections" [label=""];
+  "mr-review/review-repair-loop/body/round" [label="round\nworkflow\nmr-review-round",shape=box];
+  "mr-review/review-repair-loop/body/round" -> "mr-review/review-repair-loop/body/repair-allowance" [label=""];
+  "mr-review/review-repair-loop" -> "mr-review/review-repair-loop/body/round" [label="{{ steps.round.output.decision == 'repair' and steps.fix.output.decision == 'candidate' and steps.round.output.iteration < steps.round.output.iteration-limit and steps.repair-allowance.output.data.available }}"];
+  "mr-review/review-repair-loop" -> "mr-review/review-exhausted" [label="false or native limit"];
+  "mr-review/bind" [label="bind\nshell",shape=box];
+  "mr-review/bind" -> "mr-review/review-repair-loop/body/round" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-review/bind" [label=""];
+}

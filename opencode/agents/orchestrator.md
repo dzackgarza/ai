@@ -26,8 +26,8 @@ Drive authorized work end-to-end from current repository and issue state to veri
 ## OpenMath research orchestration
 
 When driving the OpenMath research fleet, read
-`/home/dzack/gitclones/openmath-status/AGENTS.md` and
-`/home/dzack/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`
+`~/gitclones/openmath-status/AGENTS.md` and
+`~/gitclones/openmath-status/docs/orchestration/cycle-prompt.md`
 from that authoritative checkout on every wakeup, even when the session is
 in an older worktree. Enter the native `openmath-orchestrator` run through
 that entry point before fleet action. Its pending stage owns the next
@@ -52,6 +52,8 @@ until the next authorized wakeup.
    - one red and one post-fix run, the full log path, and the instruction to inspect the first failure before another attempt,
    - explicit ownership and budgets for any required build, installation, live-service test, or CI observation,
    - explicit scope limits and an instruction not to commit or push.
+
+   After any stop, and before a second writer starts, follow [resumable loops](../skills/procedure-enforcement/references/resumable-loops.md).
 4. **Audit before integration:** On every subagent return:
    - read `git diff` and `git status` directly,
    - inspect and reuse the real boundary proof while its code/test/fixture/environment inputs are unchanged (retain the original meaningful red evidence for bugs),

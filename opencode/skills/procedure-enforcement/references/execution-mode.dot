@@ -1,0 +1,27 @@
+digraph execution_mode {
+  rankdir=TB;
+  node [shape=diamond];
+  coordinator [label="Do the pieces have one common coordinator?"];
+  branch [label="Can the work of the new session land from a branch other than the target branch of the checkout?"];
+  parts [label="Are the pieces parts of one committable unit?"];
+  runs [label="Are the pieces runs of a workflow that has no commit step on the target branch?"];
+  paths [label="Does a part write a path that another part writes?"];
+  checks [label="Does a check of a part read a path that another part writes?"];
+  git [label="Does a worker change Git state?"];
+  node [shape=box];
+  shared; serialized; isolated; held;
+  coordinator -> branch [label="no"];
+  branch -> isolated [label="yes"];
+  branch -> held [label="no"];
+  coordinator -> parts [label="yes"];
+  parts -> runs [label="no"];
+  runs -> isolated [label="yes"];
+  runs -> serialized [label="no"];
+  parts -> paths [label="yes"];
+  paths -> serialized [label="yes"];
+  paths -> checks [label="no"];
+  checks -> serialized [label="yes or not known"];
+  checks -> git [label="no"];
+  git -> serialized [label="yes"];
+  git -> shared [label="no"];
+}

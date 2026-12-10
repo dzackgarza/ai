@@ -1,0 +1,97 @@
+schema_version: '1.0'
+workflow:
+  id: disk-repair
+  name: Disk repair of a worker
+  version: 4.1.0
+  description: Measure the worker's disk each day; when it is over 80% used or a project home holds a
+    copy of the research environment, remove duplication and leftovers; fail when the disk stays over
+    70% used.
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+  supersedes:
+    type: string
+    default: ''
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  attribute_result:
+    type: string
+    default: ''
+  correct_result:
+    type: string
+    default: ''
+steps:
+- id: measure
+  type: shell
+  timeout: 1800
+  output_format: json
+  run: python3 "$HOME/ai/spec-kit/workflows/disk.py" measure 1073741824 80
+- id: repair-if-due
+  type: if
+  condition: '{{ steps.measure.output.data.due == ''yes'' }}'
+  then:
+  - id: attribute
+    type: gate
+    verdict_input: attribute_result
+    message: 'Work unit: {{ inputs.work_unit }}. The worker''s disk is more than 80% used, or a project
+      home holds a copy of the research environment. Step measure of this run recorded its result in the
+      run''s state.json and in ~/repo/.specify/workflows/disk.json: `stores` lists each directory of 1
+      GiB or more below `roots` (the directory of the project homes and the shared home beside it) with
+      its size and the uid of its owner, and `uid` is the uid of this chat. `used_gib` less the sizes
+      of the two roots is the part of the disk that no chat can read. `copies` lists each copy of the
+      research environment (Sage image, elan, Lake packages, TeX) in a project home outside the shared
+      instance `openmath-env`: the worker has one instance of the environment, and every project runs
+      Sage, Lean, TeX, pandoc and Quarto from it. Write `stores.md` in the run directory. A store is a
+      directory whose content one tool wrote; take the deepest listed directory that holds the whole content.
+      Give each store one row: its path; its size; its owner uid; the tool that writes it, with the file
+      and line of the tool''s source that names the path (read the source; a name is not evidence; when
+      the source is not on this machine, write that); the other listed paths that hold a copy of the same
+      content; and the event that deletes the store, or `none`. attributed: each listed directory is in
+      a row or below the path of a row.'
+    options:
+    - attributed
+    - reject
+    on_reject: retry
+  - id: correct
+    type: gate
+    verdict_input: correct_result
+    message: 'The disk is more than 80% used; this pass ends when it is at most 70% used. The worker keeps
+      exactly one copy of each environment that work uses (the research image, each Lean toolchain version,
+      each Lake package tree), readable by every project; the disk fills only through duplication and
+      leftovers. Act on the stores in stores.md whose uid is this chat''s uid, largest first, and after
+      each one run `python3 "$HOME/ai/spec-kit/workflows/disk.py" floor 70`; stop when it prints met yes.
+      (1) Delete with `rm -rf` a trash, and a scratch or build directory of a run that is completed or
+      superseded. (2) Delete a store that is a second copy of content that another listed path holds and
+      every project can read: the same image digest, the same toolchain version, the same package revision.
+      Compare the stamps (image.json, the toolchain directory name, lake-manifest.json) before you delete.
+      Never delete the last readable copy of an environment, even when no process runs from it now. (3)
+      A linked worktree goes only through `speckit-flow reclaim`. (4) Authored content is not deleted:
+      records, `.ultramath` swarm records, data, notes, git objects. In stores.md record each deleted
+      path with its size and the copy that stays, and the owner and writer of each store that remains.
+      Each path in `copies` of this uid is deleted when the shared instance holds the same content. corrected:
+      the floor check prints met yes and no path of this uid in `copies` has a match in the shared instance,
+      or no store of this uid that (1), (2) or (3) covers remains.'
+    options:
+    - corrected
+    - reject
+    on_reject: retry
+  - id: floor
+    type: shell
+    output_format: json
+    run: python3 "$HOME/ai/spec-kit/workflows/disk.py" floor 70
+  - id: floor-not-met
+    type: if
+    condition: '{{ steps.floor.output.data.met != ''yes'' }}'
+    then:
+    - id: floor-not-met-failure
+      type: shell
+      strict: true
+      run: printf '%s\n' 'The disk is more than 70% used after this project removed its duplicates and
+        leftovers; stores.md of this run names the owner of each store that remains' >&2; exit 1

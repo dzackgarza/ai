@@ -1,0 +1,16 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-salvage";
+  "mr-salvage/end" [label="Native return",shape=doublecircle];
+  "mr-salvage/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-salvage/attempt-check" -> "mr-salvage/end" [label=""];
+  "mr-salvage/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-salvage/attempt-work" -> "mr-salvage/attempt-check" [label=""];
+  "mr-salvage/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-salvage/attempt-packet" -> "mr-salvage/attempt-work" [label=""];
+  "mr-salvage/bind" [label="bind\nshell",shape=box];
+  "mr-salvage/bind" -> "mr-salvage/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-salvage/bind" [label=""];
+}

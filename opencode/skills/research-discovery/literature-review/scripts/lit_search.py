@@ -15,10 +15,8 @@ OA_BASE_URL = "https://api.openalex.org"
 CR_BASE_URL = "https://api.crossref.org/works"
 PM_BASE_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
 
-# Timeout for all requests (seconds)
 REQUEST_TIMEOUT = 30
 
-# Env vars - NO hardcoded emails
 S2_API_KEY = os.getenv("SEMANTIC_SCHOLAR_API_KEY")
 OA_API_KEY = os.getenv("OPENALEX_API_KEY")
 USER_EMAIL = os.getenv(
@@ -53,12 +51,10 @@ def safe_get_year(item, *keys):
             if isinstance(val, int):
                 return val
             if isinstance(val, str):
-                # Try to extract year from string like "2023" or "2023-01-15"
                 year_str = val.split("-")[0].split(" ")[0]
                 if year_str.isdigit() and len(year_str) == 4:
                     return int(year_str)
             if isinstance(val, dict):
-                # Handle Crossref date-parts format
                 date_parts = val.get("date-parts")
                 if date_parts and isinstance(date_parts, list) and len(date_parts) > 0:
                     first_part = date_parts[0]
@@ -87,7 +83,6 @@ def search_s2(query, limit=10):
                 "data": [],
             }
         data = response.json()
-        # Normalize output to include doi field for deduplication
         results = []
         for paper in data.get("data", []):
             ext_ids = paper.get("externalIds") or {}
@@ -142,7 +137,6 @@ def search_oa(query, limit=10):
                         words[pos] = word
                 abstract = " ".join([words[p] for p in sorted(words.keys())])
 
-            # Safe venue extraction
             venue = None
             primary_loc = work.get("primary_location")
             if primary_loc and isinstance(primary_loc, dict):
@@ -188,7 +182,6 @@ def search_cr(query, limit=10):
         items = data.get("message", {}).get("items", [])
         results = []
         for item in items:
-            # Safe year extraction using helper
             year = safe_get_year(item, "published-print", "published-online", "created")
 
             results.append(
@@ -219,7 +212,6 @@ def search_cr(query, limit=10):
 def search_pm(query, limit=10):
     """Search PubMed using esearch + efetch for full abstracts and DOIs."""
     try:
-        # Step 1: esearch to get PMIDs
         search_url = f"{PM_BASE_URL}/esearch.fcgi"
         search_params = {
             "db": "pubmed",
@@ -236,7 +228,6 @@ def search_pm(query, limit=10):
         if not ids:
             return {"total": 0, "data": []}
 
-        # Step 2: efetch to get full records with abstracts
         fetch_url = f"{PM_BASE_URL}/efetch.fcgi"
         fetch_params = {
             "db": "pubmed",
@@ -250,7 +241,6 @@ def search_pm(query, limit=10):
         if fetch_res.status_code != 200:
             return {"error": f"efetch HTTP {fetch_res.status_code}", "data": []}
 
-        # Parse XML
         results = []
         root = ET.fromstring(fetch_res.content)
 
@@ -260,13 +250,11 @@ def search_pm(query, limit=10):
             if pmid_elem is not None:
                 pmid = pmid_elem.text
 
-            # Title
             title = None
             title_elem = article.find(".//ArticleTitle")
             if title_elem is not None:
                 title = "".join(title_elem.itertext())
 
-            # Abstract - combine all AbstractText elements
             abstract_parts = []
             for abs_elem in article.findall(".//AbstractText"):
                 label = abs_elem.get("Label", "")
@@ -277,7 +265,6 @@ def search_pm(query, limit=10):
                     abstract_parts.append(text)
             abstract = " ".join(abstract_parts) if abstract_parts else None
 
-            # Year
             year = None
             pub_date = article.find(".//PubDate/Year")
             if pub_date is not None and pub_date.text:
@@ -286,14 +273,12 @@ def search_pm(query, limit=10):
                 except ValueError:
                     pass
             if not year:
-                # Try MedlineDate
                 medline_date = article.find(".//PubDate/MedlineDate")
                 if medline_date is not None and medline_date.text:
                     parts = medline_date.text.split()
                     if parts and parts[0].isdigit():
                         year = int(parts[0])
 
-            # Authors
             authors = []
             for author in article.findall(".//Author"):
                 last = author.find("LastName")
@@ -304,19 +289,16 @@ def search_pm(query, limit=10):
                         name = f"{first.text} {name}"
                     authors.append(name.strip())
 
-            # Journal
             venue = None
             journal = article.find(".//Journal/Title")
             if journal is not None:
                 venue = journal.text
 
-            # DOI
             doi = None
             for aid in article.findall(".//ArticleId"):
                 if aid.get("IdType") == "doi":
                     doi = aid.text
                     break
-            # Also check ELocationID
             if not doi:
                 for eloc in article.findall(".//ELocationID"):
                     if eloc.get("EIdType") == "doi":
@@ -346,6 +328,12 @@ def search_pm(query, limit=10):
         return {"error": str(e), "data": []}
 
 
+def source_status(result):
+    if "error" in result:
+        return {"state": "failed", "error": result["error"]}
+    return {"state": "answered", "error": None}
+
+
 def deduplicate_by_doi(all_results):
     """Deduplicate results by DOI, keeping the first occurrence (with most metadata)."""
     seen_dois = set()
@@ -355,7 +343,6 @@ def deduplicate_by_doi(all_results):
     for result in all_results:
         doi = result.get("doi")
         if doi:
-            # Normalize DOI (lowercase, strip https://doi.org/ prefix)
             doi_normalized = (
                 doi.lower()
                 .replace("https://doi.org/", "")
@@ -365,7 +352,6 @@ def deduplicate_by_doi(all_results):
                 seen_dois.add(doi_normalized)
                 unique.append(result)
         else:
-            # Keep results without DOI (can't dedupe)
             no_doi.append(result)
 
     return unique + no_doi
@@ -375,7 +361,6 @@ def main():
     parser = argparse.ArgumentParser(description="Multi-Source Academic Search Tool")
     subparsers = parser.add_subparsers(dest="command")
 
-    # Search
     search_parser = subparsers.add_parser("search", help="Search for papers")
     search_parser.add_argument("query", help="Search query")
     search_parser.add_argument(
@@ -393,7 +378,6 @@ def main():
         help="Deduplicate results by DOI (auto-enabled for multi-source)",
     )
 
-    # Details (S2)
     details_parser = subparsers.add_parser("details", help="Get paper details (S2)")
     details_parser.add_argument("id", help="Paper ID (DOI, S2ID)")
 
@@ -410,17 +394,18 @@ def main():
         if args.source in ["pm", "all"]:
             output["pubmed"] = search_pm(args.query, args.limit)
 
-        # Flatten if only one source
         if len(output) == 1:
             print(json.dumps(list(output.values())[0], indent=2, ensure_ascii=False))
         else:
-            # Multi-source: deduplicate by default (or if --dedupe)
             if args.dedupe or args.source in ["both", "all"]:
                 all_data = []
                 for src_name, src_result in output.items():
                     all_data.extend(src_result.get("data", []))
                 deduped = deduplicate_by_doi(all_data)
                 combined = {
+                    "sources": {
+                        name: source_status(result) for name, result in output.items()
+                    },
                     "total_before_dedupe": sum(
                         len(r.get("data", [])) for r in output.values()
                     ),

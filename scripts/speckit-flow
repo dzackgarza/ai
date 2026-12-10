@@ -40,6 +40,7 @@ EXHAUSTION_STEPS = {
     "task-not-complete-failure", "planning-not-delivered-failure",
     "cycle-not-reconciled-failure", "task-planning-flaw-failure",
     "decomposition-not-complete-failure", "proposition-not-settled-failure",
+    "floor-not-met-failure",
 }
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
@@ -472,6 +473,8 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
     if (directory / "holder").is_file():
         entry["holder"] = (directory / "holder").read_text().strip()
         entry["handed"] = handovers(directory)
+    if state["workflow_id"] == "review":
+        entry["request"] = inputs["request"]
     if retired_graph(state, inputs):
         entry["state"] = "retired_workflow"
         return entry
@@ -490,7 +493,12 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
         entry["request"] = str(request)
         entry["state"] = "review_" + reviews.get(request.resolve(), "pending")
     elif state["status"] == "failed":
-        entry["state"] = "unsettled" if name == "proposition-not-settled-failure" else "failed"
+        if name == "proposition-not-settled-failure":
+            entry["state"] = "unsettled"
+        elif name in EXHAUSTION_STEPS:
+            entry["state"] = "exhausted"
+        else:
+            entry["state"] = "failed"
     elif request and name.startswith("await-"):
         entry["request"] = str(request)
         entry["state"] = "review_issued"
@@ -502,6 +510,48 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
 def index_root() -> Path:
     root = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip()).parent
     return next((parent for parent in reversed(root.parents) if (parent / ".specify").is_dir()), root)
+
+
+def private(root: Path, common: Path, name: str) -> Path:
+    path = root / ".specify/workflows" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if subprocess.run(["git", "check-ignore", "-q", str(path)], cwd=root).returncode:
+        with (common / "info/exclude").open("a") as exclude:
+            exclude.write(f"\n/.specify/workflows/{name}\n")
+    return path
+
+
+def held(worktree: Path) -> str:
+    if Path.cwd().is_relative_to(worktree):
+        return "this command runs in it"
+    for record in sorted(worktree.glob("**/.specify/workflows/runs/*/state.json")):
+        state = json.loads(record.read_text())
+        if state["status"] != "completed":
+            return f"run {state['run_id']} is {state['status']}"
+    if subprocess.check_output(["git", "status", "--porcelain"], cwd=worktree, text=True).strip():
+        return "it has uncommitted or untracked files"
+    if not subprocess.check_output(["git", "branch", "-r", "--contains", "HEAD"], cwd=worktree, text=True).strip():
+        return "its HEAD is on no remote branch"
+    return ""
+
+
+def reclaim() -> dict:
+    root = index_root()
+    common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip())
+    subprocess.run(["git", "worktree", "prune"], check=True)
+    listed = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"], text=True).split("\0")
+    report = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "removed": [], "kept": []}
+    for worktree in [Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree ")][1:]:
+        reason = held(worktree)
+        if not reason:
+            reason = subprocess.run(["git", "worktree", "remove", str(worktree)], capture_output=True, text=True).stderr.strip()
+        if reason:
+            report["kept"].append({"path": str(worktree), "reason": reason})
+            continue
+        report["removed"].append(str(worktree))
+    report["free_bytes"] = shutil.disk_usage(root).free
+    private(root, common, "reclaim.json").write_text(json.dumps(report, indent=1) + "\n")
+    return report
 
 
 def publish_lanes() -> None:
@@ -517,11 +567,11 @@ def publish_lanes() -> None:
         lane(state, reviews) for state in states
         if state["status"] != "completed" and state["run_id"] not in superseded and state["workflow_id"] in WORKFLOWS
     ]
-    index = root / ".specify/workflows/lanes.json"
-    index.parent.mkdir(parents=True, exist_ok=True)
-    if subprocess.run(["git", "check-ignore", "-q", str(index)], cwd=root).returncode:
-        with (common / "info/exclude").open("a") as exclude:
-            exclude.write("\n/.specify/workflows/lanes.json\n")
+    retired = {entry["run_id"] for entry in runs if entry["state"] == "retired_workflow"}
+    for entry in runs:
+        if entry["workflow"] == "review" and Path(entry["request"]).parts[-3] in retired:
+            entry["state"] = "retired_workflow"
+    index = private(root, common, "lanes.json")
     with (common / "speckit-lanes.lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
         lanes = json.loads(index.read_text()) if index.is_file() else {}
@@ -694,6 +744,11 @@ def main() -> None:
     commands.add_parser(
         "lanes", help="Publish and print the lane index: the open runs of every checkout of this repository, with their states."
     )
+    commands.add_parser(
+        "reclaim",
+        help="Remove each linked worktree of this repository that is clean, pushed and has no open run; "
+        "write the report to .specify/workflows/reclaim.json and print it.",
+    )
     inspect = commands.add_parser(
         "next", help="Return the exact pending stage and permitted outcomes."
     )
@@ -752,7 +807,7 @@ def main() -> None:
     if root_override:
         os.chdir(Path(root_override).resolve(strict=True))
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
-    if not Path(".specify").is_dir() or Path(".specify").is_symlink():
+    if args.command not in {"lanes", "reclaim"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
     if args.command == "check-proof":
@@ -769,6 +824,10 @@ def main() -> None:
         return
     if args.command == "lanes":
         root = index_root()
+        common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip())
+        index = private(root, common, "lanes.json")
+        if not index.is_file():
+            index.write_text("{}\n")
         listed = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"], cwd=root, text=True).split("\0")
         checkouts = set()
         for top in [root, *(Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree "))]:
@@ -781,7 +840,10 @@ def main() -> None:
             os.environ["SPECIFY_INIT_DIR"] = directory
             with lock():
                 pass
-        print((root / ".specify/workflows/lanes.json").read_text(), end="")
+        print(index.read_text(), end="")
+        return
+    if args.command == "reclaim":
+        print(json.dumps(reclaim(), indent=1))
         return
     if args.command == "attempt":
         print(json.dumps(count_attempt(run_state(args.run_id))))
@@ -955,7 +1017,7 @@ def main() -> None:
                         and predecessor.get("current_step_id") in EXHAUSTION_STEPS
                     ):
                         raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
-                elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator"}:
+                elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator", "disk-repair"}:
                     raise SystemExit("Explicit reassignment requires a repaired research workflow or exhausted general graph.")
                 if args.workflow == "openmath-orchestrator" and work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                     raise SystemExit("Use the predecessor's original cycle identity.")
@@ -1203,7 +1265,15 @@ def main() -> None:
             for name, value in inputs.items()
             for part in ("--input", f"{name}={value}")
         ]
-        output(describe(native("resume", args.run_id, *options), include_context=True))
+        resumed = native("resume", args.run_id, *options)
+        if "unit-landed" in ((resumed.get("gate") or {}).get("step_id") or "").split(":"):
+            passed = {**{name: "" for name in inputs}, "unit_landed_result": "next_unit"}
+            resumed = native(
+                "resume",
+                args.run_id,
+                *[part for name, value in passed.items() for part in ("--input", f"{name}={value}")],
+            )
+        output(describe(resumed, include_context=True))
 
 
 if __name__ == "__main__":

@@ -58,6 +58,10 @@ Results are automatically deduplicated by DOI.
 python3 scripts/lit_search.py search "impact of glycyrrhiza on bifidobacterium" --limit 5 --source all
 ```
 
+With more than one source, the output lists each requested source under `sources`, with
+its state (`answered` or `failed`) and its error. A failed source is not a clean miss. Apply
+[[zotero/SKILL#external-source-cascades|External-source cascades]] to the search status.
+
 ### 2. Targeted Search
 
 - **OpenAlex** (`oa`): Fast and comprehensive, good abstracts.

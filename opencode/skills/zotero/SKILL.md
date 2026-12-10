@@ -353,6 +353,86 @@ the Markdown under `/tmp` or `/var/tmp`, then
 `just attach-extraction <KEY> /tmp/<KEY>_extracted.md`. Do not bypass the loop for
 library items; it owns the trust model.
 
+## External-source cascades
+
+This section governs a loop that asks several external sources about each item of a
+batch: the metadata proof cascade
+([[zotero/zotero-metadata-proof|zotero-metadata-proof]]) and the PDF acquisition
+ladder (`PDF_ACQUISITION.md` in `zotero-library`). One dead source can stall the whole
+batch. A cascade without timeouts ran for about two hours. With hard HTTP timeouts and
+its quota-dead source disabled, the same case ran for 44 seconds and gave a legitimate
+`needs_review`. The cause is in commit `172b0351f44e99e224830a276290c6df19df76ae` of
+`dzackgarza/zotero-library` (2026-06-21): `urllib.urlopen` had no timeout, and Google
+Books, early in the cascade with a spent daily quota, cost about 155 seconds of retry
+backoff for nearly every book. The report that records the case is
+`global/references/claude-workstream-inefficiency-report-2026-06-16-to-2026-06-23`
+in the agent-memory vault, lines 138-147.
+
+### Bounds before the loop
+
+Before the first call, write these in the work state of the run:
+
+- the source order;
+- a timeout for each call;
+- the number of attempts for one source;
+- a budget for one item, in calls;
+- a budget for the batch, in calls or items.
+
+Choose the numbers for the batch. Do not start the loop without them.
+
+### Disposition of each source for each item
+
+For each item, write the item identity (key, citekey, creator, title) and one
+disposition for each source in the work state that the workflow already has: the review
+notes of the proof capsule, the batch report, or the `work.md` of the run. Add no file.
+
+| Disposition | Meaning |
+| --- | --- |
+| `queried` | The source answered. The answer is a record or a clean miss. |
+| `inapplicable` | The source cannot hold this item (an arXiv rung for a book). |
+| `disabled` | The batch switched the source off before the item. |
+| `quota-dead` | The source refused for quota. |
+| `unavailable` | The source failed with an outage, a network error or a bad body. |
+| `timed out` | The call exceeded the timeout. |
+| `unqueried` | The loop did not call the source for this item. |
+
+The PDF ladder keeps the outcome words of its ledger (`attached`, `verified`,
+`needs-vision`, `absent`, `gated`, `transient`). Read `attached`, `verified`,
+`needs-vision`, `absent` and `gated` as `queried`. Read `transient` as `quota-dead`,
+`unavailable` or `timed out`, as its evidence says. Do not rename the ledger words.
+
+A source that is `quota-dead`, `disabled` or `unavailable` is not called again in the
+batch. A source that is `timed out` gets its second attempt only after each other
+source has had its first.
+
+### Decision and search status
+
+The decision (`approved`, `needs_review`, not approved) comes only from the evidence
+rules of the workflow. The search status says how far the search went. Write both.
+
+| Search status | Meaning | The report may claim |
+| --- | --- | --- |
+| `decided` | The evidence rules gave a decision before each source was asked. | The decision. Nothing about exhaustion. |
+| `exhausted` | Each applicable source is `queried`. | "No source has a match." |
+| `incomplete` | A budget ended, the run stopped, or a source failed, and a source is `unqueried` or failed. | The open sources, by name. |
+
+A `needs_review` with status `decided` is legitimate. An `incomplete` search never
+claims exhaustion.
+
+Examples:
+
+| Item | Decision | Search status |
+| --- | --- | --- |
+| The PDF shows an ISBN. The exact-ID record describes the hardcover, and the PDF is a paperback. Lane 2 gives `needs_review` with no further search. | `needs_review` | `decided` |
+| The PDF has no ID. A title and creator search ran at each applicable source. Each answered with no clean match. | `needs_review` | `exhausted` |
+| The PDF has no ID. The first source timed out, the second is `quota-dead`, and the third is `unqueried` because the item budget ended. | `needs_review` | `incomplete`: name the three sources |
+
+### Resume and reports
+
+A later agent reads the dispositions and asks no `queried` source again for that item.
+A pull request that carries results of such a cascade states the search status of the
+affected items in its description.
+
 ## Scope boundary
 
 This skill covers **reading and mutating the live Zotero library on this workstation**

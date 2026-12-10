@@ -117,7 +117,7 @@ script:
 python ~/.agents/skills/reading-transcripts/scripts/parse_transcript.py --harness <type> <identifier>
 ```
 
-Supported harnesses: `claude`, opencode, [[codex/SKILL|codex]], `kilocode`, `gemini`, `agy`, `qwen`, `amp`
+Supported harnesses: `claude`, opencode, [[codex/SKILL|codex]], `kilocode`, `gemini`, `agy`, `qwen`
 
 The parser script automatically extracts user prompts, assistant text, thinking blocks,
 tool calls, and truncated tool results, outputting them in a clean, chronological
@@ -232,4 +232,3 @@ These directories serve as the 100% provable source of truth.
 | **Antigravity CLI (`agy`)** | Conversation database per session | The parser uses the official `agy acp` `session/load` history replay with the conversation ID |
 | **Kilocode** | Flat JSON Array per task | `~/.kilocode/cli/global/tasks/<taskId>/api_conversation_history.json` |
 | **OpenCode** | SQLite: `~/.local/share/opencode/opencode.db` (tables `session_v2`, `session_message` with `session_id`, `type`, `seq`, `time_created`, JSON `data`) | Delegated via `uvx --from git+https://github.com/dzackgarza/opencode-manager.git ocm transcript <session_id>`. |
-| **Amp CLI** | Abstracted Cloud/Local | Hidden *(Exported via CLI `amp threads markdown`)* |

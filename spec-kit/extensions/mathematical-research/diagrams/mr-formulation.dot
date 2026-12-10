@@ -1,0 +1,30 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-formulation";
+  "mr-formulation/end" [label="Native return",shape=doublecircle];
+  "mr-formulation/exhausted" [label="exhausted\nif",shape=diamond];
+  "mr-formulation/exhausted/then/exhausted-check" [label="exhausted-check\nshell",shape=box];
+  "mr-formulation/exhausted/then/exhausted-check" -> "mr-formulation/end" [label=""];
+  "mr-formulation/exhausted/then/exhausted-work" [label="exhausted-work\nworkflow\nmr-execute",shape=box];
+  "mr-formulation/exhausted/then/exhausted-work" -> "mr-formulation/exhausted/then/exhausted-check" [label=""];
+  "mr-formulation/exhausted/then/exhausted-packet" [label="exhausted-packet\nshell",shape=box];
+  "mr-formulation/exhausted/then/exhausted-packet" -> "mr-formulation/exhausted/then/exhausted-work" [label=""];
+  "mr-formulation/exhausted/then/exhausted-context" [label="exhausted-context\nshell",shape=box];
+  "mr-formulation/exhausted/then/exhausted-context" -> "mr-formulation/exhausted/then/exhausted-packet" [label=""];
+  "mr-formulation/exhausted" -> "mr-formulation/exhausted/then/exhausted-context" [label="{{ steps.attempt-check.output.data.decision == 'needs_revision' }}"];
+  "mr-formulation/exhausted" -> "mr-formulation/end" [label="otherwise"];
+  "mr-formulation/attempts" [label="attempts\ndo-while\nmax 8",shape=diamond];
+  "mr-formulation/attempts/body/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-formulation/attempts/body/attempt-check" -> "mr-formulation/attempts" [label=""];
+  "mr-formulation/attempts/body/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-formulation/attempts/body/attempt-work" -> "mr-formulation/attempts/body/attempt-check" [label=""];
+  "mr-formulation/attempts/body/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-formulation/attempts/body/attempt-packet" -> "mr-formulation/attempts/body/attempt-work" [label=""];
+  "mr-formulation/attempts" -> "mr-formulation/attempts/body/attempt-packet" [label="{{ (steps.attempt-check.output.data.decision == 'needs_revision') and steps.attempt-packet.output.data.iteration < steps.attempt-packet.output.data.iteration_limit }}"];
+  "mr-formulation/attempts" -> "mr-formulation/exhausted" [label="false or native limit"];
+  "mr-formulation/bind" [label="bind\nshell",shape=box];
+  "mr-formulation/bind" -> "mr-formulation/attempts/body/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-formulation/bind" [label=""];
+}

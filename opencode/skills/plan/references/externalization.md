@@ -211,7 +211,7 @@ For nontrivial implementation work:
 10. Verify the issue tree, milestone assignments, PR body, and wiki projection
     preserve the finalized plan without semantic invention.
 
-The issue remains the place to resume the plan and update task progress.
+The issue keeps intake, requirements and acceptance evidence. Resume the work as [Resuming an assignment](../../../../spec-kit/workflows/README.md#resuming-an-assignment) states.
 
 ## Draft PR Body Requirements
 

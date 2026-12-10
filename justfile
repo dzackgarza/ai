@@ -26,7 +26,7 @@ skill_config_dir := home / ".config" / "skill"
 skill_config := skill_config_dir / "config.toml"
 
 
-specify_cli_release := "v1.4.4-dzack.1"
+specify_cli_release := "v1.4.4-dzack.2"
 
 
 tmux_conf := dotfiles_dir / "tmux.conf"
@@ -60,11 +60,16 @@ test-tmux-opencode-restore:
 test-fallback-runtime:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback_runtime.py" RateLimitFallbackRuntimeTest.test_recovered_session_uses_ordered_whitelist
 
+[doc("Check that the combined multi-source literature search output reports each source with its state and error.")]
+test-lit-search:
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with requests python "{{ justfile_directory() }}/opencode/scripts/tests/test_lit_search.py"
+
 [doc("Validate repository Markdown entrypoints and installed-skill WikiLinks.")]
 [private]
 test:
     @just --justfile {{ justfile() }} check-markdown README.md AGENTS.md AGENTS.global.md
     @just --justfile {{ justfile() }} check-skill-wikilinks
+    @just --justfile {{ justfile() }} check-skill-frontmatter
     @just --justfile {{ justfile() }} _test-skill-cli
     @python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback.py"
 
@@ -109,6 +114,7 @@ install:
              "{{ agents_home }}" "{{ kilocode_home }}" "{{ opencode_root }}" "{{ home }}/.config/agents"
 
     ln -snf "{{ agents_md }}" "{{ claude_home }}/CLAUDE.md"
+    ln -snfT "{{ opencode_dir }}/workflows" "{{ claude_home }}/workflows"
     ln -snf "{{ agents_md }}" "{{ codex_home }}/AGENTS.md"
     ln -snf "{{ agents_md }}" "{{ gemini_home }}/GEMINI.md"
     ln -snf "{{ agents_md }}" "{{ kilo_home }}/AGENTS.md"
@@ -265,8 +271,20 @@ test-speckit-recovery:
     python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
-test-research-task-workflow:
-    python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py"
+test-research-task-workflow case="":
+    python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py" {{ case }}
+
+[doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
+test-openmath-orchestrator case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
+
+[doc("Check the disk measurement and the walk of a disk-repair run.")]
+test-disk-repair case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}
+
+[doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
+test-reclaim case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py {{ case }}
 
 [doc("Check the Lean reduction guard of a proof run against its fixture project.")]
 test-lean-reduction:
@@ -360,11 +378,6 @@ reset-sandbox:
         find /var/sandbox/execa -mindepth 1 -maxdepth 1 -exec rm -rf {} +
     fi
     {{ repo }}/scripts/scaffold-sandbox.sh
-
-[doc("Run a named OpenCode microagent with additional arguments.")]
-[private]
-run-microagent *args:
-    @cd {{ repo }}/opencode && uv run --python .venv/bin/python llm-run {{ args }}
 
 [doc("Build the full OpenCode pipeline in canonical order.")]
 [private]
@@ -564,6 +577,28 @@ check-skill-wikilinks:
     lychee --offline --no-progress --include-wikilinks \
         --base-url "$vault/skills" --fallback-extensions md \
         --include '/SKILL' "${skill_files[@]}"
+
+[doc("Validate each installed skill with the official Agent Skills validator at a pinned revision.")]
+[private]
+check-skill-frontmatter:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    exempt="reading-transcripts design-taste-frontend"
+    uvx --from "git+https://github.com/agentskills/agentskills@83021e2be457a9b6679148719c1f6074f0ad975e#subdirectory=skills-ref" \
+        python -I -c '
+    import sys
+    from pathlib import Path
+    from skills_ref import validate
+    exempt = set(sys.argv[2].split())
+    failed = False
+    for skill in sorted(Path(sys.argv[1]).iterdir()):
+        if not (skill / "SKILL.md").is_file():
+            continue
+        for message in validate(skill):
+            print(skill.name + ": " + message)
+            failed = failed or skill.name not in exempt
+    sys.exit(1 if failed else 0)
+    ' "{{ skills_dir }}" "$exempt"
 
 [private]
 check-markdown *args:

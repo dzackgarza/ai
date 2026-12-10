@@ -36,6 +36,7 @@ instructions; the rest is the owner's.
 | A workflow that an engine executes | Spec Kit workflow YAML (`~/ai/spec-kit/workflows/`), driven by `speckit-flow` |
 | Any other state machine or decision procedure | A TLA+ module checked by TLC (`just machine`), with code that implements the checked model |
 | A dependency graph or pipeline | A DOT digraph checked by Graphviz |
+| A loop of units that workers carry out in rounds, and writers that share a checkout | [[procedure-enforcement/references/resumable-loops|Resumable loops and shared checkouts]] |
 
 A new machine that no library or reference owns is hand-rolling and needs the
 owner's approval (global instructions, "Never write a state machine or a graph

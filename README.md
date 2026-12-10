@@ -7,7 +7,7 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 
 ## Working in this repo
 
-`/home/dzack/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
+`~/ai/AGENTS.global.md` is the one authored instruction file on this machine; every repo and harness instruction entrypoint is a symlink to it.
 
 - `AGENTS.global.md` owns policy and skill routing. `opencode/skills/` is the assembled skills vault, including symlinks to skills that live in other repos.
 - `opencode/agents/` owns the hand-written OpenCode agent definitions.
@@ -72,7 +72,7 @@ just install
 # Register the private Just recipe check and both Stop hooks for Claude Code and Codex
 python3 hooks/install-just-privacy.py
 
-# Build OpenCode config and materialize agents (required)
+# Build the OpenCode config and validate the agents (required)
 just build
 
 # Sync MCP configurations across all harnesses
@@ -355,8 +355,6 @@ prompt.
 **Gemini CLI** ([docs](https://geminicli.com/docs/cli/system-prompt/)):
 
 Set `GEMINI_SYSTEM_MD` environment variable.
-**Note:** `just install` automatically configures this in your shell RC files to point
-to the interactive agent at `opencode/agents/interactive.md`.
 
 ```bash
 # Use .gemini/system.md in project (fixed path)
@@ -713,66 +711,13 @@ or `with:` inputs in this repository.
 
 ## Environment Configuration
 
-The AI Configuration repository uses a modular approach for managing environment
-variables:
+`~/ai/.envrc` holds the repository-local environment. It exports `QWEN_SYSTEM_MD`, the path of
+`opencode/agents/interactive.md`, through direnv's `expand_path`, so the value follows the checkout.
+The file sets no Gemini variable and defines no `codex` wrapper.
 
-- Repository-local environment variables are stored in `~/ai/.envrc`
-
-- The `just install` command adds a reference to source this file in your shell
-  configuration (`.bashrc` or `.zshrc`)
-
-- This approach keeps environment configuration tied to the repository while keeping
-  shell configuration clean
+`just install` adds only the tmux resurrection alias to `.bashrc` and `.zshrc`. It does not source
+`.envrc`.
 
 ## LLM Tooling
 
-Prompt templating and model execution now live in two standalone public repos:
-
-- `llm-templating-engine` — Jinja-style prompt/snippet library with structured bindings
-  and JSON CLI interfaces
-
-- `llm-runner` — template-driven model execution, provider handling, structured output,
-  and response-template post-processing
-
-This repo consumes both through GitHub-backed `uv` dependencies declared in:
-
-- `scripts/pyproject.toml`
-
-- `opencode/pyproject.toml`
-
-Local convenience recipe:
-
-- `just run-microagent` — passthrough to the canonical `llm-run` CLI in `opencode/.venv`
-
-Example local use:
-
-```bash
-cat <<'EOF' | just run-microagent
-{
-  "template": {
-    "path": "/tmp/evaluator.md"
-  },
-  "bindings": {
-    "data": {
-      "subject": "..."
-    }
-  },
-  "overrides": {
-    "models": ["groq/llama-3.3-70b-versatile"]
-  }
-}
-EOF
-```
-
-Materialize `/tmp/evaluator.md` first with
-`cd opencode && uv run ai-prompts get micro-agents/evaluator > /tmp/evaluator.md`.
-
-For ad hoc one-offs without syncing this repo, use the public upstream CLIs directly:
-
-```bash
-uvx --from git+https://github.com/dzackgarza/llm-templating-engine.git llm-template-render --help
-uvx --from git+https://github.com/dzackgarza/llm-runner.git llm-run --help
-```
-
-Run `cd /home/dzack/ai/opencode && uv run --python .venv/bin/python llm-run --help` for
-the canonical local CLI usage.
+For a one-off model call outside the conversation, use `claude -p`.

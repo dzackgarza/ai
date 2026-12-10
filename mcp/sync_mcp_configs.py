@@ -45,14 +45,12 @@ class HarnessFormat:
     local_type: str | None = None
     command_as_list: bool = False
     args_key: str | None = "args"
-    # opencode's McpLocalConfig calls this "environment"; everyone else says "env".
     env_key: str = "env"
     include_enabled: bool = False
     json_path: str = "mcp"
     is_toml: bool = False
 
 
-# Map of harness names to their formatting requirements
 HARNESS_FORMATS = {
     "opencode": HarnessFormat(
         name="opencode",
@@ -70,7 +68,7 @@ HARNESS_FORMATS = {
     ),
     "amp": HarnessFormat(
         name="amp",
-        json_path="amp.mcpServers",  # Dotted but literal key support added below
+        json_path="amp.mcpServers",
     ),
     "kilo": HarnessFormat(
         name="kilo",
@@ -96,6 +94,12 @@ HARNESS_FORMATS = {
     ),
 }
 
+
+PROJECT_FILES = {
+    "claude": (".mcp.json", "mcpServers"),
+    "opencode": ("opencode.json", "mcp"),
+    "codex": (".codex/config.toml", "mcp_servers"),
+}
 
 ENV_TOKEN_PATTERN = re.compile(r"\{env:([^}]+)\}")
 RECOMMENDED_SYNC_RECIPE = "just sync-mcp-configs"
@@ -174,14 +178,30 @@ def build_server_config(config: dict, server_type: str, fmt: HarnessFormat) -> d
     return result
 
 
+def existing_project_dirs(server_config: dict) -> list[Path]:
+    return [d for d in map(expand_path, server_config.get("projects", [])) if d.is_dir()]
+
+
 def build_mcp_config_for_harness(
-    yaml_config: dict, harness_name: str, fmt: HarnessFormat
+    yaml_config: dict,
+    harness_name: str,
+    fmt: HarnessFormat,
+    project_dir: Path | None = None,
 ) -> dict:
     """Build a complete MCP config dict for a specific harness."""
     mcp_servers = {}
 
     for name, server_config in yaml_config.get("common", {}).items():
         if not server_config.get("enabled", True):
+            continue
+
+        projects = server_config.get("projects")
+        if project_dir is not None:
+            if project_dir not in map(expand_path, projects or []):
+                continue
+        elif projects and (
+            harness_name in PROJECT_FILES or not existing_project_dirs(server_config)
+        ):
             continue
 
         if server_config.get("preserve", False):
@@ -244,7 +264,6 @@ def set_nested_value(config: dict, json_path: str, value: Any) -> None:
     """Set a value in a nested dict using dot notation path.
     Supports literal keys with dots if they are already present.
     """
-    # Special case: if the key exists literally, use it (Amp case)
     if json_path in config:
         config[json_path] = value
         return
@@ -313,14 +332,17 @@ def sync_toml_harness(
     toml_key: str,
     dry_run: bool = False,
     preserve: set[str] | None = None,
+    create_missing: bool = False,
 ) -> bool:
     """Sync MCP configuration to a TOML harness."""
-    if not config_path.exists():
+    if not config_path.exists() and not create_missing:
         print(f"  ERROR: Config file not found: {config_path}")
         return False
 
-    with open(config_path) as f:
-        config = tomlkit.parse(f.read())
+    config = tomlkit.document()
+    if config_path.exists():
+        with open(config_path) as f:
+            config = tomlkit.parse(f.read())
 
     if preserve:
         mcp_servers = carry_over_preserved(
@@ -338,12 +360,45 @@ def sync_toml_harness(
         print(f"  MCP servers: {list(mcp_servers.keys())}")
         return True
 
+    config_path.parent.mkdir(parents=True, exist_ok=True)
     with open(config_path, "w") as f:
         f.write(tomlkit.dumps(config))
 
     print(f"  ✓ Updated {config_path}")
     print(f"  MCP servers: {list(mcp_servers.keys())}")
     return True
+
+
+def sync_projects(yaml_config: dict, dry_run: bool, only: str | None) -> None:
+    directories = sorted(
+        {
+            expand_path(d)
+            for server_config in yaml_config.get("common", {}).values()
+            if server_config.get("enabled", True)
+            for d in server_config.get("projects", [])
+        }
+    )
+    for directory in directories:
+        if not directory.is_dir():
+            print(f"Skipping project {directory}: directory does not exist on this host\n")
+            continue
+        for name, harness_config in yaml_config.get("harnesses", {}).items():
+            if name not in PROJECT_FILES or (only and only != name):
+                continue
+            if not harness_config.get("enabled", True):
+                continue
+            relative, key = PROJECT_FILES[name]
+            fmt = HARNESS_FORMATS[name]
+            mcp_servers = build_mcp_config_for_harness(yaml_config, name, fmt, directory)
+            if not mcp_servers:
+                continue
+            print(f"Syncing {name} for project {directory}...")
+            target = directory / relative
+            if fmt.is_toml:
+                sync_toml_harness(target, mcp_servers, key, dry_run, create_missing=True)
+            else:
+                sync_json_harness(target, mcp_servers, key, dry_run)
+            print()
 
 
 def main():
@@ -376,7 +431,6 @@ def main():
 
         print(f"Syncing {name}...")
 
-        # Get format descriptor
         if name not in HARNESS_FORMATS:
             print(
                 f"  ERROR: Unknown harness format '{name}'. Valid formats are: {', '.join(HARNESS_FORMATS.keys())}"
@@ -404,7 +458,6 @@ def main():
                 config_file_path, mcp_servers, json_path, args.dry_run, preserve
             )
 
-            # Special case for OpenCode skeleton
             if name == "opencode":
                 skeleton = config_file_path.parent / "configs" / "config_skeleton.json"
                 if skeleton.exists():
@@ -415,6 +468,8 @@ def main():
         if not success:
             print(f"  ✗ Failed to sync {name}")
         print()
+
+    sync_projects(yaml_config, args.dry_run, args.harness)
 
     print("Done!" if not args.dry_run else "Dry run complete!")
 

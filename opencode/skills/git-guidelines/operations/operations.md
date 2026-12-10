@@ -347,7 +347,6 @@ Completion still requires all applicable checks and findings to be resolved.
 Returned review feedback is owned by [[pr-feedback-triage/SKILL|pr-feedback-triage]].
 Load that skill before using GitHub mechanics; it owns collection, policy-routed disposition, first-principles remediation, thread-local replies, resolution, and convergence.
 This leaf supplies only staging, commit, push, authentication, and API mechanics.
-The review thread or comment surface is the only disposition audit trail; do not create a top-level disposition ledger or a tracked review-log file.
 
 ### Jules Review Delegation
 
@@ -374,6 +373,44 @@ before handoff:
 Do not file speculative bugs. Do not create issues for vague dissatisfaction without an
 observed example. Do not bury observed owned-repo defects only in memory; memory can note
 the durable lesson, but the actionable project gap belongs on GitHub.
+
+### Validate the need before retaining or assigning work
+
+Establish the need before filing. Before triaging, changing, closing or taking an
+existing issue (including one selected by `itree next`), read its original outcome,
+requirements, comments and owner decisions. Separate the intended result from its
+motivating evidence, suggested implementation, and later administrative tasks.
+Check current source, behavior and delivery evidence against that original result.
+
+- A requested feature, design question or research objective is a need in its own
+  right; it need not report a defect. Preserve its actual scope and acceptance.
+  A new implementation, corrected research premise or missing reproduction does
+  not establish that the objective is obsolete.
+- Close as completed only when evidence establishes the entire valid result. Retire
+  an issue as not planned when its actual objective was withdrawn, its sole
+  motivating premise is refuted, or its target is obsolete and no independent
+  outcome remains. For a duplicate, identify the existing owner and establish that
+  it covers the same requirements, users, data, scope and acceptance, not just
+  related functionality or a common architectural term.
+- If some requirements remain, retain them at their owner and remove only the
+  obligations actually discharged or invalidated. Do not replace an unanswered
+  research question with a documentation correction or discard a product feature
+  because another product uses similar concepts.
+- If an agent's report alleges a defect and its premise fails, do not keep its
+  issue number alive by inventing source archaeology, a replacement investigation
+  or process work. Would the established remaining need justify filing an issue
+  today? Prior acceptance lists alone are not evidence of a need.
+
+Before closing or reducing scope, cite the original outcome and the evidence
+that discharges or invalidates each removed requirement in the correction comment.
+When evidence is insufficient to make that disposition, retain the original valid
+obligation; do not manufacture a new task to explain the uncertainty.
+Use `itree` for governed closure and placement; tree validity is not issue validity.
+
+A replacement runner may make a defect of the retired runner moot, but it does
+not answer a study of the quality of the reviews that agents produce. A report
+whose alleged failure never occurred and which has no other intended outcome
+does not warrant a new study just to keep the issue open.
 
 ### Filing Issues
 

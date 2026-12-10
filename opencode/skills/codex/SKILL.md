@@ -1,9 +1,9 @@
 ---
 name: codex
 description: "Use when delegating a coding task to the OpenAI Codex CLI."
-version: 1.0.0
 license: MIT
 metadata:
+  version: 1.0.0
   hermes:
     tags:
     - Coding-Agent
