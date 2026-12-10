@@ -17,6 +17,12 @@ SAGE_ISSUE = "https://github.com/dzackgarza/sage/issues/23"
 QUAL = "dzackgarza/new-qual-site"
 QUAL_FEATURE = "specs/200-reader-facing-editorial"
 QUAL_BASE = "d6140f1632545d93cc064ae6100e118b2deb756b"
+RESEARCH = "dzackgarza/research"
+RESEARCH_FEATURE = "specs/797-coble-relative-moduli"
+RESEARCH_REVISION = "4cc0b135a98e6207021e772fa8cf54f67a946270"
+RESEARCH_AUTHORITY = "https://github.com/dzackgarza/research/issues/797#issuecomment-7457686517"
+STATEMENT, STATEMENT_CHECKOUT = "d83af3d9", ".scratch/wt666"
+SOLUTION_MODULE, BUDGET = "LeanCategories.CobleResearch.OneNodeBoundary.Solution", "6"
 COMPLETED, EXHAUSTED, HELD = "1c0e5a11", "2e7ba5ed", "3a9d41c2"
 PREFIX = "git -C ~/ai pull -q --ff-only && cd ~/repo/{} && "
 FIRST_UNCOVERED = "corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARDENSEOPEN.md"
@@ -250,6 +256,71 @@ class AllocateTest(unittest.TestCase):
             ("not_ready", ".", f"{SAGE_FEATURE}:T002", reason),
             entry,
         )
+
+    def research(self):
+        files = {
+            f"{RESEARCH_FEATURE}/{name}": (FIXTURES / "allocate-statement" / name).read_text()
+            for name in ("spec.md", "plan.md", "tasks.md")
+        }
+        approved, origin = self.repository(RESEARCH, "main", files)
+        self.plan = self.command("git", "rev-parse", "HEAD", cwd=approved).stdout.strip()
+        self.publish_origin(approved, origin)
+        comments = self.home / "research-comments.ndjson"
+        comments.write_text((FIXTURES / "allocate-statement/comments.ndjson").read_text().replace(RESEARCH_REVISION, self.plan))
+        self.answer("itree", ["next", RESEARCH, "--json"], FIXTURES / "allocate-statement/itree-next.json")
+        self.answer("gh", ["api", "--paginate", f"repos/{RESEARCH}/issues/797/comments", "--jq", ".[] | {html_url, created_at, body}"], comments)
+        checkout = self.worker(RESEARCH)
+        self.command("git", "worktree", "add", "-q", "--detach", checkout / STATEMENT_CHECKOUT, cwd=checkout)
+        return checkout
+
+    def completed_statement_run(self, checkout, recorded):
+        state = json.loads((FIXTURES / "allocate-statement/statement-state.json").read_text())
+        state.update(status="completed", current_step_id="")
+        state["inputs"]["plan_revision"] = self.plan
+        if recorded:
+            assignment = {"solution_module": SOLUTION_MODULE, "budget": BUDGET}
+            state["step_results"]["record-proof-assignment"] = {
+                "type": "shell", "integration": None, "model": None, "options": {}, "input": {}, "status": "completed", "error": None,
+                "output": {"exit_code": 0, "stdout": json.dumps(assignment) + "\n", "stderr": "", "data": assignment},
+            }
+        directory = checkout / STATEMENT_CHECKOUT / ".specify/workflows/runs" / STATEMENT
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(json.dumps(state))
+
+    def test_a_mathematical_task_starts_on_its_completed_statement_run(self):
+        checkout = self.research()
+        self.completed_statement_run(checkout, recorded=True)
+        self.publish(RESEARCH, checkout)
+        self.allocate()
+        self.assertEqual(self.allocations()[RESEARCH]["state"], "ready", self.allocations())
+        line = self.allocate(RESEARCH, "--holder", "chat-a").stdout
+        prefix = PREFIX.format(STATEMENT_CHECKOUT)
+        self.assertTrue(line.startswith(prefix), line)
+        words = shlex.split(line.removeprefix(prefix))
+        allocation = words.pop(words.index("--allocation") + 1)
+        self.assertEqual(words, [
+            "speckit-flow", "start", "--workflow", "research-task", "--feature", RESEARCH_FEATURE, "--tasks", "T001",
+            "--plan-revision", self.plan, "--domain", "mathematical-research", "--authority", RESEARCH_AUTHORITY,
+            "--allocation", "--statement-run", STATEMENT, "--solution-module", SOLUTION_MODULE, "--budget", BUDGET,
+            "--holder", "chat-a", f"{RESEARCH_FEATURE}:T001",
+        ])
+        self.assertEqual(self.signed_binding(allocation), {"kind": "allocation", "binding": {
+            "repository": RESEARCH, "role": "task", "work_unit": f"{RESEARCH_FEATURE}:T001", "feature": RESEARCH_FEATURE,
+            "domain": "mathematical-research", "authority": RESEARCH_AUTHORITY, "tasks": ["T001"], "plan_revision": self.plan,
+        }})
+
+    def test_a_statement_run_without_its_proof_assignment_does_not_start_the_task(self):
+        checkout = self.research()
+        self.completed_statement_run(checkout, recorded=False)
+        self.publish(RESEARCH, checkout)
+        self.allocate()
+        entry = self.allocations()[RESEARCH]
+        self.assertEqual((entry["state"], entry.get("statement_runs")), ("not_ready", [{
+            "checkout": STATEMENT_CHECKOUT, "run_id": STATEMENT, "workflow": "research-plan", "feature": RESEARCH_FEATURE,
+            "tasks": "T001", "domain": "mathematical-research", "plan_revision": self.plan, "status": "completed",
+        }]), entry)
+        refused = self.allocate(RESEARCH, "--holder", "chat-a", ok=False)
+        self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
 
     def qual(self):
         artifacts = (FIXTURES / "allocate-writing/artifacts.txt").read_text().split()
