@@ -1,0 +1,124 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["httpx>=0.27", "pyyaml>=6"]
+# ///
+import hashlib
+import json
+import os
+import sys
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
+import yaml
+
+SETTINGS = Path("/etc/searxng/settings.yml")
+PACE_SECONDS = 2.0
+QUERIES = {
+    "OpenAI": ["openai.com", "wikipedia.org/wiki/OpenAI"],
+    "Lean mathlib theorem prover": [
+        "lean-lang.org",
+        "leanprover-community.github.io",
+        "github.com/leanprover-community/",
+        "github.com/leanprover/",
+        "mathlib.org",
+        "mathlib-initiative.org",
+        "wikipedia.org/wiki/Lean_(proof_assistant)",
+    ],
+    "SageMath quadratic forms": ["sagemath.org", "github.com/sagemath/", "wikipedia.org/wiki/SageMath"],
+}
+BLOCKING = ("CAPTCHA", "access denied", "too many requests")
+
+
+def at_location(url: str, location: str) -> bool:
+    host, _, path = location.partition("/")
+    parts = urlsplit(url)
+    netloc = (parts.hostname or "").lower()
+    if netloc != host and not netloc.endswith("." + host):
+        return False
+    return not path or parts.path.startswith("/" + path)
+
+
+def classify(status: int, results: list[dict], unresponsive: list[list[str]], query: str) -> str:
+    if status != 200:
+        return "transport"
+    if results:
+        first = results[0]["url"]
+        return "relevant" if any(at_location(first, loc) for loc in QUERIES[query]) else "irrelevant"
+    reasons = [reason for _, reason in unresponsive]
+    if any(word in reason for reason in reasons for word in BLOCKING):
+        return "blocked"
+    if reasons:
+        return "transport"
+    return "empty"
+
+
+def settings_record() -> dict:
+    raw = SETTINGS.read_bytes()
+    settings = yaml.safe_load(raw)
+    engines = [{k: v for k, v in entry.items() if k != "api_key"} for entry in settings.get("engines", [])]
+    return {
+        "kind": "settings",
+        "path": str(SETTINGS),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "search": settings.get("search", {}),
+        "limiter": settings.get("server", {}).get("limiter"),
+        "engines": engines,
+    }
+
+
+def search(client: httpx.Client, base: str, query: str, engine: str | None) -> dict:
+    params = {"q": query, "format": "json"}
+    if engine:
+        params["engines"] = engine
+    start = time.monotonic()
+    response = client.get(f"{base}/search", params=params)
+    elapsed = round(time.monotonic() - start, 2)
+    time.sleep(PACE_SECONDS)
+    body = response.json() if response.status_code == 200 else {}
+    results = body.get("results", [])
+    unresponsive = body.get("unresponsive_engines", [])
+    per_engine: dict[str, int] = {}
+    for result in results:
+        for name in result.get("engines", []):
+            per_engine[name] = per_engine.get(name, 0) + 1
+    return {
+        "kind": "request",
+        "selection": engine or "default",
+        "query": query,
+        "http_status": response.status_code,
+        "elapsed_s": elapsed,
+        "result_count": len(results),
+        "results_per_engine": per_engine,
+        "first_urls": [result["url"] for result in results[:3]],
+        "unresponsive_engines": unresponsive,
+        "class": classify(response.status_code, results, unresponsive, query),
+    }
+
+
+def main() -> None:
+    base = os.environ["SEARXNG_INSTANCE_URL"].rstrip("/")
+    extra = sys.argv[1:]
+    with httpx.Client(timeout=60) as client:
+        config = client.get(f"{base}/config").json()
+        time.sleep(PACE_SECONDS)
+        enabled = [e["name"] for e in config["engines"] if e["enabled"] and "general" in e["categories"]]
+        engines = enabled + [name for name in extra if name not in enabled]
+        print(json.dumps({"kind": "instance", "endpoint": base, "time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "enabled_general": enabled, "measured": engines}))
+        print(json.dumps(settings_record()))
+        passing: dict[str, list[str]] = {}
+        for query in QUERIES:
+            print(json.dumps(search(client, base, query, None)), flush=True)
+            passing[query] = []
+            for engine in engines:
+                record = search(client, base, query, engine)
+                print(json.dumps(record), flush=True)
+                if record["class"] == "relevant":
+                    passing[query].append(engine)
+        print(json.dumps({"kind": "summary", "relevant_engines": passing}))
+
+
+if __name__ == "__main__":
+    main()

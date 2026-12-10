@@ -294,6 +294,10 @@ test-lean-reduction:
 test-research-premises:
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_research_premises.py
 
+[doc("Measure each enabled general SearXNG engine, and each named candidate engine, for the three ordinary queries.")]
+searxng-measure *engines:
+    "{{ repo }}/scripts/searxng-measure" {{ engines }}
+
 [doc("Pin the research workflows to the current review helper and policy registry.")]
 pin-research-blobs:
     "{{ repo }}/scripts/pin-research-blobs"
