@@ -15,6 +15,5 @@
 | S13 (analysis 1) | speckit-analyze | Storage of the measurement output is not stated. | T004 (JSON lines on #1) |
 | E2 (analysis 1) | speckit-analyze | The Acceptance section has no item for FR-004 and FR-005. | spec.md |
 | S14 (analysis 1) | speckit-analyze | OD-1 and OD-2 are not recorded on #1. | T004 comment |
-| S15, S16, S17 (analysis 1) | speckit-analyze | Pacing interval, harness name and the one-hour figure are not traced to the request. | spec.md |
 | N4 (analysis 3) | tasks.md "one commit per task" | T003 lands as the upstream merge commit and one notes commit in the fork, and one commit in `ai`. | plan.md T003 row |
 | D1 (analyses 2 and 3) | AGENTS.global.md | Still open after three analyses: FR-007 stays prose under OD-3 until the owner decides. | Owner decision, named on #1 |
