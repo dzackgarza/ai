@@ -32,9 +32,11 @@
     "nvidia/mistralai/mistral-large-4-1t-a52b",
     "openmathos/mistralai/mistral-large-4-0",
     "opencode/big-pickle",
+    "kilo/stealth/glyph-cluster",
     "opencode/iceman-free",
     "opencode/seaglass-alpha-free",
     "openmathos/meta/muse-spark-open",
+    "kilo/reflection/beam-contributor",
     "openrouter/openrouter/free",
     "tokenharbor/mimo-v2.5:free"
   ]

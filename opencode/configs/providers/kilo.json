@@ -713,10 +713,18 @@
     "~google/gemini-carbon-latest",
     "~google/gemini-hydrogen-latest",
     "~google/gemini-neon-latest",
-    "~z-ai/glm-flash-latest:tee",
+    "~z-ai/glm-flash-latest:tee"
+  ],
+  "models": {
+    "stealth/glyph-cluster": {
+      "name": "[40] Glyph Cluster"
+    },
+    "reflection/beam-contributor": {
+      "name": "[26] Beam"
+    }
+  },
+  "whitelist": [
     "stealth/glyph-cluster",
     "reflection/beam-contributor"
-  ],
-  "models": {},
-  "whitelist": []
+  ]
 }

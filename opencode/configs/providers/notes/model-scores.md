@@ -180,8 +180,10 @@ Snapshot: 2026-11-25. Muse Ember 1.1 added and the router rescored on 2026-12-09
 | 41 | MiMo V2.6 Flash | `opencode/mimo-v2.6-flash-free`, `tokenharbor/mimo-v2.6-flash:free` | AA v5.0.1 26.83 |
 | 40 | Mistral Large 4 | `nvidia/mistralai/mistral-large-4-1t-a52b`, `openmathos/mistralai/mistral-large-4-0` | AA v5.0.1 26.12 (high) |
 | 40 | Big Pickle | `opencode/big-pickle` | placeholder (stealth); the compaction agent uses it |
+| 40 | Glyph Cluster | `kilo/stealth/glyph-cluster` | placeholder (stealth) |
 | 40 | Iceman | `opencode/iceman-free` | placeholder (stealth) |
 | 40 | Seaglass Alpha | `opencode/seaglass-alpha-free` | placeholder (stealth) |
 | 38 | Muse Spark Open | `openmathos/meta/muse-spark-open` | AA v5.0.1 24.88 (xhigh) |
+| 26 | Beam | `kilo/reflection/beam-contributor` | AA v5.0.1 17.66. Vendor claims (Terminal-Bench 2.1 80.1, SWE-bench Pro 66.1) are not confirmed |
 | 17 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 9 OpenRouter free chat models. Mean of their scores: Muse Ember 1.1 63, Flint 1.1 24 (no AA row or independent board; step 5.3: vendor Terminal-Bench 2.1 64.5, between Qwen3.7 Plus at 52.81 (23) and Beam's vendor 80.1, which AA measured at 17.66 (26)); on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
 | 17 | MiMo V2.5 | `tokenharbor/mimo-v2.5:free` | AA v4.3.2 21.82, bridged 12.1 |
