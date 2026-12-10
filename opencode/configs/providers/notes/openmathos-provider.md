@@ -37,25 +37,24 @@ The catalog has no chat-model exclusions (no embedding, image, or router ids).
 
 Whitelisted (scores in `model-scores.md`):
 
-| Model | Same-model precedent |
+| Model | Same model whitelisted on |
 | --- | --- |
-| `moonshotai/kimi-k3.1-pro` | `nvidia`, `ollama-cloud` |
-| `deepseek/deepseek-v4.1-flash` | `ollama-cloud`, `opencode`, `tokenharbor` |
-| `z-ai/glm-5.3` | `ollama-cloud` |
-| `z-ai/glm-5.3-flash` | `nvidia`, `ollama-cloud` |
-| `mistralai/mistral-large-4-0` | `nvidia`, `ollama-cloud` |
-| `meta/muse-spark-open` | `ollama-cloud` |
-| `thinkingmachines/inkling-2-small` | `ollama-cloud` |
+| `moonshotai/kimi-k3.1-pro` | `nvidia` |
+| `deepseek/deepseek-v4.1-flash` | `opencode`, `tokenharbor` |
+| `z-ai/glm-5.3` | none |
+| `z-ai/glm-5.3-flash` | `nvidia` |
+| `mistralai/mistral-large-4-0` | `nvidia` |
+| `meta/muse-spark-open` | none |
+| `thinkingmachines/inkling-2-small` | `nvidia` |
 
 Blacklisted:
 
 | Model | Reason |
 | --- | --- |
-| `nvidia/nemotron-3-super-120b-a12b` | Below the Qwen3.7-Plus bar. Blacklisted on `nvidia`, `ollama-cloud`, `openrouter`, and `kilo` as the weak tier of the Nemotron 3 series. |
+| `nvidia/nemotron-3-super-120b-a12b` | Below the Qwen3.7-Plus bar. Blacklisted on `nvidia`, `openrouter`, and `kilo` as the weak tier of the Nemotron 3 series. |
 
-The whitelist mirrors the verdict for the same model on `ollama-cloud`, which
-also serves open-weight models for free. Scores and display names come from
-`model-scores.md`.
+Each model passes the criteria in `../AGENTS.md` on its own scores. Scores and
+display names come from `model-scores.md`.
 
 ## Model metadata
 

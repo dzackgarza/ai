@@ -135,7 +135,16 @@
     "grok-imagine-video-1.5-lite",
     "grok-voice-transcribe-2.0",
     "jev-1.14",
-    "kimi-k3.1-pro"
+    "kimi-k3.1-pro",
+    "amazon-ergo-1.0",
+    "deepseek-v4.1-flash-ultra-fast",
+    "qwen3.8-omni-flash",
+    "seedance-2.5",
+    "seedance-2.5-flash",
+    "subq-savant-1.4-free",
+    "veo-3.1",
+    "veo-3.1-fast",
+    "flint-v1.1-free"
   ],
   "models": {
     "big-pickle": {
@@ -143,9 +152,6 @@
     },
     "mimo-v2.6-flash-free": {
       "name": "[41] MiMo V2.6 Flash"
-    },
-    "beam-free": {
-      "name": "[26] Beam"
     },
     "deepseek-v4.1-flash-free": {
       "name": "[50] DeepSeek V4.1 Flash"
@@ -167,15 +173,18 @@
     },
     "seaglass-alpha-free": {
       "name": "[40] Seaglass Alpha"
+    },
+    "muse-ember-1.1-free": {
+      "name": "[63] Muse Ember 1.1"
     }
   },
   "whitelist": [
-    "beam-free",
     "big-pickle",
     "deepseek-v4.1-flash-free",
     "mimo-v2.6-flash-free",
     "hy4-flash-free",
     "iceman-free",
-    "seaglass-alpha-free"
+    "seaglass-alpha-free",
+    "muse-ember-1.1-free"
   ]
 }

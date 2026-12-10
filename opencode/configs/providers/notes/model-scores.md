@@ -161,34 +161,27 @@ in its row, with `jq`. Then rebuild the config and run `opencode reload`.
 - New evidence appears for a model scored by steps 5 to 7: score it
   again.
 
-Snapshot: 2026-11-25.
+Snapshot: 2026-11-25. Muse Ember 1.1 added and the router rescored on 2026-12-09.
 
 ## Scores
 
 | Score | Model | Provider ids | Evidence |
 | ---: | --- | --- | --- |
 | 100 | Frontier Anthropic and OpenAI | not whitelisted | anchor: Fable 5.2 (max) 64.77, GPT-6.2 Astra (max) 62.19 |
-| 73 | Kimi K3.1 Pro | `nvidia/moonshotai/kimi-k3.1-pro`, `ollama-cloud/kimi-k3.1-pro`, `openmathos/moonshotai/kimi-k3.1-pro` | AA v5.0.1 46.55. NVIDIA serves it slowly |
-| 53 | Hunyuan HY4 | `ollama-cloud/hy4` | AA v5.0.1 34.57 |
-| 50 | DeepSeek V4.1 Flash | `ollama-cloud/deepseek-v4.1-flash`, `opencode/deepseek-v4.1-flash-free`, `openmathos/deepseek/deepseek-v4.1-flash`, `tokenharbor/deepseek-v4.1-flash:free` | anchor: AA v5.0.1 32.40 (1017, max) |
-| 49 | GLM 5.3 | `ollama-cloud/glm-5.3`, `openmathos/z-ai/glm-5.3` | AA v5.0.1 31.55 (max) |
-| 47 | Inkling 2 Small | `ollama-cloud/inkling-2-small`, `openmathos/thinkingmachines/inkling-2-small` | AA v5.0.1 30.68 |
-| 46 | MiMo V2.6 Pro | `ollama-cloud/mimo-v2.6-pro` | AA v5.0.1 29.94 |
-| 45 | MiniMax M3.1 Flash | `nvidia/minimaxai/minimax-m3.1-flash`, `ollama-cloud/minimax-m3.1-flash` | AA v5.0.1 29.06 |
+| 73 | Kimi K3.1 Pro | `nvidia/moonshotai/kimi-k3.1-pro`, `openmathos/moonshotai/kimi-k3.1-pro` | AA v5.0.1 46.55. NVIDIA serves it slowly |
+| 63 | Muse Ember 1.1 | `opencode/muse-ember-1.1-free`, `openrouter/meta/muse-ember-1.1:free` | AA v5.0.1 40.76 (max). Against Qwen3.7 Plus: Terminal-Bench 4.1 (AA) 54.0% vs 1.0%, HLE-Diamond (AA) 29.0% vs 13.9% |
+| 50 | DeepSeek V4.1 Flash | `opencode/deepseek-v4.1-flash-free`, `openmathos/deepseek/deepseek-v4.1-flash`, `tokenharbor/deepseek-v4.1-flash:free` | anchor: AA v5.0.1 32.40 (1017, max) |
+| 49 | GLM 5.3 | `openmathos/z-ai/glm-5.3` | AA v5.0.1 31.55 (max) |
+| 47 | Inkling 2 Small | `nvidia/thinkingmachines/inkling-2-small`, `openmathos/thinkingmachines/inkling-2-small` | AA v5.0.1 30.68 |
+| 45 | MiniMax M3.1 Flash | `nvidia/minimaxai/minimax-m3.1-flash` | AA v5.0.1 29.06 |
 | 44 | Step 5 Preview | `nvidia/stepfun-ai/step-5-preview` | AA v5.0.1 28.52 |
 | 44 | Hunyuan HY4 Flash | `opencode/hy4-flash-free` | no AA row. Flash tier of Hunyuan HY4 (53), less the Flash gap of other series; Vals Index 50.78 against HY4 59.4 |
-| 43 | GLM 5.3 Flash | `nvidia/z-ai/glm-5.3-flash`, `ollama-cloud/glm-5.3-flash`, `openmathos/z-ai/glm-5.3-flash` | AA v5.0.1 27.74 (max) |
-| 42 | Particle 1 | `openrouter/particle-ai/particle-1:free` | no AA row. OpenRouter: 96B tokens, 75% from agentic coding apps (Kilo Code, DeepSeek Harness, Hermes Agent, pi, Claude Code); #7 in Kilo Code. Usage like Ling 3.1/3.2 Flash (46–47) in the same apps. LLM Stats lists GPQA 90.4 and MMLU 86.1 without a source |
-| 41 | MiMo V2.6 Flash | `ollama-cloud/mimo-v2.6-flash`, `opencode/mimo-v2.6-flash-free`, `tokenharbor/mimo-v2.6-flash:free` | AA v5.0.1 26.83 |
-| 40 | Mistral Large 4 | `nvidia/mistralai/mistral-large-4-1t-a52b`, `ollama-cloud/mistral-large-4`, `openmathos/mistralai/mistral-large-4-0` | AA v5.0.1 26.12 (high) |
+| 43 | GLM 5.3 Flash | `nvidia/z-ai/glm-5.3-flash`, `openmathos/z-ai/glm-5.3-flash` | AA v5.0.1 27.74 (max) |
+| 41 | MiMo V2.6 Flash | `opencode/mimo-v2.6-flash-free`, `tokenharbor/mimo-v2.6-flash:free` | AA v5.0.1 26.83 |
+| 40 | Mistral Large 4 | `nvidia/mistralai/mistral-large-4-1t-a52b`, `openmathos/mistralai/mistral-large-4-0` | AA v5.0.1 26.12 (high) |
 | 40 | Big Pickle | `opencode/big-pickle` | placeholder (stealth); the compaction agent uses it |
-| 40 | Glyph Cluster | `kilo/stealth/glyph-cluster` | placeholder (stealth) |
 | 40 | Iceman | `opencode/iceman-free` | placeholder (stealth) |
 | 40 | Seaglass Alpha | `opencode/seaglass-alpha-free` | placeholder (stealth) |
-| 38 | Muse Spark Open | `ollama-cloud/muse-spark-open`, `openmathos/meta/muse-spark-open` | AA v5.0.1 24.88 (xhigh) |
-| 35 | DeepSeek V4 Pro (0813) | `ollama-cloud/deepseek-v4-pro:0813` | AA v5.0.1 23.06 (DeepSeek V4 Pro, max). Older generation than the anchor |
-| 35 | ERNIE 5.5 Flash Preview | `openrouter/baidu/ernie-5.5-flash-preview:free` | no AA row. OpenRouter: 4.4T tokens, 95% from agentic coding apps; about 470B outside Kilo Code, which promotes it (Hermes Agent 186B against MiMo V2.6 Flash 349B and Ling 3.2 Flash 24B). The served model works in agent loops, so it is not the base checkpoint. Predecessor ERNIE 5.0 (thinking): AA v4.3.2 14.26, bridged 3.5 (map: 4) |
-| 29 | MiniMax M3 | `ollama-cloud/minimax-m3` | AA v5.0.1 19.05 |
-| 26 | Beam | `ollama-cloud/beam`, `opencode/beam-free`, `kilo/reflection/beam-free` | AA v5.0.1 17.66. Vendor claims (Terminal-Bench 2.1 80.1, SWE-bench Pro 66.1) are not confirmed |
-| 18 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 10 OpenRouter free chat models. Mean of their scores: Particle 1 42, Flint 40 (placeholder), ERNIE 5.5 Flash Preview 35; on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
+| 38 | Muse Spark Open | `openmathos/meta/muse-spark-open` | AA v5.0.1 24.88 (xhigh) |
+| 17 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 9 OpenRouter free chat models. Mean of their scores: Muse Ember 1.1 63, Flint 1.1 24 (no AA row or independent board; step 5.3: vendor Terminal-Bench 2.1 64.5, between Qwen3.7 Plus at 52.81 (23) and Beam's vendor 80.1, which AA measured at 17.66 (26)); on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
 | 17 | MiMo V2.5 | `tokenharbor/mimo-v2.5:free` | AA v4.3.2 21.82, bridged 12.1 |
