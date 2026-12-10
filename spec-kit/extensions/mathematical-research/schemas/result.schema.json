@@ -128,7 +128,9 @@
               "formal_proof",
               "semantic",
               "prior_art",
-              "construction"
+              "construction",
+              "self_check",
+              "statement_surface"
             ]
           }
         },
@@ -170,6 +172,10 @@
           }
         },
         "formal_proof": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statement_surface": {
           "type": "string",
           "minLength": 1
         }
@@ -249,7 +255,9 @@
                     "formal_proof",
                     "semantic",
                     "prior_art",
-                    "construction"
+                    "construction",
+                    "self_check",
+                    "statement_surface"
                   ]
                 }
               },
@@ -298,6 +306,10 @@
                 }
               },
               "formal_proof": {
+                "type": "string",
+                "minLength": 1
+              },
+              "statement_surface": {
                 "type": "string",
                 "minLength": 1
               }
@@ -505,6 +517,13 @@
     "classification": {
       "type": "string",
       "minLength": 1
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1
+    },
+    "constraints": {
+      "type": "object"
     }
   },
   "additionalProperties": false

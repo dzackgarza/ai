@@ -96,6 +96,59 @@ class ArtifactContracts(unittest.TestCase):
         with self.assertRaises(research.ContractError):
             self.packet("sources", {"iteration": 1})
 
+    def test_director_context_and_child_ancestry_survive_dispatch(self) -> None:
+        packet = self.packet("seeds", {"subject": {"statement": str(self.statement)}})
+        manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
+        self.assertEqual(manifest["receipt_context"], "full-dependency-closure")
+        checked = self.returned(packet, "ready", {"attack": "Audit the common parameter choice.", "next_action": "controls", "items": [{"scope_id": "route-a", "task": "Study the exact shared-parameter implication."}]})
+        self.assertIn(checked["receipt_path"], checked["items"][0]["receipts"])
+        dispatch = json.loads(checked["next_input_json"])
+        self.assertEqual(dispatch["attack"], "Audit the common parameter choice.")
+        self.assertEqual(dispatch["action"], "controls")
+        self.assertIn(checked["report_material"], dispatch["materials"])
+
+    def test_recovery_budget_is_inspected_without_consumption(self) -> None:
+        self.packet("recover", scope="recovery")
+        os.environ["MR_RESULT_JSON"] = "[]"
+        available = research.decision()
+        self.assertTrue(available["available"])
+        self.assertEqual(available["remaining"], 1)
+        self.packet("recover", scope="recovery")
+        exhausted = research.decision()
+        self.assertFalse(exhausted["available"])
+        self.assertEqual(exhausted["remaining"], 0)
+
+    def test_result_representation_recovery_does_not_freeze_evidence(self) -> None:
+        packet = self.packet("sources")
+        directory = Path(packet["packet_path"])
+        os.environ["MR_PACKET_PATH"] = str(directory)
+        (directory / "output" / "checkpoint.md").write_text("A completed exact source comparison.\n")
+        (directory / "output" / "result.json").write_text("{")
+        inspected = research.inspect_result()
+        self.assertFalse(inspected["valid"])
+        self.assertTrue(Path(inspected["diagnostic_path"]).is_file())
+        self.assertFalse((self.campaign / "receipts").exists())
+        result = json.loads((directory / "result-template.json").read_text())
+        result.update(decision="ready", next_action="none", report="checkpoint.md")
+        (directory / "output" / "result.json").write_text(json.dumps(result))
+        self.assertTrue(research.inspect_result()["valid"])
+        self.assertFalse((self.campaign / "receipts").exists())
+        frozen = research.check()
+        self.assertTrue(Path(frozen["receipt_path"]).is_file())
+
+    def test_blind_dependency_binding_does_not_expose_private_content(self) -> None:
+        dependency = self.project / "background-lemma.md"
+        dependency.write_text("The exact imported lemma and its available hypotheses.\n")
+        subject = {"statement": str(self.statement), "proof": str(self.proof), "dependencies": [str(dependency), str(self.proof)]}
+        packet = self.packet("reconstruct", {"subject": subject, "materials": [{"path": str(dependency), "kind": "background"}]})
+        manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
+        self.assertNotIn("proof", manifest["subject"])
+        self.assertIn(str(dependency), [item["source"] for item in manifest["materials"]])
+        self.assertNotIn(str(self.proof), [item["source"] for item in manifest["materials"]])
+        expected = research.subject_fingerprints(subject, self.project, [self.project])
+        self.assertEqual(manifest["subject_hashes"], expected)
+        self.assertEqual(manifest["receipt_context"], "integrity-only")
+
     def report_chain(self, changed_manuscript: bool = False) -> dict:
         packet = self.packet("write", {"subject": {"statement": str(self.statement)}}, "author")
         manuscript = Path(packet["packet_path"]) / "output" / "manuscript.md"

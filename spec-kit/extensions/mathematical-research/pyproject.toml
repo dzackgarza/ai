@@ -1,6 +1,6 @@
 [project]
 name = "mathematical-research-workflow"
-version = "0.1.0"
+version = "0.1.1"
 description = "Artifact guards and context packets for native Spec Kit mathematical research workflows"
 requires-python = ">=3.11"
 dependencies = ["jsonschema>=4.23,<5", "PyYAML>=6,<7"]

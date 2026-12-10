@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-campaign
   name: Mathematical research campaign
-  version: 0.1.0
-  description: Fixed target, native research backedges, private branch and review scopes, evidence-bound closure and
-    actual native proof comparison.
+  version: 0.1.1
+  description: Fixed target and flexible research entry, exact native action handoffs, mathematical saturation
+    routing within authorized bounds, and independent evidence-bound completion.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -43,12 +43,12 @@ steps:
     MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
     MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
     MR_STAGE: contract
-    MR_INPUT_JSON: '{"task":"Inspect the immutable campaign contract and exact target. Confirm permitted sources, independence
-      constraints, controls, completion standard, deliverables and resource bounds. Do not modify the contract.","subject":{{
-      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials | default([])
-      | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{ steps.bind.output.data.input.constraints
-      | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }},"attack":{{ steps.bind.output.data.input.attack
-      | default('''') | to_json }}}'
+    MR_INPUT_JSON: '{"task":"Inspect the immutable campaign contract and exact target. Confirm permitted sources,
+      independence constraints, controls, completion standard, deliverables and resource bounds. Do not modify
+      the contract.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials
+      | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json
+      }},"constraints":{{ steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
+      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
     MR_NATIVE_RUN_ID: '{{ context.run_id }}'
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     packet
@@ -83,22 +83,34 @@ steps:
     type: shell
     strict: true
     run: exit 2
-- id: initial-sources
-  type: workflow
-  workflow: mr-sources
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    scope_id: '{{ inputs.scope_id }}-sources'
-    input_json: '{{ inputs.input_json }}'
-    integration: '{{ inputs.integration }}'
-- id: initial-formulation
-  type: workflow
-  workflow: mr-formulation
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    scope_id: '{{ inputs.scope_id }}-formulation'
-    input_json: '{{ steps.initial-sources.output.input-json }}'
-    integration: '{{ inputs.integration }}'
+- id: initial-direction-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '[]'
+    MR_ANCHOR_JSON: '{{ steps.contract-check.output.data | to_json }}'
+    MR_TASK: Choose the first concrete mathematical action for the supplied target, current artifacts, independence
+      mode and permitted sources. Respect an explicitly requested entry action. Route to source work or formulation
+      when needed; an existing candidate may go directly to its appropriate independent examination. Preserve
+      source restrictions and the exact completion contract. Return next_action and a precise task or neutral
+      attack, with deliberately selected materials and unchanged common controls.
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n\
+    \    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"\
+    path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nif os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"MR_ATTACK\"\
+    ]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
 - id: initial-director-packet
   type: shell
   strict: true
@@ -107,11 +119,7 @@ steps:
     MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
     MR_SCOPE_ID: '{{ inputs.scope_id }}-initial-director-{{ context.run_id }}'
     MR_STAGE: integrate
-    MR_INPUT_JSON: '{"task":"Choose the first concrete mathematical action after the source and formulation passes. Preserve
-      the exact contract. Use next_action to name a declared native stage; no internal decision closes the goal.","subject":{{
-      steps.initial-formulation.output.subject | to_json }},"materials":[{{ steps.initial-sources.output.material-json
-      }},{{ steps.initial-formulation.output.material-json }}],"receipts":[{{ steps.initial-sources.output.receipt-path
-      | to_json }},{{ steps.initial-formulation.output.receipt-path | to_json }}]}'
+    MR_INPUT_JSON: '{{ steps.initial-direction-context.output.data | to_json }}'
     MR_NATIVE_RUN_ID: '{{ context.run_id }}'
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     packet
@@ -142,23 +150,11 @@ steps:
   type: while
   max_iterations: 32
   condition: '{{ (steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action))
-    not in [''close'', ''stop'', ''none''] and (steps.director-packet.output.data.iteration | default(0)) < steps.contract-packet.output.data.bounds.campaign_rounds
+    != ''close'' and (steps.route-context.output.data.action | default(''continue'')) not in [''stop'', ''none'']
+    and (steps.director-packet.output.data.iteration | default(0)) < steps.contract-packet.output.data.bounds.campaign_rounds
     }}'
   steps:
-  - id: next-action
-    type: workflow
-    workflow: mr-dispatch
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      scope_id: '{{ inputs.scope_id }}-action-{{ steps.director-packet.output.data.iteration | default(0) }}'
-      input_json: '{"action":{{ steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action)
-        | to_json }},"subject":{{ steps.director-check.output.data.subject | default(steps.initial-director-check.output.data.subject)
-        | to_json }},"materials":{{ steps.director-check.output.data.materials | default(steps.initial-director-check.output.data.materials)
-        | to_json }},"receipts":[{{ steps.director-check.output.data.receipt_path | default(steps.initial-director-check.output.data.receipt_path)
-        | to_json }}],"formal_binding":{{ steps.director-check.output.data.result.formal_binding | default(steps.bind.output.data.input.formal_binding)
-        | to_json }}}'
-      integration: '{{ inputs.integration }}'
-  - id: director-packet
+  - id: cycle-input
     type: shell
     strict: true
     timeout: 300
@@ -166,84 +162,286 @@ steps:
       MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
       MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
       MR_STAGE: integrate
-      MR_INPUT_JSON: '{"task":"Assess this returned action against the exact target and every remaining dependency. Choose
-        the next concrete action, reopen only affected consumers, preserve failed-route knowledge, and retain separate
-        B/P/R/S/N evidence. Set next_action=close only when proposing an actual final assessment, never because a process
-        finished or a loop stopped.","subject":{{ steps.next-action.output.subject | to_json }},"materials":[{{ steps.next-action.output.material-json
-        }}],"receipts":[{{ steps.next-action.output.receipt-path | to_json }}],"formal_binding":{{ steps.next-action.output.result.formal_binding
-        | default(steps.bind.output.data.input.formal_binding) | to_json }}}'
+      MR_INPUT_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json)
+        }}'
       MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RESULT_JSON: '[]'
     run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-      packet
+      decision
     output_format: json
-  - id: director-work
-    type: workflow
-    workflow: mr-execute
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      scope_id: '{{ inputs.scope_id }}-campaign-cycle'
-      input_json: '{"agent_args":{{ steps.director-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-  - id: director-check
+  - id: assess-internal-saturation
+    type: if
+    condition: '{{ steps.cycle-input.output.data.input.action in [''stop'', ''none''] }}'
+    then:
+    - id: cycle-saturation-context
+      type: shell
+      strict: true
+      timeout: 60
+      env:
+        MR_BASE_JSON: '{{ steps.cycle-input.output.data.input | to_json }}'
+        MR_ROWS_JSON: '[]'
+        MR_ANCHOR_JSON: 'null'
+        MR_TASK: The director has proposed stopping or has no next action. Determine whether a different authorized
+          examination can add mathematical information. Return continue with its exact actionable next_action
+          and task/attack, external with the exact expert question, or pause with the unresolved obligation.
+          Agreement counts do not establish saturation. The campaign still has its recorded remaining allowance.
+      run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+        MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+        ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"\
+        ]=anchor[\"subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding:\
+        \ x[\"formal_binding\"]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"\
+        materials\",[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n\
+        \    material=field(r,\"report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"\
+        materials\",[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"\
+        ),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"\
+        ),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+        kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+        materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+        x[\"task\"]=os.environ[\"MR_TASK\"]\nif os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"\
+        MR_ATTACK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+      output_format: json
+    - id: cycle-saturation-packet
+      type: shell
+      strict: true
+      timeout: 300
+      env:
+        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+        MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}-{{ context.run_id
+          }}'
+        MR_STAGE: saturation
+        MR_INPUT_JSON: '{{ steps.cycle-saturation-context.output.data | to_json }}'
+        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+        packet
+      output_format: json
+    - id: cycle-saturation-work
+      type: workflow
+      workflow: mr-execute
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}'
+        input_json: '{"agent_args":{{ steps.cycle-saturation-packet.output.data.agent_args | to_json }}}'
+        integration: '{{ inputs.integration }}'
+    - id: cycle-saturation-check
+      type: shell
+      strict: true
+      timeout: 300
+      env:
+        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+        MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}-{{ context.run_id
+          }}'
+        MR_STAGE: saturation
+        MR_INPUT_JSON: '{}'
+        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+        MR_PACKET_PATH: '{{ steps.cycle-saturation-packet.output.data.packet_path }}'
+      run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+        check
+      output_format: json
+  - id: route-context
     type: shell
     strict: true
-    timeout: 300
+    timeout: 60
     env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
-      MR_STAGE: integrate
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.director-packet.output.data.packet_path }}'
-    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-      check
+      MR_DIRECTED_JSON: '{{ steps.cycle-input.output.data.input | to_json }}'
+      MR_ASSESSMENT_JSON: '{{ steps.cycle-saturation-check.output.data | to_json }}'
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_DIRECTED_JSON\"])\nif x.get(\"action\") in [\"stop\",\"none\"]:\n    assessment=json.loads(os.environ[\"\
+      MR_ASSESSMENT_JSON\"])\n    x=json.loads(assessment[\"next_input_json\"])\n    if assessment[\"decision\"\
+      ]==\"external\": x[\"action\"]=\"external\"\n    elif assessment[\"decision\"]==\"pause\": x[\"action\"\
+      ]=\"none\"\n    else:\n        if x.get(\"action\") in [None,\"\",\"stop\",\"none\",\"close\"]: raise\
+      \ ValueError(\"A continuation requires a concrete permitted research action\")\nprint(json.dumps(x,ensure_ascii=False))'"
     output_format: json
-- id: unresolved-campaign-boundary
+  - id: perform-next-action
+    type: if
+    condition: '{{ steps.route-context.output.data.action not in [''close'', ''stop'', ''none''] }}'
+    then:
+    - id: next-action
+      type: workflow
+      workflow: mr-dispatch
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-action-{{ steps.cycle-input.output.data.iteration }}'
+        input_json: '{{ steps.route-context.output.data | to_json }}'
+        integration: '{{ inputs.integration }}'
+    - id: director-context
+      type: shell
+      strict: true
+      timeout: 60
+      env:
+        MR_BASE_JSON: '{{ steps.route-context.output.data | to_json }}'
+        MR_ROWS_JSON: '[]'
+        MR_ANCHOR_JSON: '{{ steps.next-action.output | to_json }}'
+        MR_TASK: Inspect the returned action and the relevant accumulated receipt ancestry against the original
+          target. Preserve every unresolved finding, failed-route mechanism, common control and dependency
+          interface. Choose the next concrete action and supply its task or neutral attack. Reopen affected
+          consumers only. Use close solely to propose the final independent completion assessment, never because
+          a process or loop ended.
+      run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+        MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+        ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"\
+        ]=anchor[\"subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding:\
+        \ x[\"formal_binding\"]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"\
+        materials\",[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n\
+        \    material=field(r,\"report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"\
+        materials\",[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"\
+        ),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"\
+        ),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+        kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+        materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+        x[\"task\"]=os.environ[\"MR_TASK\"]\nif os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"\
+        MR_ATTACK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+      output_format: json
+    - id: director-packet
+      type: shell
+      strict: true
+      timeout: 300
+      env:
+        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+        MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
+        MR_STAGE: integrate
+        MR_INPUT_JSON: '{{ steps.director-context.output.data | to_json }}'
+        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+        packet
+      output_format: json
+    - id: director-work
+      type: workflow
+      workflow: mr-execute
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-campaign-cycle'
+        input_json: '{"agent_args":{{ steps.director-packet.output.data.agent_args | to_json }}}'
+        integration: '{{ inputs.integration }}'
+    - id: director-check
+      type: shell
+      strict: true
+      timeout: 300
+      env:
+        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+        MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
+        MR_STAGE: integrate
+        MR_INPUT_JSON: '{}'
+        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+        MR_PACKET_PATH: '{{ steps.director-packet.output.data.packet_path }}'
+      run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+        check
+      output_format: json
+- id: assess-exhausted-campaign
   type: if
   condition: '{{ (steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action))
-    != ''close'' }}'
+    != ''close'' and (steps.route-context.output.data.action | default(''continue'')) not in [''stop'', ''none'']
+    }}'
   then:
-  - id: saturation-packet
+  - id: boundary-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json)
+        }}'
+      MR_ROWS_JSON: '[]'
+      MR_ANCHOR_JSON: 'null'
+      MR_TASK: The configured campaign allowance has been consumed while the exact goal remains open. Identify
+        the precise remaining obligation and distinguish resource exhaustion from mathematical repetition.
+        Prepare an external question if useful. A proposed internal continuation is retained for a separately
+        authorized attempt and cannot reset this allowance. Do not certify the original goal from exhaustion.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+      kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+      materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+      x[\"task\"]=os.environ[\"MR_TASK\"]\nif os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"MR_ATTACK\"\
+      ]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: boundary-saturation-packet
     type: shell
     strict: true
     timeout: 300
     env:
       MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ context.run_id }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-boundary-{{ context.run_id }}'
       MR_STAGE: saturation
-      MR_INPUT_JSON: '{"task":"The authorized native campaign loop has ended. Distinguish configured resource exhaustion
-        from genuinely uninformative internal repetition. Identify the exact remaining obligation and external question.
-        Preserve original-goal status; a handoff is not its completion.","subject":{{ steps.director-check.output.data.subject
-        | default(steps.initial-director-check.output.data.subject) | to_json }},"materials":[{"path":{{ steps.director-check.output.data.result.report
-        | default(steps.initial-director-check.output.data.result.report) | to_json }},"kind":"failure"}],"receipts":[{{
-        steps.director-check.output.data.receipt_path | default(steps.initial-director-check.output.data.receipt_path)
-        | to_json }}]}'
+      MR_INPUT_JSON: '{{ steps.boundary-context.output.data | to_json }}'
       MR_NATIVE_RUN_ID: '{{ context.run_id }}'
     run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
       packet
     output_format: json
-  - id: saturation-work
+  - id: boundary-saturation-work
     type: workflow
     workflow: mr-execute
     input:
       campaign_dir: '{{ inputs.campaign_dir }}'
-      scope_id: '{{ inputs.scope_id }}-saturation'
-      input_json: '{"agent_args":{{ steps.saturation-packet.output.data.agent_args | to_json }}}'
+      scope_id: '{{ inputs.scope_id }}-boundary'
+      input_json: '{"agent_args":{{ steps.boundary-saturation-packet.output.data.agent_args | to_json }}}'
       integration: '{{ inputs.integration }}'
-  - id: saturation-check
+  - id: boundary-saturation-check
     type: shell
     strict: true
     timeout: 300
     env:
       MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ context.run_id }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-boundary-{{ context.run_id }}'
       MR_STAGE: saturation
       MR_INPUT_JSON: '{}'
       MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.saturation-packet.output.data.packet_path }}'
+      MR_PACKET_PATH: '{{ steps.boundary-saturation-packet.output.data.packet_path }}'
     run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
       check
     output_format: json
+  - id: prepare-boundary-external-question
+    type: if
+    condition: '{{ steps.boundary-saturation-check.output.data.decision == ''external'' }}'
+    then:
+    - id: boundary-external
+      type: workflow
+      workflow: mr-external
+      input:
+        campaign_dir: '{{ inputs.campaign_dir }}'
+        scope_id: '{{ inputs.scope_id }}-boundary-external'
+        input_json: '{{ steps.boundary-saturation-check.output.data.continuation_json }}'
+        integration: '{{ inputs.integration }}'
+- id: closure-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_DIRECTOR_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json)
+      }}'
+    MR_ROUTE_JSON: '{{ steps.route-context.output.data | to_json }}'
+    MR_BOUNDARY_JSON: '{{ steps.boundary-saturation-check.output.data | to_json }}'
+    MR_EXTERNAL_JSON: '{{ steps.boundary-external.output | to_json }}'
+    MR_TASK: Assess the original immutable target and every required deliverable against the full verified
+      receipt dependency closure. Inspect actual arguments, current examinations and the evidence for every
+      adverse-finding disposition. Propose proved or refuted only with the matching native formal binding
+      and independent semantic agreement, or delivered for the requested report. Preserve unresolved or cancelled
+      when the completion condition is unmet. The finish guard executes the trusted native proof check.
+  run: 'uv run --project .specify/extensions/mathematical-research python -c ''import json,os
+
+    x=json.loads(os.environ["MR_DIRECTOR_JSON"])
+
+    route=json.loads(os.environ["MR_ROUTE_JSON"])
+
+    if route is not None and route.get("action") in ["stop","none"]: x=route
+
+    boundary=json.loads(os.environ["MR_BOUNDARY_JSON"])
+
+    external=json.loads(os.environ["MR_EXTERNAL_JSON"])
+
+    if boundary is not None: x=json.loads(boundary["continuation_json"])
+
+    if external is not None: x=json.loads(external["input-json"])
+
+    x["task"]=os.environ["MR_TASK"]
+
+    print(json.dumps(x,ensure_ascii=False))'''
+  output_format: json
 - id: closure-packet
   type: shell
   strict: true
@@ -252,16 +450,7 @@ steps:
     MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
     MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
     MR_STAGE: close
-    MR_INPUT_JSON: '{"task":"Assess completion of the original immutable contract. Inspect the entire relevant receipt
-      dependency closure and required deliverables. Propose proved/refuted only with a matching current native formal
-      binding and independent semantic agreement; delivered is for the report goal. Otherwise preserve unresolved or
-      cancelled. The following finish guard independently executes the trusted native proof check.","subject":{{ steps.saturation-check.output.data.subject
-      | default(steps.director-check.output.data.subject) | default(steps.initial-director-check.output.data.subject)
-      | to_json }},"materials":[{"path":{{ steps.saturation-check.output.data.result.report | default(steps.director-check.output.data.result.report)
-      | default(steps.initial-director-check.output.data.result.report) | to_json }},"kind":"background"}],"receipts":[{{
-      steps.saturation-check.output.data.receipt_path | default(steps.director-check.output.data.receipt_path) | default(steps.initial-director-check.output.data.receipt_path)
-      | to_json }}],"formal_binding":{{ steps.director-check.output.data.result.formal_binding | default(steps.bind.output.data.input.formal_binding)
-      | to_json }},"receipt_context":"full-dependency-closure"}'
+    MR_INPUT_JSON: '{{ steps.closure-context.output.data | to_json }}'
     MR_NATIVE_RUN_ID: '{{ context.run_id }}'
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     packet

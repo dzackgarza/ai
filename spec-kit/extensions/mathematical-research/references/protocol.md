@@ -48,19 +48,21 @@ The task-local object may contain:
 | task | The assigned question for a nonindependent role |
 | attack | A neutral, specific test for an independent examination |
 | materials | Objects with path and kind; supply exact artifacts, not a transcript dump |
-| subject | Statement, proof, formal target, formal proof, manuscript, and dependency-file references relevant to this task |
+| subject | Statement, proof, formal target, formal proof, manuscript, statement surface, and dependency-file references relevant to this task |
 | receipts | Frozen predecessor receipt paths |
 | role | Optional declaration; if supplied, it must match the stage's fixed role |
 | constraints | Additional nonindependent task constraints |
 | formal_binding | The verified native proof binding required for formalize and corresponding semantic/closing work |
 
-Independent packets omit free-form task additions and constraints and expose only permitted subject fields. Use attack to state the mathematical test without supplying the claimant's conclusion or sibling verdict. Do not relabel a forbidden proof or review as background. Controller assignment metadata is stored separately under assignments/, outside the supplied worker manifest.
+Independent packets omit free-form task additions and constraints and expose only permitted subject fields. Use attack to state the mathematical test without supplying the claimant's conclusion. First-pass examinations withhold sibling verdicts. Adjudication deliberately receives preserved findings; its judge is separate from their authors. Do not relabel a forbidden proof or review as background. Controller assignment metadata is stored separately under assignments/, outside the supplied worker manifest.
 
 For native formalization and formal semantic examination, the helper replaces subject.formal_target with the statement_source returned by the verified native proof-input binding and includes its proposition_print. These native artifacts must lie under declared source roots. The semantic role does not receive formal_proof material. Its result therefore refers to the actual native statement rather than a claimant's substitute; final completion checks this identity again.
 
-Material kinds are target, statement, definition, background, source, control, candidate_proof, failure, review, repair, manuscript, formal_target, formal_proof, semantic, prior_art, and construction. Only the stage-specific subset is permitted. The helper inserts the original target automatically.
+Material kinds are defined by the result schema and stage allowlists. In particular, statement_surface identifies the selected principal statements, deduction and clause correspondence; it does not replace the original subject.statement. self_check identifies the author's investigated vulnerable sentence or inference. Source-visible fidelity examination can receive it; a cold reader cannot. The helper inserts the original target automatically.
 
-Input paths resolve against project_root unless absolute. They must identify files under the project, campaign, or declared source roots. The packet uses read-only copies; its manifest records source paths and hashes. Consult only the listed copies and authorized source acquisitions.
+Input paths resolve against project_root unless absolute. They must identify files under the project, campaign, or declared source roots. The packet uses read-only copies; its manifest records source paths and hashes. Consult only the listed copies and authorized source acquisitions. The full subject dependency set binds the examined version privately; it does not grant read permission. Supply the definitions, lemmas and other inputs needed for this role as permitted typed materials. A blind examination retains the original dependency binding while withholding excluded content. Identify a missing necessary input explicitly instead of assuming its contents or relabeling an excluded proof as background.
+
+The director, seed designer, integrator, adjudicator, repairer, salvager and recovery roles can receive the verified receipt ancestry as specified in stages.json. Read the accumulated arguments and failures through those artifacts. This permission is explicit in their manifests and does not propagate to the narrower workers they commission. First-pass reviewers and reconstructors retain their selected contexts.
 
 ## The helper's actual operations
 
@@ -76,21 +78,26 @@ OPERATION is one of the following:
 | Operation | Responsibility |
 | --- | --- |
 | packet | Verify contract, predecessor receipts, stage, bound, and material kinds; create a fresh packet, prompt, and result template |
+| inspect | Check a surviving return without freezing it; provide a diagnostic and same-assignment recovery arguments when its representation is incomplete |
 | check | Validate the returned result, identities, files, exposure declaration, and dependencies; freeze artifacts and create a receipt |
-| decision | Validate supplied predecessor receipts and expose their results plus the supplied input to native expressions; an empty receipt list is allowed for initial binding |
+| decision | Validate predecessor receipts and expose their results, input and remaining stage allowance to native expressions; it does not consume an allowance |
 | finish | Examine closing evidence against the contract and perform the actual goal-specific completion checks |
 
-These nodes receive MR_CAMPAIGN_DIR, MR_SCOPE_ID, MR_STAGE, and MR_INPUT_JSON. MR_NATIVE_RUN_ID records the native invocation. check also receives MR_PACKET_PATH. decision and finish receive MR_RESULT_JSON as receipt paths or an object containing receipts.
+These nodes receive MR_CAMPAIGN_DIR, MR_SCOPE_ID, MR_STAGE, and MR_INPUT_JSON. MR_NATIVE_RUN_ID records the native invocation. inspect and check also receive MR_PACKET_PATH. decision and finish receive MR_RESULT_JSON as receipt paths or an object containing receipts.
 
 Use the native workflow to invoke these operations. Do not fabricate environment values, receipts, or verifier results to bypass a failed transition.
 
 packet returns packet_path, result_path, agent_args, the input context, and the current bounds, iteration, and iteration_limit. The command receives only its assigned packet arguments. A new packet is a new invocation; native run resumption does not resume an earlier agent session.
 
-check returns the frozen result and receipt_path, together with report_material and continuation_json. report_material gives the report its stage-appropriate material kind. continuation_json carries the original assignment and current receipt dependency. A nonindependent continuation also carries its updated subject and frozen feedback. An independent continuation receives the original permitted context without its earlier report; it does not inherit its predecessor's verdict merely because the role repeats. Use these checked outputs rather than an invented result field or a session transcript.
+check returns the frozen result and receipt_path, together with report_material, continuation_json and next_input_json. report_material gives the report its stage-appropriate material kind. continuation_json carries the original assignment and current receipt dependency. A nonindependent continuation also carries its updated subject, frozen feedback and returned task, attack, constraints and formal binding. next_input_json adds the proposed next action for native dispatch. An independent continuation receives the original permitted context without its earlier report; it does not inherit its predecessor's verdict merely because the role repeats. Every exported child item includes the parent receipt automatically, preserving the evidence that generated it while leaving its visible materials deliberately selected.
+
+inspect returns valid, retryable, diagnostic_path and recovery_args. It reuses the same validation as check without creating a receipt. A complete surviving return can be checked even when the command exited unsuccessfully. An incomplete representation receives the one permitted same-packet retry with its diagnostic and existing mathematical checkpoints. Unexpected prohibited exposure requires a fresh independent assignment; it cannot be erased by editing the return. Broken target or packet bindings fail their guards. check freezes an accepted return once.
 
 ## Return a mathematical result
 
 Copy result-template.json to the assigned output/result.json and complete every required field. Use [result.schema.json](../schemas/result.schema.json); leave no template decision or next_action blank.
+
+Write a substantive checkpoint early and update it when a derivation advances, before replacing a mechanism and before long calculations. Keep the actual argument, checked imports and exact open implication there. Begin the compact return with its mathematical verdict, established conclusion, first remaining implication and artifact locator. The checkpoint carries the mathematics; the return directs the next reader to it.
 
 | Field group | Required interpretation |
 | --- | --- |
@@ -116,6 +123,8 @@ The state properties in [result.schema.json](../schemas/result.schema.json) defi
 Use optional findings for exact objections. Use novelty only with its permitted values and a bounded source comparison. A closing return includes open_obligations, deliverables, dispositions, and, for prove or settle, formal_binding. dispositions is an object keyed by adverse receipt absolute path. Each value has status, reason, and evidence; evidence is a file path, not an assurance. The permitted statuses are repaired, objection_rejected, evidence_for_refutation, and route_not_used. Use the last only when the discarded route is absent from the final proof's dependency closure; it does not discharge a surviving obligation.
 
 For a proof candidate, provide the required subject.statement and subject.proof artifacts. A reconstruction returning a counterexample supplies its exact refuted statement and the counterexample argument in those fields. A concept candidate still needs a precise statement of its proposed definition. A formalize candidate additionally supplies subject.formal_target and subject.formal_proof, preserving the informal statement and proof instead of overwriting them with code or a build log.
+
+Statement drafters and the reconciler return the exact selected architecture as subject.statement_surface while retaining subject.statement. The clause examiner judges that surface against its sources. Section writers use the frozen surface and produce separate manuscript and self_check artifacts. The manuscript examinations in the [exposition workflow](../workflows/exposition.yml) and [section workflow](../workflows/section.yml) have distinct visibility contracts; a cold reading does not supply a source-fidelity judgment.
 
 Subject dependency files and receipt dependencies are different: subject.dependencies identifies mathematical files used by the claim; result.dependencies identifies frozen task returns. Do not substitute one for the other.
 
@@ -184,6 +193,10 @@ finish verifies the supplied receipts and traverses their receipt ancestry. It r
 | reconstruct | Statement and dependency files | proved; counterexample for an authorized refutation |
 | semantics | Formal target and dependency files | matched |
 | fresh_read | Manuscript and dependency files | clear |
+| clause_audit | Original statement, statement surface and dependency files | clear |
+| fidelity | Statement, source proof, manuscript, statement surface and dependency files | clear |
+| prose | Manuscript, statement surface and dependency files | clear |
+| ownership | Statement, manuscript, statement surface and dependency files | clear |
 | sources | Statement and dependency files | ready |
 
 Every adverse examined receipt in that ancestry needs an explicit evidence-backed disposition, including objections to earlier versions. A favorable examination of an older proof does not count for a changed proof. Supply empty subject.dependencies explicitly when there are no dependency files; omitted required subject fields cannot match a current examination.

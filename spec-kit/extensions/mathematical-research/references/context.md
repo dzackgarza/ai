@@ -8,7 +8,7 @@ Execute one fresh native command invocation for each assignment. Do not resume t
 
 Read the manifest, role prompt, assigned skill, protocol, and listed copies. Treat the material list as the supplied mathematical context. Acquire sources only when authorized and record them. Unlisted paths do not permit inspecting excluded material. Independent continuations retain original permitted inputs without their earlier reports; nonindependent continuations receive frozen feedback. Controller metadata remains outside supplied worker context.
 
-The helper inserts the bound target, admits only material kinds allowed for the stage, and copies admitted files into the packet input directory. It includes the subject's proof only when that stage permits candidate-proof material. Independent stages use their fixed stage prompt rather than appended free-form task commentary. Exact permitted kinds are defined in [stages.json](../schemas/stages.json).
+The helper inserts the bound target, admits only material kinds allowed for the stage, and copies admitted files into the packet input directory. It includes the subject's proof and statement surface only when that stage permits their material kinds. Independent stages use their fixed stage prompt rather than appended free-form task commentary. Exact permitted kinds are defined in [stages.json](../schemas/stages.json).
 
 Write reports and returned artifacts under the assigned output directory. Only formalize may additionally write the exact solution module listed in authorized_write_paths after verification of its existing native proof binding. Execute that bound research task under its own rules; never advance the parent campaign. Complete the supplied result structure without manufacturing receipts. Preserve mathematical arguments and citations; do not request hidden reasoning.
 
@@ -18,22 +18,34 @@ Write reports and returned artifacts under the assigned output directory. Only f
 | --- | --- | --- |
 | Source investigator | Exact claim, definitions, permitted source leads, mechanism to compare | Assertions of novelty treated as authority; excluded competing solutions |
 | Research worker | Narrow obligation, common definitions, selected sources, controls, relevant predecessor constructions | Unrelated campaign history and premature reviewer consensus |
+| Director and seed designer | Verified predecessor receipt ancestry, actual arguments, objections, failed mechanisms and reusable results | No campaign evidence needed to choose the next mathematical question |
 | Control investigator | Tested implication, control definitions, assigned failure mode; proof when diagnosis needs it | Other control investigators' verdicts |
 | Proof-visible reviewer | Fixed statement, candidate proof, permitted imports, assigned attack surface | Sibling verdicts and claimant commentary |
 | Statement-only reconstructor | Statement, definitions, permitted established background | Candidate proof, its explanation, and other reconstructions |
 | Repair worker | Exact candidate, preserved findings, relevant sources | Nothing required to diagnose and repair; independent certification authority remains separate |
+| Adjudicator | Preserved independent findings, their exact supporting artifacts and the candidate they examine | Live author conversation or permission to accept a finding by vote |
 | Formal statement auditor | Intended target, actual native bound statement and printed proposition, definitions, correspondence materials | Proof implementation and claimant commentary |
 | Formal proof worker | Fixed formal obligation and permitted dependencies | Authority to weaken the intended target |
+| Statement drafter | Authoritative proof, exact original statement and required consumers | Sibling drafts and their preferred architecture |
+| Statement reconciler | Preserved drafts, sources and clause correspondence | Authority to resolve a mathematical disagreement by consensus |
+| Clause examiner | Exact chosen statement surface and authoritative source clauses | Earlier judgments about that surface |
+| Fidelity examiner | Exact manuscript, statement surface, source proof, correspondence and author's investigated self-check | Sibling verdicts |
+| Prose examiner | Manuscript, stated prerequisites, statement surface and investigated self-check | Hidden proof and sibling verdicts |
+| Statement ownership examiner | Manuscript, statement surface and exact consumer interfaces | Sibling verdicts |
 | Fresh manuscript reader | Manuscript and explicitly stated prerequisites | Source notes, private explanations, earlier reader reports, and hidden repairs |
 | Closing examiner | Verified receipt ancestry and its bound artifacts | Unexamined claimant assurances |
 
 Apply the actual stage allowlist if a task uses a narrower subset. Do not expose forbidden material by relabeling it as background, source, or instructions. Material kinds describe contents, not convenient filenames.
+
+Independence from an author and blindness to other findings are different requirements. A first-pass examiner preserves a result before comparison. A fresh adjudicator receives those preserved results to resolve their mathematical content. The manifest names whether its receipt ancestry is readable or merely an integrity reference; never infer permission from the existence of a path.
 
 ## Share selectively
 
 For competing routes, share the fixed question, established foundation, and common controls while varying the mathematical mechanism. Diversify representations, constructions, structural properties, regimes, or intermediate implications. Different personas or renamed copies of the same missing lemma do not supply mathematical diversity.
 
 For complementary obligations, share exact interfaces early: objects, domains, quantifiers, parameter order, uniformity, and consumers. Mark conditional imports as conditional. For independent examinations, preserve each finding before comparison. Then supply those findings to repair or synthesis through a new permitted packet.
+
+Supply each definition, lemma or other input needed by this role as an allowed typed material, or through the verified ancestry of a role authorized to read that ancestry. The complete subject dependency set remains privately bound even when some contents must be withheld from this examiner. Keeping a hash does not supply its mathematics or grant read permission. Report a needed but unavailable input precisely; never disguise an excluded proof as background.
 
 Carry useful results and precise obstructions between branches through explicit artifacts. Do not copy confidence or approval labels into the shared foundation as if they were proofs. Give each successor enough mathematics to avoid repeating a failed mechanism without inheriting an entire persuasive conversation.
 

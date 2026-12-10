@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-reconstruction
   name: Reconstruct
-  version: 0.1.0
-  description: Reprove or refute the statement from the supplied statement and permitted definitions alone. Freeze the
-    independent derivation before comparison.
+  version: 0.1.1
+  description: Reprove or refute the statement from the supplied statement and permitted definitions alone.
+    Freeze the independent derivation before comparison.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -43,8 +43,8 @@ steps:
     MR_INPUT_JSON: '{{ inputs.input_json }}'
     MR_ALLOWED_KINDS: '["target", "statement", "definition", "background", "source", "control"]'
   run: uv run --project .specify/extensions/mathematical-research python -c 'import json,os; x=json.loads(os.environ["MR_INPUT_JSON"]);
-    allowed=set(json.loads(os.environ["MR_ALLOWED_KINDS"])); x["materials"]=[m for m in x.get("materials",[]) if m["kind"]
-    in allowed]; print(json.dumps(x,ensure_ascii=False))'
+    allowed=set(json.loads(os.environ["MR_ALLOWED_KINDS"])); x["materials"]=[m for m in x.get("materials",[])
+    if m["kind"] in allowed]; print(json.dumps(x,ensure_ascii=False))'
   output_format: json
 - id: attempt-packet
   type: shell

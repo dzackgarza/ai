@@ -22,12 +22,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": null,
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "sources": {
     "role": "research-sources",
@@ -52,7 +55,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "branch_rounds",
@@ -82,7 +87,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "branch_rounds",
@@ -114,12 +121,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "campaign_rounds",
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "explore": {
     "role": "research-explore",
@@ -148,7 +158,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "branch_rounds",
@@ -180,7 +192,8 @@
       "candidate_proof",
       "construction",
       "formal_target",
-      "formal_proof"
+      "formal_proof",
+      "statement_surface"
     ],
     "independent": true,
     "bound": "review_rounds",
@@ -209,12 +222,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": null,
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "review": {
     "role": "research-review",
@@ -235,7 +251,8 @@
       "candidate_proof",
       "construction",
       "formal_target",
-      "formal_proof"
+      "formal_proof",
+      "statement_surface"
     ],
     "independent": true,
     "bound": "review_rounds",
@@ -294,12 +311,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": true,
     "bound": "review_rounds",
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "repair": {
     "role": "research-repair",
@@ -324,7 +344,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "repair_rounds",
@@ -333,7 +355,8 @@
     ],
     "proof_required": [
       "candidate"
-    ]
+    ],
+    "receipt_context": "full-dependency-closure"
   },
   "formalize": {
     "role": "research-formalize",
@@ -359,7 +382,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "branch_rounds",
@@ -395,7 +420,7 @@
     "decisions": [
       "candidate"
     ],
-    "prompt": "Write a self-contained argument against the fixed statement surface and source proof. Preserve all hypotheses, quantifiers, constants and dependency interfaces. Propose changes; do not alter canonical mathematics.",
+    "prompt": "Write a self-contained argument against the fixed statement surface and source proof. Preserve all hypotheses, quantifiers, constants and dependency interfaces. Propose changes; do not alter canonical mathematics. Identify and check the least certain substantive sentence or inference. Repair any demonstrated deficiency before delivery; return the exact point and its justification as self_check material for the source-visible examiner.",
     "materials": [
       "target",
       "statement",
@@ -412,7 +437,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "section_rounds",
@@ -464,7 +491,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "concept_rounds",
@@ -499,7 +528,9 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "concept_rounds",
@@ -533,12 +564,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": "campaign_rounds",
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "saturation": {
     "role": "research-recover",
@@ -564,12 +598,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": null,
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "recover": {
     "role": "research-recover",
@@ -594,12 +631,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
-    "bound": null,
+    "bound": "branch_rounds",
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "external": {
     "role": "research-recover",
@@ -624,12 +664,15 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": false,
     "bound": null,
     "statement_required": [],
-    "proof_required": []
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
   },
   "close": {
     "role": "research-orchestrate",
@@ -657,10 +700,174 @@
       "formal_proof",
       "semantic",
       "prior_art",
-      "construction"
+      "construction",
+      "self_check",
+      "statement_surface"
     ],
     "independent": true,
     "bound": null,
+    "statement_required": [],
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
+  },
+  "statement_draft": {
+    "role": "research-formulate",
+    "decisions": [
+      "ready",
+      "needs_revision"
+    ],
+    "prompt": "Independently draft the principal statements and exact deduction of the fixed target from the supplied authoritative source. Read no sibling draft. Expose object identity, hypotheses, quantifier order, uniformity, parameter choices, and all consumed interfaces. Preserve the original subject.statement; return the complete draft as subject.statement_surface. Identify and check the least certain inference.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "candidate_proof",
+      "formal_target",
+      "formal_proof",
+      "control",
+      "construction",
+      "prior_art",
+      "statement_surface"
+    ],
+    "independent": true,
+    "bound": "section_rounds",
+    "statement_required": [
+      "ready"
+    ],
+    "proof_required": []
+  },
+  "statement_reconcile": {
+    "role": "research-formulate",
+    "decisions": [
+      "ready",
+      "needs_revision"
+    ],
+    "prompt": "Compare the preserved independent statement drafts against their authoritative sources. Resolve every difference in scope, dependencies, quantifiers and common choices. Produce the selected complete statement surface and clause correspondence with source and destination locators; preserve the original subject.statement and return the chosen artifact as subject.statement_surface. Expose unsupported clauses instead of reconciling by consensus.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "failure",
+      "review",
+      "repair",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction",
+      "self_check",
+      "statement_surface"
+    ],
+    "independent": false,
+    "bound": "section_rounds",
+    "statement_required": [
+      "ready"
+    ],
+    "proof_required": [],
+    "receipt_context": "full-dependency-closure"
+  },
+  "clause_audit": {
+    "role": "research-formulate",
+    "decisions": [
+      "clear",
+      "revise"
+    ],
+    "prompt": "Independently compare the exact reconciled statement surface and clause correspondence with the authoritative source. Check every hypothesis, conclusion, quantifier binding, constant dependence and consumer interface. Verify the deduction of the fixed target. Read no sibling verdict. Return concrete defects or a reasoned clause-by-clause comparison bound to this surface.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "candidate_proof",
+      "formal_target",
+      "formal_proof",
+      "control",
+      "construction",
+      "prior_art",
+      "statement_surface"
+    ],
+    "independent": true,
+    "bound": "section_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "fidelity": {
+    "role": "research-explain",
+    "decisions": [
+      "clear",
+      "revise"
+    ],
+    "prompt": "Compare this exact manuscript with its authoritative argument and fixed statement surface. Audit the source-to-text clause correspondence, all proof-bearing prose, source applicability, parameter choices and consumer interfaces. Inspect the writer self_check without accepting its answer. Keep diagnosis separate from proposed repair and read no sibling verdict.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "control",
+      "candidate_proof",
+      "manuscript",
+      "formal_target",
+      "formal_proof",
+      "semantic",
+      "prior_art",
+      "construction",
+      "self_check",
+      "statement_surface"
+    ],
+    "independent": true,
+    "bound": "section_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "prose": {
+    "role": "research-explain",
+    "decisions": [
+      "clear",
+      "revise"
+    ],
+    "prompt": "Examine every substantive explanatory assertion in this manuscript, including prose outside displayed statements. Check whether intuition, analogy and shortened wording preserve hypotheses, logical scope and quantitative meaning. Identify text that requires mathematical repair. Read no source proof or sibling verdict; source fidelity is a separate examination.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "source",
+      "manuscript",
+      "statement_surface",
+      "self_check"
+    ],
+    "independent": true,
+    "bound": "section_rounds",
+    "statement_required": [],
+    "proof_required": []
+  },
+  "ownership": {
+    "role": "research-explain",
+    "decisions": [
+      "clear",
+      "revise"
+    ],
+    "prompt": "Examine ownership and use of every principal statement in the fixed statement surface and this manuscript. Check that its actual hypotheses and conclusion are stated where needed, that the provided proof discharges it, and that every consumer receives the same objects, ranges, uniformity and choices. Identify missing, duplicated, circular or incompatible responsibilities. Read no sibling verdict.",
+    "materials": [
+      "target",
+      "statement",
+      "definition",
+      "background",
+      "manuscript",
+      "statement_surface",
+      "construction"
+    ],
+    "independent": true,
+    "bound": "section_rounds",
     "statement_required": [],
     "proof_required": []
   }

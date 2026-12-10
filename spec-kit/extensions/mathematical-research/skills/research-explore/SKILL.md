@@ -34,6 +34,8 @@ Use the campaign's permitted breadth. Concentrate effort after an explicit const
 
 ## Conduct the branch's mathematical work
 
+Write an early checkpoint of the actual mathematics in the assigned output directory: the exact obligation, definitions and imports inspected, the derivation so far, and its first open implication. Update it as each lemma, counterexample, or computation becomes usable, and before changing mechanisms or starting a long computation. Keep complete arguments and reproduction material in these files throughout the investigation; do not wait for the final answer to create them. A checkpoint preserves work for continuation; it does not discharge the obligation.
+
 1. Reconstruct the relevant source mechanism or predecessor argument sufficiently to use it correctly. Request targeted source work when a citation carries an unresolved step.
 2. Derive the proposed implication using explicit objects and parameter choices. Track the first implication not yet justified.
 3. Select a concrete next act: prove that lemma, construct a diagnostic example, compute a testable quantity, compare a source theorem, or change the representation.
@@ -86,6 +88,8 @@ Produce a branch result containing:
 
 Apply the protocol's evidence types. Keep a candidate proof distinct from a reviewed theorem, a conditional implication distinct from available premises, and a numerical observation distinct from a proof.
 
+Begin the compact handoff with the verdict on the assigned obligation. Then identify the exact established result, its relation to the target, the decisive argument's location, the first remaining gap, and the next discriminating action. The handoff directs the next reader to the full mathematical artifact; its brevity must not shorten or replace that artifact. Follow an explicit assignment's message limit without treating a historical example's limit as universal.
+
 Freeze a reviewable candidate as required by the workflow. Do not certify it through self-review or integrate another branch's conjecture as an established import. Return rejected mechanisms to salvage with their evidence.
 
 ## Prompt templates
@@ -96,7 +100,7 @@ Freeze a reviewable candidate as required by the workflow. Do not certify it thr
 
 ### Investigate one branch
 
-> Establish the assigned implication under the supplied definitions and hypotheses. Derive the mechanism, inspect the controls, and identify the first unresolved step. You may replace the proposed mechanism while preserving the obligation. Put the proof and computations in the assigned artifacts. Return exactly what is established, how it bears on the target, and the next implication requiring work.
+> Establish the assigned implication under the supplied definitions and hypotheses. Derive the mechanism, inspect the controls, and identify the first unresolved step. You may replace the proposed mechanism while preserving the obligation. Write an early substantive checkpoint and maintain the proof and computations in the assigned artifacts as you work. Return a compact verdict-first handoff identifying exactly what is established, how it bears on the target, where the decisive argument is written, and the next implication requiring work.
 
 ### Transfer a toy proof
 

@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-integration
   name: Integrate
-  version: 0.1.0
-  description: Integrate the exact dependency closure and identify the next concrete mathematical action without closing
-    the original target on a review verdict.
+  version: 0.1.1
+  description: Integrate the exact dependency closure and identify the next concrete mathematical action without
+    closing the original target on a review verdict.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:

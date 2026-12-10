@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-external
   name: External
-  version: 0.1.0
-  description: Prepare the exact question and minimal source packet for external expertise, or inspect supplied external
-    findings. Do not send messages or claim the original goal complete.
+  version: 0.1.1
+  description: Prepare the exact question and minimal source packet for external expertise, or inspect supplied
+    external findings. Do not send messages or claim the original goal complete.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:

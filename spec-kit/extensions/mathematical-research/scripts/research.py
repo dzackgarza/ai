@@ -24,6 +24,10 @@ class ContractError(ValueError):
     pass
 
 
+class ExposureError(ContractError):
+    pass
+
+
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ContractError(message)
@@ -120,13 +124,21 @@ def policy_at(stage: str) -> Record:
     return record(policies[stage], stage)
 
 
+def allowance(campaign: Path, scope: str, stage: str, bounds: Record) -> Record:
+    used = sum(1 for path in (campaign / "packets" / scope).glob(f"{stage}-*/manifest.json") if path.is_file())
+    bound = policy_at(stage).get("bound")
+    limit = bounds[str(bound)] if bound else 1
+    require(isinstance(limit, int), "The stage allowance must be an integer")
+    return {"iteration": used + 1, "iteration_limit": limit, "remaining": max(0, limit - used), "available": used < limit}
+
+
 def receipt_paths(value: Json) -> list[Path]:
     return [Path(string(item, "receipt path")).resolve() for item in array(value, "receipts")]
 
 
 def subject_fingerprints(subject: Record, base: Path, roots: list[Path]) -> Record:
     result: Record = {}
-    for field in ["statement", "proof", "formal_target", "formal_proof", "manuscript"]:
+    for field in ["statement", "proof", "formal_target", "formal_proof", "manuscript", "statement_surface"]:
         if field in subject:
             result[field] = digest(existing(subject[field], base, roots))
     dependencies = array(subject.get("dependencies", []), "subject dependencies")
@@ -140,7 +152,7 @@ def artifact_references(result: Record) -> list[tuple[Record, str]]:
         for raw in array(result.get(field, []), field):
             references.append((record(raw, field), "path"))
     subject = record(result.get("subject", {}), "subject")
-    for key in ["statement", "proof", "formal_target", "formal_proof", "manuscript"]:
+    for key in ["statement", "proof", "formal_target", "formal_proof", "manuscript", "statement_surface"]:
         if key in subject:
             references.append((subject, key))
     deliverables = record(result.get("deliverables", {}), "deliverables")
@@ -189,10 +201,10 @@ def packet() -> Record:
     contract, project, roots = contract_at(campaign)
     policy = policy_at(stage)
     bounds = record(contract["bounds"], "bounds")
-    iteration = sum(1 for path in (campaign / "packets" / scope).glob(f"{stage}-*/manifest.json") if path.is_file()) + 1
-    bound_key = policy.get("bound")
-    iteration_limit = bounds[str(bound_key)] if bound_key else 1
-    require(isinstance(iteration_limit, int) and iteration <= iteration_limit, f"The {stage} iteration exceeds its authorized bound")
+    budget = allowance(campaign, scope, stage, bounds)
+    iteration = budget["iteration"]
+    iteration_limit = budget["iteration_limit"]
+    require(budget["available"] is True, f"The {stage} iteration exceeds its authorized bound")
     required_role = string(policy["role"], "role")
     if "role" in inputs:
         require(inputs["role"] == required_role, f"Stage {stage} requires {required_role}")
@@ -220,7 +232,7 @@ def packet() -> Record:
         materials.append({"path": subject["statement"], "kind": "statement"})
     if "proof" in subject and "candidate_proof" in allowed:
         materials.append({"path": subject["proof"], "kind": "candidate_proof"})
-    for field, kind in [("formal_target", "formal_target"), ("formal_proof", "formal_proof"), ("manuscript", "manuscript")]:
+    for field, kind in [("formal_target", "formal_target"), ("formal_proof", "formal_proof"), ("manuscript", "manuscript"), ("statement_surface", "statement_surface")]:
         if field in subject and kind in allowed:
             materials.append({"path": subject[field], "kind": kind})
     packet_id = uuid.uuid4().hex
@@ -265,7 +277,7 @@ def packet() -> Record:
         require(within(destination, [lean_project]), "Native solution module escapes its owning project")
         authorized_write_paths.append(str(destination))
     visible_subject: Record = {"version": value_digest(subject_hashes)} if subject_hashes else {}
-    for field, kind in [("statement", "statement"), ("proof", "candidate_proof"), ("formal_target", "formal_target"), ("formal_proof", "formal_proof"), ("manuscript", "manuscript")]:
+    for field, kind in [("statement", "statement"), ("proof", "candidate_proof"), ("formal_target", "formal_target"), ("formal_proof", "formal_proof"), ("manuscript", "manuscript"), ("statement_surface", "statement_surface")]:
         if field in subject and kind in allowed:
             source = existing(subject[field], project, roots)
             visible_subject[field] = next(item["path"] for item in entries if item["source"] == str(source) and item["kind"] == kind)
@@ -285,7 +297,7 @@ def packet() -> Record:
         "native_formal_target_digest": digest(Path(str(native_bound["statement_source"]))) if native_bound is not None else None,
         "input_digest": value_digest(inputs),
         "completion_contract": {key: contract[key] for key in ["campaign_id", "goal", "required_deliverables", "required_examinations"]},
-        "receipt_context": "full-dependency-closure" if stage == "close" else "integrity-only",
+        "receipt_context": policy.get("receipt_context", "integrity-only"),
     }
     manifest_digest = value_digest(manifest)
     manifest["digest"] = manifest_digest
@@ -313,12 +325,17 @@ def packet() -> Record:
         f"Allowed decisions: {', '.join(str(value) for value in decisions)}. "
         "Every decision needs the substantive report and its evidence; no vote, confidence, or subprocess exit establishes mathematics. "
         "Paths in report/evidence refer to files in this output directory. Do not include hidden reasoning; provide the mathematical argument.\n\n"
-        "For an independent role, read only the supplied context; obtain no additional sibling verdict, claimant commentary, or material excluded above. "
+        "Read only the context authorized for this role; material permitted to another role is not permission for this assignment. "
+        "Private dependency fingerprints bind the examined version; they do not supply assumptions or authorize reading excluded files. If a needed definition, lemma or argument is absent from the permitted materials, identify the exact missing input. "
         "If prohibited material was exposed, record it in exposure.unexpected_material; the required independent result must be obtained afresh. "
         "The packet limits supplied context; it is not an operating-system security boundary.\n"
     )
-    if stage == "close":
-        prompt += "\nThis closing assignment is explicitly authorized to read the verified receipt dependency closure, each frozen result and its bound artifacts. Inspect the actual arguments, required examinations, adverse findings, dispositions, and deliverables. A claimant's summary cannot substitute for that evidence.\n"
+    if policy["independent"] and "review" not in allowed:
+        prompt += "\nPreserve verdict blindness: obtain no sibling verdict, claimant commentary or excluded proof. Commit this examination before any comparison.\n"
+    elif policy["independent"]:
+        prompt += "\nYou are a fresh adjudicating examiner. The preserved findings supplied to this role are intentionally visible. Judge their arguments and proposed repairs separately; do not adopt the author's or another examiner's verdict as authority. Do not consult active authors or inherit their private conversation.\n"
+    if manifest["receipt_context"] == "full-dependency-closure":
+        prompt += "\nThis assignment is explicitly authorized to read the verified receipt dependency closure, each frozen result and its bound artifacts. Reconstruct the available mathematics, exact failed routes, adopted constructions, open dependencies and examinations from that record. A summary cannot substitute for its arguments. Select narrower contexts for subsequent workers; this permission does not propagate to them.\n"
     (directory / "prompt.md").write_text(prompt, encoding="utf-8")
     return {
         "packet_path": str(directory), "result_path": str(output_dir / "result.json"),
@@ -350,27 +367,39 @@ def output_record(receipt_path: Path, receipt: Record) -> Record:
         "sources": "prior_art", "formulation": "construction", "explore": "candidate_proof",
         "repair": "repair", "formalize": "formal_proof", "semantics": "semantic",
         "write": "manuscript", "simplify": "construction", "concept": "construction", "salvage": "failure",
+        "statement_draft": "statement_surface", "statement_reconcile": "statement_surface",
     }
     report_material: Record = {"path": result["report"], "kind": report_kinds.get(str(receipt["stage"]), "review")}
     continuation = record(receipt["assignment"], "assignment").copy()
     if not policy_at(str(receipt["stage"]))["independent"]:
         returned_subject = record(result.get("subject", {}), "subject")
-        if any(key in returned_subject for key in ["statement", "proof", "formal_target", "formal_proof", "manuscript"]):
+        if any(key in returned_subject for key in ["statement", "proof", "formal_target", "formal_proof", "manuscript", "statement_surface"]):
             continuation["subject"] = returned_subject
         continuation["materials"] = [*array(continuation.get("materials", []), "materials"), *array(result.get("materials", []), "materials"), report_material]
+        for field in ["formal_binding", "task", "attack", "constraints"]:
+            if field in result:
+                continuation[field] = result[field]
     continuation["receipts"] = [str(receipt_path)]
+    next_input = continuation.copy()
+    next_input["action"] = result.get("next_action", "none")
+    items: list[Json] = []
+    for raw in array(result.get("items", []), "items"):
+        item = record(raw, "item").copy()
+        item["receipts"] = list(dict.fromkeys([*array(item.get("receipts", []), "item receipts"), str(receipt_path)]))
+        items.append(item)
     return {
         "decision": result["decision"], "packet_path": receipt["packet_path"],
         "result_path": receipt["result_path"], "receipt_path": str(receipt_path),
         "scope_id": receipt["scope_id"], "state": result.get("state", {}),
-        "items": result.get("items", []), "next_action": result.get("next_action", ""),
+        "items": items, "next_action": result.get("next_action", ""),
         "subject": result.get("subject", {}), "materials": result.get("materials", []),
         "result": result,
         "report_material": report_material, "continuation_json": json.dumps(continuation, ensure_ascii=False),
+        "next_input_json": json.dumps(next_input, ensure_ascii=False),
     }
 
 
-def check() -> Record:
+def check(*, freeze: bool = True) -> Record:
     campaign, scope, stage, inputs = environment()
     contract, project, roots = contract_at(campaign)
     directory = Path(os.environ["MR_PACKET_PATH"]).resolve()
@@ -388,8 +417,8 @@ def check() -> Record:
     require(result["decision"] in array(policy["decisions"], "decisions"), f"Illegal {stage} decision: {result['decision']}")
     exposure = record(result["exposure"], "exposure")
     if policy["independent"]:
-        require(exposure["read_only_packet"] is True, "Independent assignment did not preserve its declared context boundary")
-        require(not array(exposure["unexpected_material"], "unexpected exposure"), "Independent review exposed prohibited material; preserve it as a finding and obtain a fresh independent assignment")
+        if exposure["read_only_packet"] is not True or array(exposure["unexpected_material"], "unexpected exposure"):
+            raise ExposureError("Independent review did not preserve its context boundary; preserve the finding and obtain a fresh independent assignment. A retry cannot erase this exposure.")
         require(result["job_id"] not in array(manifest["author_jobs"], "authors"), "A claimant may not supply its independent review")
     dependencies = receipt_paths(manifest["receipts"])
     dependencies += receipt_paths(result["dependencies"])
@@ -412,6 +441,8 @@ def check() -> Record:
         require("proof" in subject, "This disposition requires the candidate argument artifact")
     if stage == "formalize" and result["decision"] == "candidate":
         require("formal_target" in subject and "formal_proof" in subject, "Formalization requires the exact formal statement and formal proof artifacts")
+    if stage in ["statement_draft", "statement_reconcile"] and result["decision"] == "ready":
+        require("statement_surface" in subject, "This disposition requires the exact statement surface and its clause correspondence")
     result["subject"] = subject
     references = artifact_references(result)
     for owner, field in references:
@@ -425,6 +456,8 @@ def check() -> Record:
             artifacts.extend(dependency_paths)
     if "author_job" not in subject and "proof" in subject:
         subject["author_job"] = manifest["job_id"]
+    if not freeze:
+        return {"valid": True}
     receipt_dir = campaign / "receipts" / string(manifest["packet_id"], "packet_id")
     require(not receipt_dir.exists(), "This packet already has a frozen return; produce a new packet for a new version")
     receipt_dir.mkdir(parents=True)
@@ -464,9 +497,35 @@ def check() -> Record:
     return output_record(receipt_path, receipt)
 
 
+def inspect_result() -> Record:
+    campaign, scope, stage, inputs = environment()
+    directory = Path(os.environ["MR_PACKET_PATH"]).resolve()
+    require(within(directory, [campaign / "packets"]), "Packet is outside this campaign")
+    contract_at(campaign)
+    packet_manifest(campaign, directory)
+    diagnostic_path = ""
+    retryable = True
+    try:
+        check(freeze=False)
+        valid = True
+    except (ContractError, OSError, ValueError, KeyError) as error:
+        valid = False
+        retryable = not isinstance(error, ExposureError)
+        diagnostic = directory / "execution" / f"validation-{uuid.uuid4().hex}.txt"
+        diagnostic.parent.mkdir(exist_ok=True)
+        diagnostic.write_text(f"The returned representation did not satisfy the assigned artifact contract.\n\n{error}\n\nPreserve the target, context restrictions, exposure record and completed mathematical checkpoints. Repair the representation or finish the actual missing work. A formatting correction cannot establish a theorem or erase prohibited exposure.\n", encoding="utf-8")
+        diagnostic_path = str(diagnostic)
+    return {
+        "valid": valid,
+        "retryable": retryable,
+        "diagnostic_path": diagnostic_path,
+        "recovery_args": {"packet_path": str(directory), "output_path": str(directory / "output" / "result.json"), "scope_id": scope, "stage": stage, "task": str(directory / "prompt.md"), "diagnostic_path": diagnostic_path},
+    }
+
+
 def decision() -> Record:
     campaign, scope, stage, inputs = environment()
-    contract_at(campaign)
+    contract, project, roots = contract_at(campaign)
     values = json.loads(os.environ.get("MR_RESULT_JSON", "[]"))
     if isinstance(values, dict):
         values = values.get("receipts", [])
@@ -475,7 +534,7 @@ def decision() -> Record:
     for path in paths:
         receipt = verify_receipt(path, campaign)
         results.append(output_record(path, receipt))
-    return {"scope_id": scope, "stage": stage, "input": inputs, "receipts": [str(path) for path in paths], "results": results}
+    return {"scope_id": scope, "stage": stage, "input": inputs, "receipts": [str(path) for path in paths], "results": results, **allowance(campaign, scope, stage, record(contract["bounds"], "bounds"))}
 
 
 def native_inputs(binding: Record, expected_target: str) -> Record:
@@ -565,8 +624,12 @@ def finish() -> Record:
         "semantics": ["formal_target", "dependencies"],
         "fresh_read": ["manuscript", "dependencies"],
         "sources": ["statement", "dependencies"],
+        "fidelity": ["statement", "proof", "manuscript", "statement_surface", "dependencies"],
+        "prose": ["manuscript", "statement_surface", "dependencies"],
+        "ownership": ["statement", "manuscript", "statement_surface", "dependencies"],
+        "clause_audit": ["statement", "statement_surface", "dependencies"],
     }
-    positive = {"review": "survives", "controls": "survives", "adjudicate": "clear", "reconstruct": "proved", "semantics": "matched", "fresh_read": "clear", "sources": "ready"}
+    positive = {"review": "survives", "controls": "survives", "adjudicate": "clear", "reconstruct": "proved", "semantics": "matched", "fresh_read": "clear", "sources": "ready", "fidelity": "clear", "prose": "clear", "ownership": "clear", "clause_audit": "clear"}
     current_results: dict[str, list[Record]] = {}
     current_receipts: dict[str, list[Record]] = {}
     for receipt, result in zip(receipts, results):
@@ -583,7 +646,7 @@ def finish() -> Record:
     for required_stage in required_stages:
         require(bool(current_results.get(str(required_stage))), f"Required favorable examination of the current artifact is absent: {required_stage}")
     addressed = record(conclusion.get("dispositions", {}), "dispositions")
-    adverse = {"defect", "counterexample", "inconclusive", "mismatch", "unresolved", "mathematical_gap"}
+    adverse = {"defect", "counterexample", "inconclusive", "mismatch", "unresolved", "mathematical_gap", "revise"}
     for path, receipt in collected.items():
         result = load(Path(string(receipt["result_path"], "result path")))
         if receipt["stage"] in examined_keys and result["decision"] in adverse:
@@ -616,9 +679,9 @@ def finish() -> Record:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Prepare research contexts and check artifacts at native Spec Kit transitions.")
-    parser.add_argument("operation", choices=["packet", "check", "decision", "finish"])
+    parser.add_argument("operation", choices=["packet", "inspect", "check", "decision", "finish"])
     args = parser.parse_args()
-    handlers = {"packet": packet, "check": check, "decision": decision, "finish": finish}
+    handlers = {"packet": packet, "inspect": inspect_result, "check": check, "decision": decision, "finish": finish}
     try:
         result = handlers[args.operation]()
         print(json.dumps(result, ensure_ascii=False))

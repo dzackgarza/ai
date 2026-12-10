@@ -44,6 +44,8 @@ For statement-only reproof, preserve your complete derivation or counterexample 
 
 Only then permit access to the original argument, if the assignment calls for comparison. Compare hypotheses, proof mechanisms, normalizations, dependencies, and actual conclusions. Explain whether disagreement concerns truth, proof completeness, scope, or notation.
 
+If the reconstruction gives a simpler complete proof, preserve that proof as a candidate for the final argument, with its source and authorship. Compare its actual advantages and obligations with the earlier proof before adoption. Agreement is not the only useful outcome of reconstruction; a new derivation can change the mathematics that is ultimately presented.
+
 An independently reproduced error is still possible. Route a concrete discrepancy through [review](../research-review/SKILL.md) or [repair](../research-repair/SKILL.md). Do not average confidence or count agreeing derivations as certification.
 
 The default goal-closing criterion remains a native-checked proof of the exact proposition, or its explicitly permitted negation for a settle goal, plus independent semantic agreement. An informal reconstruction supplies mathematics to that path; it does not replace it.

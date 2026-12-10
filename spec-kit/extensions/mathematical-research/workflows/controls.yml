@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-controls
   name: Controls
-  version: 0.1.0
-  description: Attack the fixed mechanism using the assigned controls; distinguish an invalid inference, a counterexample
-    to the statement, an underpowered control and an operational problem.
+  version: 0.1.1
+  description: Attack the fixed mechanism using the assigned controls; distinguish an invalid inference, a
+    counterexample to the statement, an underpowered control and an operational problem.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -41,11 +41,11 @@ steps:
   timeout: 60
   env:
     MR_INPUT_JSON: '{{ inputs.input_json }}'
-    MR_ALLOWED_KINDS: '["target", "statement", "definition", "background", "source", "control", "candidate_proof", "construction",
-      "formal_target", "formal_proof"]'
+    MR_ALLOWED_KINDS: '["target", "statement", "definition", "background", "source", "control", "candidate_proof",
+      "construction", "formal_target", "formal_proof", "statement_surface"]'
   run: uv run --project .specify/extensions/mathematical-research python -c 'import json,os; x=json.loads(os.environ["MR_INPUT_JSON"]);
-    allowed=set(json.loads(os.environ["MR_ALLOWED_KINDS"])); x["materials"]=[m for m in x.get("materials",[]) if m["kind"]
-    in allowed]; print(json.dumps(x,ensure_ascii=False))'
+    allowed=set(json.loads(os.environ["MR_ALLOWED_KINDS"])); x["materials"]=[m for m in x.get("materials",[])
+    if m["kind"] in allowed]; print(json.dumps(x,ensure_ascii=False))'
   output_format: json
 - id: attempt-packet
   type: shell

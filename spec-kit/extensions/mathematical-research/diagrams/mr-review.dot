@@ -20,11 +20,13 @@ digraph workflow {
   "mr-review/review-repair-loop/body/repair-valid-objections/then/fix" -> "mr-review/review-repair-loop" [label=""];
   "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" [label="repair-context\nshell",shape=box];
   "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" -> "mr-review/review-repair-loop/body/repair-valid-objections/then/fix" [label=""];
-  "mr-review/review-repair-loop/body/repair-valid-objections" -> "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" [label="{{ steps.round.output.decision == 'repair' and steps.round.output.iteration < steps.round.output.iteration-limit }}"];
+  "mr-review/review-repair-loop/body/repair-valid-objections" -> "mr-review/review-repair-loop/body/repair-valid-objections/then/repair-context" [label="{{ steps.round.output.decision == 'repair' and steps.round.output.iteration < steps.round.output.iteration-limit and steps.repair-allowance.output.data.available }}"];
   "mr-review/review-repair-loop/body/repair-valid-objections" -> "mr-review/review-repair-loop" [label="otherwise"];
+  "mr-review/review-repair-loop/body/repair-allowance" [label="repair-allowance\nshell",shape=box];
+  "mr-review/review-repair-loop/body/repair-allowance" -> "mr-review/review-repair-loop/body/repair-valid-objections" [label=""];
   "mr-review/review-repair-loop/body/round" [label="round\nworkflow\nmr-review-round",shape=box];
-  "mr-review/review-repair-loop/body/round" -> "mr-review/review-repair-loop/body/repair-valid-objections" [label=""];
-  "mr-review/review-repair-loop" -> "mr-review/review-repair-loop/body/round" [label="{{ steps.round.output.decision == 'repair' and steps.fix.output.decision == 'candidate' and steps.round.output.iteration < steps.round.output.iteration-limit }}"];
+  "mr-review/review-repair-loop/body/round" -> "mr-review/review-repair-loop/body/repair-allowance" [label=""];
+  "mr-review/review-repair-loop" -> "mr-review/review-repair-loop/body/round" [label="{{ steps.round.output.decision == 'repair' and steps.fix.output.decision == 'candidate' and steps.round.output.iteration < steps.round.output.iteration-limit and steps.repair-allowance.output.data.available }}"];
   "mr-review/review-repair-loop" -> "mr-review/review-exhausted" [label="false or native limit"];
   "mr-review/bind" [label="bind\nshell",shape=box];
   "mr-review/bind" -> "mr-review/review-repair-loop/body/round" [label=""];

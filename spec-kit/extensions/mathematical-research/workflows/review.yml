@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-review
   name: Review and repair
-  version: 0.1.0
-  description: Version-bound review, adjudication, exact-target repair, independent reconstruction, and explicit exhaustion.
+  version: 0.1.1
+  description: Version-bound review, adjudication, exact-target repair, independent reconstruction, and explicit
+    exhaustion.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -37,8 +38,9 @@ steps:
 - id: review-repair-loop
   type: do-while
   max_iterations: 32
-  condition: '{{ steps.round.output.decision == ''repair'' and steps.fix.output.decision == ''candidate'' and steps.round.output.iteration
-    < steps.round.output.iteration-limit }}'
+  condition: '{{ steps.round.output.decision == ''repair'' and steps.fix.output.decision == ''candidate''
+    and steps.round.output.iteration < steps.round.output.iteration-limit and steps.repair-allowance.output.data.available
+    }}'
   steps:
   - id: round
     type: workflow
@@ -48,10 +50,24 @@ steps:
       scope_id: '{{ inputs.scope_id }}'
       input_json: '{{ steps.fix.output.input-json | default(inputs.input_json) }}'
       integration: '{{ inputs.integration }}'
+  - id: repair-allowance
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-repair-{{ context.run_id }}'
+      MR_STAGE: repair
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RESULT_JSON: '[]'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      decision
+    output_format: json
   - id: repair-valid-objections
     type: if
     condition: '{{ steps.round.output.decision == ''repair'' and steps.round.output.iteration < steps.round.output.iteration-limit
-      }}'
+      and steps.repair-allowance.output.data.available }}'
     then:
     - id: repair-context
       type: shell
@@ -61,21 +77,21 @@ steps:
         MR_BASE_JSON: '{{ inputs.input_json }}'
         MR_ROWS_JSON: '[]'
         MR_ANCHOR_JSON: '{{ steps.round.output | to_json }}'
-        MR_TASK: Apply the adjudicator's exact accepted findings and test every proposed remedy. Preserve the target
-          and existing source/control interfaces.
+        MR_TASK: Apply the adjudicator's exact accepted findings and test every proposed remedy. Preserve
+          the target and existing source/control interfaces.
       run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
         MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
-        ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
-        subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
-        ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
-        ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
-        report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n\
-        \    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"\
-        ),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n\
-        \        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"\
-        receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m\
-        \ for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"\
-        ]\nprint(json.dumps(x,ensure_ascii=False))'"
+        ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"\
+        ]=anchor[\"subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding:\
+        \ x[\"formal_binding\"]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"\
+        materials\",[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n\
+        \    material=field(r,\"report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"\
+        materials\",[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"\
+        ),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"\
+        ),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+        kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+        materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+        x[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
       output_format: json
     - id: fix
       type: workflow
@@ -97,22 +113,24 @@ steps:
       MR_BASE_JSON: '{{ inputs.input_json }}'
       MR_ROWS_JSON: '{{ [steps.fix.output] | to_json }}'
       MR_ANCHOR_JSON: '{{ steps.round.output | to_json }}'
-      MR_TASK: The native review loop has ended while its mathematical continuation remains open. Distinguish an exhausted
-        configured allowance from a mathematical obstruction or saturation. Preserve the exact target, all failed mechanisms,
-        valid residue, current version and next concrete action. Return an external question or unresolved pause. Do
-        not certify the goal or silently start another loop.
+      MR_TASK: The native review loop has ended with an unresolved mathematical finding or an exhausted review/repair
+        allowance. Inspect the exact current candidate, preserved objections, attempted repairs and both remaining
+        allowances. Distinguish a rejected mechanism from repetition and resource exhaustion. Return a precise
+        different examination, external question or unresolved pause without certifying the target or silently
+        restarting an exhausted loop.
     run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
       MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
-      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
-      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
-      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
-      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
-      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
-      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
-      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
-      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
-      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
-      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+      kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+      materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+      x[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
     output_format: json
   - id: review-exhausted-packet
     type: shell
@@ -153,11 +171,14 @@ outputs:
   decision:
     value: '{{ steps.review-exhausted-check.output.data.decision | default(steps.round.output.decision) }}'
   packet-path:
-    value: '{{ steps.review-exhausted-check.output.data.packet_path | default(steps.round.output.packet-path) }}'
+    value: '{{ steps.review-exhausted-check.output.data.packet_path | default(steps.round.output.packet-path)
+      }}'
   result-path:
-    value: '{{ steps.review-exhausted-check.output.data.result_path | default(steps.round.output.result-path) }}'
+    value: '{{ steps.review-exhausted-check.output.data.result_path | default(steps.round.output.result-path)
+      }}'
   receipt-path:
-    value: '{{ steps.review-exhausted-check.output.data.receipt_path | default(steps.round.output.receipt-path) }}'
+    value: '{{ steps.review-exhausted-check.output.data.receipt_path | default(steps.round.output.receipt-path)
+      }}'
   scope-id:
     value: '{{ steps.review-exhausted-check.output.data.scope_id | default(steps.round.output.scope-id) }}'
   state:
@@ -165,11 +186,13 @@ outputs:
   items:
     value: '{{ steps.review-exhausted-check.output.data.items | default(steps.round.output.items) }}'
   next-action:
-    value: '{{ steps.review-exhausted-check.output.data.next_action | default(steps.round.output.next-action) }}'
+    value: '{{ steps.review-exhausted-check.output.data.next_action | default(steps.round.output.next-action)
+      }}'
   subject:
     value: '{{ steps.review-exhausted-check.output.data.subject | default(steps.round.output.subject) }}'
   materials:
-    value: '{{ steps.review-exhausted-check.output.data.materials | default(steps.round.output.materials) }}'
+    value: '{{ steps.review-exhausted-check.output.data.materials | default(steps.round.output.materials)
+      }}'
   result:
     value: '{{ steps.review-exhausted-check.output.data.result | default(steps.round.output.result) }}'
   report-material:
@@ -179,4 +202,5 @@ outputs:
     value: '{{ steps.review-exhausted-check.output.data.report_material | default(steps.round.output.report-material)
       | to_json }}'
   input-json:
-    value: '{{ steps.review-exhausted-check.output.data.continuation_json | default(steps.round.output.input-json) }}'
+    value: '{{ steps.review-exhausted-check.output.data.continuation_json | default(steps.round.output.input-json)
+      }}'

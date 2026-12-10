@@ -39,6 +39,8 @@ Do not replay an already recorded mathematical action merely because the coordin
 
 Give the resumed researcher the exact remaining obligation, relevant definitions and sources, valid predecessor results, and corrected failures. Do not use a broad request to continue when the surviving artifacts identify the precise next mathematical act.
 
+Continue writing the recovered argument in the assigned artifact as the missing work is completed. Return the mathematical verdict first, with the location of the complete derivation and the first remaining obligation. Do not replace the recovered proof by a short reconstruction of what the previous worker was believed to have shown.
+
 Preserve role-specific blindness. A reviewer restarted with claimant commentary or sibling verdicts is no longer the same independent examination. If independence is required, use a genuinely fresh process or context and its allowed packet. A single context cannot supply several independent reviewers by role switching.
 
 Use the originating workflow for operational retries and bounds. Exhausting a configured retry budget does not establish or refute a proposition. Do not keep retrying the same failing mechanism without a materially different operational remedy or mathematical input.

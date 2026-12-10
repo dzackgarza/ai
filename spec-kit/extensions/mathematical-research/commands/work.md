@@ -31,6 +31,12 @@ campaign or implement a second scheduler.
    determines which material this invocation may see and what it must produce.
    A skill's instruction to use a native workflow refers to the workflow that is
    already dispatching this command.
+4. When the invocation supplies `diagnostic_path`, read that diagnostic under
+   this packet's `execution` directory and inspect this assignment's surviving
+   output files. Continue from the last complete mathematical checkpoint. Repair
+   the missing or malformed return without changing its target, concealing
+   exposure, or treating an interrupted derivation as complete. This is a
+   continuation of the same assignment, not another independent examination.
 
 ## Carry out the mathematics
 
@@ -39,6 +45,12 @@ sources, controls, definitions, and interfaces. Complete the actual derivation,
 construction, calculation, repair, or examination that the assignment requires.
 Track the first unjustified implication and remediate it when possible. Do not
 weaken the target to make the stage pass.
+
+Write the actual mathematical state early in the assigned output directory.
+Update it after a substantive derivation, before changing mechanisms, and before
+a long calculation. Include the definitions in use, checked imports, completed
+argument, and exact remaining implication. A useful checkpoint lets a fresh
+context continue the mathematics from evidence.
 
 Respect the packet's context boundary. Do not inspect a claimant's private
 reasoning, sibling reviews, a withheld competing solution, or an unlisted proof

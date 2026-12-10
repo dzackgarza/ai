@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: mr-review-round
   name: One independent review round
-  version: 0.1.0
+  version: 0.1.1
   description: Blind failure-mode reviews, separate adjudication, then statement-only reconstruction and comparison.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
@@ -49,8 +49,8 @@ steps:
     input:
       campaign_dir: '{{ inputs.campaign_dir }}'
       scope_id: '{{ inputs.scope_id }}-{{ item }}'
-      input_json: '{"task":"Examine only the assigned attack surface; supply exact arguments and counterexamples. Do
-        not consult other reviewers or the claimant''s commentary.","subject":{{ steps.bind.output.data.input.subject
+      input_json: '{"task":"Examine only the assigned attack surface; supply exact arguments and counterexamples.
+        Do not consult other reviewers or the claimant''s commentary.","subject":{{ steps.bind.output.data.input.subject
         | to_json }},"materials":{{ steps.bind.output.data.input.materials | to_json }},"receipts":{{ steps.bind.output.data.input.receipts
         | default([]) | to_json }},"constraints":{"attack_surface":{{ item | to_json }},"blind_to_sibling_reviews":true},"attack":{{
         item | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }}}'
@@ -60,6 +60,33 @@ steps:
   wait_for:
   - reviewers
   output: {}
+- id: adjudication-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '{{ steps.reviewers.output.results | to_json }}'
+    MR_ANCHOR_JSON: 'null'
+    MR_TASK: Adjudicate every independent finding and its proposed remedy separately against the exact candidate
+      and source/control interfaces.
+    MR_ATTACK: Adjudicate every preserved reviewer finding and proposed remedy against the exact candidate;
+      a favorable verdict cannot cancel an objection.
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n\
+    \    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"\
+    path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nif os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"MR_ATTACK\"\
+    ]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
 - id: adjudication-packet
   type: shell
   strict: true
@@ -68,11 +95,7 @@ steps:
     MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
     MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
     MR_STAGE: adjudicate
-    MR_INPUT_JSON: '{"task":"Independently adjudicate each finding and each proposed remedy. Resolve every objection
-      by mathematics, not agreement counts. Preserve the exact candidate subject and return clear, repair, refuted or
-      unresolved.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":[{{ steps.reviewers.output.results
-      | map(''material-json'') | join('','') }}],"receipts":{{ steps.reviewers.output.results | map(''receipt-path'')
-      | to_json }}}'
+    MR_INPUT_JSON: '{{ steps.adjudication-context.output.data | to_json }}'
     MR_NATIVE_RUN_ID: '{{ context.run_id }}'
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     packet
@@ -109,12 +132,14 @@ steps:
     input:
       campaign_dir: '{{ inputs.campaign_dir }}'
       scope_id: '{{ inputs.scope_id }}-reproof'
-      input_json: '{"task":"Reconstruct the decisive proposition from its statement and authorized common background
-        alone.","subject":{"statement":{{ steps.bind.output.data.input.subject.statement | to_json }},"version":{{ steps.bind.output.data.input.subject.version
-        | default(''unspecified'') | to_json }},"author_job":{{ steps.bind.output.data.input.subject.author_job | default('''')
-        | to_json }}},"materials":{{ steps.bind.output.data.input.materials | to_json }},"receipts":[{{ steps.adjudication-check.output.data.receipt_path
-        | to_json }}],"attack":"independent derivation of the decisive statement without the claimant proof or any reviewer
-        verdict","formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }}}'
+      input_json: '{"task":"Reconstruct the decisive proposition from its statement and authorized common
+        background alone.","subject":{"statement":{{ steps.bind.output.data.input.subject.statement | to_json
+        }},"version":{{ steps.bind.output.data.input.subject.version | default(''unspecified'') | to_json
+        }},"author_job":{{ steps.bind.output.data.input.subject.author_job | default('''') | to_json }},"dependencies":{{
+        steps.bind.output.data.input.subject.dependencies | default([]) | to_json }}},"materials":{{ steps.bind.output.data.input.materials
+        | to_json }},"receipts":[{{ steps.adjudication-check.output.data.receipt_path | to_json }}],"attack":"independent
+        derivation of the decisive statement without the claimant proof or any reviewer verdict","formal_binding":{{
+        steps.bind.output.data.input.formal_binding | to_json }}}'
       integration: '{{ inputs.integration }}'
   - id: reproof-comparison-context
     type: shell
@@ -124,21 +149,26 @@ steps:
       MR_BASE_JSON: '{{ inputs.input_json }}'
       MR_ROWS_JSON: '{{ [steps.independent-reproof.output] | to_json }}'
       MR_ANCHOR_JSON: '{{ steps.adjudication-check.output.data | to_json }}'
-      MR_TASK: Compare the frozen independent reconstruction with the reviewed claim. Check the reconstruction and every
-        new obstruction. Require repairs for a valid objection, preserve a separately established counterexample, and
-        never treat inability to reconstruct as disproof.
+      MR_TASK: Compare the frozen independent reconstruction with the reviewed claim. Check the reconstruction
+        and every new obstruction. Require repairs for a valid objection, preserve a separately established
+        counterexample, and never treat inability to reconstruct as disproof.
+      MR_ATTACK: Compare the frozen independent reconstruction with the exact reviewed claim and dependency
+        interfaces. Check every new obstruction or counterexample independently; inability to reconstruct
+        is not disproof.
     run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
       MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
-      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
-      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
-      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
-      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
-      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
-      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
-      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
-      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
-      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
-      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+      kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+      materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+      x[\"task\"]=os.environ[\"MR_TASK\"]\nif os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"MR_ATTACK\"\
+      ]\nprint(json.dumps(x,ensure_ascii=False))'"
     output_format: json
   - id: reproof-adjudication-packet
     type: shell

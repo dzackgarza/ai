@@ -78,7 +78,11 @@
           "fresh_read",
           "sources",
           "controls",
-          "adjudicate"
+          "adjudicate",
+          "clause_audit",
+          "fidelity",
+          "prose",
+          "ownership"
         ]
       },
       "uniqueItems": true

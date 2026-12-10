@@ -51,7 +51,7 @@ contract = {
     "goal": "prove",
     "source_roots": [],
     "required_deliverables": ["proof", "explanation"],
-    "required_examinations": ["review", "semantics", "fresh_read"],
+    "required_examinations": ["review", "semantics", "clause_audit", "fidelity", "prose", "ownership", "fresh_read"],
     "bounds": {
         "campaign_rounds": 8,
         "branch_rounds": 4,
@@ -107,6 +107,26 @@ The source must lie under project_root, the campaign directory, or a declared so
 
 Use a configured integration name instead of auto when the native runtime needs an explicit agent selection. auto resolves the initialized project's active integration. If Codex is the intended integration and is not installed in that project, install it with specify integration install codex. Each worker starts through a fresh command invocation. The native workflow retains execution state; no agent-session resume is implied.
 
+## Follow the mathematical graph
+
+The campaign examines the contract and lets the director choose the next action from the actual supplied mathematical state. An existing candidate can go directly to examination; a source-restricted reconstruction need not first read competing proofs. Every dispatch retains the exact assigned question, selected materials, subject version and evidence ancestry.
+
+| Situation | Native route |
+| --- | --- |
+| Several plausible mechanisms | Seed distinct routes, supply common controls, explore concurrently; examine each surviving candidate within its branch before the other branches finish |
+| Candidate argument | Targeted blind examinations and statement-only reconstruction, followed by comparison and independent adjudication |
+| Concrete objection | Diagnose it, repair the actual argument, then re-examine the changed version while the repair allowance remains |
+| Incomplete formal implementation | Recover from actual surviving artifacts and feed that continuation into the next formalization attempt |
+| Argument ready for exposition | Two independent statement drafts, source-backed reconciliation, clause audit, section proposal and integration, four distinct manuscript examinations |
+| Expository correction | Rewrite the integrated manuscript and repeat the relevant examination; an underlying proof gap returns to mathematical work |
+| No new information from further internal review | Inspect saturation, choose a discriminating continuation or exact external question, and preserve unresolved obligations when internal work stops |
+
+The exposition route separates source fidelity, explanatory prose, statement ownership and cold reading. Fidelity receives the authoritative argument and writer's investigation of its least certain sentence. A cold reader receives the actual current manuscript and explicitly public prerequisites; it receives neither private proof material nor author self-assessments. The final assembled manuscript undergoes the same distinct examinations after section integration.
+
+The selected statement surface is an additional bound artifact. It contains the principal statements, deduction of the fixed target and source-to-text clause correspondence. It never replaces the original target or statement. Source and target locators make changes to hypotheses, quantifiers, uniformity and consumer interfaces inspectable.
+
+The director can inspect the verified accumulated evidence, including rejected routes and usable results. First-pass workers receive selected contexts. Adjudication deliberately receives the preserved reviews after they are frozen; independence from their authors does not require blindness to the findings being adjudicated.
+
 ## Bind formal proof work
 
 For prove or settle, prepare the intended formal proposition through the project's existing native statement/research-task mechanism. This package consumes that fixed run instead of inventing a replacement proof harness.
@@ -155,7 +175,7 @@ Resume an eligible interrupted run through the installed engine:
 specify workflow resume EXISTING_CAMPAIGN_RUN
 ```
 
-Use fresh recovery packets for workers. Native state resumption does not restore a previous agent session. Do not fabricate transcript continuity or duplicate a still-running job. Inspect an installed workflow's metadata and steps with specify workflow info mr-campaign.
+Use fresh recovery packets for mathematical continuation. Native state resumption does not restore a previous agent session. Do not fabricate transcript continuity or duplicate a still-running job. A process interruption first triggers inspection of the surviving return: a valid result survives an unsuccessful process exit, while an incomplete representation receives at most one same-packet retry using its diagnostic and existing checkpoint. Prohibited exposure requires a fresh independent assignment. Inspect an installed workflow's metadata and steps with specify workflow info mr-campaign.
 
 ## Role skills
 
@@ -182,7 +202,7 @@ uv run --locked python scripts/check_contracts.py
 
 The graph checker uses the installed native Spec Kit validator, verifies child-workflow identifiers and declared output references, and checks native call depth. When necessary it reexecutes with the installed specify interpreter. It derives the DOT views directly from the YAML; the diagrams are views, not separately maintained transition rules. The [workflow call graph](diagrams/workflow-calls.dot) links the nested machines; each accompanying DOT file displays one native workflow's branches and backedges.
 
-The focused artifact exercises cover forbidden supplied context, immutable returned paths, stale inputs, loop allowances, current independent reading, transitive closure, and rejection of unsupported completion claims. They exercise concrete contract mechanics. They do not simulate mathematical research, establish agent independence, or measure research effectiveness.
+The focused artifact exercises cover forbidden supplied context, private dependency binding, immutable returned paths, stale inputs, loop allowances, current independent reading, transitive closure, retained dispatch context, result recovery and rejection of unsupported completion claims. They exercise concrete contract mechanics. They do not simulate mathematical research, establish agent independence, or measure research effectiveness.
 
 ## Operational limits
 

@@ -22,8 +22,10 @@ digraph workflow {
   "mr-review-round/adjudication-work" -> "mr-review-round/adjudication-check" [label=""];
   "mr-review-round/adjudication-packet" [label="adjudication-packet\nshell",shape=box];
   "mr-review-round/adjudication-packet" -> "mr-review-round/adjudication-work" [label=""];
+  "mr-review-round/adjudication-context" [label="adjudication-context\nshell",shape=box];
+  "mr-review-round/adjudication-context" -> "mr-review-round/adjudication-packet" [label=""];
   "mr-review-round/join-reviewers" [label="join-reviewers\nfan-in",shape=box];
-  "mr-review-round/join-reviewers" -> "mr-review-round/adjudication-packet" [label=""];
+  "mr-review-round/join-reviewers" -> "mr-review-round/adjudication-context" [label=""];
   "mr-review-round/reviewers" [label="reviewers\nfan-out",shape=box];
   "mr-review-round/reviewers/item/reviewer" [label="reviewer\nworkflow\nmr-review-task",shape=box];
   "mr-review-round/reviewers/item/reviewer" -> "mr-review-round/join-reviewers" [label=""];

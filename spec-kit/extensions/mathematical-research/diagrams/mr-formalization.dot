@@ -23,7 +23,9 @@ digraph workflow {
   "mr-formalization/compiler-loop/body/repair-tooling" [label="repair-tooling\nif",shape=diamond];
   "mr-formalization/compiler-loop/body/repair-tooling/then/recover" [label="recover\nworkflow\nmr-recovery",shape=box];
   "mr-formalization/compiler-loop/body/repair-tooling/then/recover" -> "mr-formalization/compiler-loop" [label=""];
-  "mr-formalization/compiler-loop/body/repair-tooling" -> "mr-formalization/compiler-loop/body/repair-tooling/then/recover" [label="{{ steps.formal-check.output.data.decision == 'implementation_gap' }}"];
+  "mr-formalization/compiler-loop/body/repair-tooling/then/tooling-context" [label="tooling-context\nshell",shape=box];
+  "mr-formalization/compiler-loop/body/repair-tooling/then/tooling-context" -> "mr-formalization/compiler-loop/body/repair-tooling/then/recover" [label=""];
+  "mr-formalization/compiler-loop/body/repair-tooling" -> "mr-formalization/compiler-loop/body/repair-tooling/then/tooling-context" [label="{{ steps.formal-check.output.data.decision == 'implementation_gap' and steps.formal-packet.output.data.iteration < steps.formal-packet.output.data.iteration_limit }}"];
   "mr-formalization/compiler-loop/body/repair-tooling" -> "mr-formalization/compiler-loop" [label="otherwise"];
   "mr-formalization/compiler-loop/body/formal-check" [label="formal-check\nshell",shape=box];
   "mr-formalization/compiler-loop/body/formal-check" -> "mr-formalization/compiler-loop/body/repair-tooling" [label=""];

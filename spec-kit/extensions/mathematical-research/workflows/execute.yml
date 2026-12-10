@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-execute
   name: Execute one role
-  version: 0.1.0
-  description: Fresh native command process, bounded timeout and one same-packet operational retry.
+  version: 0.1.1
+  description: Inspect the actual same-packet return after execution, preserve complete surviving evidence,
+    and allow one bounded process or representation repair before the parent freezes it.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -43,9 +44,22 @@ steps:
   continue_on_error: true
   input:
     args: '{{ steps.bind.output.data.input.agent_args | to_json }}'
-- id: retry-failed-process
+- id: primary-inspect
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ steps.bind.output.data.input.agent_args.scope_id }}'
+    MR_STAGE: '{{ steps.bind.output.data.input.agent_args.stage }}'
+    MR_PACKET_PATH: '{{ steps.bind.output.data.input.agent_args.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    inspect
+  output_format: json
+- id: retry-incomplete-return
   type: if
-  condition: '{{ steps.primary.status == ''failed'' }}'
+  condition: '{{ not steps.primary-inspect.output.data.valid and steps.primary-inspect.output.data.retryable
+    }}'
   then:
   - id: retry
     type: command
@@ -55,15 +69,27 @@ steps:
     timeout: 14400
     continue_on_error: true
     input:
-      args: '{{ steps.bind.output.data.input.agent_args | to_json }}'
-- id: require-process-success
+      args: '{{ steps.primary-inspect.output.data.recovery_args | to_json }}'
+  - id: retry-inspect
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ steps.bind.output.data.input.agent_args.scope_id }}'
+      MR_STAGE: '{{ steps.bind.output.data.input.agent_args.stage }}'
+      MR_PACKET_PATH: '{{ steps.bind.output.data.input.agent_args.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      inspect
+    output_format: json
+- id: require-valid-return
   type: shell
   strict: true
   timeout: 30
   env:
-    MR_PRIMARY_STATUS: '{{ steps.primary.status }}'
-    MR_RETRY_STATUS: '{{ steps.retry.status | default(''not_run'') }}'
-  run: test "$MR_PRIMARY_STATUS" = completed || test "$MR_RETRY_STATUS" = completed
+    MR_VALID: '{{ steps.retry-inspect.output.data.valid | default(steps.primary-inspect.output.data.valid)
+      | to_json }}'
+  run: test "$MR_VALID" = true
 outputs:
   execution-state:
-    value: '{{ steps.require-process-success.status }}'
+    value: '{{ steps.require-valid-return.status }}'

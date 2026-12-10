@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-salvage
   name: Salvage
-  version: 0.1.0
-  description: Extract the exact obstruction and independently justified residue from this pursuit. Record reopening
-    conditions and provenance without treating the failed target as solved.
+  version: 0.1.1
+  description: Extract the exact obstruction and independently justified residue from this pursuit. Record
+    reopening conditions and provenance without treating the failed target as solved.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:

@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-simplification
   name: Audited simplification
-  version: 0.1.0
-  description: Construct and adversarially audit a full-burden simplification; retain refuted mechanisms without accepting
-    them.
+  version: 0.1.1
+  description: Construct and adversarially audit a full-burden simplification; retain refuted mechanisms without
+    accepting them.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -43,12 +43,12 @@ steps:
     MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
     MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
     MR_STAGE: simplify
-    MR_INPUT_JSON: '{"task":"Propose a complete target-preserving simplification and seriously try to break it. Name
-      every changed consumer, new lemma, parameter loss, and total mathematical work saved or introduced.","subject":{{
-      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials | default([])
-      | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{ steps.bind.output.data.input.constraints
-      | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }},"attack":{{ steps.bind.output.data.input.attack
-      | default('''') | to_json }}}'
+    MR_INPUT_JSON: '{"task":"Propose a complete target-preserving simplification and seriously try to break
+      it. Name every changed consumer, new lemma, parameter loss, and total mathematical work saved or introduced.","subject":{{
+      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials
+      | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json
+      }},"constraints":{{ steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
+      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
     MR_NATIVE_RUN_ID: '{{ context.run_id }}'
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     packet
@@ -85,24 +85,20 @@ steps:
     input:
       campaign_dir: '{{ inputs.campaign_dir }}'
       scope_id: '{{ inputs.scope_id }}-audit'
-      input_json: '{"task":"Independently verify the simplification, all target maps and every affected consumer.","subject":{"statement":{{
-        steps.simplification-check.output.data.subject.statement | to_json }},"version":{{ steps.simplification-check.output.data.subject.version
-        | default(''unspecified'') | to_json }},"author_job":{{ steps.simplification-check.output.data.subject.author_job
-        | default('''') | to_json }},"proof":{{ steps.simplification-check.output.data.subject.proof | to_json }}},"materials":[{"path":{{
-        steps.simplification-check.output.data.subject.statement | to_json }},"kind":"statement"},{"path":{{ steps.simplification-check.output.data.subject.proof
-        | to_json }},"kind":"candidate_proof"}],"receipts":[{{ steps.simplification-check.output.data.receipt_path |
-        to_json }}],"constraints":{"statement_only":false},"formal_binding":{{ steps.simplification-check.output.data.result.formal_binding
-        | default(steps.bind.output.data.input.formal_binding) | to_json }}}'
+      input_json: '{{ steps.simplification-check.output.data.continuation_json }}'
       integration: '{{ inputs.integration }}'
 outputs:
   decision:
     value: '{{ steps.audit.output.decision | default(steps.simplification-check.output.data.decision) }}'
   packet-path:
-    value: '{{ steps.audit.output.packet-path | default(steps.simplification-check.output.data.packet_path) }}'
+    value: '{{ steps.audit.output.packet-path | default(steps.simplification-check.output.data.packet_path)
+      }}'
   result-path:
-    value: '{{ steps.audit.output.result-path | default(steps.simplification-check.output.data.result_path) }}'
+    value: '{{ steps.audit.output.result-path | default(steps.simplification-check.output.data.result_path)
+      }}'
   receipt-path:
-    value: '{{ steps.audit.output.receipt-path | default(steps.simplification-check.output.data.receipt_path) }}'
+    value: '{{ steps.audit.output.receipt-path | default(steps.simplification-check.output.data.receipt_path)
+      }}'
   scope-id:
     value: '{{ steps.audit.output.scope-id | default(steps.simplification-check.output.data.scope_id) }}'
   state:
@@ -110,7 +106,8 @@ outputs:
   items:
     value: '{{ steps.audit.output.items | default(steps.simplification-check.output.data.items) }}'
   next-action:
-    value: '{{ steps.audit.output.next-action | default(steps.simplification-check.output.data.next_action) }}'
+    value: '{{ steps.audit.output.next-action | default(steps.simplification-check.output.data.next_action)
+      }}'
   subject:
     value: '{{ steps.audit.output.subject | default(steps.simplification-check.output.data.subject) }}'
   materials:
@@ -118,9 +115,11 @@ outputs:
   result:
     value: '{{ steps.audit.output.result | default(steps.simplification-check.output.data.result) }}'
   report-material:
-    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material) }}'
+    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material)
+      }}'
   material-json:
-    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material) |
-      to_json }}'
+    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material)
+      | to_json }}'
   input-json:
-    value: '{{ steps.audit.output.input-json | default(steps.simplification-check.output.data.continuation_json) }}'
+    value: '{{ steps.audit.output.input-json | default(steps.simplification-check.output.data.continuation_json)
+      }}'

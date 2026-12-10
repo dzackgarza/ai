@@ -63,6 +63,8 @@ Compare both statements and proof ingredients. Determine whether the candidate i
 
 Give the exact residual contribution after established ingredients are removed. Check whether that residual has also appeared under another formulation. Record the sources and queries actually examined; report novelty relative to that inspection, not as an exhaustive guarantee.
 
+Distinguish a result imported into the final proof from an earlier construction or obstruction that suggested the successful direction. Identify contributions made during review, reconstruction, and repair when their arguments are adopted. Check the actual dated artifacts when a retrospective account assigns an idea to a worker; the director's recollection need not identify its origin correctly.
+
 Keep three questions independent: whether an argument is correct, whether it is known, and whether this attempt saw the competing argument. Evidence for one does not answer the others.
 
 ## Required mathematical artifacts

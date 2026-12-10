@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-concept-task
   name: Concept
-  version: 0.1.0
-  description: Construct and test the proposed definition or abstraction, establish nonvacuity and maps to the native
-    target, and account for every new obligation.
+  version: 0.1.1
+  description: Construct and test the proposed definition or abstraction, establish nonvacuity and maps to
+    the native target, and account for every new obligation.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -88,22 +88,23 @@ steps:
       MR_BASE_JSON: '{{ inputs.input_json }}'
       MR_ROWS_JSON: '[]'
       MR_ANCHOR_JSON: '{{ steps.attempt-check.output.data | to_json }}'
-      MR_TASK: The native concept loop has ended while its mathematical continuation remains open. Distinguish an exhausted
-        configured allowance from a mathematical obstruction or saturation. Preserve the exact target, all failed mechanisms,
-        valid residue, current version and next concrete action. Return an external question or unresolved pause. Do
-        not certify the goal or silently start another loop.
+      MR_TASK: The native concept loop has ended while its mathematical continuation remains open. Distinguish
+        an exhausted configured allowance from a mathematical obstruction or saturation. Preserve the exact
+        target, all failed mechanisms, valid residue, current version and next concrete action. Return an
+        external question or unresolved pause. Do not certify the goal or silently start another loop.
     run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
       MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
-      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
-      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
-      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
-      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
-      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
-      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
-      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
-      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
-      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
-      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"\
+      kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"\
+      materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+      x[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
     output_format: json
   - id: exhausted-packet
     type: shell
@@ -142,28 +143,36 @@ steps:
     output_format: json
 outputs:
   decision:
-    value: '{{ steps.exhausted-check.output.data.decision | default(steps.attempt-check.output.data.decision) }}'
+    value: '{{ steps.exhausted-check.output.data.decision | default(steps.attempt-check.output.data.decision)
+      }}'
   packet-path:
-    value: '{{ steps.exhausted-check.output.data.packet_path | default(steps.attempt-check.output.data.packet_path) }}'
+    value: '{{ steps.exhausted-check.output.data.packet_path | default(steps.attempt-check.output.data.packet_path)
+      }}'
   result-path:
-    value: '{{ steps.exhausted-check.output.data.result_path | default(steps.attempt-check.output.data.result_path) }}'
+    value: '{{ steps.exhausted-check.output.data.result_path | default(steps.attempt-check.output.data.result_path)
+      }}'
   receipt-path:
     value: '{{ steps.exhausted-check.output.data.receipt_path | default(steps.attempt-check.output.data.receipt_path)
       }}'
   scope-id:
-    value: '{{ steps.exhausted-check.output.data.scope_id | default(steps.attempt-check.output.data.scope_id) }}'
+    value: '{{ steps.exhausted-check.output.data.scope_id | default(steps.attempt-check.output.data.scope_id)
+      }}'
   state:
     value: '{{ steps.exhausted-check.output.data.state | default(steps.attempt-check.output.data.state) }}'
   items:
     value: '{{ steps.exhausted-check.output.data.items | default(steps.attempt-check.output.data.items) }}'
   next-action:
-    value: '{{ steps.exhausted-check.output.data.next_action | default(steps.attempt-check.output.data.next_action) }}'
+    value: '{{ steps.exhausted-check.output.data.next_action | default(steps.attempt-check.output.data.next_action)
+      }}'
   subject:
-    value: '{{ steps.exhausted-check.output.data.subject | default(steps.attempt-check.output.data.subject) }}'
+    value: '{{ steps.exhausted-check.output.data.subject | default(steps.attempt-check.output.data.subject)
+      }}'
   materials:
-    value: '{{ steps.exhausted-check.output.data.materials | default(steps.attempt-check.output.data.materials) }}'
+    value: '{{ steps.exhausted-check.output.data.materials | default(steps.attempt-check.output.data.materials)
+      }}'
   result:
-    value: '{{ steps.exhausted-check.output.data.result | default(steps.attempt-check.output.data.result) }}'
+    value: '{{ steps.exhausted-check.output.data.result | default(steps.attempt-check.output.data.result)
+      }}'
   report-material:
     value: '{{ steps.exhausted-check.output.data.report_material | default(steps.attempt-check.output.data.report_material)
       }}'

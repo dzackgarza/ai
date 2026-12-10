@@ -50,6 +50,8 @@ A bad proof does not imply a false statement. Failure to find a counterexample d
 
 Keep diagnosis and repair separate. If proposing a fix, specify its new assumptions, changed statement, quantitative losses, and affected consumers. Send it through [repair](../research-repair/SKILL.md); the reviewer's proposed repair does not certify itself.
 
+An assigned examination can also produce a different proof, an equality case, or a stronger consequence without finding a defect. Write that mathematics as a separate candidate with its exact assumptions and derivation. Preserve the verdict on the original snapshot, and identify which proof steps or conclusions the new candidate would replace or extend. Its origin in review does not exempt it from examination before adoption.
+
 Check that your verdict still names the snapshot you actually read. New source or proof versions require the affected examination to be reopened under the native graph. Preserve the earlier verdict as a statement about its earlier snapshot.
 
 ## Return usable evidence
@@ -59,7 +61,7 @@ Serialize through the shared protocol. Include:
 1. Exact claim and reviewed artifact versions.
 2. Assigned questions and material actually inspected, including exposure relevant to independence.
 3. Each finding's location, hypotheses, derivation or counterexample, and mathematical effect.
-4. Any repair proposal, clearly distinct from the finding.
+4. Any repair proposal or newly derived proof or consequence, clearly distinct from the finding and verdict.
 5. The bounded verdict and remaining unresolved implications.
 6. Which downstream uses may be affected.
 

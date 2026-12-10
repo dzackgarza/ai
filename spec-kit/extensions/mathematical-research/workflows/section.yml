@@ -1,10 +1,10 @@
 schema_version: '1.0'
 workflow:
   id: mr-section
-  name: Write and examine one unit
-  version: 0.1.0
-  description: Versioned proposals, cold-read checks, exact interfaces, substantive revision and explicit unresolved
-    exhaustion.
+  name: Write and examine a mathematical section
+  version: 0.1.1
+  description: Proposal, editor integration, four distinct independent examinations, adjudication, exact rewrite
+    and current re-examination.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -35,232 +35,235 @@ steps:
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     decision
   output_format: json
-- id: initial-draft-packet
-  type: shell
-  strict: true
-  timeout: 300
-  env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: write
-    MR_INPUT_JSON: '{{ inputs.input_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-    packet
-  output_format: json
-- id: initial-draft-work
-  type: workflow
-  workflow: mr-execute
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    scope_id: '{{ inputs.scope_id }}'
-    input_json: '{"agent_args":{{ steps.initial-draft-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-- id: initial-draft-check
-  type: shell
-  strict: true
-  timeout: 300
-  env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: write
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.initial-draft-packet.output.data.packet_path }}'
-  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-    check
-  output_format: json
-- id: write-review-loop
+- id: section-cycle
   type: do-while
   max_iterations: 16
-  condition: '{{ steps.reader-check.output.data.decision == ''revise'' and steps.reader-packet.output.data.iteration
-    < steps.reader-packet.output.data.iteration_limit }}'
+  condition: '{{ steps.manuscript-review.output.decision == ''repair'' and steps.manuscript-review.output.next-action
+    == ''explain'' and steps.draft-packet.output.data.iteration < steps.draft-packet.output.data.iteration_limit
+    }}'
   steps:
-  - id: reader-packet
-    type: shell
-    strict: true
-    timeout: 300
-    env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-reader-{{ context.run_id }}'
-      MR_STAGE: fresh_read
-      MR_INPUT_JSON: '{"task":"Read the assigned manuscript unit cold. Identify missing definitions and implications.
-        Check statement coverage, source fidelity, interfaces, and whether prose explanations are true. A mathematical
-        gap returns to the proof owner.","subject":{{ steps.revision-check.output.data.subject | default(steps.initial-draft-check.output.data.subject)
-        | to_json }},"materials":[{"path":{{ steps.revision-check.output.data.subject.manuscript | default(steps.initial-draft-check.output.data.subject.manuscript)
-        | to_json }},"kind":"manuscript"}],"receipts":[{{ steps.revision-check.output.data.receipt_path | default(steps.initial-draft-check.output.data.receipt_path)
-        | to_json }}],"constraints":{"blind_to_author_explanation":true},"attack":"missing definitions, unjustified implications,
-        statement coverage, and truth of explanatory prose"}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-      packet
-    output_format: json
-  - id: reader-work
-    type: workflow
-    workflow: mr-execute
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      scope_id: '{{ inputs.scope_id }}-reader'
-      input_json: '{"agent_args":{{ steps.reader-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-  - id: reader-check
-    type: shell
-    strict: true
-    timeout: 300
-    env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-reader-{{ context.run_id }}'
-      MR_STAGE: fresh_read
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.reader-packet.output.data.packet_path }}'
-    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-      check
-    output_format: json
-  - id: revise-after-reader
-    type: if
-    condition: '{{ steps.reader-check.output.data.decision == ''revise'' and steps.reader-packet.output.data.iteration
-      < steps.reader-packet.output.data.iteration_limit }}'
-    then:
-    - id: revision-packet
-      type: shell
-      strict: true
-      timeout: 300
-      env:
-        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-        MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-        MR_STAGE: write
-        MR_INPUT_JSON: '{"task":"Repair the reader''s exact findings in the manuscript, preserving mathematical statements
-          and source proof. Return mathematical gaps explicitly rather than polishing them away.","subject":{{ steps.reader-check.output.data.subject
-          | to_json }},"materials":[{"path":{{ steps.reader-check.output.data.subject.manuscript | to_json }},"kind":"manuscript"},{"path":{{
-          steps.reader-check.output.data.result.report | to_json }},"kind":"review"}],"receipts":[{{ steps.reader-check.output.data.receipt_path
-          | to_json }}]}'
-        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-        packet
-      output_format: json
-    - id: revision-work
-      type: workflow
-      workflow: mr-execute
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        scope_id: '{{ inputs.scope_id }}'
-        input_json: '{"agent_args":{{ steps.revision-packet.output.data.agent_args | to_json }}}'
-        integration: '{{ inputs.integration }}'
-    - id: revision-check
-      type: shell
-      strict: true
-      timeout: 300
-      env:
-        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-        MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-        MR_STAGE: write
-        MR_INPUT_JSON: '{}'
-        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-        MR_PACKET_PATH: '{{ steps.revision-packet.output.data.packet_path }}'
-      run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-        check
-      output_format: json
-- id: section-exhausted
-  type: if
-  condition: '{{ steps.reader-check.output.data.decision == ''revise'' }}'
-  then:
-  - id: section-exhausted-context
+  - id: writer-context
     type: shell
     strict: true
     timeout: 60
     env:
       MR_BASE_JSON: '{{ inputs.input_json }}'
       MR_ROWS_JSON: '[]'
-      MR_ANCHOR_JSON: '{{ steps.reader-check.output.data | to_json }}'
-      MR_TASK: The native write loop has ended while its mathematical continuation remains open. Distinguish an exhausted
-        configured allowance from a mathematical obstruction or saturation. Preserve the exact target, all failed mechanisms,
-        valid residue, current version and next concrete action. Return an external question or unresolved pause. Do
-        not certify the goal or silently start another loop.
+      MR_ANCHOR_JSON: '{{ steps.manuscript-review.output | to_json }}'
+      MR_TASK: Write the complete assigned unit, or repair the last round of exact findings. Preserve the
+        original target, reconciled statement surface, every clause and consumer. Return a proposal manuscript
+        and separate self_check material identifying and investigating the most vulnerable substantive sentence.
+        Carry exact source correspondence and required interface material forward. If a finding is a mathematical
+        gap, supply its actual correction or expose the precise missing implication for the mathematical owner;
+        never polish it away.
     run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
       MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
-      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
-      ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
-      def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
-      receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if\
-      \ material: materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\"\
-      ,{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"\
-      formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key):\
-      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt:\
-      \ receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n\
-      x[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n \
+      \   if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in\
+      \ materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"\
+      ]\nprint(json.dumps(x,ensure_ascii=False))'"
     output_format: json
-  - id: section-exhausted-packet
+  - id: draft-packet
     type: shell
     strict: true
     timeout: 300
     env:
       MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-exhaustion-{{ context.run_id }}'
-      MR_STAGE: saturation
-      MR_INPUT_JSON: '{{ steps.section-exhausted-context.output.data | to_json }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: write
+      MR_INPUT_JSON: '{{ steps.writer-context.output.data | to_json }}'
       MR_NATIVE_RUN_ID: '{{ context.run_id }}'
     run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
       packet
     output_format: json
-  - id: section-exhausted-work
+  - id: draft-work
     type: workflow
     workflow: mr-execute
     input:
       campaign_dir: '{{ inputs.campaign_dir }}'
-      scope_id: '{{ inputs.scope_id }}-exhaustion'
-      input_json: '{"agent_args":{{ steps.section-exhausted-packet.output.data.agent_args | to_json }}}'
+      scope_id: '{{ inputs.scope_id }}'
+      input_json: '{"agent_args":{{ steps.draft-packet.output.data.agent_args | to_json }}}'
       integration: '{{ inputs.integration }}'
-  - id: section-exhausted-check
+  - id: draft-check
     type: shell
     strict: true
     timeout: 300
     env:
       MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-exhaustion-{{ context.run_id }}'
-      MR_STAGE: saturation
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: write
       MR_INPUT_JSON: '{}'
       MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.section-exhausted-packet.output.data.packet_path }}'
+      MR_PACKET_PATH: '{{ steps.draft-packet.output.data.packet_path }}'
     run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
       check
     output_format: json
+  - id: editor-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ steps.writer-context.output.data | to_json }}'
+      MR_ROWS_JSON: '[]'
+      MR_ANCHOR_JSON: '{{ steps.draft-check.output.data | to_json }}'
+      MR_TASK: Integrate the exact proposal into a versioned section candidate. Preserve the approved statement
+        surface and source correspondence, resolve the producer/consumer uses, and keep self_check notes separate
+        from the manuscript. Recheck any changed self-identified inference and export the self_check for this
+        integrated version. Return subject.manuscript for the actual integrated candidate. This integration
+        selects the artifact for examination; it does not clear the manuscript. Record changes to statements,
+        definitions, estimates and dependencies so the following independent examinations inspect them.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n \
+      \   if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in\
+      \ materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"\
+      ]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: editor-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-editor-{{ steps.draft-packet.output.data.iteration }}-{{ context.run_id
+        }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{{ steps.editor-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: editor-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-editor-{{ steps.draft-packet.output.data.iteration }}'
+      input_json: '{"agent_args":{{ steps.editor-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: editor-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-editor-{{ steps.draft-packet.output.data.iteration }}-{{ context.run_id
+        }}'
+      MR_STAGE: integrate
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.editor-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+  - id: integrated-review-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ steps.editor-context.output.data | to_json }}'
+      MR_ROWS_JSON: '[]'
+      MR_ANCHOR_JSON: '{{ steps.editor-check.output.data | to_json }}'
+      MR_TASK: Examine the integrated section candidate, not an earlier proposal. All source, clause and reader
+        obligations refer to this exact manuscript version.
+      MR_EDITOR_MATERIALS: '{{ steps.editor-check.output.data.materials | to_json }}'
+      MR_DRAFT_MATERIALS: '{{ steps.draft-check.output.data.materials | to_json }}'
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n \
+      \   if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in\
+      \ materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\ncurrent_notes=[m for m in json.loads(os.environ[\"\
+      MR_EDITOR_MATERIALS\"]) if m[\"kind\"] == \"self_check\"]\nif not current_notes:\n    current_notes=[m\
+      \ for m in json.loads(os.environ[\"MR_DRAFT_MATERIALS\"]) if m[\"kind\"] == \"self_check\"]\nx[\"materials\"\
+      ]=[m for m in x[\"materials\"] if m[\"kind\"] != \"self_check\"]+current_notes\nx[\"task\"]=os.environ[\"\
+      MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: manuscript-review
+    type: workflow
+    workflow: mr-manuscript-review
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-examination-{{ steps.draft-packet.output.data.iteration }}'
+      input_json: '{{ steps.integrated-review-context.output.data | to_json }}'
+      integration: '{{ inputs.integration }}'
+- id: section-continuation
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '{{ [steps.manuscript-review.output] | to_json }}'
+    MR_ANCHOR_JSON: '{{ steps.editor-check.output.data | to_json }}'
+    MR_TASK: Return the actual integrated section, the independent findings and their adjudication, retaining
+      source and clause correspondences. A nonclear examination remains an unresolved obligation for its exact
+      owner; no section is deliverable merely because a writing process ended.
+    MR_NEXT_ACTION: '{{ steps.manuscript-review.output.next-action }}'
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key): materials.append({\"\
+    path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\n\
+    x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nx[\"action\"]=os.environ[\"MR_NEXT_ACTION\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
 outputs:
   decision:
-    value: '{{ steps.section-exhausted-check.output.data.decision | default(steps.reader-check.output.data.decision)
-      }}'
+    value: '{{ steps.manuscript-review.output.decision }}'
   packet-path:
-    value: '{{ steps.section-exhausted-check.output.data.packet_path | default(steps.reader-check.output.data.packet_path)
-      }}'
+    value: '{{ steps.manuscript-review.output.packet-path }}'
   result-path:
-    value: '{{ steps.section-exhausted-check.output.data.result_path | default(steps.reader-check.output.data.result_path)
-      }}'
+    value: '{{ steps.manuscript-review.output.result-path }}'
   receipt-path:
-    value: '{{ steps.section-exhausted-check.output.data.receipt_path | default(steps.reader-check.output.data.receipt_path)
-      }}'
+    value: '{{ steps.manuscript-review.output.receipt-path }}'
   scope-id:
-    value: '{{ steps.section-exhausted-check.output.data.scope_id | default(steps.reader-check.output.data.scope_id)
-      }}'
+    value: '{{ steps.manuscript-review.output.scope-id }}'
   state:
-    value: '{{ steps.section-exhausted-check.output.data.state | default(steps.reader-check.output.data.state) }}'
+    value: '{{ steps.manuscript-review.output.state }}'
   items:
-    value: '{{ steps.section-exhausted-check.output.data.items | default(steps.reader-check.output.data.items) }}'
+    value: '{{ steps.manuscript-review.output.items }}'
   next-action:
-    value: '{{ steps.section-exhausted-check.output.data.next_action | default(steps.reader-check.output.data.next_action)
-      }}'
+    value: '{{ steps.manuscript-review.output.next-action }}'
   subject:
-    value: '{{ steps.section-exhausted-check.output.data.subject | default(steps.reader-check.output.data.subject) }}'
+    value: '{{ steps.manuscript-review.output.subject }}'
   materials:
-    value: '{{ steps.section-exhausted-check.output.data.materials | default(steps.reader-check.output.data.materials)
-      }}'
+    value: '{{ steps.section-continuation.output.data.materials }}'
   result:
-    value: '{{ steps.section-exhausted-check.output.data.result | default(steps.reader-check.output.data.result) }}'
+    value: '{{ steps.manuscript-review.output.result }}'
   report-material:
-    value: '{{ steps.section-exhausted-check.output.data.report_material | default(steps.reader-check.output.data.report_material)
-      }}'
+    value: '{{ steps.manuscript-review.output.report-material }}'
   material-json:
-    value: '{{ steps.section-exhausted-check.output.data.report_material | default(steps.reader-check.output.data.report_material)
-      | to_json }}'
+    value: '{{ steps.manuscript-review.output.report-material | to_json }}'
   input-json:
-    value: '{{ steps.section-exhausted-check.output.data.continuation_json | default(steps.reader-check.output.data.continuation_json)
-      }}'
+    value: '{{ steps.section-continuation.output.data | to_json }}'
+  next-input-json:
+    value: '{{ steps.section-continuation.output.data | to_json }}'

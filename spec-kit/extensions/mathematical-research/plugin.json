@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "mathematical-research",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Native Spec Kit state machines and detailed mathematical research skills for source reuse, diverse search, independent examination, repair, formal semantics, and complete exposition.",
   "author": {
     "name": "Zack Garza"

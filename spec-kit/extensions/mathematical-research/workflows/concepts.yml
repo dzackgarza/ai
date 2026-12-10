@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: mr-concepts
   name: Concept and definition search
-  version: 0.1.0
-  description: Parallel abstraction proposals, nonvacuity probes, construction obligations and target-preserving integration.
+  version: 0.1.1
+  description: Parallel abstraction proposals, nonvacuity probes, construction obligations and target-preserving
+    integration.
 requires:
   speckit_version: '>=1.4.4,<2.0.0'
 inputs:
@@ -42,12 +43,12 @@ steps:
     MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
     MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
     MR_STAGE: concept
-    MR_INPUT_JSON: '{"task":"Propose mathematically distinct definitions or abstractions. Return task items with exact
-      target maps, nonvacuity tests and consumer obligations; account for the full construction burden.","subject":{{
-      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials | default([])
-      | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{ steps.bind.output.data.input.constraints
-      | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }},"attack":{{ steps.bind.output.data.input.attack
-      | default('''') | to_json }}}'
+    MR_INPUT_JSON: '{"task":"Propose mathematically distinct definitions or abstractions. Return task items
+      with exact target maps, nonvacuity tests and consumer obligations; account for the full construction
+      burden.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials
+      | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json
+      }},"constraints":{{ steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
+      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
     MR_NATIVE_RUN_ID: '{{ context.run_id }}'
   run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
     packet
@@ -101,19 +102,20 @@ steps:
     MR_ROWS_JSON: '{{ steps.definitions.output.results | to_json }}'
     MR_ANCHOR_JSON: '{{ steps.design-check.output.data | to_json }}'
     MR_TASK: Compare candidate definitions by the entire target construction, abstract implication and reconstruction
-      burden. Check nonvacuity and every consumer. Retain failed probes and select only justified changes without changing
-      the original target.
+      burden. Check nonvacuity and every consumer. Retain failed probes and select only justified changes
+      without changing the original target.
   run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
     MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
-    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"\
-    ]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"]=binding\n\
-    def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\",[])); receipts=list(x.get(\"\
-    receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"report_material\")\n    if material:\
-    \ materials.append(material)\n    materials.extend(r.get(\"materials\",[]))\n    subject=r.get(\"subject\",{})\n\
-    \    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"\
-    ),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n        if subject.get(key): materials.append({\"\
-    path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\n\
-    x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\")]:\n        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n\
+    \    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"\
+    path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
     x[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
   output_format: json
 - id: select-definition-packet

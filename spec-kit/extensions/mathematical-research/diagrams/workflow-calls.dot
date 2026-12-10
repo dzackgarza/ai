@@ -3,12 +3,12 @@ digraph calls {
   "mr-branch";
   "mr-branch" -> "mr-controls";
   "mr-branch" -> "mr-execute";
+  "mr-branch" -> "mr-review";
   "mr-branch" -> "mr-salvage";
   "mr-campaign";
   "mr-campaign" -> "mr-dispatch";
   "mr-campaign" -> "mr-execute";
-  "mr-campaign" -> "mr-formulation";
-  "mr-campaign" -> "mr-sources";
+  "mr-campaign" -> "mr-external";
   "mr-concept-task";
   "mr-concept-task" -> "mr-execute";
   "mr-concepts";
@@ -36,10 +36,11 @@ digraph calls {
   "mr-exploration";
   "mr-exploration" -> "mr-branch";
   "mr-exploration" -> "mr-execute";
-  "mr-exploration" -> "mr-review";
   "mr-exposition";
   "mr-exposition" -> "mr-execute";
+  "mr-exposition" -> "mr-manuscript-review";
   "mr-exposition" -> "mr-section";
+  "mr-exposition" -> "mr-statement-surface";
   "mr-external";
   "mr-external" -> "mr-execute";
   "mr-formalization";
@@ -50,6 +51,11 @@ digraph calls {
   "mr-formulation" -> "mr-execute";
   "mr-integration";
   "mr-integration" -> "mr-execute";
+  "mr-manuscript-review-task";
+  "mr-manuscript-review-task" -> "mr-execute";
+  "mr-manuscript-review";
+  "mr-manuscript-review" -> "mr-execute";
+  "mr-manuscript-review" -> "mr-manuscript-review-task";
   "mr-reconstruction";
   "mr-reconstruction" -> "mr-execute";
   "mr-recovery";
@@ -70,6 +76,7 @@ digraph calls {
   "mr-salvage" -> "mr-execute";
   "mr-section";
   "mr-section" -> "mr-execute";
+  "mr-section" -> "mr-manuscript-review";
   "mr-semantics";
   "mr-semantics" -> "mr-execute";
   "mr-simplification";
@@ -77,4 +84,10 @@ digraph calls {
   "mr-simplification" -> "mr-review";
   "mr-sources";
   "mr-sources" -> "mr-execute";
+  "mr-statement-draft";
+  "mr-statement-draft" -> "mr-execute";
+  "mr-statement-surface";
+  "mr-statement-surface" -> "mr-execute";
+  "mr-statement-surface" -> "mr-manuscript-review-task";
+  "mr-statement-surface" -> "mr-statement-draft";
 }
