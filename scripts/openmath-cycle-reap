@@ -12,7 +12,7 @@ TITLE = "OpenMath cycle"
 OPENCODE = "/home/dzack/.opencode/bin/opencode"
 
 
-def api(*request: str) -> dict | list:
+def api(*request: str) -> dict:
     return json.loads(subprocess.run([OPENCODE, "api", *request], check=True, capture_output=True, text=True).stdout)
 
 
@@ -25,7 +25,7 @@ def main() -> None:
         if session["title"] == TITLE:
             api("DELETE", f"/api/experimental/automation/{automation['id']}")
             print("deleted", automation["id"], automation["name"])
-    for session in api("GET", "/api/session"):
+    for session in api("GET", "/api/session")["data"]:
         if session["title"] == TITLE and session["time"].get("busy", 0) > session["time"].get("idle", 0):
             api("POST", f"/api/session/{session['id']}/interrupt")
             print("interrupted", session["id"])
