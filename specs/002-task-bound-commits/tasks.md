@@ -19,7 +19,7 @@ Paths: spec-kit/workflows/git-stage.py, scripts/tests/**
 - [ ] **T004** The hook accepts the two commits of FR-007 and their push ("Own pushes" default) in an enrolled repository; the push refusal names `SPECKIT_TRIVIAL=1 git push`; test each. Acceptance: the tests pass, and a raw commit and a raw push with no run are still refused.
 
 ### Unit 4: T005
-Paths: spec-kit/workflows/README.md, AGENTS.md
+Paths: spec-kit/workflows/README.md, AGENTS.md, justfile
 
 - [ ] **T005** (after Units 1 to 3) Enroll `~/ai` (FR-008) and land a real two-unit assignment as the demonstration of "Acceptance", first item. Record both SHAs and the remote readback on #50.
 
