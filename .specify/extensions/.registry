@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0",
+  "extensions": {
+    "mathematical-research": {
+      "version": "0.1.5",
+      "source": "local",
+      "manifest_hash": "sha256:d7f93134591db347b8bab167a60dce4349b468e31d2b4ed4e3d68d1392465499",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "opencode": [
+          "speckit.mathematical-research.work"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-12-10T15:14:42.935945+00:00"
+    }
+  }
+}

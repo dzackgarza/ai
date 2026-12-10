@@ -1,0 +1,260 @@
+schema_version: '1.0'
+workflow:
+  id: mr-exploration-lane
+  name: Adaptive exploration lane
+  version: 0.1.3
+  description: After each completed mathematical assignment, consult frozen same-wave results and choose
+    one useful successor while other lanes continue. Native bounded iteration owns execution; current
+    assignments are metadata, not mathematical evidence.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    required: true
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+  portfolio_id:
+    type: string
+    required: true
+  controls_json:
+    type: string
+    default: '[]'
+steps:
+- id: lane
+  type: do-while
+  max_iterations: 32
+  condition: '{{ steps.successor.output.data.continue }}'
+  steps:
+  - id: assignment-start
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-director-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_INPUT_JSON: '{{ steps.successor.output.data.input_json | default(inputs.input_json) }}'
+      MR_RESULT_JSON: '[]'
+      MR_PORTFOLIO_ID: '{{ inputs.portfolio_id }}'
+      MR_PORTFOLIO_EVENT: start
+      MR_PORTFOLIO_ASSIGNMENT: '{{ inputs.scope_id }}-unit-{{ steps.lane-director-packet.output.data.iteration
+        | default(0) }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      decision
+    output_format: json
+  - id: branch-work
+    type: workflow
+    workflow: mr-branch
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-unit-{{ steps.lane-director-packet.output.data.iteration | default(0)
+        }}'
+      input_json: '{{ steps.assignment-start.output.data.input | to_json }}'
+      integration: '{{ inputs.integration }}'
+  - id: return-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_ASSIGNMENT_JSON: '{{ steps.assignment-start.output.data.input | to_json }}'
+      MR_RETURN_JSON: '{{ steps.branch-work.output | to_json }}'
+    run: 'uv run --project .specify/extensions/mathematical-research python -c ''import json,os
+
+      x=json.loads(os.environ["MR_ASSIGNMENT_JSON"])
+
+      r=json.loads(os.environ["MR_RETURN_JSON"])
+
+      if r.get("subject"): x["subject"]=r["subject"]
+
+      binding=r.get("result",{}).get("formal_binding")
+
+      if binding: x["formal_binding"]=binding
+
+      receipt=r.get("receipt-path",r.get("receipt_path"))
+
+      if not receipt: raise ValueError("A returned mathematical assignment needs its frozen receipt")
+
+      x["receipts"]=list(dict.fromkeys([*x.get("receipts",[]),receipt]))
+
+      materials=list(x.get("materials",[]))
+
+      report=r.get("report-material",r.get("report_material"))
+
+      if report: materials.append(report)
+
+      materials.extend(r.get("materials",[]))
+
+      x["materials"]=list({(m["path"],m["kind"]):m for m in materials}.values())
+
+      print(json.dumps(x,ensure_ascii=False))'''
+    output_format: json
+  - id: assignment-returned
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-director-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_INPUT_JSON: '{{ steps.return-context.output.data | to_json }}'
+      MR_RESULT_JSON: '[{{ steps.branch-work.output.receipt-path | to_json }}]'
+      MR_PORTFOLIO_ID: '{{ inputs.portfolio_id }}'
+      MR_PORTFOLIO_EVENT: returned
+      MR_PORTFOLIO_ASSIGNMENT: '{{ inputs.scope_id }}-unit-{{ steps.lane-director-packet.output.data.iteration
+        | default(0) }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      decision
+    output_format: json
+  - id: direction-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_DIRECTOR_JSON: '{{ steps.assignment-returned.output.data.director_input | to_json }}'
+      MR_TASK: 'Inspect the just-returned mathematical argument and the already frozen same-wave results
+        before choosing this lane''s next question. Other original lanes may still be active: do not wait
+        for them or assume their conclusions. The portfolio snapshot distinguishes completed evidence
+        from current assignment metadata; inspect actual preserved arguments, not status labels or confidence.
+        Use the fixed target, common controls, source ancestry, exact obstructions, and every valid incidental
+        result. Compare active questions to avoid redundant identical work; deliberate independent methods
+        remain distinct assignments. A stale snapshot is not an atomic global allocation.
+
+        Choose whether this available lane should extend a surviving construction, investigate a specific
+        bottleneck exposed elsewhere, reuse an obstructed route''s valid residue, combine compatible inputs,
+        or stop because no useful distinct assignment is currently available. Derive the next question
+        from the mathematics. A new unit must change the precise question, mechanism, or available mathematical
+        input; never rename an exhausted unchanged task to reset its allowance. Preserve the current mathematical
+        subject unless the successor explicitly poses a different obligation related to the original target.
+        Do not replace it with an unrelated sibling subject.
+
+        For one immediate successor return exactly one item with action explore, a precise task, a complete
+        selected subject, deliberately selected typed materials, and predecessor receipts. It executes
+        through mr-branch, which preserves its own controls, examination and repair. Select only the arguments
+        and sources that worker needs. Carry every obstruction that bears on the successor mechanism as
+        deliberately selected failure material: its exact failed step, surviving deductions, and the changed
+        input or argument that makes further work useful. Never pass the portfolio snapshot or the director''s
+        allocation commentary as worker background. Every successor retains the original common controls
+        and verified evidence ancestry. Use next_action explore only with that item. To stop this lane
+        return items [] and next_action none, preserving the reason and any pending useful question in
+        the report. Accepted refers to completion of this allocation decision, not truth or completion
+        of the research target. At the last remaining lane turn, preserve the proposed continuation for
+        the campaign and return no immediate successor. An actual branch return informs allocation whether
+        it is a candidate, counterexample, precise obstruction, useful incidental result, or operational
+        interruption; do not require proof success before learning from it.'
+    run: 'uv run --project .specify/extensions/mathematical-research python -c ''import json,os
+
+      x=json.loads(os.environ["MR_DIRECTOR_JSON"])
+
+      x["task"]=os.environ["MR_TASK"]
+
+      print(json.dumps(x,ensure_ascii=False))'''
+    output_format: json
+  - id: lane-director-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-director-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_INPUT_JSON: '{{ steps.direction-context.output.data | to_json }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: lane-director-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-director'
+      input_json: '{"agent_args":{{ steps.lane-director-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: lane-director-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-director-{{ context.run_id }}'
+      MR_STAGE: integrate
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_INPUT_JSON: '{}'
+      MR_PACKET_PATH: '{{ steps.lane-director-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+  - id: successor
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_DIRECTOR_RETURN_JSON: '{{ steps.lane-director-check.output.data | to_json }}'
+      MR_DIRECTOR_INPUT_JSON: '{{ steps.direction-context.output.data | to_json }}'
+      MR_CONTROLS_JSON: '{{ inputs.controls_json }}'
+      MR_PORTFOLIO_SNAPSHOT: '{{ steps.assignment-returned.output.data.portfolio_snapshot }}'
+      MR_LANE_SCOPE: '{{ inputs.scope_id }}'
+      MR_ROUND: '{{ steps.lane-director-packet.output.data.iteration }}'
+      MR_LIMIT: '{{ steps.lane-director-packet.output.data.iteration_limit }}'
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nr=json.loads(os.environ[\"\
+      MR_DIRECTOR_RETURN_JSON\"])\nbase=json.loads(os.environ[\"MR_DIRECTOR_INPUT_JSON\"])\nitems=r.get(\"\
+      items\",[])\nif not isinstance(items,list) or len(items)>1:\n    raise ValueError(\"A bounded lane\
+      \ may commission at most one immediate successor\")\nnext_action=r.get(\"next_action\",\"none\"\
+      )\nif (items and next_action!=\"explore\") or (not items and next_action!=\"none\"):\n    raise\
+      \ ValueError(\"The lane must either commission one explore item or stop with none\")\nitem={}\n\
+      if items:\n    item=items[0]\n    if item.get(\"action\")!=\"explore\" or not str(item.get(\"task\"\
+      ,\"\")).strip():\n        raise ValueError(\"The successor needs a concrete exploratory question\"\
+      )\n    if not isinstance(item.get(\"subject\"),dict):\n        raise ValueError(\"Select the successor\
+      \ mathematical subject explicitly\")\n    materials=item.get(\"materials\",[])\n    if any(m.get(\"\
+      path\")==os.environ[\"MR_PORTFOLIO_SNAPSHOT\"] for m in materials):\n        raise ValueError(\"\
+      The controller snapshot is not worker background\")\n    controls=json.loads(os.environ[\"MR_CONTROLS_JSON\"\
+      ])\n    item[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in [*controls,*materials]}.values())\n\
+      \    item[\"receipts\"]=list(dict.fromkeys([*base.get(\"receipts\",[]),*item.get(\"receipts\",[]),r[\"\
+      receipt_path\"]]))\n    item[\"scope_id\"]=os.environ[\"MR_LANE_SCOPE\"]+\"-unit-\"+os.environ[\"\
+      MR_ROUND\"]\n    if base.get(\"formal_binding\") is not None:\n        item[\"formal_binding\"]=base[\"\
+      formal_binding\"]\ncan_continue=bool(items) and int(os.environ[\"MR_ROUND\"])<int(os.environ[\"\
+      MR_LIMIT\"])\nprint(json.dumps({\"continue\":can_continue,\"input_json\":json.dumps(item,ensure_ascii=False)},ensure_ascii=False))'"
+    output_format: json
+outputs:
+  decision:
+    value: '{{ steps.lane-director-check.output.data.decision }}'
+  packet-path:
+    value: '{{ steps.lane-director-check.output.data.packet_path }}'
+  result-path:
+    value: '{{ steps.lane-director-check.output.data.result_path }}'
+  receipt-path:
+    value: '{{ steps.lane-director-check.output.data.receipt_path }}'
+  scope-id:
+    value: '{{ steps.lane-director-check.output.data.scope_id }}'
+  state:
+    value: '{{ steps.lane-director-check.output.data.state }}'
+  items:
+    value: '{{ steps.lane-director-check.output.data.items }}'
+  next-action:
+    value: '{{ steps.lane-director-check.output.data.next_action }}'
+  subject:
+    value: '{{ steps.lane-director-check.output.data.subject }}'
+  materials:
+    value: '{{ steps.lane-director-check.output.data.materials }}'
+  result:
+    value: '{{ steps.lane-director-check.output.data.result }}'
+  report-material:
+    value: '{{ steps.lane-director-check.output.data.report_material }}'
+  input-json:
+    value: '{{ steps.lane-director-check.output.data.continuation_json }}'
+  material-json:
+    value: '{{ steps.lane-director-check.output.data.report_material | to_json }}'
+  iteration:
+    value: '{{ steps.lane-director-packet.output.data.iteration }}'
+  iteration-limit:
+    value: '{{ steps.lane-director-packet.output.data.iteration_limit }}'

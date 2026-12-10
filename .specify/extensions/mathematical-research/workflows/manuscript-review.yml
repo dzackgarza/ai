@@ -1,0 +1,161 @@
+schema_version: '1.0'
+workflow:
+  id: mr-manuscript-review
+  name: Independently examine a manuscript
+  version: 0.1.1
+  description: Separate source fidelity, prose claims, statement ownership and cold reading, followed by mathematical
+    adjudication.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: reviewers
+  type: fan-out
+  items:
+  - fidelity
+  - prose
+  - ownership
+  - fresh_read
+  max_concurrency: 4
+  step:
+    id: reviewer
+    type: workflow
+    workflow: mr-manuscript-review-task
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-{{ item }}'
+      input_json: '{{ inputs.input_json }}'
+      integration: '{{ inputs.integration }}'
+      examination: '{{ item }}'
+- id: join-reviewers
+  type: fan-in
+  wait_for:
+  - reviewers
+  output: {}
+- id: findings-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '{{ steps.reviewers.output.results | to_json }}'
+    MR_ANCHOR_JSON: 'null'
+    MR_TASK: Adjudicate the independently preserved source-fidelity, prose, statement-ownership and cold-reader
+      findings for this exact integrated manuscript. Judge each diagnosis and remedy separately. A correct
+      objection requires a complete correction; rejecting an objection requires mathematical evidence and
+      a fresh confirmation of its assigned question. Return clear only when each required examination is currently
+      clear for the same manuscript. Return repair for an expository correction, and unresolved with a concrete
+      repair/explore action when a source-proof gap requires mathematical work. A favorable majority does
+      not discharge a finding.
+    MR_ATTACK: Assess the source-fidelity, prose, statement-ownership and cold-reader obligations of this
+      exact integrated manuscript separately. Require current clear evidence for each; rejection of an objection
+      still requires independent confirmation of its assigned question. For a concrete expository correction
+      return repair with next_action explain. For an underlying source-proof gap return unresolved with next_action
+      repair, explore, or sources as mathematically appropriate. Decide by the actual arguments, not by a
+      majority or the writer interpretation.
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key): materials.append({\"\
+    path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\n\
+    x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nx[\"attack\"]=os.environ[\"MR_ATTACK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
+- id: adjudication-packet
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: adjudicate
+    MR_INPUT_JSON: '{{ steps.findings-context.output.data | to_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    packet
+  output_format: json
+- id: adjudication-work
+  type: workflow
+  workflow: mr-execute
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    scope_id: '{{ inputs.scope_id }}'
+    input_json: '{"agent_args":{{ steps.adjudication-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+- id: adjudication-check
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: adjudicate
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.adjudication-packet.output.data.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    check
+  output_format: json
+outputs:
+  decision:
+    value: '{{ steps.adjudication-check.output.data.decision }}'
+  packet-path:
+    value: '{{ steps.adjudication-check.output.data.packet_path }}'
+  result-path:
+    value: '{{ steps.adjudication-check.output.data.result_path }}'
+  receipt-path:
+    value: '{{ steps.adjudication-check.output.data.receipt_path }}'
+  scope-id:
+    value: '{{ steps.adjudication-check.output.data.scope_id }}'
+  state:
+    value: '{{ steps.adjudication-check.output.data.state }}'
+  items:
+    value: '{{ steps.adjudication-check.output.data.items }}'
+  next-action:
+    value: '{{ steps.adjudication-check.output.data.next_action }}'
+  subject:
+    value: '{{ steps.adjudication-check.output.data.subject }}'
+  materials:
+    value: '{{ steps.adjudication-check.output.data.materials }}'
+  result:
+    value: '{{ steps.adjudication-check.output.data.result }}'
+  report-material:
+    value: '{{ steps.adjudication-check.output.data.report_material }}'
+  material-json:
+    value: '{{ steps.adjudication-check.output.data.report_material | to_json }}'
+  input-json:
+    value: '{{ steps.adjudication-check.output.data.continuation_json }}'
+  next-input-json:
+    value: '{{ steps.adjudication-check.output.data.next_input_json }}'

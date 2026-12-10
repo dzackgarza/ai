@@ -8,6 +8,238 @@
       "source": "bundled",
       "installed_at": "2026-11-30T15:20:14.520676+00:00",
       "updated_at": "2026-11-30T15:20:14.520686+00:00"
+    },
+    "mr-branch": {
+      "name": "Explore",
+      "version": "0.1.1",
+      "description": "Pursue one mechanism, test its controls, and immediately review a surviving candidate while sibling branches continue. Preserve failed routes and incidental mathematics with their exact evidence.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/branch.yml",
+      "installed_at": "2026-12-10T15:11:12.386779+00:00",
+      "updated_at": "2026-12-10T15:11:12.386788+00:00"
+    },
+    "mr-campaign": {
+      "name": "Mathematical research campaign",
+      "version": "0.1.1",
+      "description": "Fixed target and flexible research entry, exact native action handoffs, mathematical saturation routing within authorized bounds, and independent evidence-bound completion.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/campaign.yml",
+      "installed_at": "2026-12-10T15:11:12.651343+00:00",
+      "updated_at": "2026-12-10T15:11:12.651350+00:00"
+    },
+    "mr-concept-task": {
+      "name": "Concept",
+      "version": "0.1.1",
+      "description": "Construct and test the proposed definition or abstraction, establish nonvacuity and maps to the native target, and account for every new obligation.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/concept-task.yml",
+      "installed_at": "2026-12-10T15:11:12.888103+00:00",
+      "updated_at": "2026-12-10T15:11:12.888110+00:00"
+    },
+    "mr-concepts": {
+      "name": "Concept and definition search",
+      "version": "0.1.1",
+      "description": "Parallel abstraction proposals, nonvacuity probes, construction obligations and target-preserving integration.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/concepts.yml",
+      "installed_at": "2026-12-10T15:11:13.122732+00:00",
+      "updated_at": "2026-12-10T15:11:13.122740+00:00"
+    },
+    "mr-controls": {
+      "name": "Controls",
+      "version": "0.1.1",
+      "description": "Attack the fixed mechanism using the assigned controls; distinguish an invalid inference, a counterexample to the statement, an underpowered control and an operational problem.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/controls.yml",
+      "installed_at": "2026-12-10T15:11:13.349299+00:00",
+      "updated_at": "2026-12-10T15:11:13.349307+00:00"
+    },
+    "mr-dispatch": {
+      "name": "Dispatch the next mathematical action",
+      "version": "0.1.1",
+      "description": "A native switch over the explicit checked next action, with private child scope and fixed installed workflow targets.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/dispatch.yml",
+      "installed_at": "2026-12-10T15:11:13.582609+00:00",
+      "updated_at": "2026-12-10T15:11:13.582617+00:00"
+    },
+    "mr-execute": {
+      "name": "Execute one role",
+      "version": "0.1.1",
+      "description": "Inspect the actual same-packet return after execution, preserve complete surviving evidence, and allow one bounded process or representation repair before the parent freezes it.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/execute.yml",
+      "installed_at": "2026-12-10T15:11:13.830737+00:00",
+      "updated_at": "2026-12-10T15:11:13.830745+00:00"
+    },
+    "mr-exploration-lane": {
+      "name": "Adaptive exploration lane",
+      "version": "0.1.3",
+      "description": "After each completed mathematical assignment, consult frozen same-wave results and choose one useful successor while other lanes continue. Native bounded iteration owns execution; current assignments are metadata, not mathematical evidence.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/exploration-lane.yml",
+      "installed_at": "2026-12-10T15:11:14.079409+00:00",
+      "updated_at": "2026-12-10T15:11:14.079421+00:00"
+    },
+    "mr-exploration": {
+      "name": "Parallel exploration",
+      "version": "0.1.3",
+      "description": "Distant seeds start bounded concurrent lanes with common controls. Each returned assignment can redirect its available lane using frozen same-wave mathematics while other lanes continue; final integration inspects the complete retained evidence.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/exploration.yml",
+      "installed_at": "2026-12-10T15:11:14.327315+00:00",
+      "updated_at": "2026-12-10T15:11:14.327335+00:00"
+    },
+    "mr-exposition": {
+      "name": "Mathematical exposition",
+      "version": "0.1.1",
+      "description": "Independent statement drafts and clause reconciliation, diagnostic sections, introduction last, and distinct examinations of the integrated manuscript.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/exposition.yml",
+      "installed_at": "2026-12-10T15:11:14.576392+00:00",
+      "updated_at": "2026-12-10T15:11:14.576400+00:00"
+    },
+    "mr-external": {
+      "name": "External",
+      "version": "0.1.1",
+      "description": "Prepare the exact question and minimal source packet for external expertise, or inspect supplied external findings. Do not send messages or claim the original goal complete.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/external.yml",
+      "installed_at": "2026-12-10T15:11:14.820445+00:00",
+      "updated_at": "2026-12-10T15:11:14.820454+00:00"
+    },
+    "mr-formalization": {
+      "name": "Formalization and meaning",
+      "version": "0.1.1",
+      "description": "Compiler feedback, mathematical-gap routing, independent semantic agreement and a separate trusted native completion gate.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/formalization.yml",
+      "installed_at": "2026-12-10T15:11:15.062619+00:00",
+      "updated_at": "2026-12-10T15:11:15.062628+00:00"
+    },
+    "mr-formulation": {
+      "name": "Formulation",
+      "version": "0.1.1",
+      "description": "Fix the exact statement, definitions, quantifier order, parameter choices, consumer interfaces and unproved obligations. Preserve the original target.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/formulation.yml",
+      "installed_at": "2026-12-10T15:11:15.310113+00:00",
+      "updated_at": "2026-12-10T15:11:15.310121+00:00"
+    },
+    "mr-integration": {
+      "name": "Integrate",
+      "version": "0.1.1",
+      "description": "Integrate the exact dependency closure and identify the next concrete mathematical action without closing the original target on a review verdict.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/integration.yml",
+      "installed_at": "2026-12-10T15:11:15.539810+00:00",
+      "updated_at": "2026-12-10T15:11:15.539818+00:00"
+    },
+    "mr-manuscript-review-task": {
+      "name": "Examine one manuscript obligation",
+      "version": "0.1.2",
+      "description": "Use a separate permitted context for clause fidelity, source fidelity, prose, ownership, or cold reading.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/manuscript-review-task.yml",
+      "installed_at": "2026-12-10T15:11:15.781617+00:00",
+      "updated_at": "2026-12-10T15:11:15.781625+00:00"
+    },
+    "mr-manuscript-review": {
+      "name": "Independently examine a manuscript",
+      "version": "0.1.1",
+      "description": "Separate source fidelity, prose claims, statement ownership and cold reading, followed by mathematical adjudication.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/manuscript-review.yml",
+      "installed_at": "2026-12-10T15:11:16.071880+00:00",
+      "updated_at": "2026-12-10T15:11:16.071888+00:00"
+    },
+    "mr-reconstruction": {
+      "name": "Reconstruct",
+      "version": "0.1.1",
+      "description": "Reprove or refute the statement from the supplied statement and permitted definitions alone. Freeze the independent derivation before comparison.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/reconstruction.yml",
+      "installed_at": "2026-12-10T15:11:16.303044+00:00",
+      "updated_at": "2026-12-10T15:11:16.303052+00:00"
+    },
+    "mr-recovery": {
+      "name": "Recover",
+      "version": "0.1.1",
+      "description": "Recover operational execution from the last valid immutable artifacts. Do not convert a technical repair into mathematical evidence or restart completed roles.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/recovery.yml",
+      "installed_at": "2026-12-10T15:11:16.535096+00:00",
+      "updated_at": "2026-12-10T15:11:16.535104+00:00"
+    },
+    "mr-repair": {
+      "name": "Repair",
+      "version": "0.1.1",
+      "description": "Repair each accepted objection at its exact dependency and consumer. Test the proposed remedy separately from the diagnosis. Preserve the intended target.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/repair.yml",
+      "installed_at": "2026-12-10T15:11:16.761659+00:00",
+      "updated_at": "2026-12-10T15:11:16.761668+00:00"
+    },
+    "mr-review-round": {
+      "name": "One independent review round",
+      "version": "0.1.2",
+      "description": "Derive candidate-specific mathematical attacks, run a statement-only reconstruction alongside fresh proof-visible examinations, then adjudicate their preserved arguments and possible replacements.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/review-round.yml",
+      "installed_at": "2026-12-10T15:11:17.032240+00:00",
+      "updated_at": "2026-12-10T15:11:17.032248+00:00"
+    },
+    "mr-review-task": {
+      "name": "Review",
+      "version": "0.1.2",
+      "description": "Run one fresh proof-visible examination or statement-only reconstruction, preserving the exact subject and the role-specific information boundary.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/review-task.yml",
+      "installed_at": "2026-12-10T15:11:17.265072+00:00",
+      "updated_at": "2026-12-10T15:11:17.265079+00:00"
+    },
+    "mr-review": {
+      "name": "Review and repair",
+      "version": "0.1.1",
+      "description": "Version-bound review, adjudication, exact-target repair, independent reconstruction, and explicit exhaustion.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/review.yml",
+      "installed_at": "2026-12-10T15:11:17.492435+00:00",
+      "updated_at": "2026-12-10T15:11:17.492442+00:00"
+    },
+    "mr-salvage": {
+      "name": "Salvage",
+      "version": "0.1.1",
+      "description": "Extract the exact obstruction and independently justified residue from this pursuit. Record reopening conditions and provenance without treating the failed target as solved.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/salvage.yml",
+      "installed_at": "2026-12-10T15:11:17.724025+00:00",
+      "updated_at": "2026-12-10T15:11:17.724032+00:00"
+    },
+    "mr-section": {
+      "name": "Write and examine a mathematical section",
+      "version": "0.1.1",
+      "description": "Proposal, editor integration, four distinct independent examinations, adjudication, exact rewrite and current re-examination.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/section.yml",
+      "installed_at": "2026-12-10T15:11:17.965979+00:00",
+      "updated_at": "2026-12-10T15:11:17.965987+00:00"
+    },
+    "mr-semantics": {
+      "name": "Semantics",
+      "version": "0.1.1",
+      "description": "Independently compare the intended mathematics with actual formal definitions, target proposition and assumptions. Bind the comparison to the exact native formal target.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/semantics.yml",
+      "installed_at": "2026-12-10T15:11:18.205252+00:00",
+      "updated_at": "2026-12-10T15:11:18.205259+00:00"
+    },
+    "mr-simplification": {
+      "name": "Audited simplification",
+      "version": "0.1.1",
+      "description": "Construct and adversarially audit a full-burden simplification; retain refuted mechanisms without accepting them.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/simplification.yml",
+      "installed_at": "2026-12-10T15:11:18.449415+00:00",
+      "updated_at": "2026-12-10T15:11:18.449424+00:00"
+    },
+    "mr-sources": {
+      "name": "Sources",
+      "version": "0.1.1",
+      "description": "Recover the primary argument, verify imports, locate the exact transfer gap and compare provenance for the fixed target.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/sources.yml",
+      "installed_at": "2026-12-10T15:11:18.718962+00:00",
+      "updated_at": "2026-12-10T15:11:18.718971+00:00"
+    },
+    "mr-statement-draft": {
+      "name": "Independently draft statement interfaces",
+      "version": "0.1.1",
+      "description": "Recover principal statements and their deduction from authoritative mathematics without seeing another draft.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/statement-draft.yml",
+      "installed_at": "2026-12-10T15:11:18.954265+00:00",
+      "updated_at": "2026-12-10T15:11:18.954274+00:00"
+    },
+    "mr-statement-surface": {
+      "name": "Reconcile independently drafted statements",
+      "version": "0.1.1",
+      "description": "Two independent source-based drafts, explicit reconciliation, and repeated clause-level source examination before section writing.",
+      "source": "/home/dzack/ai/spec-kit/extensions/mathematical-research/workflows/statement-surface.yml",
+      "installed_at": "2026-12-10T15:11:19.203209+00:00",
+      "updated_at": "2026-12-10T15:11:19.203218+00:00"
     }
   }
 }

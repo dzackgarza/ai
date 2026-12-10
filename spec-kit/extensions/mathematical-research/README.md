@@ -1,4 +1,4 @@
-# Mathematical Research
+# Mathematical Research — Spec Kit Extension
 
 Direct mathematical research through native Spec Kit workflows with exact targets, source-informed exploration, independent examinations, explicit repair, formal statement comparison, and complete mathematical artifacts.
 
@@ -11,7 +11,7 @@ Use Python 3.11 or newer, uv, and a Spec Kit installation satisfying the package
 From the project root, set the path to this package and install the extension and every flat YAML workflow:
 
 ```sh
-research_package="/absolute/path/to/mathematical-research"
+research_package="/absolute/path/to/ai/spec-kit/extensions/mathematical-research"
 specify extension add --dev "$research_package"
 for research_workflow in "$research_package"/workflows/*.yml; do
   specify workflow add "$research_workflow" --dev
@@ -20,7 +20,9 @@ done
 
 Install all workflow files: the campaign invokes the narrower mr-* workflows by their installed identifiers. Edit the YAML definitions directly; they are the source of the execution graph.
 
-The extension registers speckit.mathematical-research.work. Native workflows invoke that command with one packet; do not invoke it as an alternative campaign scheduler. Loading the skills into an agent alone does not register the native extension or workflow definitions.
+The extension registers the native worker command `speckit.mathematical-research.work`. The workflow installation registers `mr-campaign` and its child workflows. The role skills are supporting resources that the worker loads according to its assigned packet. Native workflows invoke that command with one packet; do not invoke it as an alternative campaign scheduler.
+
+Installation copies the package and workflow definitions. After changing this source package, refresh the extension with `specify extension add --dev "$research_package" --force` and repeat the workflow-add loop. Inspect registration with `specify extension list --json` and `specify workflow info mr-campaign`.
 
 ## State and bind the actual task
 

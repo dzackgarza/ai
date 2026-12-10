@@ -2,8 +2,9 @@ schema_version: '1.0'
 extension:
   id: mathematical-research
   name: Mathematical Research
-  version: 0.1.4
-  description: Evidence-bound mathematical research with native Spec Kit workflows and isolated role packets.
+  version: 0.1.5
+  description: Evidence-bound mathematical research with native Spec Kit workflows
+    and isolated role packets.
   category: process
   effect: read-write
 requires:
@@ -14,12 +15,23 @@ provides:
     file: commands/work.md
     description: Execute one assigned mathematical research role from its frozen packet.
     resources:
-    - skills/**/SKILL.md
+    - README.md
+    - commands/work.md
+    - skills/*/SKILL.md
     - references/context.md
     - references/protocol.md
     - references/mathematical-methods.md
+    - schemas/contract.schema.json
+    - schemas/proof-binding.schema.json
+    - schemas/result.schema.json
+    - schemas/stages.json
     - scripts/research.py
+    - scripts/check_workflows.py
+    - scripts/check_contracts.py
+    - pyproject.toml
+    - uv.lock
     - workflows/*.yml
+    - diagrams/*.dot
 tags:
 - mathematics
 - research

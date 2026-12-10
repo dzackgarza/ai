@@ -1,0 +1,31 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-concepts";
+  "mr-concepts/end" [label="Native return",shape=doublecircle];
+  "mr-concepts/select-definition-check" [label="select-definition-check\nshell",shape=box];
+  "mr-concepts/select-definition-check" -> "mr-concepts/end" [label=""];
+  "mr-concepts/select-definition-work" [label="select-definition-work\nworkflow\nmr-execute",shape=box];
+  "mr-concepts/select-definition-work" -> "mr-concepts/select-definition-check" [label=""];
+  "mr-concepts/select-definition-packet" [label="select-definition-packet\nshell",shape=box];
+  "mr-concepts/select-definition-packet" -> "mr-concepts/select-definition-work" [label=""];
+  "mr-concepts/definition-context" [label="definition-context\nshell",shape=box];
+  "mr-concepts/definition-context" -> "mr-concepts/select-definition-packet" [label=""];
+  "mr-concepts/join-definitions" [label="join-definitions\nfan-in",shape=box];
+  "mr-concepts/join-definitions" -> "mr-concepts/definition-context" [label=""];
+  "mr-concepts/definitions" [label="definitions\nfan-out",shape=box];
+  "mr-concepts/definitions/item/definition" [label="definition\nworkflow\nmr-concept-task",shape=box];
+  "mr-concepts/definitions/item/definition" -> "mr-concepts/join-definitions" [label=""];
+  "mr-concepts/definitions" -> "mr-concepts/definitions/item/definition" [label="each item; concurrency 4"];
+  "mr-concepts/definitions" -> "mr-concepts/join-definitions" [label="empty collection"];
+  "mr-concepts/design-check" [label="design-check\nshell",shape=box];
+  "mr-concepts/design-check" -> "mr-concepts/definitions" [label=""];
+  "mr-concepts/design-work" [label="design-work\nworkflow\nmr-execute",shape=box];
+  "mr-concepts/design-work" -> "mr-concepts/design-check" [label=""];
+  "mr-concepts/design-packet" [label="design-packet\nshell",shape=box];
+  "mr-concepts/design-packet" -> "mr-concepts/design-work" [label=""];
+  "mr-concepts/bind" [label="bind\nshell",shape=box];
+  "mr-concepts/bind" -> "mr-concepts/design-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-concepts/bind" [label=""];
+}

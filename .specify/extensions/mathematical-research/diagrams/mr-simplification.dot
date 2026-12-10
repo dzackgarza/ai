@@ -1,0 +1,21 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-simplification";
+  "mr-simplification/end" [label="Native return",shape=doublecircle];
+  "mr-simplification/audit-proposed-simplification" [label="audit-proposed-simplification\nif",shape=diamond];
+  "mr-simplification/audit-proposed-simplification/then/audit" [label="audit\nworkflow\nmr-review",shape=box];
+  "mr-simplification/audit-proposed-simplification/then/audit" -> "mr-simplification/end" [label=""];
+  "mr-simplification/audit-proposed-simplification" -> "mr-simplification/audit-proposed-simplification/then/audit" [label="{{ steps.simplification-check.output.data.decision == 'candidate' }}"];
+  "mr-simplification/audit-proposed-simplification" -> "mr-simplification/end" [label="otherwise"];
+  "mr-simplification/simplification-check" [label="simplification-check\nshell",shape=box];
+  "mr-simplification/simplification-check" -> "mr-simplification/audit-proposed-simplification" [label=""];
+  "mr-simplification/simplification-work" [label="simplification-work\nworkflow\nmr-execute",shape=box];
+  "mr-simplification/simplification-work" -> "mr-simplification/simplification-check" [label=""];
+  "mr-simplification/simplification-packet" [label="simplification-packet\nshell",shape=box];
+  "mr-simplification/simplification-packet" -> "mr-simplification/simplification-work" [label=""];
+  "mr-simplification/bind" [label="bind\nshell",shape=box];
+  "mr-simplification/bind" -> "mr-simplification/simplification-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-simplification/bind" [label=""];
+}

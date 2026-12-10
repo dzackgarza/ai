@@ -1,0 +1,30 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-concept-task";
+  "mr-concept-task/end" [label="Native return",shape=doublecircle];
+  "mr-concept-task/exhausted" [label="exhausted\nif",shape=diamond];
+  "mr-concept-task/exhausted/then/exhausted-check" [label="exhausted-check\nshell",shape=box];
+  "mr-concept-task/exhausted/then/exhausted-check" -> "mr-concept-task/end" [label=""];
+  "mr-concept-task/exhausted/then/exhausted-work" [label="exhausted-work\nworkflow\nmr-execute",shape=box];
+  "mr-concept-task/exhausted/then/exhausted-work" -> "mr-concept-task/exhausted/then/exhausted-check" [label=""];
+  "mr-concept-task/exhausted/then/exhausted-packet" [label="exhausted-packet\nshell",shape=box];
+  "mr-concept-task/exhausted/then/exhausted-packet" -> "mr-concept-task/exhausted/then/exhausted-work" [label=""];
+  "mr-concept-task/exhausted/then/exhausted-context" [label="exhausted-context\nshell",shape=box];
+  "mr-concept-task/exhausted/then/exhausted-context" -> "mr-concept-task/exhausted/then/exhausted-packet" [label=""];
+  "mr-concept-task/exhausted" -> "mr-concept-task/exhausted/then/exhausted-context" [label="{{ steps.attempt-check.output.data.decision == 'revise' }}"];
+  "mr-concept-task/exhausted" -> "mr-concept-task/end" [label="otherwise"];
+  "mr-concept-task/attempts" [label="attempts\ndo-while\nmax 16",shape=diamond];
+  "mr-concept-task/attempts/body/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-concept-task/attempts/body/attempt-check" -> "mr-concept-task/attempts" [label=""];
+  "mr-concept-task/attempts/body/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-concept-task/attempts/body/attempt-work" -> "mr-concept-task/attempts/body/attempt-check" [label=""];
+  "mr-concept-task/attempts/body/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-concept-task/attempts/body/attempt-packet" -> "mr-concept-task/attempts/body/attempt-work" [label=""];
+  "mr-concept-task/attempts" -> "mr-concept-task/attempts/body/attempt-packet" [label="{{ (steps.attempt-check.output.data.decision == 'revise') and steps.attempt-packet.output.data.iteration < steps.attempt-packet.output.data.iteration_limit }}"];
+  "mr-concept-task/attempts" -> "mr-concept-task/exhausted" [label="false or native limit"];
+  "mr-concept-task/bind" [label="bind\nshell",shape=box];
+  "mr-concept-task/bind" -> "mr-concept-task/attempts/body/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-concept-task/bind" [label=""];
+}

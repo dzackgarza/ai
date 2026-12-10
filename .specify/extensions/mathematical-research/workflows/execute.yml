@@ -1,0 +1,95 @@
+schema_version: '1.0'
+workflow:
+  id: mr-execute
+  name: Execute one role
+  version: 0.1.1
+  description: Inspect the actual same-packet return after execution, preserve complete surviving evidence,
+    and allow one bounded process or representation repair before the parent freezes it.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: primary
+  type: command
+  command: speckit.mathematical-research.work
+  integration: '{{ inputs.integration }}'
+  capture: true
+  timeout: 14400
+  continue_on_error: true
+  input:
+    args: '{{ steps.bind.output.data.input.agent_args | to_json }}'
+- id: primary-inspect
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ steps.bind.output.data.input.agent_args.scope_id }}'
+    MR_STAGE: '{{ steps.bind.output.data.input.agent_args.stage }}'
+    MR_PACKET_PATH: '{{ steps.bind.output.data.input.agent_args.packet_path }}'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    inspect
+  output_format: json
+- id: retry-incomplete-return
+  type: if
+  condition: '{{ not steps.primary-inspect.output.data.valid and steps.primary-inspect.output.data.retryable
+    }}'
+  then:
+  - id: retry
+    type: command
+    command: speckit.mathematical-research.work
+    integration: '{{ inputs.integration }}'
+    capture: true
+    timeout: 14400
+    continue_on_error: true
+    input:
+      args: '{{ steps.primary-inspect.output.data.recovery_args | to_json }}'
+  - id: retry-inspect
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ steps.bind.output.data.input.agent_args.scope_id }}'
+      MR_STAGE: '{{ steps.bind.output.data.input.agent_args.stage }}'
+      MR_PACKET_PATH: '{{ steps.bind.output.data.input.agent_args.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      inspect
+    output_format: json
+- id: require-valid-return
+  type: shell
+  strict: true
+  timeout: 30
+  env:
+    MR_VALID: '{{ steps.retry-inspect.output.data.valid | default(steps.primary-inspect.output.data.valid)
+      | to_json }}'
+  run: test "$MR_VALID" = true
+outputs:
+  execution-state:
+    value: '{{ steps.require-valid-return.status }}'

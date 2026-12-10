@@ -49,6 +49,19 @@ Remove excluded information before delivery. An instruction to ignore it does
 not restore independence. Evaluate each input against the recipient's task;
 attribution and prior work needed to inspect the mathematics remain available.
 
+## Package delivery
+
+### PKG001: deliver through the extension system named in the task
+
+Read the named host's manifest and installation interface before choosing a
+package format. Use that host's native command and workflow registration. Include
+the resources those installed commands actually read.
+
+- Bad: publish a similarly named plugin for another platform and report it as
+  delivery of the requested extension.
+- Good: install a Spec Kit extension through `specify extension add`, register
+  its native workflows, and inspect the resulting commands and resources.
+
 ## Workflow requirements
 
 ### FLOW001: try the existing workflow before adding a requirement

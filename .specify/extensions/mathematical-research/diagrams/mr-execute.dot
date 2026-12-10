@@ -1,0 +1,23 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-execute";
+  "mr-execute/end" [label="Native return",shape=doublecircle];
+  "mr-execute/require-valid-return" [label="require-valid-return\nshell",shape=box];
+  "mr-execute/require-valid-return" -> "mr-execute/end" [label=""];
+  "mr-execute/retry-incomplete-return" [label="retry-incomplete-return\nif",shape=diamond];
+  "mr-execute/retry-incomplete-return/then/retry-inspect" [label="retry-inspect\nshell",shape=box];
+  "mr-execute/retry-incomplete-return/then/retry-inspect" -> "mr-execute/require-valid-return" [label=""];
+  "mr-execute/retry-incomplete-return/then/retry" [label="retry\ncommand",shape=box];
+  "mr-execute/retry-incomplete-return/then/retry" -> "mr-execute/retry-incomplete-return/then/retry-inspect" [label=""];
+  "mr-execute/retry-incomplete-return" -> "mr-execute/retry-incomplete-return/then/retry" [label="{{ not steps.primary-inspect.output.data.valid and steps.primary-inspect.output.data.retryable }}"];
+  "mr-execute/retry-incomplete-return" -> "mr-execute/require-valid-return" [label="otherwise"];
+  "mr-execute/primary-inspect" [label="primary-inspect\nshell",shape=box];
+  "mr-execute/primary-inspect" -> "mr-execute/retry-incomplete-return" [label=""];
+  "mr-execute/primary" [label="primary\ncommand",shape=box];
+  "mr-execute/primary" -> "mr-execute/primary-inspect" [label=""];
+  "mr-execute/bind" [label="bind\nshell",shape=box];
+  "mr-execute/bind" -> "mr-execute/primary" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-execute/bind" [label=""];
+}

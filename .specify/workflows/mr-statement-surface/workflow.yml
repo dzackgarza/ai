@@ -1,0 +1,244 @@
+schema_version: '1.0'
+workflow:
+  id: mr-statement-surface
+  name: Reconcile independently drafted statements
+  version: 0.1.1
+  description: Two independent source-based drafts, explicit reconciliation, and repeated clause-level source
+    examination before section writing.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+inputs:
+  campaign_dir:
+    type: string
+    required: true
+  scope_id:
+    type: string
+    default: campaign
+  input_json:
+    type: string
+    default: '{}'
+  integration:
+    type: string
+    default: auto
+steps:
+- id: bind
+  type: shell
+  strict: true
+  timeout: 300
+  env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+    decision
+  output_format: json
+- id: drafts
+  type: fan-out
+  items:
+  - first
+  - second
+  max_concurrency: 4
+  step:
+    id: draft
+    type: workflow
+    workflow: mr-statement-draft
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-{{ item }}'
+      input_json: '{{ inputs.input_json }}'
+      integration: '{{ inputs.integration }}'
+- id: join-drafts
+  type: fan-in
+  wait_for:
+  - drafts
+  output: {}
+- id: draft-comparison-context
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '{{ steps.drafts.output.results | to_json }}'
+    MR_ANCHOR_JSON: 'null'
+    MR_TASK: Reconcile the two independently preserved statement surfaces against the authoritative source.
+      Compare corresponding interfaces, quantifier scope, constant choices, dependencies and deduction of
+      the original target. Write the complete chosen statement surface with a clause-to-source correspondence
+      and planned manuscript destinations. Preserve subject.statement as the original candidate; return the
+      chosen surface in subject.statement_surface. Resolve identified uncertainty by inspecting or proving
+      the disputed implication, not by weakening the target.
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key): materials.append({\"\
+    path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\n\
+    x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
+- id: reconcile-and-check
+  type: do-while
+  max_iterations: 16
+  condition: '{{ steps.clause-review.output.decision == ''revise'' and steps.clause-review.output.next-action
+    == ''formulate'' and steps.reconcile-packet.output.data.iteration < steps.reconcile-packet.output.data.iteration_limit
+    }}'
+  steps:
+  - id: reconcile-packet
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: statement_reconcile
+      MR_INPUT_JSON: '{{ steps.reconciliation-feedback.output.data | default(steps.draft-comparison-context.output.data)
+        | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      packet
+    output_format: json
+  - id: reconcile-work
+    type: workflow
+    workflow: mr-execute
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}'
+      input_json: '{"agent_args":{{ steps.reconcile-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+  - id: reconcile-check
+    type: shell
+    strict: true
+    timeout: 300
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: statement_reconcile
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.reconcile-packet.output.data.packet_path }}'
+    run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
+      check
+    output_format: json
+  - id: clause-context
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '[]'
+      MR_ANCHOR_JSON: '{{ steps.reconcile-check.output.data | to_json }}'
+      MR_TASK: Independently check every clause of the reconciled statement surface against the actual source
+        and the deduction of the intended target.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n \
+      \   if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in\
+      \ materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"\
+      ]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+  - id: clause-review
+    type: workflow
+    workflow: mr-manuscript-review-task
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      scope_id: '{{ inputs.scope_id }}-clause-{{ steps.reconcile-packet.output.data.iteration }}'
+      input_json: '{{ steps.clause-context.output.data | to_json }}'
+      integration: '{{ inputs.integration }}'
+      examination: clause_audit
+  - id: reconciliation-feedback
+    type: shell
+    strict: true
+    timeout: 60
+    env:
+      MR_BASE_JSON: '{{ steps.draft-comparison-context.output.data | to_json }}'
+      MR_ROWS_JSON: '{{ [steps.clause-review.output] | to_json }}'
+      MR_ANCHOR_JSON: '{{ steps.reconcile-check.output.data | to_json }}'
+      MR_TASK: Address the exact clause audit findings in a complete revised statement surface, retaining
+        the original target and authoritative sources. Check proposed remedies independently from diagnoses,
+        and identify any missing source implication instead of adding it as an assumption.
+    run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+      MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+      ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+      subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+      ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+      ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+      report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+      ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+      ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"\
+      manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key):\
+      \ materials.append({\"path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n \
+      \   if receipt: receipts.append(receipt)\nx[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in\
+      \ materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\nx[\"task\"]=os.environ[\"MR_TASK\"\
+      ]\nprint(json.dumps(x,ensure_ascii=False))'"
+    output_format: json
+- id: surface-continuation
+  type: shell
+  strict: true
+  timeout: 60
+  env:
+    MR_BASE_JSON: '{{ inputs.input_json }}'
+    MR_ROWS_JSON: '{{ [steps.clause-review.output] | to_json }}'
+    MR_ANCHOR_JSON: '{{ steps.reconcile-check.output.data | to_json }}'
+    MR_TASK: Use this exact reconciled statement surface and its clause audit. Preserve the source statements
+      and proof; do not treat a nonclear audit as authorization to write downstream sections.
+    MR_NEXT_ACTION: '{{ steps.clause-review.output.next-action }}'
+  run: "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\nx=json.loads(os.environ[\"\
+    MR_BASE_JSON\"])\nrows=json.loads(os.environ[\"MR_ROWS_JSON\"])\nanchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"\
+    ])\nif anchor is not None:\n    rows=[anchor,*rows]\n    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"\
+    subject\"]\n    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n    if binding: x[\"formal_binding\"\
+    ]=binding\ndef field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\nmaterials=list(x.get(\"materials\"\
+    ,[])); receipts=list(x.get(\"receipts\",[]))\nfor r in rows:\n    if r is None: continue\n    material=field(r,\"\
+    report_material\")\n    if material: materials.append(material)\n    materials.extend(r.get(\"materials\"\
+    ,[]))\n    subject=r.get(\"subject\",{})\n    for key,kind in [(\"statement\",\"statement\"),(\"proof\"\
+    ,\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\"\
+    ,\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n        if subject.get(key): materials.append({\"\
+    path\":subject[key],\"kind\":kind})\n    receipt=field(r,\"receipt_path\")\n    if receipt: receipts.append(receipt)\n\
+    x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\nx[\"receipts\"]=list(dict.fromkeys(receipts))\n\
+    x[\"task\"]=os.environ[\"MR_TASK\"]\nx[\"action\"]=os.environ[\"MR_NEXT_ACTION\"]\nprint(json.dumps(x,ensure_ascii=False))'"
+  output_format: json
+outputs:
+  decision:
+    value: '{{ steps.clause-review.output.decision }}'
+  packet-path:
+    value: '{{ steps.clause-review.output.packet-path }}'
+  result-path:
+    value: '{{ steps.clause-review.output.result-path }}'
+  receipt-path:
+    value: '{{ steps.clause-review.output.receipt-path }}'
+  scope-id:
+    value: '{{ steps.clause-review.output.scope-id }}'
+  state:
+    value: '{{ steps.clause-review.output.state }}'
+  items:
+    value: '{{ steps.clause-review.output.items }}'
+  next-action:
+    value: '{{ steps.clause-review.output.next-action }}'
+  subject:
+    value: '{{ steps.reconcile-check.output.data.subject }}'
+  materials:
+    value: '{{ steps.surface-continuation.output.data.materials }}'
+  result:
+    value: '{{ steps.clause-review.output.result }}'
+  report-material:
+    value: '{{ steps.clause-review.output.report-material }}'
+  material-json:
+    value: '{{ steps.clause-review.output.report-material | to_json }}'
+  input-json:
+    value: '{{ steps.surface-continuation.output.data | to_json }}'
+  next-input-json:
+    value: '{{ steps.surface-continuation.output.data | to_json }}'

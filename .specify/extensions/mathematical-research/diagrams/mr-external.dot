@@ -1,0 +1,16 @@
+digraph workflow {
+  rankdir=TB;
+  node [shape=box];
+  label="mr-external";
+  "mr-external/end" [label="Native return",shape=doublecircle];
+  "mr-external/attempt-check" [label="attempt-check\nshell",shape=box];
+  "mr-external/attempt-check" -> "mr-external/end" [label=""];
+  "mr-external/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
+  "mr-external/attempt-work" -> "mr-external/attempt-check" [label=""];
+  "mr-external/attempt-packet" [label="attempt-packet\nshell",shape=box];
+  "mr-external/attempt-packet" -> "mr-external/attempt-work" [label=""];
+  "mr-external/bind" [label="bind\nshell",shape=box];
+  "mr-external/bind" -> "mr-external/attempt-packet" [label=""];
+  start [shape=circle,label="Start"];
+  "start" -> "mr-external/bind" [label=""];
+}
