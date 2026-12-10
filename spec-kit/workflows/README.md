@@ -1294,10 +1294,8 @@ speckit-flow start --workflow writing WORK_UNIT
 ```
 
 `next`, `advance`, `block`, `unblock`, `resume` and `list` work on a writing
-run as they do on an `owner-sdd` run. At intake, identify the requested artifact
-kind, destination paths and shared template or build owner before selecting a
-format. Apply the owner's explicit format corrections; a talk title or directory
-does not select slides.
+run as they do on an `owner-sdd` run. At intake, apply `WRITE003` in the
+[`writing` skill](../../opencode/skills/writing/SKILL.md).
 
 | Intake result | Assignment |
 | --- | --- |
@@ -1308,18 +1306,18 @@ does not select slides.
 | Stage | Routes | The agent |
 | --- | --- | --- |
 | `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. Mathematical transfers also read the owning sections of `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and `PROSE-17`. |
-| `read-source` | `transfer`, `review` | Reads the whole source, including original pages for handwritten or visually structured material. For a transfer it names the operation, states what the source does that the standard treatment does not, and lists complete units and their organizing relations (`SOURCE011`). |
+| `read-source` | `transfer`, `review` | Reads the source under `SOURCE011`; transfers also apply `SOURCE001` and `SOURCE003`. |
 | `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. |
-| `compare` | all | Compares names, defining data, rendered structure and defining roles under `SOURCE011`, then checks each sentence against the policy indexes of the skills read and the repository's writing rules. For mathematical text, checks the mathematics that it wrote or changed. |
-| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. The reader checks source preservation under `SOURCE014` and each sentence against the repository's writing rules. For mathematical text, the reader also checks the mathematics. |
-| `deliver` | all | Restores unauthorized losses, reports each unit that is corrected or not kept, leaves the source in place, and verifies the reviewed artifact at the requested repository paths, in the requested format and shared build conventions. A chat response does not replace repository delivery. |
+| `compare` | all | Applies `SOURCE011` on the transfer route and checks the applicable writing policies. For mathematical text, checks the mathematics that it wrote or changed. |
+| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. The reader applies `SOURCE014` on the transfer route and checks the repository's writing rules. For mathematical text, the reader also checks the mathematics. |
+| `deliver` | all | Applies `WRITE003`; transfers also apply `SOURCE012` and `SOURCE013`. Publishes as the repository requires. |
 
 The native loop is:
 
     write -> compare -> independent-review -> deliver
 
-A finding at comparison, review or delivery returns to `write`. The skills own
-the rules; a stage instruction names a skill and the act that it requires.
+A finding at comparison, review or delivery returns to `write`. `WRITE002`
+governs policy references in stage instructions and this runbook.
 
 The rules of [Independent execution](#independent-execution) apply to the
 reader at `independent-review`. The reader of a text does not apply the test
@@ -1331,13 +1329,9 @@ and judges whether the whole text does that job; a text that does not is the
 first finding, before any sentence is checked. It then reads the repository's writing rules at the starting revision and checks each
 sentence that the contribution wrote or changed against each of them and
 against the policy indexes of those skills. It names the rule for each
-departure. For a transfer it applies `SOURCE014` of `source-fidelity`: it
-makes its own list of complete source units and their organizing relations,
-then compares their defining data, explicit structure and roles under
-`SOURCE011`. For visually structured material it compares original pages with
-the rendered destination. Missing or dismantled constructions return to the
-writer for restoration; a correctness check or an equivalence proof does not
-complete the preservation check. On the review route it
+departure. For a transfer it applies `SOURCE014` of
+[`source-fidelity`](../../opencode/skills/writing/source-fidelity/source-fidelity.md).
+On the review route it
 checks each finding against the text and against the rule that the finding
 cites. When the text is mathematical, the reader also checks the mathematics
 that the writer wrote or changed: each statement against its hypotheses, each

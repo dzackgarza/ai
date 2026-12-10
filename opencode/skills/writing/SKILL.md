@@ -13,10 +13,22 @@ its stated scope. Apply shared policies by their existing IDs.
 alphanumeric ID at its owning rule and an entry in its file's policy index.
 References cite that same ID. Keep IDs when sections move; never reuse an ID for
 a different rule. New policies must be indexed here and in their owning file.
+Keep writing requirements in their owning skills. Workflow stages and runbooks
+invoke them by literal policy ID and name the act required at that stage.
+
+**`WRITE003` — Deliver the requested artifact.** Before writing, identify the
+artifact kind, format, destination, and shared template, macro and build owners
+from the assignment and its corrections. Read and reuse the specified shared
+conventions at their owning location. A title or directory name does not determine
+the output format.
+
+At delivery, verify the reviewed artifact at the requested destination, in the
+requested format and using those conventions. When the destination is a
+repository, write the artifact there; a chat response does not deliver it.
 
 | Policy IDs | Owner |
 | --- | --- |
-| `WRITE001`–`WRITE002` | This router |
+| `WRITE001`–`WRITE003` | This router |
 | `CITE-10` | [[mathematics/writing/policy/references/citations|Scholarly attribution and priority]] |
 | `CLARITY001`–`CLARITY019` | [[writing/clarity/clarity#policy-index|Clarity policy index]] |
 | `DOC001`–`DOC056` | [[writing/documentation/documentation#policy-index|Documentation policy index]] |
