@@ -23,6 +23,13 @@ RESEARCH_REVISION = "4cc0b135a98e6207021e772fa8cf54f67a946270"
 RESEARCH_AUTHORITY = "https://github.com/dzackgarza/research/issues/797#issuecomment-7457686517"
 STATEMENT, STATEMENT_CHECKOUT = "d83af3d9", ".scratch/wt666"
 SOLUTION_MODULE, BUDGET = "LeanCategories.CobleResearch.OneNodeBoundary.Solution", "6"
+STATEMENT_INPUTS = {
+    "work_unit": f"{RESEARCH_FEATURE}:T001:statement",
+    "authority": f"https://github.com/dzackgarza/research/blob/{RESEARCH_REVISION}/{RESEARCH_FEATURE}/tasks.md#l7",
+    "lean_project": "/workspace/nucleus/work/projects/p-9fcb4ed7f4b64e008de2ee29a7197bf4/gitclones/lean-categories",
+    "statement_module": "LeanCategories.CobleResearch.OneNodeBoundary",
+    "proposition": "CobleResearch.OneNodeBoundary.boundedness",
+}
 COMPLETED, EXHAUSTED, HELD = "1c0e5a11", "2e7ba5ed", "3a9d41c2"
 PREFIX = "git -C ~/ai pull -q --ff-only && cd ~/repo/{} && "
 FIRST_UNCOVERED = "corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARDENSEOPEN.md"
@@ -38,7 +45,7 @@ class AllocateTest(unittest.TestCase):
         self.runner = shared / "scripts/speckit-flow"
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        for name in ("research-review.py", "research-task.yml", "writing.yml"):
+        for name in ("research-review.py", "research-task.yml", "research-plan.yml", "writing.yml"):
             shutil.copy2(source / "spec-kit/workflows" / name, shared / "spec-kit/workflows" / name)
         self.key = self.home / ".local/state/speckit-review/authority"
         self.key.parent.mkdir(parents=True)
@@ -217,12 +224,15 @@ class AllocateTest(unittest.TestCase):
             entry,
         )
 
-    def refuse_mathematical_start(self):
-        (self.checkout / ".specify/integration.json").write_text(json.dumps({
+    def integrate(self, checkout):
+        (checkout / ".specify/integration.json").write_text(json.dumps({
             "version": "1.4.4", "integration_state_schema": 1, "installed_integrations": ["claude"],
             "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
             "integration": "claude", "default_integration": "claude",
         }))
+
+    def refuse_mathematical_start(self):
+        self.integrate(self.checkout)
         refused = self.command(
             self.runner, "start", "--workflow", "research-task", "--feature", SAGE_FEATURE, "--tasks", "T002",
             "--plan-revision", self.plan, "--domain", "qual-corpus", "--authority", SAGE_AUTHORITY,
@@ -245,15 +255,24 @@ class AllocateTest(unittest.TestCase):
         )
 
     def test_a_refused_start_is_not_allocated_again(self):
-        self.sage()
-        self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "qual-corpus")
-        reason = self.refuse_mathematical_start()
-        self.publish(SAGE, self.checkout)
+        checkout = self.research()
+        self.completed_statement_run(checkout, recorded=True)
+        statement_checkout = checkout / STATEMENT_CHECKOUT
+        self.integrate(statement_checkout)
+        refused = self.command(
+            self.runner, "start", "--workflow", "research-task", "--feature", RESEARCH_FEATURE, "--tasks", "T001",
+            "--plan-revision", self.plan, "--domain", "mathematical-research", "--authority", RESEARCH_AUTHORITY,
+            "--allocation", "unsigned", "--statement-run", STATEMENT, "--solution-module", SOLUTION_MODULE, "--budget", BUDGET,
+            "--holder", "chat-a", f"{RESEARCH_FEATURE}:T001", cwd=statement_checkout, ok=False,
+        )
+        self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
+        reason = refused.stderr.strip().splitlines()[-1]
+        self.publish(RESEARCH, checkout)
         self.allocate()
-        entry = self.allocations()[SAGE]
+        entry = self.allocations()[RESEARCH]
         self.assertEqual(
             (entry["state"], entry["refused"]["checkout"], entry["refused"]["work_unit"], entry["refused"]["block"]),
-            ("not_ready", ".", f"{SAGE_FEATURE}:T002", reason),
+            ("not_ready", STATEMENT_CHECKOUT, f"{RESEARCH_FEATURE}:T001", reason),
             entry,
         )
 
@@ -318,9 +337,41 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual((entry["state"], entry.get("statement_runs")), ("not_ready", [{
             "checkout": STATEMENT_CHECKOUT, "run_id": STATEMENT, "workflow": "research-plan", "feature": RESEARCH_FEATURE,
             "tasks": "T001", "domain": "mathematical-research", "plan_revision": self.plan, "status": "completed",
+            **STATEMENT_INPUTS,
         }]), entry)
         refused = self.allocate(RESEARCH, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
+
+    def test_the_statement_run_of_a_retired_statement_graph_is_superseded(self):
+        checkout = self.research()
+        state = json.loads((FIXTURES / "allocate-statement/statement-state.json").read_text())
+        state["inputs"]["plan_revision"] = self.plan
+        statement_checkout = checkout / STATEMENT_CHECKOUT
+        directory = statement_checkout / ".specify/workflows/runs" / STATEMENT
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(json.dumps(state))
+        shutil.copy2(FIXTURES / "allocate-statement/statement-workflow.yml", directory / "workflow.yml")
+        self.integrate(statement_checkout)
+        self.publish(RESEARCH, checkout)
+        lanes = json.loads(self.snapshot.read_text())[RESEARCH]["lanes"][STATEMENT_CHECKOUT]
+        self.assertEqual([(entry["run_id"], entry["state"]) for entry in lanes], [(STATEMENT, "retired_workflow")], lanes)
+        self.allocate()
+        self.assertEqual(self.allocations()[RESEARCH]["state"], "ready", self.allocations())
+        line = self.allocate(RESEARCH, "--holder", "chat-a").stdout
+        prefix = PREFIX.format(STATEMENT_CHECKOUT)
+        self.assertTrue(line.startswith(prefix), line)
+        words = shlex.split(line.removeprefix(prefix))
+        allocation = words.pop(words.index("--allocation") + 1)
+        self.assertEqual(words, [
+            "speckit-flow", "start", "--workflow", "research-plan", "--feature", RESEARCH_FEATURE, "--tasks", "T001",
+            "--plan-revision", self.plan, "--domain", "mathematical-research", "--authority", STATEMENT_INPUTS["authority"],
+            "--allocation", "--lean-project", STATEMENT_INPUTS["lean_project"], "--statement-module", STATEMENT_INPUTS["statement_module"],
+            "--proposition", STATEMENT_INPUTS["proposition"], "--supersede", STATEMENT, "--holder", "chat-a", STATEMENT_INPUTS["work_unit"],
+        ])
+        self.assertEqual(self.signed_binding(allocation), {"kind": "allocation", "binding": {
+            "repository": RESEARCH, "role": "planner", "work_unit": STATEMENT_INPUTS["work_unit"], "feature": RESEARCH_FEATURE,
+            "domain": "mathematical-research", "authority": STATEMENT_INPUTS["authority"], "tasks": ["T001"], "plan_revision": self.plan,
+        }})
 
     def qual(self):
         artifacts = (FIXTURES / "allocate-writing/artifacts.txt").read_text().split()
