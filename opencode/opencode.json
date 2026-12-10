@@ -214,6 +214,12 @@
     },
     "kilo": {
       "models": {
+        "stealth/glyph-cluster": {
+          "name": "[40] Glyph Cluster"
+        },
+        "reflection/beam-contributor": {
+          "name": "[26] Beam"
+        },
         "ai21/jamba-large-1.7": {
           "status": "deprecated"
         },
@@ -1903,9 +1909,6 @@
         "reflection/beam-1.0-501b-a23b": {
           "status": "deprecated"
         },
-        "reflection/beam-contributor": {
-          "status": "deprecated"
-        },
         "rekaai/reka-edge": {
           "status": "deprecated"
         },
@@ -1976,9 +1979,6 @@
           "status": "deprecated"
         },
         "stealth/claude-sonnet-4.6": {
-          "status": "deprecated"
-        },
-        "stealth/glyph-cluster": {
           "status": "deprecated"
         },
         "stealth/gpt-5.6-sol": {
