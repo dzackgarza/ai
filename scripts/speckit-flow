@@ -777,6 +777,12 @@ def main() -> None:
     unblock.add_argument("run_id")
     unblock.add_argument("occurrence_id")
     unblock.add_argument("evidence")
+    binder = commands.add_parser(
+        "bind",
+        help="Bind the first unit of the run's task list that has an unchecked task; print the binding and write binding.json.",
+    )
+    binder.add_argument("run_id")
+    binder.add_argument("--feature", help="Feature directory of a run whose work unit is not one; recorded in the run directory.")
     recover = commands.add_parser(
         "resume",
         help="Resume a failed or interrupted native engine step without submitting a stage verdict.",
@@ -810,6 +816,8 @@ def main() -> None:
     if args.command not in {"lanes", "reclaim"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
+    if args.command == "bind":
+        os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, *([args.feature] if args.feature else [])])
     if args.command == "check-proof":
         if not args.attempt:
             result = compare_proof(proof_export(run_state(args.run_id)), args.report)

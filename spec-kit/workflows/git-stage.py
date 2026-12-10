@@ -10,6 +10,9 @@ from pathlib import Path
 
 TARGET = "dzackgarza/chat-on-steroids"
 RUNS = Path(".specify/workflows/runs")
+TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
+UNIT = re.compile(r"### Unit (\S+): (.+)")
+BOX = re.compile(r"- \[([ xX])\] \**(T\d+)\b")
 
 
 def git(*args: str, input: str | None = None) -> str:
@@ -46,6 +49,149 @@ def active_stage(operation: str) -> tuple[str, str]:
     if state.get("run_id") != run or state.get("workflow_id") not in {"owner-sdd", "writing", "decompose"} or state.get("status") != "running" or step not in current.split(":"):
         raise ValueError(f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}.")
     return run, current
+
+
+def units(text: str) -> list[dict]:
+    found: list[dict] = []
+    for line in text.splitlines():
+        heading = UNIT.fullmatch(line)
+        if heading:
+            found.append({"unit": heading[1], "tasks": re.findall(r"T\d+", heading[2]), "paths": []})
+        elif found and line.startswith("Paths:") and not found[-1]["paths"]:
+            found[-1]["paths"] = [path.strip() for path in line.removeprefix("Paths:").split(",") if path.strip()]
+    return found
+
+
+def unchecked(text: str) -> set[str]:
+    return {box[2] for box in map(BOX.match, text.splitlines()) if box and box[1] == " "}
+
+
+def staged_matching(patterns: list[str]) -> set[str]:
+    if not patterns:
+        return set()
+    return set(git("diff", "--cached", "--name-only", "--no-renames", "--", *(f":(glob){pattern}" for pattern in patterns)).splitlines())
+
+
+def task_list(run: str, state: dict, supplied: str | None) -> Path:
+    route = state["step_results"].get("intake", {}).get("output", {}).get("choice")
+    if route not in TASK_ROUTES:
+        raise ValueError(f"Run {run} is on the {route} route, which has no task list and needs no binding.")
+    record = RUNS / run / "feature"
+    if supplied:
+        record.write_text(supplied + "\n")
+    unit = Path(state["inputs"]["work_unit"])
+    if not unit.is_absolute() and (unit / "tasks.md").is_file():
+        return unit / "tasks.md"
+    if not record.is_file():
+        raise ValueError(f"Run {run} names no feature directory. Supply it: speckit-flow bind {run} --feature FEATURE_DIRECTORY")
+    path = Path(record.read_text().strip()) / "tasks.md"
+    if not path.is_file():
+        raise ValueError(f"Run {run} has no task list: {path} does not exist.")
+    return path
+
+
+def bind(run: str, supplied: str | None) -> None:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    binding = RUNS / run / "binding.json"
+    if binding.exists():
+        raise ValueError(f"A binding is open in {binding}. Commit its unit before the next binding.")
+    path = task_list(run, state, supplied)
+    text = path.read_text()
+    open_tasks = unchecked(text)
+    unit = next((unit for unit in units(text) if open_tasks & set(unit["tasks"])), None)
+    if unit is None:
+        raise ValueError(f"{path} has no '### Unit N: TASKS' heading with an unchecked task.")
+    record = {**unit, "base_sha": git("rev-parse", "HEAD"), "feature": str(path.parent)}
+    binding.write_text(json.dumps(record) + "\n")
+    print(json.dumps(record))
+
+
+def tick(text: str, tasks: set[str], mark: str) -> str:
+    lines = text.split("\n")
+    for index, line in enumerate(lines):
+        box = BOX.match(line)
+        if box and box[2] in tasks:
+            lines[index] = f"- [{mark}]" + line[5:]
+    return "\n".join(lines)
+
+
+def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
+    listing = RUNS / run / "commit-paths.txt"
+    if not listing.is_file():
+        raise ValueError(f"Write the files of unit {binding['unit']}, one per line, in {listing}, then: speckit-flow resume {run}")
+    listed = sorted({line.strip() for line in listing.read_text().splitlines() if line.strip()})
+    tasks_path = f"{binding['feature']}/tasks.md"
+    bound = set(binding["tasks"])
+    head = git("show", f"HEAD:{tasks_path}")
+    staged_tasks = git("show", f":{tasks_path}")
+    expected = tick(staged_tasks, bound, " ")
+    appended = expected.removeprefix(head)
+    if expected != head and not (expected.startswith(head) and [unit["unit"] for unit in units(appended)] == [binding["unit"]] and binding["unit"] not in [unit["unit"] for unit in units(head)]):
+        raise ValueError(f"The staged {tasks_path} changes more than the boxes of {', '.join(binding['tasks'])}.")
+    left = sorted(bound & unchecked(staged_tasks))
+    if left:
+        raise ValueError(f"The staged {tasks_path} does not check {', '.join(left)}.")
+    staged = set(git("diff", "--cached", "--name-only", "--no-renames").splitlines())
+    for path in listed:
+        if path not in staged:
+            raise ValueError(f"{path} is listed in {listing.name} and has no staged change.")
+    own = staged_matching(binding["paths"])
+    open_tasks = unchecked(head)
+    owners = {path: [] for path in listed}
+    for unit in units(staged_tasks):
+        for path in staged_matching(unit["paths"]) & set(listed):
+            owners[path].append(unit)
+    for path in listed:
+        if path not in own and owners[path] and all(open_tasks & set(unit["tasks"]) for unit in owners[path]):
+            raise ValueError(f"{path} belongs to unit {', '.join(unit['unit'] for unit in owners[path])}, which has not landed. Remove it from {listing.name} and unstage it.")
+    return list(dict.fromkeys([*listed, tasks_path])), [path for path in listed if not owners[path]]
+
+
+def commit_unit(run: str, step: str, message: str) -> dict:
+    binding_path = RUNS / run / "binding.json"
+    if not binding_path.is_file():
+        raise ValueError(f"No unit is bound. Run speckit-flow bind {run}, then speckit-flow resume {run}.")
+    binding = json.loads(binding_path.read_text())
+    paths, undeclared = unit_paths(run, binding)
+    body = message
+    trailers = [f"Spec-Kit-Run: {run}", f"Spec-Kit-Step: {step}", f"Spec-Kit-Tasks: {', '.join(binding['tasks'])}"]
+    if undeclared:
+        trailers.append(f"Spec-Kit-Undeclared: {', '.join(undeclared)}")
+    index = Path(git("rev-parse", "--git-path", "speckit-unit-index")).resolve()
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    raw = git("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "--", *paths).split("\0")
+    entries = "".join(f"{meta.split()[1]} {meta.split()[3]}\t{path}\n" for meta, path in zip(raw[0::2], raw[1::2]))
+    try:
+        subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
+        subprocess.run(["git", "update-index", "--index-info"], input=entries, text=True, env=env, check=True)
+        parent = git("rev-parse", "HEAD")
+        tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
+        subprocess.run(["git", "commit", "-F", "-"], input=body + "\n\n" + "\n".join(trailers) + "\n", text=True, env=env, stdout=sys.stderr, check=True)
+    finally:
+        index.unlink(missing_ok=True)
+    revision = git("rev-parse", "HEAD")
+    if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:
+        raise ValueError("The committed tree or parent changed during the operation.")
+    with (RUNS / run / "units.jsonl").open("a") as ledger:
+        ledger.write(json.dumps({"unit": binding["unit"], "tasks": binding["tasks"], "sha": revision}) + "\n")
+    binding_path.unlink()
+    (RUNS / run / "commit-paths.txt").unlink()
+    return {"commit": revision, "tree": tree, "parent": parent, "unit": binding["unit"], "tasks": binding["tasks"]}
+
+
+def merge_incoming(url: str) -> None:
+    git("fetch", url, "refs/heads/main")
+    head = git("rev-parse", "HEAD")
+    target = git("rev-parse", "FETCH_HEAD")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", target, head]).returncode == 0:
+        return
+    if subprocess.run(["git", "merge-base", "--is-ancestor", head, target]).returncode:
+        merged = subprocess.run(["git", "merge-tree", "--write-tree", head, target], capture_output=True, text=True)
+        if merged.returncode:
+            raise ValueError(f"The remote main {target} conflicts with {head}:\n{merged.stdout}")
+        target = git("commit-tree", merged.stdout.split()[0], "-p", head, "-p", target, "-m", "Merge remote main")
+    subprocess.run(["git", "read-tree", "-m", "-u", head, target], stdout=sys.stderr, check=True)
+    git("update-ref", "-m", "speckit: merge remote main", "refs/heads/main", target, head)
 
 
 def guard_commit() -> None:
@@ -85,8 +231,17 @@ def execute(operation: str) -> None:
     if git("symbolic-ref", "--short", "HEAD") != "main":
         raise ValueError("Use main for native Git operations.")
     if operation == "commit":
-        changed = subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode
         message_path = RUNS / run / "commit-message.txt"
+        state = json.loads((RUNS / run / "state.json").read_text())
+        if "git-commit-execute" in step.split(":") and state["step_results"].get("intake", {}).get("output", {}).get("choice") in TASK_ROUTES:
+            message = message_path.read_text().strip() if message_path.is_file() else ""
+            if not message:
+                raise ValueError(f"Write the commit message of the bound unit in {message_path}, then: speckit-flow resume {run}")
+            result = commit_unit(run, step, message)
+            message_path.unlink()
+            print(json.dumps(result))
+            return
+        changed = subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode
         if changed == 0:
             print(json.dumps({"commit": None}))
             return
@@ -105,10 +260,7 @@ def execute(operation: str) -> None:
         message_path.unlink()
         print(json.dumps({"commit": revision, "tree": tree, "parent": parent}))
     else:
-        subprocess.run(
-            ["git", "pull", "--no-rebase", "--ff", "--no-edit", "--no-autostash", url, "main"],
-            stdout=sys.stderr, check=True,
-        )
+        merge_incoming(url)
         revision = git("rev-parse", "HEAD")
         subprocess.run(["git", "push", remote, "HEAD:refs/heads/main"], stdout=sys.stderr, check=True)
         git("fetch", url, "refs/heads/main")
@@ -124,6 +276,8 @@ if __name__ == "__main__":
             guard_commit()
         elif operation == "guard-push":
             guard_push(sys.argv[2], Path(sys.argv[3]))
+        elif operation == "bind":
+            bind(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
         elif operation in {"commit", "push"}:
             execute(operation)
         else:

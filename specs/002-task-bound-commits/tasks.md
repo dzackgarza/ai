@@ -10,8 +10,8 @@ Paths: opencode/skills/speckit-tasks/**, spec-kit/workflows/owner-sdd.yml, spec-
 ### Unit 2: T002, T003
 Paths: scripts/speckit-flow, spec-kit/workflows/git-stage.py, spec-kit/workflows/owner-sdd.yml, spec-kit/workflows/README.md, scripts/tests/**
 
-- [ ] **T002** Test first: a temporary repository with two units, another agent's staged file and a remote that moves before the second push; assert the refusals and the records of FR-002 to FR-005 and FR-010's `tasks.md` rule. Acceptance: the test fails on the present helper for the stated reason.
-- [ ] **T003** Implement `speckit-flow bind`, the commit check, the listed-file commit, `units.jsonl` and the merge without a clean index (FR-002 to FR-005, FR-010, Defaults); the `execute` gate tells the agent to bind and to list its files; the runbook section "Native Git checkpoints" states the same. Acceptance: the test of T002 passes; a red-regression commit still passes (FR-006).
+- [x] **T002** Test first: a temporary repository with two units, another agent's staged file and a remote that moves before the second push; assert the refusals and the records of FR-002 to FR-005 and FR-010's `tasks.md` rule. Acceptance: the test fails on the present helper for the stated reason.
+- [x] **T003** Implement `speckit-flow bind`, the commit check, the listed-file commit, `units.jsonl` and the merge without a clean index (FR-002 to FR-005, FR-010, Defaults); the `execute` gate tells the agent to bind and to list its files; the runbook section "Native Git checkpoints" states the same. Acceptance: the test of T002 passes; a red-regression commit still passes (FR-006).
 
 ### Unit 3: T004
 Paths: spec-kit/workflows/git-stage.py, scripts/tests/**

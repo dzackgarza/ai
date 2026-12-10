@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.1.0
+  version: 7.2.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -719,10 +719,12 @@ steps:
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. This gate lands one
         committable unit per pass; the workflow commits and pushes each unit before the next begins. For feature/revise/plan/checklist/tasks/analyze,
         the unit is the first incomplete unit of the feature''s task list, in the order of that list: one task, or the
-        tasks that planning grouped into one commit. Execute speckit-implement on that unit only, with required hooks;
+        tasks that planning grouped into one commit. Before the first edit, run speckit-flow bind RUN_ID; it prints the bound unit, its
+        tasks and its paths. Execute speckit-implement on that unit only, with required hooks;
         repair any real checklist deficiencies that the unit meets. Do not reorder, merge, split, skip or re-scope units,
-        and do not change a unit''s acceptance. Stage only the paths of the unit, including its task checkboxes, and
-        write its commit message to commit-message.txt in the run directory. Do not commit, push, or run builds or suites:
+        and do not change a unit''s acceptance. Stage the unit''s changes and its task checkboxes, list the files of
+        the unit one per line in commit-paths.txt in the run directory, and write its commit message to
+        commit-message.txt there; the commit holds exactly the listed files and tasks.md. Do not commit, push, or run builds or suites:
         the commit and push hooks run the acceptance that planning assigned to the unit. Select task_done when incomplete
         units remain after this one and executed when this unit completes the list. The other routes have no task list:
         their whole authorized work is one unit, and its result is executed. When the commit or push step of the workflow

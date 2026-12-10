@@ -58,8 +58,12 @@ advances the actual author stage. For a newly reproduced defect select
 implementation. Subsequent writing/implementation checkpoints and the
 independently accepted final contribution use the same native shell steps.
 The native commit step records the actual SHA, tree and parent as its JSON
-output. At a push checkpoint, Git merges incoming changes from the owned
-`main` and runs the repository's push hooks. The step verifies that remote
+output. At a push checkpoint the step fetches the owned `main`. When it
+moved, the step fast-forwards or merges with `git merge-tree --write-tree` and
+`git commit-tree`, then moves the work tree with `git read-tree -m -u`, so
+another agent's staged or unstaged change to a path that the merge does not
+change stays as it was. A conflict, or a local change to a path that the merge
+changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
 `main` contains the published commit.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 
@@ -82,8 +86,19 @@ from the current one. See the enrolled repository's `AGENTS.md` for its
 workflow-owned Git checkpoints.
 
 The `execute` gate of `owner-sdd` lands one unit per pass, in the order of
-the feature's task list. After each unit the graph commits the staged paths
-and pushes, then returns to `execute` for the next unit. The agent receives
+the feature's task list. Before the first edit of a unit, the agent runs
+`speckit-flow bind RUN_ID [--feature DIR]`. It binds the first unit with an
+unchecked task and writes `binding.json` in the run directory. The feature is
+the work unit when it is a directory with `tasks.md`, else the run directory's
+`feature` file, which `--feature` writes. The agent stages its changes and its
+task checkboxes and lists its files in `commit-paths.txt`. The commit holds
+exactly the listed files and `tasks.md`, taken from the index; every other
+staged entry stays staged. The commit refuses a listed file that only units
+not yet landed declare. It lands a file that no unit declares with a
+`Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
+boxes checked, or `HEAD` plus the bound unit's section. The commit carries
+`Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
+Then the graph pushes and returns to `execute` for the next unit. The agent receives
 the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
