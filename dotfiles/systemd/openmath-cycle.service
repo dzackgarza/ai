@@ -1,0 +1,10 @@
+[Unit]
+Description=One OpenMath orchestration cycle in a new OpenCode session
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/dzack/gitclones/openmath-status
+ExecStartPre=/home/dzack/ai/scripts/openmath-cycle-reap
+ExecStart=/usr/bin/flock -n /home/dzack/.local/state/openmath-orchestrator/cycle.lock /home/dzack/.opencode/bin/opencode run --agent orchestrator --model openmathos/moonshotai/kimi-k3.1-pro --archived --title "OpenMath cycle" "Run the next OpenMath orchestration cycle from current repository state. Work and run CLI commands from /home/dzack/gitclones/openmath-status. Read /home/dzack/gitclones/openmath-status/AGENTS.md plus /home/dzack/gitclones/openmath-status/docs/orchestration/cycle-prompt.md in full before acting."
+StandardOutput=append:/home/dzack/.local/state/openmath-orchestrator/cycle.log
+StandardError=append:/home/dzack/.local/state/openmath-orchestrator/cycle.log
