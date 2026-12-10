@@ -8,7 +8,7 @@ Does the proof worker of `research-task.yml` settle more fixed Lean propositions
 
 ## Requirements
 
-- **FR-001 Reading.** Read the paper's sections 2, 3 and 5 and Appendix A.1 and A.2 (prompts, selection, validation), and the released artifacts (`google-deepmind/alphaproof-nexus-results`). Record what the basic agent keeps between episodes and what its validator checks. Replay the released Erdős #125 file's final declaration against the original problem.
+- **FR-001 Reading.** Read the paper's sections 2, 3 and 5 and Appendix A.1 and A.2 (prompts, selection, validation), and the released artifacts (`google-deepmind/alphaproof-nexus-results`). Record what the basic agent keeps between episodes and what its validator checks.
 - **FR-002 Basic mechanism only, first.** The tested mechanism, inside the existing proof worker:
   - A sketch is a Lean module in run-owned scratch storage (the run directory), outside the solution module and outside every dependency export. It can hold `sorry`. It is checked with the project's own Lean (`lake env lean` on the scratch module in the pinned project).
   - The worker keeps the last sketch that compiles. A sketch that fails to compile does not replace it.
