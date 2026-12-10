@@ -21,9 +21,6 @@
     "z-ai",
     "zai"
   ],
-  "instructions": [
-    "/home/dzack/.config/opencode/AGENTS.caveman.md"
-  ],
   "formatter": {
     "ruff-check": {
       "command": [
@@ -127,13 +124,13 @@
       "command": [
         "uv",
         "--directory",
-        "/home/dzack/gitclones/aseprite-mcp",
+        "{env:HOME}/gitclones/aseprite-mcp",
         "run",
         "-m",
         "aseprite_mcp"
       ],
       "environment": {
-        "ASEPRITE_PATH": "/home/dzack/gitclones/aseprite/build/bin/aseprite"
+        "ASEPRITE_PATH": "{env:HOME}/gitclones/aseprite/build/bin/aseprite"
       }
     },
     "octo": {
@@ -146,10 +143,10 @@
     "reserved": 10000
   },
   "plugin": [
-    "file:///home/dzack/ai/opencode/node_modules/opencode-pty/dist/src/v2",
-    "file:///home/dzack/ai/opencode/node_modules/@hueyexe/opencode-ensemble/src",
-    "file:///home/dzack/ai/opencode/node_modules/context-mode/build/adapters/opencode",
-    "file:///home/dzack/ai/opencode/node_modules/opencode-runtime-fallback",
+    "./node_modules/opencode-pty/dist/src/v2",
+    "./node_modules/@hueyexe/opencode-ensemble/src",
+    "./node_modules/context-mode/build/adapters/opencode",
+    "./node_modules/opencode-runtime-fallback",
     "cc-safety-net@latest"
   ],
   "provider": {
@@ -3385,6 +3382,9 @@
         "flint-40b-free": {
           "status": "deprecated"
         },
+        "flint-v1.1-free": {
+          "status": "deprecated"
+        },
         "gemini-3-flash": {
           "status": "deprecated"
         },
@@ -6224,9 +6224,6 @@
           "status": "deprecated"
         },
         "tencent/hy4-flash": {
-          "status": "deprecated"
-        },
-        "tencent/hy4-preview": {
           "status": "deprecated"
         },
         "thedrummer/cydonia-24b-v4.1": {
