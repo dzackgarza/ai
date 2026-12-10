@@ -51,14 +51,16 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         low = self.cycle("cycle:low-disk")
         self.assertEqual(low["current_step_id"], "capacity", low)
         low = self.advance(low, "low_disk")
-        self.assertEqual(low["current_step_id"].split("/")[-1], "disk-repair", low)
+        self.assertEqual(low["current_step_id"], "disk-repair", low)
         low = self.advance(low, "sent")
         self.assertIn("select-lane", low["current_step_id"], low)
         low = self.advance(low, "author_idle")
         self.assertIn("resume-author", low["current_step_id"], low)
 
-    def test_a_cycle_with_capacity_selects_lanes_and_takes_no_blocker(self):
+    def test_a_cycle_with_capacity_starts_the_daily_disk_passes_then_selects_lanes_and_takes_no_blocker(self):
         full = self.advance(self.cycle("cycle:full"), "full")
+        self.assertEqual(full["current_step_id"], "disk-repair", full)
+        full = self.advance(full, "none")
         self.assertIn("select-lane", full["current_step_id"], full)
         refused = self.command(self.runner, "block", full["run_id"], full["occurrence_id"], "One lane failed.", ok=False)
         self.assertIn("A cycle has no blocker of its own", refused.stderr + refused.stdout)

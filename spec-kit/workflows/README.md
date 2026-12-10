@@ -1008,26 +1008,32 @@ The cycle's first stage, `agents`, stops the agents of archived chats
 at most 32 agents, and an archived chat keeps its agent; at the ceiling a
 message to a chat with no agent is queued and does not start.
 
+The worker has one instance of the research environment (Sage, Lean with
+Mathlib, TeX Live, pandoc, Quarto), `openmath-env`, readable by every project;
+every project runs these tools from it, and no project home holds a copy.
+
 The `capacity` stage has three outcomes. `free` lets a new task start. `full`
 continues runs that exist. `low_disk` (the worker VM's disk more than 80% used)
-makes the repair of the disk the work of the fleet: the cycle starts a
-[disk-repair](disk-repair.yml) run in each project that has none and no disk
-measurement from the last 24 hours, and the lane loop continues those runs and
-the runs that they start; the other lanes wait.
+makes the repair of the disk the work of the fleet: the lane loop continues the
+[disk-repair](disk-repair.yml) runs and the runs that they start, and the other
+lanes wait. In every cycle, whatever the capacity, the cycle starts a
+disk-repair run in each project that has none in progress and no disk
+measurement from the last 24 hours, so each project measures the disk once a
+day.
 
-A disk-repair run is one pass of its project. It measures the stores below
-the project homes and the shared home ([disk.py](disk.py)) and publishes the
+A disk-repair run is one pass of its project. It measures the stores below the
+project homes and the shared home ([disk.py](disk.py)), and each copy of the
+environment in a project home outside `openmath-env`, and publishes the
 measurement as `.specify/workflows/disk.json` of the project, which
-`openmath-lanes` prints as `disk`. Its chat names the writer of each store in
-`stores.md`. The worker keeps exactly one copy of each environment that work
-uses (the research image, each Lean toolchain version, each Lake package tree),
-readable by every project. The chat deletes its own trash, the scratch and
-build directories of finished runs, and each second copy of an environment
-whose stamp matches a copy that every project can read; it never deletes the
-last readable copy. For a copy that exists because its writer makes one for
-each project home, it opens an issue in the writer's repository. The pass fails
-when the disk is still more than 70% used, and `stores.md` names the owner of
-each store that remains.
+`openmath-lanes` prints as `disk`. When the disk is at most 80% used and no copy
+exists, the pass ends there. Otherwise its chat names the writer of each store
+in `stores.md`, deletes its own trash, the scratch and build directories of
+finished runs, and each copy whose content `openmath-env` holds; it never
+deletes the last readable copy. For a copy that exists because its writer makes
+one for each project home, it opens an issue with label `vm-disk` in the
+writer's repository, and the cycle starts that issue as a run in the project of
+that repository. The pass fails when the disk is still more than 70% used, and
+`stores.md` names the owner of each store that remains.
 
 `speckit-flow reclaim` binds the life of a workspace to the life of its run. It
 removes each linked worktree of the repository that has no open run, no

@@ -56,7 +56,7 @@ class DiskRepairTest(unittest.TestCase):
         return json.loads(self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], result).stdout)
 
     def test_measure_lists_the_stores_of_every_home_publishes_the_report_and_floor_compares_the_free_space(self):
-        measured = json.loads(self.command("python3", self.helper, "measure", 200_000).stdout)
+        measured = json.loads(self.command("python3", self.helper, "measure", 200_000, 100).stdout)
 
         shared = self.homes.with_name("home")
         self.assertEqual(
@@ -67,6 +67,7 @@ class DiskRepairTest(unittest.TestCase):
             measured,
         )
         self.assertEqual(measured["roots"], [str(self.homes), str(shared)])
+        self.assertEqual((measured["copies"], measured["due"]), ([], "no"), measured)
         self.assertEqual(measured["uid"], os.getuid())
         self.assertTrue(all(store["bytes"] >= 300_000 and store["uid"] == os.getuid() for store in measured["stores"]), measured)
         self.assertEqual(json.loads((self.workspace / ".specify/workflows/disk.json").read_text()), measured)
@@ -76,9 +77,24 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual(json.loads(self.command("python3", self.helper, "floor", int(used) + 1).stdout)["met"], "yes")
         self.assertEqual(json.loads(self.command("python3", self.helper, "floor", int(used) - 1).stdout)["met"], "no")
 
+    def test_measure_names_each_copy_of_the_environment_in_a_project_home_and_not_the_shared_instance(self):
+        for path in ("p-own/.elan/toolchains/v4", "p-other/.cache/sage-image/rootfs", "p-own/repo/.scratch/wt1/.lake/packages/mathlib",
+                     "p-other/openmath-env/rootfs/repos/leaves/.lake/packages/mathlib", "p-other/openmath-env/rootfs/opt/elan"):
+            (self.homes / path).mkdir(parents=True)
+            (self.homes / path / "blob").write_bytes(b"x" * 50_000)
+
+        measured = json.loads(self.command("python3", self.helper, "measure", 200_000, 100).stdout)
+
+        self.assertEqual(
+            [(copy["path"], copy["bytes"] >= 50_000, copy["uid"]) for copy in measured["copies"]],
+            [(str(self.homes / path), True, os.getuid()) for path in ("p-other/.cache/sage-image", "p-own/.elan", "p-own/repo/.scratch/wt1/.lake/packages")],
+            measured,
+        )
+        self.assertEqual(measured["due"], "yes", measured)
+
     def walk(self, target):
         definition = self.helper.parent / "disk-repair.yml"
-        definition.write_text(definition.read_text().replace("floor 70", f"floor {target}"))
+        definition.write_text(definition.read_text().replace("floor 70", f"floor {target}").replace("1073741824 80", "1073741824 0"))
         state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0000").stdout)
         record = self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json"
         self.assertEqual(state["current_step_id"], "attribute", state)
@@ -87,6 +103,16 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual(state["current_step_id"], "correct", state)
         finished = self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], "corrected", ok=False)
         return json.loads(record.read_text()), finished
+
+    def test_a_daily_pass_with_the_disk_under_its_trigger_and_no_copy_completes_after_its_measurement(self):
+        definition = self.helper.parent / "disk-repair.yml"
+        definition.write_text(definition.read_text().replace("1073741824 80", "1073741824 100"))
+
+        state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0900").stdout)
+
+        record = json.loads((self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json").read_text())
+        self.assertEqual((record["status"], record["step_results"]["measure"]["output"]["data"]["due"]), ("completed", "no"), state)
+        self.assertNotIn("attribute", record["step_results"], record["step_results"].keys())
 
     def test_a_pass_that_brings_the_disk_under_its_target_completes(self):
         record, finished = self.walk(100)
@@ -100,6 +126,8 @@ class DiskRepairTest(unittest.TestCase):
         self.assertIn("names the owner of each store that remains", record["step_results"]["floor-not-met-failure"]["output"]["stderr"], record["step_results"]["floor-not-met-failure"])
 
     def test_a_new_pass_supersedes_a_repair_run_that_stopped(self):
+        definition = self.helper.parent / "disk-repair.yml"
+        definition.write_text(definition.read_text().replace("1073741824 80", "1073741824 0"))
         old = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)
 
         new = self.command(self.runner, "start", "--workflow", "disk-repair", "--supersede", old["run_id"], "vm-disk:20261210", ok=False)

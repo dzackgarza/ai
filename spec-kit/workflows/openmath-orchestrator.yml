@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 3.16.0
+  version: 4.0.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -81,34 +81,32 @@ steps:
   - low_disk
   - reject
   on_reject: retry
-- id: repair-if-disk
-  type: if
-  condition: '{{ steps.capacity.output.choice == ''low_disk'' }}'
-  then:
-  - id: disk-repair
-    type: gate
-    verdict_input: disk_repair_result
-    message: '`~/ai/scripts/openmath-lanes` prints for each project its chats, its lane index and `disk`,
-      the report of the project''s last disk measurement (null when it has none). For each project that
-      has an idle chat and an index, whose index has no entry of workflow disk-repair in state paused,
-      review_pending, review_running or review_issued, and whose `disk` is null, has an empty `stores`
-      list or has a `time` more than 24 hours old, send that chat: `git -C ~/ai pull -q --ff-only && cd
-      ~/repo/CHECKOUT && speckit-flow start --workflow disk-repair --holder CHAT vm-disk:STAMP`, where
-      CHECKOUT is the first key of the project''s index, or `.` when the index has no key, and STAMP is
-      the present UTC time as YYYYMMDDTHHMM. When the index has a disk-repair entry in another state (blocked,
-      stalled, failed, retired_workflow), the line also has `--supersede RUN_ID` with the run of the newest
-      such entry, in the checkout of that entry: the new pass replaces the run that stopped. The message
-      is that one command line, copied exactly with the names filled in, and nothing else: no task text,
-      no summary, no finding and no opinion go through chat. The command''s own output tells the chat
-      what to do. The run is one pass: it measures the disk, names the writer of each store and corrects
-      what its project owns. Its entry is then a lane, and the lane loop continues it. Do not delete anything
-      on the worker yourself. sent: at least one line went out. none: each project with an idle chat and
-      an index has a disk-repair run in progress or a measurement from the last 24 hours.'
-    options:
-    - sent
-    - none
-    - reject
-    on_reject: retry
+- id: disk-repair
+  type: gate
+  verdict_input: disk_repair_result
+  message: '`~/ai/scripts/openmath-lanes` prints for each project its chats, its lane index and `disk`,
+    the report of the project''s last disk measurement (null when it has none). For each project that
+    has an idle chat and an index, whose index has no entry of workflow disk-repair in state paused, review_pending,
+    review_running or review_issued, and whose `disk` is null or has a `time` more than 24 hours old,
+    send that chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow start --workflow
+    disk-repair --holder CHAT vm-disk:STAMP`, where CHECKOUT is the first key of the project''s index,
+    or `.` when the index has no key, and STAMP is the present UTC time as YYYYMMDDTHHMM. When the index
+    has a disk-repair entry in another state (blocked, stalled, failed, retired_workflow), the line also
+    has `--supersede RUN_ID` with the run of the newest such entry, in the checkout of that entry: the
+    new pass replaces the run that stopped. The message is that one command line, copied exactly with
+    the names filled in, and nothing else: no task text, no summary, no finding and no opinion go through
+    chat. The command''s own output tells the chat what to do. This gate runs in every cycle, whatever
+    the capacity: each project measures the disk once a day. The run is one pass: it measures the disk
+    and, when the disk is more than 80% used or a project home holds a copy of the research environment,
+    names the writer of each store and corrects what its project owns. Its entry is then a lane, and the
+    lane loop continues it. Do not delete anything on the worker yourself. sent: at least one line went
+    out. none: each project with an idle chat and an index has a disk-repair run in progress or a measurement
+    from the last 24 hours.'
+  options:
+  - sent
+  - none
+  - reject
+  on_reject: retry
 - id: lane-loop
   type: do-while
   condition: '{{ steps.select-lane.output.choice != ''none_due'' }}'

@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Measure the disk of a worker for the disk-repair workflow.
 
-    disk.py measure BYTES   each directory of BYTES or more, to depth 4, below
+    disk.py measure BYTES PERCENT
+                            each directory of BYTES or more, to depth 4, below
                             the directory of the project homes (the parent of
                             HOME) and below the shared home `home` beside it;
-                            the report also goes to
+                            the report also lists in `copies` each copy of the
+                            research environment in a project home outside the
+                            shared instance `openmath-env`, and `due` is yes
+                            when the disk is more than PERCENT used or a copy
+                            exists; the report goes to
                             ~/repo/.specify/workflows/disk.json
     disk.py floor PERCENT   whether the filesystem of HOME is at most PERCENT used
 """
@@ -20,6 +25,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 GIB = 1 << 30
+SHARED = "openmath-env"
+COPIES = ("*/.elan", "*/.cache/sage-image", "*/.lake/packages", "*/.TinyTeX", "*/texlive")
 
 
 def publish(report: dict) -> None:
@@ -33,7 +40,20 @@ def publish(report: dict) -> None:
     path.write_text(json.dumps(report, indent=1) + "\n")
 
 
-def measure(least: int) -> dict:
+def copies(homes: Path) -> list[dict]:
+    patterns = [argument for pattern in COPIES for argument in ("-o", "-path", pattern)][1:]
+    found = subprocess.run(
+        ["find", str(homes), "-mindepth", "2", "-name", SHARED, "-prune", "-o", "-type", "d", "(", *patterns, ")", "-prune", "-print"],
+        capture_output=True, text=True,
+    ).stdout.split()
+    listed = []
+    for path in sorted(found):
+        size = int(subprocess.run(["du", "-sB1", path], capture_output=True, text=True).stdout.split()[0])
+        listed.append({"path": path, "bytes": size, "gib": round(size / GIB, 1), "uid": os.stat(path).st_uid})
+    return listed
+
+
+def measure(least: int, trigger: int) -> dict:
     homes = Path.home().parent
     roots = [homes, homes.with_name("home")]
     stores = []
@@ -48,14 +68,19 @@ def measure(least: int) -> dict:
             if int(size) >= least:
                 stores.append({"path": path, "bytes": int(size), "gib": round(int(size) / GIB, 1), "uid": os.stat(path).st_uid})
     usage = shutil.disk_usage(Path.home())
+    used = round(100 * usage.used / usage.total, 1)
+    listed = copies(homes)
     report = {
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "uid": os.getuid(),
         "roots": [str(root) for root in roots],
         "free_gib": round(usage.free / GIB, 1),
         "used_gib": round(usage.used / GIB, 1),
+        "used_percent": used,
         "unreadable": unreadable,
         "stores": sorted(stores, key=lambda store: store["path"]),
+        "copies": listed,
+        "due": "yes" if used > trigger or listed else "no",
     }
     publish(report)
     return report
@@ -68,8 +93,8 @@ def floor(percent: int) -> dict:
 
 
 def main() -> None:
-    command, least = sys.argv[1], int(sys.argv[2])
-    print(json.dumps({"measure": measure, "floor": floor}[command](least), indent=1))
+    command, *numbers = sys.argv[1:]
+    print(json.dumps({"measure": measure, "floor": floor}[command](*map(int, numbers)), indent=1))
 
 
 if __name__ == "__main__":
