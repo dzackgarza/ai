@@ -112,7 +112,11 @@ mkdir -p "$HOME/.agents" "$HOME/.config/agents"
 ln -sfnT "$ai/AGENTS.global.md" "$HOME/.agents/AGENTS.md"
 ln -sfnT "$skills" "$HOME/.config/agents/skills"
 
+mkdir -p "$HOME/.config/gh"
+ln -sfnT "$HOME/repo/.git/gh-hosts.yml" "$HOME/.config/gh/hosts.yml"
+
 gh --version | head -1
+gh auth status >/dev/null
 specify --version
 speckit-flow --help >/dev/null
 itree --help >/dev/null

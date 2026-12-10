@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Write the GitHub CLI login of $GITHUB_TOKEN into the repository of every Open Math project.
+
+The file lands at .git/gh-hosts.yml of each project's repository, which git never tracks;
+setup-openmath-os links ~/.config/gh/hosts.yml of the project home to it.
+"""
+
+import json
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+token = os.environ["GITHUB_TOKEN"]
+login = subprocess.run(["gh", "api", "user", "--jq", ".login"], check=True, capture_output=True, text=True).stdout.strip()
+hosts = f"github.com:\n    users:\n        {login}:\n            oauth_token: {token}\n    git_protocol: https\n    oauth_token: {token}\n    user: {login}\n"
+fleet = json.loads(subprocess.run(["openmath-status", "status", "--json"], check=True, stdout=subprocess.PIPE, text=True).stdout)
+repositories = sorted({chat["repository"]["repository"] for chat in fleet if chat["repository"]})
+with tempfile.TemporaryDirectory() as directory:
+    local = Path(directory) / "hosts.yml"
+    local.touch(mode=0o600)
+    local.write_text(hosts)
+    for repository in repositories:
+        subprocess.run(["openmath-status", "files", "put", repository, str(local), ".git/gh-hosts.yml", "--replace"], check=True)
+        print(repository)
