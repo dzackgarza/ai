@@ -10,6 +10,7 @@ from pathlib import Path
 
 TARGET = "dzackgarza/chat-on-steroids"
 RUNS = Path(".specify/workflows/runs")
+DEFINITIONS = "spec-kit/workflows/"
 TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
 BOX = re.compile(r"- \[([ xX])\] \**(T\d+)\b")
@@ -194,8 +195,14 @@ def merge_incoming(url: str) -> None:
     git("update-ref", "-m", "speckit: merge remote main", "refs/heads/main", target, head)
 
 
+def own_work(paths: list[str]) -> bool:
+    return os.environ.get("SPECKIT_TRIVIAL") == "1" or bool(paths) and all(path.startswith(DEFINITIONS) for path in paths)
+
+
 def guard_commit() -> None:
     if destination() is None and not os.environ.get("SPECKIT_GIT_RUN"):
+        return
+    if not os.environ.get("SPECKIT_GIT_RUN") and own_work(git("diff", "--cached", "--name-only", "--no-renames").splitlines()):
         return
     active_stage("commit")
     if git("symbolic-ref", "--short", "HEAD") != "main":
@@ -208,6 +215,12 @@ def guard_push(url: str, refs: Path) -> None:
     rows = [line.split() for line in refs.read_text().splitlines() if line]
     if not rows:
         return
+    if not os.environ.get("SPECKIT_GIT_RUN"):
+        commits = [commit for _, new, _, old in rows if set(new) != {"0"}
+                   for commit in git("rev-list", new, *([f"^{old}"] if set(old) != {"0"} else [])).splitlines()]
+        if os.environ.get("SPECKIT_TRIVIAL") == "1" or commits and all(own_work(git("diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", commit).splitlines()) for commit in commits):
+            return
+        raise ValueError("This push holds commits that no native step made. Push a trivial task's commits with: SPECKIT_TRIVIAL=1 git push")
     active_stage("push")
     remote = destination()
     if not remote or url != git("remote", "get-url", "--push", remote):
