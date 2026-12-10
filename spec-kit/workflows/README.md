@@ -70,7 +70,10 @@ the owner to install.
 The planning and task stages must partition the assignment into ordered,
 independently committable units in the existing Spec Kit task list. Each unit
 identifies its task IDs, prerequisites, acceptance checks and commit boundary;
-group tightly coupled tasks into one unit. A worker implements and verifies
+group tightly coupled tasks into one unit. `tasks.md` writes each unit as a
+heading `### Unit <n>: <task IDs>`, then a line `Paths: <path or glob>, ...`
+that names the files or Git `:(glob)` patterns that the unit changes, then the
+unit's task checkboxes. A worker implements and verifies
 the assigned unit, stages only its attributable changes, and prepares the
 message. The workflow, not the worker, owns the commit and push and records
 the resulting revision. A defect has a separate failing-regression checkpoint

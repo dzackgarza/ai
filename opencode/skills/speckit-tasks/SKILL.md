@@ -168,10 +168,24 @@ The tasks.md should be immediately executable - each task must be specific enoug
 
 ## Task Generation Rules
 
-**One task is one commit.** Each task names its acceptance check and the private `just`
-recipe that runs it at the task's commit. Each milestone names the same for its push. The
-implementing agent cannot change these and cannot commit; write them so that a task lands
-whole. See `AGENTS.global.md`, *Git delivery*.
+**One unit is one commit.** A unit is one task, or tasks so tightly coupled that they land
+together. Write each unit as a heading, a `Paths:` line and the unit's task checkboxes:
+
+```text
+### Unit 2: T002, T003
+Paths: scripts/speckit-flow, spec-kit/workflows/**, scripts/tests/**
+
+- [ ] T002 ...
+- [ ] T003 ...
+```
+
+`Paths:` lists the repository-relative files or Git `:(glob)` patterns (`**` crosses
+directories) that the unit changes. Before the first edit the workflow binds the first unit
+with an unchecked task, and its commit refuses a file that only a later unit declares. Each
+task names its acceptance check and the private `just` recipe that runs it at the unit's
+commit. Each milestone names the same for its push. The implementing agent cannot change
+these and cannot commit; write them so that a unit lands whole. See `AGENTS.global.md`,
+*Git delivery*.
 
 **CRITICAL**: Tasks MUST be organized by user story to enable independent implementation and testing.
 

@@ -5,7 +5,7 @@
 ### Unit 1: T001
 Paths: opencode/skills/speckit-tasks/**, spec-kit/workflows/owner-sdd.yml, spec-kit/workflows/README.md
 
-- [ ] **T001** State the unit form of FR-001 in the `speckit-tasks` skill, the `tasks` gate and the runbook. Acceptance: the workflow parser test passes.
+- [x] **T001** State the unit form of FR-001 in the `speckit-tasks` skill, the `tasks` gate and the runbook. Acceptance: the workflow parser test passes.
 
 ### Unit 2: T002, T003
 Paths: scripts/speckit-flow, spec-kit/workflows/git-stage.py, spec-kit/workflows/owner-sdd.yml, spec-kit/workflows/README.md, scripts/tests/**

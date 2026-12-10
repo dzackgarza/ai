@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.0.1
+  version: 7.1.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -561,7 +561,9 @@ steps:
     verdict_input: tasks_result
     message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered
       task list, retaining stable task IDs and verified progress. Include full acceptance obligations and real
-      dependencies. Decide every open question yourself, with your best judgement, from evidence and existing
+      dependencies. Write each committable unit as a heading `### Unit <n>: <task IDs>`, then a line `Paths:
+      <path or glob>, ...` that names what the unit changes, then the unit''s task checkboxes (runbook, Native
+      Git checkpoints). Decide every open question yourself, with your best judgement, from evidence and existing
       contracts. Use speckit-flow block only for an unmet external dependency. After producing the tasks, execute
       the global after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
       Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs.
