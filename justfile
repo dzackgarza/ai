@@ -299,7 +299,7 @@ check-allocator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12; do
+    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
