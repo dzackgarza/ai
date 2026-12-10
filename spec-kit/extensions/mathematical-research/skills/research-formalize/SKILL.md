@@ -27,9 +27,7 @@ For a certificate argument, write the chain explicitly: the selected data satisf
 
 Inspect the certificate's actual interpretation: field representation, normalization, coefficient domains, symmetries, arithmetic, error enclosure, and parameter range. A certified numerical inequality is useful only through the reduction that proves it is sufficient. Conversely, a checked reduction with unsupplied premises is still a conditional theorem. Preserve both its legitimate mathematical content and the outstanding instantiation work.
 
-The Navier–Stokes source is a concrete example of this separation: its §1.5 describes formalized earlier theorem statements, while certificate satisfaction is checked by interval arithmetic outside that formalization; §1.6 describes a rewritten proof that no longer follows the initial Lean proof. This source practice does not itself satisfy this package's stricter exact-target closing rule. See [the source cases and scope comparison](../../references/mathematical-methods.md).
-
-For the active prove or settle goal, obtain the required native derivation of the entire exact target under its already permitted trust policy. If an external validation or a stronger rewritten conclusion remains outside that derivation, discharge the missing native obligation; do not relabel the conditional proof as completion or broaden the trusted assumptions to accommodate it. The native closure rule is an owning-workspace adaptation, not an assertion that every source project followed one formalization policy or sequence.
+For the active prove or settle goal, obtain the required native derivation of the entire exact target under its already permitted trust policy. If an external validation or a stronger rewritten conclusion remains outside that derivation, discharge the missing native obligation; do not relabel the conditional proof as completion or broaden the trusted assumptions to accommodate it.
 
 ## Develop the proof
 

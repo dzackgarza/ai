@@ -219,4 +219,4 @@ The final dispositions are proved, refuted, delivered, unresolved, and cancelled
 
 Read failures as the specific failed obligation: malformed result, changed input, forbidden exposure, unavailable checker, semantic mismatch, or mathematical defect. Repair that obligation rather than editing a status flag. Preserve evidence from interrupted work. Inspect native state with specify workflow status RUN_ID --json and specify workflow definition RUN_ID --json; resume an eligible run with specify workflow resume RUN_ID, using fresh worker packets.
 
-Artifact guards do not prove workflow effectiveness, authenticate agents, or enforce an operating-system sandbox. They bind declared roles and material versions. Mathematical validity, scope, originality, and the usefulness of the next investigation still require the respective arguments and examinations.
+Artifact guards bind declared roles and material versions. They do not authenticate agents or enforce an operating-system sandbox. Mathematical validity, scope, originality, and the usefulness of the next investigation still require the respective arguments and examinations.

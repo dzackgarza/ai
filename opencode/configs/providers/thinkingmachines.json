@@ -38,6 +38,13 @@
     "thinkingmachines/Inkling:peft:262144",
     "thinkingmachines/Inkling:peft:262144:sampling-nvfp4",
     "zai-org/GLM-5.3-Flash:peft:262144",
-    "zai-org/GLM-5.3:peft:262144"
+    "zai-org/GLM-5.3:peft:262144",
+    "Qwen/Qwen4-35B-A3B",
+    "Qwen/Qwen4-35B-A3B:peft:262144",
+    "moonshotai/Kimi-K3.1-Pro:peft:262144",
+    "thinkingmachines/Inkling-2-Mini",
+    "thinkingmachines/Inkling-2-Mini:peft:262144",
+    "thinkingmachines/Inkling-2-Small",
+    "thinkingmachines/Inkling-2-Small:peft:262144"
   ]
 }

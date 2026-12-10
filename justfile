@@ -266,9 +266,9 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
-[doc("Exercise recovery of an exhausted native writing run.")]
-test-speckit-recovery:
-    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
+[doc("Exercise recovery through the native workflow CLI.")]
+test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
+    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
@@ -277,6 +277,37 @@ test-research-task-workflow case="":
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
+
+[doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
+test-openmath-allocate case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_allocate.py {{ case }}
+
+[doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
+check-allocator-model:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
+    if [ ! -f "$jar" ]; then
+        mkdir -p "$(dirname "$jar")"
+        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+    fi
+    echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
+    cd "{{ repo }}/spec-kit/workflows/allocator"
+    meta=$(mktemp -d)
+    trap 'trash "$meta"' EXIT
+    status=0
+    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12; do
+        IFS=: read -r cfg expected <<< "$row"
+        code=0
+        java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
+            -metadir "$meta/$cfg" -config "$cfg.cfg" Allocator.tla > "$meta/$cfg.txt" 2>&1 || code=$?
+        echo "$cfg: exit $code, expected $expected"
+        if [ "$code" != "$expected" ]; then
+            cat "$meta/$cfg.txt"
+            status=1
+        fi
+    done
+    exit $status
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":

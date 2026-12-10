@@ -51,12 +51,15 @@ syntactically valid JSON tool calls matching the OpenCode schemas.
 
 - Provisional 2026-11 (new free-tier models; each passed the validator's live
   chat call and models.dev lists tool-call support; strict tool-call vetting
-  still pending): `baidu/ernie-5.5-flash-preview:free`,
-  `inclusionai/ling-3.2-flash:free`, `nvidia/nemotron-3.5-super-vl:free`,
-  `particle-ai/particle-1:free`, `recursive/flint-v1.0:free`.
+  still pending): `inclusionai/ling-3.2-flash:free`, `nvidia/nemotron-3.5-super-vl:free`,
+  `recursive/flint-v1.0:free`.
 
 - Dead 2026-11 (HTTP 404, removed from whitelist): `cohere/north-mini-code:free`,
   `stealth/space-bunny-alpha`.
+
+- Approved 2026-12 (answered a live `opencode run` call): `meta/muse-ember-1.1:free`. Criterion 3 against
+  Qwen3.7 Plus on the same boards: Terminal-Bench 4.1 (AA) 54.0% against
+  1.0%, HLE-Diamond (AA) 29.0% against 13.9% (benchleader, 2026-12-09).
 
 * * *
 
@@ -182,12 +185,30 @@ To continue using this model, please migrate to the paid slug.”
 
 - `mistralai/devstral-2512:free`
 
+- `baidu/ernie-5.5-flash-preview:free` (2026-12: HTTP 404 "This model is
+  unavailable for free"; the paid slug remains; removed from whitelist)
+
+- `particle-ai/particle-1:free` (2026-12: HTTP 404 "This model is
+  unavailable for free"; the paid slug remains; removed from whitelist)
+
 ### 4. Paid / Premium Models (All)
 
 Every other model provided by OpenRouter that does not explicitly end in `:free` is
 blanket-blacklisted to prevent accidental token charges during autonomous subagent
 loops. This includes all standard Claude, OpenAI, and Gemini premium endpoints available
 via OpenRouter.
+
+### 5. Free Models That Fail the Whitelist Criteria
+
+- `recursive/flint-v1.1:free` (2026-12): no general-reasoning benchmark; the
+  only agentic figure is the vendor Terminal-Bench 2.1 64.5%, unconfirmed.
+  2.5B active parameters. Its predecessor `flint-v1.0:free` is also
+  blacklisted.
+
+- `~recursive/flint-latest:free` (2026-12): router alias of Flint 1.1.
+
+- `scaledown/toolcall:free` (2026-12): a constrained-decoding tool selector
+  that emits no text, not a chat model.
 
 * * *
 

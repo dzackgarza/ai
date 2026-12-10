@@ -20,6 +20,9 @@
     },
     "z-ai/glm-5.3-flash": {
       "name": "[43] GLM 5.3 Flash"
+    },
+    "thinkingmachines/inkling-2-small": {
+      "name": "[47] Inkling 2 Small"
     }
   },
   "whitelist": [
@@ -27,7 +30,8 @@
     "mistralai/mistral-large-4-1t-a52b",
     "moonshotai/kimi-k3.1-pro",
     "stepfun-ai/step-5-preview",
-    "z-ai/glm-5.3-flash"
+    "z-ai/glm-5.3-flash",
+    "thinkingmachines/inkling-2-small"
   ],
   "blacklist": [
     "01-ai/yi-large",
@@ -183,6 +187,8 @@
     "google/gemma-4-31b-it",
     "nvidia/nemotron-3.5-lightning-30b-a3b",
     "nvidia/nemotron-3.5-super-vl-120b-a12b",
-    "nvidia/nemotron-3-ultra-550b-a55b"
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "perplexity-ai/pplx-decider-v1.3",
+    "thinkingmachines/inkling-2-mini"
   ]
 }

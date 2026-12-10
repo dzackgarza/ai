@@ -66,7 +66,7 @@ Inspect the distinctions relevant to the actual source:
 | Invariance on separated tests; invariance on a larger test space | Locate the extension argument and its continuity, support, or contact-term hypotheses |
 | A formalized earlier theorem; a revised quantitative or regularity statement | Compare the actual conclusions and identify every added rate, stronger solution class, or enlarged domain |
 
-These are source-grounded examples of meaning changes, not a compulsory checklist for unrelated subjects. The QED3 and YM4 outlines make several of them explicit; their mathematical uses are developed in [the worked methods](../../references/mathematical-methods.md).
+Apply the comparisons material to the actual target. Use the [worked methods](../../references/mathematical-methods.md) for common choices, transfer obligations, and the precise sense of equality consumed by the proof.
 
 For a statement packaged as an abstract structure, inspect whether the intended theorem requires construction of that structure or only a conditional consequence from it. A useful definition may legitimately contain strong properties. The defect occurs when a conclusion requiring their construction is replaced by a theorem that assumes them. Conversely, a redundant or trivial helper definition does not by itself invalidate a proof of the exact intended target; judge the exported proposition and its meaning, not the impressiveness of intermediate names.
 
