@@ -278,6 +278,10 @@ test-research-task-workflow case="":
 test-openmath-orchestrator case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
 
+[doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
+test-openmath-allocate case="":
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_allocate.py {{ case }}
+
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}

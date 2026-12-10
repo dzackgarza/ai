@@ -1,0 +1,16 @@
+{
+ "run_id": "850a0fdf",
+ "workflow_id": "research-task",
+ "status": "paused",
+ "current_step_id": "await-result-review",
+ "inputs": {
+  "work_unit": "specs/023-research-image-consumer-revisions:T001,T002,T003",
+  "feature_directory": "specs/023-research-image-consumer-revisions",
+  "task_ids": "T001,T002,T003",
+  "domain": "research-infrastructure",
+  "plan_revision": "78e334304d5f5baedc68adaac0cc4db0424cd682",
+  "plan_authority": "https://github.com/dzackgarza/sage/issues/23#issuecomment-7457689761",
+  "supersedes": ""
+ },
+ "step_results": {}
+}
