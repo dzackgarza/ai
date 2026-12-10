@@ -5,6 +5,23 @@ assigned. Add a policy when a defect shows a new class.
 
 The other rules of this repository are in [AGENTS.md](AGENTS.md), [README.md](README.md), the [constitution](.specify/memory/constitution.md).
 
+## Writing contribution policies
+
+### POL001: read the draft as someone who still believes the mistaken premise
+
+Find the decision that went wrong and the premise that made it seem reasonable.
+Apply the draft policy to that case while keeping the premise. Can the author
+follow every instruction, give a convincing account, and still make the same
+mistake? If so, revise the policy. Name something the reader can observe that
+could overturn the premise, and say what decision that observation changes.
+
+For example, “justify why the check is essential” let an author assume that
+every commit needed proof of authorship and explain how the check supplied it.
+A reader who already believed the premise could satisfy the policy in full.
+Asking the reader to inspect what reached remote `main` and what feedback the
+agent received gave that same reader a way to discover that the work succeeded
+without the check. The warranted decision in that case was to omit it.
+
 ## CONTEXT: downstream agent inputs
 
 ### CTX001: deliver the context permitted for the receiving role
