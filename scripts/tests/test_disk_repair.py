@@ -57,7 +57,6 @@ class DiskRepairTest(unittest.TestCase):
 
     def test_measure_lists_the_stores_of_every_home_publishes_the_report_and_floor_compares_the_free_space(self):
         measured = json.loads(self.command("python3", self.helper, "measure", 200_000).stdout)
-        free = shutil.disk_usage(self.homes).free
 
         shared = self.homes.with_name("home")
         self.assertEqual(
@@ -72,23 +71,33 @@ class DiskRepairTest(unittest.TestCase):
         self.assertTrue(all(store["bytes"] >= 300_000 and store["uid"] == os.getuid() for store in measured["stores"]), measured)
         self.assertEqual(json.loads((self.workspace / ".specify/workflows/disk.json").read_text()), measured)
         self.assertEqual(self.command("git", "check-ignore", ".specify/workflows/disk.json").stdout.strip(), ".specify/workflows/disk.json")
-        self.assertEqual(json.loads(self.command("python3", self.helper, "floor", free // 2).stdout)["met"], "yes")
-        self.assertEqual(json.loads(self.command("python3", self.helper, "floor", free * 2).stdout)["met"], "no")
+        usage = shutil.disk_usage(self.homes)
+        used = 100 * usage.used / usage.total
+        self.assertEqual(json.loads(self.command("python3", self.helper, "floor", int(used) + 1).stdout)["met"], "yes")
+        self.assertEqual(json.loads(self.command("python3", self.helper, "floor", int(used) - 1).stdout)["met"], "no")
 
-    def test_a_repair_run_is_one_pass_of_measure_attribute_and_correct_and_records_the_floor(self):
-        state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)
+    def walk(self, target):
+        definition = self.helper.parent / "disk-repair.yml"
+        definition.write_text(definition.read_text().replace("floor 70", f"floor {target}"))
+        state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0000").stdout)
         record = self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json"
-
         self.assertEqual(state["current_step_id"], "attribute", state)
         self.assertEqual(json.loads(record.read_text())["step_results"]["measure"]["output"]["data"]["roots"][0], str(self.homes))
         state = self.advance(state, "attributed")
         self.assertEqual(state["current_step_id"], "correct", state)
-        state = self.advance(state, "corrected")
-        self.assertEqual(state["status"], "completed", state)
-        self.assertEqual(
-            json.loads(record.read_text())["step_results"]["floor"]["output"]["data"]["met"],
-            "yes" if shutil.disk_usage(self.homes).free >= 20 << 30 else "no",
-        )
+        finished = self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], "corrected", ok=False)
+        return json.loads(record.read_text()), finished
+
+    def test_a_pass_that_brings_the_disk_under_its_target_completes(self):
+        record, finished = self.walk(100)
+
+        self.assertEqual(record["status"], "completed", finished.stdout + finished.stderr)
+
+    def test_a_pass_that_leaves_the_disk_over_its_target_fails_and_names_the_cause(self):
+        record, finished = self.walk(0)
+
+        self.assertEqual((record["status"], record["current_step_id"]), ("failed", "floor-not-met-failure"), finished.stdout + finished.stderr)
+        self.assertIn("names the owner of each store that remains", record["step_results"]["floor-not-met-failure"]["output"]["stderr"], record["step_results"]["floor-not-met-failure"])
 
     def test_a_new_pass_supersedes_a_repair_run_that_stopped(self):
         old = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)

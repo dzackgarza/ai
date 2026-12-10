@@ -1009,21 +1009,22 @@ at most 32 agents, and an archived chat keeps its agent; at the ceiling a
 message to a chat with no agent is queued and does not start.
 
 The `capacity` stage has three outcomes. `free` lets a new task start. `full`
-continues runs that exist. `low_disk` (less than 20 GiB free on the worker VM)
+continues runs that exist. `low_disk` (the worker VM's disk more than 80% used)
 makes the repair of the disk the work of the fleet: the cycle starts a
 [disk-repair](disk-repair.yml) run in each project that has none and no disk
 measurement from the last 24 hours, and the lane loop continues those runs and
 the runs that they start; the other lanes wait.
 
-A disk-repair run is one pass. It measures the stores below the project homes
-and the shared home ([disk.py](disk.py)) and publishes the measurement as
-`.specify/workflows/disk.json` of the project, which `openmath-lanes` prints as
-`disk`. Its chat names the writer of each store from the writer's source in
-`stores.md` of the run directory, has each writer of its own repository changed
-so that the worker holds one copy or the work runs in CI, deletes the stores of
-its own uid that no writer needs, and records for each other row who can act:
-another project's uid, or root. A deletion of a store that its unchanged writer
-needs is not a correction.
+A disk-repair run is one pass of its project. It measures the stores below
+the project homes and the shared home ([disk.py](disk.py)) and publishes the
+measurement as `.specify/workflows/disk.json` of the project, which
+`openmath-lanes` prints as `disk`. Its chat names the writer of each store in
+`stores.md`, then deletes the stores of its own uid that a tool re-creates
+(images, toolchains, build outputs, caches, trash, scratch copies), largest
+first, until the disk is at most 70% used, and starts the change of each such
+writer that its repository owns. Authored content stays. The pass fails when
+the disk is still more than 70% used, and `stores.md` names the owner of each
+store that remains.
 
 `speckit-flow reclaim` binds the life of a workspace to the life of its run. It
 removes each linked worktree of the repository that has no open run, no

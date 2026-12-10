@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: disk-repair
   name: Disk repair of a worker
-  version: 1.1.0
-  description: 'One pass of the disk repair: measure the stores of the worker, name the writer of each,
-    and correct what this project owns.'
+  version: 2.0.0
+  description: Delete what this project's uid holds that a tool re-creates, largest first, until the disk
+    is at most 70% used; fail when it is not.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -35,16 +35,16 @@ steps:
 - id: attribute
   type: gate
   verdict_input: attribute_result
-  message: 'Work unit: {{ inputs.work_unit }}. The worker''s disk has less than 20 GiB free. Step measure
+  message: 'Work unit: {{ inputs.work_unit }}. The worker''s disk is more than 80% used. Step measure
     of this run recorded its result in the run''s state.json and in ~/repo/.specify/workflows/disk.json:
-    `stores` lists each directory of 1 GiB or more below `root` (the home of each project and the shared
-    home beside them) with its size and the uid of its owner, and `uid` is the uid of this chat. `used_gib`
-    less the size of `root` is the part of the disk that no chat can read. Write `stores.md` in the run
-    directory. A store is a directory whose content one tool wrote; take the deepest listed directory
-    that holds the whole content. Give each store one row: its path; its size; its owner uid; the tool
-    that writes it, with the file and line of the tool''s source that names the path (read the source;
-    a name is not evidence; when the source is not on this machine, write that); the other listed paths
-    that hold a copy of the same content; and the event that deletes the store, or `none`. attributed:
+    `stores` lists each directory of 1 GiB or more below `roots` (the directory of the project homes and
+    the shared home beside it) with its size and the uid of its owner, and `uid` is the uid of this chat.
+    `used_gib` less the sizes of the two roots is the part of the disk that no chat can read. Write `stores.md`
+    in the run directory. A store is a directory whose content one tool wrote; take the deepest listed
+    directory that holds the whole content. Give each store one row: its path; its size; its owner uid;
+    the tool that writes it, with the file and line of the tool''s source that names the path (read the
+    source; a name is not evidence; when the source is not on this machine, write that); the other listed
+    paths that hold a copy of the same content; and the event that deletes the store, or `none`. attributed:
     each listed directory is in a row or below the path of a row.'
   options:
   - attributed
@@ -53,22 +53,21 @@ steps:
 - id: correct
   type: gate
   verdict_input: correct_result
-  message: 'A disk fills when a writer makes one copy for each project home, or when nothing deletes what
-    a writer made. In stores.md, mark each row that has a copy elsewhere or whose deleting event is `none`.
-    Then, for each marked row: (1) When the writer''s source is in this project''s repository, change
-    the writer so that the worker holds one copy that every project reads, or so that the work runs in
-    CI and leaves nothing on the worker. A commit needs only fast local checks; heavy validation belongs
-    to CI. Land the change through this repository''s workflow, to verified delivery: `speckit-flow start
-    vm-disk-writer:NAME` in this checkout, where NAME names the writer. (2) When this chat''s uid owns
-    the store and no writer needs it (a landed change replaced it, or it is a second copy of a store that
-    stays), delete the store. Do not delete a store that its unchanged writer needs: the writer makes
-    it again. (3) Run `speckit-flow reclaim`: it removes the linked worktrees whose work is delivered.
-    In each marked row record what was done: the commit of the changed writer and the deleted path; or
-    `owner: UID` when another chat''s uid owns the store or the writer''s source is in another project''s
-    repository (the disk-repair run of that project acts on the row); or `root` when only root can change
-    or delete it. This run is one pass and does not wait for the other owners: the cycle starts the next
-    pass in this project after a day while the disk stays under its floor. corrected: each marked row
-    has its record.'
+  message: 'The disk is more than 80% used; this pass ends only when it is at most 70% used. Act now on
+    the stores in stores.md whose uid is this chat''s uid, largest first, and after each one run `python3
+    "$HOME/ai/spec-kit/workflows/disk.py" floor 70`; stop when it prints met yes. (1) A store that a tool
+    re-creates on demand is deleted now with `rm -rf`: an unpacked image, a toolchain, a build output
+    (`.lake`, a build directory), a package or download cache, a trash, a scratch copy. The trash is on
+    the same disk, so do not move it there. Keep it only when a process of this uid runs from it at this
+    moment (`ps -u "$(id -u)" -o args`). The worker holds what a fast local check needs; heavy validation
+    runs in CI, so a store that only heavy validation needs is deleted. A store that another listed path
+    copies goes first. (2) A linked worktree goes only through `speckit-flow reclaim`. (3) Authored content
+    is not deleted: records, `.ultramath` swarm records, data, notes, git objects. Then, for each deleted
+    store whose writer''s source is in this repository, start the change of that writer, so that the worker
+    keeps one copy for every project or none: `speckit-flow start vm-disk-writer:NAME` in this checkout,
+    where NAME names the writer. In stores.md record each deleted path with its size, each started writer
+    change with its run ID, and for each store of another uid or of root that remains, its owner. corrected:
+    the floor check prints met yes, or no store of this uid that (1) or (2) covers remains.'
   options:
   - corrected
   - reject
@@ -76,4 +75,13 @@ steps:
 - id: floor
   type: shell
   output_format: json
-  run: python3 "$HOME/ai/spec-kit/workflows/disk.py" floor 21474836480
+  run: python3 "$HOME/ai/spec-kit/workflows/disk.py" floor 70
+- id: floor-not-met
+  type: if
+  condition: '{{ steps.floor.output.data.met != ''yes'' }}'
+  then:
+  - id: floor-not-met-failure
+    type: shell
+    strict: true
+    run: printf '%s\n' 'The disk is more than 70% used after this project deleted what it holds; stores.md
+      of this run names the owner of each store that remains' >&2; exit 1
