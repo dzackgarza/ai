@@ -549,6 +549,8 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
             entry["state"] = "unsettled"
         elif name in EXHAUSTION_STEPS:
             entry["state"] = "exhausted"
+        elif (directory / "failed-resumes").is_file() and int((directory / "failed-resumes").read_text()) >= HANDOVERS:
+            entry["state"] = "stuck"
         else:
             entry["state"] = "failed"
     if entry["state"] in {"paused", "review_issued"} and entry.get("handed", 0) >= HANDOVERS:
@@ -659,7 +661,7 @@ def publish_lanes() -> None:
 
 ACCEPTANCE = re.compile(r"(?m)^### Independent planning review — ACCEPT\b")
 REVIEWED = re.compile(r"(?m)^Reviewed revision: `([0-9a-f]{40})`")
-ENDED = {"retired_workflow", "exhausted"}
+ENDED = {"retired_workflow", "exhausted", "stuck"}
 UNHELD_AFTER = timedelta(hours=24)
 
 
@@ -1653,7 +1655,13 @@ def main() -> None:
             for name, value in inputs.items()
             for part in ("--input", f"{name}={value}")
         ]
+        failed_at = state["current_step_id"] if state["status"] == "failed" else None
         resumed = native("resume", args.run_id, *options)
+        repeats = run_directory(args.run_id) / "failed-resumes"
+        if failed_at and resumed["status"] == "failed" and resumed["current_step_id"] == failed_at:
+            repeats.write_text(f"{int(repeats.read_text()) + 1 if repeats.is_file() else 1}\n")
+        elif repeats.is_file():
+            repeats.unlink()
         if "unit-landed" in ((resumed.get("gate") or {}).get("step_id") or "").split(":"):
             passed = {**{name: "" for name in inputs}, "unit_landed_result": "next_unit"}
             resumed = native(

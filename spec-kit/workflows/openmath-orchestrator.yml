@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.5.0
+  version: 5.6.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -140,9 +140,10 @@ steps:
       with no `started` field. tree_error: the repository''s entry in allocations.json is `tree_error`
       and this cycle has not repaired that tree; this comes before task_ready of that project. Only allocations.json
       names a task to start: no tasks.md, issue list or other file chooses one. none_due: no entry is
-      due. An entry in state review_running, review_failed, blocked, stalled, exhausted or retired_workflow
+      due. An entry in state review_running, review_failed, blocked, stalled, stuck, exhausted or retired_workflow
       is not due, and neither is an entry whose holder chat is busy. stalled: the holder got the run twice
-      and did not advance it. When capacity is low_disk, an entry is due only as no_index, or when its
+      and did not advance it. stuck: two resumes failed again at the same step; allocations.json
+      starts its task again. When capacity is low_disk, an entry is due only as no_index, or when its
       work unit starts with `vm-disk`, or when it is a review whose request directory is in the run directory
       of such an entry: the other lanes wait until the disk has room.'
     options:
