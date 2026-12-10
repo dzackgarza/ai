@@ -172,8 +172,14 @@ steps:
       context.run_id }}/scout.md: each reusable declaration with its full name and signature; each candidate
       route from the source to P, as an ordered list of statements; and for each route the statements
       that no declaration supplies. Apply the method of the section Proof discovery in opencode/skills/mathematics/research/research.md
-      yourself, also when the statement run already found the definitions. scout.md records the sources
-      that you read and the routes that they give.'
+      yourself, also when the statement run already found the definitions. Read the Literature Links procedure
+      in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search the prior source-to-formalization
+      annotations in the mathematical owner, PaperLib and relevant companions by work identifier and exact
+      source locator, and reverse-search promising declarations. Read actual statements and proof routes;
+      record checked usable relationships, with their origins and revisions, in scout.md. Put new reusable
+      correspondences found during scouting in the run-local literature-links.jsonl when they are not
+      already maintained at their owner. scout.md records the sources that you read and the routes that
+      they give.'
     options:
     - scouted
     - reject
@@ -184,10 +190,9 @@ steps:
     timeout: 120
     env:
       NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: 'set -eu
-
-
-      test -s "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/scout.md"'
+    run: "set -eu\n\ntest -s \"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/scout.md\"\nrun_dir=\"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID\"\
+      \nif [ -e \"$run_dir/literature-links.jsonl\" ]; then\n  uvx --from 'git+https://github.com/mathlib-initiative/literature-links@v1.0.2'\
+      \ literature-links validate --root \"$run_dir\" \"$run_dir/literature-links.jsonl\"\nfi"
   - id: falsify
     type: gate
     verdict_input: falsify_result
@@ -339,10 +344,12 @@ steps:
           to scouting for this obstruction. Write the mathematical reason of the failure in attempts.md,
           search the literature and the formalizations for that obstruction by the method of the section
           Proof discovery in opencode/skills/mathematics/research/research.md, and add each new route
-          to scout.md. The next approach comes from that search and is not limited to the routes that
-          scout.md listed before. The return does not use an attempt. tooling_defect: Lean, lake or the
-          environment failed before it checked the mathematics; record the command and its output, and
-          use speckit-flow block when the defect is outside this repository.'
+          to scout.md. Repeat the Literature Links search for the new mathematical obstruction; retain
+          and validate newly established correspondences in the same run-local literature-links.jsonl.
+          The next approach comes from that search and is not limited to the routes that scout.md listed
+          before. The return does not use an attempt. tooling_defect: Lean, lake or the environment failed
+          before it checked the mathematics; record the command and its output, and use speckit-flow block
+          when the defect is outside this repository.'
         options:
         - missing_lemma
         - wrong_route
@@ -371,9 +378,12 @@ steps:
       message: The native Lean Comparator has accepted the submitted proof or disproof of the producer's
         P. Publish that actual Lean source and its owned dependencies at lean-categories on origin/main
         through the authorized repository contribution path. Preserve P and the exact task assignment.
-        Do not publish only an acceptance report. The next shell recompiles the committed solution source
-        privately and runs native Comparator again against the same reviewed statement export; publication
-        is verified from actual Git source and remote main reachability.
+        Apply the Literature Links publication procedure to the accepted proof or refutation and new reusable
+        correspondences from scouting. Publish only checked mathematical relationships, referencing the
+        actual committed declarations; a proof of Not P is a refutation, not a formal proof of the informal
+        P. Do not publish only an acceptance report. The next shell recompiles the committed solution
+        source privately and runs native Comparator again against the same reviewed statement export;
+        publication is verified from actual Git source and remote main reachability.
       options:
       - submitted
       - reject

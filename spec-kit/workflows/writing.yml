@@ -76,14 +76,21 @@ steps:
 - id: read-skills
   type: gate
   verdict_input: read_skills_result
-  message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Before you read the source
-    or write, read these skills in full with file tools. Each command prints the path of one skill. Every route:
-    `skill-cli get writing`, then the specialist that its routing table selects for the audience and purpose of
-    this text. A source text exists (every transfer, and a review of a text that has a source): `skill-cli get source-fidelity`,
-    with its worked cases. Every route: the writing rules of the repository''s contribution rules (for example the writing sections of `CONTRIBUTING.md`), in full. Every route: each skill that the repository keeps for this kind of text, in full (for example a project skill under `.claude/skills/` whose description names it); `skill-cli` does not list these. The text is mathematical: `skill-cli get mathematical-writing-policy`. The text is a scholarly manuscript: `skill-cli get research-writing`, then `skill-cli
-    get research-writing/revision` or `skill-cli get research-writing/synthesis` as the operation requires. A summary,
-    a brief or a list of policy identifiers is not a reading. A skill that is complete in the current context needs
-    no second reading.'
+  message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Before you read
+    the source or write, read these skills in full with file tools. Each command prints the path of one
+    skill. Every route: `skill-cli get writing`, then the specialist that its routing table selects for
+    the audience and purpose of this text. A source text exists (every transfer, and a review of a text
+    that has a source): `skill-cli get source-fidelity`, with its worked cases. Every route: the writing
+    rules of the repository''s contribution rules (for example the writing sections of `CONTRIBUTING.md`),
+    in full. Every route: each skill that the repository keeps for this kind of text, in full (for example
+    a project skill under `.claude/skills/` whose description names it); `skill-cli` does not list these.
+    The text is mathematical: `skill-cli get mathematical-writing-policy`. When it cites mathematical
+    results or has formal counterparts, read the Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links.
+    Read the section only as a source-location and correspondence method; observe the assigned review
+    and source-access boundary. The text is a scholarly manuscript: `skill-cli get research-writing`,
+    then `skill-cli get research-writing/revision` or `skill-cli get research-writing/synthesis` as the
+    operation requires. A summary, a brief or a list of policy identifiers is not a reading. A skill that
+    is complete in the current context needs no second reading.'
   options:
   - skills_read
   - reject
@@ -116,14 +123,19 @@ steps:
   - id: write
     type: gate
     verdict_input: write_result
-    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Do the assigned writing
-      under the skills that you read. draft: write the new prose. transfer: perform the named operation inside its
-      licence (`SOURCE001`); the source is the specification (`SOURCE002`), and a verdict on the source or a correction
-      of it needs what `SOURCE006` and `SOURCE007` require. On the review route, do not edit the text under review;
-      write findings only, each with its location, the rule that it cites and the evidence. On a return from comparison,
-      review or delivery, correct each recorded finding in the text and keep every requirement of the assignment.
-      Decide every open question yourself, with your best judgement, from the assignment, the source and the repository
-      rules. Use speckit-flow block only for an external dependency that is not met.'
+    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Do the assigned
+      writing under the skills that you read. For mathematical text, use the Literature Links procedure
+      before relying on a cited result or formal counterpart. Where the assignment establishes or changes
+      a mathematical correspondence, update its existing owner or generate its interchange annotation
+      from the maintained source record; validate the affected annotations as part of the contribution.
+      draft: write the new prose. transfer: perform the named operation inside its licence (`SOURCE001`);
+      the source is the specification (`SOURCE002`), and a verdict on the source or a correction of it
+      needs what `SOURCE006` and `SOURCE007` require. On the review route, do not edit the text under
+      review; write findings only, each with its location, the rule that it cites and the evidence. On
+      a return from comparison, review or delivery, correct each recorded finding in the text and keep
+      every requirement of the assignment. Decide every open question yourself, with your best judgement,
+      from the assignment, the source and the repository rules. Use speckit-flow block only for an external
+      dependency that is not met.'
     options:
     - written
     - reject
@@ -151,17 +163,25 @@ steps:
   - id: compare
     type: gate
     verdict_input: compare_result
-    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Check the text as it is
-      written, against the assignment and against what you read. First, every route: name the reader of the text and the job that the reader does with it, and judge whether the whole text does that job. A text that does not do its job returns tasks_appended before any sentence is checked, because no sentence-level correction repairs it. transfer: compare the destination with the source
+    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Check the text
+      as it is written, against the assignment and against what you read. First, every route: name the
+      reader of the text and the job that the reader does with it, and judge whether the whole text does
+      that job. A text that does not do its job returns tasks_appended before any sentence is checked,
+      because no sentence-level correction repairs it. transfer: compare the destination with the source
       unit by unit, give each unit of your list one disposition, and check the names mechanically (`SOURCE011`,
-      steps 2 and 3). Every route: check each sentence of the text against the policy index of each skill that the skills stage required and against each writing rule of the repository.
-      Mathematical text: check the mathematics that you wrote or changed. Read each statement against its hypotheses
-      and each proof step by step. Check each correction of the source against the error that you give for it, and
-      read each cited result at its locator in the cited source. review: check each finding against the text and
-      against the rule that it cites. Return tasks_appended for any gap; return converged only when no gap remains.
-      The number of passes and the writer''s confidence are not evidence. Decide every open question yourself, with
-      your best judgement, from the assignment, the source and the repository rules. Use speckit-flow block only
-      for an external dependency that is not met.'
+      steps 2 and 3). Every route: check each sentence of the text against the policy index of each skill
+      that the skills stage required and against each writing rule of the repository. Mathematical text:
+      check the mathematics that you wrote or changed. Read each statement against its hypotheses and
+      each proof step by step. Check each correction of the source against the error that you give for
+      it, and read each cited result at its locator in the cited source. For mathematical correspondences
+      established or changed by the assignment, check the actual source, declaration and relation under
+      the Literature Links procedure. Use existing source IDs and anchors; check the applicable owner-maintained
+      annotations or generated export as part of the writing contribution. A review route reports findings
+      and does not edit annotations. review: check each finding against the text and against the rule
+      that it cites. Return tasks_appended for any gap; return converged only when no gap remains. The
+      number of passes and the writer''s confidence are not evidence. Decide every open question yourself,
+      with your best judgement, from the assignment, the source and the repository rules. Use speckit-flow
+      block only for an external dependency that is not met.'
     options:
     - converged
     - tasks_appended
@@ -230,16 +250,19 @@ steps:
     - id: deliver
       type: gate
       verdict_input: deliver_result
-      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Deliver only the text
-        that passed the independent review. If the text changed after that review, except by a correction that findings_applied
-        covers, return tasks_appended. transfer: the delivery message lists first, by name, each unit of the source
-        that is corrected or not kept (`SOURCE012`), and the source stays in place (`SOURCE013`). review: deliver
-        the findings; the text under review is unchanged. Verify native Git publication where enabled; otherwise commit and publish as the repository''s rules require,
-        and verify the result. Repair a publication failure at this stage when the text is unchanged; it is not
-        a tasks_appended result. Return tasks_appended if an obligation for the text remains; return delivered only
-        after verified delivery. Decide every open question yourself, with your best judgement, from the assignment,
-        the source and the repository rules. Use speckit-flow block only for an external dependency that is not
-        met.'
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Deliver only
+        the text that passed the independent review. If the text changed after that review, except by
+        a correction that findings_applied covers, return tasks_appended. transfer: the delivery message
+        lists first, by name, each unit of the source that is corrected or not kept (`SOURCE012`), and
+        the source stays in place (`SOURCE013`). review: deliver the findings; the text under review is
+        unchanged. Verify native Git publication where enabled; otherwise commit and publish as the repository''s
+        rules require, and verify the result. Repair a publication failure at this stage when the text
+        is unchanged; it is not a tasks_appended result. Return tasks_appended if an obligation for the
+        text remains; return delivered only after verified delivery. For an applicable mathematical contribution,
+        verify the actual publication of the updated or generated Literature Links annotations with the
+        assigned text; do not publish annotations on a review-only route. Decide every open question yourself,
+        with your best judgement, from the assignment, the source and the repository rules. Use speckit-flow
+        block only for an external dependency that is not met.'
       options:
       - delivered
       - tasks_appended

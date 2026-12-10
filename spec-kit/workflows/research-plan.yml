@@ -148,21 +148,26 @@ steps:
         Discover available Lean agent tools from their real help and repository instructions, and use
         library retrieval before creating definitions. Apply steps 1 to 3 of the section Proof discovery
         in opencode/skills/mathematics/research/research.md to the definitions and the statement: read
-        the actual sources and formalizations, and check them before reuse. Ground tool choice in the
-        installed interfaces, including the effective Google formal-papers agent workflow. Do not replace
-        the intended mathematics by a prose verdict, record of desired conclusions, chosen weaker statement,
-        missing-case assumption or new axiom. Cover the whole assigned task set. This workflow defines
-        P and its prerequisites; it does not attempt the proof or disproof. Commit attributable source
-        as required, preserve unrelated work, and record actual source/library locators, commands and
-        feature-repository commits in the existing native context. The next native step must compile and
-        check the actual proposition before the independent fidelity review. Submit only when that concrete
-        definition is ready. Write premises.json in this run''s directory with the key premises: an array,
-        empty when P uses no outside result. Each entry names one hypothesis of P that a proof may use
-        without proving it, with its basis. For basis citation give hypothesis, source (the repository-relative
-        path of the source text), locator (numbered statement and page) and quote (the statement, copied
-        from that source). For basis certificate give hypothesis, command (an argument array that prints
-        the certificate) and sha256 (the digest of that output). The next check finds each quote in its
-        source and runs each command again.'
+        the actual sources and formalizations, and check them before reuse. Read the Literature Links
+        procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search existing annotations
+        by the exact source work, numbered result and declaration; resolve each relevant endpoint and
+        compare the actual mathematics before defining P. Record useful correspondences in the existing
+        source context, not in the independent reviewer briefing. A match may guide definition reuse but
+        does not establish a proof of P. Ground tool choice in the installed interfaces, including the
+        effective Google formal-papers agent workflow. Do not replace the intended mathematics by a prose
+        verdict, record of desired conclusions, chosen weaker statement, missing-case assumption or new
+        axiom. Cover the whole assigned task set. This workflow defines P and its prerequisites; it does
+        not attempt the proof or disproof. Commit attributable source as required, preserve unrelated
+        work, and record actual source/library locators, commands and feature-repository commits in the
+        existing native context. The next native step must compile and check the actual proposition before
+        the independent fidelity review. Submit only when that concrete definition is ready. Write premises.json
+        in this run''s directory with the key premises: an array, empty when P uses no outside result.
+        Each entry names one hypothesis of P that a proof may use without proving it, with its basis.
+        For basis citation give hypothesis, source (the repository-relative path of the source text),
+        locator (numbered statement and page) and quote (the statement, copied from that source). For
+        basis certificate give hypothesis, command (an argument array that prints the certificate) and
+        sha256 (the digest of that output). The next check finds each quote in its source and runs each
+        command again.'
       options:
       - submitted
       - reject
@@ -316,10 +321,13 @@ steps:
     message: Publish the exact independently reviewed Lean statement and its owned source dependencies
       at the lean-categories owner on origin/main. Preserve the reviewed proposition and definitions.
       Commit the actual source and project inputs, including the actual dependency manifest, and publish
-      through the repository's authorized contribution path. Do not substitute a status document or a
-      review receipt for the Lean source. The next native step recompiles committed source privately,
-      compares its export with the reviewed proposition and verifies actual main reachability. The completed
-      producer's reviewed exports will be the unchanged input to the separate proof/disproof workflow.
+      through the repository's authorized contribution path. Apply the Literature Links publication procedure
+      to the source units and definitions just accepted by statement review. Publish their correspondence
+      annotations at their existing mathematical owner, with the actual committed Lean revision and no
+      claim that an unproved P is proved. Do not substitute a status document or a review receipt for
+      the Lean source. The next native step recompiles committed source privately, compares its export
+      with the reviewed proposition and verifies actual main reachability. The completed producer's reviewed
+      exports will be the unchanged input to the separate proof/disproof workflow.
     options:
     - submitted
     - reject
