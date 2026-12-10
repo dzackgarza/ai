@@ -36,7 +36,7 @@ def destination() -> str | None:
     return None
 
 
-def active_stage(operation: str) -> tuple[str, str, dict]:
+def active_stage(operation: str) -> tuple[str, str]:
     run = os.environ.get("SPECKIT_GIT_RUN", "")
     step = os.environ.get("SPECKIT_GIT_STEP", "")
     if not re.fullmatch(r"[a-f0-9-]+", run) or not step.startswith(f"git-{operation}-"):
@@ -45,7 +45,7 @@ def active_stage(operation: str) -> tuple[str, str, dict]:
     current = state.get("current_step_id", "")
     if state.get("run_id") != run or state.get("workflow_id") not in {"owner-sdd", "writing", "decompose"} or state.get("status") != "running" or step not in current.split(":"):
         raise ValueError(f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}.")
-    return run, current, state
+    return run, current
 
 
 def guard_commit() -> None:
@@ -62,7 +62,7 @@ def guard_push(url: str, refs: Path) -> None:
     rows = [line.split() for line in refs.read_text().splitlines() if line]
     if not rows:
         return
-    run, _, state = active_stage("push")
+    active_stage("push")
     remote = destination()
     if not remote or url != git("remote", "get-url", "--push", remote):
         raise ValueError("The push destination differs from the workflow's owned remote.")
@@ -72,16 +72,6 @@ def guard_push(url: str, refs: Path) -> None:
     if ref != "refs/heads/main" or new != git("rev-parse", "HEAD") or set(old) == {"0"}:
         raise ValueError("Native publication must advance the existing main ref to the current revision.")
     subprocess.run(["git", "merge-base", "--is-ancestor", old, new], check=True)
-    recorded = {
-        result.get("output", {}).get("data", {}).get("commit")
-        for name, result in state.get("step_results", {}).items()
-        if any(part.startswith("git-commit-") for part in name.split(":"))
-        and result.get("status") == "completed"
-        and result.get("output", {}).get("data")
-    }
-    missing = set(git("rev-list", f"{old}..{new}").splitlines()) - recorded
-    if missing:
-        raise ValueError(f"Run {run} has no native commit result for outgoing revisions: {', '.join(sorted(missing))}")
 
 
 def execute(operation: str) -> None:
@@ -89,8 +79,9 @@ def execute(operation: str) -> None:
     if remote is None:
         print(json.dumps({"skipped": "repository uses its existing delivery path"}))
         return
-    run, step, _ = active_stage(operation)
-    os.environ["SPECKIT_GIT_REMOTE_URL"] = git("remote", "get-url", "--push", remote)
+    run, step = active_stage(operation)
+    url = git("remote", "get-url", "--push", remote)
+    os.environ["SPECKIT_GIT_REMOTE_URL"] = url
     if git("symbolic-ref", "--short", "HEAD") != "main":
         raise ValueError("Use main for native Git operations.")
     if operation == "commit":
@@ -114,11 +105,14 @@ def execute(operation: str) -> None:
         message_path.unlink()
         print(json.dumps({"commit": revision, "tree": tree, "parent": parent}))
     else:
+        subprocess.run(
+            ["git", "pull", "--no-rebase", "--ff", "--no-edit", "--no-autostash", url, "main"],
+            stdout=sys.stderr, check=True,
+        )
         revision = git("rev-parse", "HEAD")
         subprocess.run(["git", "push", remote, "HEAD:refs/heads/main"], stdout=sys.stderr, check=True)
-        observed = git("ls-remote", "--refs", remote, "refs/heads/main").split()
-        if observed != [revision, "refs/heads/main"]:
-            raise ValueError("The published main revision differs from the native candidate.")
+        git("fetch", url, "refs/heads/main")
+        subprocess.run(["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"], check=True)
         print(json.dumps({"published": revision}))
 
 

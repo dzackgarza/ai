@@ -266,9 +266,9 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
-[doc("Exercise recovery of an exhausted native writing run.")]
-test-speckit-recovery:
-    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
+[doc("Exercise recovery through the native workflow CLI.")]
+test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
+    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":

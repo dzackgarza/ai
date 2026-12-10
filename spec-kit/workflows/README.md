@@ -58,9 +58,9 @@ advances the actual author stage. For a newly reproduced defect select
 implementation. Subsequent writing/implementation checkpoints and the
 independently accepted final contribution use the same native shell steps.
 The native commit step records the actual SHA, tree and parent as its JSON
-output. The native push step updates the existing owned `main` directly and
-verifies the remote SHA. The hooks require the executing native Git step and
-check the outgoing revisions against the run's recorded commit results.
+output. At a push checkpoint, Git merges incoming changes from the owned
+`main` and runs the repository's push hooks. The step verifies that remote
+`main` contains the published commit.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
@@ -80,10 +80,8 @@ workflow-owned Git checkpoints.
 
 The `execute` gate of `owner-sdd` lands one unit per pass, in the order of
 the feature's task list. After each unit the graph commits the staged paths
-and pushes that commit, then returns to `execute` for the next unit. Every
-unit is pushed, not only a milestone: the push hook accepts an outgoing
-revision only when the run holds the result of the native commit step that
-made it, and the run keeps one result for a step that repeats in a loop. A
+and pushes, then returns to `execute` for the next unit. The agent receives
+the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
 checks, the run stops at that step; the worker corrects the same unit,

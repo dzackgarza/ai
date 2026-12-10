@@ -162,6 +162,38 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.git("push", "-q", "origin", "main", env=env)
         return env, hosted, feature
 
+    def test_unit_lands_when_another_writer_publishes_first(self):
+        env, hosted, _ = self.enrolled_feature()
+        result, state = self.flow("start", "publish a completed unit", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = state["run_id"]
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "source", env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        with tempfile.TemporaryDirectory() as peer:
+            self.git("clone", "-q", str(hosted), peer)
+            self.git("-C", peer, "config", "core.hooksPath", ".git/hooks")
+            (Path(peer) / "references.md").write_text("Revised references\n")
+            self.git("-C", peer, "add", "references.md")
+            self.git("-C", peer, "commit", "-qm", "Correct references", env=env)
+            self.git("-C", peer, "push", "-q", "origin", "main", env=env)
+
+        guard = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
+        hook = self.workspace / ".git/hooks/pre-push"
+        hook.write_text(f'#!/bin/sh\ncat > .git/push-refs\nexec python3 "{guard}" guard-push "$2" .git/push-refs\n')
+        hook.chmod(0o755)
+        (self.workspace / "article.md").write_text("Completed article\n")
+        self.git("add", "article.md")
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        (run / "commit-message.txt").write_text("Complete the article\n")
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed", env=env)
+        if result.returncode:
+            failure = json.loads((run / "state.json").read_text())
+            self.fail(str(failure["step_results"].get(failure["current_step_id"])) + result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"))
+        self.assertEqual(self.git("--git-dir", str(hosted), "show", "main:article.md"), "Completed article")
+        self.assertEqual(self.git("--git-dir", str(hosted), "show", "main:references.md"), "Revised references")
+
     def test_workflow_commits_and_pushes_each_task_unit_in_order(self):
         env, hosted, _ = self.enrolled_feature()
         result, state = self.flow("start", "fixture task units", env=env)
