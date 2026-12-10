@@ -21,6 +21,24 @@ Respect a declared independence experiment or embargo. Do not fetch a competing 
 4. Read the statement and the proof passages needed for the intended import. Inspect definitions, conventions, and any cited results carrying the difficult step. Use an abstract or search snippet to locate a source, not to certify its contents.
 5. Preserve an exact locator: author, title, version or date, stable URL, theorem or section, and page when available. Distinguish a corrected edition from a superseded one. Record unavailable passages as unavailable.
 
+6. When the context permits access to formalizations, search existing
+   [Literature Links](https://github.com/mathlib-initiative/literature-links)
+   annotations by work identifier, source locator and declaration name. Use
+   the owning project's annotations, [PaperLib](https://github.com/google-deepmind/formal-papers/tree/main/annotations/PaperLib)
+   and the [pinned companion registry](https://github.com/Deicyde/formal-companions/blob/main/companions.json).
+   Resolve inherited defaults with the upstream reader. Read the actual source
+   and formal declaration at the recorded revisions, and establish the
+   direction and scope of the correspondence before reuse. Do not retrieve
+   links that expose a proof or source withheld by the assigned context.
+   For new useful correspondences, write a JSONL evidence file in the assigned
+   output directory in the [1.0.2 format](https://github.com/mathlib-initiative/literature-links/blob/v1.0.2/docs/companion.md).
+   Use the exact source and declaration endpoints, preserve joint bundles,
+   and distinguish a partial or specialized result from an exact match.
+   Validate with `uvx --from 'git+https://github.com/mathlib-initiative/literature-links@v1.0.2' literature-links validate FILE`.
+   Return the file as provenance evidence with the source dossier, not as
+   proof evidence or a new shared claim. Keep it within the allowed context
+   until the workflow's integration role accepts the mathematical comparison.
+
 Stop broad searching when the next uncertainty is a specific mathematical implication. Continue source work when an unresolved citation, equivalent formulation, or plausible prior treatment could settle that implication. Exhausting a search budget does not establish absence from the literature.
 
 ## Reconstruct before transferring

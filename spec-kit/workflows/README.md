@@ -930,6 +930,126 @@ the affected path entries, not a whole-checkout snapshot. An actual change
 to the reviewed result or governing acceptance requires affected review;
 an unchanged result does not require another proof.
 
+### Literature Links
+
+Use [Literature Links 1.0.2](https://github.com/mathlib-initiative/literature-links/tree/v1.0.2)
+for mathematical correspondences between source passages, definitions, statements,
+proof steps and formal declarations. The [specification](https://github.com/mathlib-initiative/literature-links/blob/v1.0.2/docs/companion.md)
+defines the annotation format. Use it in addition to declaration search, not in
+place of reading the mathematics.
+
+**Find existing mathematics.** Resolve the work by DOI, arXiv version, ISBN and
+edition, bibliography key, or stable source URL. Identify the numbered result,
+definition or proof passage in that version. Look in the owning repository's
+catalogue and annotations, the [PaperLib annotations](https://github.com/google-deepmind/formal-papers/tree/main/annotations/PaperLib)
+and [formal-companions registry](https://github.com/Deicyde/formal-companions/blob/main/companions.json)
+for matching work identifiers and locators; reverse-search relevant formal
+declaration names. Use the existing formalization-corpus API and its published
+OpenAPI for the formal code search, including any literature lookup it actually
+offers. If a source is not covered there, inspect the upstream repository or the
+pinned registry entry directly. In PaperLib the annotation sidecars mirror the
+module paths; use its existing source and citation search tools to narrow the
+paths, then read the sidecar with inherited defaults. Use the registry's pinned
+companion directory, not an arbitrary current branch. Resolve the actual source
+and actual formal declarations, including hypotheses, definitions, proof
+dependencies and library revisions. Read the proof when the intended reuse
+depends on its argument. A bibliographic citation or third-party annotation is
+a lead, not evidence of equivalence, an importable proof or a settled target.
+Keep searching under equivalent formulations and through the other libraries
+when the links do not settle the question.
+
+Use [the upstream reader and checker](https://github.com/mathlib-initiative/literature-links/blob/v1.0.2/docs/tools.md)
+to resolve inherited defaults and discover records. For a relevant annotation
+directory, with its actual root:
+
+```sh
+uvx --from 'git+https://github.com/mathlib-initiative/literature-links@v1.0.2' \
+  literature-links scan --root "$annotation_root" "$annotation_directory" --format json
+```
+
+Do not scan an entire repository as an annotation directory. Use the returned
+records with their origin, line and base URI; retain the provider repository and
+commit for externally supplied records. Never use a malformed or unresolved
+endpoint as a match. An existing annotation that spans several ends relates
+those ends jointly; do not split a bundle into independent claims.
+
+**Record the mathematics at the source-unit granularity.** Keep the source-unit
+ID, kind, exact version and location. Use a PDF physical page with a rectangle
+or short disambiguated quote; a LaTeX label or line range; an HTML fragment such
+as the existing Quarto statement ID; or a documented location profile when
+the source format has no built-in selector. Use the actual copy and its hash
+or immutable revision. A Lean end uses its repository URL, full commit and
+fully qualified declaration name, with module when needed. A stable book
+anchor is better than a generated theorem number alone. Do not publish a
+private source or long protected quotations. Use CSL-JSON and persistent work
+identifiers when available.
+
+Choose the relation only after comparing the whole mathematical obligation:
+`exactMatch` for the same definition or claim up to notation and the specified
+junk values; `broadMatch` when the object generalizes the
+subject, `narrowMatch` for a genuine specialization; `closeMatch` for a
+specified formulation difference; `hasPart` for only part of the obligation;
+`relatedMatch` for an ingredient or related argument. Record the actual
+remaining implication when a comparison is not established. Independent
+alternative matches are separate annotations. Joint implementations use
+multiple ends on one side. Distinguish a claim's formal statement from a
+checked proof or refutation: correspondence is not proof, and a refutation of
+the source claim is a related result with its role and a note, not a proof
+of that claim. Use the existing native proof result for proof status. Never
+mark a search miss as a library-wide absence: `object: []` is an unlinked
+passage; `noMatch` is a checked absence against a named, pinned library
+under the owning project's actual negative-search standard: no exact, close or
+broader counterpart; narrower or supporting results may still exist. A finite search
+alone is not a proof that no counterpart exists.
+
+**Maintain one owner for each mathematical finding.** Record useful search
+leads and the exact mathematical reuse decisions in the run's existing
+source or scout record. When scouting establishes a new reusable
+correspondence that has no maintained record yet, write it as a Literature
+Links JSONL annotation in `literature-links.jsonl` in the proof run directory;
+record the source of the comparison in `scout.md`. Validate this file before
+submitting scouting and when adding to it. The existing check-scout step runs
+the upstream validator when this file exists. If the target remains unsettled,
+retain these findings in its original run for authorized subsequent work; they
+do not settle the target. Do not copy already maintained
+annotations into a second durable catalogue. Publish established new or
+corrected correspondences at the mathematical owner's existing annotation
+or catalogue location. In lean-categories, the foundational corpus's
+canonical units and semantic mapping routes remain authoritative: update
+their actual records and generate the interchange export, not an independent
+mapping ledger. For a new research correspondence with no existing annotation
+owner, use `annotations/research/` in the formal mathematics owner
+(lean-categories), grouped by source work and stable unit IDs. In the research
+book use the actual chapter anchors and citations; when a correspondence is
+derived from the maintained book or dependency data, generate it from those
+records rather than duplicate them. Do not treat a dependency arrow or a
+citation as mathematical equivalence. Preserve independent evidence and
+source-access restrictions: do not supply a competing proof, claimant
+verdict or excluded material to a role that must work without it.
+
+**Publication.** A statement run publishes the accepted definition and
+statement correspondences without claiming a proof. A proof run publishes
+only the actual accepted result, including reusable findings established
+during that run; a writing contribution updates the correspondences its
+assigned mathematics establishes or changes. Pin the declaration to the
+commit containing its actual source, then publish the annotation; do not
+use a mutable branch or try to make a commit contain its own hash.
+Use the existing contribution and publication route of each owner.
+Validate the affected file before publishing (use scan, with the same root,
+for a generated annotation directory):
+
+```sh
+uvx --from 'git+https://github.com/mathlib-initiative/literature-links@v1.0.2' \
+  literature-links validate --root "$annotation_root" "$annotation_file"
+```
+
+Check that the endpoints still resolve and that the relation is supported by
+the source and the actual checked mathematics. Verify the annotation is
+published with the applicable contribution. Where the assignment creates no
+new correspondence, do not invent one or produce a dummy record. Schema
+validation checks structure only; it cannot replace source reading, the
+statement-fidelity review, or the native fixed-proposition proof check.
+
 ### Premises
 
 A proof may use a result that it does not prove only when `P` takes that result

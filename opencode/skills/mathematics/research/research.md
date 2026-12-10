@@ -27,6 +27,13 @@ declarations and exact revision. Apply the
 Use this method in both workflows, for definitions, statements, proofs and every
 obstruction.
 
+For literature-derived mathematics, apply the [Literature Links procedure](../../../../spec-kit/workflows/README.md#literature-links)
+during source and declaration discovery. Search by exact source work and
+result as well as by mathematical content; use established correspondences
+to find actual definitions and proof mechanisms. Record newly established
+correspondences at their mathematical owner, not as substitutes for the
+checks below.
+
 1. **Start from the source.** Start from the exact problem, its source proof when
    one exists, and the hypotheses and conclusions of the cited results. For a new
    result, find the nearest established theorems. Read how their proofs work and
