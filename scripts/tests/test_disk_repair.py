@@ -125,6 +125,13 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual((record["status"], record["current_step_id"]), ("failed", "floor-not-met-failure"), finished.stdout + finished.stderr)
         self.assertIn("names the owner of each store that remains", record["step_results"]["floor-not-met-failure"]["output"]["stderr"], record["step_results"]["floor-not-met-failure"])
 
+    def test_a_run_that_ends_at_a_designed_failure_step_is_exhausted_in_the_lane_index(self):
+        record, _ = self.walk(0)
+
+        lanes = json.loads(self.command(self.runner, "lanes").stdout)
+        self.assertEqual([(entry["run_id"], entry["state"], entry["step"]) for entry in lanes["."]],
+                         [(record["run_id"], "exhausted", "floor-not-met-failure")], lanes)
+
     def test_a_new_pass_supersedes_a_repair_run_that_stopped(self):
         definition = self.helper.parent / "disk-repair.yml"
         definition.write_text(definition.read_text().replace("1073741824 80", "1073741824 0"))
