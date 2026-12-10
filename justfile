@@ -332,6 +332,10 @@ test-research-premises:
 searxng-measure *engines:
     "{{ repo }}/scripts/searxng-measure" {{ engines }}
 
+[doc("Check the measurement of SearXNG engines against recorded responses of the instance on rack.")]
+test-searxng-measure case="":
+    python3 "{{ repo }}/scripts/tests/test_searxng_measure.py" {{ case }}
+
 [doc("Pin the research workflows to the current review helper and policy registry.")]
 pin-research-blobs:
     "{{ repo }}/scripts/pin-research-blobs"
