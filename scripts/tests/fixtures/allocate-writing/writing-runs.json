@@ -1,0 +1,138 @@
+[
+ {
+  "run_id": "87ef0e5e",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/P-AGFS15-01.md"
+ },
+ {
+  "run_id": "f5b04576",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/P-AGFS15-02.md"
+ },
+ {
+  "run_id": "8249d0af",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/P-AGFS15-03.md"
+ },
+ {
+  "run_id": "3c690a6d",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/P-AGFS15-04.md"
+ },
+ {
+  "run_id": "4efdf012",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/P-AGFS15-05.md"
+ },
+ {
+  "run_id": "27055737",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/P-AGFS15-EXAMPLE.md"
+ },
+ {
+  "run_id": "e9669429",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-EXAM-PROBLEMS-2015/index.md"
+ },
+ {
+  "run_id": "7e84c79d",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-HOMEWORK/P-AGXHWDISTINGOPEN.md"
+ },
+ {
+  "run_id": "46380fb5",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-HOMEWORK/P-AGXHWGLOBALSECEX.md"
+ },
+ {
+  "run_id": "0c5efe18",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-HOMEWORK/P-AGXHWREDUCED.md"
+ },
+ {
+  "run_id": "43bad1d4",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-HOMEWORK/P-AGXHWSKYSCRAPER.md"
+ },
+ {
+  "run_id": "f72bd13b",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-HOMEWORK/P-AGXHWSUPPORT.md"
+ },
+ {
+  "run_id": "1fe26957",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AG-HOMEWORK/index.md"
+ },
+ {
+  "run_id": "fc603442",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCCALCULATIONS.md"
+ },
+ {
+  "run_id": "abb24aa3",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCCUSPIRR.md"
+ },
+ {
+  "run_id": "16a8a751",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCGENUSONERAM.md"
+ },
+ {
+  "run_id": "ae826703",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCGENUSZEROCONIC.md"
+ },
+ {
+  "run_id": "de3b4bfb",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCINJINVERTIBLE.md"
+ },
+ {
+  "run_id": "7a2de7ad",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCIRRCOMPONENTS.md"
+ },
+ {
+  "run_id": "534de829",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCIRRINTERSECT.md"
+ },
+ {
+  "run_id": "b28b0a7c",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCIRROPENCONN.md"
+ },
+ {
+  "run_id": "a4174a82",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCOCONNECTED.md"
+ },
+ {
+  "run_id": "f92a059a",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCPRODRATIONAL.md"
+ },
+ {
+  "run_id": "108b8468",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCTSENPONEBUNDLE.md"
+ },
+ {
+  "run_id": "8f193308",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/P-AGXMISCTSENPONEBUNDLE.md:notation-correction"
+ },
+ {
+  "run_id": "9fddf757",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-MISC-AG-PROBLEMS/index.md"
+ },
+ {
+  "run_id": "6cd2c594",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARAFFINECONES.md"
+ },
+ {
+  "run_id": "6dde6034",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARAUTPN.md"
+ },
+ {
+  "run_id": "b2cc08f3",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARCANONICALPN.md"
+ },
+ {
+  "run_id": "843d5a88",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARCOHOMPN.md"
+ },
+ {
+  "run_id": "2a447a64",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARCOMPLETEGLOBAL.md"
+ },
+ {
+  "run_id": "3241083d",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARCOORDDOMAIN.md"
+ },
+ {
+  "run_id": "96abc378",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARCURVECOFIN.md"
+ },
+ {
+  "run_id": "3dedb661",
+  "work_unit": "specs/200-reader-facing-editorial:T002:corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARCURVEPROPERISO.md"
+ }
+]

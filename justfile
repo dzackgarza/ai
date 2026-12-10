@@ -282,6 +282,33 @@ test-openmath-orchestrator case="":
 test-openmath-allocate case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_allocate.py {{ case }}
 
+[doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
+check-allocator-model:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
+    if [ ! -f "$jar" ]; then
+        mkdir -p "$(dirname "$jar")"
+        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+    fi
+    echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
+    cd "{{ repo }}/spec-kit/workflows/allocator"
+    meta=$(mktemp -d)
+    trap 'trash "$meta"' EXIT
+    status=0
+    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12; do
+        IFS=: read -r cfg expected <<< "$row"
+        code=0
+        java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
+            -metadir "$meta/$cfg" -config "$cfg.cfg" Allocator.tla > "$meta/$cfg.txt" 2>&1 || code=$?
+        echo "$cfg: exit $code, expected $expected"
+        if [ "$code" != "$expected" ]; then
+            cat "$meta/$cfg.txt"
+            status=1
+        fi
+    done
+    exit $status
+
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}

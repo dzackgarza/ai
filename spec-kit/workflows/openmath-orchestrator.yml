@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.4.0
+  version: 5.5.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -109,39 +109,42 @@ steps:
   - id: select-lane
     type: gate
     verdict_input: select_lane_result
-    message: 'Read lane state from one command only, run once in this cycle: `~/ai/scripts/openmath-lanes
-      > .specify/workflows/runs/RUN_ID/openmath-lanes.json`, with the run ID of this cycle. When the cycle''s
-      run directory already has that file, read the file and do not run the command again: each entry
-      gets at most one action in a cycle, and an entry that this cycle acted on is not due again in this
-      cycle, whatever its state. A chat that this cycle sent a line to is busy for the rest of the cycle.
-      The command prints, for each project that has a repository, the chats with their states and the
-      lane index of the project (`lanes` is null when the project has none). The index lists, for each
-      checkout of the project, each open run with its state, its step, the time of its last advance (updated)
-      and, where known, its holder chat and the number of handovers since that advance (handed). A chat
-      is busy or idle as the command prints it. A message queued in an idle chat never started, because
-      the chat had no agent; it is an old relay, and the lane''s state is in the index. Before a command
-      line goes to an idle chat with queued messages, withdraw each one: `uv run openmath-status queue
-      withdraw CHAT ID`. In a command line, CHECKOUT is the index key of the entry''s checkout. Do not
-      browse run directories and do not read chat replies to find a lane. Take the first index entry,
-      in the order of the index, that this cycle has not acted on and that is due, and name the lane.
-      no_index: one chat of a project is idle, and the project has no lanes.json or its lanes.json has
-      an entry with no updated field (an earlier driver wrote that file). review_pending: the entry''s
-      state is review_pending. author_idle: the entry''s state is paused or review_issued, it has a holder
-      and that chat is idle. An entry with no holder is due as author_idle only when its updated time
-      is less than 24 hours old and no chat of its project is busy; an older entry with no holder is work
-      that no one holds, and only task_ready hands it out. engine_failed: the entry''s state is failed
-      and its workflow is not disk-repair; the daily pass replaces a failed disk-repair pass. unsettled:
-      the entry''s state is unsettled and the owning issue of its task has no comment that names the run.
-      task_ready: capacity ({{ steps.capacity.output.choice }}) is free, a project has a free chat, and
-      no held index entry has the work unit that `itree next OWNER/REPO --json` names for its repository.
-      tree_error: `itree next OWNER/REPO` exits with an itree finding and this cycle has not repaired
-      that tree; this comes before task_ready of that project. Only `itree next` names work: when it names
-      none, no task of that project is ready, and no tasks.md, issue list or other file chooses one. none_due:
-      no entry is due. An entry in state review_running, review_failed, blocked, stalled, exhausted or
-      retired_workflow is not due, and neither is an entry whose holder chat is busy. stalled: the holder
-      got the run twice and did not advance it. When capacity is low_disk, an entry is due only as no_index,
-      or when its work unit starts with `vm-disk`, or when it is a review whose request directory is in
-      the run directory of such an entry: the other lanes wait until the disk has room.'
+    message: 'Read lane state from the cycle''s lane snapshot `.specify/workflows/runs/RUN_ID/openmath-lanes.json`,
+      with the run ID of this cycle, which the disk-repair gate wrote. When the cycle''s run directory has
+      no allocations.json, run `speckit-flow allocate --lanes .specify/workflows/runs/RUN_ID/openmath-lanes.json`
+      once; otherwise read allocations.json and do not run the command again: each entry gets at most one
+      action in a cycle, and an entry that this cycle acted on is not due again in this cycle, whatever
+      its state. A chat that this cycle sent a line to is busy for the rest of the cycle. The snapshot holds,
+      for each project that has a repository, the chats with their states, the lane index of the project
+      (`lanes` is null when the project has none) and its recorded run bindings (`bindings`). The allocator
+      writes allocations.json beside the snapshot: for each repository, `ready` with the feature of the unit
+      that `itree next` names and the action for it, or `not_ready`, `tree_error` or `no_index` with the
+      reason. The index lists, for each checkout of the project, each open run with its state, its step,
+      the time of its last advance (updated) and, where known, its holder chat and the number of handovers
+      since that advance (handed). A chat is busy or idle as the command prints it. A message queued in
+      an idle chat never started, because the chat had no agent; it is an old relay, and the lane''s state
+      is in the index. Before a command line goes to an idle chat with queued messages, withdraw each
+      one: `uv run openmath-status queue withdraw CHAT ID`. In a command line, CHECKOUT is the index key
+      of the entry''s checkout. Do not browse run directories and do not read chat replies to find a lane.
+      Take the first index entry, in the order of the index, that this cycle has not acted on and that
+      is due, and name the lane. no_index: one chat of a project is idle, and the project has no lanes.json
+      or no bindings.json, or its lanes.json has an entry with no updated field (an earlier driver wrote
+      that file). review_pending: the entry''s state is review_pending. author_idle: the entry''s state
+      is paused or review_issued, it has a holder and that chat is idle. An entry with no holder is due
+      as author_idle only when its updated time is less than 24 hours old and no chat of its project is
+      busy; an older entry with no holder is work that no one holds, and only task_ready hands it out.
+      engine_failed: the entry''s state is failed and its workflow is not disk-repair; the daily pass
+      replaces a failed disk-repair pass. unsettled: the entry''s state is unsettled and the owning issue
+      of its task has no comment that names the run. task_ready: capacity ({{ steps.capacity.output.choice
+      }}) is free, a project has an idle chat, and the repository''s entry in allocations.json is `ready`
+      with no `started` field. tree_error: the repository''s entry in allocations.json is `tree_error`
+      and this cycle has not repaired that tree; this comes before task_ready of that project. Only allocations.json
+      names a task to start: no tasks.md, issue list or other file chooses one. none_due: no entry is
+      due. An entry in state review_running, review_failed, blocked, stalled, exhausted or retired_workflow
+      is not due, and neither is an entry whose holder chat is busy. stalled: the holder got the run twice
+      and did not advance it. When capacity is low_disk, an entry is due only as no_index, or when its
+      work unit starts with `vm-disk`, or when it is a review whose request directory is in the run directory
+      of such an entry: the other lanes wait until the disk has room.'
     options:
     - no_index
     - review_pending
@@ -253,18 +256,14 @@ steps:
       - id: start-task
         type: gate
         verdict_input: start_task_result
-        message: 'The work queue of a repository is its itree: `itree next OWNER/REPO --json` names the
-          one next work unit, and nothing else chooses or orders work. A chat of the project is free and
-          no held index entry has that work unit. When a paused entry with no holder owns the task, hand
-          that run to the chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next
-          RUN_ID --holder CHAT`. Otherwise bind the task (runbook, Binding an assignment) and send the
-          chat the start command that the runbook gives for its domain, after `git -C ~/ai pull -q --ff-only
-          && cd ~/repo/CHECKOUT && `, with --holder CHAT, and with --supersede RUN_ID when the task has
-          a retired_workflow or exhausted entry: the statement workflow when a mathematical task has no
-          completed statement run, the proof workflow with --budget otherwise.. The message is that one
-          command line, copied exactly with the names filled in, and nothing else: no task text, no summary,
-          no finding and no opinion go through chat. The command''s own output tells the chat what to
-          do.'
+        message: 'The repository''s entry in allocations.json is `ready`, and chat CHAT of the project
+          is idle. Run `line="$(speckit-flow allocate --lanes .specify/workflows/runs/RUN_ID/openmath-lanes.json
+          OWNER/REPO --holder CHAT)" && uv run openmath-status say CHAT "$line"`, with the run ID of this
+          cycle. The allocator derives the line from the repository''s artifacts and run records (runbook,
+          Binding an assignment): the start of the next task of the feature, or the hand-over of a run
+          that no one holds. It records the start in allocations.json. The message is that one line, as
+          the command printed it: no part of it is composed here, and no task text, no summary, no finding
+          and no opinion go through chat. The command''s own output tells the chat what to do.'
         options:
         - sent
         - reject

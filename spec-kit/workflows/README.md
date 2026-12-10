@@ -761,6 +761,38 @@ or to this runbook.
 
 ### Binding an assignment
 
+In an OpenMath cycle the allocator is `speckit-flow allocate`, on the host of
+the signing key. `speckit-flow allocate --lanes SNAPSHOT` reads the cycle's
+`openmath-lanes` snapshot and writes `allocations.json` beside it: for each
+repository, `ready` with the feature and its action, or `not_ready`,
+`tree_error` or `no_index` with the reason. It refuses a second run in a
+cycle. `speckit-flow allocate --lanes SNAPSHOT OWNER/REPO --holder CHAT`
+prints the command line of a `ready` entry, records `started`, and exits 1
+with the reason for any other entry. Each field has one source:
+
+| Field | Source |
+| --- | --- |
+| Unit | `itree next OWNER/REPO --json` |
+| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue |
+| Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
+| Task | The first unchecked task of the feature's `tasks.md` at the head, in list order; a task list with a heading that contains `execution order`, in any case, has no list order |
+| Workflow | `writing` when the feature's `plan.md` names the `` `writing` workflow ``; otherwise `research-task` |
+| Artifact (writing) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed `writing` run `FEATURE:TASK:PATH` in `bindings.json`. The line is `speckit-flow start --workflow writing [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`, with the `retired_workflow` or `exhausted` writing run of that work unit and its checkout, otherwise `.` |
+| Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
+| Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
+| Domain | The one `domain` of the feature's runs in `bindings.json` |
+| Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
+| Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
+| Allocation | `research-review.py authorize` of the fields above |
+
+The allocator refuses a field that has no source: the domain of a feature that
+has no run; the Lean project, statement module, proposition, solution module
+and budget of a mathematical domain; the feature, authority and plan revision
+of a unit whose feature has no `Authority:` line or whose issue has no planning
+acceptance; the order of a task list with an `execution order` heading; the
+artifacts of a task with no artifact range under a plan that names the
+`writing` workflow.
+
 The allocator uses the existing rack review authority to authenticate the
 assignment once. This establishes the issuer and exact binding, not the
 validity of a proof or an independently approved plan. Before issuing it,
@@ -1005,8 +1037,11 @@ that the state has in the graph: start a review run, resume an idle author,
 repair a failed engine step, record an unsettled proposition for the feature's
 planning authority, or start a ready task. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
-`~/ai/scripts/openmath-lanes` prints every project's chats, index and reclaim
-report in one call. Each of its
+`~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and
+reclaim report in one call. `speckit-flow allocate` then computes, once per
+cycle, which repository has a task to start and the exact line for it
+([Binding an assignment](#binding-an-assignment)); the cycle sends that line
+as it is printed. Each of its
 messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
@@ -1083,6 +1118,7 @@ runs.
 | Field | Content |
 | --- | --- |
 | `run_id`, `workflow`, `work_unit`, `tasks` | Identity of the run |
+| `feature` | The run's `feature_directory` input, or FEATURE of a work unit `FEATURE:TASKS[:PATH]` |
 | `status`, `step` | Native status and current step |
 | `updated` | Time of the run's last advance (UTC) |
 | `holder` | The chat or agent that `--holder NAME` of `start` or `next` recorded last |
@@ -1099,11 +1135,29 @@ runs.
 | `review_failed` | The review run for that directory failed. |
 | `review_issued` | The directory holds `verdict.json`, and the run still waits at its review gate. |
 | `stalled` | The holder got the run twice and did not advance it. |
-| `blocked` | A stage or a failed step of the run has a recorded blocker. |
+| `blocked` | A stage or a failed step of the run has a recorded blocker, or the driver refused a start of the work unit (`run_id` null, `status` `refused`). |
 | `failed` | A native step failed, and the run does not wait for a review. |
 | `exhausted` | The run ended at its graph's exhaustion step; its work unit needs a successor run (`--supersede`). |
 | `unsettled` | A proof run used its budget and did not settle its proposition. |
 | `retired_workflow` | The run uses a retired graph; its task needs a successor run. |
+
+The same commands write `.specify/workflows/bindings.json` beside
+`lanes.json`, with the same checkout keys. It lists each `research-task` and
+`research-plan` run of the checkout that has a feature directory, completed
+and superseded runs included: `run_id`, `workflow`, `feature`, `tasks`,
+`domain`, `plan_revision` and `status`; and each `writing` run whose work unit
+is `FEATURE:TASK:PATH`: `run_id`, `workflow`, `feature`, `tasks`, `artifact`
+and `status`. It is the record of the binding of each feature's runs, which the [allocator](#binding-an-assignment) reads. The
+records of a run in a linked worktree go when `reclaim` removes the worktree.
+
+When the driver refuses `speckit-flow start` of `research-task`,
+`research-plan` or `writing` for a feature-scoped work unit, it records the
+refusal in `.specify/workflows/refused.json`, and the lane index shows the
+work unit as a `blocked` entry with the refusal text in `block` and the
+start's binding in `binding`. A run of the same work unit started after the
+refusal removes the entry. [Allocator.tla](allocator/Allocator.tla) models
+when a refusal stops a start and when a new planning acceptance releases it;
+`just check-allocator-model` checks it.
 
 ## Writing workflow
 

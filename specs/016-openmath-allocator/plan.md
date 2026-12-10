@@ -6,11 +6,10 @@
 
 - `scripts/speckit-flow`: `publish_lanes` writes `bindings.json` (FR-001) and the refusal entries (FR-009) under the lock that writes `lanes.json`; `lock` records a refused `start` (FR-009) before it publishes; the new subcommand `allocate` (FR-002 to FR-006). It reads the repository through a bare blob-less mirror (`git clone --bare --filter=blob:none`; later `git fetch --prune origin '+refs/heads/*:refs/heads/*'`), finds the feature with `git grep -F` over `specs/*/spec.md` at HEAD, and reuses research-review.py: `task_states` for the checkboxes, `plan_check` (run with the mirror as working directory and HEAD as revision) for FR-005, and `authorize` (the runbook's command line) for the signature. FR-010 reads `plan.md` and lists the range with `git ls-tree` in the mirror. It runs `itree next OWNER/REPO --json` and `gh api --paginate repos/OWNER/REPO/issues/N/comments --jq '.[] | {html_url, created_at, body}'`. `allocate` runs from any directory: it reads no local Spec Kit state.
 - `scripts/openmath-lanes`: fetch `bindings` with `lanes`, `reclaim` and `disk`.
-- `spec-kit/workflows/openmath-orchestrator.yml`: select-lane and start-task (FR-007); version 5.4.0.
+- `spec-kit/workflows/openmath-orchestrator.yml`: select-lane and start-task (FR-007); version 5.5.0.
 - `spec-kit/workflows/allocator/Allocator.tla` with the configurations `Allocator`, `NoRefusalRecord`, `UnitHold` and `NoStartedMark`, and the recipe `check-allocator-model`, copied from `just machine` of openmath-status (branch `preserved/openmath-journal-001`) with the pinned `tla2tools` 1.7.4 jar, one worker and a 512 MB heap (FR-011).
 - `spec-kit/workflows/README.md`: FR-008.
 - `scripts/tests/test_openmath_allocate.py`, its fixtures in `scripts/tests/fixtures/allocate/` and `scripts/tests/fixtures/allocate-writing/`, and the recipe `test-openmath-allocate case=""`.
-- `scripts/tests/test_research_task_workflow.py` (no requirement; it makes the acceptance case of T002 runnable): its child processes get the host's uv cache and Python directories from `uv cache dir` and `uv python dir`. With the default `~/.cache/uv` of its temporary `HOME`, `uv run --script` of the driver did not finish in 60 s on this host, on the base revision 16a97ab3 too; the host's uv configuration sets another cache directory.
 
 Measured on 2026-12-10: a blob-less mirror of sage takes 21 s and 133 MB once, research 5 s and 29 MB; the feature lookup with `git grep` takes under 1 s.
 

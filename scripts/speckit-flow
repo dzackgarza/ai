@@ -8,16 +8,18 @@ from __future__ import annotations
 import argparse
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 from contextlib import contextmanager, ExitStack
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import TypeVar
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -419,7 +421,7 @@ def gates(steps: list[dict]) -> Iterator[dict]:
 
 
 @contextmanager
-def lock(*, allocate=False) -> Iterator[None]:
+def lock(*, allocate=False, start: argparse.Namespace | None = None) -> Iterator[None]:
     path = Path(".specify/workflows")
     path.mkdir(exist_ok=True)
     if path.is_symlink():
@@ -436,8 +438,47 @@ def lock(*, allocate=False) -> Iterator[None]:
             fcntl.flock(shared, fcntl.LOCK_EX)
         try:
             yield
+        except SystemExit as refusal:
+            if start is not None and isinstance(refusal.code, str):
+                record_refusal(start, refusal.code)
+            raise
         finally:
             publish_lanes()
+
+
+FEATURE_UNIT = re.compile(r"(specs/[^:]+):(T[0-9]+(?:,T[0-9]+)*)(?::(.+))?")
+REFUSABLE = {"research-task", "research-plan", "writing"}
+
+
+def unit_scope(inputs: dict) -> tuple[str, str]:
+    match = FEATURE_UNIT.fullmatch(inputs["work_unit"])
+    return (
+        inputs.get("feature_directory") or (match[1] if match else ""),
+        inputs.get("task_ids") or (match[2] if match else ""),
+    )
+
+
+def start_binding(workflow: str, plan_revision: str | None, domain: str | None, authority: str | None, supersede: str | None) -> dict:
+    return {
+        "workflow": workflow, "plan_revision": plan_revision or "", "domain": domain or "",
+        "authority": authority or "", "supersede": supersede or "",
+    }
+
+
+def record_refusal(args: argparse.Namespace, reason: str) -> None:
+    identity = work_identity(args.work_unit)
+    match = FEATURE_UNIT.fullmatch(identity)
+    if args.workflow not in REFUSABLE or not (args.feature or match):
+        return
+    common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], text=True).strip())
+    path = private(Path.cwd(), common, "refused.json")
+    refused = json.loads(path.read_text()) if path.is_file() else {}
+    refused[identity] = {
+        "workflow": args.workflow, "feature": args.feature or match[1], "tasks": args.tasks or match[2],
+        "binding": start_binding(args.workflow, args.plan_revision, args.domain, args.authority, args.supersede),
+        "reason": reason, "time": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    path.write_text(json.dumps(refused, indent=1, sort_keys=True) + "\n")
 
 
 HANDOVERS = 2
@@ -466,7 +507,8 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
     name = step_name(step)
     entry = {
         "run_id": state["run_id"], "workflow": state["workflow_id"], "work_unit": inputs["work_unit"],
-        "tasks": inputs.get("task_ids", ""), "status": state["status"], "step": step, "state": "paused",
+        "tasks": unit_scope(inputs)[1], "feature": unit_scope(inputs)[0], "status": state["status"], "step": step,
+        "state": "paused",
     }
     directory = Path(".specify/workflows/runs") / state["run_id"]
     entry["updated"] = datetime.fromtimestamp((directory / "state.json").stat().st_mtime, UTC).isoformat(timespec="seconds")
@@ -571,13 +613,302 @@ def publish_lanes() -> None:
     for entry in runs:
         if entry["workflow"] == "review" and Path(entry["request"]).parts[-3] in retired:
             entry["state"] = "retired_workflow"
-    index = private(root, common, "lanes.json")
+    bindings = [
+        {
+            "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": state["inputs"]["feature_directory"],
+            "tasks": state["inputs"].get("task_ids", ""), "domain": state["inputs"]["domain"],
+            "plan_revision": state["inputs"].get("plan_revision", ""), "status": state["status"],
+        }
+        for state in states if state["workflow_id"] in {"research-task", "research-plan"} and state["inputs"].get("feature_directory")
+    ]
+    for state in states:
+        match = FEATURE_UNIT.fullmatch(state["inputs"]["work_unit"])
+        if state["workflow_id"] == "writing" and match and match[3]:
+            bindings.append({
+                "run_id": state["run_id"], "workflow": "writing", "feature": match[1], "tasks": match[2],
+                "artifact": match[3], "status": state["status"],
+            })
+    refused = Path(".specify/workflows/refused.json")
+    for identity, refusal in (json.loads(refused.read_text()) if refused.is_file() else {}).items():
+        if any(
+            state["inputs"]["work_unit"] == identity and datetime.fromisoformat(state["created_at"]) >= datetime.fromisoformat(refusal["time"])
+            for state in states
+        ):
+            continue
+        runs.append({
+            "run_id": None, "workflow": refusal["workflow"], "work_unit": identity, "tasks": refusal["tasks"],
+            "feature": refusal["feature"], "status": "refused", "step": "", "state": "blocked", "block": refusal["reason"],
+            "binding": refusal["binding"], "updated": refusal["time"],
+        })
     with (common / "speckit-lanes.lock").open("a") as handle:
         fcntl.flock(handle, fcntl.LOCK_EX)
-        lanes = json.loads(index.read_text()) if index.is_file() else {}
-        lanes = {checkout: entries for checkout, entries in lanes.items() if (root / checkout / ".specify/workflows/runs").is_dir()}
-        lanes[os.path.relpath(Path.cwd(), root)] = runs
-        index.write_text(json.dumps(lanes, indent=1, sort_keys=True) + "\n")
+        for name, value in (("lanes.json", runs), ("bindings.json", bindings)):
+            index = private(root, common, name)
+            published = json.loads(index.read_text()) if index.is_file() else {}
+            published = {checkout: entries for checkout, entries in published.items() if (root / checkout / ".specify/workflows/runs").is_dir()}
+            published[os.path.relpath(Path.cwd(), root)] = value
+            index.write_text(json.dumps(published, indent=1, sort_keys=True) + "\n")
+
+
+ACCEPTANCE = re.compile(r"(?m)^### Independent planning review — ACCEPT\b")
+REVIEWED = re.compile(r"(?m)^Reviewed revision: `([0-9a-f]{40})`")
+ENDED = {"retired_workflow", "exhausted"}
+UNHELD_AFTER = timedelta(hours=24)
+
+
+class NotReady(Exception):
+    pass
+
+
+def research_review():
+    loader = importlib.util.spec_from_file_location("research_review", DEFINITIONS / "research-review.py")
+    module = importlib.util.module_from_spec(loader)
+    loader.loader.exec_module(module)
+    return module
+
+
+def mirror(repository: str) -> Path:
+    path = Path.home() / ".cache/speckit-allocate" / f"{repository}.git"
+    if path.is_dir():
+        subprocess.run(["git", "-C", str(path), "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/heads/*"], check=True)
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "clone", "-q", "--bare", "--filter=blob:none", f"https://github.com/{repository}.git", str(path)], check=True)
+    return path
+
+
+def plan_refusal(review, repository: Path, feature: str, task: str, plan: str) -> str:
+    here = Path.cwd()
+    os.chdir(repository)
+    try:
+        return review.plan_check({"feature": feature, "plan_revision": plan, "tasks": [task]}, revision=review.head())
+    except (SystemExit, subprocess.CalledProcessError) as refusal:
+        return str(refusal)
+    finally:
+        os.chdir(here)
+
+
+ARTIFACT_RANGE = re.compile(
+    r"all ([0-9]+) public source artifacts under `([^`]+)` from `([^`]+)` through `([^`]+)` inclusive at BASE"
+)
+BASE = re.compile(r"(?m)^BASE: `([0-9a-f]{40})`")
+EXTENSIONS = re.compile(r"public source extensions ((?:\.[A-Za-z0-9]+)(?:, \.[A-Za-z0-9]+)*)")
+
+
+def artifact_range(repo: Path, task_list: bytes, task: str, extensions: tuple[str, ...]) -> list[str]:
+    line = re.search(rf"(?m)^[ \t]*- \[[ xX]\] {task}\b.*$", task_list.decode())[0]
+    bounds = ARTIFACT_RANGE.search(line)
+    if not bounds:
+        return []
+    base = BASE.search(task_list.decode())
+    if not base:
+        raise NotReady({"reason": f"{task} names an artifact range at BASE, and its tasks.md has no line BASE: `SHA`"})
+    count, root, first, last = bounds.groups()
+    paths = [
+        path for path in subprocess.check_output(["git", "-C", str(repo), "ls-tree", "-r", "--name-only", base[1], "--", root], text=True).splitlines()
+        if path.endswith(extensions)
+    ]
+    if first not in paths or last not in paths:
+        raise NotReady({"reason": f"{root} at {base[1]} has no {first if first not in paths else last}"})
+    selected = paths[paths.index(first):paths.index(last) + 1]
+    if len(selected) != int(count):
+        raise NotReady({"reason": f"{task} names {count} artifacts, and {root} at {base[1]} has {len(selected)} from {first} through {last}"})
+    return selected
+
+
+def acceptance(repository: str, issue: dict) -> dict:
+    comments = [json.loads(line) for line in subprocess.check_output(
+        ["gh", "api", "--paginate", f"repos/{repository}/issues/{issue['number']}/comments", "--jq", ".[] | {html_url, created_at, body}"],
+        text=True,
+    ).splitlines()]
+    accepted = [comment for comment in comments if ACCEPTANCE.search(comment["body"])]
+    if not accepted:
+        raise NotReady({"reason": f"{issue['html_url']} has no comment with the heading Independent planning review — ACCEPT"})
+    return accepted[-1]
+
+
+def refused_start(refusals: list[dict], work_unit: str, binding: dict, accepted: Callable[[], dict]) -> None:
+    for refusal in refusals:
+        if (
+            refusal["work_unit"] == work_unit and refusal["binding"] == binding
+            and datetime.fromisoformat(refusal["updated"]) >= datetime.fromisoformat(accepted()["created_at"])
+        ):
+            raise NotReady({
+                "reason": f"the driver refused this start of {work_unit} at {refusal['updated']}: {refusal['block']}",
+                "refused": {"checkout": refusal["checkout"], "work_unit": work_unit, "block": refusal["block"], "updated": refusal["updated"]},
+            })
+
+
+def feature_action(repository: str, issue: dict, lanes: dict, bindings: dict) -> dict:
+    url = issue["html_url"]
+    repo = mirror(repository)
+    found = subprocess.run(
+        ["git", "-C", str(repo), "grep", "-F", "-e", f"]({url})", "HEAD", "--", "specs/*/spec.md"],
+        capture_output=True, text=True,
+    )
+    if found.returncode not in {0, 1}:
+        raise SystemExit(found.stderr)
+    matches = [row.removeprefix("HEAD:").split(":", 1) for row in found.stdout.splitlines()]
+    features = sorted({Path(path).parent.as_posix() for path, line in matches if line.startswith("Authority:")})
+    if len(features) != 1:
+        raise NotReady({"reason": f"{len(features)} spec.md files at the head of {repository} have an Authority line for {url}: {features}"})
+    feature = features[0]
+    task_list = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/tasks.md"])
+    if re.search(rb"(?im)^#+ .*execution order", task_list):
+        raise NotReady({"reason": f"{feature}/tasks.md states its order in an Execution order section, not in list order"})
+    review = research_review()
+    boxes = review.task_states(task_list)
+    order = list(boxes)
+    runs = {record["run_id"]: record for records in bindings.values() for record in records if record["feature"] == feature}
+    entries = [(checkout, entry) for checkout, listed in lanes.items() for entry in listed if entry["feature"] == feature]
+    open_runs = [(checkout, entry) for checkout, entry in entries if entry["status"] != "refused"]
+    refusals = [{"checkout": checkout, **entry} for checkout, entry in entries if entry["status"] == "refused"]
+    now = datetime.now(UTC)
+    unheld = [
+        (checkout, entry) for checkout, entry in open_runs
+        if entry["state"] in {"paused", "review_issued"} and "holder" not in entry
+        and now - datetime.fromisoformat(entry["updated"]) > UNHELD_AFTER
+    ]
+    held = [
+        {"checkout": checkout, **{key: entry[key] for key in ("run_id", "work_unit", "state", "holder", "block") if entry.get(key)}}
+        for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld
+    ]
+    if held:
+        raise NotReady({"reason": f"an open run holds {feature}", "held_by": held})
+    if unheld:
+        def position(entry: dict) -> int:
+            first = entry["tasks"].split(",")[0]
+            return order.index(first) if first in order else len(order)
+        checkout, entry = min(unheld, key=lambda pair: position(pair[1]))
+        return {"feature": feature, "action": {"kind": "hand", "run_id": entry["run_id"], "checkout": checkout}}
+    pending = [task for task, done in boxes.items() if not done]
+    if not pending:
+        raise NotReady({"reason": f"{feature}/tasks.md at the head of {repository} has no unchecked task"})
+    task = pending[0]
+    plan_text = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/plan.md"], text=True)
+    per_artifact = "`writing` workflow" in plan_text
+    extensions = EXTENSIONS.search(plan_text)
+    if per_artifact and not extensions:
+        raise NotReady({"reason": f"{feature}/plan.md delivers each artifact with the `writing` workflow and names no public source extensions"})
+    artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")) if extensions else ())
+    if per_artifact and not artifacts:
+        raise NotReady({"reason": (
+            f"{feature}/plan.md delivers each artifact with the `writing` workflow, and {task} names no artifact range "
+            "`from A through B inclusive at BASE`"
+        )})
+    if artifacts and not per_artifact:
+        raise NotReady({"reason": f"{task} of {feature} has an artifact range, and {feature}/plan.md names no `writing` workflow for its artifacts"})
+    if artifacts:
+        covered = {
+            record["artifact"] for record in runs.values()
+            if record["workflow"] == "writing" and record["tasks"] == task and record["status"] == "completed"
+        }
+        remaining = [path for path in artifacts if path not in covered]
+        if not remaining:
+            raise NotReady({"reason": f"each artifact of {task} of {feature} has a completed writing run, and {task} is not checked"})
+        action = {"kind": "writing", "checkout": ".", "task": task, "artifact": remaining[0]}
+        unit = f"{feature}:{task}:{remaining[0]}"
+        superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit)
+        if superseded:
+            action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
+        refused_start(refusals, unit, start_binding("writing", None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
+        return {"feature": feature, "action": action}
+    domains: dict[str, list[str]] = {}
+    for run_id, record in sorted(runs.items()):
+        if record["workflow"] != "writing":
+            domains.setdefault(record["domain"], []).append(run_id)
+    if not domains:
+        raise NotReady({"reason": f"no run of {feature} records a domain"})
+    if len(domains) != 1:
+        raise NotReady({"reason": f"the runs of {feature} record {len(domains)} domains", "domains": domains})
+    domain = next(iter(domains))
+    accepted = acceptance(repository, issue)
+    authority = accepted["html_url"]
+    revision = REVIEWED.search(accepted["body"])
+    if not revision:
+        raise NotReady({"reason": f"{authority} has no line Reviewed revision: `SHA`"})
+    refusal = plan_refusal(review, repo, feature, task, revision[1])
+    if refusal:
+        raise NotReady({"reason": f"plan check of {feature}:{task} at {revision[1]}: {refusal}"})
+    action = {"kind": "start", "checkout": ".", "task": task, "plan_revision": revision[1], "domain": domain, "authority": authority}
+    superseded = latest_ended(open_runs, lambda entry: task in entry["tasks"].split(","))
+    if superseded:
+        action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
+    refused_start(refusals, f"{feature}:{task}", start_binding("research-task", revision[1], domain, authority, action.get("supersede")), lambda: accepted)
+    if domain in MATHEMATICAL_DOMAINS:
+        raise NotReady({"reason": (
+            f"{feature} has the mathematical domain {domain}; no artifact states its "
+            "--lean-project, --statement-module, --proposition, --solution-module and --budget"
+        )})
+    return {"feature": feature, "action": action}
+
+
+def latest_ended(open_runs: list[tuple[str, dict]], matches: Callable[[dict], bool]) -> tuple[str, dict] | None:
+    ended = sorted(
+        ((checkout, entry) for checkout, entry in open_runs if entry["state"] in ENDED and matches(entry)),
+        key=lambda pair: pair[1]["updated"],
+    )
+    return ended[-1] if ended else None
+
+
+def readiness(repository: str, project: dict) -> dict:
+    if project["lanes"] is None or project["bindings"] is None:
+        return {"state": "no_index", "reason": f"the snapshot has no lanes or no bindings of {repository}"}
+    listed = subprocess.run(["itree", "next", repository, "--json"], capture_output=True, text=True)
+    if listed.returncode:
+        return {"state": "tree_error", "reason": listed.stderr.strip()}
+    issue = json.loads(listed.stdout)
+    if not issue:
+        return {"state": "not_ready", "reason": "itree next names no open work unit"}
+    try:
+        return {"state": "ready", "issue": issue["html_url"], **feature_action(repository, issue, project["lanes"], project["bindings"])}
+    except NotReady as refusal:
+        return {"state": "not_ready", "issue": issue["html_url"], **refusal.args[0]}
+
+
+def allocate_cycle(snapshot: Path) -> None:
+    target = snapshot.parent / "allocations.json"
+    if target.exists():
+        raise SystemExit(f"{target} exists: this cycle has allocated its repositories.")
+    allocations = {repository: readiness(repository, project) for repository, project in json.loads(snapshot.read_text()).items()}
+    target.write_text(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
+    print(target.read_text(), end="")
+
+
+def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
+    target = snapshot.parent / "allocations.json"
+    allocations = json.loads(target.read_text())
+    if repository not in allocations:
+        raise SystemExit(f"{target} has no entry for {repository}.")
+    entry = allocations[repository]
+    if entry["state"] != "ready":
+        raise SystemExit(f"{repository} is {entry['state']}: {entry['reason']}")
+    if "started" in entry:
+        raise SystemExit(f"This cycle gave {entry['feature']} of {repository} to {entry['started']}.")
+    action = entry["action"]
+    if action["kind"] == "hand":
+        command = ["speckit-flow", "next", action["run_id"], "--holder", holder]
+    elif action["kind"] == "writing":
+        command = [
+            "speckit-flow", "start", "--workflow", "writing", *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            "--holder", holder, f"{entry['feature']}:{action['task']}:{action['artifact']}",
+        ]
+    else:
+        feature, task = entry["feature"], action["task"]
+        work_unit = f"{feature}:{task}"
+        allocation = subprocess.check_output([
+            sys.executable, str(DEFINITIONS / "research-review.py"), "authorize", repository, "task", work_unit,
+            feature, action["domain"], action["authority"], task, action["plan_revision"],
+        ], text=True).strip()
+        command = [
+            "speckit-flow", "start", "--workflow", "research-task", "--feature", feature, "--tasks", task,
+            "--plan-revision", action["plan_revision"], "--domain", action["domain"], "--authority", action["authority"],
+            "--allocation", allocation, *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            "--holder", holder, work_unit,
+        ]
+    entry["started"] = holder
+    target.write_text(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
+    print(f"git -C ~/ai pull -q --ff-only && cd ~/repo/{shlex.quote(action['checkout'])} && {shlex.join(command)}")
 
 
 def retired_graph(state: dict, inputs: dict) -> bool:
@@ -744,6 +1075,15 @@ def main() -> None:
     commands.add_parser(
         "lanes", help="Publish and print the lane index: the open runs of every checkout of this repository, with their states."
     )
+    allocator = commands.add_parser(
+        "allocate",
+        help="Write allocations.json beside the cycle's openmath-lanes snapshot: for each repository, the next task of the feature "
+        "that itree next names, or why none is ready. With a repository and --holder, print the command line for that chat "
+        "and record the start.",
+    )
+    allocator.add_argument("--lanes", type=Path, required=True, help="The cycle's openmath-lanes snapshot.")
+    allocator.add_argument("repository", nargs="?", help="OWNER/REPO whose ready entry starts now.")
+    allocator.add_argument("--holder", help="The idle chat that receives the printed line.")
     commands.add_parser(
         "reclaim",
         help="Remove each linked worktree of this repository that is clean, pushed and has no open run; "
@@ -813,9 +1153,17 @@ def main() -> None:
     if root_override:
         os.chdir(Path(root_override).resolve(strict=True))
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
-    if args.command not in {"lanes", "reclaim"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
+    if args.command not in {"lanes", "reclaim", "allocate"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
 
+    if args.command == "allocate":
+        if (args.repository is None) != (args.holder is None):
+            parser.error("allocate takes a repository and --holder together, or neither.")
+        if args.repository:
+            allocate_start(args.lanes, args.repository, args.holder)
+        else:
+            allocate_cycle(args.lanes)
+        return
     if args.command == "bind":
         os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, *([args.feature] if args.feature else [])])
     if args.command == "check-proof":
@@ -871,7 +1219,7 @@ def main() -> None:
         print(actions[args.command](run_state(args.run_id)).model_dump_json(by_alias=True))
         return
 
-    with lock(allocate=args.command == "start" and args.workflow == "research-task"):
+    with lock(allocate=args.command == "start" and args.workflow == "research-task", start=args if args.command == "start" else None):
         runs = native("status")["runs"]
         shared_runs = [
             r for r in runs if r["workflow_id"] in WORKFLOWS or r["workflow_id"] in RETIRED

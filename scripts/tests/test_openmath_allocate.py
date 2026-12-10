@@ -1,5 +1,7 @@
+import base64
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -11,7 +13,13 @@ SAGE = "dzackgarza/sage"
 SAGE_FEATURE = "specs/023-research-image-consumer-revisions"
 SAGE_REVISION = "78e334304d5f5baedc68adaac0cc4db0424cd682"
 SAGE_AUTHORITY = "https://github.com/dzackgarza/sage/issues/23#issuecomment-7457689761"
-COMPLETED = "1c0e5a11"
+SAGE_ISSUE = "https://github.com/dzackgarza/sage/issues/23"
+QUAL = "dzackgarza/new-qual-site"
+QUAL_FEATURE = "specs/200-reader-facing-editorial"
+QUAL_BASE = "d6140f1632545d93cc064ae6100e118b2deb756b"
+COMPLETED, EXHAUSTED, HELD = "1c0e5a11", "2e7ba5ed", "3a9d41c2"
+PREFIX = "git -C ~/ai pull -q --ff-only && cd ~/repo/{} && "
+FIRST_UNCOVERED = "corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARDENSEOPEN.md"
 
 
 class AllocateTest(unittest.TestCase):
@@ -111,6 +119,98 @@ class AllocateTest(unittest.TestCase):
         if holder:
             (directory / "holder").write_text(holder + "\n")
 
+    def publish(self, repository, checkout):
+        self.command(self.runner, "lanes", cwd=checkout)
+        index = checkout / ".specify/workflows"
+        self.snapshot.write_text(json.dumps({repository: {
+            "chats": [{"chat": "chat-a", "state": "idle", "queued": [], "model": "gpt-5.5"}],
+            "lanes": json.loads((index / "lanes.json").read_text()),
+            "bindings": json.loads((index / "bindings.json").read_text()),
+            "reclaim": None, "disk": None,
+        }}))
+
+    def allocate(self, *args, ok=True):
+        return self.command(self.runner, "allocate", "--lanes", self.snapshot, *args, cwd=self.home, ok=ok)
+
+    def allocations(self):
+        return json.loads((self.cycle / "allocations.json").read_text())
+
+    def signed_binding(self, allocation):
+        receipt = json.loads(base64.urlsafe_b64decode(allocation))
+        signers = self.home / "signers"
+        signers.write_text("speckit-research-review " + " ".join(self.key.with_suffix(".pub").read_text().split()[:2]) + "\n")
+        signature = self.home / "signature"
+        signature.write_text(receipt["signature"])
+        verified = subprocess.run(
+            ["ssh-keygen", "-Y", "verify", "-f", str(signers), "-I", "speckit-research-review", "-n", "speckit-research-review", "-s", str(signature)],
+            input=receipt["payload"], capture_output=True, text=True,
+        )
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        return json.loads(receipt["payload"])
+
+    def test_the_next_task_after_a_completed_run_starts_in_the_checkout_of_its_exhausted_run(self):
+        self.sage()
+        self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "research-infrastructure")
+        self.run_record(self.linked, EXHAUSTED, "failed", "task-not-complete-failure", "T002", "research-infrastructure")
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        self.assertEqual(self.allocations()[SAGE]["state"], "ready", self.allocations())
+        line = self.allocate(SAGE, "--holder", "chat-a").stdout
+        prefix = PREFIX.format(".scratch/w")
+        self.assertTrue(line.startswith(prefix), line)
+        self.assertEqual(line.count("\n"), 1, line)
+        words = shlex.split(line.removeprefix(prefix))
+        allocation = words.pop(words.index("--allocation") + 1)
+        self.assertEqual(words, [
+            "speckit-flow", "start", "--workflow", "research-task", "--feature", SAGE_FEATURE, "--tasks", "T002",
+            "--plan-revision", self.plan, "--domain", "research-infrastructure", "--authority", SAGE_AUTHORITY,
+            "--allocation", "--supersede", EXHAUSTED, "--holder", "chat-a", f"{SAGE_FEATURE}:T002",
+        ])
+        self.assertEqual(self.signed_binding(allocation), {"kind": "allocation", "binding": {
+            "repository": SAGE, "role": "task", "work_unit": f"{SAGE_FEATURE}:T002", "feature": SAGE_FEATURE,
+            "domain": "research-infrastructure", "authority": SAGE_AUTHORITY, "tasks": ["T002"], "plan_revision": self.plan,
+        }})
+
+    def test_an_open_run_with_a_holder_holds_the_feature(self):
+        self.sage()
+        self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "research-infrastructure")
+        self.run_record(self.checkout, HELD, "paused", "execute-task", "T002", "research-infrastructure", holder="chat-b")
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual((entry["state"], entry["held_by"]), ("not_ready", [{
+            "checkout": ".", "run_id": HELD, "work_unit": f"{SAGE_FEATURE}:T002", "state": "paused", "holder": "chat-b",
+        }]), entry)
+        refused = self.allocate(SAGE, "--holder", "chat-a", ok=False)
+        self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
+
+    def test_a_cycle_starts_a_feature_once(self):
+        self.sage()
+        self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "research-infrastructure")
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        self.allocate(SAGE, "--holder", "chat-a")
+        recorded = self.allocations()
+        self.assertEqual(recorded[SAGE]["started"], "chat-a", recorded)
+        again = self.allocate(SAGE, "--holder", "chat-b", ok=False)
+        self.assertEqual((again.returncode, again.stdout), (1, ""), again.stderr)
+        repeated = self.allocate(ok=False)
+        self.assertEqual((repeated.returncode, repeated.stdout), (1, ""), repeated.stderr)
+        self.assertEqual(self.allocations(), recorded)
+
+    def test_recorded_domains_that_disagree_stop_the_feature(self):
+        self.sage()
+        self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "research-infrastructure")
+        self.run_record(self.linked, EXHAUSTED, "failed", "task-not-complete-failure", "T002", "software")
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(
+            (entry["state"], entry["issue"], entry["domains"]),
+            ("not_ready", SAGE_ISSUE, {"research-infrastructure": [COMPLETED], "software": [EXHAUSTED]}),
+            entry,
+        )
+
     def refuse_mathematical_start(self):
         (self.checkout / ".specify/integration.json").write_text(json.dumps({
             "version": "1.4.4", "integration_state_schema": 1, "installed_integrations": ["claude"],
@@ -137,6 +237,68 @@ class AllocateTest(unittest.TestCase):
             [("blocked", reason, SAGE_FEATURE, "T002")],
             lanes,
         )
+
+    def test_a_refused_start_is_not_allocated_again(self):
+        self.sage()
+        self.run_record(self.checkout, COMPLETED, "completed", "complete-task", "T001", "qual-corpus")
+        reason = self.refuse_mathematical_start()
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(
+            (entry["state"], entry["refused"]["checkout"], entry["refused"]["work_unit"], entry["refused"]["block"]),
+            ("not_ready", ".", f"{SAGE_FEATURE}:T002", reason),
+            entry,
+        )
+
+    def qual(self):
+        artifacts = (FIXTURES / "allocate-writing/artifacts.txt").read_text().split()
+        corpus, origin = self.repository(QUAL, "main", {path: "Fixture artifact.\n" for path in artifacts})
+        base_revision = self.command("git", "rev-parse", "HEAD", cwd=corpus).stdout.strip()
+        for name in ("spec.md", "plan.md", "tasks.md"):
+            text = (FIXTURES / "allocate-writing" / name).read_text().replace(QUAL_BASE, base_revision)
+            (corpus / QUAL_FEATURE / name).parent.mkdir(parents=True, exist_ok=True)
+            (corpus / QUAL_FEATURE / name).write_text(text.replace("- [ ] T001 ", "- [x] T001 "))
+        self.command("git", "add", ".", cwd=corpus)
+        self.command("git", "commit", "-qm", "Plan the reader-facing editorial", cwd=corpus)
+        self.publish_origin(corpus, origin)
+        self.answer("itree", ["next", QUAL, "--json"], FIXTURES / "allocate-writing/itree-next.json")
+        checkout = self.worker(QUAL)
+        template = json.loads((FIXTURES / "allocate-writing/writing-state.json").read_text())
+        for run in json.loads((FIXTURES / "allocate-writing/writing-runs.json").read_text()):
+            state = {**template, "run_id": run["run_id"], "inputs": {"work_unit": run["work_unit"]}}
+            directory = checkout / ".specify/workflows/runs" / run["run_id"]
+            directory.mkdir(parents=True)
+            (directory / "state.json").write_text(json.dumps(state))
+        return checkout, template
+
+    def test_an_artifact_range_task_continues_with_the_writing_run_of_its_first_uncovered_artifact(self):
+        checkout, _ = self.qual()
+        self.publish(QUAL, checkout)
+        self.allocate()
+        self.assertEqual(self.allocations()[QUAL]["state"], "ready", self.allocations())
+        line = self.allocate(QUAL, "--holder", "chat-a").stdout
+        self.assertEqual(line, PREFIX.format(".") + shlex.join([
+            "speckit-flow", "start", "--workflow", "writing", "--holder", "chat-a", f"{QUAL_FEATURE}:T002:{FIRST_UNCOVERED}",
+        ]) + "\n")
+
+    def test_the_exhausted_writing_run_of_the_next_artifact_is_superseded(self):
+        checkout, template = self.qual()
+        state = {
+            **template, "run_id": EXHAUSTED, "status": "failed", "current_step_id": "writing-not-complete-failure",
+            "inputs": {"work_unit": f"{QUAL_FEATURE}:T002:{FIRST_UNCOVERED}"},
+        }
+        directory = checkout / ".specify/workflows/runs" / EXHAUSTED
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(json.dumps(state))
+        self.publish(QUAL, checkout)
+        self.allocate()
+        line = self.allocate(QUAL, "--holder", "chat-a").stdout
+        self.assertEqual(line, PREFIX.format(".") + shlex.join([
+            "speckit-flow", "start", "--workflow", "writing", "--supersede", EXHAUSTED, "--holder", "chat-a",
+            f"{QUAL_FEATURE}:T002:{FIRST_UNCOVERED}",
+        ]) + "\n")
+
 
 if __name__ == "__main__":
     unittest.main()
