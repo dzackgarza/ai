@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 4.0.0
+  version: 4.1.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -135,17 +135,18 @@ steps:
       state is review_pending. author_idle: the entry''s state is paused or review_issued, it has a holder
       and that chat is idle. An entry with no holder is due as author_idle only when its updated time
       is less than 24 hours old and no chat of its project is busy; an older entry with no holder is work
-      that no one holds, and only task_ready hands it out. engine_failed: the entry''s state is failed.
-      unsettled: the entry''s state is unsettled and the owning issue of its task has no comment that
-      names the run. task_ready: a project has a free chat and its repository has an open issue with label
-      vm-disk that no index entry has as its work unit; or capacity ({{ steps.capacity.output.choice }})
-      is free, and an approved open task has complete prerequisites, no held entry and a free chat. none_due:
-      no entry is due. An entry in state review_running, review_failed, blocked, stalled or retired_workflow
-      is not due, and neither is an entry whose holder chat is busy. stalled: the holder got the run twice
-      and did not advance it. When capacity is low_disk, an entry is due only as no_index, as task_ready
-      for a vm-disk issue, or when its work unit starts with `vm-disk` or is a vm-disk issue, or when
-      it is a review whose request directory is in the run directory of such an entry: the other lanes
-      wait until the disk has room.'
+      that no one holds, and only task_ready hands it out. engine_failed: the entry''s state is failed
+      and its workflow is not disk-repair; a failed disk-repair pass is a measurement, and the next daily
+      pass replaces it. unsettled: the entry''s state is unsettled and the owning issue of its task has
+      no comment that names the run. task_ready: a project has a free chat and its repository has an open
+      issue with label vm-disk that no index entry has as its work unit; or capacity ({{ steps.capacity.output.choice
+      }}) is free, and an approved open task has complete prerequisites, no held entry and a free chat.
+      none_due: no entry is due. An entry in state review_running, review_failed, blocked, stalled or
+      retired_workflow is not due, and neither is an entry whose holder chat is busy. stalled: the holder
+      got the run twice and did not advance it. When capacity is low_disk, an entry is due only as no_index,
+      as task_ready for a vm-disk issue, or when its work unit starts with `vm-disk` or is a vm-disk issue,
+      or when it is a review whose request directory is in the run directory of such an entry: the other
+      lanes wait until the disk has room.'
     options:
     - no_index
     - review_pending
