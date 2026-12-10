@@ -5,15 +5,29 @@ assigned. Add a policy when a defect shows a new class.
 
 The other rules of this repository are in [AGENTS.md](AGENTS.md), [README.md](README.md), the [constitution](.specify/memory/constitution.md).
 
-No policy is recorded yet.
+## CONTEXT: downstream agent inputs
 
-A policy has a category, a stable identifier, a bad contribution and its good replacement:
+### CTX001: deliver the context permitted for the receiving role
 
-```text
-## TEST: tests
+Apply `AGENT002`, `AGENT005`, `AGENT021`, and `AGENT022` in
+[writing-for-agent-audiences](opencode/skills/writing/agent-audiences/agent-audiences.md)
+when authoring or reviewing agent-facing contributions.
 
-### TEST001: assert the observable result of the user action
+Define permitted inputs for each role and phase before assembling its context.
+Inspect what the recipient will actually receive: prompts, inherited
+conversations, automatic context, required and linked reads, retrieved material,
+packaged resources, supplied artifacts, and handoff or recovery summaries.
 
-- Bad: set an internal completion flag and assert that it is set.
-- Good: perform the user action and assert the resulting observable output.
-```
+- Bad: give a mathematical worker the history or attribution caveats of how its
+  workflow was inferred; give a blind reviewer the claimant's assurance or
+  another reviewer's verdict; give a statement-only reconstructor an earlier
+  proof or a hint that a particular route succeeded.
+- Good: supply the assigned task, permitted definitions, hypotheses and sources,
+  direct working instructions, constraints, and output requirements. Keep design
+  history and evaluation notes in author documentation outside the recipient's
+  supplied context. Preserve mathematical citations, dependencies, and evidence
+  that the assigned role needs.
+
+Remove excluded information before delivery. An instruction to ignore it does
+not restore independence. Evaluate each input against the recipient's task;
+attribution and prior work needed to inspect the mathematics remain available.
