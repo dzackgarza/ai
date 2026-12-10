@@ -2,19 +2,15 @@
   "name": "OpenRouter",
   "models": {
     "openrouter/free": {
-      "name": "[18] OpenRouter Free router"
+      "name": "[17] OpenRouter Free router"
     },
-    "baidu/ernie-5.5-flash-preview:free": {
-      "name": "[35] ERNIE 5.5 Flash Preview"
-    },
-    "particle-ai/particle-1:free": {
-      "name": "[42] Particle 1"
+    "meta/muse-ember-1.1:free": {
+      "name": "[63] Muse Ember 1.1"
     }
   },
   "whitelist": [
     "openrouter/free",
-    "baidu/ernie-5.5-flash-preview:free",
-    "particle-ai/particle-1:free"
+    "meta/muse-ember-1.1:free"
   ],
   "blacklist": [
     "01-ai/yi-1.5-34b-chat",
@@ -738,6 +734,10 @@
     "nvidia/nemotron-3.5-super-vl:free",
     "recursive/flint-v1.0:free",
     "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "inclusionai/ling-3.2-flash"
+    "inclusionai/ling-3.2-flash",
+    "recursive/flint-v1.1:free",
+    "scaledown/toolcall:free",
+    "~recursive/flint-latest:free",
+    "particle-ai/particle-1:free"
   ]
 }

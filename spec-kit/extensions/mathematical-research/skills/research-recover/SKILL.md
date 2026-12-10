@@ -49,7 +49,7 @@ Use the originating workflow for operational retries and bounds. Exhausting a co
 
 Inspect the exact open claim, current proof, objections, candidate counterexamples, source comparisons, and available constructions. Determine whether another action could supply different information: a new mechanism, sharper lemma, independent reconstruction, relevant control, source verification, semantic comparison, or expert analysis.
 
-Do not infer saturation from ten passes, elapsed time, favorable votes, or lack of fresh wording. Repetition of the same checks can justify changing the kind of examination; it cannot certify the theorem.
+Do not infer saturation from a fixed number of passes, elapsed time, favorable votes, or lack of fresh wording. Repetition of the same checks can justify changing the kind of examination; it cannot certify the theorem.
 
 When a different internal action is available, give it a specific mathematical question and route it through the native graph. When only external expertise can address the remaining issue, prepare a concrete handoff. Keep the original target open until its actual completion criterion is met.
 

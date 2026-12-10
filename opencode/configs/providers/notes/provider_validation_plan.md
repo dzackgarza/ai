@@ -27,15 +27,6 @@
 - **Models to blacklist**: codex-mini-latest, gpt-3.5-turbo, gpt-4, gpt-4-turbo,
   gpt-4.1, +33 more
 
-## 4. Ollama-Cloud - Strip “:cloud” suffix
-
-- **Issue**: Config uses “:cloud” suffix but models.dev doesn’t
-
-- **Action**: Remove “:cloud” suffix before validation comparison
-
-- **Models affected**: deepseek-v3.2:cloud, glm-4.6:cloud, glm-4.7:cloud, glm-5:cloud,
-  kimi-k2-thinking:cloud, +5 more
-
 ## 5. Google - Blacklist Gemini <3 variants
 
 - **Issue**: 11 models in models.dev not in config (gemini-2.5-* variants)
@@ -99,8 +90,6 @@
 
    - Add ignore list for cursor-acp and qwen-code
 
-   - Strip “:cloud” suffix for ollama-cloud
-
    - Add proper handling for blacklist-only updates
 
 2. **Update provider configs**:
@@ -109,8 +98,6 @@
 
 
    - google.json - add gemini-2.5-* models to blacklist
-
-   - ollama-cloud.json - remove “:cloud” suffix from models
 
 3. **Document decisions** for manual review cases:
 

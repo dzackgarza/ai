@@ -73,7 +73,7 @@ Then ask whether an actual object can realize those conditions. Construct a nati
 
 Inspect cross terms and shared constraints before seeking separate bounds on every component. A proposed termwise estimate can fail even while the desired bound for the coupled expression remains true. Test the full expression, then vary one structural restriction at a time to determine which relation a successful replacement must preserve. Scaling, signs, phase relations, multiplicities, and allowed masses are part of the assertion being tested.
 
-Use an under-certifying control to locate the discriminator. Trace where its data cease to satisfy the estimate that gives a useful certificate in the target case. A useful finding names the failed quantitative input and explains its role. Merely observing that the control received a smaller certificate does not establish that the mechanism recognizes the intended mathematical distinction. The [worked zeta analysis](../../references/mathematical-methods.md) illustrates this use of controls.
+Use an under-certifying control to locate the discriminator. Trace where its data cease to satisfy the estimate that gives a useful certificate in the target case. A useful finding names the failed quantitative input and explains its role. Merely observing that the control received a smaller certificate does not establish that the mechanism recognizes the intended mathematical distinction. Use the [control and relaxation methods](../../references/mathematical-methods.md) to identify the exact lost structure.
 
 ## Use computation at its warranted strength
 

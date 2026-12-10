@@ -25,7 +25,7 @@ just providers-debug nvidia        # single provider, warn-only (no exit 1)
 ```
 
 `providers-validate` checks directly-queryable providers (any config with
-`options.baseURL`, e.g. NVIDIA NIM, Antigravity) against their
+`options.baseURL`, e.g. NVIDIA NIM) against their
 own live `/models` endpoint — authoritative over the third-party models.dev
 mirror. Every other provider is checked against models.dev. Either check
 fails the run if a whitelisted model has rotated off the live catalog or a
@@ -109,8 +109,7 @@ OpenCode finds `thinkingmachines` in models.dev, and
 `ollama` through the local Ollama daemon. When no model of such a provider
 passes the criteria, its fragment blacklists every listed id.
 `thinkingmachines` is paid per token. `ollama` serves only
-`:cloud` tags, which forward to Ollama Cloud, so its ids are triaged in
-`ollama-cloud`.
+`:cloud` tags, which forward to Ollama Cloud, a cancelled subscription.
 
 A provider that the user no longer uses has its fragment deleted and its id
 added to `disabled_providers` in `../config_skeleton.json`. OpenCode's
@@ -131,8 +130,6 @@ deleting the fragment alone is not enough.
 5. Edit the provider JSON source files here, then rebuild from the repo root.
 
 ## Special Cases
-
-- Google Antigravity routing details: `notes/google-provider.md`
 
 - OpenRouter vetting notes: `notes/openrouter-model-vetting.md`
 

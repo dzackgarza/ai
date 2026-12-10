@@ -46,7 +46,7 @@ The overlapping work and reuse of predecessor mathematics support a further oper
 
 ## Mathematical interpretation carried into the skills
 
-The [worked methods reference](mathematical-methods.md) preserves the reasoning between source episodes and instructions. It develops quantitative endgames and attainable ceilings; exact objects versus misleading diagnostics; constrained equality cases and global inequalities; representation design, admissible controls and renewal; common witnesses and abstract-class constructions; candidate-specific attacks and reconstruction during repair; proof architecture, natural statements and content-based handoffs; complete simplifications; formal theorem, data and manuscript scope; and concepts inferred from proof operations. Each method identifies its source basis and explains which mathematical observation changes the next investigation.
+The [worked methods reference](methods-evidence.md) preserves the reasoning between source episodes and instructions. It develops quantitative endgames and attainable ceilings; exact objects versus misleading diagnostics; constrained equality cases and global inequalities; representation design, admissible controls and renewal; common witnesses and abstract-class constructions; candidate-specific attacks and reconstruction during repair; proof architecture, natural statements and content-based handoffs; complete simplifications; formal theorem, data and manuscript scope; and concepts inferred from proof operations. Each method identifies its source basis and explains which mathematical observation changes the next investigation.
 
 Two source distinctions alter the native graph. Review planning must formulate the actual mathematical attack before dispatch; generic reviewer categories do not do that work. Statement-only reconstruction can run during examination and repair, with applicable earlier derivations retained rather than repeatedly invented. The adjudicator evaluates concrete arguments, not success at producing a second proof. The original completion contract continues to govern which examinations are required. The prose examiner also receives the source proof needed to check explanatory assertions; cold reading remains a different, deliberately narrower examination.
 
@@ -81,3 +81,11 @@ Source names below refer to the evidence and attribution boundaries above. The w
 | Recognize repetitive examination and formulate the next substantive expert question; zeta handoff and the inferred continuation policy. | [external](../workflows/external.yml), [campaign](../workflows/campaign.yml) | [recover](../skills/research-recover/SKILL.md), [orchestrate](../skills/research-orchestrate/SKILL.md) |
 
 Inspect the installed source and current verification artifacts to determine what this package actually enforces. Do not infer mathematical correctness, originality, genuine agent independence, or research effectiveness from the existence of a workflow, a successful subprocess, or a favorable reviewer report.
+
+## Runtime context boundary
+
+The worker distribution contains operational skills, mathematical reasoning procedures, role context rules and the artifact protocol. Design history, source-to-workflow attribution and the reconstruction rationale are retained only in this design directory. They are excluded from the worker command resource allowlist and from the published runtime archive. The operative README and skills do not link here. Mathematical sources and contribution attribution for the assigned problem remain part of the permitted mathematical context.
+
+The annotated methods archive is [methods-evidence.md](methods-evidence.md). Skill-specific source commentary is retained in [skill-origins.md](skill-origins.md).
+
+Workflow-effectiveness claims are a matter for evaluation of the design; they are not worker instructions. Artifact checks bind declarations and versions, not the truth of a mathematical argument.

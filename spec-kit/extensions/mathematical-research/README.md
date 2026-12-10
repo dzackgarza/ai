@@ -194,7 +194,7 @@ Use fresh recovery packets for mathematical continuation. Native state resumptio
 | Explain and improve | research-explain, research-simplify, research-concepts |
 | Recover and hand off | research-recover |
 
-The skills contain mathematical decision procedures and prompt templates. [mathematical-methods.md](references/mathematical-methods.md) develops the source episodes into methods for representation choice, quantitative search, attainable extremizers, compatible decomposition, independent reconstruction, and conceptual simplification. Read the relevant case when making that mathematical decision. [protocol.md](references/protocol.md) documents the actual interfaces; [context.md](references/context.md) specifies visibility; [provenance.md](references/provenance.md) distinguishes public evidence, historical adoption, and this implementation.
+The skills contain mathematical decision procedures and prompt templates. [mathematical-methods.md](references/mathematical-methods.md) gives procedures for representation choice, quantitative search, attainable extremizers, compatible decomposition, independent reconstruction, and conceptual simplification. Read the sections relevant to the assigned mathematical decision. [protocol.md](references/protocol.md) gives the input and output interfaces; [context.md](references/context.md) specifies permitted material for each role.
 
 ## Check and inspect the implementation
 
@@ -207,7 +207,7 @@ uv run --locked python scripts/check_contracts.py
 
 The graph checker uses the installed native Spec Kit validator, verifies child-workflow identifiers and declared output references, and checks native call depth. When necessary it reexecutes with the installed specify interpreter. It derives the DOT views directly from the YAML; the diagrams are views, not separately maintained transition rules. The [workflow call graph](diagrams/workflow-calls.dot) links the nested machines; each accompanying DOT file displays one native workflow's branches and backedges.
 
-The focused artifact exercises cover forbidden supplied context, private dependency binding, immutable returned paths, stale inputs, loop allowances, current independent reading, transitive closure, retained dispatch context, result recovery and rejection of unsupported completion claims. They exercise concrete contract mechanics. They do not simulate mathematical research, establish agent independence, or measure research effectiveness.
+The focused artifact exercises cover forbidden supplied context, private dependency binding, immutable returned paths, stale inputs, loop allowances, current independent reading, transitive closure, retained dispatch context, result recovery and rejection of unsupported completion claims. They exercise concrete contract mechanics. They do not establish mathematical conclusions or the independence of an examination.
 
 ## Operational limits
 
@@ -215,4 +215,4 @@ Exploration uses at most four continuation lanes and respects a smaller configur
 
 Packet-only context, read-only copies, hashes, and role declarations do not create an operating-system sandbox or authenticate which actor read a file. They support declared information boundaries and version checks. Report unexpected exposure and obtain fresh independent examination when required.
 
-The package does not claim a theoretical or empirical guarantee of research effectiveness. Artifact checks do not prove the mathematics in a report. Keep source authority, proof validity, semantic correspondence, originality, and process success distinct throughout the work.
+Artifact checks do not prove the mathematics in a report. Keep source authority, proof validity, semantic correspondence, originality, and process success distinct throughout the work.

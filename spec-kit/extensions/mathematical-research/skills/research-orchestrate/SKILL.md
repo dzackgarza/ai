@@ -41,7 +41,7 @@ Use only action routes present in the active YAML. The schema's general vocabula
 
 Prefer useful established mathematics over unnecessary reinvention. Do not require every project to begin with a broad literature survey, every proof to follow one architecture, or every branch to expose the whole campaign.
 
-Read the relevant worked analysis in [mathematical methods](../../references/mathematical-methods.md) when selecting a representation, sharpening an estimate, partitioning a proof, or extracting a concept. The examples explain how a mathematical observation changes the next question; their numerical settings are not campaign defaults.
+Read the relevant [mathematical methods](../../references/mathematical-methods.md) when selecting a representation, sharpening an estimate, partitioning a proof, or extracting a concept. Use the mathematical observation to determine the next question.
 
 Choose a representation by the operation it must make possible. Identify the actual role played by differentiation, multiplicity, transport, positivity, compactness, a choice of coordinates, or another source mechanism. Ask what native object could supply that role and what identity or estimate would certify it. A resemblance of names does not supply the operation. If a proposed construction requires increasingly elaborate repairs, examine whether the representation generated those obligations and whether another one removes them while preserving the target.
 
@@ -75,8 +75,6 @@ Use each completed branch as a new mathematical decision point. Do not wait for 
 6. Create the successor's context at the assignment boundary. Keep live transcripts private and preserve the packets of running blind examinations. New evidence can justify a later examination; it does not retrospectively alter what an earlier reviewer was assigned or allowed to read.
 
 The native wave has at most four continuation lanes, respecting a smaller parallel_branches setting. Each lane makes its decisions within campaign_rounds at one stable scope; each successor retains its own branch and review bounds. Lanes continue independently rather than passing every completion through a globally serialized allocator. At the next boundary, resolve any overlap between simultaneous choices by comparing their actual mathematical mechanisms and redirecting duplicated work. Do not introduce a polling process or rename a lane to reset its allowance.
-
-This is an inferred controller policy derived from the source pattern of overlapping investigations and evolving mathematical inputs. Implement it decisively without requiring proof that a private harness used the same loop. That attribution judgment does not weaken the evidence required to adopt a mathematical claim or complete the target.
 
 ## Inspect returns before routing
 
@@ -128,7 +126,7 @@ Disposition every adverse examined receipt in the ancestry using the exact schem
 
 Treat an external handoff as a prepared mathematical question until its needed answer is supplied. Treat cancellation and exhaustion as unresolved terminal dispositions, not theorem results. Native subprocess success means only that an execution completed; the helper's final goal-specific check determines whether it records resolution.
 
-The guards check artifacts and declared contracts. They do not prove this workflow effective, enforce operating-system isolation, or make the director's judgment infallible.
+An accepted artifact contract does not establish its mathematical claims. Inspect their arguments and respect the declared context boundary.
 
 ## Director prompt templates
 
