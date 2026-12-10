@@ -24,11 +24,15 @@ averaged with the literature's.
 Before producing output, answer each gate. If you cannot answer a gate, you have not
 done the synthesis.
 
-1. **What claim changed?** — State the strongest claim the synthesis adds or refutes.
-   Do not list every topic covered. Name the delta.
+1. **What does the synthesis establish?** — State the relation between the
+   source constructions or claims that the assignment calls for. An expository
+   synthesis can organize and connect existing material without adding a new
+   claim. Develop the sources' constructions and argument (`SOURCE003`,
+   `SOURCE010`); do not invent a claim or expand the subject to pass this gate.
 
-2. **What sources support this claim?** — Cite specific documents, sections, or data
-   points. "Multiple sources agree" is not a citation.
+2. **What sources support the synthesis?** — Locate each construction and claim
+   in its source, and cite the evidence for the relations stated between them.
+   "Multiple sources agree" is not a citation.
 
 3. **What disagrees?** — If all sources agree, say so explicitly. If any source
    contradicts or qualifies the claim, state the disagreement and how you resolved it. A resolution

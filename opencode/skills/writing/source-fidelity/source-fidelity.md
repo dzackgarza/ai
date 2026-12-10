@@ -97,7 +97,7 @@ Each operation on a source permits some changes and holds the rest fixed.
 | Edit | Make the text read better. | The construction of sentences, the order of paragraphs in a section, repetition. | Terms, definitions, claims with their hypotheses and qualifications, the argument, the author's register. |
 | Rewrite | Say the same thing in new prose. | Wording, order, sectioning; examples can be added. | Every object the source defines, under the source's name; every claim with its scope; the thesis. |
 | Migration (transfer, port, move, conversion) | Put the same content in another place. | Location, file format, markup syntax, labels, link targets. | The wording, except where the syntax of the new medium forces a change. |
-| Synthesis | Combine several sources into one text. | Arrangement; new sentences that state how the sources relate. | The notions and claims of each source, attributable to that source; every disagreement between sources. |
+| Synthesis | Combine several sources into one text. | Arrangement; new sentences that state how the sources relate. | The notions, constructions and claims of each source, attributable to that source; their distinct formulations, scopes and conventions; every disagreement between sources. |
 
 - Do the operation that the request names. A migration is not a rewrite. A
   copy-edit is not an edit.
@@ -109,6 +109,11 @@ Each operation on a source permits some changes and holds the rest fixed.
   content. Only the owner makes them (`SOURCE007`).
 - A request that permits corrections adds corrections to the licence, as
   `SOURCE007` defines them, and adds nothing else.
+
+In a synthesis, combine identical material but retain distinct formulations
+with their provenance. A construction in one source does not replace a different
+construction in another, even when they concern the same objects. State a
+reconciliation only with the relation and evidence that establish it.
 
 ## The source is the specification
 
@@ -156,7 +161,10 @@ Find X in the title, the stated purpose, the headings, the terms the source
 defines, the terms it uses many times, and the owner's description of the
 source in the request.
 
-- X is the content of the source. Build the draft on it.
+- X is the content of the source. Build the draft on it. Preserve its organizing
+  relations: which construction is general, which example specializes it, which
+  question motivates it, and which maps connect the subjects. Reordering sections
+  preserves these dependencies.
 - If you cannot write the sentence, you have not read the source far enough to
   change it.
 - If X is "nothing: this is an exposition of standard material", then the
@@ -290,11 +298,14 @@ These changes are not corrections, whatever name they are given.
 | A sentence denies or limits the author's construction. | Contradiction |
 
 Classify by comparison of the two texts, not by the name of the change. For
-each notion that the source defines, compare the defining data in the source
-and in the destination: the underlying object, the structure on it, the
-conditions, the generality. If one datum differs, or the name is absent, the
-notion is *not kept*. The words "clarification", "normalization", "correction
-of the setting", and "restatement in standard language" give no exemption.
+each notion that the source defines, compare its underlying object and ambient
+category; domains, codomains and variance; fixed and varying inputs; structure,
+conditions and quantifiers; specified maps and specializations; generality;
+and the names attached to these data. A changed datum or absent name means
+*not kept*. A proved equivalence does not authorize replacing the source's
+chosen definition or construction. State the equivalence after that definition.
+The words "clarification", "normalization", "correction of the setting", and
+"restatement in standard language" give no exemption.
 
 A change in the table can be right. The decision belongs to the owner. Keep the
 source's version in the text, and report the proposed change with its evidence
@@ -374,22 +385,34 @@ notion. It does not go to the top of the nearest chapter. A page that collects
 unrelated definitions no longer states its own thesis; for mathematical
 documents see [[mathematics/writing/policy/references/section-structure|`SEC-9`]].
 
+In a transfer, added theory develops the retained constructions and argument.
+Related mathematics is not a counterpart of an omitted unit. Restore the
+source's construction and its role before expanding the surrounding theory.
+
 ## Account for every unit of the source
 
 **Policy ID: `SOURCE011`**
 
 The *units* of a source are its defined terms, named objects and notations,
 claims, examples, conjectures and questions, instructions, qualifications, and
-citations. In prose without formal blocks the units are the thesis, each step
-of the argument, and each term that the author chooses and repeats.
+citations. They include complete defining displays, typed declarations with
+assignments, diagrams and geometric sketches with their annotations, and the
+comparisons and dependencies organizing the argument. A definition includes
+its attached conditions and internal diagrams; a combined comparison is a unit
+as well as its constituents. In prose, retain the thesis, each argument step,
+and each term that the author chooses and repeats.
 
 1. **Before drafting**, list the units of the whole source with their
    locations. Read the whole source. A list made from the headings or from one
    search pattern misses units
    ([[llm-failure-modes/coverage-and-semantic-drift|coverage and semantic drift]]).
+   For handwritten or visually structured sources, inspect every page image;
+   extracted text alone cannot establish the layout or the attached relations.
 2. **After drafting**, give each unit one disposition:
-   - *kept*: its location in the destination, with the same name and the same
-     defining data or the same claim;
+   - *kept*: a complete counterpart at a named destination location, with the
+     same names, defining data, construction, scope, qualifications and role.
+     A source definition remains the definition; scattered ingredients or a
+     later equivalent characterization do not retain its defining occurrence;
    - *corrected*: the three parts of `SOURCE007`;
    - *not kept*: substituted, deleted, restricted, redefined, contradicted, or
      moved to another place, which is named.
@@ -397,6 +420,14 @@ of the argument, and each term that the author chooses and repeats.
    the source defines. A term that occurs in the source and not in the
    destination is not kept. For a term that occurs in both, compare the
    defining data, because a kept name with changed data is a redefinition.
+4. **Compare the complete structures.** Read each declaration with its
+   assignment, each condition with the datum it binds, and each diagram with
+   its vertices, arrows, labels and attached questions. Compare visually
+   structured mathematical sources with the rendered destination: stacked
+   conditions, aligned mappings and vertical constructions must remain visible
+   (`PR-75`, `PR-77`, `DIA-7`). Raw source-line breaks do not establish this.
+   A name match, an equivalence proof, or the reader's ability to reconstruct
+   the source cannot replace a missing construction.
 
 Scale the account to the task. For a copy-edit or an edit of a short passage,
 the diff is the account: read each changed line against the licence
@@ -410,7 +441,9 @@ ledger file is necessary.
 
 The delivery message lists, first and by name, each unit that is corrected or
 not kept, with what stands in its place and the evidence. When the list is
-empty, the message says that every unit is kept.
+empty, the message says that every unit is kept. Reporting a loss does not
+license it: restore unauthorized omissions and substitutions before delivery.
+Only the owner's instruction can authorize keeping such a change.
 
 - The words "transferred", "migrated", "complete", "preserved", "captured",
   "faithful", and "verified" describe a delivery only when the not-kept list
@@ -427,11 +460,10 @@ empty, the message says that every unit is kept.
 not transferred, and the prose was rewritten." The message omits that the named
 structures of the source have no counterpart in the chapter.
 
-**Preferred.** "Not kept: the source's definitions of an almost Hermitian
-scheme and a Kähler scheme. The chapter states the manifold definitions from
-[reference] in their place. No error in the source's definitions is exhibited.
-Decision for the owner: restore the source's definitions, or accept the
-substitution."
+**Preferred.** "Not kept, as the owner requested: the source's definitions of
+an almost Hermitian scheme and a Kähler scheme. The replacement section states
+the manifold definitions from [reference]. This is the requested change of
+subject, not a correction of the source's definitions."
 
 ## The source outlives the agent's verdict
 
@@ -455,16 +487,22 @@ source contained.
 The question for a reviewer of a transfer is: "For each unit of the source,
 where is it in the destination, and is it the same?"
 
-- Give the reviewer the source and the destination. The reviewer makes its own
-  list of units before it reads the author's account.
+- Give the reviewer the whole source, its page images when visually structured,
+  and the destination with its rendered displays. The reviewer makes its own
+  list of complete units and their relationships before reading the author's
+  account, then performs both the defining-data and structural comparisons of
+  `SOURCE011`. Check the defining occurrence, not just whether its ingredients
+  occur somewhere in the destination.
 - A comparison of the destination with the references answers a different
   question. A destination that replaced the source with the references passes
   that comparison completely.
 - A check that asks each definition for a citation fails the new material and
   only the new material. The provenance of an author's definition is the
   source.
-- A review round that reports a unit with no counterpart stays open until the
-  unit is kept or the owner decides.
+- A missing or dismantled unit is a holding finding until restored or expressly
+  changed by the owner. A disclosure, a citation, or a claim of equivalence does
+  not close it. A review that checks correctness without source preservation
+  has not completed the transfer review.
 - When one transfer is found to have substituted, restricted, or deleted a
   notion, every transfer made by the same method is unverified. Check each
   against its source before its source is removed or its report is relied on.

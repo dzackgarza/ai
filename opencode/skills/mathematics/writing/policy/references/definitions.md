@@ -1768,14 +1768,15 @@ The test is a comparison. Write the defining data of the two definitions
 side by side: the underlying object, the structure, the conditions, the
 class over which the definition ranges.
 
-- The data agree, or an equivalence is proved or cited. The object is
-  the literature's object. The standard name, symbol, and formulation
-  are used with their citation (`TERM-20`).
-- The data differ. The object is the author's. The definition stays as
-  the author states it, the definition says that the term is the document's
-  own (`TERM-20`), and the literature's notion enters after it as a
-  proposition or an example: the case that the new definition recovers,
-  with a proof, or recorded as a claim to prove.
+- The defining data and construction agree, and the source uses the
+  literature's notion. Use its standard name, symbol and formulation with the
+  citation (`TERM-20`), within the operation's licence (`SOURCE001`).
+- The defining construction differs, whether or not an equivalence is known.
+  Keep the defining occurrence, data, name and generality of the source.
+  State a proved equivalence, with its hypotheses, as a proposition after it (`DEF-22`);
+  a special case belongs in an example. A relation not established stays a
+  claim to prove. Neither the equivalence nor its citation authorizes making
+  the literature's construction primary and calling the source's equivalent.
 
 Three things are not grounds for the first branch when the data differ.
 

@@ -253,6 +253,19 @@ whose subject is the document, its conventions, or its own content —
 rather than the mathematics — states nothing. Delete it, or replace it
 with the mathematical content it announces.
 
+Apply the same test to added explanations: a sentence merely restating a
+displayed definition, announcing that changing conditions changes the objects,
+or announcing flexibility without defining or using the variant adds no
+mathematical content. Delete it. Retain a consequence when it supplies an actual inference
+used in the argument; state that inference precisely. Citations and categorical
+vocabulary do not supply a missing inference.
+
+Observed in `dzackgarza/research` at `25d5461a368baec003a96c0798000513b15e4839`,
+`writing/talks/2026-12-k3-moduli/main.md`, "Families as a moduli functor":
+"These choices specify which families the moduli object classifies."
+The defining conditions already specify those families. Delete the sentence
+and retain the defining construction.
+
 **Banned:** "This name is a convention used here and in the lattice
 database."; "The quadratic character itself is standard."; "We recall the
 following well-known construction."; "The field called `index` stores the

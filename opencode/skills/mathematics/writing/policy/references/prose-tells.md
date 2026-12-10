@@ -2805,8 +2805,8 @@ exact, coexact, fiber, or cofiber sequence, or an equation the text refers
 to by number — not because the expression feels important. A complete
 sequence is structural mathematics: its objects, maps, and exactness must
 be visible as one unit, so it is always displayed. Use an aligned display
-when a multi-map sequence needs more than one line. Inline is the default
-for non-sequential expressions: a short type signature
+when a multi-map sequence needs more than one line. For newly authored bare
+declarations, inline is the default: a short type signature
 ($\iota_v\colon\langle v\rangle\to L$), an isolated object
 ($\qty(v^\perp)^{\mathrm{nd}}$), and a one-line identity
 ($A_L=\operatorname{coker}(b^\sharp)$) belong inline in the sentence
@@ -2819,6 +2819,14 @@ no subject and no claim (`PR-65`). Importance is not display-worthiness:
 an equation earns display by being numbered and referenced, by needing
 alignment, or by being a derivation; a "key" object that none of these
 hold is named inline and defined at its defining occurrence (`DEF-26`).
+
+A stacked comprehension and a vertical family inside a defining assignment
+already have visual structure. Keep the source's rows of conditions, their
+binding to the data, and its vertical construction. Do not flatten them into
+a horizontal predicate or inline arrow because the same ingredients can be
+recovered. Use mathematical row breaks and alignment; newlines in Markdown
+alone do not create rows. In a source transfer, preserve this layout under
+`SOURCE011`; incidental spacing and page breaks may change with the medium.
 
 **Banned:** a complete exact, coexact, fiber, or cofiber sequence inline in
 a sentence; a lone type signature or isolated object on its own display
@@ -2991,6 +2999,14 @@ signature and an assignment is one `aligned` display, the signature on
 the first line and the assignment on the second, aligned at the arrows;
 compressing both onto one line with a `\qquad` is the same fragment
 with the seam hidden.
+
+A source functor declaration retains its full domain, codomain, variance,
+varying inputs, core annotations and supplied assignment rows together.
+A formula for $F(T)$ alone does not retain that declaration; nor does prose
+saying that the construction is functorial. Keep a diagram inside the assigned
+object there (`DIA-7`). Compare these data with the source before introducing
+an opposite category, a different target, or an action on morphisms that the
+source does not state (`SOURCE007`, `SOURCE011`).
 
 Observed in `dzackgarza/research` (working tree over `26d4e303bc`):
 `research/category-theory/framework/Bilinear-and-Quadratic-Forms.md`,

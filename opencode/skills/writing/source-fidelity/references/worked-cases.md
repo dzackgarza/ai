@@ -9,6 +9,7 @@ exercises in other domains.
 ## Contents
 
 - [Research notes become a book chapter](#research-notes-become-a-book-chapter)
+- [Typed constructions in handwritten notes](#typed-constructions-in-handwritten-notes)
 - [One case for each operation](#one-case-for-each-operation)
 - [When the change is correct](#when-the-change-is-correct)
 - [Transfer exercises](#transfer-exercises)
@@ -152,6 +153,63 @@ The message to the owner has this form:
 > every scheme. I exhibit no counterexample, so the claim stands in the chapter
 > as a claim to prove. Open questions recorded: an integrability theorem on a
 > scheme; positivity away from real points. The note files are in place.
+
+## Typed constructions in handwritten notes
+
+**Source and destination.** In `dzackgarza/research`,
+[the source comparison](https://github.com/dzackgarza/research/blob/97acb15cacb859fdbbcca5b46a2d9407d9db70d5/writing/talks/2026-12-k3-moduli/source-comparison.md),
+findings 1–5, reproduces the handwritten displays and compares them with
+`writing/talks/2026-12-k3-moduli/main.md` at
+`0b29425aeb4af85857334714f5c7643bcdeb2ce2`.
+The analytic-family definition has this organization:
+
+```latex
+\begin{aligned}
+F_{K3}:\operatorname{An}_{\mathbb C}
+&\longrightarrow \operatorname{Grpd}_{\infty},\\
+T&\longmapsto
+\left\{
+\left.
+\begin{matrix}
+X\\ \downarrow\\ T
+\end{matrix}
+\ \right|\
+\begin{matrix}
+\text{proper, holomorphic, smooth}\\
+X_s\text{ diffeomorphic to a K3}
+\end{matrix}
+\right\}.
+\end{aligned}
+```
+
+**Banned.** Replace the display by a formula for
+$F_{K3}(T)$ with an inline $X\to T$ and a horizontal
+predicate. Mentioning the analytic category and functoriality elsewhere does
+not restore the typed declaration, the two-row assignment or the vertical
+family. The retained predicates need not be false for this transfer to fail.
+
+**Preferred.** Retain the complete declaration and its rows, the vertical
+family, and the conditions in their assigned position. Compare the rendered
+result with the source page. The transcription above preserves the written
+signature; any change to its variance needs the correction procedure.
+
+**Policy.** The whole display is a unit (`SOURCE011`); `PR-75` and `PR-77`
+preserve its visual structure and typed assignment. The same comparison
+applies inside a diagram and across the argument:
+
+| Source unit | A failed transfer | Required counterpart |
+| --- | --- | --- |
+| Common-apex span, with a torsor condition on one arm | A comma-separated list of a torsor and an equivariant map | The span with its shared vertex and arm-specific conditions (`DIA-7`) |
+| Full Hodge functor in one notebook; parameter space and quotient in another | Keep the parameter-space account and treat it as both formulations | Both source formulations, with their varying or fixed inputs and an established relation where available (`SOURCE001`, `SOURCE007`) |
+| Primitive cohomology defined by a cup-product kernel | Define it by an orthogonal complement; give the kernel later | The kernel at its defining occurrence; a justified characterization afterwards (`DEF-51`) |
+| A geometric action with target $\operatorname{Aut}(X)$ | Reuse its symbol for a cohomological representation | The source action with its target; name and relate an induced representation separately (`SOURCE007`) |
+| A general stable-pair construction, its forgetful section and a specialization | A fixed-degree K3 construction, with the general case made a later question | The general construction with its maps, followed by its specialization (`SOURCE003`, `SOURCE010`) |
+| A combined moduli comparison or an annotated cone sketch | Related topics or a different hyperplane picture elsewhere | The complete comparison or sketch, including its arrows, regions and attached questions (`SOURCE011`, `DIA-7`) |
+
+The remaining cases are documented in findings 6, 11, 16–20 of the same
+comparison. A source-first review checks these complete counterparts
+(`SOURCE014`); finding each topic name or checking each citation does not
+establish that the source construction survived.
 
 ## One case for each operation
 
