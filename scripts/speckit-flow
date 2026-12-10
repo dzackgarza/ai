@@ -1006,6 +1006,19 @@ def main() -> None:
                     existing = run_inputs(row["run_id"])
                     if row["workflow_id"] == "research-task" and existing.get("feature_directory") == args.feature and existing.get("work_unit") != identity and set(existing.get("task_ids", "").split(",")) & set(args.tasks.split(",")):
                         raise SystemExit("An overlapping assigned task already has a native run.")
+            if args.workflow == "openmath-orchestrator":
+                open_cycles = [
+                    r for r in active_graphs
+                    if r["workflow_id"] == "openmath-orchestrator"
+                    and r["status"] not in {"completed", "aborted"}
+                    and r["run_id"] != args.supersede
+                    and "publish_index_result" in run_inputs(r["run_id"])
+                ]
+                if len(open_cycles) > 1:
+                    raise SystemExit("Open cycles " + ", ".join(r["run_id"] for r in open_cycles) + " drive one fleet; complete all but one.")
+                if open_cycles:
+                    output(describe(current(open_cycles[0]["run_id"]), include_context=True, holder=args.holder))
+                    return
             if args.supersede:
                 predecessor = current(args.supersede)
                 if args.workflow in {"writing", "owner-sdd", "decompose"}:
