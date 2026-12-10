@@ -1085,6 +1085,7 @@ runs.
 | `stalled` | The holder got the run twice and did not advance it. |
 | `blocked` | A stage or a failed step of the run has a recorded blocker. |
 | `failed` | A native step failed, and the run does not wait for a review. |
+| `exhausted` | The run ended at its graph's exhaustion step; its work unit needs a successor run (`--supersede`). |
 | `unsettled` | A proof run used its budget and did not settle its proposition. |
 | `retired_workflow` | The run uses a retired graph; its task needs a successor run. |
 

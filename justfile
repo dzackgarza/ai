@@ -271,8 +271,8 @@ test-speckit-recovery:
     python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
-test-research-task-workflow:
-    python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py"
+test-research-task-workflow case="":
+    python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py" {{ case }}
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.1.0
+  version: 5.2.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -94,13 +94,13 @@ steps:
     send that chat: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow start --workflow
     disk-repair --holder CHAT vm-disk:STAMP`, where CHECKOUT is the first key of the project''s index,
     or `.` when the index has no key, and STAMP is the present UTC time as YYYYMMDDTHHMM. When the index
-    has a disk-repair entry in another state (blocked, stalled, failed, retired_workflow), the line also
-    has `--supersede RUN_ID` with the run of the newest such entry, in the checkout of that entry: the
-    new pass replaces the run that stopped. The message is that one command line, copied exactly with
-    the names filled in, and nothing else: no task text, no summary, no finding and no opinion go through
-    chat. The command''s own output tells the chat what to do. This gate runs in every cycle, whatever
-    the capacity: each project measures the disk once a day. The run is one pass: it measures the disk
-    and, when the disk is more than 80% used or a project home holds a copy of the research environment,
+    has a disk-repair entry in another state (blocked, stalled, failed, exhausted, retired_workflow),
+    the line also has `--supersede RUN_ID` with the run of the newest such entry, in the checkout of that
+    entry: the new pass replaces the run that stopped. The message is that one command line, copied exactly
+    with the names filled in, and nothing else: no task text, no summary, no finding and no opinion go
+    through chat. The command''s own output tells the chat what to do. This gate runs in every cycle,
+    whatever the capacity: each project measures the disk once a day. The run is one pass: it measures
+    the disk and, when the disk is more than 80% used or a project home holds a copy of the research environment,
     names the writer of each store and corrects what its project owns. Its entry is then a lane, and the
     lane loop continues it. Do not delete anything on the worker yourself. sent: at least one line went
     out. none: each project with an idle chat and an index has a disk-repair run in progress or a measurement
@@ -146,8 +146,8 @@ steps:
       tree_error: a project has a free chat and `itree next OWNER/REPO` exits with an itree finding; this
       comes before task_ready of that project. Only `itree next` names work: when it names none, no task
       of that project is ready, and no tasks.md, issue list or other file chooses one. none_due: no entry
-      is due. An entry in state review_running, review_failed, blocked, stalled or retired_workflow is
-      not due, and neither is an entry whose holder chat is busy. stalled: the holder got the run twice
+      is due. An entry in state review_running, review_failed, blocked, stalled, exhausted or retired_workflow
+      is not due, and neither is an entry whose holder chat is busy. stalled: the holder got the run twice
       and did not advance it. When capacity is low_disk, an entry is due only as no_index, or when its
       work unit starts with `vm-disk`, or when it is a review whose request directory is in the run directory
       of such an entry: the other lanes wait until the disk has room.'
@@ -268,10 +268,11 @@ steps:
           RUN_ID --holder CHAT`. Otherwise bind the task (runbook, Binding an assignment) and send the
           chat the start command that the runbook gives for its domain, after `git -C ~/ai pull -q --ff-only
           && cd ~/repo/CHECKOUT && `, with --holder CHAT, and with --supersede RUN_ID when the task has
-          a retired_workflow entry: the statement workflow when a mathematical task has no completed statement
-          run, the proof workflow with --budget otherwise.. The message is that one command line, copied
-          exactly with the names filled in, and nothing else: no task text, no summary, no finding and
-          no opinion go through chat. The command''s own output tells the chat what to do.'
+          a retired_workflow or exhausted entry: the statement workflow when a mathematical task has no
+          completed statement run, the proof workflow with --budget otherwise.. The message is that one
+          command line, copied exactly with the names filled in, and nothing else: no task text, no summary,
+          no finding and no opinion go through chat. The command''s own output tells the chat what to
+          do.'
         options:
         - sent
         - reject

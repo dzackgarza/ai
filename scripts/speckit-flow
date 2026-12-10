@@ -40,6 +40,7 @@ EXHAUSTION_STEPS = {
     "task-not-complete-failure", "planning-not-delivered-failure",
     "cycle-not-reconciled-failure", "task-planning-flaw-failure",
     "decomposition-not-complete-failure", "proposition-not-settled-failure",
+    "floor-not-met-failure",
 }
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
@@ -492,7 +493,12 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
         entry["request"] = str(request)
         entry["state"] = "review_" + reviews.get(request.resolve(), "pending")
     elif state["status"] == "failed":
-        entry["state"] = "unsettled" if name == "proposition-not-settled-failure" else "failed"
+        if name == "proposition-not-settled-failure":
+            entry["state"] = "unsettled"
+        elif name in EXHAUSTION_STEPS:
+            entry["state"] = "exhausted"
+        else:
+            entry["state"] = "failed"
     elif request and name.startswith("await-"):
         entry["request"] = str(request)
         entry["state"] = "review_issued"
