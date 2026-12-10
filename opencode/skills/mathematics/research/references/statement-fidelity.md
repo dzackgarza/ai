@@ -47,12 +47,21 @@ Operational notes:
 
 ## Inspect the statement and its definitions before proof work
 
+For source reconstruction, apply `SOURCE003` and `SOURCE011` in
+[[writing/source-fidelity/source-fidelity|source fidelity]]. Compare defining
+data and chosen constructions under `SOURCE007` and
+[[mathematics/writing/policy/references/definitions|`DEF-51`]]. The independent
+statement reviewer applies `SOURCE014` through the native statement-review
+policies. The formal counterparts are the complete Lean declarations and their
+defining bodies. Inspect the source's page images to recover visually structured
+mathematics under `SOURCE011`; express those data in Lean's native syntax.
+
 - Everything in `Challenge.lean` is trusted, **including its definitions**. A
   misformalized definition inside the challenge file is invisible to
   comparator (`Anderson-Conjecture` defines `IsQuasiComplete` inside the
-  trusted file — source review must inspect that definition). Prefer
-  Mathlib vocabulary; every bespoke definition in the trusted file is a new
-  source-correspondence obligation in the statement workflow.
+  trusted file — source review must inspect that definition). Reuse
+  Mathlib definitions under `SOURCE007` and `DEF-51`; every bespoke definition
+  in the trusted file is a new source-correspondence obligation in the statement workflow.
 - **Audit the statement before spending prover time.** The cheapest,
   highest-leverage gate in the whole pipeline: a statement-level audit of
   `kim-em/erdos-unit-distance` caught two bugs in `key_inequality` before any

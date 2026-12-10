@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: review
   name: Independent review of one frozen request
-  version: 1.0.0
+  version: 1.0.1
   description: A fresh agent judges one frozen review request against the registered policies and writes
     the verdict into the request directory.
 requires:
@@ -28,12 +28,12 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: 62cd970c27f329c67db1349ca5af1b73ac31466c
+    REVIEW_POLICIES_BLOB: fbaa3450cc1e86163ec866aaccdf3c8216c447b5
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
 
-    helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+    helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
     python3 -c "$helper" review-bind "$REVIEW_REQUEST"'
@@ -55,12 +55,12 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: 62cd970c27f329c67db1349ca5af1b73ac31466c
+    REVIEW_POLICIES_BLOB: fbaa3450cc1e86163ec866aaccdf3c8216c447b5
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
 
-    helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+    helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
     python3 -c "$helper" review-reconstruction "$REVIEW_REQUEST"'
@@ -88,12 +88,12 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: 62cd970c27f329c67db1349ca5af1b73ac31466c
+    REVIEW_POLICIES_BLOB: fbaa3450cc1e86163ec866aaccdf3c8216c447b5
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
 
-    helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+    helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
     python3 -c "$helper" review-issue "$REVIEW_REQUEST" "$REVIEW_RUN_ID"'

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.0.0
+  version: 3.0.1
   description: Mathematical statement and definition work releases an independently reviewed, native-checked
     and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
@@ -116,7 +116,7 @@ steps:
     run: 'set -eu
 
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
       printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"'
@@ -148,16 +148,17 @@ steps:
         Discover available Lean agent tools from their real help and repository instructions, and use
         library retrieval before creating definitions. Apply steps 1 to 3 of the section Proof discovery
         in opencode/skills/mathematics/research/research.md to the definitions and the statement: read
-        the actual sources and formalizations, and check them before reuse. Read the Literature Links
-        procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search existing annotations
-        by the exact source work, numbered result and declaration; resolve each relevant endpoint and
-        compare the actual mathematics before defining P. Record useful correspondences in the existing
-        source context, not in the independent reviewer briefing. A match may guide definition reuse but
-        does not establish a proof of P. Ground tool choice in the installed interfaces, including the
-        effective Google formal-papers agent workflow. Do not replace the intended mathematics by a prose
-        verdict, record of desired conclusions, chosen weaker statement, missing-case assumption or new
-        axiom. Cover the whole assigned task set. This workflow defines P and its prerequisites; it does
-        not attempt the proof or disproof. Commit attributable source as required, preserve unrelated
+        the actual sources and formalizations, and check them before reuse. Read opencode/skills/mathematics/research/references/statement-fidelity.md;
+        apply SOURCE003, SOURCE007, SOURCE011 and DEF-51 when reconstructing the assigned source and its
+        defining objects. Read the Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links.
+        Search existing annotations by the exact source work, numbered result and declaration; resolve
+        each relevant endpoint and compare the actual mathematics before defining P. Record useful correspondences
+        in the existing source context, not in the independent reviewer briefing. A match may guide definition
+        reuse but does not establish a proof of P. Ground tool choice in the installed interfaces, including
+        the effective Google formal-papers agent workflow. Do not replace the intended mathematics by
+        a prose verdict, record of desired conclusions, chosen weaker statement, missing-case assumption
+        or new axiom. Cover the whole assigned task set. This workflow defines P and its prerequisites;
+        it does not attempt the proof or disproof. Commit attributable source as required, preserve unrelated
         work, and record actual source/library locators, commands and feature-repository commits in the
         existing native context. The next native step must compile and check the actual proposition before
         the independent fidelity review. Submit only when that concrete definition is ready. Write premises.json
@@ -192,7 +193,7 @@ steps:
       run: 'set -eu
 
 
-        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
         printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - freeze "$REVIEW_RUN_ID"'
@@ -232,7 +233,7 @@ steps:
       run: 'set -eu
 
 
-        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
         printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - premises "$REVIEW_RUN_ID"'
@@ -258,7 +259,7 @@ steps:
       run: 'set -eu
 
 
-        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
         printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID"
@@ -302,7 +303,7 @@ steps:
       run: 'set -eu
 
 
-        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
         printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"'
@@ -360,7 +361,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
       python3 -c "$helper" capture "$REVIEW_RUN_ID"'
   - id: intake
@@ -395,7 +396,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
       python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
   - id: planning-loop
@@ -460,7 +461,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" design'
         - id: await-design-review
@@ -498,7 +499,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: design-is-ready
@@ -561,7 +562,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec'
           - id: await-spec-review
@@ -599,7 +600,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: spec-is-ready
@@ -649,7 +650,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
             python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan'
         - id: await-plan-review
@@ -687,7 +688,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
             python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
         - id: plan-is-accepted
@@ -737,7 +738,7 @@ steps:
                   REVIEW_ALLOCATION: '{{ inputs.allocation }}'
                 run: 'set -eu
 
-                  helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+                  helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
                   python3 -c "$helper" published "$REVIEW_DIRECTORY"'
   - id: planning-not-delivered

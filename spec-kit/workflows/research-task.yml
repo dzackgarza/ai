@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-task
   name: Execute an assigned Spec Kit task round
-  version: 3.0.0
+  version: 3.0.1
   description: A mathematical task settles its fixed proposition within an attempt budget, or ends unsettled
     with a checked reduction or a diagnosis; other domains execute their assigned task.
 requires:
@@ -125,7 +125,7 @@ steps:
     run: 'set -eu
 
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
       printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"'
@@ -149,7 +149,7 @@ steps:
     run: 'set -eu
 
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
       printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - check-plan'
@@ -286,7 +286,7 @@ steps:
         run: 'set -eu
 
 
-          helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+          helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
           printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - check-plan'
@@ -455,7 +455,7 @@ steps:
           run: 'set -eu
 
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
             printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID"
@@ -502,7 +502,7 @@ steps:
           run: 'set -eu
 
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
             printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"'
@@ -561,7 +561,7 @@ steps:
       run: 'set -eu
 
 
-        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
 
         printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - complete-mathematical
@@ -595,7 +595,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
       python3 -c "$helper" capture "$REVIEW_RUN_ID"'
   - id: freeze-request
@@ -617,7 +617,7 @@ steps:
       REVIEW_ALLOCATION: '{{ inputs.allocation }}'
     run: 'set -eu
 
-      helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
       python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
   - id: execution-loop
@@ -650,7 +650,7 @@ steps:
         REVIEW_ALLOCATION: '{{ inputs.allocation }}'
       run: 'set -eu
 
-        helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
         python3 -c "$helper" check-plan'
     - id: execute-bound-task
@@ -711,7 +711,7 @@ steps:
             REVIEW_ALLOCATION: '{{ inputs.allocation }}'
           run: 'set -eu
 
-            helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
             python3 -c "$helper" check-plan'
         - id: review-fixed-task
@@ -739,7 +739,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" prepare "$REVIEW_RUN_ID" result'
           - id: await-result-review
@@ -779,7 +779,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: deliver-accepted-task
@@ -840,7 +840,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" published "$REVIEW_DIRECTORY"'
           - id: independent-external-delivery
@@ -871,7 +871,7 @@ steps:
                 REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               run: 'set -eu
 
-                helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+                helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
                 python3 -c "$helper" prepare "$REVIEW_RUN_ID" delivery'
             - id: await-delivery-review
@@ -911,7 +911,7 @@ steps:
                 REVIEW_ALLOCATION: '{{ inputs.allocation }}'
               run: 'set -eu
 
-                helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+                helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
                 python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: complete-delivered-task
@@ -960,7 +960,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
         - id: verify-external-completion
@@ -990,7 +990,7 @@ steps:
               REVIEW_ALLOCATION: '{{ inputs.allocation }}'
             run: 'set -eu
 
-              helper="$(git -C "$HOME/ai" cat-file blob edf71382a6073990dfc35e4178dfc0ba83ca877e)"
+              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
               python3 -c "$helper" complete "$REVIEW_DIRECTORY"'
     - id: return-to-planning

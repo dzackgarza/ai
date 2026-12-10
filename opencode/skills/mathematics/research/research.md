@@ -67,6 +67,9 @@ sections. For TeX, follow the active includes and macros through the compiled
 document. Cite the source version and precise locator in the existing specification
 and corresponding Lean declaration documentation.
 
+Read [[mathematics/research/references/statement-fidelity|statement fidelity]]
+before reconstructing the source and selecting its Lean representation.
+
 Search Mathlib, TauCeti, Cslib, CslibFrontier, PaperLib and `lean-categories` before
 introducing definitions or lemmas. Discover the available upstream interfaces below
 from the harness's tool schemas and actual installed commands. Inspect the returned

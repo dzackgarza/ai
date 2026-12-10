@@ -288,8 +288,8 @@
         "lattice-records",
         "research-contract"
       ],
-      "question": "Is every object in the expanded proposition (carrier, structure, map, category) the object of the source statement?",
-      "source": "proposition.txt, statement-source.lean and the source statement",
+      "question": "Is every object in the expanded proposition (carrier, structure, map, category) the object of the source statement, with every assigned source construction retained under SOURCE011 and SOURCE014?",
+      "source": "proposition.txt, statement-source.lean and the source statement; $HOME/ai/opencode/skills/mathematics/research/references/statement-fidelity.md (SOURCE011, SOURCE014)",
       "on_fail": "repair"
     },
     {
@@ -325,7 +325,7 @@
         "research-contract"
       ],
       "question": "Does P have the quantifier order and the full conclusion of the source statement: every case and each direction that the assignment asks for?",
-      "source": "proposition.txt and the source statement",
+      "source": "proposition.txt and the source statement; $HOME/ai/opencode/skills/mathematics/research/references/statement-fidelity.md (SOURCE003, SOURCE007)",
       "on_fail": "repair"
     },
     {
@@ -342,8 +342,8 @@
         "lattice-records",
         "research-contract"
       ],
-      "question": "Does each project or library definition that P uses mean what the source means by that term?",
-      "source": "statement-source.lean and the definitions that it imports",
+      "question": "Does each project or library definition that P uses retain the source's defining data and chosen construction under SOURCE007 and DEF-51?",
+      "source": "the source definitions, statement-source.lean and the definitions that it imports; $HOME/ai/opencode/skills/mathematics/research/references/statement-fidelity.md (SOURCE007, DEF-51)",
       "on_fail": "repair"
     },
     {
@@ -379,7 +379,7 @@
         "research-contract"
       ],
       "question": "Does P use the existing project and library declarations for its objects, in the repository's definition-first order, with no second definition of an object that exists?",
-      "source": "statement-source.lean; the repository constitution and its reuse rule",
+      "source": "statement-source.lean; the repository constitution and its reuse rule; $HOME/ai/opencode/skills/mathematics/research/references/statement-fidelity.md (DEF-51)",
       "on_fail": "repair"
     },
     {
