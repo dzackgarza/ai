@@ -480,9 +480,7 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
         return entry
     block = (directory / "block").read_text().strip() if (directory / "block").is_file() else inputs.get("block_reason")
     if block:
-        entry["state"] = "blocked"
         entry["block"] = block
-        return entry
     prepared = [
         Path(result["output"]["data"]["directory"]) for key, result in state["step_results"].items()
         if step_name(key).startswith("prepare-") and step_name(key).endswith("-review") and result["status"] == "completed"
@@ -492,6 +490,11 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
     if request and waits and not (request / "verdict.json").is_file():
         entry["request"] = str(request)
         entry["state"] = "review_" + reviews.get(request.resolve(), "pending")
+    elif request and name.startswith("await-") and state["status"] != "failed":
+        entry["request"] = str(request)
+        entry["state"] = "review_issued"
+    elif block:
+        entry["state"] = "blocked"
     elif state["status"] == "failed":
         if name == "proposition-not-settled-failure":
             entry["state"] = "unsettled"
@@ -499,9 +502,6 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
             entry["state"] = "exhausted"
         else:
             entry["state"] = "failed"
-    elif request and name.startswith("await-"):
-        entry["request"] = str(request)
-        entry["state"] = "review_issued"
     if entry["state"] in {"paused", "review_issued"} and entry.get("handed", 0) >= HANDOVERS:
         entry["state"] = "stalled"
     return entry
