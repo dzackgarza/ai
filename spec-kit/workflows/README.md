@@ -60,7 +60,9 @@ independently accepted final contribution use the same native shell steps.
 The native commit step records the actual SHA, tree and parent as its JSON
 output. The native push step updates the existing owned `main` directly and
 verifies the remote SHA. The hooks require the executing native Git step and
-check the outgoing revisions against the run's recorded commit results.
+accept an outgoing revision only when a native run of the repository holds
+the result of the commit step that made it. One run's push therefore also
+publishes the earlier native commits of other runs on the shared `main`.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
@@ -82,8 +84,8 @@ The `execute` gate of `owner-sdd` lands one unit per pass, in the order of
 the feature's task list. After each unit the graph commits the staged paths
 and pushes that commit, then returns to `execute` for the next unit. Every
 unit is pushed, not only a milestone: the push hook accepts an outgoing
-revision only when the run holds the result of the native commit step that
-made it, and the run keeps one result for a step that repeats in a loop. A
+revision only when a native run holds the result of the native commit step
+that made it, and a run keeps one result for a step that repeats in a loop. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
 checks, the run stops at that step; the worker corrects the same unit,

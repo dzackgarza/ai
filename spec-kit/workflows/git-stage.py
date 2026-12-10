@@ -62,7 +62,7 @@ def guard_push(url: str, refs: Path) -> None:
     rows = [line.split() for line in refs.read_text().splitlines() if line]
     if not rows:
         return
-    run, _, state = active_stage("push")
+    active_stage("push")
     remote = destination()
     if not remote or url != git("remote", "get-url", "--push", remote):
         raise ValueError("The push destination differs from the workflow's owned remote.")
@@ -74,14 +74,15 @@ def guard_push(url: str, refs: Path) -> None:
     subprocess.run(["git", "merge-base", "--is-ancestor", old, new], check=True)
     recorded = {
         result.get("output", {}).get("data", {}).get("commit")
-        for name, result in state.get("step_results", {}).items()
+        for path in RUNS.glob("*/state.json")
+        for name, result in json.loads(path.read_text()).get("step_results", {}).items()
         if any(part.startswith("git-commit-") for part in name.split(":"))
         and result.get("status") == "completed"
         and result.get("output", {}).get("data")
     }
     missing = set(git("rev-list", f"{old}..{new}").splitlines()) - recorded
     if missing:
-        raise ValueError(f"Run {run} has no native commit result for outgoing revisions: {', '.join(sorted(missing))}")
+        raise ValueError(f"No native run has a commit result for outgoing revisions: {', '.join(sorted(missing))}")
 
 
 def execute(operation: str) -> None:
