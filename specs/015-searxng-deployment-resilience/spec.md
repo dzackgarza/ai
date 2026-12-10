@@ -2,8 +2,6 @@
 
 **Issue**: [dzackgarza/ai#1](https://github.com/dzackgarza/ai/issues/1), section "Current contract".
 
-This feature has `spec.md` and `tasks.md` and no `plan.md`, as the other short specifications of 2026-12-09.
-
 ## Problem
 
 The deployment on `rack` answers again (nginx, uWSGI and Valkey are active). A live query returns 20 results, all from `braveapi`. DuckDuckGo fails with an HTTP connection error, Startpage is suspended for CAPTCHA, and Wikidata is denied. Search depends on one free-tier provider with a quota.
@@ -54,7 +52,7 @@ The fork holds engine code and the operations notes. The host file `/etc/searxng
 
 - The measurement output exists before and after the configuration change, from live requests.
 - The run with `braveapi` disabled has relevant default results for each of the three queries, and at least two independent engines with relevant results for each query (FR-002).
-- The operations notes state the FR-003 values, and the settings record of the final measurement shows them.
+- The operations notes state the FR-003 values, and the settings record of the final measurement shows `limiter: false` and no `suspended_times` override.
 - The harness search of FR-006 is recorded on #1 with its engine attribution.
 
 ## Out of scope
