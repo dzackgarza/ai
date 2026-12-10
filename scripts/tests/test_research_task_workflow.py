@@ -67,7 +67,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 "GIT_COMMITTER_NAME": "Workflow fixture",
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
                 "SPECIFY_INIT_DIR": str(workspace),
-                "UV_CACHE_DIR": os.environ.get("UV_CACHE_DIR", str(Path.home() / ".cache/uv")),
+                "UV_CACHE_DIR": subprocess.check_output(["uv", "cache", "dir"], text=True).strip(),
                 "UV_PYTHON_INSTALL_DIR": os.environ.get("UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")),
             }
 
@@ -355,7 +355,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             command(runner, "block", state["run_id"], failed_step, "fixture cause")
             index = json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
             blocked = next(entry for entry in index if entry["run_id"] == state["run_id"])
-            self.assertEqual((blocked["state"], blocked["block"]), ("blocked", "fixture cause"))
+            self.assertEqual((blocked["state"], blocked["block"]), ("review_pending", "fixture cause"))
             held = command(runner, "resume", state["run_id"], ok=False)
             self.assertIn("speckit-flow unblock", held.stderr + held.stdout)
             command(runner, "unblock", state["run_id"], failed_step, "fixture resolution")
