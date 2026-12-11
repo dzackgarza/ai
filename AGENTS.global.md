@@ -297,3 +297,54 @@ Editing `AGENTS`, prompt, skill, directive, or policy text follows the writing w
 
 - **Memory:** Central `agent-memory` vault via `agent-memory` CLI only. Write when I ask or state a durable expectation, in my terms; public-direction decisions also go to the owning GitHub issue or wiki page.
 - **Tools:** URL screenshots → `shot-scraper`; symbolic refactors → `ast-grep` (pattern search, body replacement, insertion before or after a symbol, rename by syntax) or the harness LSP tool. Never text substitution. Serena is not installed.
+
+## SSH mesh: laptop, rack, and Oma
+
+**Laptop** is `bahamut`. **Rack** is `racknerd-dd7c4e1` at `107.174.66.115`. **Oma** is the Omalauncher Arch Linux proot on the Pixel 10; its SSH user is `oma` and its home is `/root`. The SSH user on laptop and rack is `dzack`. Saved keys authenticate all of them. No account password or private-key passphrase prompt is required during login.
+
+Use these commands from the machine shown at the left:
+
+```sh
+# Laptop -> rack
+ssh dzack@rack
+
+# Rack -> laptop
+ssh -F ~/.config/bahamut-login/client.conf bahamut
+
+# Laptop -> Oma
+ssh omalauncher
+
+# Rack -> Oma
+ssh -o 'ProxyCommand=/usr/local/bin/cloudflared access ssh --hostname %h' oma@omalauncher-ssh.dzackgarza.com
+
+# Oma -> rack
+ssh dzack@107.174.66.115
+
+# Oma -> laptop
+ssh -o 'ProxyCommand=cloudflared access ssh --hostname %h' dzack@bahamut-ssh.dzackgarza.com
+```
+
+The Cloudflare hostnames are not direct TCP/22 endpoints. Use `cloudflared access ssh` for them; a direct `ssh <cloudflare-hostname>` bypasses that transport. On the laptop, `omalauncher` is an SSH-config alias with user `oma` and the same `ProxyCommand`. On Oma, `cloudflared` resolves to `/usr/bin/cloudflared`; on rack, it is `/usr/local/bin/cloudflared`.
+
+### Saved keys and service owners
+
+- Oma's client identity is `/root/.ssh/id_ed25519`; its corresponding public key is authorized for `dzack` on rack and in `/home/dzack/.config/reverse-sshd/authorized_keys` on laptop. Oma's incoming keys are in `/root/.ssh/authorized_keys`. Private keys and Cloudflare credential JSON stay on their owning machines.
+- Oma's SSH server is `/usr/local/sbin/dropbear`, built with Termux's PTY fix and `DROPBEAR_REEXEC=0`; use that build for interactive shells. Cloudflared publishes `ssh://localhost:8022` as `omalauncher-ssh.dzackgarza.com`, using `/var/lib/omalauncher-cloudflared/config.yml`. Its Dropbear host key, PID, and log live under `/var/lib/omalauncher-ssh/`.
+- Laptop's SSH listener uses `/home/dzack/.config/reverse-sshd/sshd_config` on `127.0.0.1:22222`. Cloudflared publishes it as `bahamut-ssh.dzackgarza.com`, using `/home/dzack/.cloudflared/bahamut-ssh.yml`. The persistent user unit is `bahamut-ssh-cloudflared.service`; check it with `systemctl --user is-active bahamut-ssh-cloudflared.service`.
+- Rack's existing direct SSH route and rack↔laptop reverse-tunnel client are the current paths. Keep rack's `Warning: remote port forwarding failed for listen port 2222` diagnosis separate from login success when checking commands; `rack` can report that warning and still complete SSH commands.
+
+Oma's proot does not boot systemd. If its listener or Cloudflared process stops, run these commands from an Oma proot shell, not from behind the broken SSH path:
+
+```sh
+nohup setpriv --reuid="$(id -u oma)" --regid="$(id -g oma)" --clear-groups \
+  /usr/local/sbin/dropbear -F -E -s -w -p 8022 \
+  -P /var/lib/omalauncher-ssh/dropbear.pid \
+  -r /var/lib/omalauncher-ssh/dropbear_host_key \
+  > /var/lib/omalauncher-ssh/dropbear.log 2>&1 &
+
+nohup cloudflared --no-autoupdate \
+  --config /var/lib/omalauncher-cloudflared/config.yml tunnel run \
+  > /var/lib/omalauncher-cloudflared/cloudflared.log 2>&1 &
+```
+
+Start only the stopped process; a second Dropbear on port 8022 fails with `Address already in use`. After repairing a direction, add `-o BatchMode=yes` to its documented client command and use `id -un; hostname` as the remote command. This checks both transport and key authentication.
