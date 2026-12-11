@@ -56,7 +56,9 @@ version.
 3. **Map each model with a v5.0.1 row.**
    `score = 50 + k × (AA − A50)`, rounded to an integer, and at least 0.
    The same line continues below the 50 anchor. Use the configuration the
-   provider serves; if that is unknown, use the highest configuration.
+   provider serves; if that is unknown, use the lowest measured configuration
+   unless the owner fixed the score. Do not infer performance at an effort the
+   provider does not expose.
 4. **Bridge a model with only a v4.3.2 row.** Fit a least-squares line
    `v5 = a × v4 + b` over every configuration that has rows on both
    versions, and map the bridged value with step 3. On 2026-11-25:
@@ -161,7 +163,7 @@ in its row, with `jq`. Then rebuild the config and run `opencode reload`.
 - New evidence appears for a model scored by steps 5 to 7: score it
   again.
 
-Snapshot: 2026-11-25. Muse Ember 1.1 added and the router rescored on 2026-12-09.
+Snapshot: 2026-11-25. Ember removed and unknown-effort scoring made conservative on 2026-12-11.
 
 ## Scores
 
@@ -169,21 +171,20 @@ Snapshot: 2026-11-25. Muse Ember 1.1 added and the router rescored on 2026-12-09
 | ---: | --- | --- | --- |
 | 100 | Frontier Anthropic and OpenAI | not whitelisted | anchor: Fable 5.2 (max) 64.77, GPT-6.2 Astra (max) 62.19 |
 | 73 | Kimi K3.1 Pro | `nvidia/moonshotai/kimi-k3.1-pro`, `openmathos/moonshotai/kimi-k3.1-pro` | AA v5.0.1 46.55. NVIDIA serves it slowly |
-| 63 | Muse Ember 1.1 | `opencode/muse-ember-1.1-free`, `openrouter/meta/muse-ember-1.1:free` | AA v5.0.1 40.76 (max). Against Qwen3.7 Plus: Terminal-Bench 4.1 (AA) 54.0% vs 1.0%, HLE-Diamond (AA) 29.0% vs 13.9% |
 | 50 | DeepSeek V4.1 Flash | `opencode/deepseek-v4.1-flash-free`, `openmathos/deepseek/deepseek-v4.1-flash`, `tokenharbor/deepseek-v4.1-flash:free` | anchor: AA v5.0.1 32.40 (1017, max) |
-| 49 | GLM 5.3 | `openmathos/z-ai/glm-5.3` | AA v5.0.1 31.55 (max) |
 | 47 | Inkling 2 Small | `nvidia/thinkingmachines/inkling-2-small`, `openmathos/thinkingmachines/inkling-2-small` | AA v5.0.1 30.68 |
 | 45 | MiniMax M3.1 Flash | `nvidia/minimaxai/minimax-m3.1-flash` | AA v5.0.1 29.06 |
 | 44 | Step 5 Preview | `nvidia/stepfun-ai/step-5-preview` | AA v5.0.1 28.52 |
 | 44 | Hunyuan HY4 Flash | `opencode/hy4-flash-free` | no AA row. Flash tier of Hunyuan HY4 (53), less the Flash gap of other series; Vals Index 50.78 against HY4 59.4 |
 | 43 | GLM 5.3 Flash | `nvidia/z-ai/glm-5.3-flash`, `openmathos/z-ai/glm-5.3-flash` | AA v5.0.1 27.74 (max) |
 | 41 | MiMo V2.6 Flash | `opencode/mimo-v2.6-flash-free`, `tokenharbor/mimo-v2.6-flash:free` | AA v5.0.1 26.83 |
-| 40 | Mistral Large 4 | `nvidia/mistralai/mistral-large-4-1t-a52b`, `openmathos/mistralai/mistral-large-4-0` | AA v5.0.1 26.12 (high) |
 | 40 | Big Pickle | `opencode/big-pickle` | placeholder (stealth); the compaction agent uses it |
 | 40 | Glyph Cluster | `kilo/stealth/glyph-cluster` | placeholder (stealth) |
 | 40 | Iceman | `opencode/iceman-free` | placeholder (stealth) |
 | 40 | Seaglass Alpha | `opencode/seaglass-alpha-free` | placeholder (stealth) |
 | 38 | Muse Spark Open | `openmathos/meta/muse-spark-open` | AA v5.0.1 24.88 (xhigh) |
+| 35 | GLM 5.3 | `openmathos/z-ai/glm-5.3` | AA v5.0.1 23.11 (low; lowest measured configuration because served effort is unknown) |
+| 35 | Mistral Large 4 | `nvidia/mistralai/mistral-large-4-1t-a52b`, `openmathos/mistralai/mistral-large-4-0` | AA v5.0.1 23.08 (medium; lowest measured configuration because served effort is unknown) |
 | 26 | Beam | `kilo/reflection/beam-contributor` | AA v5.0.1 17.66. Vendor claims (Terminal-Bench 2.1 80.1, SWE-bench Pro 66.1) are not confirmed |
 | 17 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 9 OpenRouter free chat models. Mean of their scores: Muse Ember 1.1 63, Flint 1.1 24 (no AA row or independent board; step 5.3: vendor Terminal-Bench 2.1 64.5, between Qwen3.7 Plus at 52.81 (23) and Beam's vendor 80.1, which AA measured at 17.66 (26)); on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
 | 17 | MiMo V2.5 | `tokenharbor/mimo-v2.5:free` | AA v4.3.2 21.82, bridged 12.1 |

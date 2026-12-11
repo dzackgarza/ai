@@ -64,6 +64,11 @@ must pass all of these tests:
    is judged on general capability too: a coding model that is weak at
    reasoning fails. Size is only a weak signal: a 30B-A3B model scored 10.86
    on Terminal-Bench 2.1.
+
+   Direct observation of the served model has priority over benchmark proxies
+   for criteria 2 and 3. A decisive catastrophic failure on a short, explicit
+   agent task disqualifies the model. This is an eligibility decision, not a
+   sentinel score or a new numerical ranking.
 4. **It is current.** Deprecated models, and obsolete generations such as
    `gpt-oss-120b`, go in the blacklist. A dated tag that duplicates a
    whitelisted id also goes in the blacklist.

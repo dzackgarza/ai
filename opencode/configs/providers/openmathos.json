@@ -21,7 +21,7 @@
       }
     },
     "mistralai/mistral-large-4-0": {
-      "name": "[40] Mistral Large 4",
+      "name": "[35] Mistral Large 4",
       "limit": {
         "context": 1048576,
         "output": 1048576
@@ -47,7 +47,7 @@
       }
     },
     "z-ai/glm-5.3": {
-      "name": "[49] GLM 5.3",
+      "name": "[35] GLM 5.3",
       "limit": {
         "context": 1048576,
         "output": 1048576
