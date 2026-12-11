@@ -268,8 +268,7 @@ steps:
       type: gate
       verdict_input: await_statement_review_result
       message: 'The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}.
-        A fresh agent that did not write it runs the review in this checkout: your own new subagent, or
-        a chat that the coordinator starts. Give it this command and nothing else: speckit-flow start
+        A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else: speckit-flow start
         --workflow review --request {{ steps.prepare-statement-review.output.data.directory }} review:{{
         steps.prepare-statement-review.output.data.directory }} . Do not state the task, your reasoning
         or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
@@ -468,8 +467,7 @@ steps:
           type: gate
           verdict_input: await_design_review_result
           message: 'The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}.
-            A fresh agent that did not write it runs the review in this checkout: your own new subagent,
-            or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+            A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else: speckit-flow
             start --workflow review --request {{ steps.prepare-design-review.output.data.directory }}
             review:{{ steps.prepare-design-review.output.data.directory }} . Do not state the task, your
             reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
@@ -569,8 +567,7 @@ steps:
             type: gate
             verdict_input: await_spec_review_result
             message: 'The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}.
-              A fresh agent that did not write it runs the review in this checkout: your own new subagent,
-              or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+              A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else: speckit-flow
               start --workflow review --request {{ steps.prepare-spec-review.output.data.directory }}
               review:{{ steps.prepare-spec-review.output.data.directory }} . Do not state the task, your
               reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
@@ -657,8 +654,7 @@ steps:
           type: gate
           verdict_input: await_plan_review_result
           message: 'The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}.
-            A fresh agent that did not write it runs the review in this checkout: your own new subagent,
-            or a chat that the coordinator starts. Give it this command and nothing else: speckit-flow
+            A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else: speckit-flow
             start --workflow review --request {{ steps.prepare-plan-review.output.data.directory }} review:{{
             steps.prepare-plan-review.output.data.directory }} . Do not state the task, your reasoning
             or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,

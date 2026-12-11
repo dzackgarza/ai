@@ -205,8 +205,8 @@ steps:
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when
         an earlier review of this run returned findings and the correction since then only applied those
         findings as the reviewer stated them (a deletion or the stated change) and added nothing else,
-        start no review and submit findings_applied. In every other case use the running agent''s native
-        subagent mechanism to give this review to a fresh reader who did not write the text. The writer
+        start no review and submit findings_applied. In every other case use agy under Reviewer invocation
+        in the runbook to give this review to a fresh reader who did not write the text. The writer
         coordinates this stage and does not review or approve its own text. The reviewer''s whole prompt
         is the Reviewer prompt block of ~/ai/spec-kit/workflows/README.md, with the repository path, this
         run''s id and the workflow name filled in. Below it, list only the paths of logs and other evidence.

@@ -146,7 +146,7 @@ steps:
   verdict_input: settle_result
   message: 'Drive: {{ inputs.work_unit }}. The session has ended. Reconcile from evidence: every commit the worker pushed,
     each checked plan box against its implementation, uncommitted work left in the checkout, the worker''s open Spec Kit runs,
-    and allowance used against units delivered. Use your host''s native subagent tool to give a fresh reviewer the runbook''s
+    and allowance used against units delivered. Use agy under Reviewer invocation in the runbook to give a fresh reviewer the runbook''s
     fixed reviewer prompt over the worker''s commits of this session, with the plan entry as the request; record its verdict
     in .specify/workflows/runs/{{ context.run_id }}/settle.md. A finding is either fixed or recorded with the next session''s
     brief; a false checkbox is unchecked by a commit naming the reason.
