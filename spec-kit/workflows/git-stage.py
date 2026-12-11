@@ -13,7 +13,7 @@ RUNS = Path(".specify/workflows/runs")
 DEFINITIONS = "spec-kit/workflows/"
 TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
-BOX = re.compile(r"- \[([ xX])\] \**(T\d+)\b")
+BOX = re.compile(r"- \[([ xX])\] \**(T\d+[a-z]?)\b")
 
 
 def git(*args: str, input: str | None = None) -> str:
@@ -57,7 +57,7 @@ def units(text: str) -> list[dict]:
     for line in text.splitlines():
         heading = UNIT.fullmatch(line)
         if heading:
-            found.append({"unit": heading[1], "tasks": re.findall(r"T\d+", heading[2]), "paths": []})
+            found.append({"unit": heading[1], "tasks": re.findall(r"T\d+[a-z]?", heading[2]), "paths": []})
         elif found and line.startswith("Paths:") and not found[-1]["paths"]:
             found[-1]["paths"] = [path.strip() for path in line.removeprefix("Paths:").split(",") if path.strip()]
     return found
