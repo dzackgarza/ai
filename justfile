@@ -273,6 +273,10 @@ setup-openmath-os:
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
     python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
 
+[doc("Exercise native task-bound commits or one exact case.")]
+test-task-bound-commits case="":
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
     python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py" {{ case }}

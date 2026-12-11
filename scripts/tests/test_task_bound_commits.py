@@ -19,7 +19,27 @@ Paths: second.txt
 
 - [ ] T002 Write second.txt
 """
-TO_EXECUTE = ("analyze", "framed", "proposed", "accepted", "retained", "aligned", "consistent")
+SUFFIXED_TASKS = """# Tasks: suffixed fixture
+
+### Unit 1: T000b
+Paths: first/**
+
+- [ ] T000b Prepare first/a.txt
+
+### Unit 2: T000
+Paths: second.txt
+
+- [ ] T000 Write second.txt
+"""
+TO_EXECUTE = (
+    "analyze",
+    "framed",
+    "proposed",
+    "accepted",
+    "retained",
+    "aligned",
+    "consistent",
+)
 
 
 class TaskBoundCommitTest(unittest.TestCase):
@@ -28,41 +48,62 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.workspace = Path(temp.name) / "work"
         hosted = Path(temp.name) / "hosted.git"
-        subprocess.run(["git", "init", "-q", "-b", "main", str(self.workspace)], check=True)
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True)
+        subprocess.run(
+            ["git", "init", "-q", "-b", "main", str(self.workspace)], check=True
+        )
+        subprocess.run(
+            ["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True
+        )
         transport = Path(temp.name) / "transport"
         transport.write_text(
-            "#!/bin/sh\ncase \"$*\" in\n"
+            '#!/bin/sh\ncase "$*" in\n'
             f"*git-receive-pack*) exec git-receive-pack '{hosted}';;\n"
             f"*) exec git-upload-pack '{hosted}';;\nesac\n"
         )
         transport.chmod(0o755)
         self.hosted = hosted
         self.env = {
-            **os.environ, "GIT_SSH_COMMAND": str(transport), "SPECIFY_INIT_DIR": str(self.workspace),
+            **os.environ,
+            "GIT_SSH_COMMAND": str(transport),
+            "SPECIFY_INIT_DIR": str(self.workspace),
             "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
-            "GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
-            "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+            "GIT_AUTHOR_NAME": "fixture",
+            "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+            "GIT_COMMITTER_NAME": "fixture",
+            "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
         }
         self.env.pop("SPECKIT_TRIVIAL", None)
         (self.workspace / ".specify").mkdir()
-        (self.workspace / ".specify/integration.json").write_text(json.dumps({
-            "version": "1.4.4", "integration_state_schema": 1, "installed_integrations": ["claude"],
-            "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
-            "integration": "claude", "default_integration": "claude",
-        }))
+        (self.workspace / ".specify/integration.json").write_text(
+            json.dumps(
+                {
+                    "version": "1.4.4",
+                    "integration_state_schema": 1,
+                    "installed_integrations": ["claude"],
+                    "integration_settings": {
+                        "claude": {"script": "sh", "invoke_separator": "-"}
+                    },
+                    "integration": "claude",
+                    "default_integration": "claude",
+                }
+            )
+        )
         self.git("config", "core.hooksPath", ".git/hooks")
         self.git("remote", "add", "origin", "git@github.com:dzackgarza/fixture.git")
         (self.workspace / ".git/info/exclude").write_text(".specify/\n")
         (self.workspace / "specs/001-fixture").mkdir(parents=True)
         (self.workspace / "specs/001-fixture/tasks.md").write_text(TASKS)
+        (self.workspace / "specs/002-suffixed").mkdir(parents=True)
+        (self.workspace / "specs/002-suffixed/tasks.md").write_text(SUFFIXED_TASKS)
         self.git("add", "specs")
         self.git("commit", "-q", "-m", "Plan the fixture feature")
         self.git("push", "-q", "origin", "main")
         hooks = self.workspace / ".git/hooks"
-        (hooks / "pre-commit").write_text(f"#!/bin/sh\nexec python3 '{HELPER}' guard-commit\n")
+        (hooks / "pre-commit").write_text(
+            f"#!/bin/sh\nexec python3 '{HELPER}' guard-commit\n"
+        )
         (hooks / "pre-push").write_text(
-            f"#!/bin/sh\nrefs=$(mktemp)\ncat > \"$refs\"\nexec python3 '{HELPER}' guard-push \"$2\" \"$refs\"\n"
+            f'#!/bin/sh\nrefs=$(mktemp)\ncat > "$refs"\nexec python3 \'{HELPER}\' guard-push "$2" "$refs"\n'
         )
         for hook in ("pre-commit", "pre-push"):
             (hooks / hook).chmod(0o755)
@@ -70,20 +111,34 @@ class TaskBoundCommitTest(unittest.TestCase):
 
     def git(self, *args):
         return subprocess.run(
-            ["git", *args], cwd=self.workspace, env=self.env, capture_output=True, text=True, check=True,
+            ["git", *args],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
 
     def flow(self, *args):
         result = subprocess.run(
-            ["speckit-flow", *args], cwd=self.workspace, env=self.env, capture_output=True, text=True, timeout=120,
+            ["speckit-flow", *args],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=120,
         )
-        return result, json.loads(result.stdout) if result.stdout.strip().startswith("{") else None
+        return result, json.loads(result.stdout) if result.stdout.strip().startswith(
+            "{"
+        ) else None
 
     def to_execute(self, identity, route_results):
         result, state = self.flow("start", identity)
         self.assertEqual(result.returncode, 0, result.stderr)
         for verdict in route_results:
-            result, state = self.flow("advance", state["run_id"], state["occurrence_id"], verdict)
+            result, state = self.flow(
+                "advance", state["run_id"], state["occurrence_id"], verdict
+            )
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
         return state
@@ -113,8 +168,14 @@ class TaskBoundCommitTest(unittest.TestCase):
         (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
         (run / "commit-paths.txt").write_text("first/a.txt\nsecond.txt\nnotes.txt\n")
 
-        result, state = self.flow("advance", run_id, state["occurrence_id"], "task_done")
-        self.assertEqual((result.returncode, state["current_step_id"]), (1, "git-commit-execute"), state)
+        result, state = self.flow(
+            "advance", run_id, state["occurrence_id"], "task_done"
+        )
+        self.assertEqual(
+            (result.returncode, state["current_step_id"]),
+            (1, "git-commit-execute"),
+            state,
+        )
         self.assertIn("No unit is bound", self.step_error(run))
         self.assertEqual(self.git("rev-parse", "HEAD"), planned)
 
@@ -123,7 +184,12 @@ class TaskBoundCommitTest(unittest.TestCase):
         binding = json.loads((run / "binding.json").read_text())
         self.assertEqual(
             {key: binding[key] for key in ("unit", "tasks", "paths", "base_sha")},
-            {"unit": "1", "tasks": ["T001"], "paths": ["first/**"], "base_sha": planned},
+            {
+                "unit": "1",
+                "tasks": ["T001"],
+                "paths": ["first/**"],
+                "base_sha": planned,
+            },
         )
         result, _ = self.flow("bind", run_id)
         self.assertNotEqual(result.returncode, 0)
@@ -132,7 +198,9 @@ class TaskBoundCommitTest(unittest.TestCase):
 
         result, state = self.flow("resume", run_id)
         self.assertEqual(result.returncode, 1, state)
-        self.assertIn("second.txt belongs to unit 2, which has not landed", self.step_error(run))
+        self.assertIn(
+            "second.txt belongs to unit 2, which has not landed", self.step_error(run)
+        )
         self.assertEqual(self.git("rev-parse", "HEAD"), planned)
 
         self.git("rm", "-q", "--cached", "second.txt")
@@ -149,18 +217,52 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("Spec-Kit-Undeclared: notes.txt", trailers)
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
         self.assertFalse((run / "binding.json").exists())
-        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), first)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"), first
+        )
         self.assertEqual(json.loads((run / "units.jsonl").read_text())["sha"], first)
 
         upstream = Path(self.workspace.parent / "upstream")
-        subprocess.run(["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", str(upstream)], env=self.env, check=True)
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "-q",
+                "git@github.com:dzackgarza/fixture.git",
+                str(upstream),
+            ],
+            env=self.env,
+            check=True,
+        )
         (upstream / "remote.txt").write_text("another checkout\n")
-        subprocess.run(["git", "add", "remote.txt"], cwd=upstream, env=self.env, check=True)
-        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Move the remote"], cwd=upstream, env=self.env, check=True)
-        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"], cwd=upstream, env=self.env, check=True)
+        subprocess.run(
+            ["git", "add", "remote.txt"], cwd=upstream, env=self.env, check=True
+        )
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "-q",
+                "-m",
+                "Move the remote",
+            ],
+            cwd=upstream,
+            env=self.env,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"],
+            cwd=upstream,
+            env=self.env,
+            check=True,
+        )
 
         result, _ = self.flow("bind", run_id)
-        self.assertEqual(json.loads((run / "binding.json").read_text())["tasks"], ["T002"])
+        self.assertEqual(
+            json.loads((run / "binding.json").read_text())["tasks"], ["T002"]
+        )
         self.git("add", "second.txt")
         self.tick("T002")
         (run / "commit-message.txt").write_text("T002 Write second.txt\n")
@@ -169,19 +271,48 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
 
-        ledger = [json.loads(line) for line in (run / "units.jsonl").read_text().splitlines()]
+        ledger = [
+            json.loads(line) for line in (run / "units.jsonl").read_text().splitlines()
+        ]
         self.assertEqual([row["tasks"] for row in ledger], [["T001"], ["T002"]])
         second = ledger[1]["sha"]
         self.assertEqual(self.git("rev-parse", f"{second}^"), first)
-        self.assertEqual((self.workspace / "remote.txt").read_text(), "another checkout\n")
+        self.assertEqual(
+            (self.workspace / "remote.txt").read_text(), "another checkout\n"
+        )
         self.assertEqual(
             sorted(self.git("show", "--format=", "--name-only", second).splitlines()),
             ["second.txt", "specs/001-fixture/tasks.md"],
         )
-        self.assertIn("Spec-Kit-Tasks: T002", self.git("show", "-s", "--format=%(trailers:only)", second))
+        self.assertIn(
+            "Spec-Kit-Tasks: T002",
+            self.git("show", "-s", "--format=%(trailers:only)", second),
+        )
         self.git("fetch", "-q", "origin", "main")
         self.git("merge-base", "--is-ancestor", second, "FETCH_HEAD")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+
+    def test_suffixed_planner_task_binds_in_declared_order(self):
+        result, state = self.flow("start", "specs/002-suffixed")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run_id = state["run_id"]
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "analyze")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        planned = self.git("rev-parse", "HEAD")
+
+        result, _ = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        binding = json.loads((run / "binding.json").read_text())
+        self.assertEqual(
+            {key: binding[key] for key in ("unit", "tasks", "paths", "base_sha")},
+            {
+                "unit": "1",
+                "tasks": ["T000b"],
+                "paths": ["first/**"],
+                "base_sha": planned,
+            },
+        )
 
     def test_route_without_task_list_has_no_binding(self):
         state = self.to_execute("fixture source route", ("source",))
@@ -192,15 +323,25 @@ class TaskBoundCommitTest(unittest.TestCase):
     def test_red_regression_commits_without_binding(self):
         result, state = self.flow("start", "fixture red regression")
         run = self.workspace / ".specify/workflows/runs" / state["run_id"]
-        result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "bug")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "bug"
+        )
         self.assertIn("reproduce", state["gate"]["step_id"].split(":"), state)
         (self.workspace / "regression.txt").write_text("red\n")
         self.git("add", "regression.txt")
         (run / "commit-message.txt").write_text("Reproduce the fixture defect\n")
-        result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "red_verified")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "red_verified"
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.git("show", "-s", "--format=%s", "HEAD"), "Reproduce the fixture defect")
-        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), self.git("rev-parse", "HEAD"))
+        self.assertEqual(
+            self.git("show", "-s", "--format=%s", "HEAD"),
+            "Reproduce the fixture defect",
+        )
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            self.git("rev-parse", "HEAD"),
+        )
 
 
 if __name__ == "__main__":
