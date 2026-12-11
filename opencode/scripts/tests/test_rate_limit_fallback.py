@@ -51,14 +51,15 @@ class RateLimitFallbackTest(unittest.TestCase):
         ranked = [scores[model][0] for model in chain]
         self.assertEqual(ranked, sorted(ranked, reverse=True))
 
-    def test_failed_model_remains_available_as_last_fallback(self) -> None:
-        chain = json.loads((CONFIGS / "rate-limit-fallback.json").read_text())[
-            "fallback_models"
-        ]
-        self.assertEqual(
-            chain[-2:],
-            ["opencode/muse-ember-1.1-free", "openrouter/meta/muse-ember-1.1:free"],
-        )
+    def test_ember_uses_its_actual_benchmark_score(self) -> None:
+        for provider, model in (
+            ("opencode", "muse-ember-1.1-free"),
+            ("openrouter", "meta/muse-ember-1.1:free"),
+        ):
+            config = json.loads(
+                (CONFIGS / "providers" / f"{provider}.json").read_text()
+            )
+            self.assertEqual(config["models"][model]["name"], "[41] Muse Ember 1.1")
 
 
 class OpenCodeInstallLayoutTest(unittest.TestCase):
