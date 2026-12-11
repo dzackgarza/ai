@@ -96,10 +96,10 @@ steps:
     Read the section only as a source-location and correspondence method; observe the assigned review
     and source-access boundary. The text is a scholarly manuscript: `skill-cli get research-writing`,
     then `skill-cli get research-writing/revision` or `skill-cli get research-writing/synthesis` as the
-    operation requires. For a mathematical transfer, also read `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and
-    `PROSE-17` and `CITE-4` at their owning sections in `mathematical-writing-policy`. A summary, a brief
-    or a list of policy identifiers is not a reading. A skill that is complete in the current context
-    needs no second reading.'
+    operation requires. For a mathematical transfer, also read `PR-75`, `PR-77`, `DIA-7`, `DEF-51`, `PROSE-17`
+    and `CITE-4` at their owning sections in `mathematical-writing-policy`. A summary, a brief or a list
+    of policy identifiers is not a reading. A skill that is complete in the current context needs no second
+    reading.'
   options:
   - skills_read
   - reject
