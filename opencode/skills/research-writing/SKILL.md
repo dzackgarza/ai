@@ -4,11 +4,14 @@ description: "Use when writing a research paper or synthesizing research into a 
 ---
 # Research Writing
 
+Select the assignment's workflow under [[writing/SKILL|WRITE001]] before
+selecting a subskill below.
+
 For claims about the source, authorship, or novelty of a result or method,
 apply [[mathematics/writing/policy/references/citations|CITE-10]].
 Search beyond the local collection and credit the argument actually used.
 
-When notes, a draft, or a manuscript is the input, apply
+For a requested transformation or synthesis of notes, a draft, or a manuscript, apply
 [[writing/source-fidelity/source-fidelity|working from a source]] before the subskill. The
 author's definitions, claims, and questions are the research; the literature is
 their background and their check, and does not replace them.

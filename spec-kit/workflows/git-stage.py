@@ -47,7 +47,7 @@ def active_stage(operation: str) -> tuple[str, str]:
         raise ValueError("Use the current native Spec Kit workflow stage, not raw git or a trivial declaration.")
     state = json.loads((RUNS / run / "state.json").read_text())
     current = state.get("current_step_id", "")
-    if state.get("run_id") != run or state.get("workflow_id") not in {"owner-sdd", "writing", "decompose"} or state.get("status") != "running" or step not in current.split(":"):
+    if state.get("run_id") != run or state.get("workflow_id") not in {"owner-sdd", "writing", "source-transfer", "mathematical-monograph", "decompose"} or state.get("status") != "running" or step not in current.split(":"):
         raise ValueError(f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}.")
     return run, current
 

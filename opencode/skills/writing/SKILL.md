@@ -1,13 +1,22 @@
 ---
 name: writing
-description: "Use when writing or editing prose. Routes by audience and purpose."
+description: Use when writing or editing prose. Routes by assigned operation, audience and purpose.
 ---
 # Writing
 
 ## Policy index
 
-**`WRITE001` — Route by audience and purpose.** Select the specialist below for
-its stated scope. Apply shared policies by their existing IDs.
+**`WRITE001` — Route by assigned operation, then audience and purpose.** Select
+the workflow for the assignment's operation using the
+[writing workflow selection](../../../spec-kit/workflows/README.md#writing-workflow).
+A requested transformation or synthesis of supplied writing is source transfer,
+even when the output is a mathematical monograph. Monograph authoring develops
+the subject toward the assigned mathematical aim for the authorized reader and
+use. Supplied notes can be reference material when the assignment requests new
+development. Consulting references, accumulating evidence, or revising a draft
+within an authorized authoring run does not change that assignment's operation.
+Select the specialist below for the audience and purpose. Apply shared policies
+by their existing IDs.
 
 **`WRITE002` — Preserve policy identity.** Every writing policy must have a stable
 alphanumeric ID at its owning rule and an entry in its file's policy index.
@@ -39,8 +48,7 @@ repository, write the artifact there; a chat response does not deliver it.
 
 ## Routing
 
-When the task takes an existing text as its input (a rewrite, an edit, a
-copy-edit, a migration, a synthesis), apply
+For a rewrite, edit, copy-edit, migration or synthesis of existing text, apply
 [[writing/source-fidelity/source-fidelity|working from a source]] first. It fixes what the
 operation may change, what a correction is, and what the delivery reports. Then
 apply the specialist for the kind of prose.

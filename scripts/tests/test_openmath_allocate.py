@@ -45,7 +45,7 @@ class AllocateTest(unittest.TestCase):
         self.runner = shared / "scripts/speckit-flow"
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        for name in ("research-review.py", "research-task.yml", "research-plan.yml", "writing.yml"):
+        for name in ("research-review.py", "research-task.yml", "research-plan.yml", "writing.yml", "source-transfer.yml", "mathematical-monograph.yml"):
             shutil.copy2(source / "spec-kit/workflows" / name, shared / "spec-kit/workflows" / name)
         self.key = self.home / ".local/state/speckit-review/authority"
         self.key.parent.mkdir(parents=True)
@@ -396,13 +396,25 @@ class AllocateTest(unittest.TestCase):
 
     def test_an_artifact_range_task_continues_with_the_writing_run_of_its_first_uncovered_artifact(self):
         checkout, _ = self.qual()
-        self.publish(QUAL, checkout)
-        self.allocate()
-        self.assertEqual(self.allocations()[QUAL]["state"], "ready", self.allocations())
-        line = self.allocate(QUAL, "--holder", "chat-a").stdout
-        self.assertEqual(line, PREFIX.format(".") + shlex.join([
-            "speckit-flow", "start", "--workflow", "writing", "--holder", "chat-a", f"{QUAL_FEATURE}:T002:{FIRST_UNCOVERED}",
-        ]) + "\n")
+        plan = checkout / QUAL_FEATURE / "plan.md"
+        original = plan.read_text()
+        for workflow in ("writing", "source-transfer", "mathematical-monograph"):
+            with self.subTest(workflow=workflow):
+                self.cycle = self.home / f"cycle-{workflow}"
+                self.cycle.mkdir()
+                self.snapshot = self.cycle / "openmath-lanes.json"
+                if workflow != "writing":
+                    plan.write_text(original.replace("`writing` workflow", f"`{workflow}` workflow"))
+                    self.command("git", "add", plan, cwd=checkout)
+                    self.command("git", "commit", "-qm", f"Select {workflow} for remaining artifacts", cwd=checkout)
+                    self.command("git", "push", "-q", "origin", "main", cwd=checkout)
+                self.publish(QUAL, checkout)
+                self.allocate()
+                self.assertEqual(self.allocations()[QUAL]["state"], "ready", self.allocations())
+                line = self.allocate(QUAL, "--holder", "chat-a").stdout
+                self.assertEqual(line, PREFIX.format(".") + shlex.join([
+                    "speckit-flow", "start", "--workflow", workflow, "--holder", "chat-a", f"{QUAL_FEATURE}:T002:{FIRST_UNCOVERED}",
+                ]) + "\n")
 
     def test_the_exhausted_writing_run_of_the_next_artifact_is_superseded(self):
         checkout, template = self.qual()
