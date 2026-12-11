@@ -2,10 +2,10 @@
   "name": "OpenRouter",
   "models": {
     "openrouter/free": {
-      "name": "[14] OpenRouter Free router"
+      "name": "[16] OpenRouter Free router"
     },
     "meta/muse-ember-1.1:free": {
-      "name": "[41] Muse Ember 1.1"
+      "name": "[54] Muse Ember 1.1"
     }
   },
   "whitelist": [

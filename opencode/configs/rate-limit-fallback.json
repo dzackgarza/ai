@@ -14,6 +14,8 @@
   "fallback_models": [
     "nvidia/moonshotai/kimi-k3.1-pro",
     "openmathos/moonshotai/kimi-k3.1-pro",
+    "opencode/muse-ember-1.1-free",
+    "openrouter/meta/muse-ember-1.1:free",
     "opencode/deepseek-v4.1-flash-free",
     "openmathos/deepseek/deepseek-v4.1-flash",
     "tokenharbor/deepseek-v4.1-flash:free",
@@ -26,8 +28,6 @@
     "openmathos/z-ai/glm-5.3-flash",
     "opencode/mimo-v2.6-flash-free",
     "tokenharbor/mimo-v2.6-flash:free",
-    "opencode/muse-ember-1.1-free",
-    "openrouter/meta/muse-ember-1.1:free",
     "opencode/big-pickle",
     "kilo/stealth/glyph-cluster",
     "opencode/iceman-free",
