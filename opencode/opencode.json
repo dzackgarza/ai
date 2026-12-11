@@ -3519,7 +3519,7 @@
           "status": "deprecated"
         },
         "muse-ember-1.1-free": {
-          "name": "[0] Muse Ember 1.1"
+          "name": "[41] Muse Ember 1.1"
         },
         "muse-spark-1.2": {
           "status": "deprecated"
@@ -3702,7 +3702,7 @@
       "name": "OpenRouter",
       "models": {
         "openrouter/free": {
-          "name": "[10] OpenRouter Free router"
+          "name": "[14] OpenRouter Free router"
         },
         "01-ai/yi-1.5-34b-chat": {
           "status": "deprecated"
@@ -4731,7 +4731,7 @@
           "status": "deprecated"
         },
         "meta/muse-ember-1.1:free": {
-          "name": "[0] Muse Ember 1.1"
+          "name": "[41] Muse Ember 1.1"
         },
         "meta/muse-glimmer-30b": {
           "status": "deprecated"
