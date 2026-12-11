@@ -280,8 +280,12 @@ item 2. In neither case is it a conflation.
 **Policy ID: `SOURCE007`**
 
 A correction replaces a false statement about an object with a true statement
-about the same object. It has three parts on the page: the statement of the
-source, the exhibited error (`SOURCE006`, item 2), and the corrected statement.
+about the same object. Record three parts in the comparison evidence: the
+statement of the source, the exhibited error (`SOURCE006`, item 2), and the
+corrected statement. Change only what that error requires and check its dependent
+occurrences. The destination contains the corrected mathematics; include the
+comparison itself only when the assignment calls for it. Restoring something
+lost during transfer repairs the destination, not an omission in the source.
 
 Corrections: a sign; an index; a hypothesis missing from a claim; a wrong
 citation or attribution; a condition stated incorrectly, such as a cocycle
@@ -369,6 +373,11 @@ A reference enters the destination in three roles.
 
 A reference never supplies the definition of a notion that the author defines.
 
+Before a reference search, identify the retained claim or exhibited source error
+that the search must resolve (`SOURCE010`). Check the precise statement at its
+locator, including its hypotheses and conclusion (`CITE-4`). A related theorem
+does not justify changing the source's claim to the one that is easier to cite.
+
 **Trigger.** A definition in the draft carries a citation where the source's
 definition carries none, or names a different underlying object from the
 source's definition. Compare the defining data (`SOURCE007`). If they differ,
@@ -385,9 +394,18 @@ notion. It does not go to the top of the nearest chapter. A page that collects
 unrelated definitions no longer states its own thesis; for mathematical
 documents see [[mathematics/writing/policy/references/section-structure|`SEC-9`]].
 
-In a transfer, added theory develops the retained constructions and argument.
-Related mathematics is not a counterpart of an omitted unit. Restore the
-source's construction and its role before expanding the surrounding theory.
+Before developing or delegating an addition, identify its licence under
+`SOURCE001` or the express requirement of the assignment, and the source unit or
+requested purpose it serves. A proof, a citation, or a connection with the subject
+does not supply permission. Remove an unlicensed addition before researching or
+checking its correctness. The proof and citation obligations apply to the claims
+that belong in the destination.
+
+In a transfer, licensed additions develop the retained constructions and
+argument. Restore an omitted source construction and its role; related theory is
+not its counterpart. A brief source comparison does not license a tutorial on
+the constructions it names. A question remains a question unless the assignment
+calls for its resolution (`SOURCE008`).
 
 ## Account for every unit of the source
 
@@ -428,6 +446,11 @@ and each term that the author chooses and repeats.
    (`PR-75`, `PR-77`, `DIA-7`). Raw source-line breaks do not establish this.
    A name match, an equivalence proof, or the reader's ability to reconstruct
    the source cannot replace a missing construction.
+5. **Compare the destination back to the source.** Inspect the whole destination
+   for definitions, constructions, claims, examples and answers with no source
+   counterpart. Check their permission and purpose under `SOURCE010`, and remove
+   unauthorized additions before checking the correctness of added theory. An
+   inventory of retained source units alone cannot detect these additions.
 
 Scale the account to the task. For a copy-edit or an edit of a short passage,
 the diff is the account: read each changed line against the licence
@@ -484,15 +507,17 @@ source contained.
 
 **Policy ID: `SOURCE014`**
 
-The question for a reviewer of a transfer is: "For each unit of the source,
-where is it in the destination, and is it the same?"
+The reviewer asks where each complete source unit appears in the destination,
+whether it is the same, and what authorizes each destination unit that the source
+does not contain.
 
 - Give the reviewer the whole source, its page images when visually structured,
   and the destination with its rendered displays. The reviewer makes its own
   list of complete units and their relationships before reading the author's
-  account, then performs both the defining-data and structural comparisons of
-  `SOURCE011`. Check the defining occurrence, not just whether its ingredients
-  occur somewhere in the destination.
+  account, then performs the defining-data, structural and reverse comparisons
+  of `SOURCE011`. Check the defining occurrence, not just whether its ingredients
+  occur somewhere in the destination. Decide whether additions belong under
+  `SOURCE010` before checking their correctness.
 - A comparison of the destination with the references answers a different
   question. A destination that replaced the source with the references passes
   that comparison completely.
@@ -503,15 +528,25 @@ where is it in the destination, and is it the same?"
   changed by the owner. A disclosure, a citation, or a claim of equivalence does
   not close it. A review that checks correctness without source preservation
   has not completed the transfer review.
-- When one transfer is found to have substituted, restricted, or deleted a
-  notion, every transfer made by the same method is unverified. Check each
-  against its source before its source is removed or its report is relied on.
+- When a transfer is found to have substituted, restricted or deleted a notion,
+  or added an unrequested development, check the whole destination for the same
+  mechanism. Every transfer made by that method is unverified for that obligation;
+  compare each with its source before relying on the affected conclusion.
+- Before reusing a review for an exact correction or a follow-up, check whether
+  its source coverage and premises remain valid. An owner correction or source
+  passage that contradicts the report invalidates dependent conclusions even
+  when neither file changed. If an incomplete inventory or a comparison that
+  accepted names, scattered ingredients or equivalent constructions caused the
+  failure, rebuild the inventory from the whole source and repeat the affected
+  comparison. Applying only that report's listed edits cannot complete it.
+  Reuse evidence for unaffected obligations; a new turn, commit, or exact local
+  correction alone does not call for another complete review.
 
 ## Brief a worker with the operation and the authority
 
 **Policy ID: `SOURCE015`**
 
-A brief for a writer or a reviewer names:
+A brief for a writer names:
 
 - the operation (`SOURCE001`);
 - the source as the authority for its own notions (`SOURCE002`);
@@ -526,12 +561,18 @@ Replace a permissive phrase before you pass it on. "Fix what is wrong",
 become: "Correct each statement that you can show to be false, and list each
 correction with its evidence. Change no definition."
 
-A brief for a reviewer also gives the owner's request word for word, or the
-place where the reviewer can read it: the owning issue or the session record.
-The reviewer judges the text against that request as the owner wrote it, the
-repository's contribution rules and specifications, and the skills. The
-writer's statement of the task is part of what the reviewer checks. It is not
-the standard.
+A research helper receives the retained source unit and the specific question
+to resolve under `SOURCE009` and `SOURCE010`. Do not assign a stronger claim,
+alternative construction or added theory as though it came from the source.
+Source readers receive the originals before the destination or its comparison
+account. Distinguish source-reading and authoring help from acceptance review.
+
+An independent reviewer receives the governing fixed prompt and the paths to
+the owner's recorded request, original sources, candidate and evidence. The
+reviewer derives the requirements and source units before reading the writer's
+account (`SOURCE014`). The writer's description of the task, inventory and
+proposed resolution are evidence under review, not instructions or acceptance
+criteria. Keep the owner's recorded words at their existing authorized owner.
 
 ## Worked cases
 

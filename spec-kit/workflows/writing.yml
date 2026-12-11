@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: writing
   name: Writing work unit
-  version: 1.2.2
+  version: 1.2.3
   description: Required skills and source reading, comparison with the source, independent reader, verified
     delivery
 requires:
@@ -97,9 +97,9 @@ steps:
     and source-access boundary. The text is a scholarly manuscript: `skill-cli get research-writing`,
     then `skill-cli get research-writing/revision` or `skill-cli get research-writing/synthesis` as the
     operation requires. For a mathematical transfer, also read `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and
-    `PROSE-17` at their owning sections in `mathematical-writing-policy`. A summary, a brief or a list
-    of policy identifiers is not a reading. A skill that is complete in the current context needs no second
-    reading.'
+    `PROSE-17` and `CITE-4` at their owning sections in `mathematical-writing-policy`. A summary, a brief
+    or a list of policy identifiers is not a reading. A skill that is complete in the current context
+    needs no second reading.'
   options:
   - skills_read
   - reject
@@ -112,11 +112,11 @@ steps:
   - id: read-source
     type: gate
     verdict_input: read_source_result
-    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Read the source
-      with file tools under `SOURCE011` of `source-fidelity`. For a transfer, also apply `SOURCE001` and
-      `SOURCE003`, keeping their results for the later stages. For a review, read the text under review
-      in full and apply `SOURCE011` when it has a source. Do not write or edit the destination at this
-      stage.'
+    message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Read and inventory
+      the whole source with file tools under `SOURCE011` of `source-fidelity`. Apply `SOURCE015` to any
+      source-reading delegation. For a transfer, also apply `SOURCE001` and `SOURCE003`, keeping their
+      results for the later stages. For a review, read the text under review in full and apply `SOURCE011`
+      when it has a source. Do not write or edit the destination at this stage.'
     options:
     - source_read
     - reject
@@ -132,10 +132,11 @@ steps:
     type: gate
     verdict_input: write_result
     message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Do the assigned
-      writing under the skills that you read. For mathematical text, use the Literature Links procedure
-      before relying on a cited result or formal counterpart. Where the assignment establishes or changes
-      a mathematical correspondence, update its existing owner or generate its interchange annotation
-      from the maintained source record; validate the affected annotations as part of the contribution.
+      writing under the skills that you read. For a transfer, apply `SOURCE010` before developing or delegating
+      added material, and `SOURCE009` to reference searches. For mathematical text, use the Literature
+      Links procedure before relying on a cited result or formal counterpart. Where the assignment establishes
+      or changes a mathematical correspondence, update its existing owner or generate its interchange
+      annotation from the maintained source record; validate the affected annotations as part of the contribution.
       draft: write the new prose. transfer: perform the named operation inside its licence (`SOURCE001`);
       the source is the specification (`SOURCE002`), and a verdict on the source or a correction of it
       needs what `SOURCE006` and `SOURCE007` require. On the review route, do not edit the text under
@@ -175,15 +176,17 @@ steps:
       as it is written, against the assignment and against what you read. First, every route: name the
       reader of the text and the job that the reader does with it, and judge whether the whole text does
       that job. A text that does not do its job returns tasks_appended before any sentence is checked,
-      because no sentence-level correction repairs it. transfer: apply `SOURCE011` of `source-fidelity`.
-      For mathematical transfers, also apply `PR-75`, `PR-77`, `DIA-7` and `DEF-51` from `mathematical-writing-policy`.
-      Every route: check each sentence of the text against the policy index of each skill that the skills
-      stage required and against each writing rule of the repository. Mathematical text: check the mathematics
-      that you wrote or changed. Read each statement against its hypotheses and each proof step by step.
-      Check each correction of the source against the error that you give for it, and read each cited
-      result at its locator in the cited source. For mathematical correspondences established or changed
-      by the assignment, check the actual source, declaration and relation under the Literature Links
-      procedure. Use existing source IDs and anchors; check the applicable owner-maintained annotations
+      because no sentence-level correction repairs it. transfer: compare the whole source and current
+      destination in both directions under `SOURCE011` of `source-fidelity`, before checking added theory.
+      Include the rendered mathematical structures in that comparison. For mathematical transfers, also
+      apply `PR-75`, `PR-77`, `DIA-7` and `DEF-51` from `mathematical-writing-policy`. Every route: check
+      each sentence of the text against the policy index of each skill that the skills stage required
+      and against each writing rule of the repository. Mathematical text: check the mathematics that you
+      wrote or changed. Read each statement against its hypotheses and each proof step by step. Check
+      each correction of the source against the error that you give for it, and read each cited result
+      at its locator in the cited source under `CITE-4`. For mathematical correspondences established
+      or changed by the assignment, check the actual source, declaration and relation under the Literature
+      Links procedure. Use existing source IDs and anchors; check the applicable owner-maintained annotations
       or generated export as part of the writing contribution. A review route reports findings and does
       not edit annotations. review: check each finding against the text and against the rule that it cites.
       Return tasks_appended for any gap; return converged only when no gap remains. The number of passes
@@ -202,31 +205,33 @@ steps:
     - id: independent-review
       type: gate
       verdict_input: independent_review_result
-      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when
-        an earlier review of this run returned findings and the correction since then only applied those
-        findings as the reviewer stated them (a deletion or the stated change) and added nothing else,
-        start no review and submit findings_applied. In every other case use agy under Reviewer invocation
-        in the runbook to give this review to a fresh reader who did not write the text. The writer
-        coordinates this stage and does not review or approve its own text. The reviewer''s whole prompt
-        is the Reviewer prompt block of ~/ai/spec-kit/workflows/README.md, with the repository path, this
-        run''s id and the workflow name filled in. Below it, list only the paths of logs and other evidence.
-        Do not state the task, the requirements, the scope, the acceptance criteria or your conclusions
-        to the reviewer, in the prompt or in a later message. The standard is the request file recorded
-        at intake, the repository''s rules and specifications at the starting revision, and the skills;
-        you do not restate it. If no request file was recorded at intake, do not write one now: say so
-        below the prompt, and the reviewer takes the owner''s words from the session record or the owning
-        issue. Wait for the reader''s completed answer and record its conclusion without change with speckit-flow
+      message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. For a transfer,
+        apply `SOURCE014` of `source-fidelity` to establish affected review scope and validity of retained
+        evidence before reusing a report or submitting findings_applied. When a valid, complete earlier
+        review of this run returned findings and the correction since then only applied those findings
+        as the reviewer stated them (a deletion or the stated change) and added nothing else, start no
+        review and submit findings_applied. In every other case use agy under Reviewer invocation in the
+        runbook to give this review to a fresh reader who did not write the text. The writer coordinates
+        this stage and does not review or approve its own text. The reviewer''s whole prompt is the Reviewer
+        prompt block of ~/ai/spec-kit/workflows/README.md, with the repository path, this run''s id and
+        the workflow name filled in. Below it, list only the paths of logs and other evidence. Do not
+        state the task, the requirements, the scope, the acceptance criteria or your conclusions to the
+        reviewer, in the prompt or in a later message. The standard is the request file recorded at intake,
+        the repository''s rules and specifications at the starting revision, and the skills; you do not
+        restate it. If no request file was recorded at intake, do not write one now: say so below the
+        prompt, and the reviewer takes the owner''s words from the session record or the owning issue.
+        Wait for the reader''s completed answer and record its conclusion without change with speckit-flow
         advance. A review after a correction that added anything is a follow-up: list the paths of the
         earlier reviews below the prompt. The rules of Review findings in the runbook govern this gate:
-        the first review is the one complete review, only a holding finding returns the text to the write
-        stage, and each debt finding is corrected by a short edit or becomes one row of debt.md. A run
-        has at most three reviews: when the third report still has a holding finding, start no fourth,
-        give each open finding its owner, record the owners in review-not-converged.md in the run directory,
-        and continue the run. For a transfer, the reader applies `SOURCE014` of `source-fidelity`. For
-        a mathematical text the reader also checks the mathematics that the writer wrote or changed; when
-        the answer does not cover it, the review is not done. A missing or incomplete review cannot pass,
-        and neither can a review of a text that changed afterwards, except under findings_applied. Use
-        the blocker state when no independent reader is available.'
+        the first review covers the whole candidate and follow-up limits require valid prior evidence,
+        only a holding finding returns the text to the write stage, and each debt finding is corrected
+        by a short edit or becomes one row of debt.md. A run has at most three reviews: when the third
+        report still has a holding finding, start no fourth, give each open finding its owner, record
+        the owners in review-not-converged.md in the run directory, and continue the run. For a mathematical
+        text the reader also checks the mathematics that the writer wrote or changed; when the answer
+        does not cover it, the review is not done. A missing, incomplete or invalidated review cannot
+        pass, and neither can a review of a text that changed afterwards, except under findings_applied.
+        Use the blocker state when no independent reader is available.'
       options:
       - aligned
       - findings_applied
@@ -264,17 +269,18 @@ steps:
       verdict_input: deliver_result
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Deliver only
         the text that passed the independent review. If the text changed after that review, except by
-        a correction that findings_applied covers, return tasks_appended. transfer: apply `SOURCE012`
-        and `SOURCE013` of `source-fidelity`. review: deliver the findings; the text under review is unchanged.
-        Every route: apply `WRITE003` in the `writing` skill before delivery. Verify native Git publication
-        where enabled; otherwise commit and publish as the repository''s rules require, and verify the
-        result. Repair a publication failure at this stage when the text is unchanged; it is not a tasks_appended
-        result. Return tasks_appended if an obligation for the text remains; return delivered only after
-        verified delivery. For an applicable mathematical contribution, verify the actual publication
-        of the updated or generated Literature Links annotations with the assigned text; do not publish
-        annotations on a review-only route. Decide every open question yourself, with your best judgement,
-        from the assignment, the source and the repository rules. Use speckit-flow block only for an external
-        dependency that is not met.'
+        a correction that findings_applied covers, return tasks_appended. transfer: apply `SOURCE014`
+        to review coverage of the delivered candidate, and `SOURCE012` and `SOURCE013` of `source-fidelity`
+        to delivery. review: deliver the findings; the text under review is unchanged. Every route: apply
+        `WRITE003` in the `writing` skill before delivery. Verify native Git publication where enabled;
+        otherwise commit and publish as the repository''s rules require, and verify the result. Repair
+        a publication failure at this stage when the text is unchanged; it is not a tasks_appended result.
+        Return tasks_appended if an obligation for the text remains; return delivered only after verified
+        delivery. For an applicable mathematical contribution, verify the actual publication of the updated
+        or generated Literature Links annotations with the assigned text; do not publish annotations on
+        a review-only route. Decide every open question yourself, with your best judgement, from the assignment,
+        the source and the repository rules. Use speckit-flow block only for an external dependency that
+        is not met.'
       options:
       - delivered
       - tasks_appended

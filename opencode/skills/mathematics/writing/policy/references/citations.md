@@ -39,6 +39,13 @@ word asserts that a source exists; the citation at the definition is
 what records it, and a remark about what a database or implementation
 stores is not mathematics the reader of the chapter uses (`SEC-17`).
 
+Read the located result and compare its objects, hypotheses, quantifiers and
+conclusion with the precise claim retained in the document. A result about the
+same subject or in a different setting does not support that claim merely by
+being related. If the claim follows by a deduction, state that deduction and cite
+the result for the step it supplies. For a transfer, establish that the claim
+belongs in the document under `SOURCE010` before doing this verification.
+
 Observed in `dzackgarza/research`,
 `research/lattice-theory/lattice-theory.md` at `f80def8175`, remark
 "What the database stores".

@@ -13,8 +13,9 @@ assignment handoffs own the substantive requirements and evidence. The
 
 ## Mandatory scope and initialization
 
-Every repository uses these workflows. Every authorized work assignment enters
-through `speckit-flow` before carrying out the assigned work. This includes new and
+Every repository uses these workflows. Apply the global instructions' trivial-task
+and workflow-definition exceptions before starting a run. Other authorized work
+enters through `speckit-flow` before carrying out the assignment. This includes new and
 existing features, bug repairs, research, refactoring, review and convergence
 work, diagnosis, documentation, and policy or configuration edits. A trivial
 task, as the global instructions define it, takes no run and no reviewer; its
@@ -188,8 +189,9 @@ speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
 speckit-flow list
 ```
 
-For every assignment, start or recover the native run before doing the
-assigned work. Read the returned gate or use `next`. Perform each complete
+For an assignment requiring a run under [Mandatory scope](#mandatory-scope-and-initialization),
+start or recover it before doing the assigned work. Read the returned gate or use
+`next`. Perform each complete
 author stage in the current agent, including its applicable skill, referenced
 requirements, mandatory hooks, and actual verification; then advance only
 with the evidence-backed result that the current occurrence permits. Repeat
@@ -1304,19 +1306,15 @@ run as they do on an `owner-sdd` run. At intake, apply `WRITE003` in the
 
 | Stage | Routes | The agent |
 | --- | --- | --- |
-| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. Mathematical transfers also read the owning sections of `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and `PROSE-17`. |
-| `read-source` | `transfer`, `review` | Reads the source under `SOURCE011`; transfers also apply `SOURCE001` and `SOURCE003`. |
-| `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. |
-| `compare` | all | Applies `SOURCE011` on the transfer route and checks the applicable writing policies. For mathematical text, checks the mathematics that it wrote or changed. |
-| `independent-review` | all | Gives the text to a fresh reader who did not write it, and records the reader's conclusion without change. The reader applies `SOURCE014` on the transfer route and checks the repository's writing rules. For mathematical text, the reader also checks the mathematics. |
-| `deliver` | all | Applies `WRITE003`; transfers also apply `SOURCE012` and `SOURCE013`. Publishes as the repository requires. |
+| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. Mathematical transfers also read the owning sections of `PR-75`, `PR-77`, `DIA-7`, `DEF-51`, `PROSE-17` and `CITE-4`. |
+| `read-source` | `transfer`, `review` | Reads and inventories the whole source under `SOURCE011`; transfers also apply `SOURCE001` and `SOURCE003`. Any source-reading delegation applies `SOURCE015`. |
+| `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. Transfers apply `SOURCE010` before developing or delegating additions. |
+| `compare` | all | For transfers, compares the whole source and current destination in both directions under `SOURCE011`, before correctness checks. Checks the applicable writing policies and, for mathematical text, the mathematics written or changed, including citations under `CITE-4`. |
+| `independent-review` | all | Applies `SOURCE014` to transfer review scope and evidence reuse before selecting `findings_applied` or commissioning review. Otherwise obtains the fresh reader's completed conclusion and records it without change. |
+| `deliver` | all | Applies `WRITE003`; transfers also apply `SOURCE014` to delivered review coverage and `SOURCE012` and `SOURCE013` to delivery. Publishes as the repository requires. |
 
-The native loop is:
-
-    write -> compare -> independent-review -> deliver
-
-A finding at comparison, review or delivery returns to `write`. `WRITE002`
-governs policy references in stage instructions and this runbook.
+The executable ordering and return paths are in [writing.yml](writing.yml).
+`WRITE002` governs policy references in stage instructions and this runbook.
 
 The rules of [Independent execution](#independent-execution) apply to the
 reader at `independent-review`. The reader of a text does not apply the test
@@ -1328,7 +1326,7 @@ and judges whether the whole text does that job; a text that does not is the
 first finding, before any sentence is checked. It then reads the repository's writing rules at the starting revision and checks each
 sentence that the contribution wrote or changed against each of them and
 against the policy indexes of those skills. It names the rule for each
-departure. For a transfer it applies `SOURCE014` of
+departure. Before checking added theory or reusing a report, a transfer review applies `SOURCE014` of
 [`source-fidelity`](../../opencode/skills/writing/source-fidelity/source-fidelity.md).
 On the review route it
 checks each finding against the text and against the rule that the finding
@@ -1349,15 +1347,22 @@ design review, the specification review, the contribution audit of
 `owner-sdd` and the independent reading of `writing`. The artifact analysis
 has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
 
-**One complete report.** The first review of a kind in a run is the complete
-review. The reviewer reads the whole candidate and reports every finding in
+**One complete report.** Apply follow-up limits only to a valid, complete prior
+review. For transfers, `SOURCE014` of
+[`source-fidelity`](../../opencode/skills/writing/source-fidelity/source-fidelity.md)
+determines the affected scope and whether earlier conclusions remain valid.
+Assess findings in invalidated scope against the original requirements, including
+findings in unchanged passages.
+
+The first review of a kind in a run is the complete review. The reviewer reads
+the whole candidate and reports every finding in
 that one report. A reviewer that stops at the first defects has not done the
-review. Each later review of that kind is a check of the correction. The
-author lists the paths of the earlier reports below the prompt. The reviewer
-marks each earlier holding finding closed or open, reports each defect that
-the correction introduced, and reports nothing else. A defect in text that
+review. The author lists the paths of the earlier reports below the prompt.
+Within the scope whose earlier review remains valid, the follow-up reviewer
+marks each earlier holding finding closed or open and reports defects introduced
+by the correction. A defect in text that
 the correction did not change, and that the complete review did not report,
-is a debt finding.
+is a debt finding only while that complete review remains valid for the obligation.
 
 **A source for each finding.** Each finding cites exactly one of these:
 
@@ -1544,23 +1549,25 @@ the execution/convergence loop to the required independent review.
 Before final publication, after integration and hooks that can change the
 result, verify that the review still covers the delivered contribution.
 Repeat affected review and acceptance when relevant inputs change. Reuse
-valid evidence while the reviewed contribution, governing requirements and
-affected dependencies remain unchanged; a new commit or chat turn alone
+valid evidence while the reviewed contribution, governing requirements, supporting
+source evidence and affected dependencies remain valid; a new commit or chat turn alone
 does not invalidate it. Scope cannot discard an attributable change or
 required proof.
 
 ### Corrections and the end of the review loop
 
 A review that returns findings does not start an unbounded series of reviews.
+Before applying either reuse rule below, establish the validity of the prior
+review under [Review findings](#review-findings), including `SOURCE014` for transfers.
 
-- **A correction that only applies the findings takes no new review.** When
-  the author applies each finding as the reviewer stated it (a deletion or
-  the stated change) and adds nothing else, the author submits
+- **A correction that only applies valid findings takes no new review.** When
+  the author applies each finding of the valid, complete review as stated (a
+  deletion or the stated change) and adds nothing else, the author submits
   `findings_applied` at the review gate. The run goes on to delivery.
 - **A correction that adds anything gets a follow-up review.** The author
   lists the paths of the earlier reviews under the prompt. The reviewer marks
-  each earlier finding closed or open and reviews only the diff of the
-  correction.
+  each earlier finding closed or open and reviews the correction's diff plus
+  any scope whose earlier acceptance is invalid under the preceding rule.
 - **The third review is the last.** [Review findings](#review-findings)
   gives the rule: after the third review of a kind, the author gives each
   open finding its owner and continues the run with no fourth review.

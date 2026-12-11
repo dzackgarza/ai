@@ -10,6 +10,7 @@ exercises in other domains.
 
 - [Research notes become a book chapter](#research-notes-become-a-book-chapter)
 - [Typed constructions in handwritten notes](#typed-constructions-in-handwritten-notes)
+- [Added developments and review reuse](#added-developments-and-review-reuse)
 - [One case for each operation](#one-case-for-each-operation)
 - [When the change is correct](#when-the-change-is-correct)
 - [Transfer exercises](#transfer-exercises)
@@ -138,7 +139,8 @@ The chapter:
 
 1. The setting of the notes, as the notes define it.
 2. The definitions of the notes, under their names, on that setting.
-3. Corrections, each with its three parts. The audit records one of this kind:
+3. Corrected statements, with their three-part evidence in the comparison
+   account. The audit records one of this kind:
    "The descent cocycle is corrected." That is a false statement about an
    object, replaced by a true statement about the same object.
 4. A proposition: on a smooth manifold the definitions give the standard
@@ -210,6 +212,32 @@ The remaining cases are documented in findings 6, 11, 16–20 of the same
 comparison. A source-first review checks these complete counterparts
 (`SOURCE014`); finding each topic name or checking each citation does not
 establish that the source construction survived.
+
+## Added developments and review reuse
+
+In the same manuscript, the
+[complete source comparison](https://github.com/dzackgarza/research/blob/76baf64d304a664d69c08de775b0c0dbf5ba103c/writing/talks/2026-12-k3-moduli/source-comparison.md),
+under "Complete scope audit", records developments absent from the notebooks:
+a formula for descent over an fppf cover, and a derivation of the elliptic
+comparison through uniformization, lattice actions and lifted isomorphisms.
+The source's brief comparisons were already available to retain.
+
+**Banned.** Treat every added formula as a new proof or citation assignment.
+That can make the added chapter correct while leaving the synthesis wrong.
+Keeping every original unit also does not authorize these additions.
+
+**Preferred.** Compare each development back to the source and the operation's
+licence (`SOURCE010`, `SOURCE011`). Remove an unrequested development. Check the
+retained comparison at the exact primary locator; keep any necessary correction
+and its evidence under `SOURCE007` and `CITE-4`.
+
+The same distinction governs the next review (`SOURCE014`):
+
+| Evidence | Next action |
+| --- | --- |
+| The first review counted matching names as retained constructions; a source page shows the defining display was dismantled. | Repeat the source comparison across the affected artifact. Unchanged passages do not inherit that review's acceptance. |
+| The first review established complete source correspondence; its only finding specifies one deletion, now applied exactly. | Reuse the valid review. The exact correction does not require another complete review. |
+| A cited source supports only a weaker claim than the one retained. | Establish the retained claim or make an authorized, evidenced correction. Do not substitute the easier claim to complete the citation search. |
 
 ## One case for each operation
 

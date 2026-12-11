@@ -37,7 +37,8 @@ A repair is a correction in the sense of `SOURCE007`: it has an exhibited error,
 it keeps the object, its name, and its generality. A manuscript's own definition that
 no theorem yet supports has an open question, not a gap to repair (`SOURCE008`). Do
 not restrict the definition to the case that a reference covers.
-Use examples or expanded derivations when they resolve a real reader difficulty.
+Apply `SOURCE010` before adding examples or expanded derivations to resolve a
+reader difficulty.
 
 When integrating supplied material:
 
@@ -54,8 +55,9 @@ When integrating supplied material:
 For a substantive exposition review, trace whether the reader can reach each result
 from the preceding definitions and hypotheses. Check whether examples illustrate the
 stated scope and whether transitions express actual mathematical dependencies.
-An independent review is optional when available and authorized, not a requirement
-for a small edit. Keep unresolved mathematical issues distinct from prose judgments.
+Follow the governing writing workflow's independent-review requirement and its
+explicit trivial-task exemption. Apply `SOURCE014` before reusing a source review.
+Keep unresolved mathematical issues distinct from prose judgments.
 
 ## Editorial pass
 
