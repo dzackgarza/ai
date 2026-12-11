@@ -1404,6 +1404,10 @@ delivered source and requested rendered output. A change outside
 `findings_applied` returns to the graph's repair loop. Reuse current valid
 build and review evidence.
 
+For citations imported or corrected in Zotero, apply `ZOT001` in the
+[Zotero skill](../../opencode/skills/zotero/SKILL.md#citation-keys-and-generated-bibliographies)
+before delivery.
+
 Verify native Git publication where enabled; otherwise commit and publish as
 the repository requires and verify the result. An unchanged publication
 failure is repaired at delivery, without another writing or review pass.

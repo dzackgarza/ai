@@ -9,6 +9,12 @@ Interact with the **live Zotero library on this workstation** through the runnin
 desktop's own local API. There is no exported mirror, shard store, or proof ledger —
 live Zotero is the only source of truth.
 
+## Policy index
+
+| Policy ID | Owner |
+| --- | --- |
+| `ZOT001` | [Citation keys and generated bibliographies](#citation-keys-and-generated-bibliographies) |
+
 ## Transport
 
 **Reading** uses the web API, which always answers: `https://api.zotero.org/users/<id>/items...` with header `Zotero-API-Key: $ZOTERO_API_KEY` (the id from `https://api.zotero.org/keys/current`); a stored file arrives from `/items/<key>/file`, a `.md` attachment as a zip. A down local API blocks no read and is never reported as a blocker.
@@ -211,11 +217,33 @@ items first (`duplicate_sets()` or a title/identifier search), then import.
 ### Update metadata / tags
 
 ```python
-from lib.zotero import update_item_fields, add_item_tags, remove_item_tags, set_extra
+from lib.zotero import update_item_fields, add_item_tags, remove_item_tags
 update_item_fields("ABCD1234", {"title": "Corrected Title", "date": "2024"})
 add_item_tags("ABCD1234", ["review"])
-set_extra("ABCD1234", "Citation Key: milneSG3\n...")
+update_item_fields("ABCD1234", {"citationKey": "milneSG3"})
 ```
+
+### Citation keys and generated bibliographies
+
+**Policy ID: `ZOT001`**
+
+After an identifier import, read back the returned item's identity, metadata and
+native `citationKey`. Verify that the project's registered export contains that
+item and key before using it in the manuscript.
+
+When a bibliography diagnostic reports a key collision, including a case-only
+collision, inspect both live records. Similar keys do not establish duplicate
+items. Correct the intended item's native `citationKey` through
+`update_item_fields`; preserve its unrelated fields and Extra content. Read back
+the item and verify the resulting registered export and manuscript citation.
+
+Make bibliography corrections in Zotero. Publish the regenerated export through
+its repository's existing procedure; do not hand-edit generated entries or
+select records from an export that the repository requires publishing whole.
+Verify the affected consuming build under
+[[mathematics/writing/latex-compile-qa/latex-compile-qa|compilation QA]], using
+the actual regenerated bibliography; a successful import or export alone does
+not resolve a build diagnostic.
 
 ### Merge duplicates (target survives)
 
