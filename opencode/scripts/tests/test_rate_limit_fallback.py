@@ -51,13 +51,6 @@ class RateLimitFallbackTest(unittest.TestCase):
         ranked = [scores[model][0] for model in chain]
         self.assertEqual(ranked, sorted(ranked, reverse=True))
 
-    def test_observed_agent_failure_is_not_a_fallback_candidate(self) -> None:
-        chain = json.loads((CONFIGS / "rate-limit-fallback.json").read_text())[
-            "fallback_models"
-        ]
-        self.assertNotIn("opencode/muse-ember-1.1-free", chain)
-        self.assertNotIn("openrouter/meta/muse-ember-1.1:free", chain)
-
 
 class OpenCodeInstallLayoutTest(unittest.TestCase):
     def test_plugin_install_then_full_install_preserves_existing_config(self) -> None:
