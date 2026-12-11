@@ -140,6 +140,10 @@ below a newer Flash: DeepSeek V4 Pro (max) is 23.06 on v5.0.1 and
 DeepSeek V4.1 Flash 1017 (max) is 32.40. Generation dominates tier when
 the board says so. Do not move a score to make tier names look ordered.
 
+### Changing this scoring method
+
+Before changing a score, state the correction at the equation level, not at the model-label level. Preserve every owner-fixed anchor, distinguish the source benchmark's units from this scale, and state whether the requested operation changes the mapping, the model's eligibility, or both. Do not infer a custom score by copying a benchmark value unchanged, inventing a penalty, or disabling a model unless the request explicitly selects those outcomes. Apply one general rule, then compute provider labels and the fallback chain from it.
+
 ### Rounding and noise
 
 Round each score to an integer. A gap of 3 points or less between two
