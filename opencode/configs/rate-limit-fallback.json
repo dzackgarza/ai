@@ -26,6 +26,8 @@
     "openmathos/z-ai/glm-5.3-flash",
     "opencode/mimo-v2.6-flash-free",
     "tokenharbor/mimo-v2.6-flash:free",
+    "opencode/muse-ember-1.1-free",
+    "openrouter/meta/muse-ember-1.1:free",
     "opencode/big-pickle",
     "kilo/stealth/glyph-cluster",
     "opencode/iceman-free",
@@ -36,8 +38,6 @@
     "openmathos/mistralai/mistral-large-4-0",
     "kilo/reflection/beam-contributor",
     "tokenharbor/mimo-v2.5:free",
-    "openrouter/openrouter/free",
-    "opencode/muse-ember-1.1-free",
-    "openrouter/meta/muse-ember-1.1:free"
+    "openrouter/openrouter/free"
   ]
 }

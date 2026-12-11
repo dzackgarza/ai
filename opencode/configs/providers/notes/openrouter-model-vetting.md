@@ -57,10 +57,9 @@ syntactically valid JSON tool calls matching the OpenCode schemas.
 - Dead 2026-11 (HTTP 404, removed from whitelist): `cohere/north-mini-code:free`,
   `stealth/space-bunny-alpha`.
 
-- `openrouter/meta/muse-ember-1.1:free` (2026-12-11): demoted to score 0
-  after direct served-task evidence of immediate instruction-following,
-  verification, and self-consistency failures. It remains available last in
-  fallback order rather than losing eligibility. AA v5.0.1 40.76 (max).
+- `openrouter/meta/muse-ember-1.1:free` (2026-12-11): report AA v5.0.1
+  40.76 (max) as 41 on its native 0–100 scale instead of amplifying it to 63.
+  The model remains enabled and sorts below DeepSeek's owner-fixed 50.
 
 * * *
 
