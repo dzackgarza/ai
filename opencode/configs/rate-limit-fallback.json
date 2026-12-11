@@ -35,7 +35,9 @@
     "nvidia/mistralai/mistral-large-4-1t-a52b",
     "openmathos/mistralai/mistral-large-4-0",
     "kilo/reflection/beam-contributor",
+    "tokenharbor/mimo-v2.5:free",
     "openrouter/openrouter/free",
-    "tokenharbor/mimo-v2.5:free"
+    "opencode/muse-ember-1.1-free",
+    "openrouter/meta/muse-ember-1.1:free"
   ]
 }

@@ -144,8 +144,7 @@
     "subq-savant-1.4-free",
     "veo-3.1",
     "veo-3.1-fast",
-    "flint-v1.1-free",
-    "muse-ember-1.1-free"
+    "flint-v1.1-free"
   ],
   "models": {
     "big-pickle": {
@@ -174,6 +173,9 @@
     },
     "seaglass-alpha-free": {
       "name": "[40] Seaglass Alpha"
+    },
+    "muse-ember-1.1-free": {
+      "name": "[0] Muse Ember 1.1"
     }
   },
   "whitelist": [
@@ -182,6 +184,7 @@
     "mimo-v2.6-flash-free",
     "hy4-flash-free",
     "iceman-free",
-    "seaglass-alpha-free"
+    "seaglass-alpha-free",
+    "muse-ember-1.1-free"
   ]
 }

@@ -57,6 +57,11 @@ syntactically valid JSON tool calls matching the OpenCode schemas.
 - Dead 2026-11 (HTTP 404, removed from whitelist): `cohere/north-mini-code:free`,
   `stealth/space-bunny-alpha`.
 
+- `openrouter/meta/muse-ember-1.1:free` (2026-12-11): demoted to score 0
+  after direct served-task evidence of immediate instruction-following,
+  verification, and self-consistency failures. It remains available last in
+  fallback order rather than losing eligibility. AA v5.0.1 40.76 (max).
+
 * * *
 
 ## 🟡 The “Useful but Non-Agentic” Roster
@@ -205,11 +210,6 @@ via OpenRouter.
 
 - `scaledown/toolcall:free` (2026-12): a constrained-decoding tool selector
   that emits no text, not a chat model.
-
-- `meta/muse-ember-1.1:free` (2026-12-11): disqualified under Whitelist
-  Criteria 2–3 because direct served-task evidence showed catastrophic immediate
-  instruction-following, verification, and self-consistency failures. The
-  disposition removes eligibility rather than assigning a sentinel score.
 
 * * *
 

@@ -2,11 +2,15 @@
   "name": "OpenRouter",
   "models": {
     "openrouter/free": {
-      "name": "[17] OpenRouter Free router"
+      "name": "[10] OpenRouter Free router"
+    },
+    "meta/muse-ember-1.1:free": {
+      "name": "[0] Muse Ember 1.1"
     }
   },
   "whitelist": [
-    "openrouter/free"
+    "openrouter/free",
+    "meta/muse-ember-1.1:free"
   ],
   "blacklist": [
     "01-ai/yi-1.5-34b-chat",
@@ -734,7 +738,6 @@
     "recursive/flint-v1.1:free",
     "scaledown/toolcall:free",
     "~recursive/flint-latest:free",
-    "particle-ai/particle-1:free",
-    "meta/muse-ember-1.1:free"
+    "particle-ai/particle-1:free"
   ]
 }
