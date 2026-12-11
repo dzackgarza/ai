@@ -1375,10 +1375,13 @@ their follow-up and review-count rules. Missing, incomplete, invalidated or
 stale review cannot pass.
 
 The reader applies the skills required by the graph and the repository's
-writing rules at the starting revision. Read the whole candidate and, for a
-transfer, its complete originals and rendered destination under `SOURCE014`.
-First identify the reader's job and whether the document accomplishes the
-assigned operation; then check the applicable policy indexes and cite the rule
+writing rules at the starting revision. The first review reads the whole candidate
+and, for a transfer, its complete originals and rendered destination. Later reviews
+and the writer's comparisons use the validity and scope rules of `SOURCE014`
+for transfers and [Review findings](#review-findings); retained valid evidence
+avoids repeating unaffected work. First identify the reader's job and whether the
+document accomplishes the assigned operation; then check the applicable policy
+indexes and cite the rule
 for each departure. For a monograph, check the whole development under
 `SEC-6`, `SEC-9`, `SEC-19` and `SEC-20`. For a findings-only review, check each
 finding against its evidence and rule.

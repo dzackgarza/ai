@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: source-transfer
   name: Transform or synthesize supplied writing
-  version: 1.0.0
+  version: 1.0.1
   description: Carry out the authorized transformation of supplied writing, then compare complete source
     and destination in both directions before independent review and delivery.
 requires:
@@ -123,9 +123,12 @@ steps:
   - id: compare-source
     type: gate
     verdict_input: compare_source_result
-    message: 'Work unit: {{ inputs.work_unit }}. Compare the whole original source and current destination,
-      including rendered mathematical structures, in both directions under `SOURCE011` of `source-fidelity`
-      before checking added theory. Apply `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and `PROSE-17` from `mathematical-writing-policy`
+    message: 'Work unit: {{ inputs.work_unit }}. Apply `SOURCE014` of `source-fidelity` to existing comparison
+      evidence before repeating work. On the first pass, compare the whole original source and current
+      destination in both directions under `SOURCE011`. On later passes, reuse valid coverage and compare
+      the changes and affected dependencies under `SOURCE014`; incomplete or invalidated coverage requires
+      the affected full comparison. Include rendered mathematical structures and check authorization before
+      correctness of added theory. Apply `PR-75`, `PR-77`, `DIA-7`, `DEF-51` and `PROSE-17` from `mathematical-writing-policy`
       where mathematical. Check the resulting text against the assignment, its reader''s use and all applicable
       writing rules. Check its mathematics, corrections under `SOURCE007`, citations under `CITE-4` and
       assigned correspondences under Literature Links. Return tasks_appended for any gap and converged

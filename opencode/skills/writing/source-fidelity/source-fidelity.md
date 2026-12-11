@@ -457,6 +457,9 @@ does not contain.
   Reuse evidence for unaffected obligations; a new turn, commit, or exact local
   correction alone does not call for another complete review.
 
+Apply the same validity and reuse rules to the writer's comparisons: check changes
+and affected dependencies, retaining valid coverage of unchanged units.
+
 ## Brief a worker with the operation and the authority
 
 **Policy ID: `SOURCE015`**
