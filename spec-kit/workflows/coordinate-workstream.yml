@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.0.3
+  version: 1.0.4
   description: Recover authorized work, organize and direct it through its existing owners, and verify the requested result
 requires:
   speckit_version: '>=1.4.4'
@@ -64,7 +64,10 @@ steps:
       prescribe a competing worker workflow, invent a stage result, decide the author's
       independent review, or repeat an unresolved mutation. Follow the actual owning
       workflow for substantive work. Record the actual action, native reference, outcome
-      and evidence locator in work.md. An unmet dependency uses the native block state.
+      and evidence locator in work.md. Keep a blocked prerequisite at its owning
+      run. Check what the current action requires. A missing delivery receipt
+      prevents delivery. Continue authorized implementation and other independent
+      work that does not require the receipt.
       A review belongs to the agent executing the owning review gate. An absent
       verdict file does not mean a reviewer is free to start. For another active
       author, inspect the current occurrence and the actual admitted executions.
@@ -90,9 +93,12 @@ steps:
       them. Keep remaining work and continuation at its existing owner. Return
       fulfilled only when the requested coordination action or result is verified
       (including an explicitly requested set-aside); merely starting a worker fulfills
-      only a request to start it, not a request to finish its work. Return continue when
-      the original request still requires action. Use block for an actual unmet external
-      dependency. Retain the evidence and concrete next action in work.md. Resumption
+      only a request to start it, not a request to finish its work.
+      Check the remaining obligations against their current native gates. Return
+      continue with the next executable action if any remains, including recovery
+      at an existing owner. Block coordination only when every remaining action
+      requires an unavailable external prerequisite. Cite the affected operations,
+      their owners and the evidence needed to resume in work.md. Resumption
       after a chat or harness change uses this same native run.
       For recovery or cognitive correction, compare the same assignment before and
       after the intervention. Read the affected declaration, consuming expression or
