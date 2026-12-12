@@ -77,7 +77,7 @@ class AllocateTest(unittest.TestCase):
         stub.chmod(0o755)
 
     def command(self, *args, cwd, ok=True):
-        result = subprocess.run(list(map(str, args)), cwd=cwd, env=self.env, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(list(map(str, args)), cwd=cwd, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
         if ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
@@ -196,6 +196,50 @@ class AllocateTest(unittest.TestCase):
         }]), entry)
         refused = self.allocate(SAGE, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
+
+    def test_branch_only_accepted_plan_retains_its_native_run(self):
+        repository = "dzackgarza/lean-categories"
+        feature = "specs/001-catalogue-inputs-for-the-cas"
+        issue = "https://github.com/dzackgarza/lean-categories/issues/248"
+        authority = issue + "#issuecomment-7542542185"
+        approved, origin = self.repository(repository, "wt248-native-recovery", {
+            f"{feature}/spec.md": f"Authority: [#248]({issue})\n",
+            f"{feature}/plan.md": "# Accepted plan\n",
+            f"{feature}/tasks.md": "- [ ] T364 Recovery\n- [ ] T349 Observer\n",
+        })
+        plan = self.command("git", "rev-parse", "HEAD", cwd=approved).stdout.strip()
+        self.publish_origin(approved, origin)
+        empty = self.command("git", "mktree", cwd=approved).stdout.strip()
+        main = self.command("git", "commit-tree", empty, "-m", "Default without the feature", cwd=approved).stdout.strip()
+        self.command("git", "push", "-q", origin, f"{main}:refs/heads/main", cwd=approved)
+        self.command("git", "symbolic-ref", "HEAD", "refs/heads/main", cwd=origin)
+        checkout = self.worker(repository)
+        linked = checkout / ".scratch/wt248-native-recovery"
+        self.command("git", "worktree", "add", "-q", "--detach", linked, plan, cwd=checkout)
+        run_id = "b5b62390"
+        state = json.loads((FIXTURES / "allocate/run-state.json").read_text())
+        state.update(run_id=run_id, status="paused", current_step_id="await-result-review")
+        state["inputs"].update(work_unit=f"{feature}:T364", feature_directory=feature, task_ids="T364",
+                               plan_revision=plan, plan_authority=authority)
+        directory = linked / ".specify/workflows/runs" / run_id
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(json.dumps(state))
+        os.utime(directory / "state.json", (1, 1))
+        selected = self.home / "selected.json"
+        selected.write_text(json.dumps({"number": 248, "html_url": issue}))
+        self.answer("itree", ["next", repository, "--json"], selected)
+        comments = self.home / "comments.ndjson"
+        comments.write_text(json.dumps({"html_url": authority, "created_at": "2026-11-01T00:00:00Z",
+                                        "body": f"## Independent final plan review — ACCEPT\n\nReview `a71fb0aa44c546e99020cc8e5e7a1a70`, candidate `{plan}`, native run `895a3bba`.\n\nVerdict: `accepted`; findings: none."}) + "\n")
+        self.answer("gh", ["api", "--paginate", f"repos/{repository}/issues/248/comments", "--jq", ".[] | {html_url, created_at, body}"], comments)
+        self.command(self.runner, "lanes", cwd=linked)
+        self.publish(repository, checkout)
+        self.allocate()
+        entry = self.allocations()[repository]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(entry["action"], {"kind": "hand", "run_id": run_id, "checkout": ".scratch/wt248-native-recovery"})
+        line = self.allocate(repository, "--holder", "chat-a").stdout
+        self.assertEqual(line.strip(), PREFIX.format(".scratch/wt248-native-recovery") + f"speckit-flow next {run_id} --holder chat-a")
 
     def test_a_cycle_starts_a_feature_once(self):
         self.sage()
