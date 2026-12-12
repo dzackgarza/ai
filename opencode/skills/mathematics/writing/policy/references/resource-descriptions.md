@@ -14,6 +14,16 @@ A prominent heading gives the claim more authority than an ordinary sentence, so
 Keep study recommendations, exam provenance, and authored synthesis under separate headings, and name the documents that support each claim.
 A recommendation belongs only in an explicitly authored study guide with stated selection criteria.
 
+## `RESOURCE-41` Write a mathematical research annotation
+
+Make the short annotation intelligible on its own. Start with the objects, hypotheses and result. Cite the theorem, section or example in the version used. For a construction give its input and output. For an algorithm say what it computes or certifies. For a survey or book identify a specific construction or comparison and its chapter.
+
+Define symbols locally. Give a map’s domain and codomain, the group and space of an action, or the range of a bound. Typeset each complete expression as a unit in MathJax. See [symbols and binding](symbols-and-binding.md) and [citations](citations.md).
+
+Explain how the result bears on the research problem. Preserve the full assertion when adding a consequence, analogy or question. Name any extra hypotheses and give the argument for a deduction, in the accompanying notes if necessary. A method may remain useful after the question it answered has been settled. Attribute published conjectures and check their current status. See [STANCE-22](authorial-stance.md#stance-22-follow-a-result-with-a-mathematical-question) for the distinction between a question suggested by the result and one posed by the authors.
+
+**Example.** The [Coble surface annotation and derivation](https://github.com/dzackgarza/reading-list/blob/63a7007/src/content/reading/allcock-dolgachev-tetrahedron-coble-enriques.md) use both parts of [Allcock and Dolgachev, Theorem 5.7(2)](https://arxiv.org/pdf/1809.07819v1#page=21). Injectivity determines the kernel of the action on the curve. The image then gives an explicit ambient group for the quotient $H/(H\cap\langle\iota\rangle)$. The two lifts agree on the curve because they descend to the same automorphism. Their opposite signs on the anti-invariant lattice suggest asking which involutions admit a lift acting trivially there.
+
 ## `RESOURCE-03`: Replace blustering resource notes with dense factual annotation
 
 **Banned:** “This volume finally makes the subject clear and saves the reader from tedious checking.”
