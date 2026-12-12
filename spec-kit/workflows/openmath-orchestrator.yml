@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.7.5
+  version: 5.8.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -118,46 +118,49 @@ steps:
   - id: select-lane
     type: gate
     verdict_input: select_lane_result
-    message: 'Read lane state from the cycle''s lane snapshot `.specify/workflows/runs/RUN_ID/openmath-lanes.json`,
-      with the run ID of this cycle, which the disk-repair gate wrote. When the cycle''s run directory
-      has no allocations.json, run `speckit-flow allocate --lanes .specify/workflows/runs/RUN_ID/openmath-lanes.json`
-      once; otherwise read allocations.json and do not run the command again: each entry gets at most
-      one action in a cycle, and an entry that this cycle acted on is not due again in this cycle, whatever
-      its state. A chat that this cycle sent a line to is busy for the rest of the cycle. The snapshot
-      holds, for each project that has a repository, the chats with their states, the lane index of the
-      project (`lanes` is null when the project has none) and its recorded run bindings (`bindings`).
-      The allocator writes allocations.json beside the snapshot: for each repository, `ready` with the
-      feature of the unit that `itree next` names and the action for it, or `not_ready`, `tree_error`
-      or `no_index` with the reason. The index lists, for each checkout of the project, each open run
-      with its state, its step, the time of its last advance (updated) and, where known, its holder chat
-      and the number of handovers since that advance (handed). A chat is busy or idle as the command prints
-      it. A message queued in an idle chat never started, because the chat had no agent; it is an old
-      relay, and the lane''s state is in the index. Before a command line goes to an idle chat with queued
-      messages, withdraw each one: `uv run openmath-status queue withdraw CHAT ID`. In a command line,
-      CHECKOUT is the index key of the entry''s checkout. Do not browse run directories and do not read
-      chat replies to find a lane. Take the first index entry, in the order of the index, that this cycle
-      has not acted on and that is due, and name the lane. no_index: one chat of a project is idle, and
-      the project has no lanes.json or no bindings.json, or its lanes.json has an entry with no updated
-      field (an earlier driver wrote that file). review_pending: the entry''s state is review_pending.
-      author_idle: the entry''s state is paused or review_issued, it has a holder and that chat is idle.
-      When capacity is free, leave an unchanged paused author with handed greater than zero and a matching
-      held_by allocation to inspect-holds. This avoids a blind second handover. An entry with no holder
-      is due as author_idle only when its updated time is less than 24 hours old and no chat of its project
-      is busy; an older entry with no holder is work that no one holds, and only task_ready hands it out.
-      engine_failed: the entry''s state is failed and its workflow is not disk-repair; the daily pass
-      replaces a failed disk-repair pass. unsettled: the entry''s state is unsettled and the owning issue
-      of its task has no comment that names the run. task_ready: capacity ({{ steps.capacity.output.choice
-      }}) is free, a project has an idle chat, and the repository''s entry in allocations.json is `ready`
-      with no `started` field. tree_error: the repository''s entry in allocations.json is `tree_error`
-      and this cycle has not repaired that tree; this comes before task_ready of that project. Only allocations.json
-      names a task to start: no tasks.md, issue list or other file chooses one. none_due: no entry is
-      due. An entry in state review_running, review_failed, blocked, stalled, stuck, exhausted or retired_workflow
-      is not due, and neither is an entry whose holder chat is busy. The separate recovery check owns
-      stalled assignments. Never repeat an ordinary handover for one. stuck: two resumes failed again
-      at the same step; allocations.json starts its task again. When capacity is low_disk, an entry is
-      due as tree_error on the host, as no_index, or when its work unit starts with `vm-disk`, or when it is a review whose
-      request directory belongs to such an entry. The later recovery check inspects existing
-      research assignments. New tasks wait for space.'
+    message: |-
+      Read lane state from the cycle's lane snapshot
+      `.specify/workflows/runs/RUN_ID/openmath-lanes.json`, with the run ID of this cycle, which the
+      disk-repair gate wrote. When the cycle's run directory has no allocations.json, run `speckit-flow
+      allocate --lanes .specify/workflows/runs/RUN_ID/openmath-lanes.json` once; otherwise read
+      allocations.json and do not run the command again: each entry gets at most one action in a cycle,
+      and an entry that this cycle acted on is not due again in this cycle, whatever its state. A chat
+      that this cycle sent a line to is busy for the rest of the cycle. The snapshot holds, for each
+      project that has a repository, the chats with their states, the lane index of the project (`lanes`
+      is null when the project has none) and its recorded run bindings (`bindings`). The allocator writes
+      allocations.json beside the snapshot: for each repository, `ready` with the feature of the unit
+      that `itree next` names and the action for it, or `not_ready`, `tree_error` or `no_index` with the
+      reason. The index lists, for each checkout of the project, each open run with its state, its step,
+      the time of its last advance (updated) and, where known, its holder chat and the number of
+      handovers since that advance (handed). A chat is busy or idle as the command prints it. A message
+      queued in an idle chat never started, because the chat had no agent; it is an old relay, and the
+      lane's state is in the index. Before a command line goes to an idle chat with queued messages,
+      withdraw each one: `uv run openmath-status queue withdraw CHAT ID`. In a command line, CHECKOUT is
+      the index key of the entry's checkout. Do not browse run directories and do not read chat replies
+      to find a lane. Take the first index entry, in the order of the index, that this cycle has not
+      acted on and that is due, and name the lane. no_index: one chat of a project is idle, and the
+      project has no lanes.json or no bindings.json, or its lanes.json has an entry with no updated field
+      (an earlier driver wrote that file). review_pending: the entry's state is review_pending.
+      author_idle: the entry's state is paused or review_issued, it has a holder and that chat is idle.
+      For research-plan and research-task a held author is never author_idle. The inspect-holds step
+      reads the first and every later return, including review_issued, in all capacity modes. Leave its
+      holder reserved. An entry with no holder is due as author_idle only when its updated time is less
+      than 24 hours old and no chat of its project is busy; an older entry with no holder is work that no
+      one holds, and only task_ready hands it out. engine_failed: the entry's state is failed and its
+      workflow is not disk-repair; the daily pass replaces a failed disk-repair pass. unsettled: the
+      entry's state is unsettled and the owning issue of its task has no comment that names the run.
+      task_ready: capacity ({{ steps.capacity.output.choice }}) is free, a project has an idle chat, and
+      the repository's entry in allocations.json is `ready` with no `started` field. tree_error: the
+      repository's entry in allocations.json is `tree_error` and this cycle has not repaired that tree;
+      this comes before task_ready of that project. Only allocations.json names a task to start: no
+      tasks.md, issue list or other file chooses one. none_due: no entry is due. An entry in state
+      review_running, review_failed, blocked, stalled, stuck, exhausted or retired_workflow is not due,
+      and neither is an entry whose holder chat is busy. The separate recovery check owns stalled
+      assignments. Never repeat an ordinary handover for one. stuck: two resumes failed again at the same
+      step; allocations.json starts its task again.  When capacity is low_disk, an entry is due as
+      tree_error on the host, as no_index, or when its work unit starts with `vm-disk`, or when it is a
+      review whose request directory belongs to such an entry. The later recovery check inspects existing
+      research assignments. New tasks wait for space.
     options:
     - no_index
     - review_pending
@@ -208,14 +211,9 @@ steps:
       - id: resume-author
         type: gate
         verdict_input: resume_author_result
-        message: 'The index entry of run RUN_ID in checkout CHECKOUT has state paused or review_issued.
-          Send its holder, or an idle chat of the project when the entry has no holder: `git -C ~/ai pull
-          -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. An entry of workflow
-          review with no holder goes to a chat that uses the reviewer model of the repository''s standing
-          rules and is not the holder of the run that owns the entry''s request directory. The message
-          is that one command line, copied exactly with the names filled in, and nothing else: no task
-          text, no summary, no finding and no opinion go through chat. The command''s own output tells
-          the chat what to do.'
+        message: |-
+          Use this route only for an unheld author or a workflow other than research-plan and research-task. Leave held research authors for inspect-holds.
+          The index entry of run RUN_ID in checkout CHECKOUT has state paused or review_issued. Send its holder, or an idle chat of the project when the entry has no holder: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT`. An entry of workflow review with no holder goes to a chat that uses the reviewer model of the repository's standing rules and is not the holder of the run that owns the entry's request directory. The message is that one command line, copied exactly with the names filled in, and nothing else: no task text, no summary, no finding and no opinion go through chat. The command's own output tells the chat what to do.
         options:
         - sent
         - reject
@@ -301,8 +299,7 @@ steps:
     run: printf '%s\n' 'Lanes are still due after the cycle limit; start the next cycle' >&2; exit 1
 - id: recover-if-capacity
   type: if
-  condition: '{{ steps.capacity.output.choice == ''free'' or steps.capacity.output.choice == ''low_disk''
-    }}'
+  condition: "{{ steps.capacity.output.choice != 'reject' }}"
   then:
   - id: inspect-holds
     type: shell
@@ -311,40 +308,62 @@ steps:
     env:
       CYCLE: '{{ context.run_id }}'
       CAPACITY: '{{ steps.capacity.output.choice }}'
-    run: |
+    run: |-
       python3 - <<'PYTHON'
       import json, os, re
       from pathlib import Path
       root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
-      fleet = json.loads((root / "openmath-lanes.json").read_text())
-      allocations = json.loads((root / "allocations.json").read_text())
+      capacity = os.environ["CAPACITY"]
       holds = []
-      for repo, allocation in allocations.items():
+      allocations = root / "allocations.json"
+      if capacity == "full" and not allocations.exists() and not (root / "openmath-lanes.json").exists():
+          print(json.dumps({"due": "no", "holds": [], "reason": "No observed lanes at capacity. No handover authorized."}))
+          raise SystemExit
+      fleet = json.loads((root / "openmath-lanes.json").read_text())
+      plan = json.loads(allocations.read_text())
+      previous = {}
+      for path in sorted(root.parent.glob("*/returns.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True):
+          if path.parent == root:
+              continue
+          state = json.loads((path.parent / "state.json").read_text())
+          checked = state["step_results"].get("check-returns", {})
+          if checked.get("status") == "completed":
+              for run, result in checked["output"]["data"].items():
+                  previous.setdefault(run, result)
+      corrections = {}
+      for path in root.parent.glob("*/corrections/*.json"):
+          correction = json.loads(path.read_text())
+          if not correction.get("verified"):
+              corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))
+      for repo, allocation in plan.items():
           project = fleet[repo]
           for hold in allocation.get("held_by", []):
-              if hold["state"] not in {"stalled", "paused", "blocked"} or not hold.get("holder"):
+              if hold["state"] not in {"stalled", "paused", "blocked", "review_issued"} or not hold.get("holder"):
                   continue
               checkout = hold["checkout"]
-              entry, = [row for row in project["lanes"][checkout] if row["run_id"] == hold["run_id"]]
+              lanes = project["lanes"][checkout]
+              entry, = [row for row in lanes if row["run_id"] == hold["run_id"]]
+              run = entry["run_id"]
               if any(entry.get(key) != hold.get(key) for key in ("state", "holder", "work_unit")):
-                  raise SystemExit("Stale hold for " + hold["run_id"])
-              if entry["state"] == "blocked":
-                  job = re.search(r"\bjob (j[a-z0-9]+)\b", entry.get("block", ""))
-                  if entry["workflow"] not in {"research-plan", "research-task"} or not job:
-                      continue
-                  hold = dict(hold, job=job[1])
-              if os.environ["CAPACITY"] == "low_disk":
-                  if entry["workflow"] not in {"research-plan", "research-task"}:
-                      continue
-              elif entry["state"] == "paused" and not entry.get("handed"):
+                  raise SystemExit("Stale hold for " + run)
+              research = entry["workflow"] in {"research-plan", "research-task"}
+              if not research and (capacity == "low_disk" or entry["state"] != "stalled"):
                   continue
               if not any(chat["chat"] == hold["holder"] and chat["state"] == "idle" and not chat["queued"]
                          for chat in project["chats"]):
                   continue
-              if any(chat["state"] == "busy" and any(lane.get("holder") == chat["chat"] for lane in project["lanes"][checkout])
+              if any(chat["state"] == "busy" and any(lane.get("holder") == chat["chat"] for lane in lanes)
                      for chat in project["chats"]):
                   continue
-              holds.append(dict(hold, repository=repo, issue=allocation["issue"], step=entry["step"], updated=entry["updated"]))
+              job = re.search(r"\bjob (j[a-z0-9]+)\b", entry.get("block", ""))
+              if job:
+                  hold = dict(hold, job=job[1])
+              notes = [note for note in corrections.get(run, []) if note["repository"] == repo and note["checkout"] == checkout and note["work_unit"] == entry["work_unit"]]
+              prior = previous.get(run)
+              if prior and (prior["repository"], prior["checkout"], prior["work_unit"]) != (repo, checkout, entry["work_unit"]):
+                  raise SystemExit("Changed assignment for " + run)
+              holds.append(dict(hold, repository=repo, issue=allocation["issue"], step=entry["step"], updated=entry["updated"],
+                                prior=prior, corrections=notes))
       print(json.dumps({"due": "yes" if holds else "no", "holds": holds}))
       PYTHON
   - id: stalled-assignments
@@ -360,16 +379,75 @@ steps:
       - reject
       on_reject: retry
       message: |-
-        You own recovery of unchanged idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+        You own recovery of the idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
 
         An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
 
         Capacity is {{ steps.capacity.output.choice }}. Under low_disk keep new allocations suspended and the maintenance holder reserved. For existing work require the original checkout, no active repair touching its inputs, available agent capacity and evidence the pending operation fits the remaining space. Use the live free space and that operation's actual space requirements. If space is uncertain, inspect evidence only and choose waiting. When the pending check requires a new build or fetch, send no command. Never initiate a fetch, build or competing repair under pressure. Independent source and result inspection may continue. Do not resume work that needs a missing image or conflicts with an owner pause.
 
+        For a blocked run without a job, identify the actual dependency and its owner. Keep pauses intact. Route missing definitions to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Require evidence that the prerequisite is now available before asking the holder to retest it. Never clear a worker block yourself.
+
         For a blocked run that names a background job, look only for the outcome of that exact job in the holder's latest records. A pending or failed job, an owner pause or missing evidence means no message and no unblock. On confirmed success only, attach the outcome to recovery.md and require the same holder to recheck the original failing operation and its exact pin. Require speckit-flow unblock on the original occurrence with the successful consumer evidence before proceeding. The driver never clears the block. A completed download by itself cannot establish a usable toolchain. Do not repeat an intervention for the same job outcome.
+
+        On the first idle return as on later returns, distinguish a concrete change, relevant check or exact obstacle from another report of the stage. Read prior and corrections on the hold. Compare a correction with the actual target at its cited source. Include unresolved corrections in the worker's recovery.md. Only the watch verifies cognitive uptake. A full VM permits only existing agents.
 
         For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
 
         Use files put to attach the applicable source evidence to CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, preserving earlier evidence. Include the exact run, occurrence, correction locator and required consumer check. For each checkout act on at most one eligible run. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
 
         intervened requires confirmed delivery of a changed remedy. waiting requires a specific prerequisite, active owner or exhausted intervention. For an unchanged return, use the existing coordination owner with the failed action and evidence. Verify uptake on the next idle observation against the affected declaration and consumer, including the original correction. Preserve unresolved cases at their owner.
+
+        Write one compact returns.json object in this cycle's run directory keyed by each inspected run ID. For each give return (turn locator), source (artifact and observation), consumer (specific operation), cause (partial, status, construction, premise, review, tool, pause, job or capacity), owner and action. Include delivery (message ID) only for an actual send, resolution evidence before a blocked retest, effect on the original consumer after a prior send, and corrections (array of the applicable note paths). Use the string "unchanged" for a previously waiting hold only after checking that the same obstacle and return persist. A delivery leaves its effect for the next idle observation.
+    - id: check-returns
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        CYCLE: '{{ context.run_id }}'
+        DECISION: '{{ steps.recover.output.choice }}'
+      run: |
+        python3 - <<'PYTHON'
+        import json, os
+        from pathlib import Path
+        root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
+        state = json.loads((root / "state.json").read_text())
+        holds = state["step_results"]["inspect-holds"]["output"]["data"]["holds"]
+        rows = json.loads((root / "returns.json").read_text())
+        if set(rows) != {item["run_id"] for item in holds}:
+            raise SystemExit("Account for each inspected assignment exactly once")
+        sent = set()
+        for item in holds:
+            run = item["run_id"]
+            row = rows[run]
+            prior = item["prior"]
+            if row == "unchanged":
+                if not prior or prior["updated"] != item["updated"] or prior["holder"] != item["holder"] or prior.get("delivery") or item["corrections"]:
+                    raise SystemExit("Inspect the new return for " + run)
+                rows[run] = prior
+                continue
+            if row["cause"] not in {"partial", "status", "construction", "premise", "review", "tool", "pause", "job", "capacity"}:
+                raise SystemExit("Identify the cause for " + run)
+            for field in ("return", "source", "consumer", "owner", "action"):
+                if not isinstance(row[field], str) or not row[field].strip():
+                    raise SystemExit("Missing " + field + " for " + run)
+            if prior and prior.get("delivery") and not row.get("effect", "").strip():
+                raise SystemExit("Compare the previous intervention with its consumer for " + run)
+            if set(row.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
+                raise SystemExit("Account for the affected corrections for " + run)
+            if row.get("delivery"):
+                key = item["repository"], item["checkout"]
+                if key in sent or row["cause"] in {"pause", "capacity"}:
+                    raise SystemExit("Conflicting or ineligible dispatch for " + run)
+                if prior and row["action"] == prior.get("last_sent"):
+                    raise SystemExit("Repeated intervention for " + run)
+                if item["state"] == "blocked" and not row.get("resolution", "").strip():
+                    raise SystemExit("Missing prerequisite evidence for " + run)
+                sent.add(key)
+                row["last_sent"] = row["action"]
+            elif prior:
+                row["last_sent"] = prior.get("last_sent")
+            row.update({k: item[k] for k in ("repository", "checkout", "work_unit", "holder", "updated", "step")})
+        if bool(sent) != (os.environ["DECISION"] == "intervened"):
+            raise SystemExit("The recovery decision must agree with the actual deliveries")
+        print(json.dumps(rows))
+        PYTHON
