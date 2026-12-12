@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.7.2
+  version: 5.7.3
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -90,15 +90,21 @@ steps:
 - id: disk-repair
   type: gate
   verdict_input: disk_repair_result
-  message: Run `~/ai/scripts/openmath-lanes > .specify/workflows/runs/RUN_ID/openmath-lanes.json` once,
-    substituting this cycle's ID. Use this snapshot for the whole cycle. The projects share one VM. Inspect
-    the newest disk.time across projects and all disk-repair lanes. With a measurement less than 24 hours
-    old or an active repair, send no daily pass. Otherwise run `~/ai/scripts/openmath-disk-due .specify/workflows/runs/RUN_ID/openmath-lanes.json`.
-    These are alternatives. Send only the first printed command whose idle chat has no queue and holds
-    no pending assignment. Reserve that chat for the cycle. Under disk pressure use the last measurement
-    to choose the uid of the largest remaining disposable store first, respecting ownership and existing
-    blocks. No direct cleanup or environment retirement. sent means one command delivered, none means
-    no eligible pass.
+  message: |-
+    Run these commands with this cycle's ID. Use the full snapshot for lane selection. The maintenance roster excludes every holder and queued chat before the helper selects the first idle chat.
+
+    ```sh
+    snapshot=.specify/workflows/runs/{{ context.run_id }}/openmath-lanes.json
+    ~/ai/scripts/openmath-lanes > "$snapshot"
+    ```
+
+    The projects share one VM. Inspect the newest disk.time across projects and every disk-repair lane. With a measurement less than 24 hours old or an active repair, send no daily pass. Otherwise get the eligible commands.
+
+    ```sh
+    jq 'map_values([.lanes[]?[]?.holder // empty] as $held | .chats |= map(select(.state == "idle" and (.queued | length) == 0 and (.chat as $c | $held | index($c) == null))))' "$snapshot" | ~/ai/scripts/openmath-disk-due /dev/stdin
+    ```
+
+    These are alternatives. Under disk pressure prefer the uid of the largest remaining disposable store in the existing measurement. Respect ownership and existing blocks. Use the first eligible command, checking the chat is still free and the checkout has no active writer. Send at most one line and reserve that chat for the cycle. No direct cleanup or environment retirement. sent means one command delivered. none requires no eligible pass.
   options:
   - sent
   - none
