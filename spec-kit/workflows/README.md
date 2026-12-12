@@ -488,7 +488,7 @@ consistent spec as evidence of a reviewed product design.
 ## Artifact analysis and delivery
 
 The analysis loop has at most three analyses. The first is a full analysis.
-Each later analysis is a check of the repair: a fresh agy reviewer marks each
+Each later analysis is a check of the repair: a fresh independent reviewer marks each
 earlier CRITICAL or HIGH finding closed or open and reviews only the repair
 diff. A finding holds the loop open only when it is CRITICAL or HIGH and an
 edit of the artifacts can close it. The author corrects a MEDIUM or LOW
@@ -542,7 +542,7 @@ speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --task
 refuses the start unless `RUN_ID` is an `owner-sdd` run that waits at
 `await-decomposition`, the report exists and `FEATURE/tasks.md` holds each
 task ID. The coordinating agent holds the run and gives planning to a fresh non-author
-planner and review to a separate fresh agy reviewer, each with its fixed prompt
+planner and review to a separate fresh independent reviewer, each with its fixed prompt
 below and nothing else. The acceptance of the original unit does not change in
 this workflow.
 
@@ -1100,13 +1100,13 @@ task.
 
 A review is its own native run of [review.yml](review.yml) in the author's
 checkout. The author's `prepare-…-review` step freezes the request directory.
-A fresh agy reviewer that did not write the candidate starts the review with
+A fresh independent reviewer that did not write the candidate starts the review with
 
 ```sh
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-Invoke agy from the author's checkout as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
+Invoke the rack one-shot as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
 writes into the request directory:
 
 | File | Content |
@@ -1496,34 +1496,38 @@ recorded at the owning issue. It records the owners in
 
 ### Reviewer invocation
 
-Use agy for every independent model review: product design, specification,
-artifact analysis, decomposition, writing, research review runs, contribution
-alignment and delivery re-review. Launch a fresh CLI session from the
-authoritative checkout on its authorized machine, regardless of the author's
-harness:
+Every independent model review uses a fresh Chat On Steroids one-shot on
+**rack** (Core2), regardless of the author's harness or host. This includes
+product design, specification, artifact analysis, decomposition, writing,
+native research review runs, contribution alignment and delivery re-review.
 
-```sh
-agy --print "$PROMPT"
-```
+Use the existing rack connector's `agents` tool: `action=spawn`,
+`temporary=true`, one entry in `workers` with the fixed reviewer prompt as
+its task. Use an admitted rack workstream; an ordinary caller can launch this
+one-shot without becoming an orchestrator. Retain the returned run ID and
+retrieve the completed answer using `agents action=status run_id=ID`.
+See the [one-shot contract](https://github.com/dzackgarza/chat-on-steroids/blob/main/docs/workstream-execution-contract.md#one-shot-agents).
 
-For an inspect-only review use the applicable fixed reviewer prompt and preserve
-the complete response at the existing evidence owner. For a native research
-review run, PROMPT is exactly its review-start command; agy executes the review
-workflow and writes its required review artifacts. Do not pass the author's
-reasoning, proposed verdict, or inherited conversation. Do not continue an
-author's session or reuse it as a reviewer. Await the actual completed report or
-native receipt; an invocation, empty response or incomplete review is not
-acceptance. If agy is unavailable, diagnose that dependency rather than falling
-back to a different model or agent. This instruction supersedes dispatch wording
-in frozen native workflow graphs; preserve their run identity, review prompts,
-criteria and evidence. It does not replace native mathematical proof checking
-or automated CI checks.
+Identify the authoritative checkout by host and path. If it is not on rack,
+give the reviewer only the connection details needed to inspect that exact
+checkout through the authorized SSH mesh, including its uncommitted changes
+and private run artifacts. Do not substitute a stale replica. For inspect-only
+reviews, retain the complete returned report at the existing evidence owner;
+for native research reviews, the task is the exact review-start command,
+executed in the authoritative checkout, and the reviewer completes that native
+review run and writes its required artifacts there. Supply the fixed prompt
+and evidence locators, not the author's reasoning, proposed verdict or inherited
+conversation. A spawn receipt is not acceptance: wait for the actual completed
+report or native receipt, and retain the real verdict. This invocation policy
+also governs frozen workflow definitions; preserve their identities, criteria,
+prompts and evidence. Native mathematical checking and automated CI checks
+remain unchanged.
 
 ### Independent execution
 
 Every route requires an actual independent audit, including documentation,
 policy, diagnosis, research, bug repair, and feature work. At the native
-`audit-contribution` gate, obtain the fresh non-author agy review through
+`audit-contribution` gate, obtain the fresh non-author review through
 [Reviewer invocation](#reviewer-invocation). The reviewer applies the complete
 procedure below in read-only mode.
 
@@ -1600,7 +1604,7 @@ when the reviewer concludes that work remains, `aligned` when it concludes
 that none remains. The coordinating agent does not soften the response,
 select from it or reinterpret it. It cannot manufacture the response, adopt
 a reviewer persona to approve its own work, or advance before review
-finishes. Obtain the completed independent agy review; do not substitute another
+finishes. Obtain the completed independent review; do not substitute another
 reviewer harness. Missing, incomplete,
 invalid, or stale review evidence blocks delivery. When the reviewer says
 that it did not do a part of the review, the review is not done. Do not
@@ -1809,7 +1813,7 @@ more of them.
 Existing native workflow runs retain their immutable graph and identity.
 Apply the current delegation instructions when executing their contribution
 audit gate. For an older graph without that gate, obtain the same independent
-agy review during convergence and verify that it remains valid before
+one-shot review during convergence and verify that it remains valid before
 final delivery. A standalone convergence invocation cannot bypass independent
 review or the workflow's delivery obligations. An inspection-only review
 does not authorize repair or publication.
