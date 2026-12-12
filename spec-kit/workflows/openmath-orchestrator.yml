@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.7.4
+  version: 5.7.5
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -262,8 +262,14 @@ steps:
           The issue tree is on GitHub, and only this host has GitHub CLI credentials: worker chats have
           none, so `itree` fails there. Do the maintenance here, in this cycle: `itree help maintenance`
           prints the procedure, and `itree triage OWNER/REPO` prints for each issue outside the tree the
-          exact command of each route; follow the procedure for each finding, with its ledger comment.
-          Send nothing to a chat. repaired: `itree next OWNER/REPO` now names a work unit.'
+          exact command of each route. Before any move or milestone edit check the intended parent
+          live for subject, open state, available sub-issue capacity and the correct milestone.
+          Account for every proposed child together. Do not attach open work under a closed parent,
+          exceed the parent limit or change the active unit to fit a grouping. Follow the maintenance
+          procedure with its ledger comment. Verify actual parent and milestone after each change.
+          Send nothing to a chat. repaired requires a fresh successful `itree next OWNER/REPO --json`
+          naming the authorized work unit and a doctor result with no errors. A newly arrived finding
+          belongs to the next cycle. Do not repeat a resolved intervention.'
         options:
         - repaired
         - reject
