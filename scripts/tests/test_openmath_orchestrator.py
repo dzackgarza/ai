@@ -47,6 +47,52 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(started["current_step_id"], "agents", started)
         return self.advance(started, "none")
 
+    def test_snapshot_includes_connected_projects_without_chats(self):
+        source = Path(__file__).resolve().parents[1] / "openmath-lanes"
+        provider = self.workspace / "openmath-status"
+        repositories = {
+            "dzackgarza/sage": ["chat-2fbb27da64"],
+            "dzackgarza/sage-extensions": [],
+            "dzackgarza/lattice-database": [],
+            "dzackgarza/lean-cas-dsl": [],
+            "dzackgarza/sage-indefinite-port": [],
+        }
+        projects = [
+            {"project_name": repo.split("/")[1], "repository": {
+                "repository": repo, "state": "active", "operations": ["fetch", "push"],
+            }, "chats": chats}
+            for repo, chats in repositories.items()
+        ]
+        projects.append({"project_name": "default", "repository": None, "chats": []})
+        status = [{
+            "repository": projects[0]["repository"],
+            "ref": {"session": repositories["dzackgarza/sage"][0]},
+            "active_swarms": [], "live": True, "state": "Idle",
+            "queue": [], "turn_model": "openmathos/moonshotai/kimi-k3.1-pro",
+        }]
+        provider.write_text(
+            "#!/usr/bin/env python3\nimport json, sys\nfrom pathlib import Path\n"
+            f"projects = {projects!r}\nstatus = {status!r}\n"
+            "args = sys.argv[1:]\n"
+            "if args == ['github', 'list', '--json']:\n    print(json.dumps(projects))\n"
+            "elif args == ['status', '--json']:\n    print(json.dumps(status))\n"
+            "elif args[:2] == ['files', 'get'] and args[2] in [p['repository']['repository'] for p in projects if p['repository']]:\n"
+            "    if args[2] == 'dzackgarza/sage' and args[3].endswith('/lanes.json'):\n"
+            "        Path(args[5]).write_text(json.dumps({'.': []}))\n"
+            "    else:\n        sys.exit('no such file or directory')\n"
+            "else:\n    sys.exit(f'unexpected provider request {args}')\n"
+        )
+        provider.chmod(0o755)
+        self.env["PATH"] = str(self.workspace) + os.pathsep + self.env["PATH"]
+        snapshot = json.loads(self.command(source).stdout)
+        self.assertEqual(set(snapshot), set(repositories))
+        self.assertEqual(snapshot["dzackgarza/sage"]["chats"][0]["chat"], "chat-2fbb27da64")
+        self.assertEqual(snapshot["dzackgarza/sage"]["lanes"], {".": []})
+        for repo, chats in repositories.items():
+            if not chats:
+                self.assertEqual(snapshot[repo]["chats"], [])
+                self.assertIsNone(snapshot[repo]["lanes"])
+
     def test_low_disk_starts_the_disk_repair_and_then_drives_the_lanes(self):
         low = self.cycle("cycle:low-disk")
         self.assertEqual(low["current_step_id"], "capacity", low)
