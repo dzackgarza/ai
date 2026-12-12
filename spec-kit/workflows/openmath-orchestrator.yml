@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.7.3
+  version: 5.7.4
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -155,9 +155,9 @@ steps:
       is not due, and neither is an entry whose holder chat is busy. The separate recovery check owns
       stalled assignments. Never repeat an ordinary handover for one. stuck: two resumes failed again
       at the same step; allocations.json starts its task again. When capacity is low_disk, an entry is
-      due only as no_index, or when its work unit starts with `vm-disk`, or when it is a review whose
-      request directory is in the run directory of such an entry: the other lanes wait until the disk
-      has room.'
+      due as tree_error on the host, as no_index, or when its work unit starts with `vm-disk`, or when it is a review whose
+      request directory belongs to such an entry. The later recovery check inspects existing
+      research assignments. New tasks wait for space.'
     options:
     - no_index
     - review_pending
@@ -253,8 +253,11 @@ steps:
       - id: repair-tree
         type: gate
         verdict_input: repair_tree_result
-        message: '`itree next OWNER/REPO` of the project''s repository exits with an itree finding (ERROR
-          CODE): the repository''s work queue cannot name its next work unit. itree''s own state machine
+        message: 'Read the actual diagnostic on this host with `itree next OWNER/REPO --json` including
+          stdout. The allocator reason can be empty when itree reports an error on stdout. Check the
+          live tree before acting. Preserve the substantive assignment and its approved order. Local
+          installation or storage failures do not authorize a GitHub issue or a queue change.
+          For an actual itree finding, itree''s own state machine
           routes an error to its shipped issue-itree-maintenance procedure before any dependent work.
           The issue tree is on GitHub, and only this host has GitHub CLI credentials: worker chats have
           none, so `itree` fails there. Do the maintenance here, in this cycle: `itree help maintenance`
@@ -292,7 +295,8 @@ steps:
     run: printf '%s\n' 'Lanes are still due after the cycle limit; start the next cycle' >&2; exit 1
 - id: recover-if-capacity
   type: if
-  condition: '{{ steps.capacity.output.choice == ''free'' }}'
+  condition: '{{ steps.capacity.output.choice == ''free'' or steps.capacity.output.choice == ''low_disk''
+    }}'
   then:
   - id: inspect-holds
     type: shell
@@ -300,6 +304,7 @@ steps:
     output_format: json
     env:
       CYCLE: '{{ context.run_id }}'
+      CAPACITY: '{{ steps.capacity.output.choice }}'
     run: |
       python3 - <<'PYTHON'
       import json, os, re
@@ -322,7 +327,13 @@ steps:
                   if entry["workflow"] not in {"research-plan", "research-task"} or not job:
                       continue
                   hold = dict(hold, job=job[1])
-              if entry["state"] == "paused" and not entry.get("handed"):
+              if os.environ["CAPACITY"] == "low_disk":
+                  if entry["workflow"] not in {"research-plan", "research-task"}:
+                      continue
+              elif entry["state"] == "paused" and not entry.get("handed"):
+                  continue
+              if not any(chat["chat"] == hold["holder"] and chat["state"] == "idle" and not chat["queued"]
+                         for chat in project["chats"]):
                   continue
               if any(chat["state"] == "busy" and any(lane.get("holder") == chat["chat"] for lane in project["lanes"][checkout])
                      for chat in project["chats"]):
@@ -344,6 +355,10 @@ steps:
       on_reject: retry
       message: |-
         You own recovery of unchanged idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+
+        An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
+
+        Capacity is {{ steps.capacity.output.choice }}. Under low_disk keep new allocations suspended and the maintenance holder reserved. For existing work require the original checkout, no active repair touching its inputs, available agent capacity and evidence the pending operation fits the remaining space. Use the live free space and that operation's actual space requirements. If space is uncertain, inspect evidence only and choose waiting. When the pending check requires a new build or fetch, send no command. Never initiate a fetch, build or competing repair under pressure. Independent source and result inspection may continue. Do not resume work that needs a missing image or conflicts with an owner pause.
 
         For a blocked run that names a background job, look only for the outcome of that exact job in the holder's latest records. A pending or failed job, an owner pause or missing evidence means no message and no unblock. On confirmed success only, attach the outcome to recovery.md and require the same holder to recheck the original failing operation and its exact pin. Require speckit-flow unblock on the original occurrence with the successful consumer evidence before proceeding. The driver never clears the block. A completed download by itself cannot establish a usable toolchain. Do not repeat an intervention for the same job outcome.
 
