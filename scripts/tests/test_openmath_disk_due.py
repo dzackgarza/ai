@@ -17,6 +17,31 @@ def repair(run_id, state, updated):
 
 
 class OpenMathDiskDueTest(unittest.TestCase):
+    def test_one_vm_has_one_daily_maintenance_assignment(self):
+        old = (datetime.now(UTC) - timedelta(hours=30)).isoformat()
+        snapshot = {
+            f"o/{name}": {
+                "chats": [chat(f"c-{name}", "idle")],
+                "lanes": {".": []},
+                "disk": {
+                    "time": old,
+                    "uid": uid,
+                    "roots": ["/workspace/nucleus/work/projects", "/workspace/nucleus/work/home"],
+                    "used_percent": 67.7,
+                },
+            }
+            for uid, name in enumerate(("research", "sage"), start=1000)
+        }
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+            json.dump(snapshot, handle)
+            handle.flush()
+            result = subprocess.run(
+                [str(SCRIPT), handle.name], capture_output=True, text=True, timeout=60, check=True
+            )
+        commands = result.stdout.splitlines()
+        self.assertEqual(len(commands), 1, commands)
+        self.assertIn("speckit-flow start --workflow disk-repair", commands[0])
+
     def test_only_projects_with_an_idle_chat_an_index_no_pass_in_progress_and_an_old_measurement_are_due(self):
         now = datetime.now(UTC)
         fresh = {"time": (now - timedelta(hours=2)).isoformat()}
