@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.7.1
+  version: 5.7.2
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -296,7 +296,7 @@ steps:
       CYCLE: '{{ context.run_id }}'
     run: |
       python3 - <<'PYTHON'
-      import json, os
+      import json, os, re
       from pathlib import Path
       root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
       fleet = json.loads((root / "openmath-lanes.json").read_text())
@@ -305,12 +305,17 @@ steps:
       for repo, allocation in allocations.items():
           project = fleet[repo]
           for hold in allocation.get("held_by", []):
-              if hold["state"] not in {"stalled", "paused"} or not hold.get("holder"):
+              if hold["state"] not in {"stalled", "paused", "blocked"} or not hold.get("holder"):
                   continue
               checkout = hold["checkout"]
               entry, = [row for row in project["lanes"][checkout] if row["run_id"] == hold["run_id"]]
               if any(entry.get(key) != hold.get(key) for key in ("state", "holder", "work_unit")):
                   raise SystemExit("Stale hold for " + hold["run_id"])
+              if entry["state"] == "blocked":
+                  job = re.search(r"\bjob (j[a-z0-9]+)\b", entry.get("block", ""))
+                  if entry["workflow"] not in {"research-plan", "research-task"} or not job:
+                      continue
+                  hold = dict(hold, job=job[1])
               if entry["state"] == "paused" and not entry.get("handed"):
                   continue
               if any(chat["state"] == "busy" and any(lane.get("holder") == chat["chat"] for lane in project["lanes"][checkout])
@@ -333,6 +338,8 @@ steps:
       on_reject: retry
       message: |-
         You own recovery of unchanged idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+
+        For a blocked run that names a background job, look only for the outcome of that exact job in the holder's latest records. A pending or failed job, an owner pause or missing evidence means no message and no unblock. On confirmed success only, attach the outcome to recovery.md and require the same holder to recheck the original failing operation and its exact pin. Require speckit-flow unblock on the original occurrence with the successful consumer evidence before proceeding. The driver never clears the block. A completed download by itself cannot establish a usable toolchain. Do not repeat an intervention for the same job outcome.
 
         For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
 
