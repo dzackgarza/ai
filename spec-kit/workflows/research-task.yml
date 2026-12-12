@@ -464,7 +464,7 @@ steps:
           type: gate
           verdict_input: await_mathematical_delivery_review_result
           message: 'The candidate is frozen at {{ steps.prepare-mathematical-delivery-review.output.data.directory
-            }}. A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else: speckit-flow
+            }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow
             start --workflow review --request {{ steps.prepare-mathematical-delivery-review.output.data.directory
             }} review:{{ steps.prepare-mathematical-delivery-review.output.data.directory }} . Do not
             state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md,
@@ -745,7 +745,7 @@ steps:
             type: gate
             verdict_input: await_result_review_result
             message: 'The candidate is frozen at {{ steps.prepare-result-review.output.data.directory
-              }}. A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else: speckit-flow
+              }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow
               start --workflow review --request {{ steps.prepare-result-review.output.data.directory }}
               review:{{ steps.prepare-result-review.output.data.directory }} . Do not state the task,
               your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md,
@@ -876,7 +876,7 @@ steps:
               type: gate
               verdict_input: await_delivery_review_result
               message: 'The candidate is frozen at {{ steps.prepare-delivery-review.output.data.directory
-                }}. A fresh agy reviewer that did not write it runs the review in this checkout. Give it this command and nothing else:
+                }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else:
                 speckit-flow start --workflow review --request {{ steps.prepare-delivery-review.output.data.directory
                 }} review:{{ steps.prepare-delivery-review.output.data.directory }} . Do not state the
                 task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md,

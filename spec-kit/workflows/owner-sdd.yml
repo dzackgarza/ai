@@ -245,7 +245,7 @@ steps:
     - id: review-product-design
       type: gate
       verdict_input: product_design_review_result
-      message: 'Work unit: {{ inputs.work_unit }}. Obtain an actual fresh independent non-author agy review using
+      message: 'Work unit: {{ inputs.work_unit }}. Obtain an actual fresh independent non-author review using
         the Product design reviewer prompt in ~/ai/spec-kit/workflows/README.md. Fill only the repository,
         run ID and artifact paths; do not brief the reviewer on the proposed solution, your reasoning, scope,
         acceptance standard or conclusions. The reviewer independently reconstructs the goal, ordinary expected
@@ -424,7 +424,7 @@ steps:
       - id: review-specification
         type: gate
         verdict_input: specification_review_result
-        message: 'Work unit: {{ inputs.work_unit }}. Obtain an actual fresh independent non-author agy review using
+        message: 'Work unit: {{ inputs.work_unit }}. Obtain an actual fresh independent non-author review using
           the Specification reviewer prompt in ~/ai/spec-kit/workflows/README.md. Supply only repository, run
           ID and actual artifact paths. The reviewer judges the normative spec (or bounded design artifact
           or bug repair contract) against the original request, pre-change authority, independently accepted
@@ -609,7 +609,7 @@ steps:
       type: gate
       verdict_input: analyze_result
       message: 'Work unit: {{ inputs.work_unit }}. You wrote these artifacts, so you do not analyze them. Use
-        agy (Reviewer invocation in the runbook) to delegate the analysis to a fresh reviewer that wrote
+        Reviewer invocation in the runbook to delegate the analysis to a fresh reviewer that wrote
         none of them. State no description of the artifacts and none of your conclusions to it. Wait for its
         completed answer and save its report in the run directory. The first analysis of the run is a full
         analysis: the whole prompt is the repository path, the feature directory, and the instruction to execute
@@ -862,7 +862,7 @@ steps:
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. First, when an
         earlier review of this run returned findings and the correction since then only applied those findings
         as the reviewer stated them (a deletion or the stated change) and added nothing else, start no review
-        and submit findings_applied. In every other case use agy (Reviewer invocation in the runbook)
+        and submit findings_applied. In every other case use Reviewer invocation in the runbook
         to delegate this audit to a fresh, independent, non-author reviewer. The implementation agent coordinates
         this stage; it must not audit or approve its own work. The reviewer''s whole prompt is the Reviewer
         prompt block of ~/ai/spec-kit/workflows/README.md, with the repository path, this run''s id and the
@@ -937,7 +937,7 @@ steps:
         publication verify that the reviewed contribution and applicable requirements have not changed. If
         merge, integration, formatter, hook, generated output, spec or governing rules change the reviewed
         result, inspect the changed inputs, preserve unaffected proof, and obtain independent re-review through
-        agy under Reviewer invocation in the runbook and repeat affected acceptance. Documentation-only and
+        Reviewer invocation in the runbook and repeat affected acceptance. Documentation-only and
         unrelated formatter changes do not trigger whole-suite or build reruns. Return tasks_appended on any
         new gap or stale evidence; never declare delivered on unreviewed changes. Do not publish a known nonconforming
         contribution or close its issue before verification.'
