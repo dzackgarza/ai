@@ -125,6 +125,8 @@ Use direct verbs such as “defines”, “treats”, or “contains”, and nam
 Add a verified section reference when it helps locate the material.
 Describe the example's mathematical role instead of promising that it settles an unnamed issue.
 
+**In the literature.** [arXiv:1711.02415, PDF p. 15](https://arxiv.org/pdf/1711.02415#page=15) — “We will use the global Torelli theorem for K3 surfaces.” The next sentence gives references and Theorem 7.1 supplies the version used. In an annotation, the theorem number directs the reader to the precise statement. Establish historical priority separately (RESOURCE-40, PROVENANCE-01).
+
 ## `RESOURCE-18`: Keep literature claims within the evidence
 
 **Banned:** “No other source supplies these intermediate steps.”

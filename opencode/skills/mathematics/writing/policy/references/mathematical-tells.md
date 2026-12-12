@@ -153,6 +153,8 @@ forgetting structure.
 membership by prose, restrict a construction to its stated domain, and display
 a set-valued invariant as a map from $\pi_0$.
 
+**In the literature.** [Stacks, Tag 001C](https://stacks.math.columbia.edu/tag/001C) — “We say $F$ is faithful if for any objects $x, y \in \mathop{\mathrm{Ob}}\nolimits (\mathcal{A})$ the map” leads into a display with both Hom sets. The sentence ends “is injective.” The predicate applies to each map on morphisms. A claim about injectivity on objects would have a different subject (SYM-5).
+
 ## `MA-12`: Named maps referred to by count
 
 Standard maps with standard names — the associator $\alpha$, the left unitor

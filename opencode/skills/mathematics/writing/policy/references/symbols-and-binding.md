@@ -65,6 +65,8 @@ is spanned by a vector" in a theorem that does not bind $V$.
 definition of the form, and "Let $(W,S)$ be irreducible and parabolic
 with form $b$ on $V$ (@def:coxeter-form)." opening the theorem.
 
+**In the literature.** [Stacks, Tag 001G](https://stacks.math.columbia.edu/tag/001G) — “Given a category $\mathcal{C}$ and an object $X\in \mathop{\mathrm{Ob}}\nolimits (\mathcal{C})$” fixes the target before introducing the slice. In $Y\to X$ only $Y$ and the arrow vary.
+
 ## `SYM-2`: Data referenced by role instead of by declaration
 
 A passage refers to "the multiplication", "the unit", "the associator", or
@@ -83,6 +85,8 @@ is.
 the corresponding bilinear map $A\times A\to A$ is the multiplication."
 Declare the map, then name its role.
 
+**In the literature.** [Stacks, Tag 0022](https://stacks.math.columbia.edu/tag/0022) — “Let $a : F \to G$ and $b : H \to G$ be transformations of functors.” The formula for the pullback at $X$ uses $a_X$ and $b_X$. Naming the transformations lets the reader recover the two maps of sets in that formula.
+
 ## `SYM-3`: A tensor symbol has neither a bound monoidal structure nor an explicit base
 
 A bare tensor symbol $\otimes$ is meaningful only after the monoidal product itself has been bound as constituent data, e.g. by a tuple $(\mathcal C,\otimes,\mathbf 1)$ (with any further associator, unitors, or braiding also named). In module, lattice, sheaf, or algebra contexts there is no such implicit binding: the base ring or structure sheaf is part of the type and must appear in every tensor expression.
@@ -92,6 +96,8 @@ Thus write $M\otimes_RN$, $L\otimes_{\mathbb Z}\mathbb Q$, $\mathcal L\otimes_{\
 **Banned:** "$M\otimes N$" in $\mathbf{Mod}_R$; "$L\otimes\mathbb Q$" for an integral lattice; "$\mathcal L^{\otimes 2}$" for a line bundle on $X$; "$(f\otimes f)^*$" in an $R$-linear module category.
 
 **Preferred:** "$M\otimes_RN$"; "$L\otimes_{\mathbb Z}\mathbb Q$"; "$\mathcal L^{\otimes_{\mathcal O_X}2}$"; "$(f\otimes_Rf)^*$". Bare $\otimes$ is reserved for passages that first bind the monoidal structure itself, such as "let $(\mathcal C,\otimes,\mathbf1)$ be a monoidal category."
+
+**In the literature.** [Stacks, Tag 00DM](https://stacks.math.columbia.edu/tag/00DM) — “We define the tensor algebra of $M$ over $R$ to be the noncommutative $R$-algebra” introduces $\mathrm T_R(M)$. The degree-zero term is $R$ itself. The subscript specifies both the scalars of the tensor powers and the base of the algebra.
 
 ## `SYM-4`: A symbol overloaded within one passage
 
@@ -166,6 +172,8 @@ differential."
 **Preferred:** "a monoid object in $(\mathcal{C},\times,\mathbf{1})$";
 "the adjunction $(F,G,\eta,\epsilon)$"; "the chain complex
 $(C_\bullet,d)$." Name the structure the same way it was defined.
+
+**In the literature.** [arXiv:2008.11237, PDF p. 1](https://arxiv.org/pdf/2008.11237#page=1) — “Usually we denote a $G$-graded ring $(R,(R_g)_{g\in G})$ just by $R$.” The preceding definition specifies the direct sum and the multiplication law. The following condition $u(R_g)\subseteq S_g$ shows exactly which structure morphisms preserve despite the abbreviation.
 
 ## `SYM-8`: A mathematical object named by a prose qualifier instead of by its type
 

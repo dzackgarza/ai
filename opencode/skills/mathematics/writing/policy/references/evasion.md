@@ -63,6 +63,8 @@ it cartesian or cocartesian, and name the resulting object and structure
 morphism in the diagram. The prose may state the universal property after
 the diagram; it never replaces the diagram.
 
+**In the literature.** [Stacks, Tag 001S](https://stacks.math.columbia.edu/tag/001S) — “together with morphisms $p\in \mathop{\mathrm{Mor}}\nolimits _{\mathcal C}(x \times y, x)$ and $q\in \mathop{\mathrm{Mor}}\nolimits _{\mathcal C}(x \times y, y)$” specifies the projections. The universal property produces an arrow *into* the product from a pair with common source. A general arrow out of it need not be a projection.
+
 ## `EV-6`: "Data" for a mathematical object
 
 A construction operates on objects, morphisms, 2-cells, or elements of a

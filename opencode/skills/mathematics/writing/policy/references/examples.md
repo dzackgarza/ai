@@ -85,6 +85,8 @@ example block. Reserve proposition blocks for statements that say more
 than the definition, and give each one the proof or citation that the
 house's proof obligation requires.
 
+**In the literature.** [Stacks, Tag 0019](https://stacks.math.columbia.edu/tag/0019) — “A group $G$ gives rise to a groupoid with a single object $x$” starts a numbered example. Multiplication supplies composition and inversion explains why this category is a groupoid. Keep the general definition usable for many objects (DEF-28).
+
 ## `EX-3`: A non-exhaustive list is an example, never a classification theorem
 
 An example block that lists instances — "the following lattices arise:

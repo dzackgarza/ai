@@ -393,6 +393,8 @@ $2$." as one definition block.
 sentence; the theorem of [@MH73, I §6.3] in its own block with its
 hypotheses; the field case as its corollary.
 
+**In the literature.** [Stacks, Tag 0016](https://stacks.math.columbia.edu/tag/0016) — “Thus we may and will speak of the identity morphism $\text{id}_x$ of $x$.” The remark notes uniqueness before switching to the definite article. The defining axiom can ask for an identity without also requiring uniqueness (SEC-7).
+
 ## `DEF-17`: Reminder masquerading as a definition
 
 A paragraph that writes "For a ring $A$, write $A\text{-}\mathbf{Mod}$
@@ -418,6 +420,8 @@ An $A$-module is … The $\infty$-category $\mathbf{LMod}_A$ has objects …
 morphisms are … with forgetful functor …" Or, if prerequisite:
 "Recall that $\mathbf{LMod}_A$ denotes … as in @def-left-modules, with
 …"
+
+**In the literature.** [arXiv:1310.5373, PDF p. 20](https://arxiv.org/pdf/1310.5373#page=20) — “Recall that a Lie algebra is perfect if $\mathfrak g=[\mathfrak g,\mathfrak g]$.” The next sentence uses perfectness to assert existence of a universal central extension. The reminder gives the exact hypothesis at its use.
 
 ## `DEF-18`: Element formula on pure tensors for a functorial construction
 
@@ -495,6 +499,8 @@ $R$ be an integral domain (discrete) and $M\in\mathbf{LMod}_R$. $M$ is
 torsion if … :::" and a separate Remark for the general $\mathbb{E}_1$
 usage rule.
 
+**In the literature.** [Stacks, Tag 0017](https://stacks.math.columbia.edu/tag/0017) — “A morphism $\phi : x \to y$ is an isomorphism of the category $\mathcal{C}$ if there exists a morphism” introduces the inverse. The two composite equations specify what the witness must satisfy. Existence is a condition on $\phi$.
+
 ## `DEF-20`: Torsion over a general ring is extra structure, not a property
 
 Over an integral domain $R$ (discrete, $R=\pi_0 HR$), torsion and
@@ -521,6 +527,8 @@ $(\mathcal{T},\mathcal{F})$ on $\mathbf{LMod}_R$ (see @def-torsion-pair)
 or the corresponding $t$-structure, and is used only after that pair has
 been specified. :::"
 
+**In the literature.** [arXiv:1303.7458, PDF p. 6](https://arxiv.org/pdf/1303.7458#page=6) — “a module $M$ over a commutative ring $R$ with total quotient ring $Q$ is torsion-free if the natural map $M \to M\otimes_R Q$ is injective.” Here localization inverts the nonzerodivisors. For $R=\mathbb Z/6$, the nonzero element $2$ kills $3$ but is not inverted. The choice of multiplicative set changes the test (DEF-35).
+
 ## `DEF-21`: Compound term defined by "both conditions hold"
 
 A new term "finitely generated projective" is introduced as "both of the
@@ -538,6 +546,8 @@ is finitely generated and projective, i.e.
 $M\in\mathbf{LMod}_R^{\mathrm{fg}}\cap\mathbf{Proj}_R$, each replete
 full." Define each property separately; the conjunction is the
 intersection, not a new primitive.
+
+**In the literature.** [arXiv:1609.02348, PDF p. 2](https://arxiv.org/pdf/1609.02348#page=2) — “A supersingular K3 lattice $N$ is an even lattice of signature $(1,21)$ and discriminant group” leads into the group formula. The following sentence adds a condition for $p=2$. Naming the invariants keeps the exceptional hypothesis attached to the right prime.
 
 ## `DEF-22`: Characterization presented as definition, freely interchanging equivalent definitions
 
@@ -617,6 +627,8 @@ and a set $I$, a family $(m_i)_{i\in I}$ in $M$ is a basis if the induced
 $F(I)\to M$ is an equivalence; equivalently the $R$-linear map is an
 isomorphism."
 
+**In the literature.** [Stacks, Tag 0023](https://stacks.math.columbia.edu/tag/0023) — “We say a morphism $a : F \to G$ is representable, or that $F$ is relatively representable over $G$” gives two grammatical forms of one condition. The base $G$ remains explicit in both. Dropping it would ask about representability of $F$ itself (TERM-18).
+
 ## `DEF-24`: Property versus structure versus existence for a basis
 
 "Being a basis" is used without stating whether it is a property of a
@@ -641,6 +653,8 @@ chosen equivalence $e\colon F(I)\xrightarrow{\sim}M$; write the underlying
 family as $e_i:=e(1_i)$." Existence: "$M$ is free if there exist a set
 $I$ and an equivalence $F(I)\xrightarrow{\sim}M$."
 
+**In the literature.** [Stacks, Tag 001Q](https://stacks.math.columbia.edu/tag/001Q) — “if it is isomorphic to the functor of points $h_U$ for some object $U$” expresses representability. A representation specifies both $U$ and an isomorphism $F\simeq h_U$. Only the latter formulation supplies a comparison to use in a subsequent construction (STR-2).
+
 ## `DEF-25`: A category defined pointwise by its objects
 
 A structure that should be a category — based $R$-modules — is defined
@@ -664,6 +678,8 @@ $\mathbf{BMod}_R\to\mathbf{LMod}_R$, $(M,e)\mapsto M$, and
 $\mathbf{BMod}_R\to\mathbf{Sets}$, $(M,e)\mapsto I$, are part of the
 data. Then put $\operatorname{Bas}_I(M):=\operatorname{Iso}(F(I),M)$,
 which is a torsor under $\operatorname{Aut}(F(I))$ when nonempty.
+
+**In the literature.** [Stacks, Tag 001K](https://stacks.math.columbia.edu/tag/001K) — “We define the product category $\mathcal{A} \times \mathcal{B}$ to be the category with objects” begins the construction. The next display gives the Hom sets. For example, an arrow from $(x,y)$ to $(x',y')$ has components $x\to x'$ and $y\to y'$. Both endpoints matter.
 
 ## `DEF-26`: Mark the term being defined
 
@@ -809,6 +825,8 @@ $y\colon1\to Y$ exists" or "Let $\mathcal{C}$ be an $\infty$-category
 with all pullbacks, terminal object $1$, $f\colon X\to Y$, and
 $y\colon1\to Y$."
 
+**In the literature.** [Stacks, Tag 001W](https://stacks.math.columbia.edu/tag/001W) — “has fibre products if the fibre product exists for any” precedes two arrows with common target. This quantifies over every cospan. The weaker assumption for a fixed leg can be stated just as precisely.
+
 ## `DEF-32`: Fiber as apex alone, without its projections and homotopy
 
 The fiber is defined as "the apex of the cartesian square," naming only
@@ -832,6 +850,8 @@ square" with the square's two projections and $2$-cell unstated.
 $X\times_Y 1$, i.e. the object $f^{-1}(y)$ with $p_1\colon f^{-1}(y)\to X$,
 $p_2\colon f^{-1}(y)\to1$, and $\alpha\colon f\circ p_1\simeq y\circ p_2$
 exhibiting the square as cartesian."
+
+**In the literature.** [Stacks, Tag 001V](https://stacks.math.columbia.edu/tag/001V) — “with $f \circ \alpha = g \circ \beta$ there is a unique $\gamma \in \mathop{\mathrm{Mor}}\nolimits _{\mathcal C}(w, x \times _ y z)$” identifies both the compatibility test and the factorization. For a fibre over a point, specialize $z\to y$ to that point and keep both projections (FORM-2, EV-8).
 
 ## `DEF-33`: Special case without scaffolding from the general notion
 
@@ -1577,6 +1597,8 @@ $q_L^{(2)}\colon A_L^\sharp\too\bZ/2\bZ$ for which" the triangle
 i_{2,L}(\bZ/2\bZ)$, and $\delta(L)=1$ otherwise [@Nik80, §3.6]" in a
 definition block, and "$\delta(L)=0$ if and only if $q_L$ factors
 through $i_{2,L}$" as the proposition.
+
+**In the literature.** [Stacks, Tag 001X](https://stacks.math.columbia.edu/tag/001X) — “if for every morphism $z \to y$ in $\mathcal{C}$ the fibre product $x \times _ y z$ exists” tests the fixed arrow $x\to y$. Only the other leg varies. Assuming all pullbacks in the ambient category would make this test automatic (PR-70).
 
 ## `DEF-48`: The general construction, its composite with the reduction functor, then the special cases as examples
 

@@ -17,6 +17,8 @@ Link a page or section by its path and anchor, with link text that reads as
 part of the sentence: "[Green's theorem](calculus.md#greens-theorem)". A
 figure has an identifier and is referenced through it.
 
+**In the literature.** [arXiv:1901.02480, PDF p. 4](https://arxiv.org/pdf/1901.02480#page=4) — “First recall that $\alpha < \alpha_-$ was shown to guarantee positivity of $X(2)$ in Section II.” The reference brings the base case into an induction. A section number alone would leave the reader to reconstruct which assertion the proof uses.
+
 ## `XREF-5`: Link every use of a defined term to its definition
 
 Every use of a term that the document defines, where the use relies on the
@@ -81,6 +83,8 @@ tree over `57c8eb1cb0`), definition "Signature subcategories".
 **Banned:** "the twist of @def:form-twist by $-1$".
 
 **Preferred:** "the twist $L(-1)$ (@def:form-twist)".
+
+**In the literature.** [Stacks, Tag 001F](https://stacks.math.columbia.edu/tag/001F) — “between the associated groupoids in Example 4.2.6” sends the reader to the construction precisely when a group homomorphism becomes a functor. The new assertion, that faithfulness amounts to injectivity, belongs here.
 
 ## `XREF-7`: Internal results have references, not nicknames
 

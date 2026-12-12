@@ -213,6 +213,8 @@ forgetful functor and $\Delta_M\colon U(M)\to U(M\otimes_RM)$,
 $x\mapsto x\otimes x$, the natural diagonal of underlying sets", with
 $q_b:=U(b)\circ\Delta_M$ — the map in the category where it is a map.
 
+**In the literature.** [Stacks, Tag 001N](https://stacks.math.columbia.edu/tag/001N) — “A contravariant functor $F$ from $\mathcal{C}$ to $\mathcal{S}$ is a functor $\mathcal{C}^{opp}\to \mathcal{S}$.” The opposite category places variance in the type. The target still specifies the kind of object each value is.
+
 ## `FORM-13`: "Underlying" names a forgetful functor, and only a named one
 
 "Underlying" presupposes one forgetful functor to one base. An object

@@ -153,6 +153,8 @@ The notation is justified by a precise theorem; naming only the notational payof
 State the theorem — what is well-defined, and in what sense — then let the notational convention follow as a consequence.
 A standard text may explain that a theorem permits a notational shorthand; it does not define the theorem as that shorthand's justification.
 
+**In the literature.** [Stacks, Tag 001Z](https://stacks.math.columbia.edu/tag/001Z) — “Then the morphism $x' := x \times _ y y' \to y'$ is representable also.” The conclusion names the projection and its target. ‘Representability is stable under base change’ can now serve as a short reference to the statement.
+
 ## `PROSE-10`: Separate construction from verification
 
 **Banned:** “A category with finite products is monoidal with $a\otimes b$ a chosen product $a\times b$ and $e$ a terminal object, the three isomorphisms being the unique ones commuting with the projections; this is the cartesian monoidal structure.”

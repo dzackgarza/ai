@@ -475,6 +475,8 @@ and the object $(D_L,\bar q)$ when $L$ is defined; do not sign-post
 discriminants in the general $\operatorname{Bil}/\operatorname{Quad}$
 section before lattices and $L^\vee/L$ exist.
 
+**In the literature.** [arXiv:1607.01324, PDF p. 7](https://arxiv.org/pdf/1607.01324#page=7) — “We let $A_\Lambda := \operatorname{Hom}(\Lambda,\mathbb Z)/\Lambda$ be the discriminant group of $\Lambda$.” The preceding pairing gives the inclusion $v\mapsto(v,-)$ implicit in the quotient. Give that map when the identification is new.
+
 ## `TERM-14`: "Index" always means $p-q$, "signature" always means the full tuple $(p,q)$ or $(p,q,r)$ — not vice versa
 
 Competing conventions abound — manifold theory / $L$-theory
@@ -762,6 +764,8 @@ lattice-theoretic notation".
 
 **Preferred:** "the submodule $2W\injects W$"; the established
 notation used, with no announcement.
+
+**In the literature.** [Stacks, Tag 001M](https://stacks.math.columbia.edu/tag/001M) — “the same objects as $\mathcal{C}$ but all morphisms reversed” isolates the change in passing to the opposite category. Keep the word ‘opposite’ when using the construction again (MA-4).
 
 ## `TERM-20`: A standard name with its citation is a handle into the literature
 

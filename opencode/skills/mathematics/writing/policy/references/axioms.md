@@ -20,6 +20,8 @@ each component and each axiom; the axioms are commutative diagrams, and a
 definition either draws them or cites the exact reference where they are
 written.
 
+**In the literature.** [Stacks, Tag 0014](https://stacks.math.columbia.edu/tag/0014) — “These data are to satisfy the following rules” separates the sets and composition law from the axioms. The first rule quantifies over objects and gives both unit equations. In particular, existence of an identity is an axiom here, its uniqueness a consequence.
+
 ## `AX-2`: An axiom described by shape instead of by equation
 
 "The hexagon conditions", "the pentagon axiom", "the triangle identities" —

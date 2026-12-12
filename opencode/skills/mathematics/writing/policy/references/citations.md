@@ -84,6 +84,8 @@ and Morrison for this."
 per the house's proof obligation (`SEC-6`); provenance claims in the
 statement's metadata, never in trailing prose.
 
+**In the literature.** [arXiv:1805.04568, PDF p. 1](https://arxiv.org/pdf/1805.04568#page=1) — “Conjecture 1.1. (Huneke and Wiegand [32, 4.6])” attaches the names and locator directly to the statement. Even when quoting the surrounding paper, retain the attribution to the authors of the conjecture (CITE-10).
+
 ## `CITE-6`: Hypotheses are stated in the block, never delegated to a citation
 
 A citation records where a result is proved. It does not carry the
@@ -114,6 +116,8 @@ and the rank-versus-length inequality at each prime, transcribed from
 $g(L)=1$" with the citation at the claim; the admissibility conditions
 of the classification theorem listed in the block, the citation after
 them.
+
+**In the literature.** [Stacks, Tag 0038](https://stacks.math.columbia.edu/tag/0038) — “Let $u$ be a left adjoint to $v$ as in Definition 4.24.1.” The reference supplies the convention. The first assertion separately assumes the indicated colimit exists in the source. Adjointness supplies preservation, not existence in the source.
 
 ## `CITE-7`: A citation defines no symbol and supplies no construction
 

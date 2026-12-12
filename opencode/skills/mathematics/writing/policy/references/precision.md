@@ -13,6 +13,8 @@ The tell is stylistic; the defect is that a definition was not written or an obj
 Vibe adjectives and impressive qualifiers sound technical while leaving the defining conditions unknown.
 Use the standard term and state its definition; the definition is the work.
 
+**In the literature.** [Stacks, Tag 001R](https://stacks.math.columbia.edu/tag/001R) — “If a product exists it is unique up to unique isomorphism.” Both occurrences of ‘unique’ do work. For two products there is precisely one isomorphism commuting with the projections. Omitting compatibility would allow arbitrary automorphisms of the product object.
+
 ## `PRECISION-02`: Replace vague qualifiers with exact scope
 
 ### Yes/no example: evenness does not supply unimodularity

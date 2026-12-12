@@ -533,6 +533,8 @@ concrete lattices in fenced `{#exm-...}` blocks in the examples
 section (`SEC-2`, `SEC-11`); an explicitly partial list presented as
 an Example block, never as a Theorem.
 
+**In the literature.** [Stacks, Tag 001A](https://stacks.math.columbia.edu/tag/001A) — “A set $C$ gives rise to a groupoid $\mathcal{C}$” introduces the discrete case. Read beside the preceding one-object example, the two constructions vary different features, the number of objects and the automorphisms of each. Neither claims to classify groupoids (EX-3).
+
 ## `SEC-16`: A statement block contains the claim, not its proof construction
 
 A theorem or proposition block states its hypotheses and its
@@ -580,6 +582,8 @@ contributors, dependencies, review completion, or corpus provenance.
 **Preferred:** keep machine-readable workflow and audit data in the
 repository's metadata surface; express a mathematical dependency in the
 text through the stable reference that the argument uses (`XREF-1`).
+
+**In the literature.** [arXiv:1012.0929, PDF p. 8](https://arxiv.org/pdf/1012.0929#page=8) — “A line above a sub-term marks the place where the induction hypothesis is applied.” This key tells the reader how to check the proof terms. Keep such instructions with the notation they explain.
 
 ## `SEC-18`: State the claim before its auxiliary machinery
 
@@ -668,6 +672,8 @@ inside a proof.
 
 **Preferred:** "the Coxeter graph of $(W,S)$ [@Hum90, §2.3]"; "by
 Maschke's theorem [@Ser77, §1.3]" at the step.
+
+**In the literature.** [Stacks, Tag 0015](https://stacks.math.columbia.edu/tag/0015) — “In some texts a category is allowed to have a proper class of objects.” The remark on size immediately follows the definition of category. Put the convention where it first affects the range of a quantifier.
 
 ## `SEC-20`: A statement block is placed at the block that uses it
 
