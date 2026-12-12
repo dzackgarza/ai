@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.7.0
+  version: 5.7.1
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -134,22 +134,24 @@ steps:
       the project has no lanes.json or no bindings.json, or its lanes.json has an entry with no updated
       field (an earlier driver wrote that file). review_pending: the entry''s state is review_pending.
       author_idle: the entry''s state is paused or review_issued, it has a holder and that chat is idle.
-      An entry with no holder is due as author_idle only when its updated time is less than 24 hours old
-      and no chat of its project is busy; an older entry with no holder is work that no one holds, and
-      only task_ready hands it out. engine_failed: the entry''s state is failed and its workflow is not
-      disk-repair; the daily pass replaces a failed disk-repair pass. unsettled: the entry''s state is
-      unsettled and the owning issue of its task has no comment that names the run. task_ready: capacity
-      ({{ steps.capacity.output.choice }}) is free, a project has an idle chat, and the repository''s
-      entry in allocations.json is `ready` with no `started` field. tree_error: the repository''s entry
-      in allocations.json is `tree_error` and this cycle has not repaired that tree; this comes before
-      task_ready of that project. Only allocations.json names a task to start: no tasks.md, issue list
-      or other file chooses one. none_due: no entry is due. An entry in state review_running, review_failed,
-      blocked, stalled, stuck, exhausted or retired_workflow is not due, and neither is an entry whose
-      holder chat is busy. The separate recovery check owns stalled assignments. Never repeat an ordinary
-      handover for one. stuck: two resumes failed again at the same step; allocations.json starts its
-      task again. When capacity is low_disk, an entry is due only as no_index, or when its work unit starts
-      with `vm-disk`, or when it is a review whose request directory is in the run directory of such an
-      entry: the other lanes wait until the disk has room.'
+      When capacity is free, leave an unchanged paused author with handed greater than zero and a matching
+      held_by allocation to inspect-holds. This avoids a blind second handover. An entry with no holder
+      is due as author_idle only when its updated time is less than 24 hours old and no chat of its project
+      is busy; an older entry with no holder is work that no one holds, and only task_ready hands it out.
+      engine_failed: the entry''s state is failed and its workflow is not disk-repair; the daily pass
+      replaces a failed disk-repair pass. unsettled: the entry''s state is unsettled and the owning issue
+      of its task has no comment that names the run. task_ready: capacity ({{ steps.capacity.output.choice
+      }}) is free, a project has an idle chat, and the repository''s entry in allocations.json is `ready`
+      with no `started` field. tree_error: the repository''s entry in allocations.json is `tree_error`
+      and this cycle has not repaired that tree; this comes before task_ready of that project. Only allocations.json
+      names a task to start: no tasks.md, issue list or other file chooses one. none_due: no entry is
+      due. An entry in state review_running, review_failed, blocked, stalled, stuck, exhausted or retired_workflow
+      is not due, and neither is an entry whose holder chat is busy. The separate recovery check owns
+      stalled assignments. Never repeat an ordinary handover for one. stuck: two resumes failed again
+      at the same step; allocations.json starts its task again. When capacity is low_disk, an entry is
+      due only as no_index, or when its work unit starts with `vm-disk`, or when it is a review whose
+      request directory is in the run directory of such an entry: the other lanes wait until the disk
+      has room.'
     options:
     - no_index
     - review_pending
@@ -303,12 +305,17 @@ steps:
       for repo, allocation in allocations.items():
           project = fleet[repo]
           for hold in allocation.get("held_by", []):
-              if hold["state"] != "stalled":
+              if hold["state"] not in {"stalled", "paused"} or not hold.get("holder"):
                   continue
               checkout = hold["checkout"]
               entry, = [row for row in project["lanes"][checkout] if row["run_id"] == hold["run_id"]]
               if any(entry.get(key) != hold.get(key) for key in ("state", "holder", "work_unit")):
                   raise SystemExit("Stale hold for " + hold["run_id"])
+              if entry["state"] == "paused" and not entry.get("handed"):
+                  continue
+              if any(chat["state"] == "busy" and any(lane.get("holder") == chat["chat"] for lane in project["lanes"][checkout])
+                     for chat in project["chats"]):
+                  continue
               holds.append(dict(hold, repository=repo, issue=allocation["issue"], step=entry["step"], updated=entry["updated"]))
       print(json.dumps({"due": "yes" if holds else "no", "holds": holds}))
       PYTHON
@@ -325,9 +332,9 @@ steps:
       - reject
       on_reject: retry
       message: |-
-        You own recovery of the stalled runs in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+        You own recovery of unchanged idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
 
-        For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions use the attached construction workflow at the same approved statement. For a broken tool, route the exact failure to its installation owner and continue independent source work. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
+        For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
 
         Use files put to attach the applicable source evidence to CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, preserving earlier evidence. Include the exact run, occurrence, correction locator and required consumer check. For each checkout act on at most one eligible run. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
 

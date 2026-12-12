@@ -1169,43 +1169,32 @@ messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
 
-A command with `--holder NAME` prints an `assignment` field: the holder does
-the pending stage without a confirmation, and records a decision or action
-that it cannot take with `block`, because no one reads a reply in chat. The
-cycle hands a run to a holder at most twice between two advances; the
-run is then `stalled`. A run with no holder whose last advance is older than
-24 hours is work that no one holds: only the `task_ready` state hands it out,
-in the repository's task order.
+The [cycle](openmath-orchestrator.yml) owns handover and recovery. An unchanged
+holder count alone cannot distinguish work in progress from a status-only return.
+Check the assigned occurrence and the actual consumer of the worker's output.
+Keep correction evidence with the affected run. The authoritative sources and
+approved assignment still govern its scope.
+
+The [construction workflow](statement-construction.yml) takes the original
+statement run ID and the owning module and declaration names. Run it in the
+statement checkout. For example, given the assigned declaration `Geometry.Label`
+in module `Geometry.Labels`, use
+`speckit-flow start --workflow statement-construction construction:RUN_ID:Geometry.Labels:Geometry.Label`.
+The [statement workflow](research-plan.yml) checks use of these declarations in
+the proposition's native dependency export. Independent review still checks
+whether they express the intended mathematics.
 
 The cycle's first stage, `agents`, stops the agents of archived chats
 (`openmath-status vm agents`, then `openmath-status stop`). The worker VM runs
 at most 32 agents, and an archived chat keeps its agent; at the ceiling a
 message to a chat with no agent is queued and does not start.
 
-The worker has one instance of the research environment (Sage, Lean with
-Mathlib, TeX Live, pandoc, Quarto), `openmath-env`, readable by every project;
-every project runs these tools from it, and no project home holds a copy.
-
-The `capacity` stage has three outcomes. `free` lets a new task start. `full`
-continues runs that exist. `low_disk` (the worker VM's disk more than 80% used)
-makes the repair of the disk the work of the fleet: the lane loop continues the
-[disk-repair](disk-repair.yml) runs and the runs that they start, and the other
-lanes wait. In every cycle, whatever the capacity, the cycle starts a
-disk-repair run in each project that has none in progress and no disk
-measurement from the last 24 hours, so each project measures the disk once a
-day.
-
-A disk-repair run is one pass of its project. It measures the stores below the
-project homes and the shared home ([disk.py](disk.py)), and each copy of the
-environment in a project home outside `openmath-env`, and publishes the
-measurement as `.specify/workflows/disk.json` of the project, which
-`openmath-lanes` prints as `disk`. When the disk is at most 80% used and no copy
-exists, the pass ends there. Otherwise its chat names the writer of each store
-in `stores.md`, deletes its own trash, the scratch and build directories of
-finished runs, and each copy whose content `openmath-env` holds; it never
-deletes the last readable copy, and names the writer of each store that remains.
-The pass fails when the disk is still more than 70% used, and
-`stores.md` names the owner of each store that remains.
+The [disk workflow](disk-repair.yml) measures both VM roots in one pass.
+`openmath-disk-due` lists candidate owners. Each project's `disk.json` is a
+measurement of the shared VM. Use the newest measurement. A directory name
+alone cannot establish that a store is redundant. Maintenance protects the
+research environment and compares working pinned compilers across the pass.
+An unavailable compiler requires installation work at its owner.
 
 `speckit-flow reclaim` binds the life of a workspace to the life of its run. It
 removes each linked worktree of the repository that has no open run, no

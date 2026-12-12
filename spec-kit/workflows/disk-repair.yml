@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: disk-repair
   name: Disk repair of a worker
-  version: 4.2.0
+  version: 4.3.0
   description: Measure the shared VM once. Reclaim only owned disposable data and preserve the working
     research environment.
 requires:
@@ -36,6 +36,42 @@ steps:
   type: if
   condition: '{{ steps.measure.output.data.due == ''yes'' }}'
   then:
+  - id: compiler-before
+    type: shell
+    strict: true
+    timeout: 75
+    output_format: json
+    env:
+      PHASE: before
+      RUN_ID: '{{ context.run_id }}'
+    run: &id001 |
+      python3 - <<'PYTHON'
+      import json, os, subprocess
+      from pathlib import Path
+      home = Path.home()
+      result = {}
+      for project in (home / "repo", home / "gitclones/lean-categories"):
+          pin = project / "lean-toolchain"
+          if not pin.is_file():
+              continue
+          expected = pin.read_text().strip()
+          lean = home / ".local/bin/lean"
+          if not lean.is_file():
+              result[str(project)] = {"unavailable":str(lean)}
+              continue
+          probe = subprocess.run([str(lean), "--version"], cwd=project, text=True, capture_output=True, timeout=30)
+          if probe.returncode or "version " + expected.split(":")[-1].removeprefix("v") + "," not in probe.stdout:
+              result[str(project)] = {"unavailable":(probe.stderr or probe.stdout)[-800:]}
+          else:
+              result[str(project)] = {"pin":expected, "compiler":probe.stdout.strip()}
+      if os.environ["PHASE"] == "after":
+          state = Path(".specify/workflows/runs") / os.environ["RUN_ID"] / "state.json"
+          prior = json.loads(state.read_text())["step_results"]["compiler-before"]["output"]["data"]["projects"]
+          for project, record in prior.items():
+              if "compiler" in record and result.get(project) != record:
+                  raise SystemExit("Lost the pinned compiler in " + project + ": " + str(result.get(project)))
+      print(json.dumps({"projects":result}))
+      PYTHON
   - id: attribute
     type: gate
     verdict_input: attribute_result
@@ -45,7 +81,10 @@ steps:
       of each candidate before taking action. Use stores.md only for proposed removals and for unresolved
       space pressure, with the responsible uid, source and size. Refer to measure for the rest. A shared
       store or another uid's path belongs to its actual owner. attributed means this project's disposable
-      candidates and any specific outside dependency have been identified.
+      candidates and any specific outside dependency have been identified. Check compiler-before for each
+      consumer. An unavailable result is an existing installation failure. Preserve the stores and partial
+      downloads and route the exact diagnostic to the environment owner. No cleanup may target a Lean
+      project or any of its inputs.
     options:
     - attributed
     - reject
@@ -68,6 +107,15 @@ steps:
     - corrected
     - reject
     on_reject: retry
+  - id: compiler-after
+    type: shell
+    strict: true
+    timeout: 75
+    output_format: json
+    env:
+      PHASE: after
+      RUN_ID: '{{ context.run_id }}'
+    run: *id001
   - id: floor
     type: shell
     output_format: json
