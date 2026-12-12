@@ -923,6 +923,31 @@ class AllocateTest(unittest.TestCase):
         refused = self.allocate(RESEARCH, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
 
+    def test_completed_legacy_statement_returns_to_its_producer(self):
+        checkout = self.research()
+        self.completed_statement_run(checkout, recorded=False)
+        owner = checkout / STATEMENT_CHECKOUT
+        directory = owner / ".specify/workflows/runs" / STATEMENT
+        shutil.copy2(
+            FIXTURES / "allocate-statement/statement-workflow.yml",
+            directory / "workflow.yml",
+        )
+        self.integrate(owner)
+        self.publish(RESEARCH, checkout)
+        self.allocate()
+        entry = self.allocations()[RESEARCH]
+        self.assertEqual(entry["state"], "ready", entry)
+        line = self.allocate(RESEARCH, "--holder", "chat-a").stdout
+        prefix = PREFIX.format(STATEMENT_CHECKOUT)
+        self.assertTrue(line.startswith(prefix), line)
+        words = shlex.split(line.removeprefix(prefix))
+        self.assertEqual(words[words.index("--workflow") + 1], "research-plan")
+        self.assertEqual(words[words.index("--supersede") + 1], STATEMENT)
+        self.assertEqual(words[-1], STATEMENT_INPUTS["work_unit"])
+        binding = self.signed_binding(words[words.index("--allocation") + 1])
+        self.assertEqual(binding["binding"]["role"], "planner")
+        self.assertEqual(binding["binding"]["plan_revision"], self.plan)
+
     def test_the_statement_run_of_a_retired_statement_graph_is_superseded(self):
         checkout = self.research()
         state = json.loads(
