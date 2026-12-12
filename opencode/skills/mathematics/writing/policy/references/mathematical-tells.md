@@ -352,6 +352,8 @@ $0\to\operatorname{rad}(b)\to M\xrightarrow{b^\sharp}\operatorname{Hom}_R(M,W)$
 zeroed map named at each use, its type recoverable from the notation
 (`PR-74`, `NOT-1`).
 
+**In the literature.** [Debarre and Voisin, p. 4](https://arxiv.org/pdf/0904.3974v2#page=4) describe “the set of $6$-dimensional vector subspaces of $V_{10}$ on which $\sigma$ vanishes identically.” For $W\in\operatorname{Gr}(6,V_{10})$ the assertion is $\sigma|_W=0$ in $\bigwedge^3 W^\vee$. The same ambient $3$-form also defines a hyperplane section on the Grassmannian of $3$-planes. The dimension specifies which locus the sentence defines.
+
 ## `MA-18`: Categorical vocabulary is not reasoning in the category
 
 Categorical language carries an argument when the argument uses a

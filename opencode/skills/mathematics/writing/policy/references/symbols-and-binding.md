@@ -200,6 +200,8 @@ passage."
 consistently "$A\text{-}\mathbf{Mod}$ and $\mathbf{Mod}\text{-}A$." Choose
 one convention for sidedness and use it uniformly in the passage.
 
+**In the literature.** [Stacks, Tag 003B](https://stacks.math.columbia.edu/tag/003B) tests a monomorphism on “every pair of morphisms $a,b:W\to X$” and an epimorphism on “every pair of morphisms $a,b:Y\to W$”. Keeping $f:X\to Y$ and the test object $W$ fixed makes the reversal visible in $f\circ a=f\circ b$ and $a\circ f=b\circ f$.
+
 ## `SYM-10`: Strict identity versus canonical equivalence
 
 Strict identity ($=$), isomorphism ($\cong$), and equivalence ($\simeq$)
@@ -447,3 +449,5 @@ hyperbolic plane $\iota\colon U\injects S$ through $v$, by
 @prop:unimodular-splits, and $U^{\perp_S}\injects
 v^{\perp_S}\twoheadrightarrow\qty{v^{\perp_S}}^{\mathrm{nd}}$ is an
 isomorphism".
+
+**In the literature.** [Stacks, Tag 01I1](https://stacks.math.columbia.edu/tag/01I1) gives the map from morphisms $X\to Y$ to ring maps $\Gamma(Y,\mathcal O_Y)\to\Gamma(X,\mathcal O_X)$, “which maps $f$ to $f^\sharp$ (on global sections)”. Pullback determines this direction for any morphism of locally ringed spaces. Affineness of $Y$ enters when constructing the inverse.

@@ -112,6 +112,8 @@ Observed in `dzackgarza/research`,
 
 **Preferred:** the label of the block, with no name beside it.
 
+**In the literature.** [Christ, Colliander and Tao, §3](https://arxiv.org/pdf/math/0311048v1#page=12) write “We now use Lemma 2.1 to prove Theorem 1 in the case $s<0$.” The two references give the input and the goal. The inequality identifies the part of the theorem proved here. A local cross-reference should preserve all three pieces of information.
+
 ## `XREF-8`: Displayed mathematical objects use stable references
 
 An equation, diagram, exact sequence, coexact sequence, fiber sequence, or

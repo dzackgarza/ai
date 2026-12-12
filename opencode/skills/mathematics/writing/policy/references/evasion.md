@@ -48,6 +48,8 @@ used where an exact statement is owed.
 **Preferred:** state it exactly, or, if a genuine approximation is meant,
 name the sense ("up to isomorphism", "to first order").
 
+**In the literature.** [Ma, p. 2](https://arxiv.org/pdf/0812.4132v2#page=2) writes “Roughly speaking, the number $\#\mathrm{FM}^d(S)$ is expressed as a sum of certain ‘masses’ of the genera of some Lorentzian lattices.” The previous sentence cites the formula. Here its shape explains the connection to counting cusps. In a calculation of the number itself the genera and weights would be indispensable.
+
 ## `EV-5`: Universal construction left in prose
 
 A construction defined by a pullback, pushout, or another universal square is

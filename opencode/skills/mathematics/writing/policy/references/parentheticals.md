@@ -58,6 +58,8 @@ A parenthetical that only announces future explanation, motivation, or
 emphasis is padding (`PAR-5`). Move its mathematical content into the
 main sentence or delete it.
 
+**In the literature.** [Stacks, Tag 01S2](https://stacks.math.columbia.edu/tag/01S2) requires that the base change “is injective (on underlying topological spaces).” The parenthesis fixes the level of the assertion. Deleting it invites a reading in terms of scheme-valued points, which would require a monomorphism.
+
 ## `PAR-5`: Padding or tangent
 
 Carries no load.

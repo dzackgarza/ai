@@ -610,6 +610,8 @@ Observed in `dzackgarza/research`,
 $\sign(A_{L,q})\in\bZ/8$ is the signature of the finite quadratic
 form [@Nik80]".
 
+**In the literature.** [Gritsenko, Hulek and Sankaran, (6)](https://arxiv.org/pdf/1012.4155v2#page=11) write “The stable orthogonal group of an even lattice $L$ is defined as the kernel” and display $\widetilde O(L)=\ker(O(L)\to O(D(L)))$. They then use a superscript $+$ for the real spinor norm condition. The tilde and the plus record different tests on an isometry.
+
 ## `TERM-17`: Set-theoretic adjectives do not replace algebraic properties
 
 "Finite", "countable", "infinite" describe the underlying set. When the

@@ -50,6 +50,8 @@ $\Cl(L)=\{[L_1],\dots,[L_h]\}$ and
 $\operatorname{SpinGen}(L)=\{\{[L_1],\dots\},\dots\}$ [@CS99, Ch.
 15]" with a genus whose spinor genera are not all singletons.
 
+**In the literature.** [Shimada, p. 2](https://arxiv.org/pdf/2502.11025v2#page=2) indexes configurations of smooth rational curves by the Dynkin type of their dual graph. The phrase “non-ordered pairs of disjoint smooth rational curves” for $2A_1$ translates both the number of vertices and the absence of an edge. The adjacent $A_2$ example keeps two vertices and changes the incidence.
+
 ## `EX-2`: An example is an example, not a proposition
 
 ### Yes/no example: an indefinite lattice with infinitely many isometries

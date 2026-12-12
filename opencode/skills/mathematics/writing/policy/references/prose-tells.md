@@ -2963,6 +2963,8 @@ symmetric $b$"; "$\radic(M)\injects M$"; "$U(f)$"; the sentence on the
 common underlying module deleted, the two forms defined on
 $A_L^\sharp$ by their displays.
 
+**In the literature.** [Stacks, Tag 00DF](https://stacks.math.columbia.edu/tag/00DF) follows the exact sequence obtained by tensoring with “In other words, the functor $-\otimes_R N$ is right exact”. The reformulation identifies a property of the functor quantified over all such sequences. A second recital of the displayed arrows would add nothing.
+
 ## `PR-77`: A map and its defining condition are one unit
 
 ### Yes/no example: a signature and its assignment are aligned
@@ -3099,6 +3101,10 @@ f&\longmapsto f,
 ```
 "and $0\to U\xrightarrow{\iota}M\to\langle w\rangle_\bZ\to0$ is
 exact"; the same two-line form for $\gamma_M$ and for $\Delta_M$.
+
+**In the literature.** [Stacks, Tag 001P](https://stacks.math.columbia.edu/tag/001P) introduces the Yoneda map with “given any contravariant functor $F$ and any object $U$ of $\mathcal C$ we have a natural bijection”. The source puts the signature and the assignment together. In the local layout the same map reads
+$$\begin{aligned}\operatorname{Mor}_{\mathrm{PSh}(\mathcal C)}(h_U,F)&\longrightarrow F(U),\\ s&\longmapsto s_U(\mathrm{id}_U).\end{aligned}$$
+The assignment specifies both the component and the element at which to evaluate it.
 
 ## `PR-78`: Logical relations in logical vocabulary; objects are not agents
 

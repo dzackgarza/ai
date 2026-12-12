@@ -597,6 +597,8 @@ prove.
 **Preferred:** state the conclusion with its necessary quantified data;
 then define the auxiliary objects in the proof or in a cited construction.
 
+**In the literature.** [Stacks, Tag 01UA](https://stacks.math.columbia.edu/tag/01UA) states “A flat morphism locally of finite presentation is universally open.” The proof first explains why the hypotheses survive base change, then reduces openness to an affine cover. Neither the base change nor the cover needs a name in the statement.
+
 ## `SEC-19`: Classical background at the declared audience level is cited and used, not re-exposed
 
 A document declares its reader by its subject: a research monograph on

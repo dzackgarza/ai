@@ -35,6 +35,8 @@ $\alpha$."
 commute. The name "hexagon" may appear as a label; it may not substitute
 for the diagram.
 
+**In the literature.** [Boudes, Mazza and Tortora de Falco, p. 51](https://arxiv.org/pdf/1206.6504v2#page=51) take $f:A\to B$ and $g:B\to A$ with unit $\eta$ and counit $\varepsilon$ “satisfying the so-called triangle identities (or zig-zag identities)” and immediately give $(\varepsilon\circ f)\ast(f\circ\eta)=f$ and $(g\circ\varepsilon)\ast(\eta\circ g)=g$. Here $f$ and $g$ on the right denote identity $2$-cells. The two equations specify which whiskering of the unit composes with which whiskering of the counit.
+
 ## `AX-3`: "relating" an axiom to its components without stating the relation
 
 "relating $\gamma$ to $\alpha$", "commuting with the projections",

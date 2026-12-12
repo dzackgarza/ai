@@ -8,6 +8,8 @@ cartesian or cocartesian. Name the resulting object and structure morphism in
 the diagram. The prose may state the universal property after the diagram; it
 never replaces the diagram.
 
+**In the literature.** [Stacks, Tag 001U](https://stacks.math.columbia.edu/tag/001U) draws the projection square and then enlarges it by a test object $w$. The words “with $f\circ\alpha=g\circ\beta$ there is a unique $\gamma\in\operatorname{Mor}_{\mathcal C}(w,x\times_y z)$” explain the dashed arrow. The first diagram states $f\circ p=g\circ q$. The second shows exactly which arrow is forced by that compatibility.
+
 ## `DIA-2`: Every arrow is typed
 
 Every arrow in an authored diagram is labeled with the functor, natural

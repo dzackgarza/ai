@@ -29,6 +29,8 @@ groups $G$.
 
 **Preferred:** "$L^{\langle I\rangle}$", or "$\ker(I-\id_L)$".
 
+**In the literature.** [Stacks, Tag 002D](https://stacks.math.columbia.edu/tag/002D) begins “A diagram in $\mathcal C$ is simply a functor $M:\mathcal I\to\mathcal C$.” The next lines distinguish the index $i$, the object $M_i$ and the morphism $M(\phi):M_i\to M_{i'}$. The declaration fixes the meaning of the subscript throughout the limit construction.
+
 ## `NOT-2`: Typed equality symbols
 
 Literal equality ($=$), isomorphism ($\cong$), and equivalence ($\simeq$) are

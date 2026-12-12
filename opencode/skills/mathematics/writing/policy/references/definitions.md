@@ -73,6 +73,8 @@ $\pi_0(S^\simeq)$ under the induced monoid operation." State the
 construction, then state the theorem that identifies it with the simpler
 description.
 
+**In the literature.** [Stacks, Tag 01S2](https://stacks.math.columbia.edu/tag/01S2) defines universal injectivity by base change and radiciality by injectivity and purely inseparable residue field extensions. “We then show that these notions agree.” Lemma 29.10.2 proves the equivalence for schemes. The authors keep the definitions distinct because the analogous conditions can diverge for algebraic spaces.
+
 ## `DEF-6`: A definition that suppresses the governing structure
 
 A construction depends on a richer structure than the definition reveals.
@@ -1412,6 +1414,8 @@ opening "A representation $(X,\eta)$ of $F$ is determined by its
 universal element: for representations $(X,\eta)$ and $(X',\eta')$
 there is a unique isomorphism $X\isoto X'$ carrying $\eta_X(\id_X)$ to
 $\eta'_{X'}(\id_{X'})$."
+
+**In the literature.** [Dolgachev, p. 15](https://arxiv.org/pdf/alg-geom/9502005v2#page=15) opens with “An isotropic vector $f\in I(S)$ is called $m$-admissible if $\operatorname{div}(f)=m$ and there exists $g\in I(S)$ with $(f,g)=m$, $\operatorname{div}g=m$.” The splitting of $S$ by a summand $U(m)$ containing $f$ gets its own statement, Lemma 5.4. The reader can distinguish the prescribed pairings from the decomposition they imply.
 
 ## `DEF-45`: Recall a notion at its general owner; define the special case through it
 

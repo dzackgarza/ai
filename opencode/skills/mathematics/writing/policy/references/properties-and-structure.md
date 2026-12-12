@@ -27,6 +27,8 @@ assumption, flatness assumption, and equality of named morphisms used in its
 conclusion. If a construction uses a basis, embedding, section, presentation,
 or other witness, name that witness in the construction.
 
+**In the literature.** [Stacks, Tag 01IQ](https://stacks.math.columbia.edu/tag/01IQ) states “Let $f:Y\to X$ be an immersion of schemes. Then $f$ is a closed immersion if and only if $f(Y)\subset X$ is a closed subset.” The first sentence is essential. The structure morphism $\mathbb P^1_k\to\operatorname{Spec}k$ has closed image and is not an immersion.
+
 ## `STR-4`: Strict equality versus specified natural equivalence for a factorization
 
 A factorization is described as "an equality $F=G\circ H$ or a specified

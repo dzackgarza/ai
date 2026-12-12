@@ -61,6 +61,8 @@ is [@Vin85, Theorem 2.1]; the arithmeticity result is [@Nik80, Prop.
 definition block of $\chi_L$ carrying the citation to the source that
 defines the discriminant character, and no remark about storage.
 
+**In the literature.** [Allcock and Dolgachev, p. 17](https://arxiv.org/pdf/1809.07819v1#page=17) identify the calculation they are comparing with their Theorem 4.4 by specifying “the Enriques surface arising from a general Sylvester non-degenerate cubic surface [12, Theorem 1.2].” The locator belongs to Shimada’s calculation of $\operatorname{Aut}(S)$. Moving it past the ensuing comparison of methods would obscure whose result it supports.
+
 ## `CITE-5`: Attribution belongs to the statement, not appended to it
 
 Provenance is metadata of the theorem or definition it belongs to, not

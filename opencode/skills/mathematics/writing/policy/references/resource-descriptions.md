@@ -76,6 +76,8 @@ Without one, they conceal the resource's scope behind a promise of usefulness.
 Name what is constructed, computed, proved, or classified, with the relevant input and hypotheses.
 Use the replacement above only for a source that covers that construction.
 
+**In the literature.** [Gritsenko, Hulek and Sankaran, abstract](https://arxiv.org/pdf/1012.4155v2#page=1) write “We also give a detailed description of quasi pull-back of automorphic Borcherds products.” An annotation can go one step further. When a mirror contains the smaller domain, the product restricts to zero. The quasi-pullback divides out the corresponding factors before restriction. That identifies when the construction is needed.
+
 ## `RESOURCE-11`: Remove implied benchmarks for comprehension
 
 **Banned:** “A prepared student can master this section in an afternoon.”
