@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: statement-construction
   name: Construct a definition for an assigned Lean statement
-  version: 1.0.0
+  version: 1.1.0
   description: Check and publish a prerequisite under the original statement authority.
 requires:
   speckit_version: '>=1.4.4'
@@ -31,7 +31,7 @@ steps:
   env:
     UNIT: '{{ inputs.work_unit }}'
     CHILD: '{{ context.run_id }}'
-  run: |
+  run: |-
     set -eu
     PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
     import json, os, runpy, subprocess, sys
@@ -52,7 +52,10 @@ steps:
         raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
     if flow["completed_shell"](state, "bind-lean-statement", flow["StatementBinding"]) != binding:
         raise SystemExit("Parent assignment changed")
-    print(json.dumps({"parent":parent, "module":module, "name":name, "target":binding.proposition, "project":str(binding.project)}))
+    assignment = json.loads((flow["run_directory"](parent) / "premises.json").read_text())["constructions"][name]
+    if assignment["module"] != module or any(not isinstance(assignment[k], str) or not assignment[k].strip() for k in ("source", "type", "consumer")):
+        raise SystemExit("The statement planner must bind the module, source, Lean type and consuming expression")
+    print(json.dumps({"parent":parent, "module":module, "name":name, "target":binding.proposition, "project":str(binding.project), "assignment":assignment}))
     PYTHON
 - id: construct
   type: gate
@@ -60,7 +63,11 @@ steps:
   message: |-
     Construct {{ steps.bind-parent.output.data.name }} in module {{ steps.bind-parent.output.data.module }} of {{ steps.bind-parent.output.data.project }} for {{ steps.bind-parent.output.data.target }}. Read the bound parent's source and checked assignment. In the actual definition preserve all maps, parameters, hypotheses and base changes. A proposition parameter asserting the desired conclusion cannot supply its construction.
 
-    For any UltraMath assignment give the source locator, precise missing declaration with its Lean type and the exact expression in the parent that must use it. Require the member to read the whole board with ultramath_board({}), register its approach with ultramath_register and use only returned direction IDs. Inspect the resulting source and use it at that site. An example or a solved board entry alone earns no credit. Use the authorized lean-categories contribution path to check and publish the module on main. Resume the parent after native verification. Only the parent can pass statement fidelity.
+    Source: {{ steps.bind-parent.output.data.assignment.source }}
+    Required type: {{ steps.bind-parent.output.data.assignment.type }}
+    Consuming expression: {{ steps.bind-parent.output.data.assignment.consumer }}
+
+    Give each UltraMath member this assignment including the exact declaration, type, source and consumer before work begins. Require the member to read the whole board with ultramath_board({}), register its approach with ultramath_register and use only returned direction IDs. Inspect the resulting source and use it at that site. An example or a solved board entry alone earns no credit. Use the authorized lean-categories contribution path to check and publish the module on main. Resume the parent after native verification. Only the parent can pass statement fidelity.
   options:
   - published
   - reject
@@ -73,7 +80,7 @@ steps:
   env:
     UNIT: '{{ inputs.work_unit }}'
     CHILD: '{{ context.run_id }}'
-  run: |
+  run: |-
     set -eu
     PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
     import json, os, runpy, subprocess, sys
@@ -95,6 +102,12 @@ steps:
     if flow["completed_shell"](state, "bind-lean-statement", flow["StatementBinding"]) != binding:
         raise SystemExit("Parent assignment changed")
     directory = flow["run_directory"](os.environ["CHILD"])
+    assignment = json.loads((flow["run_directory"](parent) / "premises.json").read_text())["constructions"][name]
+    if assignment["module"] != module or any(not isinstance(assignment[k], str) or not assignment[k].strip() for k in ("source", "type", "consumer")):
+        raise SystemExit("The statement planner must bind the module, source, Lean type and consuming expression")
+    frozen = json.loads((directory / "state.json").read_text())["step_results"]["bind-parent"]["output"]["data"]
+    if frozen["assignment"] != assignment or frozen["target"] != binding.proposition:
+        raise SystemExit("Construction assignment changed since binding")
     export = directory / "construction.ndjson"
     revision = flow["export_lean_source"](binding.project, module, [name], directory / "source", export)
     subprocess.run(["lake","check","--from-export",str(export),"--paranoid"], cwd=binding.project, stdout=sys.stderr, check=True)

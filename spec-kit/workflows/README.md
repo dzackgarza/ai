@@ -1177,7 +1177,11 @@ approved assignment still govern its scope.
 
 The [construction workflow](statement-construction.yml) takes the original
 statement run ID and the owning module and declaration names. Run it in the
-statement checkout. For example, given the assigned declaration `Geometry.Label`
+statement checkout. In the parent's `premises.json`, record `constructions`
+as an object keyed by fully qualified declaration. Each value gives `module`,
+`source` (locator), `type` (complete Lean type) and `consumer` (the expression
+in the target). An empty object means that no construction was delegated.
+For example, given the assigned declaration `Geometry.Label`
 in module `Geometry.Labels`, use
 `speckit-flow start --workflow statement-construction construction:RUN_ID:Geometry.Labels:Geometry.Label`.
 The [statement workflow](research-plan.yml) checks use of these declarations in
