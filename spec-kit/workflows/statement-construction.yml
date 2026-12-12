@@ -1,0 +1,103 @@
+schema_version: '1.0'
+workflow:
+  id: statement-construction
+  name: Construct a definition for an assigned Lean statement
+  version: 1.0.0
+  description: Check and publish a prerequisite under the original statement authority.
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+  supersedes:
+    type: string
+    default: ''
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  construct_result:
+    type: string
+    default: ''
+steps:
+- id: bind-parent
+  type: shell
+  strict: true
+  timeout: 600
+  output_format: json
+  env:
+    UNIT: '{{ inputs.work_unit }}'
+    CHILD: '{{ context.run_id }}'
+  run: |
+    set -eu
+    PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
+    import json, os, runpy, subprocess, sys
+    from pathlib import Path
+    flow = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))
+    kind, parent, module, name = os.environ["UNIT"].split(":")
+    if kind != "construction":
+        raise SystemExit("Expected construction:PARENT:Module:Declaration")
+    flow["lean_name"](module)
+    flow["lean_name"](name)
+    state = flow["run_state"](parent)
+    binding = flow["statement_inputs"](state)
+    record = json.loads((flow["run_directory"](parent) / "state.json").read_text())
+    if (state.run_id != parent or state.inputs.get("block_reason")
+        or not ((state.status == "paused" and "formalize-statement" in record["current_step_id"].split(":"))
+                or (state.status == "failed" and "check-lean-statement" in record["current_step_id"].split(":")))
+        or name == binding.proposition or module == binding.statement_module):
+        raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
+    if flow["completed_shell"](state, "bind-lean-statement", flow["StatementBinding"]) != binding:
+        raise SystemExit("Parent assignment changed")
+    print(json.dumps({"parent":parent, "module":module, "name":name, "target":binding.proposition, "project":str(binding.project)}))
+    PYTHON
+- id: construct
+  type: gate
+  verdict_input: construct_result
+  message: |-
+    Construct {{ steps.bind-parent.output.data.name }} in module {{ steps.bind-parent.output.data.module }} of {{ steps.bind-parent.output.data.project }} for {{ steps.bind-parent.output.data.target }}. Read the bound parent's source and checked assignment. In the actual definition preserve all maps, parameters, hypotheses and base changes. A proposition parameter asserting the desired conclusion cannot supply its construction.
+
+    For any UltraMath assignment give the source locator, precise missing declaration with its Lean type and the exact expression in the parent that must use it. Require the member to read the whole board with ultramath_board({}), register its approach with ultramath_register and use only returned direction IDs. Inspect the resulting source and use it at that site. An example or a solved board entry alone earns no credit. Use the authorized lean-categories contribution path to check and publish the module on main. Resume the parent after native verification. Only the parent can pass statement fidelity.
+  options:
+  - published
+  - reject
+  on_reject: retry
+- id: verify-construction
+  type: shell
+  strict: true
+  timeout: 600
+  output_format: json
+  env:
+    UNIT: '{{ inputs.work_unit }}'
+    CHILD: '{{ context.run_id }}'
+  run: |
+    set -eu
+    PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
+    import json, os, runpy, subprocess, sys
+    from pathlib import Path
+    flow = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))
+    kind, parent, module, name = os.environ["UNIT"].split(":")
+    if kind != "construction":
+        raise SystemExit("Expected construction:PARENT:Module:Declaration")
+    flow["lean_name"](module)
+    flow["lean_name"](name)
+    state = flow["run_state"](parent)
+    binding = flow["statement_inputs"](state)
+    record = json.loads((flow["run_directory"](parent) / "state.json").read_text())
+    if (state.run_id != parent or state.inputs.get("block_reason")
+        or not ((state.status == "paused" and "formalize-statement" in record["current_step_id"].split(":"))
+                or (state.status == "failed" and "check-lean-statement" in record["current_step_id"].split(":")))
+        or name == binding.proposition or module == binding.statement_module):
+        raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
+    if flow["completed_shell"](state, "bind-lean-statement", flow["StatementBinding"]) != binding:
+        raise SystemExit("Parent assignment changed")
+    directory = flow["run_directory"](os.environ["CHILD"])
+    export = directory / "construction.ndjson"
+    revision = flow["export_lean_source"](binding.project, module, [name], directory / "source", export)
+    subprocess.run(["lake","check","--from-export",str(export),"--paranoid"], cwd=binding.project, stdout=sys.stderr, check=True)
+    published = flow["owner_publication"](binding.project, revision)
+    print(published.model_dump_json())
+    PYTHON

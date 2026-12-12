@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.0.1
+  version: 3.0.2
   description: Mathematical statement and definition work releases an independently reviewed, native-checked
     and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
@@ -138,37 +138,42 @@ steps:
     - id: formalize-statement
       type: gate
       verdict_input: formalize_statement_result
-      message: 'This is the statement and definition workflow for the exact ordered tasks {{ inputs.task_ids
-        }} at approved assignment {{ inputs.plan_revision }}. Read and preserve the complete original
-        request, actual source statements and every assigned requirement in the existing native work context.
-        Use speckit-specify, speckit-plan and speckit-tasks in mathematical statement mode. Define the
-        literal proposition {{ steps.bind-lean-statement.output.data.proposition }} in {{ steps.bind-lean-statement.output.data.statement_module
-        }} at {{ steps.bind-lean-statement.output.data.project }}. Preserve every hypothesis, quantifier,
-        map, structure and universal property; use existing semantic definitions and actual library declarations.
-        Discover available Lean agent tools from their real help and repository instructions, and use
-        library retrieval before creating definitions. Apply steps 1 to 3 of the section Proof discovery
-        in opencode/skills/mathematics/research/research.md to the definitions and the statement: read
-        the actual sources and formalizations, and check them before reuse. Read opencode/skills/mathematics/research/references/statement-fidelity.md;
-        apply SOURCE003, SOURCE007, SOURCE011 and DEF-51 when reconstructing the assigned source and its
-        defining objects. Read the Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links.
-        Search existing annotations by the exact source work, numbered result and declaration; resolve
-        each relevant endpoint and compare the actual mathematics before defining P. Record useful correspondences
-        in the existing source context, not in the independent reviewer briefing. A match may guide definition
-        reuse but does not establish a proof of P. Ground tool choice in the installed interfaces, including
-        the effective Google formal-papers agent workflow. Do not replace the intended mathematics by
-        a prose verdict, record of desired conclusions, chosen weaker statement, missing-case assumption
-        or new axiom. Cover the whole assigned task set. This workflow defines P and its prerequisites;
-        it does not attempt the proof or disproof. Commit attributable source as required, preserve unrelated
-        work, and record actual source/library locators, commands and feature-repository commits in the
-        existing native context. The next native step must compile and check the actual proposition before
-        the independent fidelity review. Submit only when that concrete definition is ready. Write premises.json
-        in this run''s directory with the key premises: an array, empty when P uses no outside result.
-        Each entry names one hypothesis of P that a proof may use without proving it, with its basis.
-        For basis citation give hypothesis, source (the repository-relative path of the source text),
-        locator (numbered statement and page) and quote (the statement, copied from that source). For
-        basis certificate give hypothesis, command (an argument array that prints the certificate) and
-        sha256 (the digest of that output). The next check finds each quote in its source and runs each
-        command again.'
+      message: 'Start by opening the assigned primary statement and the bound Lean project. Work on the first missing
+          definition or declaration now. With a substantive missing construction, start `speckit-flow start
+          --workflow statement-construction construction:{{ context.run_id }}:Module:Declaration` here, with
+          its real module and fully qualified declaration. The planning authority remains this statement assignment.
+          Use that workflow for every construction assigned to a swarm. Check its publication, import it and
+          use it in the actual proposition. The native consumer check rejects unfinished or unused constructions.
+          This is the statement and definition workflow for the exact ordered tasks {{ inputs.task_ids }}
+          at approved assignment {{ inputs.plan_revision }}. Read and preserve the complete original request,
+          actual source statements and every assigned requirement in the existing native work context. Use
+          speckit-specify, speckit-plan and speckit-tasks in mathematical statement mode. Define the literal
+          proposition {{ steps.bind-lean-statement.output.data.proposition }} in {{ steps.bind-lean-statement.output.data.statement_module
+          }} at {{ steps.bind-lean-statement.output.data.project }}. Preserve every hypothesis, quantifier,
+          map, structure and universal property; use existing semantic definitions and actual library declarations.
+          Discover available Lean agent tools from their real help and repository instructions, and use library
+          retrieval before creating definitions. Apply steps 1 to 3 of the section Proof discovery in opencode/skills/mathematics/research/research.md
+          to the definitions and the statement: read the actual sources and formalizations, and check them
+          before reuse. Read opencode/skills/mathematics/research/references/statement-fidelity.md; apply
+          SOURCE003, SOURCE007, SOURCE011 and DEF-51 when reconstructing the assigned source and its defining
+          objects. Read the Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links.
+          Search existing annotations by the exact source work, numbered result and declaration; resolve each
+          relevant endpoint and compare the actual mathematics before defining P. Record useful correspondences
+          in the existing source context, not in the independent reviewer briefing. A match may guide definition
+          reuse but does not establish a proof of P. Ground tool choice in the installed interfaces, including
+          the effective Google formal-papers agent workflow. Do not replace the intended mathematics by a
+          prose verdict, record of desired conclusions, chosen weaker statement, missing-case assumption or
+          new axiom. Cover the whole assigned task set. This workflow defines P and its prerequisites; it
+          does not attempt the proof or disproof. Commit attributable source as required, preserve unrelated
+          work, and record actual source/library locators, commands and feature-repository commits in the
+          existing native context. The next native step must compile and check the actual proposition before
+          the independent fidelity review. Submit only when that concrete definition is ready. Write premises.json
+          in this run''s directory with the key premises: an array, empty when P uses no outside result. Each
+          entry names one hypothesis of P that a proof may use without proving it, with its basis. For basis
+          citation give hypothesis, source (the repository-relative path of the source text), locator (numbered
+          statement and page) and quote (the statement, copied from that source). For basis certificate give
+          hypothesis, command (an argument array that prints the certificate) and sha256 (the digest of that
+          output). The next check finds each quote in its source and runs each command again.'
       options:
       - submitted
       - reject
@@ -207,10 +212,47 @@ steps:
         LEAN_PROJECT: '{{ steps.bind-lean-statement.output.data.project }}'
         LEAN_MODULE: '{{ steps.bind-lean-statement.output.data.statement_module }}'
         LEAN_PROPOSITION: '{{ steps.bind-lean-statement.output.data.proposition }}'
-      run: 'set -eu
-
-        "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE"
-        --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"'
+      run: |
+        set -eu
+        "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE" --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"
+        python3 - <<'PYTHON'
+        import json, os, subprocess
+        from pathlib import Path
+        parent = os.environ["NATIVE_RUN_ID"]
+        project = Path(os.environ["LEAN_PROJECT"])
+        runs = Path(".specify/workflows/runs")
+        required = []
+        for path in runs.glob("*/state.json"):
+            child = json.loads(path.read_text())
+            if child["workflow_id"] != "statement-construction" or not child["inputs"]["work_unit"].startswith("construction:" + parent + ":"):
+                continue
+            if child["status"] != "completed":
+                raise SystemExit("Finish the assigned construction " + child["run_id"])
+            artifact = child["step_results"]["verify-construction"]["output"]["data"]
+            if not artifact["verified"] or Path(artifact["project"]) != project:
+                raise SystemExit("Unpublished construction " + child["run_id"])
+            subprocess.run(["git", "merge-base", "--is-ancestor", artifact["revision"], "HEAD"], cwd=project, check=True)
+            required.append(child["step_results"]["bind-parent"]["output"]["data"]["name"])
+        if required:
+            export = runs / parent / "lean-statement/statement.ndjson"
+            names = {0: ""}
+            unused = set(required)
+            with export.open() as stream:
+                for line in stream:
+                    row = json.loads(line)
+                    if "in" in row and "str" in row:
+                        part = row["str"]
+                        prefix = names.get(part["pre"])
+                        if prefix is not None:
+                            names[row["in"]] = (prefix + "." if prefix else "") + part["str"]
+                    for key in ("def", "opaque", "thm"):
+                        if key in row:
+                            unused.discard(names.get(row[key]["name"]))
+                    for item in row.get("inductive", {}).get("types", []):
+                        unused.discard(names.get(item["name"]))
+            if unused:
+                raise SystemExit("Missing from the checked proposition's dependency export: " + ", ".join(sorted(unused)))
+        PYTHON
     - id: check-premises
       type: shell
       strict: true

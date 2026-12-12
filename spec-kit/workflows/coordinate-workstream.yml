@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.0.0
+  version: 1.0.1
   description: Recover authorized work, organize and direct it through its existing owners, and verify the requested result
 requires:
   speckit_version: '>=1.4.4'
@@ -83,6 +83,13 @@ steps:
       the original request still requires action. Use block for an actual unmet external
       dependency. Retain the evidence and concrete next action in work.md. Resumption
       after a chat or harness change uses this same native run.
+      For recovery or cognitive correction, compare the same assignment before and
+      after the intervention. Read the affected declaration, consuming expression or
+      failing command at its owner. An unchanged return, scheduled review or notice
+      alone leaves the assignment open. A precise diagnosis requires the original
+      failing operation and evidence identifying the unmet premise or external
+      dependency. It fulfils a diagnosis alone. Remediation requires the original
+      operation to succeed under its assigned conditions.
     options: [fulfilled, continue, reject]
     on_reject: retry
 - id: not-fulfilled
