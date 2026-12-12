@@ -38,48 +38,55 @@ Three completed independent product-design reviews stand on record. The earlier 
 
 `review-not-converged.md` assigns PD-02 to the leaf-contracts owner. It is not an accepted design. No fourth design review is allowed. Specification and contribution reviews remain mandatory at their own boundaries.
 
+The first independent specification review, `spec-review-1.md`, returned `repair` with SR-01 through SR-05 holding. It requires actual consumer-target selection, independently authorized executable producer units, separation of planning review from later completion evidence, prerequisite-ordered handoffs and fully authorized positive allocation results.
+
 ## 3. Source-resolution contract
 
 ### ORDER-001 Initial ordered candidate
 
-Discover the issue-linked feature at default-branch HEAD through the existing bare mirror and Authority line. A task-list heading does not itself decide readiness. An explicit repository-wide order supplies ordered bands, owning feature links and task-ID sequences, including each actual row position. Otherwise the feature's own dependency declarations supply its local partial order. `itree next` supplies intake, not competing priority, and never supplies a dirty checkout's contents.
+Discover the issue-linked feature at default-branch HEAD through the existing bare mirror and Authority line. A task-list heading does not itself decide readiness. An explicit repository-wide order supplies ordered bands, owning feature links and task-ID sequences, including each actual row position. Otherwise the accepted consumer plan supplies the local partial order and the actual selected target. For leaf, that is the sequence in `plan.md:145-153`: recovery/protocol tasks precede T014 interfaces, T015/T016/T018 initial usable work, and the tested T019 release; remaining T021, T017 and T020 follow. Do not simply take the first unchecked checklist item. `itree next` supplies intake, not competing priority, and never supplies a dirty checkout's contents.
 
 ### ORDER-002 Recursive prerequisites
 
-Starting with the first unchecked candidate, recursively resolve its declared local and cross-feature prerequisites in written owner order. Read owning task blocks and their exact `Inputs:`, `After:` and repository-wide dependency relations, separately from downstream `Consumer:` references. A required acceptance prerequisite is also a prerequisite. Where the source demands a proper subset of a task, completion is the required set of generated layouts and accepted/malformed frames, not the umbrella checkbox.
+For the M11 repository-wide source, start with the first unchecked candidate in the written row and task-ID order. For the leaf partial order, start with the actual selected consumer from the accepted merge-and-release sequence. T021 before T015 in the checklist is not permission to delay the first finite workload behind all ten forms. There is no artificial dependency between T005 and T006. Recursively resolve the selected target's declared local and cross-feature prerequisites in written owner order. Read owning task blocks and their exact `Inputs:`, `After:` and repository-wide dependency relations, separately from downstream `Consumer:` references. A required acceptance prerequisite is also a prerequisite. Where the source demands a proper subset of a task, completion is the required set of generated layouts and accepted/malformed frames, not the umbrella checkbox.
 
 The allocator must not select feature 005 T010 while feature 001 T035 or T086 is unresolved. T035 requires T017 and T023 at feature 001 and the axiom-clean acceptance prerequisite at feature 002 T129, which itself requires T130. Each resolved unit keeps its own feature, issue, checkbox or form identity, run, binding and admission result.
 
 A missing task or form, cross-feature path, unknown repository, cyclic dependency or unreadable prerequisite is `not_ready` with its exact source locator. There is no fallback to numeric IDs, local position or local list order when a declared prerequisite cannot be interpreted. Unknown external evidence is not satisfied evidence.
 
-### ORDER-003 Demand-specific forms
+### ORDER-003 Demand-specific forms and executable producers
 
-T015, T018 and T019 require applicable subsets of T021, not all ten forms and not an invented version subset. The leaf owner must supply a reviewed demand map containing:
+The demand map must associate each applicable initial form with an independently accepted executable task in the reviewed T021 family, identified by its own native task ID. A selected form can then trigger the producer of that exact layout without lowering T021 or issue #14 to readiness by declaration. A task's whole acceptance still requires all ten forms and closure of issue #14.
+
+T015, T018 and T019 require applicable subsets of T021, not all ten forms and not an invented version subset. The reviewed map must assign the FR-025 kinds to native T021a–T021j executable units, each with its own independent acceptance, generated-layout and accepted/malformed-frame obligations at the actual tuple. Selecting a required producer does not pretend that every remaining form of T021 is complete. The leaf owner must supply a reviewed demand map containing:
 
 | Mapping element | Required content |
 | --- | --- |
-| Consumer | Actual selected public interface or workload and its current tuple. |
+| Consumer target and priority | Actual selected consumer from the merge-and-release sequence, not a blanket first-unchecked sweep. Initial finite T014/T015/T016/T018/T019 targets do not unconditionally depend on unrelated T021 forms. |
 | Required layout | Exact generated-input/result layout required by that interface, with its owning validator and domain. |
 | Completion evidence | Accepted and malformed frames that exercise that exact layout at the current tuple, and the artifact that records their actual result. |
 | Owning issue/task | Existing owner of the form and its remaining obligations; downstream consumers do not become prerequisites. |
+| Executable producer | Independently accepted native task T021a–T021j for this exact form, with its validators and concrete input/result layout. FR-005/006 selects that whole producer task; it does not start a T021 substitute. T021 and issue #14 retain the entire ten-form acceptance. |
 
 T020 and T021 retain all remaining forms. `obj.sets.fin@1`, `obj.sets.integers@2`, T005 registration admission and upstream issue closure are not substitutes for this actual demand map. A version must not be made a prerequisite without its supporting consumer demand.
 
 The current accepted leaf task declarations establish the local sequence after the existing hold: T001, T002, T003, T004, then T005 or T006 as their branches dictate. T005 planning acceptance does not mark T001–T004 complete. New prerequisite work still needs its own exact admission checks; acceptance of a later task does not authorize earlier work by feature membership alone.
 
-### ORDER-004 Admission after resolution
+### ORDER-004 Admission and handoff after resolution
 
-Existing held and unheld rules run on the resolved feature. Retired, exhausted and current producer protections remain unchanged. No dependent task bypasses an unresolved prerequisite's hold, accepted plan check, single domain binding, statement prerequisite, owner pause or refusal record.
+Existing held rules run on the resolved feature. Unheld handoffs use that same resolved repository order and prerequisites, not the feature-local checklist index or numerical task ID: M11's T364 precedes T349, and the discriminating handoff returns T364 rather than T349 ahead of its prerequisite. Retired, exhausted and current producer protections remain unchanged. No dependent task or handoff bypasses an unresolved prerequisite's hold, accepted plan check, single domain binding, statement prerequisite, owner pause or refusal record.
+
+A recursively selected task whose owning feature lacks an Authority line is `not_ready` for that exact reason. The lack of feature 002's published Authority line is not silently converted into permission to execute feature 002 units or into an assertion that no valid prerequisite exists.
 
 Completion is read at its specified granularity: task checkboxes for whole tasks and required typed form evidence for subsets. Upstream declarations are not acceptance of a stale generated interface. An incomplete required layout or frame blocks the dependent or resolves the producer at its owner, even when T021 stays unchecked with other applicable initial forms complete.
 
 ### ORDER-005 Checked decision procedure
 
-The existing `Allocator.tla` owns the allocator decision mechanism. Extend it with feature-qualified tasks, explicit prerequisite edges and demand-specific completion evidence. It must check feature-level holds, recursive prerequisite-first and definition-first selection, cycle refusal, one action per repository per cycle and the existing statement/refusal properties. Non-witness configurations preserve their expected failures. Do not replace that checked model with a Markdown-only machine.
+The existing `Allocator.tla` owns the allocator decision mechanism. Extend it with feature-qualified tasks, explicit prerequisite edges, demand-specific producer ownership and consumer-priority data. It checks recursive prerequisite-first and definition-first selection, cycle refusal, required handoff ordering, missing Authority and one action per repository per cycle. Existing statement, producer and refusal properties remain guarded. Non-witness configurations preserve their expected failures. Do not replace that checked model with a Markdown-only machine.
 
 ## 4. Mandatory owner-source prerequisite before implementation
 
-No implementation may select a first-release subset until the demand map in ORDER-003 is available at the leaf-contracts owner and independently accepted at the current authoritative revision. Its review must cover the generated accepted/malformed frame evidence and the current generated-layout tuple, not only planning prose. Any task or run that holds the existing feature remains untouched while this source is prepared.
+No implementation may select a first-release subset until the demand map and its independent producer units in ORDER-003 are independently accepted at the current authoritative revision. That review covers mapping, executable ownership, validators and the required accepted/malformed-frame contract; it does not require prior execution of those producers. Existing feature holds remain untouched while planning artifacts are prepared. After implementation, subsequent dependent allocation reads the actual generated layout and accepted/malformed frame results at the current tuple rather than demanding completion before the allocator exists.
 
 The machine-readable dependency relation belongs in a DOT source checked by Graphviz at its owning repository, not an inferred schedule in a report. The reviewed map retains existing plan IDs, accepted obligations and source locators. It is evidence for the existing allocation operation, not a second scheduler or completion tracker. A later change to form, tuple or completion evidence must receive the appropriate affected review before use.
 
@@ -94,11 +101,15 @@ Each test invokes the real `speckit-flow allocate` CLI against non-production re
 | Feature 005 T010 with T035/T086 unresolved | Select feature 001 T035 before feature 005 T010; nested T129/T130 resolves before T035. T010 never bypasses the unresolved prerequisite. |
 | Discriminating prerequisites checked | T010 is the candidate, then its ordinary plan/domain/statement/refusal checks determine its result. |
 | Current leaf hold | e5bbd6a5 is returned without selecting another task. |
-| Current leaf hold cleared | T001 precedes T005. Once T001–T004 are checked, T005 precedes T006 and its own admission checks still apply. |
-| Applicable T015/T018/T019 layouts and frame evidence complete, with every other prerequisite satisfied but T021 unchecked | Select the corresponding next action without requiring all ten forms. |
+| Current leaf hold cleared | T001 is selected when unblocked. Once T001–T004 are checked, the actual consumer target chooses T005 or T006 with no invented dependency between them. Each still has its own exact admission checks. |
+| Unheld handoff | Return the T364 run before T349 under M11 even though T349 precedes T364 in feature 001's file. Existing genuine holds and exact accepted-revision checks do not weaken. |
+| Independently authorized positive allocation | Assert `ready` with the exact owning feature, issue, producer task or run, action kind, checkout and applicable domain/plan binding. Include a producer of a required initial form. Independently accepted owner sources authorize the fixtures; feature 002 cannot supply that missing authority. |
+| Applicable T015/T018/T019 layouts and accepted and malformed frame evidence are complete, with every other prerequisite satisfied but T021 unchecked | Select the assigned producer or `hand` with real native identity, without requiring all ten forms. |
 | A required layout or accepted/malformed frame is missing or belongs to the wrong tuple | Return `not_ready` for the actual missing form or select its producer; never admit the dependent. |
 | Initial subset admitted | All remaining T020/T021 forms and issue #14 stay open. |
 | Missing, cyclic or unreadable order evidence | Refuse with the exact source locator; do not silently choose the adjacent feature. |
+
+Fully authorized positive fixtures assert `ready` with the exact owning feature, issue, producer task or run, action kind, checkout and plan/domain binding, rather than merely naming a candidate. They include the independently accepted native T021 producer of a required initial form and a `hand` that returns T364 instead of T349 ahead of its prerequisite. Separate cases report concrete `not_ready` for missing Authority at feature 002 and for unmet layout/frame evidence.
 
 Keep tests representative of real consumers and owners. No mock production responses, invented authority, arbitrary version numbers or assertions that a T005 registration is a T021 layout. Use real task checkboxes, captured native runs and actual typed-layout records supplied by the accepted owner artifact.
 
