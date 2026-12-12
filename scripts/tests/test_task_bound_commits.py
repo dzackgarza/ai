@@ -343,6 +343,102 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("rev-parse", "HEAD"),
         )
 
+    def test_isolated_branch_checkpoint_preserves_local_main(self):
+        self.git("switch", "-qc", "isolated")
+        main_checkout = self.workspace.parent / "main-checkout"
+        self.git("worktree", "add", "-q", str(main_checkout), "main")
+        (main_checkout / "other-main.txt").write_text("unpublished main work\n")
+        subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "add", "other-main.txt"],
+            cwd=main_checkout,
+            env=self.env,
+            check=True,
+        )
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "-q",
+                "-m",
+                "Move only local main",
+            ],
+            cwd=main_checkout,
+            env=self.env,
+            check=True,
+        )
+        local_main = self.git("rev-parse", "main")
+        (main_checkout / "dirty.txt").write_text("preserve this dirty file\n")
+        upstream = self.workspace.parent / "isolated-upstream"
+        subprocess.run(
+            [
+                "git",
+                "clone",
+                "-q",
+                "git@github.com:dzackgarza/fixture.git",
+                str(upstream),
+            ],
+            env=self.env,
+            check=True,
+        )
+        (upstream / "upstream.txt").write_text("published independently\n")
+        subprocess.run(
+            ["git", "add", "upstream.txt"], cwd=upstream, env=self.env, check=True
+        )
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "commit",
+                "-q",
+                "-m",
+                "Advance remote main",
+            ],
+            cwd=upstream,
+            env=self.env,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"],
+            cwd=upstream,
+            env=self.env,
+            check=True,
+        )
+        result, state = self.flow("start", "fixture isolated red regression")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "bug"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.workspace / "regression.txt").write_text("red\n")
+        self.git("add", "regression.txt")
+        (run / "commit-message.txt").write_text(
+            "Reproduce the isolated fixture defect\n"
+        )
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "red_verified"
+        )
+        self.assertEqual(result.returncode, 0, (run / "state.json").read_text())
+        self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "isolated")
+        self.assertEqual(
+            self.git("show", "-s", "--format=%s", "HEAD^1"),
+            "Reproduce the isolated fixture defect",
+        )
+        self.assertEqual(self.git("rev-parse", "main"), local_main)
+        self.assertEqual(
+            (main_checkout / "dirty.txt").read_text(), "preserve this dirty file\n"
+        )
+        self.assertEqual(
+            (self.workspace / "upstream.txt").read_text(), "published independently\n"
+        )
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            self.git("rev-parse", "HEAD"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

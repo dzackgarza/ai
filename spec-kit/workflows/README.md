@@ -1,7 +1,7 @@
 # Shared autonomous Spec Kit workflows
 
-Shared native Spec Kit graphs own authorized work. `writing.yml` is for an
-assignment whose deliverable is prose for a reader; see
+Shared native Spec Kit graphs own authorized work. `source-transfer.yml`,
+`mathematical-monograph.yml` and `writing.yml` select distinct prose assignments; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
 [OpenMath orchestration](#openmath-orchestration). `owner-sdd.yml` owns general software work. `coordinate-workstream.yml` owns general coordinator workstream organization and supervision (see [Coordination](#coordination)); it does not replace substantive work or the specialized OpenMath and driven-session graphs. The native [research programme workflows](#research-programme-workflows) separate authorized research planning from fixed-task execution. `decompose.yml` replaces a task unit that an `owner-sdd` run could not land with reviewed subtasks; see [Task decomposition](#task-decomposition).
@@ -9,7 +9,7 @@ Spec Kit owns each run, its immutable definition, transitions,
 stage results and resume state. Existing issues, feature artifacts and
 assignment handoffs own the substantive requirements and evidence. The
 `audit-contribution` gate of `owner-sdd` and the `independent-review` gate of
-`writing` instruct the coordinating agent to obtain independent review.
+the prose workflows instruct the coordinating agent to obtain independent review.
 
 ## Mandatory scope and initialization
 
@@ -21,8 +21,8 @@ work, diagnosis, documentation, and policy or configuration edits. A trivial
 task, as the global instructions define it, takes no run and no reviewer; its
 commit declares it with `SPECKIT_TRIVIAL=1 git commit`. Select the research
 programme workflow for an assignment in the mathematical programme before
-applying the generic writing or software routes. Other prose deliverables
-enter the writing workflow; general software work uses `owner-sdd`. Under
+applying the prose or software routes. Select other prose assignments under
+[Writing workflow](#writing-workflow); general software work uses `owner-sdd`. Under
 `owner-sdd`, an assignment to update only one
 artifact does not authorize product implementation: use `design-source` for
 product behavior design or specification, and `source` for other source edits. A pure
@@ -50,7 +50,7 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 ### Native Git checkpoints
 
-New `owner-sdd`, `writing` and `decompose` runs in `dzackgarza/chat-on-steroids` (or a repository
+New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph` and `decompose` runs in `dzackgarza/chat-on-steroids` (or a repository
 explicitly configured with `git config speckit.nativeGit true`) own their Git
 commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
@@ -105,7 +105,7 @@ route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
 checks, the run stops at that step; the worker corrects the same unit,
 stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
-step again. The `writing` graph commits at its declared stage boundaries.
+step again. Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
@@ -181,6 +181,8 @@ workflow. Missing installation is a prerequisite, not a bypass.
 
 ```sh
 speckit-flow start WORK_UNIT
+speckit-flow start --workflow source-transfer WORK_UNIT
+speckit-flow start --workflow mathematical-monograph WORK_UNIT
 speckit-flow start --workflow writing WORK_UNIT
 speckit-flow start --workflow openmath-orchestrator CYCLE_ID
 speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
@@ -486,7 +488,7 @@ consistent spec as evidence of a reviewed product design.
 ## Artifact analysis and delivery
 
 The analysis loop has at most three analyses. The first is a full analysis.
-Each later analysis is a check of the repair: a fresh agy reviewer marks each
+Each later analysis is a check of the repair: a fresh independent reviewer marks each
 earlier CRITICAL or HIGH finding closed or open and reviews only the repair
 diff. A finding holds the loop open only when it is CRITICAL or HIGH and an
 edit of the artifacts can close it. The author corrects a MEDIUM or LOW
@@ -540,7 +542,7 @@ speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --task
 refuses the start unless `RUN_ID` is an `owner-sdd` run that waits at
 `await-decomposition`, the report exists and `FEATURE/tasks.md` holds each
 task ID. The coordinating agent holds the run and gives planning to a fresh non-author
-planner and review to a separate fresh agy reviewer, each with its fixed prompt
+planner and review to a separate fresh independent reviewer, each with its fixed prompt
 below and nothing else. The acceptance of the original unit does not change in
 this workflow.
 
@@ -778,8 +780,8 @@ with the reason for any other entry. Each field has one source:
 | Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue |
 | Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
 | Task | The first unchecked task of the feature's `tasks.md` at the head, in list order; a task list with a heading that contains `execution order`, in any case, has no list order |
-| Workflow | `writing` when the feature's `plan.md` names the `` `writing` workflow ``; otherwise `research-task` |
-| Artifact (writing) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed `writing` run `FEATURE:TASK:PATH` in `bindings.json`. The line is `speckit-flow start --workflow writing [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`, with the `retired_workflow` or `exhausted` writing run of that work unit and its checkout, otherwise `.` |
+| Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
+| Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
 | Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
 | Domain | The one `domain` of the feature's runs in `bindings.json` |
@@ -792,8 +794,8 @@ has no run; the Lean project, statement module, proposition, solution module
 and budget of a mathematical domain; the feature, authority and plan revision
 of a unit whose feature has no `Authority:` line or whose issue has no planning
 acceptance; the order of a task list with an `execution order` heading; the
-artifacts of a task with no artifact range under a plan that names the
-`writing` workflow.
+artifacts of a task with no artifact range under a plan that names a prose
+workflow, or a plan naming more than one prose workflow for that allocation.
 
 The allocator uses the existing rack review authority to authenticate the
 assignment once. This establishes the issuer and exact binding, not the
@@ -906,10 +908,10 @@ and providers before issuing a binding.
 ### Durable context and attributable work
 
 When the approved task prescribes a per-artifact writing boundary, execute the
-existing `writing` workflow for each exact artifact within that assignment.
+prose workflow it names for each exact artifact within that assignment.
 Complete its independent reading and verified publication before the next
 artifact, retaining the actual accepted evidence at the task's existing
-owner. That writing run keeps its general review gate. The parent task's review establishes the assigned coverage and
+owner. That prose run keeps its independent reading gate. The parent task's review establishes the assigned coverage and
 remaining acceptance without repeating review of unchanged accepted text.
 Neither route changes the approved parent task or its order.
 
@@ -1098,13 +1100,13 @@ task.
 
 A review is its own native run of [review.yml](review.yml) in the author's
 checkout. The author's `prepare-…-review` step freezes the request directory.
-A fresh agy reviewer that did not write the candidate starts the review with
+A fresh independent reviewer that did not write the candidate starts the review with
 
 ```sh
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-Invoke agy from the author's checkout as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
+Invoke the rack one-shot as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
 writes into the request directory:
 
 | File | Content |
@@ -1266,13 +1268,14 @@ The same commands write `.specify/workflows/bindings.json` beside
 `lanes.json`, with the same checkout keys. It lists each `research-task` and
 `research-plan` run of the checkout that has a feature directory, completed
 and superseded runs included: `run_id`, `workflow`, `feature`, `tasks`,
-`domain`, `plan_revision` and `status`; and each `writing` run whose work unit
+`domain`, `plan_revision` and `status`; and each `writing`, `source-transfer`
+or `mathematical-monograph` run whose work unit
 is `FEATURE:TASK:PATH`: `run_id`, `workflow`, `feature`, `tasks`, `artifact`
 and `status`. It is the record of the binding of each feature's runs, which the [allocator](#binding-an-assignment) reads. The
 records of a run in a linked worktree go when `reclaim` removes the worktree.
 
 When the driver refuses `speckit-flow start` of `research-task`,
-`research-plan` or `writing` for a feature-scoped work unit, it records the
+`research-plan` or any of those prose workflows for a feature-scoped work unit, it records the
 refusal in `.specify/workflows/refused.json`, and the lane index shows the
 work unit as a `blocked` entry with the refusal text in `block` and the
 start's binding in `binding`. A run of the same work unit started after the
@@ -1282,69 +1285,143 @@ when a refusal stops a start and when a new planning acceptance releases it;
 
 ## Writing workflow
 
-Use `writing` when the deliverable is prose for a reader: a paper, a chapter,
-notes, a documentation page, a report, or a review of one of these. An edit
-of `AGENTS`, prompt, skill, directive or policy text is prose and uses
-`writing`: verify its meaning and its diff. Code, tests, configuration,
-tooling and computation use `owner-sdd`. An assignment with a deliverable of each kind runs each part under
-its own workflow. The workflow has no specification, plan or task stages: the
-assignment and the source text are the specification of a piece of writing.
+Apply `WRITE001` in the [`writing` skill](../../opencode/skills/writing/SKILL.md)
+to select the assignment's operation, then its audience and purpose specialist.
 
-```sh
-speckit-flow start --workflow writing WORK_UNIT
-```
-
-`next`, `advance`, `block`, `unblock`, `resume` and `list` work on a writing
-run as they do on an `owner-sdd` run. At intake, apply `WRITE003` in the
-[`writing` skill](../../opencode/skills/writing/SKILL.md).
-
-| Intake result | Assignment |
-| --- | --- |
-| `draft` | New prose with no source text. |
-| `transfer` | A copy-edit, edit, rewrite, migration or synthesis of an existing text. |
-| `review` | Inspection of a text. Findings are the only deliverable; the text is not edited. |
-
-| Stage | Routes | The agent |
+| Assignment | Native workflow | Governing work |
 | --- | --- | --- |
-| `read-skills` | all | Reads in full the skills that the stage names: the `writing` router and its specialist; the repository's writing rules; `source-fidelity` when a source exists; `mathematical-writing-policy` for mathematical text; `research-writing` and its revision or synthesis skill for a scholarly manuscript. Mathematical transfers also read the owning sections of `PR-75`, `PR-77`, `DIA-7`, `DEF-51`, `PROSE-17` and `CITE-4`. |
-| `read-source` | `transfer`, `review` | Reads and inventories the whole source under `SOURCE011`; transfers also apply `SOURCE001` and `SOURCE003`. Any source-reading delegation applies `SOURCE015`. |
-| `write` | all | Writes the draft, performs the named operation inside its licence, or writes the review findings. Transfers apply `SOURCE010` before developing or delegating additions. |
-| `compare` | all | For transfers, compares the whole source and current destination in both directions under `SOURCE011`, before correctness checks. Checks the applicable writing policies and, for mathematical text, the mathematics written or changed, including citations under `CITE-4`. |
-| `independent-review` | all | Applies `SOURCE014` to transfer review scope and evidence reuse before selecting `findings_applied` or commissioning review. Otherwise obtains the fresh reader's completed conclusion and records it without change. |
-| `deliver` | all | Applies `WRITE003`; transfers also apply `SOURCE014` to delivered review coverage and `SOURCE012` and `SOURCE013` to delivery. Publishes as the repository requires. |
+| Translate, edit, rewrite, migrate or synthesize supplied writing, including into a monograph | [source-transfer.yml](source-transfer.yml) | Read and inventory the originals; perform the named transformation; compare the complete source and destination in both directions. |
+| Develop a mathematical subject into a monograph toward an assigned aim | [mathematical-monograph.yml](mathematical-monograph.yml) | Develop the manuscript's mathematics and exposition; check the complete development against the aim and reader. |
+| Author other new prose | [writing.yml](writing.yml), `draft` | Write for the assigned reader and use under the appropriate specialist. |
+| Inspect a text and deliver findings only | [writing.yml](writing.yml), `review` | Read the text and applicable originals; produce and verify findings without editing the reviewed text. |
 
-The executable ordering and return paths are in [writing.yml](writing.yml).
-`WRITE002` governs policy references in stage instructions and this runbook.
+For example, “synthesize these handwritten notes into a monograph in Markdown
+and TikZ” selects `source-transfer`. “Develop a monograph on the assigned
+subject for this reader” selects `mathematical-monograph`. Both use the same
+mathematical skills and policies where applicable. A delegated independent
+reader stays in the author's existing run. Existing runs retain their frozen
+graphs, including the former `writing` transfer route.
 
-The rules of [Independent execution](#independent-execution) apply to the
-reader at `independent-review`. The reader of a text does not apply the test
-and Frontier reviews of the [Review procedure](#review-procedure). It reads the
-skills that the `read-skills` stage required and the whole source and
-destination, which it finds from the request file and the contribution. It
-first names the reader of the text and the job that the reader does with it,
-and judges whether the whole text does that job; a text that does not is the
-first finding, before any sentence is checked. It then reads the repository's writing rules at the starting revision and checks each
-sentence that the contribution wrote or changed against each of them and
-against the policy indexes of those skills. It names the rule for each
-departure. Before checking added theory or reusing a report, a transfer review applies `SOURCE014` of
-[`source-fidelity`](../../opencode/skills/writing/source-fidelity/source-fidelity.md).
-On the review route it
-checks each finding against the text and against the rule that the finding
-cites. When the text is mathematical, the reader also checks the mathematics
-that the writer wrote or changed: each statement against its hypotheses, each
-proof step by step, each correction of the source against the error that the
-writer gives for it, and each cited result at its locator in the cited source.
-It reports each error with the step that fails or a counterexample, and it
-names each statement, proof and citation that it did not check. A statement,
-proof or citation that is wrong or not checked is work that remains. This
-check is part of the reading of a text; the rule against a local bug review
-is about code.
+Start with `speckit-flow start --workflow WORKFLOW WORK_UNIT`. The normal
+`next`, `advance`, `block`, `unblock`, `resume` and `list` commands apply.
+An edit to `AGENTS`, prompt, skill, directive or policy prose follows this
+operation-based selection and verifies meaning and diff. Code, tests,
+configuration, tooling and computation use their applicable software or
+research workflow. A mixed assignment retains each part's actual operation.
+
+The YAML files own stage order, returns, native Git checkpoints and exhaustion.
+The skills own writing requirements, invoked by literal ID under `WRITE002`:
+
+| Stage responsibility | Existing policy or skill owner |
+| --- | --- |
+| Operation and requested artifact | `WRITE001`, `WRITE003` in `writing` |
+| Source inventory, transformation and comparison | `SOURCE001`–`SOURCE011`, `SOURCE015` in [source-fidelity](../../opencode/skills/writing/source-fidelity/source-fidelity.md); the selected revision or synthesis skill |
+| Monograph development and document architecture | `dzack-mathematical-writing`; `SEC-6`, `SEC-9`, `SEC-19`, `SEC-20` in [mathematical-writing-policy](../../opencode/skills/mathematics/writing/policy/policy.md) |
+| Mathematical presentation and verification | The same mathematical-writing skills; for transfers, `PR-75`, `PR-77`, `DIA-7`, `DEF-51`, `PROSE-17`; citations under `CITE-4` |
+| Transfer review and delivery | `SOURCE012`–`SOURCE014`; artifact delivery under `WRITE003` |
+
+These are prose workflows for the assigned document. An existing research
+campaign keeps its research workflow and, where prescribed, its native
+`mr-exposition` and `mr-section` stages. Selecting a prose workflow does not
+replace the campaign's mathematical acceptance.
+
+### Prose intake
+
+Before any other work, record the acceptance standard in the run's private
+`request.md`. Confirm with `git check-ignore` that Git excludes the file;
+add the run directory to `.git/info/exclude` if necessary. Record the owner's
+messages assigning the work, from every session that holds one, word for
+word, with `git rev-parse HEAD` and `git status --short`. Search the session
+records of every agent tool and machine the owner used for this assignment,
+and list the searched records. Append later owner messages verbatim; never
+rewrite, summarize, commit or copy this record to an issue. The independent
+reader derives the standard from it, not from the author's review prompt.
+
+Read the assignment, owning issue if any and repository rules. Apply
+`WRITE001` and `WRITE003`. Each graph's `read-skills` stage names the skills
+to read in full with file tools; use `skill-cli get NAME` to locate one.
+Read repository-local writing skills directly. An ID list or summary is not
+a reading; a skill complete in the current context needs no repeat reading.
+
+If `supersedes` names an exhausted predecessor, read its request, original
+starting revision, evidence and outstanding findings. Preserve that acceptance
+and starting revision in the new private request, then append the recovery
+baseline. Reuse valid evidence and remedy the cause of nonconvergence. Resolve
+routine editorial decisions within the assignment and skills; use `block`
+only for an unmet external dependency.
+
+Before advancing an author stage in a native-Git repository, stage only the
+attributable paths and write the run's `commit-paths.txt` and
+`commit-message.txt`. Follow [Native Git checkpoints](#native-git-checkpoints);
+the workflow commits and pushes at its declared checkpoints.
+
+### Prose independent review
+
+This procedure applies to `writing`, `source-transfer` and
+`mathematical-monograph`. Follow [Independent execution](#independent-execution),
+[Reviewer invocation](#reviewer-invocation) and [Review findings](#review-findings).
+Use the fixed Reviewer prompt in [Independent execution](#independent-execution) with the repository, run ID
+and workflow name filled in, followed only by evidence paths. The author
+does not restate the task, scope, criteria or conclusions. If the intake
+request is missing, disclose its absence; the reviewer obtains the owner's
+words from the session record or owning issue. Do not create it retrospectively.
+Wait for the completed independent answer and record its conclusion unchanged.
+
+Apply `SOURCE014` before reusing evidence for a transfer or selecting
+`findings_applied`. A valid complete review followed only by its exact
+requested corrections, with nothing added, needs no new review. Otherwise
+obtain the affected independent review under the cited procedures, including
+their follow-up and review-count rules. Missing, incomplete, invalidated or
+stale review cannot pass.
+
+The reader applies the skills required by the graph and the repository's
+writing rules at the starting revision. The first review reads the whole candidate
+and, for a transfer, its complete originals and rendered destination. Later reviews
+and the writer's comparisons use the validity and scope rules of `SOURCE014`
+for transfers and [Review findings](#review-findings); retained valid evidence
+avoids repeating unaffected work. First identify the reader's job and whether the
+document accomplishes the assigned operation; then check the applicable policy
+indexes and cite the rule
+for each departure. For a monograph, check the whole development under
+`SEC-6`, `SEC-9`, `SEC-19` and `SEC-20`. For a findings-only review, check each
+finding against its evidence and rule.
+
+When the text is mathematical, check the mathematics written or changed:
+statements against hypotheses, proofs step by step, source corrections under
+`SOURCE007`, and cited results at their locators under `CITE-4`. Check relevant
+correspondences under [Literature Links](#literature-links). Report errors with
+the failed step or counterexample, and name unchecked statements, proofs and
+citations; these remain work. This is mathematical reading; the software
+test and Frontier audit in [Review procedure](#review-procedure) does not apply
+to a prose contribution.
+
+### Prose delivery
+
+Apply `WRITE003` to the reviewed artifact. A transfer also applies
+`SOURCE012`, `SOURCE013` and `SOURCE014`. Follow the established project build
+and shared template/macro conventions; review evidence must cover the
+delivered source and requested rendered output. A change outside
+`findings_applied` returns to the graph's repair loop. Reuse current valid
+build and review evidence.
+
+For citations imported or corrected in Zotero, apply `ZOT001` in the
+[Zotero skill](../../opencode/skills/zotero/SKILL.md#citation-keys-and-generated-bibliographies)
+before delivery.
+
+Verify native Git publication where enabled; otherwise commit and publish as
+the repository requires and verify the result. An unchanged publication
+failure is repaired at delivery, without another writing or review pass.
+For correspondences established or changed by the assignment, update the
+maintained owner or generate its interchange annotations under
+[Literature Links](#literature-links), validate them with the contribution,
+and verify their publication. A findings-only review delivers findings and
+does not edit the reviewed text or publish its annotations.
 
 ## Review findings
 
 These rules govern each independent review of the general graphs: the product
 design review, the specification review, the contribution audit of
-`owner-sdd` and the independent reading of `writing`. The artifact analysis
+`owner-sdd` and the independent reading of the three prose workflows. The artifact analysis
 has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
 
 **One complete report.** Apply follow-up limits only to a valid, complete prior
@@ -1419,34 +1496,38 @@ recorded at the owning issue. It records the owners in
 
 ### Reviewer invocation
 
-Use agy for every independent model review: product design, specification,
-artifact analysis, decomposition, writing, research review runs, contribution
-alignment and delivery re-review. Launch a fresh CLI session from the
-authoritative checkout on its authorized machine, regardless of the author's
-harness:
+Every independent model review uses a fresh Chat On Steroids one-shot on
+**rack** (Core2), regardless of the author's harness or host. This includes
+product design, specification, artifact analysis, decomposition, writing,
+native research review runs, contribution alignment and delivery re-review.
 
-```sh
-agy --print "$PROMPT"
-```
+Use the existing rack connector's `agents` tool: `action=spawn`,
+`temporary=true`, one entry in `workers` with the fixed reviewer prompt as
+its task. Use an admitted rack workstream; an ordinary caller can launch this
+one-shot without becoming an orchestrator. Retain the returned run ID and
+retrieve the completed answer using `agents action=status run_id=ID`.
+See the [one-shot contract](https://github.com/dzackgarza/chat-on-steroids/blob/main/docs/workstream-execution-contract.md#one-shot-agents).
 
-For an inspect-only review use the applicable fixed reviewer prompt and preserve
-the complete response at the existing evidence owner. For a native research
-review run, PROMPT is exactly its review-start command; agy executes the review
-workflow and writes its required review artifacts. Do not pass the author's
-reasoning, proposed verdict, or inherited conversation. Do not continue an
-author's session or reuse it as a reviewer. Await the actual completed report or
-native receipt; an invocation, empty response or incomplete review is not
-acceptance. If agy is unavailable, diagnose that dependency rather than falling
-back to a different model or agent. This instruction supersedes dispatch wording
-in frozen native workflow graphs; preserve their run identity, review prompts,
-criteria and evidence. It does not replace native mathematical proof checking
-or automated CI checks.
+Identify the authoritative checkout by host and path. If it is not on rack,
+give the reviewer only the connection details needed to inspect that exact
+checkout through the authorized SSH mesh, including its uncommitted changes
+and private run artifacts. Do not substitute a stale replica. For inspect-only
+reviews, retain the complete returned report at the existing evidence owner;
+for native research reviews, the task is the exact review-start command,
+executed in the authoritative checkout, and the reviewer completes that native
+review run and writes its required artifacts there. Supply the fixed prompt
+and evidence locators, not the author's reasoning, proposed verdict or inherited
+conversation. A spawn receipt is not acceptance: wait for the actual completed
+report or native receipt, and retain the real verdict. This invocation policy
+also governs frozen workflow definitions; preserve their identities, criteria,
+prompts and evidence. Native mathematical checking and automated CI checks
+remain unchanged.
 
 ### Independent execution
 
 Every route requires an actual independent audit, including documentation,
 policy, diagnosis, research, bug repair, and feature work. At the native
-`audit-contribution` gate, obtain the fresh non-author agy review through
+`audit-contribution` gate, obtain the fresh non-author review through
 [Reviewer invocation](#reviewer-invocation). The reviewer applies the complete
 procedure below in read-only mode.
 
@@ -1502,8 +1583,8 @@ commit, a report or a message to you. None of these is a standard.
 Write down each requirement from the owner's text before you read the
 author's account. Then read "Contribution alignment" in
 ~/ai/spec-kit/workflows/README.md and apply the procedure that it gives for
-the WORKFLOW workflow. For a writing run, that procedure is the last
-paragraph of "Writing workflow" in the same file.
+the WORKFLOW workflow. For writing, source-transfer or mathematical-monograph,
+apply "Prose independent review" in the same file.
 
 Read the texts themselves and judge what they say. State what the
 contribution does with each thing that the owner asked and what you could
@@ -1523,7 +1604,7 @@ when the reviewer concludes that work remains, `aligned` when it concludes
 that none remains. The coordinating agent does not soften the response,
 select from it or reinterpret it. It cannot manufacture the response, adopt
 a reviewer persona to approve its own work, or advance before review
-finishes. Obtain the completed independent agy review; do not substitute another
+finishes. Obtain the completed independent review; do not substitute another
 reviewer harness. Missing, incomplete,
 invalid, or stale review evidence blocks delivery. When the reviewer says
 that it did not do a part of the review, the review is not done. Do not
@@ -1600,8 +1681,8 @@ stages when its inputs remain valid.
 ### Review procedure
 
 The independent auditor applies this procedure to the complete contribution
-of an `owner-sdd` run. The independent reader of a `writing` run applies the
-procedure of the [Writing workflow](#writing-workflow) section.
+of an `owner-sdd` run. The independent reader of a `writing`, `source-transfer`
+or `mathematical-monograph` run applies [Prose independent review](#prose-independent-review).
 The author supplies evidence, then corrects findings through the same
 convergence loop.
 
@@ -1732,7 +1813,7 @@ more of them.
 Existing native workflow runs retain their immutable graph and identity.
 Apply the current delegation instructions when executing their contribution
 audit gate. For an older graph without that gate, obtain the same independent
-agy review during convergence and verify that it remains valid before
+one-shot review during convergence and verify that it remains valid before
 final delivery. A standalone convergence invocation cannot bypass independent
 review or the workflow's delivery obligations. An inspection-only review
 does not authorize repair or publication.

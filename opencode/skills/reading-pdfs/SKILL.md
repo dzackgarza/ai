@@ -62,9 +62,12 @@ attachment, for example to insert page markers or page offsets. A consumer that 
 a different form (page markers, a slice, a translation) gets a derived copy outside
 Zotero; the attachment stays as it is.
 
-Hand a consumer (a worker agent, a remote project) the extraction text, not the PDF.
-The PDF stays in the Zotero library; no loose copy of it is kept in a project or a
-scratch directory.
+Give a consumer the existing extraction. For comparisons or reviews of handwritten
+or visually structured sources, also supply original page images under `SOURCE011`
+and `SOURCE014` in [[writing/source-fidelity/source-fidelity|source fidelity]].
+Extracted text alone cannot establish preservation of the source's structure.
+The PDF stays in the Zotero library; obtain the needed page images from that copy
+without another extraction or a loose project copy of the PDF.
 
 If the library item has no PDF yet, that is an **acquisition** problem owned by the
 `zotero-library` repo's `PDF_ACQUISITION.md` (`just find-pdf`, `just check-lead`,

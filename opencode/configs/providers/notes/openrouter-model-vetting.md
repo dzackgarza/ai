@@ -57,9 +57,9 @@ syntactically valid JSON tool calls matching the OpenCode schemas.
 - Dead 2026-11 (HTTP 404, removed from whitelist): `cohere/north-mini-code:free`,
   `stealth/space-bunny-alpha`.
 
-- Approved 2026-12 (answered a live `opencode run` call): `meta/muse-ember-1.1:free`. Criterion 3 against
-  Qwen3.7 Plus on the same boards: Terminal-Bench 4.1 (AA) 54.0% against
-  1.0%, HLE-Diamond (AA) 29.0% against 13.9% (benchleader, 2026-12-09).
+- `openrouter/meta/muse-ember-1.1:free` (2026-12-11): the upper-anchor
+  quadratic rule maps AA v5.0.1 40.76 (max) to 54, below the previous linear 63.
+  The model remains enabled below Kimi's 60 and above DeepSeek's fixed 50.
 
 * * *
 

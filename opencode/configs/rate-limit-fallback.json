@@ -19,7 +19,6 @@
     "opencode/deepseek-v4.1-flash-free",
     "openmathos/deepseek/deepseek-v4.1-flash",
     "tokenharbor/deepseek-v4.1-flash:free",
-    "openmathos/z-ai/glm-5.3",
     "openmathos/thinkingmachines/inkling-2-small",
     "nvidia/thinkingmachines/inkling-2-small",
     "nvidia/minimaxai/minimax-m3.1-flash",
@@ -29,15 +28,16 @@
     "openmathos/z-ai/glm-5.3-flash",
     "opencode/mimo-v2.6-flash-free",
     "tokenharbor/mimo-v2.6-flash:free",
-    "nvidia/mistralai/mistral-large-4-1t-a52b",
-    "openmathos/mistralai/mistral-large-4-0",
     "opencode/big-pickle",
     "kilo/stealth/glyph-cluster",
     "opencode/iceman-free",
     "opencode/seaglass-alpha-free",
     "openmathos/meta/muse-spark-open",
+    "openmathos/z-ai/glm-5.3",
+    "nvidia/mistralai/mistral-large-4-1t-a52b",
+    "openmathos/mistralai/mistral-large-4-0",
     "kilo/reflection/beam-contributor",
-    "openrouter/openrouter/free",
-    "tokenharbor/mimo-v2.5:free"
+    "tokenharbor/mimo-v2.5:free",
+    "openrouter/openrouter/free"
   ]
 }

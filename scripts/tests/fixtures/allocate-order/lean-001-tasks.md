@@ -1,0 +1,30 @@
+# Tasks: Catalogue inputs for the CAS
+
+- [x] T001 Tier-1 loop.
+- [x] T002 Source comparison.
+- [x] T003 Source reuse.
+- [x] T084 Consumer intake.
+- [ ] T364 Replace the rejected Beam lifecycle with the accepted resident-owner lifecycle; the open run is b5b62390 in the captured production snapshot.
+- [x] T342 Beam lifecycle first attempt.
+- [x] T343 Probe records.
+- [x] T344 Incremental gates.
+- [x] T345 Version invalidation.
+- [x] T346 Checkpoint eligibility.
+- [x] T347 Dependent refreshing.
+- [x] T348 Admission accounting.
+- [x] T349 Bounded alternative observation.
+- [x] T350 Bounded alternative generation.
+- [x] T351 Bounded alternative refinement.
+- [x] T352 Alternative comparison.
+- [x] T353 Alternative integration.
+- [x] T354 Source/reuse comparison.
+- [x] T355 Native review.
+- [x] T356 Evidence retention.
+- [x] T357 Source/reuse record.
+- [x] T358 Publication.
+- [x] T359 Consumer verification.
+- [x] T360 Final resident-owner observations.
+- [x] T361 Integrated acceptance.
+- [x] T362 Delivery integration.
+- [x] T363 Delivery reconciliation.
+- [x] T088 Umbrella completion state.

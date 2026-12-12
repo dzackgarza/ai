@@ -2376,10 +2376,10 @@
           "name": "[45] MiniMax M3.1 Flash"
         },
         "mistralai/mistral-large-4-1t-a52b": {
-          "name": "[40] Mistral Large 4"
+          "name": "[35] Mistral Large 4"
         },
         "moonshotai/kimi-k3.1-pro": {
-          "name": "[73] Kimi K3.1 Pro"
+          "name": "[60] Kimi K3.1 Pro"
         },
         "stepfun-ai/step-5-preview": {
           "name": "[44] Step 5 Preview"
@@ -3101,9 +3101,6 @@
         "seaglass-alpha-free": {
           "name": "[40] Seaglass Alpha"
         },
-        "muse-ember-1.1-free": {
-          "name": "[63] Muse Ember 1.1"
-        },
         "amazon-ergo-1.0": {
           "status": "deprecated"
         },
@@ -3521,6 +3518,9 @@
         "muse-ember-1.0": {
           "status": "deprecated"
         },
+        "muse-ember-1.1-free": {
+          "name": "[54] Muse Ember 1.1"
+        },
         "muse-spark-1.2": {
           "status": "deprecated"
         },
@@ -3654,14 +3654,14 @@
           }
         },
         "mistralai/mistral-large-4-0": {
-          "name": "[40] Mistral Large 4",
+          "name": "[35] Mistral Large 4",
           "limit": {
             "context": 1048576,
             "output": 1048576
           }
         },
         "moonshotai/kimi-k3.1-pro": {
-          "name": "[73] Kimi K3.1 Pro",
+          "name": "[60] Kimi K3.1 Pro",
           "limit": {
             "context": 1048576,
             "output": 1048576
@@ -3680,7 +3680,7 @@
           }
         },
         "z-ai/glm-5.3": {
-          "name": "[49] GLM 5.3",
+          "name": "[35] GLM 5.3",
           "limit": {
             "context": 1048576,
             "output": 1048576
@@ -3702,10 +3702,7 @@
       "name": "OpenRouter",
       "models": {
         "openrouter/free": {
-          "name": "[17] OpenRouter Free router"
-        },
-        "meta/muse-ember-1.1:free": {
-          "name": "[63] Muse Ember 1.1"
+          "name": "[16] OpenRouter Free router"
         },
         "01-ai/yi-1.5-34b-chat": {
           "status": "deprecated"
@@ -4732,6 +4729,9 @@
         },
         "meta/muse-ember": {
           "status": "deprecated"
+        },
+        "meta/muse-ember-1.1:free": {
+          "name": "[54] Muse Ember 1.1"
         },
         "meta/muse-glimmer-30b": {
           "status": "deprecated"

@@ -1,0 +1,141 @@
+{
+ "dzackgarza/lean-categories": {
+  "chats": [],
+  "lanes": {
+   ".scratch/wt248-native-recovery": [
+    {
+     "block": "External dependency: a distinct coordinator-owned independent result review is required. Frozen packet .specify/workflows/runs/b5b62390/reviews/bffa6e447a7e46288d05a372507a8f04 has no receipt.json as of 2026-12-10T11:10:41Z. Candidate 20f2b51f591846449bf8ea5878eb3206fc629181 is committed and the real acceptance run passed; the author cannot supply or accept this review.",
+     "feature": "specs/001-catalogue-inputs-for-the-cas",
+     "handed": 2,
+     "holder": "chat-704c0dbcae",
+     "request": ".specify/workflows/runs/b5b62390/reviews/bffa6e447a7e46288d05a372507a8f04",
+     "run_id": "b5b62390",
+     "state": "stalled",
+     "status": "paused",
+     "step": "await-result-review",
+     "tasks": "T364",
+     "updated": "2026-12-10T11:10:47+00:00",
+     "work_unit": "specs/001-catalogue-inputs-for-the-cas:T364",
+     "workflow": "research-task"
+    }
+   ]
+  },
+  "bindings": {
+   ".scratch/wt248-native-recovery": [
+    {
+     "domain": "research-infrastructure",
+     "feature": "specs/001-catalogue-inputs-for-the-cas",
+     "plan_revision": "",
+     "run_id": "895a3bba",
+     "status": "completed",
+     "tasks": "",
+     "workflow": "research-plan"
+    },
+    {
+     "domain": "research-infrastructure",
+     "feature": "specs/001-catalogue-inputs-for-the-cas",
+     "plan_revision": "cb1f74b3e8cfe743ce909d0e39d250a08356b06b",
+     "run_id": "b5b62390",
+     "status": "paused",
+     "tasks": "T364",
+     "workflow": "research-task"
+    }
+   ]
+  },
+  "reclaim": null,
+  "disk": null
+ },
+ "dzackgarza/lean-cas-dsl-leaf-contracts": {
+  "chats": [],
+  "lanes": {
+   ".": [
+    {
+     "feature": "specs/001-released-contract-v2",
+     "run_id": "d709e669",
+     "state": "retired_workflow",
+     "status": "paused",
+     "step": "await-result-review",
+     "tasks": "T005",
+     "updated": "2026-12-08T10:48:53+00:00",
+     "work_unit": "specs/001-released-contract-v2:T005",
+     "workflow": "research-task"
+    },
+    {
+     "feature": "",
+     "request": ".specify/workflows/runs/d709e669/reviews/d1f92600a3b34f7381d8b0c3be96d830",
+     "run_id": "db019098",
+     "state": "retired_workflow",
+     "status": "paused",
+     "step": "reconstruct",
+     "tasks": "",
+     "updated": "2026-12-09T10:49:36+00:00",
+     "work_unit": "probe",
+     "workflow": "review"
+    }
+   ],
+   "../work/planner-t005-575c1e8": [],
+   ".scratch/plan": [
+    {
+     "feature": "specs/001-released-contract-v2",
+     "handed": 3,
+     "holder": "chat-d1e41a5076",
+     "request": ".specify/workflows/runs/e5bbd6a5/reviews/7080237732184caa9a3a18ef0a820858",
+     "run_id": "e5bbd6a5",
+     "state": "stalled",
+     "status": "paused",
+     "step": "await-plan-review",
+     "tasks": "T005",
+     "updated": "2026-12-07T13:10:52+00:00",
+     "work_unit": "specs/001-released-contract-v2:T005",
+     "workflow": "research-plan"
+    }
+   ]
+  },
+  "bindings": {
+   ".": [
+    {
+     "domain": "research-contract",
+     "feature": "specs/001-released-contract-v2",
+     "plan_revision": "363ba47a39d73fa9a707e04c88dfbbdb41f957c6",
+     "run_id": "d709e669",
+     "status": "paused",
+     "tasks": "T005",
+     "workflow": "research-task"
+    }
+   ],
+   "../work/planner-t005-575c1e8": [
+    {
+     "domain": "research-contract",
+     "feature": "specs/001-released-contract-v2",
+     "plan_revision": "575c1e8a321e33d31a3d8407e2b6e44f24339adc",
+     "run_id": "d709e669",
+     "status": "paused",
+     "tasks": "T005",
+     "workflow": "research-task"
+    },
+    {
+     "domain": "research-contract",
+     "feature": "specs/001-released-contract-v2",
+     "plan_revision": "",
+     "run_id": "e5bbd6a5",
+     "status": "completed",
+     "tasks": "",
+     "workflow": "research-plan"
+    }
+   ],
+   ".scratch/plan": [
+    {
+     "domain": "research-contract",
+     "feature": "specs/001-released-contract-v2",
+     "plan_revision": "",
+     "run_id": "e5bbd6a5",
+     "status": "paused",
+     "tasks": "",
+     "workflow": "research-plan"
+    }
+   ]
+  },
+  "reclaim": null,
+  "disk": null
+ }
+}

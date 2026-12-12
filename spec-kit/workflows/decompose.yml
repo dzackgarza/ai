@@ -74,7 +74,7 @@ steps:
     type: gate
     verdict_input: review_decomposition_result
     message: 'Unit {{ inputs.task_ids }} of {{ inputs.feature_directory }}/tasks.md. Obtain an actual review of
-      decomposition.md from a fresh agy reviewer that neither attempted the unit nor planned the decomposition. Its whole
+      decomposition.md from a fresh independent reviewer that neither attempted the unit nor planned the decomposition. Its whole
       prompt is the Decomposition reviewer prompt of ~/ai/spec-kit/workflows/README.md with the repository path,
       this run''s id, the implementing run''s id, the feature directory and the task IDs filled in. Do not summarize
       the decomposition or state a conclusion to it. Wait for its completed answer, save the report as review-N.md

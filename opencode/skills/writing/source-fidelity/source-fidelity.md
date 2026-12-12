@@ -37,7 +37,7 @@ Cite the policy ID with the affected passage. IDs remain stable when sections mo
 
 ## Contents
 
-- [What is at stake](#what-is-at-stake)
+- [What is at stake](references/worked-cases.md#what-is-at-stake)
 - [The operation fixes the licence](#the-operation-fixes-the-licence)
 - [The source is the specification](#the-source-is-the-specification)
 - [Find what the source does that the references do not](#find-what-the-source-does-that-the-references-do-not)
@@ -54,36 +54,6 @@ Cite the policy ID with the affected passage. IDs remain stable when sections mo
 - [Review a transfer against the source](#review-a-transfer-against-the-source)
 - [Brief a worker with the operation and the authority](#brief-a-worker-with-the-operation-and-the-authority)
 - [Worked cases](#worked-cases)
-
-## What is at stake
-
-A source has two parts. One part agrees with the standard treatment of its
-subject. The other part is what the author added: a new setting, a new
-definition, a different organization, a claim, a deliberate identification of
-two things the literature keeps apart. Four facts about these two parts explain
-every rule below.
-
-- **The added part is the only part that cannot be replaced.** The standard
-  part can be written again from the references at any time. The added part
-  exists in the source and nowhere else. A change toward the standard treatment
-  therefore removes only what cannot be recovered.
-- **The ordinary checks mark the added part as defective.** New work has no
-  citation, differs from every reference, and is unfinished. A check for
-  citations, for agreement with the references, or for completeness fails new
-  work in proportion to how new it is. The nearer a source is to a standard
-  treatment, the more its differences look like slips.
-- **The loss does not show in the destination.** A destination that states the
-  standard treatment has proofs, citations, and a consistent vocabulary. It
-  reads better than the source. Only a comparison with the source shows that
-  the added part is gone.
-- **The destination becomes the authority.** Later work reads the destination's
-  definition as the document's definition. If the author's version returns, it
-  is treated as the deviation. A sentence in the destination that denies the
-  author's construction is then cited against the author. Each pass toward the
-  standard is small, and the passes compound.
-
-In research the added part is the research. A transfer that keeps the standard
-part and loses the added part has deleted the work and kept its bibliography.
 
 ## The operation fixes the licence
 
@@ -140,14 +110,7 @@ Do not use one authority to answer another's question.
 - For a claim, the derivation decides. A claim that fails is corrected under
   `SOURCE007`.
 
-**Banned.** A design note says "a job is *durable* when its inputs are
-content-addressed" and later "only durable jobs are cached". The migrated page
-says "a job is durable when its result survives a crash", with a citation to a
-database text. The caching rule now states a different requirement.
-
-**Preferred.** The migrated page keeps the note's definition. If the collision
-with the database term matters, the delivery report asks the owner the naming
-question.
+Read the [SOURCE002 examples](references/worked-cases.md#source002).
 
 ## Find what the source does that the references do not
 
@@ -199,18 +162,7 @@ Each of these facts on the page decides for a choice. One is enough.
 
 When one holds, the departure stays, and the draft is built on it.
 
-**Banned reading.** "The source uses 'scheme' for an algebraic scheme and for a
-smooth manifold with its sheaf of functions. The author mixed two settings; the
-chapter must separate them."
-
-**Preferred reading.** "The source defines one setting that contains both, and
-titles the section after it. That setting is the subject. The chapter develops
-it."
-
-The banned reading models a student who does not know the standard definitions.
-The preferred reading models a researcher who knows them and departs from them
-on purpose. The facts on the page decide between the models; the editor's
-familiarity with the standard treatment does not.
+Read the [SOURCE004 examples](references/worked-cases.md#source004).
 
 ## The reader is an expert too
 
@@ -259,21 +211,7 @@ notes, a plan, a brief, an audit, a commit message, a report, the destination):
 If you cannot write item 2, delete the verdict. The passage stays as the author
 wrote it, and no change is made on the ground of the verdict.
 
-These are not errors, and none of them supplies item 2:
-
-- The source uses one word where the literature uses two.
-- The author's object is not the object of the textbook.
-- A cited theorem does not cover the author's setting. The hypotheses of a
-  theorem limit the theorem. They do not limit a definition.
-- A reader could misread the passage.
-- The source does not prove that its notion has the properties of the standard
-  one (`SOURCE008`).
-- The source is short, informal, or unfinished.
-
-An identification that the author makes between two kinds of object, such as a
-group read as a category with one object, is a definition or a claim. A
-definition is tested for whether it defines (`SOURCE008`). A claim is tested by
-item 2. In neither case is it a conflation.
+Read the [SOURCE006 examples](references/worked-cases.md#source006).
 
 ## A correction keeps the object
 
@@ -283,13 +221,9 @@ A correction replaces a false statement about an object with a true statement
 about the same object. Record three parts in the comparison evidence: the
 statement of the source, the exhibited error (`SOURCE006`, item 2), and the
 corrected statement. Change only what that error requires and check its dependent
-occurrences. The destination contains the corrected mathematics; include the
+occurrences. The destination contains the corrected statement; include the
 comparison itself only when the assignment calls for it. Restoring something
 lost during transfer repairs the destination, not an omission in the source.
-
-Corrections: a sign; an index; a hypothesis missing from a claim; a wrong
-citation or attribution; a condition stated incorrectly, such as a cocycle
-condition; a formula whose two sides have different types; a misspelled name.
 
 These changes are not corrections, whatever name they are given.
 
@@ -315,14 +249,7 @@ A change in the table can be right. The decision belongs to the owner. Keep the
 source's version in the text, and report the proposed change with its evidence
 (`SOURCE012`).
 
-**Banned.** "This is a correction of the setting, not a claim that the original
-generality was established." The sentence records a substitution and a
-restriction under the name of a correction.
-
-**Preferred.** "Corrected: the descent condition in the source omits the
-cocycle identity on triple overlaps; without it the gluing in the next
-paragraph is not associative. The chapter states the identity. All definitions
-of the source are kept."
+Read the [SOURCE007 examples](references/worked-cases.md#source007).
 
 ## A gap is an open question
 
@@ -342,12 +269,7 @@ outside the standard case. These gaps are the research questions of the source.
   question about the setting. Record it with the others. It does not remove the
   setting.
 
-**Banned.** The source defines a structure on a class of spaces. A theorem
-needed for one of its properties is proved only for smooth manifolds. The
-destination defines the structure for smooth manifolds.
-
-**Preferred.** The destination defines the structure on the author's class of
-spaces, and records: "Open: an analogue of the theorem for this class."
+Read the [SOURCE008 examples](references/worked-cases.md#source008).
 
 A definition fails to define when its value depends on a choice that it does not
 fix, or when it presupposes an existence or uniqueness statement that a
@@ -479,14 +401,7 @@ Only the owner's instruction can authorize keeping such a change.
 - When the operation was a migration or an edit and the wording changed beyond
   the licence, the message says so.
 
-**Banned.** "Not everything was captured: the material on symmetric spaces is
-not transferred, and the prose was rewritten." The message omits that the named
-structures of the source have no counterpart in the chapter.
-
-**Preferred.** "Not kept, as the owner requested: the source's definitions of
-an almost Hermitian scheme and a Kähler scheme. The replacement section states
-the manifold definitions from [reference]. This is the requested change of
-subject, not a correction of the source's definitions."
+Read the [SOURCE012 examples](references/worked-cases.md#source012).
 
 ## The source outlives the agent's verdict
 
@@ -541,6 +456,9 @@ does not contain.
   comparison. Applying only that report's listed edits cannot complete it.
   Reuse evidence for unaffected obligations; a new turn, commit, or exact local
   correction alone does not call for another complete review.
+
+Apply the same validity and reuse rules to the writer's comparisons: check changes
+and affected dependencies, retaining valid coverage of unchanged units.
 
 ## Brief a worker with the operation and the authority
 

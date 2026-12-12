@@ -156,7 +156,7 @@ def verify(directory: Path) -> dict:
         state = read(checkout / ".specify/workflows/runs" / run_id / "state.json")
         require(state["status"] == "completed", f"Owning native run {run_id} is not complete")
         kind = state["workflow_id"]
-        require(kind in {"owner-sdd", "writing", "research-task"}, "Not an implementation-owning native workflow")
+        require(kind in {"owner-sdd", "writing", "source-transfer", "mathematical-monograph", "research-task"}, "Not an implementation-owning native workflow")
         if kind != "research-task":
             require(state["inputs"]["work_unit"] in {identity, bound["issue"]}, "Native run owns a different issue")
     return {"verified": True, **verify_pr(bound, receipt)}

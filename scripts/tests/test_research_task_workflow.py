@@ -17,6 +17,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_fixed_task_review_recovery_and_publication(self):
         self.exercise("git")
 
+    def test_frozen_result_consumer_recovers_completed_native_review(self):
+        self.exercise("legacy-result")
+
     def test_external_delivery_requires_independent_acceptance(self):
         self.exercise("independent")
 
@@ -108,6 +111,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 workflow = (source / "spec-kit/workflows" / name).read_text()
                 helper_blobs.update(re.findall(r"cat-file blob ([0-9a-f]{40})", workflow))
                 (helper.parent / name).write_text(workflow.replace(old_signer, signer))
+            if publication_kind == "legacy-result":
+                legacy = command("git", "show", "ea9b0915de8ac71cb55e47e9baaaab1359c0edc0:spec-kit/workflows/research-task.yml", cwd=source).stdout
+                helper_blobs.update(re.findall(r"cat-file blob ([0-9a-f]{40})", legacy))
             command("git", "init", "-q", cwd=shared)
             for revision in helper_blobs:
                 content = command("git", "cat-file", "blob", revision, cwd=source).stdout
@@ -231,6 +237,50 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 roadmap.write_text("Changed governing category order.\n")
                 state = start()
                 self.assertEqual(state["current_step_id"], "await-plan", state)
+                return
+
+            if publication_kind == "legacy-result":
+                definition = helper.parent / "research-task.yml"
+                current_definition = definition.read_bytes()
+                definition.write_text(legacy.replace(old_signer, signer))
+                command("git", "switch", "-qc", "wt248-t364")
+                author = start()
+                definition.write_bytes(current_definition)
+                self.assertEqual(author["current_step_id"], "execute-task", author)
+                run = spec / "workflows/runs" / author["run_id"]
+                commits = []
+                for n in range(4):
+                    (workspace / "a.txt").write_text(f"Reviewed candidate {n}\n")
+                    command("git", "commit", "-qm", f"Candidate {n}", "--", "a.txt")
+                    commits.append(command("git", "rev-parse", "HEAD").stdout.strip())
+                (run / "commits.txt").write_text("\n".join(commits) + "\n")
+                (run / "work.md").write_text("Fixture only: four candidate commits.\n")
+                author = advance(author, "submitted")
+                self.assertEqual(author["current_step_id"], "await-result-review", author)
+                state_file = run / "state.json"
+                record = json.loads(state_file.read_text())["step_results"]["prepare-result-review"]["output"]["data"]
+                directory = workspace / record["directory"]
+                fixture_review(directory, "accepted", {"kind": "git", "ref": "refs/heads/wt248-t364"})
+                request = json.loads((directory / "request.json").read_text())
+                self.assertEqual(request["candidate"]["commits"], commits)
+                receipt = directory / "receipt.json"
+                self.assertEqual(set(json.loads(receipt.read_text())), {"payload", "review_run"})
+                frozen = {path: path.read_bytes() for path in directory.iterdir() if path.is_file()}
+                command("git", "push", "-q", "origin", "wt248-t364")
+                author = advance(author, "received")
+                self.assertEqual(author["current_step_id"], "deliver-task", author)
+                self.assertEqual(author["binding"]["task_ids"], "T001")
+                author = advance(author, "submitted")
+                self.assertEqual(author["current_step_id"], "complete-task", author)
+                tasks.write_text(original.replace("- [ ] T001", "- [x] T001"))
+                command("git", "commit", "-qm", "Complete only the assigned task", "--", tasks)
+                continuation = spec / "workflows/runs" / author["run_id"]
+                (continuation / "completion.txt").write_text(command("git", "rev-parse", "HEAD").stdout)
+                command("git", "push", "-q", "origin", "wt248-t364")
+                author = advance(author, "submitted")
+                self.assertEqual(author["status"], "completed", author)
+                self.assertEqual({path: path.read_bytes() for path in frozen}, frozen)
+                self.assertIn("- [ ] T002", tasks.read_text())
                 return
 
             if publication_kind in {"planning", "planning-repair"}:

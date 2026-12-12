@@ -87,33 +87,38 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
 
     def test_exhausted_writing_run_requires_linked_successor(self):
-        def invoke(*args):
-            result = subprocess.run(
-                ["speckit-flow", *args], cwd=self.workspace,
-                capture_output=True, text=True, timeout=10,
-            )
-            return result, json.loads(result.stdout)
-
-        identity = "repair a research manuscript"
-        result, state = invoke("start", "--workflow", "writing", identity)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        predecessor = state["run_id"]
-        run = self.workspace / ".specify/workflows/runs" / predecessor
-        (run / "request.md").write_text("Original acceptance: correct the manuscript.\n")
-        for verdict in ("draft", "skills_read", *(["written", "tasks_appended"] * 10)):
-            result, state = invoke("advance", predecessor, state["occurrence_id"], verdict)
-        self.assertEqual((result.returncode, state["status"]), (1, "failed"))
-        result, state = invoke("start", "--workflow", "writing", identity)
-        self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
-        result, successor = invoke("start", "--workflow", "writing", "--supersede", predecessor, identity)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(successor["supersedes"], predecessor)
-        self.assertNotEqual(successor["run_id"], predecessor)
-        result, recovered = invoke("next", predecessor)
-        self.assertEqual(recovered["run_id"], successor["run_id"])
-        result, recovered = invoke("start", "--workflow", "writing", "--supersede", predecessor, identity)
-        self.assertEqual(recovered["run_id"], successor["run_id"])
-        self.assertEqual((run / "request.md").read_text(), "Original acceptance: correct the manuscript.\n")
+        for workflow, preamble in (
+            ("writing", ("draft", "skills_read")),
+            ("source-transfer", ("transfer", "skills_read", "source_read")),
+            ("mathematical-monograph", ("author", "skills_read")),
+        ):
+            with self.subTest(workflow=workflow):
+                identity = f"repair a {workflow} manuscript"
+                result, state = self.flow("start", "--workflow", workflow, identity)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                predecessor = state["run_id"]
+                run = self.workspace / ".specify/workflows/runs" / predecessor
+                original = (run / "workflow.yml").read_bytes()
+                (run / "request.md").write_text("Original acceptance: correct the manuscript.\n")
+                for verdict in (*preamble, *(["written", "tasks_appended"] * 10)):
+                    result, state = self.flow("advance", predecessor, state["occurrence_id"], verdict)
+                self.assertEqual((result.returncode, state["status"]), (1, "failed"))
+                self.assertEqual(state["current_step_id"], f"{workflow}-not-complete-failure")
+                result, state = self.flow("start", "--workflow", workflow, identity)
+                self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
+                other = "source-transfer" if workflow == "writing" else "writing"
+                result, _ = self.flow("start", "--workflow", other, "--supersede", predecessor, identity)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                result, successor = self.flow("start", "--workflow", workflow, "--supersede", predecessor, identity)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(successor["supersedes"], predecessor)
+                self.assertNotEqual(successor["run_id"], predecessor)
+                result, recovered = self.flow("next", predecessor)
+                self.assertEqual(recovered["run_id"], successor["run_id"])
+                result, recovered = self.flow("start", "--workflow", workflow, "--supersede", predecessor, identity)
+                self.assertEqual(recovered["run_id"], successor["run_id"])
+                self.assertEqual((run / "request.md").read_text(), "Original acceptance: correct the manuscript.\n")
+                self.assertEqual((run / "workflow.yml").read_bytes(), original)
 
     def flow(self, *args, env=None):
         result = subprocess.run(
@@ -164,35 +169,43 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
     def test_unit_lands_when_another_writer_publishes_first(self):
         env, hosted, _ = self.enrolled_feature()
-        result, state = self.flow("start", "publish a completed unit", env=env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        run_id = state["run_id"]
-        result, state = self.flow("advance", run_id, state["occurrence_id"], "source", env=env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-
-        with tempfile.TemporaryDirectory() as peer:
-            self.git("clone", "-q", str(hosted), peer)
-            self.git("-C", peer, "config", "core.hooksPath", ".git/hooks")
-            (Path(peer) / "references.md").write_text("Revised references\n")
-            self.git("-C", peer, "add", "references.md")
-            self.git("-C", peer, "commit", "-qm", "Correct references", env=env)
-            self.git("-C", peer, "push", "-q", "origin", "main", env=env)
-
-        guard = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
-        hook = self.workspace / ".git/hooks/pre-push"
-        hook.write_text(f'#!/bin/sh\ncat > .git/push-refs\nexec python3 "{guard}" guard-push "$2" .git/push-refs\n')
-        hook.chmod(0o755)
-        (self.workspace / "article.md").write_text("Completed article\n")
-        self.git("add", "article.md")
-        run = self.workspace / ".specify/workflows/runs" / run_id
-        (run / "commit-message.txt").write_text("Complete the article\n")
-        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed", env=env)
-        if result.returncode:
-            failure = json.loads((run / "state.json").read_text())
-            self.fail(str(failure["step_results"].get(failure["current_step_id"])) + result.stderr)
-        self.assertIn("converge", state["gate"]["step_id"].split(":"))
-        self.assertEqual(self.git("--git-dir", str(hosted), "show", "main:article.md"), "Completed article")
-        self.assertEqual(self.git("--git-dir", str(hosted), "show", "main:references.md"), "Revised references")
+        for workflow, preamble, outcome, comparison in (
+            ("owner-sdd", ("source",), "executed", "converge"),
+            ("writing", ("draft", "skills_read"), "written", "compare"),
+            ("source-transfer", ("transfer", "skills_read", "source_read"), "written", "compare-source"),
+            ("mathematical-monograph", ("author", "skills_read"), "written", "check-monograph"),
+        ):
+            with self.subTest(workflow=workflow):
+                result, state = self.flow("start", "--workflow", workflow, f"publish a completed {workflow} unit", env=env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                run_id = state["run_id"]
+                for verdict in preamble:
+                    result, state = self.flow("advance", run_id, state["occurrence_id"], verdict, env=env)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                reference = f"references-{workflow}.md"
+                with tempfile.TemporaryDirectory() as peer:
+                    self.git("clone", "-q", str(hosted), peer)
+                    self.git("-C", peer, "config", "core.hooksPath", ".git/hooks")
+                    (Path(peer) / reference).write_text("Revised references\n")
+                    self.git("-C", peer, "add", reference)
+                    self.git("-C", peer, "commit", "-qm", "Correct references", env=env)
+                    self.git("-C", peer, "push", "-q", "origin", "main", env=env)
+                guard = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
+                hook = self.workspace / ".git/hooks/pre-push"
+                hook.write_text(f'#!/bin/sh\ncat > .git/push-refs\nexec python3 "{guard}" guard-push "$2" .git/push-refs\n')
+                hook.chmod(0o755)
+                article = f"article-{workflow}.md"
+                (self.workspace / article).write_text("Completed article\n")
+                self.git("add", article)
+                run = self.workspace / ".specify/workflows/runs" / run_id
+                (run / "commit-message.txt").write_text("Complete the article\n")
+                result, state = self.flow("advance", run_id, state["occurrence_id"], outcome, env=env)
+                if result.returncode:
+                    failure = json.loads((run / "state.json").read_text())
+                    self.fail(str(failure["step_results"].get(failure["current_step_id"])) + result.stderr)
+                self.assertIn(comparison, state["gate"]["step_id"].split(":"))
+                self.assertEqual(self.git("--git-dir", str(hosted), "show", f"main:{article}"), "Completed article")
+                self.assertEqual(self.git("--git-dir", str(hosted), "show", f"main:{reference}"), "Revised references")
 
     def test_workflow_commits_and_pushes_each_task_unit_in_order(self):
         env, hosted, _ = self.enrolled_feature()
