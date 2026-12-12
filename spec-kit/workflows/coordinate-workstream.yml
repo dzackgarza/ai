@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.0.1
+  version: 1.0.2
   description: Recover authorized work, organize and direct it through its existing owners, and verify the requested result
 requires:
   speckit_version: '>=1.4.4'
@@ -65,6 +65,13 @@ steps:
       independent review, or repeat an unresolved mutation. Follow the actual owning
       workflow for substantive work. Record the actual action, native reference, outcome
       and evidence locator in work.md. An unmet dependency uses the native block state.
+      A review belongs to the agent executing the owning review gate. An absent
+      verdict file does not mean a reviewer is free to start. For another active
+      author, inspect the current occurrence and the actual admitted executions.
+      Leave reviewer dispatch to that author. On an authorized takeover, reconcile
+      all prior admissions and returned reports for that run and review kind across
+      workstreams immediately before dispatch. Count them against the existing
+      limit. An uncertain admission stays pending until resolved.
     options: [acted, reject]
     on_reject: retry
   - id: verify
