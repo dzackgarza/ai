@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.0.2
+  version: 1.0.3
   description: Recover authorized work, organize and direct it through its existing owners, and verify the requested result
 requires:
   speckit_version: '>=1.4.4'
@@ -70,8 +70,12 @@ steps:
       author, inspect the current occurrence and the actual admitted executions.
       Leave reviewer dispatch to that author. On an authorized takeover, reconcile
       all prior admissions and returned reports for that run and review kind across
-      workstreams immediately before dispatch. Count them against the existing
-      limit. An uncertain admission stays pending until resolved.
+      workstreams immediately before dispatch. Count each completed independent
+      report once, including adverse verdicts and reports on earlier revisions.
+      An active or uncertain admission reserves its place until resolved. Replace
+      a terminal attempt without a complete review at the same gate. After three
+      reports assign open findings and continue under Review findings in the
+      runbook. Preserve the actual verdicts and the delivery requirements.
     options: [acted, reject]
     on_reject: retry
   - id: verify
