@@ -16,4 +16,7 @@ do not duplicate them here.
 Do not substitute local workflows, duplicate global skills, invent feature
 artifacts for direct source edits, or bypass required contribution alignment.
 
-Version: 1.0.0 | Ratified: 2026-11-30
+The development feedback loop of this repository is specified in
+[specs/000-feedback-loop/spec.md](../../specs/000-feedback-loop/spec.md).
+
+Version: 1.1.0 | Ratified: 2026-11-30 | Last Amended: 2026-12-12
