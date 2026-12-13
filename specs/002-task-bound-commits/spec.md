@@ -41,7 +41,6 @@ The agent binds one unit before it edits. The Git helper refuses a commit withou
 
 ## Acceptance
 
-- `just test-task-bound-commits TaskBoundCommitTest.test_bind_after_consumed_decomposition` exercises the CLI with captured run data. Before consumption the previous binding stays open. After consumption the CLI binds the first replacement and refuses to overwrite it on a repeated call.
 - A real assignment with two planned units gives two bindings, two native SHAs with the trailer, and two diffs, neither with the other's paths. Remote `main` contains the second SHA.
 - A commit with no binding is refused. A commit that lists a file of the next unit is refused. A file that another agent staged, and that the run did not list, stays staged and outside the unit commit, also when the remote moved before the push. A commit with an undeclared path lands with its trailer. Each refusal is exercised through the real helper in a temporary repository.
 - A `SPECKIT_TRIVIAL=1` commit and its `SPECKIT_TRIVIAL=1 git push`, a push of definition-only commits, and a red-regression commit still pass.
