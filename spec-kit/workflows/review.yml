@@ -28,7 +28,7 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: fbaa3450cc1e86163ec866aaccdf3c8216c447b5
+    REVIEW_POLICIES_BLOB: 20e7df6d2d143264e1d38cedc50a1505d7fa00cb
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
@@ -55,7 +55,7 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: fbaa3450cc1e86163ec866aaccdf3c8216c447b5
+    REVIEW_POLICIES_BLOB: 20e7df6d2d143264e1d38cedc50a1505d7fa00cb
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
@@ -88,7 +88,7 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: fbaa3450cc1e86163ec866aaccdf3c8216c447b5
+    REVIEW_POLICIES_BLOB: 20e7df6d2d143264e1d38cedc50a1505d7fa00cb
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 

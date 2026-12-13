@@ -560,8 +560,8 @@
         "research-infrastructure",
         "software"
       ],
-      "question": "Does each required publication, CI result, image, issue state or consumer effect of the original task exist at the place that the task names?",
-      "source": "work.md and the external locators that it records",
+      "question": "Does each required publication, CI result, image, issue state or consumer effect of the original task exist at the place that the task names? For research delivery, inspect the originating issue's full relevant discussion and the actual maintained source contribution: is substantive mathematical knowledge, including informative unsuccessful approaches and reusable findings, preserved in published repository source independently of the issue and private run? Preservation does not discharge an unproved required proposition.",
+      "source": "work.md and the external locators that it records; for research, the full relevant issue history, published mathematical source at its owning revision, and AGENTS.global.md (Research preservation)",
       "on_fail": "repair"
     },
     {
