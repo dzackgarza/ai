@@ -395,12 +395,14 @@ choices. Answer these questions using the actual product and actual examples:
    surprising restrictions. Use sketches or concrete examples if they expose
    the design more clearly than prose.
 5. **Decision.** Record the selected interaction, rejected alternatives and
-   their concrete tradeoffs. Identify the reason for any unusual pattern and
-   the evidence for it. Write acceptance scenarios from the user's original
-   situation and objective, not from assumptions introduced by the proposed
-   mechanism. If the existing feature is being repaired, do not manufacture
-   a product redesign where a proven ordinary interaction only needs its
-   implementation restored; record that interaction and the evidence.
+   their concrete tradeoffs, including the cumulative configuration, maintenance
+   and recovery cost. Identify the actual failure or binding constraint that
+   warrants each departure, distinguishing measurements from estimates. Write
+   acceptance scenarios from the user's original situation and objective, not
+   from assumptions introduced by the proposed mechanism. If the existing feature
+   is being repaired, do not manufacture a product redesign where a proven
+   ordinary interaction only needs its implementation restored; record that
+   interaction and the evidence.
 
 A feature does not become valid because the author can describe it precisely.
 The independent design reviewer checks the decisions themselves before they
@@ -501,11 +503,19 @@ consistent spec as evidence of a reviewed product design.
 ## Artifact analysis and delivery
 
 The analysis loop has at most three analyses. The first is a full analysis.
-Each later analysis is a check of the repair: a fresh independent reviewer marks each
-earlier CRITICAL or HIGH finding closed or open and reviews only the repair
-diff. A finding holds the loop open only when it is CRITICAL or HIGH and an
-edit of the artifacts can close it. The author corrects a MEDIUM or LOW
-finding immediately when a short edit closes it. Each other MEDIUM or LOW
+Apply the necessity and cost standard in [Review findings](#review-findings)
+to each analysis, starting from the owner's original request and pre-change
+rules rather than treating newly proposed requirements as authority. Each later
+analysis is a check of the repair: a fresh independent reviewer reexamines the
+premise of each earlier CRITICAL or HIGH finding, marks it corrected, withdrawn
+or open with evidence, and checks for contradictions introduced by the repair
+diff. A finding holds the loop open only when it meets that standard, is
+CRITICAL or HIGH and an edit of the artifacts can close it. The author may
+resolve a finding by removing unnecessary machinery while preserving the original
+requirements. If independent evidence shows the finding was unsupported and the
+artifact needs no change, return that evidence for reanalysis without inventing an
+edit; the next reviewer may withdraw the finding and the loop may converge.
+The author corrects a MEDIUM or LOW finding immediately when a short edit closes it. Each other MEDIUM or LOW
 finding becomes one row of `debt.md` in the feature directory, the ledger of
 technical debt of the feature. A finding whose only remedy is to do an open
 task of the task list belongs to the execute stage. A finding that only the
@@ -1446,8 +1456,10 @@ the whole candidate and reports every finding in
 that one report. A reviewer that stops at the first defects has not done the
 review. The author lists the paths of the earlier reports below the prompt.
 Within the scope whose earlier review remains valid, the follow-up reviewer
-marks each earlier holding finding closed or open and reports defects introduced
-by the correction. A defect in text that
+reassesses the premise of each earlier holding finding against the original
+requirements and evidence, marks it corrected, withdrawn or open, and reports
+defects introduced by the correction. An unsupported finding is withdrawn,
+with the reason, even when the candidate is unchanged. A defect in text that
 the correction did not change, and that the complete review did not report,
 is a debt finding only while that complete review remains valid for the obligation.
 
@@ -1465,6 +1477,23 @@ The reviewer finds the ID before it reports the finding. A concern with no
 such source is not a finding, and the report omits it. The reviewer's own
 preference, a general best practice and the internal elegance of the
 candidate are not sources.
+
+**Necessity and cost.** Before making or retaining a holding finding, independently
+check the original need, separating binding requirements from assumptions in the
+proposal or earlier reviews. Research the simplest supported approach using actual
+behavior, measurements or documented tool semantics appropriate to the task.
+Before demanding additional machinery, identify the concrete shortfall of that
+approach or the binding constraint it violates, and explain the practical
+consequence. Compare the benefit of the proposed
+change with the aggregate configuration, maintenance and recovery burden, including
+mechanisms imposed in earlier rounds. Distinguish measurements from estimates.
+When the simpler baseline meets every requirement, remove the unnecessary obligation;
+rejecting an optional optimization must not block that baseline. A gratuitous
+obligation that prevents the requested outcome is itself grounds for correction.
+A missing additional example or comparison is not a failure in itself; evidence
+for actual acceptance obligations remains required. Reassess earlier reviewers' assumptions on the same terms as the
+author's. Do not require an artifact edit to withdraw a disproved finding, and do not
+withdraw a finding merely because the warranted correction is inconvenient.
 
 **Score.** The reviewer answers two questions for each finding, each with
 yes or no and one line of evidence:
@@ -1665,7 +1694,8 @@ review under [Review findings](#review-findings), including `SOURCE014` for tran
   `findings_applied` at the review gate. The run goes on to delivery.
 - **A correction that adds anything gets a follow-up review.** The author
   lists the paths of the earlier reviews under the prompt. The reviewer marks
-  each earlier finding closed or open and reviews the correction's diff plus
+  each earlier finding corrected, withdrawn or open under Review findings and
+  reviews the correction's diff plus
   any scope whose earlier acceptance is invalid under the preceding rule.
 - **The third review is the last.** [Review findings](#review-findings)
   gives the rule: after the third review of a kind, the author gives each
