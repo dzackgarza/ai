@@ -15,4 +15,4 @@ its primary sources; a watcher's event is a reason to review, not a review.
 The coordinator writes every message to the worker itself; no script,
 loop or timer sends to a worker. The worker's own repository rules still
 govern its commits. Engine mechanics (allowances, hour boundaries) belong to the engine's
-owner document in `~/coordinator/AGENTS.md`.
+engine reference in `~/coordinator/engines.md`.

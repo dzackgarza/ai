@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: drive-agent
   name: Drive an autonomous worker session
-  version: 1.2.1
+  version: 1.2.2
   description: Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine session
     of a worker agent
 requires:
@@ -40,10 +40,10 @@ steps:
 - id: ground
   type: gate
   verdict_input: ground_result
-  message: 'Drive: {{ inputs.work_unit }}. Work from ~/coordinator. Read ~/coordinator/AGENTS.md and its constitution, the
-    engine''s owner document named in its Engines table, and the target repository''s AGENTS.md, README, constitution and
-    the plan or issue that owns the assigned work. Record the owner''s assignment and every later owner message word for word
-    in .specify/workflows/runs/{{ context.run_id }}/request.md.
+  message: 'Drive: {{ inputs.work_unit }}. Work from ~/coordinator. Read the coordinator constitution, ~/coordinator/engines.md
+    for the chosen engine and its dispatch policy, the engine''s owner document named in its Engines table, and the target
+    repository''s AGENTS.md, README, constitution and the plan or issue that owns the assigned work. Record the owner''s assignment
+    and every later owner message word for word in .specify/workflows/runs/{{ context.run_id }}/request.md.
 
 
     Establish the workspace before any worker touches it. Fetch the target repository and compare its branch with its remote;
@@ -59,7 +59,7 @@ steps:
     from, and the other writers found.
 
 
-    Apply the role definitions in ~/coordinator/AGENTS.md#roles. Identify the designated driver, worker role, assigned unit,
+    Apply the role definitions in ~/coordinator/engines.md#roles. Identify the designated driver, worker role, assigned unit,
     worker run and permissions in drive.md. This supervision run grants no authority to advance, resume or edit the worker’s
     implementation. Keep the two run IDs separate.'
   options:
@@ -87,11 +87,12 @@ steps:
   verdict_input: launch_result
   message: 'Drive: {{ inputs.work_unit }}. Before launch or recovery, enforce the assigned role in the harness, including
     inherited context, built-in file tools and subprocesses. Verify access to the assigned inputs, edits and workflow commands
-    and denial of out-of-role operations. If enforcement is missing, commission the harness repair before dispatch. Start
-    the restricted session following the engine''s owner document. You are the driver: you send every message to the worker
-    yourself, written for the chat''s current state. No script, loop or timer types into the worker or re-sends a message;
-    engines forbid scripted use and refuse repeated messages. Use tmux through `command tmux`. Stop a process by its PID from
-    ps, never by pkill -f with a pattern that also matches your own shell command.
+    and denial of out-of-role operations. If enforcement is missing, commission the harness repair before dispatch. For Freebuff,
+    apply ~/coordinator/engines.md#freebuff-sessions to the actual session and its hour boundary. Start the restricted session
+    following the engine''s owner document. You are the driver: you send every message to the worker yourself, written for
+    the chat''s current state. No script, loop or timer types into the worker or re-sends a message; engines forbid scripted
+    use and refuse repeated messages. Use tmux through `command tmux`. Stop a process by its PID from ps, never by pkill -f
+    with a pattern that also matches your own shell command.
 
 
     Send the goal as the first message and confirm from the worker''s own screen and chat log that the first turn started
