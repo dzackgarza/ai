@@ -15,8 +15,12 @@ This owner-sdd design-source route does not claim dedicated plan/task review gat
 - [x] Required failures, actual value/map continuation and complete caller behavior are retained.
 - [x] A planning document or owner link cannot close a future implementation task.
 - [x] Actual observation endpoints, native in-process coverage, relevant context and incomplete-recording states are explicit; no unsupported kernel/privilege or general execution-forensic prerequisite remains.
+- [x] Focused and CI callers retain their separate native result/bound/cleanup policies; the same reader retains pending surviving capture without delaying caller return.
+- [x] Actual selected-child input presence/fingerprints distinguish unset from empty; raw selected or unselected environment values captured by observation are excluded from persistent history, evidence and diagnostics, including parse failures.
+- [x] The same positional reader exposes two ordinary local runs before publication alongside published history, without rerun, manual archive or forced publication; pending/completed/interrupted states and actual identities remain distinct.
 
-The separate QC and native Lean sources still require their actual coherent
-specification/task publication before final plan publication and implementation
-dispatch. This stage checks the AI specification; it does not certify those
-future stages or a running timing implementation.
+The authored correction consumes accepted QC design a80f36ad and specification
+ea187068, with actual task source161965f6, and native Lean's accepted source and
+actual task source c65a97ae. Their separate final-plan reviews and future
+implementation remain due. This checklist validates specification completeness;
+it does not accept this specification independently or certify running producers.

@@ -115,12 +115,10 @@ This section makes FR-005 and FR-006 executable for the existing
 of this one feedback-loop specification. Other unmet requirements above retain
 their full scope and status; this planning change implements none of them.
 
-The shared *Timing history* requirement in the runbook remains authoritative:
-every test, build step and computation exercised by a feedback run includes
-setup, fixtures, construction and nested work. The shared contract is durable
-repository-carried history with run, revision, environment and input context.
-Neither pytest-only coverage, a Git common directory alone, nor an expiring CI
-artifact discharges that requirement.
+The shared *Timing history* requirement in the runbook remains authoritative: every test, build step and
+computation exercised by a feedback run includes setup, fixtures, construction and nested work. The shared
+contract is durable repository-carried history with run, revision, environment and input context. Neither
+pytest-only coverage, a Git common directory alone, nor an expiring CI artifact discharges that requirement.
 
 - **FR-007**: The shared contract MUST identify the source revision and dirty
   input state, tool/environment versions, command or native test/step identity,
@@ -136,6 +134,9 @@ artifact discharges that requirement.
   retention policy. No recorder performs Git commits or creates a separate
   archival service. Publication-hook observations after the evidence cut remain
   durable pending records for the next publication, without rerunning tests.
+  The documented reader MUST expose available local observations before publication
+  together with retained published history; no rerun, manual archive or forced
+  publication may be required to compare two ordinary local runs.
 - **FR-009**: All central profiles and actual work kinds MUST satisfy this
   contract through their existing native tools. Recording MUST preserve native
   command status, test selection and hook/CI tier scopes; it MUST NOT introduce
@@ -148,57 +149,53 @@ artifact discharges that requirement.
 
 ### Actual measurement boundary
 
-The complete shared QC T011 adapter MUST observe each actual descendant command
-of the selected prepared workload through the existing command and reader owners.
-Preserve the original arguments, working directory, stdin/output, inherited native
-descriptors, native process relationship, wait result and existing cleanup policy.
-An original initial-launch failure MUST retain its standard OSError class, errno
-and original filename. Observer failure and a genuine target exit remain distinct.
-The shared owner defines and qualifies the mechanism in [its actual source
-design][process-source]; callers consume that public interface.
+The complete shared QC T011 adapter MUST observe each actual descendant command of the selected prepared
+workload through the existing command and reader owners. Each existing focused or CI caller MUST retain its own
+arguments, working directory, stdin/output, descriptor policy, process relationships, wait result and
+cancellation policy. Do not impose focused process bounds, status normalization or cleanup on CI. An original
+initial-launch failure MUST retain its standard OSError class, errno and original filename under that caller's existing handling,
+distinct from observer failure and a genuine target exit. Native caller return MUST retain its original bound and cleanup
+without waiting for legitimately surviving descendants. The same run-owned reader keeps their capture pending
+through the actual later terminal and capture completion; a live unmatched start alone is not an interrupted
+capture. The shared owner qualifies this public contract in its [accepted design][process-source] and [accepted
+specification][process-spec]; no second reader or process owner is added.
 
-Each interval MUST state its actual observed start/end meanings and clock basis.
-Delivery delay MUST NOT change source observations. Preserve causal associations,
-repeated invocations, successful/failed exec distinctions and native exit/signal
-results. Record the observer/tool version as comparison context. Process lifetimes
-and syscall intervals retain their actual meanings; neither supplies an absent
-test, fixture, build-step or computation-body observation.
+Each interval MUST state its actual observed start/end meanings and clock basis. Delivery delay MUST NOT change
+source observations. Preserve causal associations, repeated invocations, successful/failed exec distinctions and
+native exit/signal results. Record the observer/tool version as comparison context. Process lifetimes and
+syscall intervals retain their actual meanings; neither supplies an absent test, fixture, build-step or
+computation-body observation.
 
-Associate each selected child's actual relevant arguments, directory, environment
-and inputs with that same invocation. Root context alone cannot stand in for
-child-specific inputs changed during execution. Retain source/dirty state and
-toolchain identity, distinguish unset from empty relevant inputs, and preserve
-explicit loss or truncation as incomplete context. The existing trusted recording
-owner retains only the workload-relevant comparison information and excludes raw
-unselected environment values from published records and diagnostics.
+Associate each selected child's actual relevant arguments, directory and input identity with that same
+invocation; root context cannot replace child-specific changes. Declared relevant environment inputs MUST retain
+their actual child's selected-input presence and value fingerprints, distinguishing unset from empty. Retain
+source/dirty state and toolchain identity; loss or truncation is incomplete context. Raw selected and unselected environment values
+captured by observation MUST NOT enter persistent history, evidence attachments or diagnostics, including
+parse-failure paths.
 
-Native in-process boundaries MUST measure setup, acquisition, fixtures, test
-bodies, jobs, construction and nested public computations. Missing starts or
-terminals, unrecognised relevant observations, truncation, observer interruption
-or failed delivery MUST retain the native command result and delivered evidence
-while rejecting complete-history acceptance. No end, duration or success is
-invented. Qualification uses the actual prepared platform and workloads. Focused
-checks and hooks install nothing and add no kernel, privilege or timing threshold.
+Native in-process boundaries MUST measure setup, acquisition, fixtures, test bodies, jobs, construction and
+nested public computations. Missing starts or terminals, unrecognised relevant observations, truncation,
+observer interruption or failed delivery MUST retain the native command result and delivered evidence while
+rejecting complete-history acceptance. No end, duration or success is invented. Qualification uses the actual
+prepared platform and workloads. Focused checks and hooks install nothing and add no kernel, privilege or timing
+threshold.
 
-[process-source]: https://github.com/dzackgarza/ai-review-ci/blob/6c077bdd26ff28f475cdd9380c21a72c9523cb32/specs/000-feedback-loop/research.md#t011-shared-process-observation-before-native-bootstrap
+[process-source]: https://github.com/dzackgarza/ai-review-ci/blob/a80f36ad9e271b23d1347e660e9e7f46bee07ddf/specs/000-feedback-loop/research.md#t011-shared-process-observation-before-native-bootstrap
+[process-spec]: https://github.com/dzackgarza/ai-review-ci/blob/ea1870681adc383c367ac94fc241e6f929b592f3/specs/000-feedback-loop/spec.md
 
 ### Priority and separate implementers
 
-These receiving tasks complete independent feedback engineering and may proceed
-alongside core development under their actual producer prerequisites. The existing
-[#16](https://github.com/dzackgarza/cas-dsl/issues/16) feedback obligation is
-front-loaded with the first real slice. The shared contract (AI T001) and QC T009
-provide the complete recorder/publication mechanism for the actual Lean/Lake and
-Python/Sage/libgap paths before the first core feedback invocation. Contract001
-T036 adopts it using the existing compatible T022 baseline before its own first check
-and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001 and
-formal010 T001/CAS160 own their first local adoption; contract001 T003 and
-leaves000 T001 retain their later full harness/adapter acceptance.
-The first-run coverage includes all exercised preparation, builds, fixtures,
-construction, returned-map continuations and nested service/engine work. The
-existing out-of-Git hook timer is not this capability. QC T010 retains the complete
-all-profile matrix; AI T002–T003 and the full downstream integrations remain due
-without making unselected adapters prerequisites of [T172][cas-gate].
+These receiving tasks complete independent feedback engineering and may proceed alongside core development under
+their actual producer prerequisites. The existing [#16](https://github.com/dzackgarza/cas-dsl/issues/16)
+feedback obligation is front-loaded with the first real slice. The shared contract (AI T001) and QC T009 provide
+the complete recorder/publication mechanism for the actual Lean/Lake and Python/Sage/libgap paths before the
+first core feedback invocation. Contract001 T036 adopts it using the existing compatible T022 baseline before
+its own first check and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001 and formal010
+T001/CAS160 own their first local adoption; contract001 T003 and leaves000 T001 retain their later full
+harness/adapter acceptance. The first-run coverage includes all exercised preparation, builds, fixtures,
+construction, returned-map continuations and nested service/engine work. The existing out-of-Git hook timer is
+not this capability. QC T010 retains the complete all-profile matrix; AI T002–T003 and the full downstream
+integrations remain due without making unselected adapters prerequisites of [T172][cas-gate].
 
 | Owner | Receiving tasks | Consumed result |
 | --- | --- | --- |
@@ -211,14 +208,12 @@ without making unselected adapters prerequisites of [T172][cas-gate].
 | `lean-cas-dsl-leaf-contracts`, [feature001 T035][contract-tasks] | Separate contract implementer | Reuse the published shared recorder and durable history after its existing T003 harness; raw local captures alone do not satisfy publication |
 | `cas-dsl`, [feature001 T056][cas-tasks] | Separate CAS implementer | Complete downstream feedback/CI integration after the receiving tasks and leaf task close |
 
-The initial native Lean archive MUST use the [corrected Linux construction and publication route](https://github.com/dzackgarza/lean4/blob/30a3cdca9b2de8bd9c1fcdd464239e63a102fa30/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication): the complete producer prepares each ON root's actual native dependencies and T005 owns the release-policy source change before T006 qualifies the exact final stage2. T007 installs/archives that qualified output, verifies its exact remote source tag and downloaded asset bytes, and passes fresh-client compiler/Mathlib/library/CLI checks. Preserve the complete native suite and no-replacement release identities; a repository-wide immutable-release setting, later Cargo or unqualified other-platform work is not a prerequisite.
+The initial native Lean archive MUST use the [corrected Linux construction and publication route](https://github.com/dzackgarza/lean4/blob/8f7f807f30abea7b536b277f4cf32fd6b0a5ba87/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication): the complete producer prepares each ON root's actual native dependencies and T005 owns the release-policy source change before T006 qualifies the exact final stage2. T007 installs/archives that qualified output, verifies its exact remote source tag and downloaded asset bytes, and passes fresh-client compiler/Mathlib/library/CLI checks. Preserve the complete native suite and no-replacement release identities; a repository-wide immutable-release setting, later Cargo or unqualified other-platform work is not a prerequisite.
 
-The coordinator dispatches a separate implementer in each owner repository.
-An ai task does not authorize its implementer to implement the QC or leaf child.
-The caller consumes an exact published owner revision and public command/API.
-A link to ai#84 alone is not a fulfilled dependency. T003 closes this timing
-slice only after complete receiving implementations and evidence; it does not
-close unrelated unmet FR-001–FR-004 above.
+The coordinator dispatches a separate implementer in each owner repository. An ai task does not authorize its
+implementer to implement the QC or leaf child. The caller consumes an exact published owner revision and public
+command/API. A link to ai#84 alone is not a fulfilled dependency. T003 closes this timing slice only after
+complete receiving implementations and evidence; it does not close unrelated unmet FR-001–FR-004 above.
 
 [cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md#core-transport-gate
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md
@@ -227,27 +222,33 @@ close unrelated unmet FR-001–FR-004 above.
 
 ### User Story 4 — Compare the complete feedback history (Priority: P1 for each actual run)
 
-A contributor uses an existing focused recipe from the current-state table,
-then repeats it after changing the source. The native runner keeps its ordinary
-output, selection and result; recording observes that execution without another
-test run or an additional archive action. This story retains the original shared
-requirement under the actual receiving prerequisites above.
+A contributor uses an existing focused recipe from the current-state table, then repeats it after changing the
+source. The native runner keeps its ordinary output, selection and result; recording observes that execution
+without another test run or an additional archive action. This story retains the original shared requirement
+under the actual receiving prerequisites above.
 
 **Reader and visible states**: keep the existing positional invocation
 `uv run "$HOME/ai-review-ci/tool-artifacts/scripts/pytest_history.py" records/timing/ [SUBSTRING ...]`.
-It groups observations by the selected test/operation identifier and prints the
-recorded runs oldest first, with run identity, source revision/dirty state,
-outcome and measured duration. The shared extension retains the recorded
-parent/child, environment and relevant input context for comparison. A started
-operation without an observed completion is `unfinished`, with its duration
-absent; an interrupted run is visibly marked. Missing history, a filter matching
-no recorded operation, or malformed history produces a diagnostic, not an empty
-successful measurement. These states extend the [actual existing reader][reader-source].
+The same reader MUST include the caller's available local live/pending observations
+and retained published history before the next publication, including before the
+publication directory has been populated. Keep actual run/event identities across
+both stores and publication cuts without duplicate observations. Group by the
+selected test/operation identifier and show runs oldest first, retaining source,
+input/environment fingerprints, outcomes and actual measured durations.
+An operation without an observed terminal is `unfinished`, with no invented
+duration. A legitimately continuing capture is pending; a completed capture and
+an actually interrupted capture remain distinct. Missing finish alone MUST NOT
+mark a current live capture interrupted. Missing history, an unmatched filter or
+malformed history remains a diagnostic. These requirements extend the
+[actual existing reader][reader-source], not a separate reader or history store.
 
 **Acceptance scenarios**:
 
-1. After two ordinary runs on different source/input revisions, the same reader
-   distinguishes the actual operations, context, results and measured durations.
+1. Run the existing focused command twice on different source/input revisions
+   before the next authorized publication. Invoke the documented reader and verify
+   both actual local runs and retained published history are visible, without
+   another execution, manual archival action or forced publication. Distinguish
+   operations, context, native results and measured durations.
 2. Setup, fixtures, builds, construction and nested computations retain their
    own actual observations. A parent interval never supplies a missing child
    duration. The native command's failure and the recording's completeness remain
@@ -256,8 +257,16 @@ successful measurement. These states extend the [actual existing reader][reader-
    `records/timing/` at the finite evidence cut. Later publication-hook records
    remain durably pending for the next cut; publication does not rerun the work.
 4. A fresh checkout reads the same published history without an expired artifact
-   or ignored local directory. Concurrent runs own separate record files and
-   retain distinct identities rather than overwriting a shared accumulated file.
+   or ignored local directory. Concurrent runs retain separate files and identities.
+5. Through both actual focused and CI entrypoints, retain their respective native
+   results, bounds and cleanup. A legitimately surviving descendant leaves visible
+   pending capture without delaying caller return; its later real terminal updates
+   the same run. Independently interrupted capture remains explicitly interrupted.
+6. With identical child arguments/directory, independently vary a selected child's
+   relevant environment input, including unset versus empty. Verify its correct
+   presence/value fingerprint and absence of raw selected or unselected values captured by observation
+   from persistent history, evidence attachments and diagnostics, including a
+   deliberately exercised parse failure.
 
 **Record lifecycle and rationale**: the run owns its observed events and context;
 actual starts and terminals distinguish completed work from unfinished work.
