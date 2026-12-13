@@ -171,6 +171,25 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys([*listed, tasks_path])), [path for path in listed if not owners[path]]
 
 
+def commit_index(message: str, env: dict[str, str] | None = None) -> dict[str, str]:
+    parent = git("rev-parse", "HEAD")
+    before = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
+    subprocess.run(["git", "commit", "-F", "-"], input=message, text=True, env=env, stdout=sys.stderr, check=True)
+    tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
+    revision = git("rev-parse", "HEAD")
+    if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:
+        raise ValueError("The committed tree or parent changed during the operation.")
+    if tree != before:
+        diff = ("diff", "--name-only", "--no-renames", "-z")
+        submitted = set(git(*diff, "--diff-filter=AM", parent, before).split("\0"))
+        rewritten = set(git(*diff, before, tree).split("\0"))
+        if rewritten - submitted or git(*diff, "--diff-filter=m", before, tree):
+            raise ValueError("A commit hook changed more than the submitted files.")
+        if env is not None:
+            git("read-tree", "-i", "-m", before, tree)
+    return {"commit": revision, "tree": tree, "parent": parent}
+
+
 def commit_unit(run: str, step: str, message: str) -> dict:
     binding_path = RUNS / run / "binding.json"
     if not binding_path.is_file():
@@ -188,19 +207,14 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     try:
         subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
         subprocess.run(["git", "update-index", "--index-info"], input=entries, text=True, env=env, check=True)
-        parent = git("rev-parse", "HEAD")
-        tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
-        subprocess.run(["git", "commit", "-F", "-"], input=body + "\n\n" + "\n".join(trailers) + "\n", text=True, env=env, stdout=sys.stderr, check=True)
+        result = commit_index(body + "\n\n" + "\n".join(trailers) + "\n", env)
     finally:
         index.unlink(missing_ok=True)
-    revision = git("rev-parse", "HEAD")
-    if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:
-        raise ValueError("The committed tree or parent changed during the operation.")
     with (RUNS / run / "units.jsonl").open("a") as ledger:
-        ledger.write(json.dumps({"unit": binding["unit"], "tasks": binding["tasks"], "sha": revision}) + "\n")
+        ledger.write(json.dumps({"unit": binding["unit"], "tasks": binding["tasks"], "sha": result["commit"]}) + "\n")
     binding_path.unlink()
     (RUNS / run / "commit-paths.txt").unlink()
-    return {"commit": revision, "tree": tree, "parent": parent, "unit": binding["unit"], "tasks": binding["tasks"]}
+    return {**result, "unit": binding["unit"], "tasks": binding["tasks"]}
 
 
 def merge_incoming(url: str) -> None:
@@ -286,15 +300,10 @@ def execute(operation: str) -> None:
         message = message_path.read_text().strip()
         if not message:
             raise ValueError("Write the commit message in the native run's commit-message.txt.")
-        parent = git("rev-parse", "HEAD")
-        tree = git("write-tree")
         message += f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
-        subprocess.run(["git", "commit", "-F", "-"], input=message, text=True, stdout=sys.stderr, check=True)
-        revision = git("rev-parse", "HEAD")
-        if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:
-            raise ValueError("The committed tree or parent changed during the operation.")
+        result = commit_index(message)
         message_path.unlink()
-        print(json.dumps({"commit": revision, "tree": tree, "parent": parent}))
+        print(json.dumps(result))
     else:
         merge_incoming(url)
         revision = git("rev-parse", "HEAD")
