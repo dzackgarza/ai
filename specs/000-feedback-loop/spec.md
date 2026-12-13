@@ -157,7 +157,7 @@ initial-launch failure MUST retain its standard OSError class, errno and origina
 distinct from observer failure and a genuine target exit. Native caller return MUST retain its original bound and cleanup
 without waiting for legitimately surviving descendants. The same run-owned reader keeps their capture pending
 through the actual later terminal and capture completion; a live unmatched start alone is not an interrupted
-capture. The shared owner qualifies this public contract in its [accepted design][process-source] and [accepted
+capture. The shared owner qualifies this public contract in its [independently accepted design][process-source] and [accepted
 specification][process-spec]; no second reader or process owner is added.
 
 Each interval MUST state its actual observed start/end meanings and clock basis. Delivery delay MUST NOT change
@@ -180,8 +180,8 @@ rejecting complete-history acceptance. No end, duration or success is invented. 
 prepared platform and workloads. Focused checks and hooks install nothing and add no kernel, privilege or timing
 threshold.
 
-[process-source]: https://github.com/dzackgarza/ai-review-ci/blob/a80f36ad9e271b23d1347e660e9e7f46bee07ddf/specs/000-feedback-loop/research.md#t011-shared-process-observation-before-native-bootstrap
-[process-spec]: https://github.com/dzackgarza/ai-review-ci/blob/ea1870681adc383c367ac94fc241e6f929b592f3/specs/000-feedback-loop/spec.md
+[process-source]: https://github.com/dzackgarza/ai-review-ci/blob/133fadb20310da2494ac91c0291518ab1c31f0ca/specs/000-feedback-loop/research.md#t011-shared-process-observation-before-native-bootstrap
+[process-spec]: https://github.com/dzackgarza/ai-review-ci/blob/e9451586b2843c4bebb74779899b1f6a3ac58f35/specs/000-feedback-loop/spec.md
 
 ### Priority and separate implementers
 
@@ -202,13 +202,18 @@ integrations remain due without making unselected adapters prerequisites of [T17
 | `ai`, this feature | T001 | Complete shared history contract and exact existing owner boundary |
 | `ai-review-ci`, [feature000][qc-tasks] | T001/T002/T003/T006/T008 → T009 | Complete shared publication and current-core profile capability before first core feedback |
 | `ai-review-ci`, [feature000][qc-tasks] | Complete T011, after T002 | Publish native descendant lifecycle and input identity before Lean001 source bootstrap; Cargo001 reuses it after CAS T172 |
-| `ai-review-ci`, [feature000][qc-tasks] | All T001–T011 | Every remaining native profile and complete original caller matrix |
+| `ai-review-ci`, [feature000][qc-tasks] | T012, after T002/T011 and CAS T172 | Complete prepared native-libtest execution/validation and first-use recording before Cargo001 T001 |
+| `ai-review-ci`, [feature000][qc-tasks] | All T001–T012 | Every remaining native profile and complete original caller matrix |
 | `ai`, this feature | T002–T003 | This repository's own recipe integration, coherent guidance and verified shared handoff |
 | `lean-cas-dsl-leaves`, [feature000 T003][leaves-tasks] | Separate leaf implementer | Apply the published shared implementation to its original feedback timing requirement |
 | `lean-cas-dsl-leaf-contracts`, [feature001 T035][contract-tasks] | Separate contract implementer | Reuse the published shared recorder and durable history after its existing T003 harness; raw local captures alone do not satisfy publication |
 | `cas-dsl`, [feature001 T056][cas-tasks] | Separate CAS implementer | Complete downstream feedback/CI integration after the receiving tasks and leaf task close |
 
 The initial native Lean archive MUST use the [corrected Linux construction and publication route](https://github.com/dzackgarza/lean4/blob/8f7f807f30abea7b536b277f4cf32fd6b0a5ba87/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication): the complete producer prepares each ON root's actual native dependencies and T005 owns the release-policy source change before T006 qualifies the exact final stage2. T007 installs/archives that qualified output, verifies its exact remote source tag and downloaded asset bytes, and passes fresh-client compiler/Mathlib/library/CLI checks. Preserve the complete native suite and no-replacement release identities; a repository-wide immutable-release setting, later Cargo or unqualified other-platform work is not a prerequisite.
+
+The later Rust path uses the same `ai-test-focus` owner under the [prepared native-libtest contract][prepared-libtest]. Public execution accepts `--runner libtest --file <repo-local.rs> --case <literal-native-name> --prepared-executable <absolute-binary> --prepared-executable-sha256 <expected-digest>`. The file supplies provenance; native exact selection uses the literal full case name. Verify the prepared executable digest and retain the existing focused lock, native output/result and bound without preparing a harness or producer. Acceptance requires exactly one matching nonignored native dispatch/terminal plus a complete consistent suite/process result; missing, malformed, empty, multiple, ignored-only or wrong-case reports fail. Preserve native expected-panic classification.
+
+The mutually exclusive report-only mode uses the same runner/file/case arguments with `--check-libtest-report <captured-native-report> --native-status <actual-status>`; it rejects execution-only inputs and performs no preparation, launch or history ingestion. Existing private Rust/CI owners retain their own execution policy and register the same live native source before invocation, then use this pure check for designated single-case acceptance. Public execution also attaches before invocation. Complete QC T012 includes actual native case execution time separately from suite duration/dispatch and real owned setup/nested observations through the same T002 reader from its first exercise. Dispatch is not body entry; missing terminals have no invented duration, and validation cannot backfill missing measurements. A real latched fixture exposes dispatch and completed setup/nested observations before terminal; native case duration is checked afterward, with native outcomes distinct from recording failure. T012 follows T002/T011 and CAS T172 and is independently qualified before Cargo001 T001; Cargo's own test-support attachment precedes C01, and its T005 release supplies QC T005. Neither future Cargo nor QC T005 is a T012 prerequisite.
 
 The coordinator dispatches a separate implementer in each owner repository. An ai task does not authorize its
 implementer to implement the QC or leaf child. The caller consumes an exact published owner revision and public
@@ -217,7 +222,8 @@ complete receiving implementations and evidence; it does not close unrelated unm
 
 [cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md#core-transport-gate
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md
-[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/main/specs/000-feedback-loop/tasks.md
+[prepared-libtest]: https://github.com/dzackgarza/ai-review-ci/blob/e9451586b2843c4bebb74779899b1f6a3ac58f35/specs/002-qc-contract/spec.md#planned-prepared-libtest-interface-after-the-core-gate
+[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/5aa3003a798a3e0a1f3f3b40e4c50044805dc5c0/specs/000-feedback-loop/tasks.md
 [leaves-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/main/specs/000-feedback-loop/tasks.md
 
 ### User Story 4 — Compare the complete feedback history (Priority: P1 for each actual run)

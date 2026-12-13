@@ -29,6 +29,7 @@ digraph FeedbackTiming {
   "qc000:T009";
   "qc000:T010";
   "qc000:T011";
+  "qc000:T012";
   "lean4_001:T001";
   "lean4_001:T002-T005" [label="Lean T002\u2013T005: complete producer unit"];
   "lean4_001:T006";
@@ -49,6 +50,11 @@ digraph FeedbackTiming {
   "qc000:T011" -> "lean4_001:T001" [label="complete native observer"];
   "qc000:T011" -> "cargo001:T001-T004" [label="qualified process observation"];
   "qc000:T011" -> "qc000:T010" [label="complete profile closure"];
+  "qc000:T002" -> "qc000:T012" [label="published base interface"];
+  "qc000:T011" -> "qc000:T012" [label="qualified process observation"];
+  "cas001:T172" -> "qc000:T012" [label="core before prepared Rust work"];
+  "qc000:T012" -> "cargo001:T001-T004" [label="complete prepared native test interface"];
+  "qc000:T012" -> "qc000:T010" [label="complete profile closure"];
   "cas001:T172" -> "cargo001:T001-T004" [label="core before Rust work"];
   "cargo001:T001-T004" -> "cargo001:T005";
   "cargo001:T005" -> "qc000:T005" [label="tested native release"];

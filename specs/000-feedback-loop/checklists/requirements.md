@@ -19,8 +19,11 @@ This owner-sdd design-source route does not claim dedicated plan/task review gat
 - [x] Actual selected-child input presence/fingerprints distinguish unset from empty; raw selected or unselected environment values captured by observation are excluded from persistent history, evidence and diagnostics, including parse failures.
 - [x] The same positional reader exposes two ordinary local runs before publication alongside published history, without rerun, manual archive or forced publication; pending/completed/interrupted states and actual identities remain distinct.
 
-The authored correction consumes accepted QC design a80f36ad and specification
-ea187068, with actual task source161965f6, and native Lean's accepted source and
-actual task source c65a97ae. Their separate final-plan reviews and future
-implementation remain due. This checklist validates specification completeness;
-it does not accept this specification independently or certify running producers.
+- [x] The prepared-libtest execution and pure report-only modes state their actual inputs, exact native acceptance, first-use constituent history and post-core receiving order under the independently accepted QC design.
+
+The authored correction consumes independently accepted QC design133fadb/1ad31b8d,
+accepted specification e9451586/f88d3744 and actual complete first-use task source
+5aa3003a, with actual Cargo c135e3c and native Lean tasks c65a97ae. Their separate
+final-plan reviews and future implementation remain due. This checklist validates
+authored specification content; it does not accept it independently or certify
+running producers.
