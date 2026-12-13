@@ -15,6 +15,8 @@ digraph FeedbackTiming {
   "contract002:T001";
   "formal010:T013";
   "formal010:T001";
+  "formal010:T014";
+  "formal010:T015";
   "leaves000:T001";
   "leaves000:T003";
   "leaves089:T001";
@@ -83,9 +85,11 @@ digraph FeedbackTiming {
   "qc000:T009" -> "qc000:T010";
   "qc000:T009" -> "leaves089:T001";
   "qc000:T009" -> "leaves000:T001";
-  "qc000:T009" -> "formal010:T001";
+  "qc000:T009" -> "formal010:T014" [label="released core recorder"];
   "qc000:T009" -> "cas001:T160";
-  "qc000:T009" -> "formal010:T013";
+  "formal010:T014" -> "formal010:T001" [label="local adoption before first mathematical check"];
+  "formal010:T014" -> "formal010:T015" [label="local adoption before resident producer"];
+  "formal010:T015" -> "formal010:T013" [label="complete early resident producer"];
   "qc000:T009" -> "cas001:T171";
   "qc000:T010" -> "ai000:T002";
   "ai000:T002" -> "ai000:T003";
