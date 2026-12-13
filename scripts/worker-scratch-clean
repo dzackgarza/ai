@@ -1,6 +1,7 @@
 from pathlib import Path
 import fcntl
 import os
+import re
 import tempfile
 import subprocess
 
@@ -11,13 +12,16 @@ trash.mkdir(mode=0o700, parents=True, exist_ok=True)
 lock = (trash.parent / "cleanup.lock").open("a")
 fcntl.flock(lock, fcntl.LOCK_EX)
 scopes = {
+    (home / "ai").resolve() / ".worktrees": ("*",),
+    home / "gitclones/.worktrees": ("*",),
+    home / ".local/share/opencode/worktree": ("*/*",),
+    Path(tempfile.gettempdir()): ("freebuff-scope-*", "hourly-*", "itree-audit-*", "cas-spec-*", "cas-leaves-*", "pr-review-*", "spec-audit-*"),
     state / "hourly-pr-review": ("*",),
     state / "hourly-implementation-worktrees": ("*",),
     state / "github-issue-spec-audit": ("run.*",),
     state / "itree-auditor": ("run-*", "dangling-*"),
     home / "gitclones": ("hourly-*",),
     home / ".worktrees": ("hourly-*",),
-    Path(tempfile.gettempdir()): ("hourly-*", "itree-audit-*", "cas-spec-*", "cas-leaves-*", "pr-review-*", "spec-audit-*"),
 }
 mounted = {
     os.fsdecode(line.split()[4]).replace("\\040", " ")
@@ -34,7 +38,45 @@ for proc in Path("/proc").glob("[0-9]*"):
     except (FileNotFoundError, PermissionError, ProcessLookupError):
         continue
 
-def clean(path):
+def discard(path):
+    subprocess.run(["trash", "--trash-dir", trash, "--", path], check=True)
+
+
+def compiler_output(tree):
+    for base, dirs, files in os.walk(tree):
+        directory = Path(base)
+        dirs[:] = [name for name in dirs if name != ".git"]
+        if directory.name == ".lake" and "build" in dirs:
+            package = directory.parent
+            if any((package / name).is_file() for name in ("lakefile.lean", "lakefile.toml")):
+                yield from ignored(package, ".lake/build/lib/lean", r".+\.(?:olean|ilean|olean\.private|olean\.server)")
+            dirs.remove("build")
+        if directory.name == "target" and "CACHEDIR.TAG" in files:
+            tag = directory / "CACHEDIR.TAG"
+            if not tag.is_symlink() and (directory.parent / "Cargo.toml").is_file():
+                with tag.open("rb") as stream:
+                    if stream.read(43) == b"Signature: 8a477f597d28d172789f06886806bc55":
+                        yield from ignored(directory.parent, "target", r"(?:debug|release)/incremental/[^/]+/[^/]+/(?:dep-graph\.bin|query-cache\.bin|work-products\.bin|[^/]+\.o)")
+            dirs.clear()
+
+
+def ignored(project, folder, pattern):
+    root = project / folder
+    if root.resolve() != root:
+        return
+    paths = subprocess.check_output(["git", "-C", project, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", folder])
+    for name in paths.split(b"\0"):
+        if not name:
+            continue
+        path = project / os.fsdecode(name)
+        if re.fullmatch(pattern, str(path.relative_to(root))) and path.is_file() and path.resolve() == path:
+            yield path
+
+
+def clean(path, linked_only):
+    marker = path / ".git"
+    if linked_only and not marker.is_file():
+        return False
     if path.resolve() != path or not path.is_dir() or path in arguments:
         return False
     if "preserved" in path.name or path.name == "playwright-browsers":
@@ -50,7 +92,6 @@ def clean(path):
                              "!", "-path", str(path / ".git"), ")", "-print", "-quit"], capture_output=True)
     if recent.returncode or recent.stdout:
         return False
-    marker = path / ".git"
     registration = None
     if marker.is_symlink():
         return False
@@ -60,26 +101,36 @@ def clean(path):
         if result.returncode or len(result.stdout.splitlines()) != 2:
             return False
         common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
-        if (registration.parent != common / "worktrees" or registration.resolve() != registration
+        if (registration.resolve() != common.resolve() / "worktrees" / registration.name
                 or (registration / "locked").exists()
-                or (registration / "gitdir").read_bytes() != os.fsencode(marker) + b"\n"):
+                or Path((registration / "gitdir").read_text().strip()).resolve() != marker):
             return False
     busy = subprocess.run(["lsof", "-t", "+D", path], capture_output=True)
     if busy.stdout or busy.stderr or busy.returncode != 1:
         return False
     if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
         return False
-    subprocess.run(["trash", "--trash-dir", trash, "--", path], check=True)
+    if registration:
+        status = subprocess.check_output(["git", "--no-optional-locks", "-C", path, "status", "--porcelain", "--ignored"])
+        published = subprocess.check_output(["git", "-C", path, "branch", "-r", "--contains", "HEAD", "--list", "origin/*"])
+        if status or not published or next(path.glob("**/.specify/workflows/runs/*/state.json"), None):
+            outputs = list(compiler_output(path))
+            for start in range(0, len(outputs), 100):
+                subprocess.run(["trash", "--trash-dir", trash, "--", *outputs[start:start + 100]], check=True)
+            return False
+    discard(path)
     if registration and not (registration / "locked").exists():
-        subprocess.run(["trash", "--trash-dir", trash, "--", registration], check=True)
+        discard(registration)
     return True
 
 count = 0
 for root, patterns in scopes.items():
+    if root.is_symlink() or str(root) in mounted:
+        continue
     for pattern in patterns:
         for path in root.glob(pattern):
             try:
-                count += clean(path)
+                count += clean(path, pattern in ("*/*", "freebuff-scope-*") or root.name == ".worktrees")
             except FileNotFoundError:
                 if path.exists():
                     raise
