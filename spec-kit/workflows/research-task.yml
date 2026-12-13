@@ -98,6 +98,9 @@ inputs:
   diagnose_attempt_result:
     type: string
     default: ''
+  preserve_unsettled_research_result:
+    type: string
+    default: ''
 steps:
 - id: mathematical-task-route
   type: if
@@ -517,7 +520,7 @@ steps:
       type: gate
       verdict_input: complete_mathematical_task_result
       message: The actual statement and native proof or disproof are published and the required delivery
-        is complete. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory
+        is complete. Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work. Integrate and publish the substantive mathematical findings of this assignment at their existing source owners, including useful results from its issue history and proof discovery. When the originating research owner differs from the Lean owner, preserve the mathematical exposition and exact formal references there. Private run records and issue comments do not discharge this obligation. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory
         }}/tasks.md. Preserve all other tasks and governing requirement text. Record attributable feature-owner
         artifact commits in this run's existing commits.txt, empty when all source is at the separately
         verified Lean owner. Use the existing checklist-only completion commit and record its exact SHA
@@ -566,6 +569,14 @@ steps:
         printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - complete-mathematical
         "$REVIEW_RUN_ID"'
     else:
+    - id: preserve-unsettled-research
+      type: gate
+      verdict_input: preserve_unsettled_research_result
+      message: Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work. Integrate and publish the established useful mathematics from scouting, exact computations, checked reductions, informative failures and prior issue discussion at its maintained source owners. Retain exact hypotheses, provenance and the open question. No invented result, redundant report, or completion checkbox. If no new useful mathematical content exists, establish that from the existing source and run evidence. The original proposition remains unsettled.
+      options:
+      - preserved
+      - reject
+      on_reject: retry
     - id: proposition-not-settled-failure
       type: shell
       strict: true
