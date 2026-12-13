@@ -1,0 +1,251 @@
+schema_version: '1.0'
+workflow:
+  id: workflow-design
+  name: Design and improve a recurring workflow
+  version: 1.0.0
+  description: Bind observations, plan the intervention, and assess ordinary use across assignments.
+requires:
+  speckit_version: '>=1.4.4'
+inputs:
+  work_unit:
+    type: string
+    required: true
+  resume_context:
+    type: string
+    default: work.md
+  block_reason:
+    type: string
+    default: ''
+  block_resolution:
+    type: string
+    default: ''
+  frame_result:
+    type: string
+    default: ''
+  observe_result:
+    type: string
+    default: ''
+  diagnose_result:
+    type: string
+    default: ''
+  plan_result:
+    type: string
+    default: ''
+  implement_result:
+    type: string
+    default: ''
+  bind_result:
+    type: string
+    default: ''
+  evaluate_result:
+    type: string
+    default: ''
+  reconsider_result:
+    type: string
+    default: ''
+steps:
+- id: frame
+  type: gate
+  verdict_input: frame_result
+  message: |-
+    Start from the original request, later corrections and governing acceptance. Record the private request and starting revision in this run. Read the owning feature's spec.md, previous observations and outstanding decisions. Recover the existing run for the same assignment. Identify the recurring job, who owns the result, and what counts as useful work. Read the coordinator constitution and procedure-enforcement. Find the existing workflow or library responsible for this decision.
+
+    Limit this phase to the assignment and primary records. Defer implementation inspection, tests, edits and dispatch. Use work.md for the current occurrence, evidence and next action.
+  options:
+  - framed
+  - reject
+  on_reject: retry
+- id: design
+  type: do-while
+  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
+    or steps.evaluate.output.choice != ''retain'' }}'
+  max_iterations: 3
+  steps:
+  - id: observe
+    type: gate
+    verdict_input: observe_result
+    message: |-
+      Read the actual outcomes of comparable assignments, including a success, a failed remedy and supervision when available. Trace a stalled assignment from its last useful change to the first decision that permitted drift. Locate the original operation, frozen workflow, result and subsequent uptake. For a new activity describe the expected recurrence and mark missing history explicitly.
+
+      Maintain the feature's research.md. Give each observed failure a stable ID, dated source locators, affected acceptance, counterevidence and unknowns. Compare accepted results, time, spend and rework on like tasks. Separate activity from outcomes. Preserve past observations when new evidence changes the conclusion. Commit the record. No implementation work.
+    options:
+    - recorded
+    - reject
+    on_reject: retry
+  - id: observations
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+      DOCUMENT: research.md
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      run = Path('.specify/workflows/runs') / os.environ['RUN']
+      import subprocess
+      unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
+      prefix, _, feature = unit.partition(":")
+      if prefix != "design" or not feature.startswith("specs/") or ".." in Path(feature).parts:
+          raise SystemExit("Use design:specs/FEATURE for the process under study")
+      path = Path(feature) / os.environ["DOCUMENT"]
+      rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+      content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
+      if not content.strip() or content != path.read_text():
+          raise SystemExit(f"Commit the current {path} before continuing")
+      print(json.dumps(dict(path=str(path), revision=rev, content=content)))
+      PYTHON
+  - id: diagnose
+    type: gate
+    verdict_input: diagnose_result
+    message: |-
+      Use the recorded observations below. Compare the affected assignments with the original objective and the working case. Distinguish priorities, authority, missing prerequisites, cost of supervision, and choices permitted by the procedure. Identify the earliest decision worth changing, alternatives and evidence that could refute each explanation. Identify what can still run independently.
+
+      Inspect only the relevant frozen and current workflow decisions. Defer source changes. For missing history, use an explicit prediction rather than a claimed cause.
+
+      {{ steps.observations.output.data.content }}
+    options:
+    - compared
+    - reject
+    on_reject: retry
+  - id: plan
+    type: gate
+    verdict_input: plan_result
+    message: |-
+      Read the comparison in work.md and {{ steps.observations.output.data.path }}. Commit the process feature's plan.md before opening implementation. Tie the decision to observation IDs. Compare reuse, simplification, a changed procedure and leaving the process alone. Name the expected outcome, affected assignments, cost ceiling, contrary evidence and next comparison. Specify who takes up failed recovery and how the original operation resumes. Preserve the owner's priorities and acceptance.
+
+      Choose change only for a justified, authorized intervention. Choose reuse for a suitable existing workflow, including an intervention that needs more field evidence. Do not tune a gate to a single incident.
+    options:
+    - change
+    - reuse
+    - reject
+    on_reject: retry
+  - id: proposal
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+      DOCUMENT: plan.md
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      run = Path('.specify/workflows/runs') / os.environ['RUN']
+      import subprocess
+      unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
+      prefix, _, feature = unit.partition(":")
+      if prefix != "design" or not feature.startswith("specs/") or ".." in Path(feature).parts:
+          raise SystemExit("Use design:specs/FEATURE for the process under study")
+      path = Path(feature) / os.environ["DOCUMENT"]
+      rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+      content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
+      if not content.strip() or content != path.read_text():
+          raise SystemExit(f"Commit the current {path} before continuing")
+      print(json.dumps(dict(path=str(path), revision=rev, content=content)))
+      PYTHON
+  - id: change-procedure
+    type: if
+    condition: '{{ steps.plan.output.choice == ''change'' }}'
+    then:
+    - id: implement
+      type: gate
+      verdict_input: implement_result
+      message: |-
+        Follow this approved scope. Read only the implicated implementation now. Use an existing owner or library when it covers the decision. Build the smallest reusable executable workflow first. Supply the right original inputs at each decision. Inspect every exit, error, wait, retry and failed recovery. Preserve unfinished work when a cycle ends. Use the owning execution workflow for any separate implementation assignment.
+
+        Validate with the native engine and check the decision against the observed case. Stop technical checks once they answer that question. Deliver the definition and its entry point through their owners. If the premise fails, return for replanning.
+
+        {{ steps.proposal.output.data.content }}
+      options:
+      - delivered
+      - replan
+      - reject
+      on_reject: retry
+  - id: ready-for-use
+    type: if
+    condition: '{{ steps.plan.output.choice == ''reuse'' or steps.implement.output.choice == ''delivered''
+      }}'
+    then:
+    - id: bind
+      type: gate
+      verdict_input: bind_result
+      message: |-
+        Identify the installed definition the actual caller will use. Compare its revision with the plan and any frozen in-flight runs. Preserve existing runs. Record one line 'Workflow: NAME' in work.md with the shared workflow ID. Name the consuming operation, next ordinary opportunity and expected difference. The caller may use the bound workflow once the installation check succeeds.
+
+        {{ steps.proposal.output.data.content }}
+      options:
+      - bound
+      - reject
+      on_reject: retry
+    - id: installed
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        RUN: '{{ context.run_id }}'
+      run: |-
+        python3 - <<'PYTHON'
+        import json, os
+        from pathlib import Path
+        run = Path('.specify/workflows/runs') / os.environ['RUN']
+        import hashlib, re
+        name, = re.findall(r"^Workflow: ([a-z0-9-]+)$", (run / "work.md").read_text(), re.M)
+        path = Path.home() / "ai/spec-kit/workflows" / (name + ".yml")
+        print(json.dumps(dict(name=name, sha256=hashlib.sha256(path.read_bytes()).hexdigest())))
+        PYTHON
+    - id: evaluate
+      type: gate
+      verdict_input: evaluate_result
+      message: |-
+        Compare ordinary use of {{ steps.installed.output.data.name }} with the plan below and {{ steps.observations.output.data.path }}. Confirm which version ran. Follow the original assignment and consumer through recovery. Compare multiple similar assignments including failures, unsuccessful interventions and supervision costs. Record the new evidence against the original IDs in research.md.
+
+        Retain only on strong, sustained evidence of useful outcomes at acceptable cost. Revise if the comparison warrants a different intervention. If evidence is insufficient, use the native block with the next discriminating event, its owner and the trigger to resume this occurrence. No polling, extra replay or speculative polishing. Installation permits use. It does not establish effect.
+
+        {{ steps.proposal.output.data.content }}
+      options:
+      - retain
+      - revise
+      - reject
+      on_reject: retry
+    - id: comparison
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        RUN: '{{ context.run_id }}'
+        DOCUMENT: research.md
+      run: |-
+        python3 - <<'PYTHON'
+        import json, os
+        from pathlib import Path
+        run = Path('.specify/workflows/runs') / os.environ['RUN']
+        import subprocess
+        unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
+        prefix, _, feature = unit.partition(":")
+        if prefix != "design" or not feature.startswith("specs/") or ".." in Path(feature).parts:
+            raise SystemExit("Use design:specs/FEATURE for the process under study")
+        path = Path(feature) / os.environ["DOCUMENT"]
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
+        if not content.strip() or content != path.read_text():
+            raise SystemExit(f"Commit the current {path} before continuing")
+        print(json.dumps(dict(path=str(path), revision=rev, content=content)))
+        PYTHON
+- id: unresolved
+  type: if
+  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
+    or steps.evaluate.output.choice != ''retain'' }}'
+  then:
+  - id: reconsider
+    type: gate
+    verdict_input: reconsider_result
+    message: The remedies did not converge. Preserve the original objective, failed comparisons and acceptance.
+      Obtain decomposition or a different prerequisite through the existing planning owner. Block here
+      until the changed approach has evidence on the original assignments. Record the actual resolution
+      and sources before closing.
+    options:
+    - resolved
+    - reject
+    on_reject: retry

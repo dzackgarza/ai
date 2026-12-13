@@ -306,6 +306,23 @@ agent reported ratification as open work and stored a "pending ratification"
 gate in each plan and in the project's `AGENTS.md`. The next reader takes a
 stored gate for authority.
 
+## Workflow design
+
+Recurring work needs an executable procedure before execution. Use
+[workflow-design](workflow-design.yml) for a missing procedure or a repeated
+failure of the existing one. In the coordinator workspace run
+`speckit-flow start --workflow workflow-design design:specs/FEATURE`.
+Use the feature that owns the process. Recover its unfinished run with
+`speckit-flow next RUN_ID`.
+
+The feature's `spec.md` owns the outcome. Its `research.md` preserves observed
+failures by ID with primary sources and comparisons over time. Its `plan.md`
+records the decision, cost limit and evidence that would change the decision.
+Keep private requests in the run. Use `Workflow: NAME` for an installed shared
+workflow and `Design: RUN_ID` for its design run in the corresponding
+coordination occurrence. An installed procedure can be used while evaluation
+awaits ordinary outcomes. The coordinator owns that comparison.
+
 ## Coordination
 
 Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.

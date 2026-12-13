@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.1.1
+  version: 1.2.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -33,23 +33,83 @@ inputs:
   recover_capacity_result:
     type: string
     default: ''
+  prepare_workflow_result:
+    type: string
+    default: ''
 steps:
 - id: ground
   type: gate
   verdict_input: ground_result
-  message: Coordination {{ inputs.work_unit }}. Read the workspace role guide and constitution, the exact
-    owner request and subsequent corrections, the shared journal and the actual workstream/task, resource,
-    assignment and execution references. Record the request verbatim in this native run's request.md;
-    preserve earlier entries. Recover the existing owning issues and native workflow runs in their actual
-    projects or workspaces, actual execution status and delegated authority. Establish the authorized
-    objective, required outcome and current evidence in work.md, using references to their owners rather
-    than another task list. A pure question needs no run. For your own substantive software, writing or
-    research work use its applicable native workflow in its actual owning context; this coordination graph
-    never replaces it.
+  message: |-
+    Before operational work, decide whether the assignment or its failure is likely to recur. Use one_off only for a genuinely isolated operation. For covered, record 'Workflow: NAME' in work.md with the shared workflow ID and identify its entry point. Check open workflow-design runs for this process. When ordinary outcomes meet a pending comparison's trigger, resume that occurrence with those sources. For a missing procedure or a recurring failure of the procedure itself, choose design. Keep unrelated work on its existing workflow.
+
+    Coordination {{ inputs.work_unit }}. Read the workspace role guide and constitution, the exact owner request and subsequent corrections, the shared journal and the actual workstream/task, resource, assignment and execution references. Record the request verbatim in this native run's request.md; preserve earlier entries. Recover the existing owning issues and native workflow runs in their actual projects or workspaces, actual execution status and delegated authority. Establish the authorized objective, required outcome and current evidence in work.md, using references to their owners rather than another task list. A pure question needs no run. For your own substantive software, writing or research work use its applicable native workflow in its actual owning context; this coordination graph never replaces it.
   options:
-  - grounded
+  - one_off
+  - covered
+  - design
   - reject
   on_reject: retry
+- id: covered-work
+  type: if
+  condition: '{{ steps.ground.output.choice == ''covered'' }}'
+  then:
+  - id: existing-workflow
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      run = Path('.specify/workflows/runs') / os.environ['RUN']
+      import re
+      name, = re.findall(r"^Workflow: ([a-z0-9-]+)$", (run / "work.md").read_text(), re.M)
+      path = Path.home() / "ai/spec-kit/workflows" / (name + ".yml")
+      if not path.is_file():
+          raise SystemExit("Identify the installed workflow or use the design route")
+      print(json.dumps(dict(name=name)))
+      PYTHON
+- id: recurring-work
+  type: if
+  condition: '{{ steps.ground.output.choice == ''design'' }}'
+  then:
+  - id: prepare-workflow
+    type: gate
+    verdict_input: prepare_workflow_result
+    message: 'Use the process feature in this workspace. Start or recover ''speckit-flow start --workflow
+      workflow-design design:specs/FEATURE''. Follow its returned steps before executing this assignment.
+      Keep that design run for later observation. After its installed step succeeds, put ''Design: RUN_ID''
+      in this occurrence''s work.md with the design run ID. Resume this coordination with the bound procedure.'
+    options:
+    - prepared
+    - reject
+    on_reject: retry
+  - id: use-workflow
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      run = Path('.specify/workflows/runs') / os.environ['RUN']
+      import hashlib, re
+      design, = re.findall(r"^Design: ([0-9a-f]+)$", (run / "work.md").read_text(), re.M)
+      state = json.loads((run.parent / design / "state.json").read_text())
+      installed = state["step_results"].get("installed", {})
+      if state["workflow_id"] != "workflow-design" or installed.get("status") != "completed":
+          raise SystemExit("Resume the design run through its installation check")
+      record = installed["output"]["data"]
+      path = Path.home() / "ai/spec-kit/workflows" / (record["name"] + ".yml")
+      if hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
+          raise SystemExit("The installed workflow changed. Reconcile the design decision before use")
+      print(json.dumps(record))
+      PYTHON
 - id: coordination
   type: do-while
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
