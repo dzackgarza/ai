@@ -1,0 +1,36 @@
+{
+  "status": "paused",
+  "current_step_id": "task-loop:execute:5",
+  "run_id": "52c5917d",
+  "workflow_id": "owner-sdd",
+  "inputs": {
+    "work_unit": "fixture",
+    "decompositions": "24b4c15a"
+  },
+  "step_results": {
+    "intake": {
+      "status": "completed",
+      "output": {
+        "choice": "feature"
+      }
+    },
+    "task-loop:execute:4": {
+      "status": "completed",
+      "output": {
+        "choice": "task_too_large"
+      }
+    },
+    "await-decomposition": {
+      "status": "completed",
+      "output": {
+        "choice": "decomposed"
+      }
+    },
+    "task-loop:execute:5": {
+      "status": "paused",
+      "output": {
+        "choice": null
+      }
+    }
+  }
+}

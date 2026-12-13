@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -151,6 +152,33 @@ class TaskBoundCommitTest(unittest.TestCase):
         path = self.workspace / "specs/001-fixture/tasks.md"
         path.write_text(path.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
         self.git("add", "specs/001-fixture/tasks.md")
+
+    def test_bind_after_consumed_decomposition(self):
+        runs = self.workspace / ".specify/workflows/runs"
+        fixture = Path(__file__).parent / "fixtures/consumed-decomposition"
+        shutil.copytree(fixture, runs)
+        run_id = "52c5917d"
+        state = runs / run_id / "state.json"
+        binding = runs / run_id / "binding.json"
+        consumed = state.read_text()
+        waiting = json.loads(consumed)
+        waiting["inputs"]["decompositions"] = ""
+        waiting["current_step_id"] = "await-decomposition"
+        state.write_text(json.dumps(waiting))
+        refused, _ = self.flow("bind", run_id)
+        self.assertEqual(refused.returncode, 1, refused.stderr)
+        self.assertEqual(binding.read_bytes(), (fixture / run_id / "binding.json").read_bytes())
+
+        state.write_text(consumed)
+        result, replacement = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(replacement, {
+            "unit": "1", "tasks": ["T001"], "paths": ["first/**"],
+            "feature": "specs/001-fixture", "base_sha": self.git("rev-parse", "HEAD"),
+        })
+        repeated, _ = self.flow("bind", run_id)
+        self.assertEqual(repeated.returncode, 1, repeated.stderr)
+        self.assertEqual(json.loads(binding.read_text()), replacement)
 
     def test_two_units_land_as_two_bound_commits(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)

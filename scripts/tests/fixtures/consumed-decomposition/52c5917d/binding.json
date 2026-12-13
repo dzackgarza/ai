@@ -1,0 +1,12 @@
+{
+  "unit": "5",
+  "tasks": [
+    "T005"
+  ],
+  "paths": [
+    "first/**",
+    "second.txt"
+  ],
+  "base_sha": "02bbad352ac28cb3bcfb56acdd0c6e8c8ce791c6",
+  "feature": "specs/001-fixture"
+}
