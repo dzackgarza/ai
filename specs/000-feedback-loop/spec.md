@@ -47,6 +47,14 @@ or otherwise.
 
 ## User Scenarios & Testing
 
+Stories1–3 use the existing terminal and CI interfaces. A focused recipe accepts
+its existing file/case selector, shows native output and a final pass/fail or
+interruption result, and identifies its retained log. A hook shows the relevant
+staged/outgoing scope and any rejected file. The complete CI run identifies its
+source revision and reports the native checks and failures. Invalid selectors,
+missing preparation and interrupted runs retain their existing diagnostics;
+timing recording does not turn those states into success or require another UI.
+
 ### User Story 1 - Exercise one area while editing (Priority: P1)
 
 A contributor changing one script runs the recipe for its test file, or one
@@ -99,3 +107,170 @@ matter; a workflow run on that commit fails.
 ## Assumptions
 
 - `ai-review-ci` is installed as a tool on the machine running the hooks.
+
+## Timing-history completion and owner dependencies
+
+This section makes FR-005 and FR-006 executable for the existing
+[ai#84](https://github.com/dzackgarza/ai/issues/84) conflict. It is a task slice
+of this one feedback-loop specification. Other unmet requirements above retain
+their full scope and status; this planning change implements none of them.
+
+The shared *Timing history* requirement in the runbook remains authoritative:
+every test, build step and computation exercised by a feedback run includes
+setup, fixtures, construction and nested work. The shared contract is durable
+repository-carried history with run, revision, environment and input context.
+Neither pytest-only coverage, a Git common directory alone, nor an expiring CI
+artifact discharges that requirement.
+
+- **FR-007**: The shared contract MUST identify the source revision and dirty
+  input state, tool/environment versions, command or native test/step identity,
+  relevant input identity, run and parent/child identities, measured duration,
+  result and interruption state. A parent duration MUST NOT masquerade as
+  coverage of individually exercised setup, fixtures or nested computations.
+- **FR-008**: Finalized history MUST be ordinary tracked files under
+  `records/timing/` in the consuming repository. Existing JSONL recorders and
+  native test reports MUST be reused and extended. Pending live records may use
+  the existing Git common directory or run workspace; they MUST enter normal
+  authorized workflow publication at the recorded evidence cut. CI artifacts
+  may transfer records to that publication but their expiry is not the history's
+  retention policy. No recorder performs Git commits or creates a separate
+  archival service. Publication-hook observations after the evidence cut remain
+  durable pending records for the next publication, without rerunning tests.
+- **FR-009**: All central profiles and actual work kinds MUST satisfy this
+  contract through their existing native tools. Recording MUST preserve native
+  command status, test selection and hook/CI tier scopes; it MUST NOT introduce
+  pytest into a non-pytest profile, install dependencies in a focused run, or
+  turn timing into a new performance threshold.
+- **FR-010**: A fresh checkout MUST carry the published timing records and enough
+  context to compare two real runs, including a failed or interrupted run and
+  nested setup/construction. Missing measurements MUST remain missing, rather
+  than being synthesized as zero or inferred from a parent timer.
+
+### Actual measurement boundary
+
+The complete shared QC T011 adapter MUST observe each actual descendant command
+of the selected prepared workload through the existing command and reader owners.
+Preserve the original arguments, working directory, stdin/output, inherited native
+descriptors, native process relationship, wait result and existing cleanup policy.
+An original initial-launch failure MUST retain its standard OSError class, errno
+and original filename. Observer failure and a genuine target exit remain distinct.
+The shared owner defines and qualifies the mechanism in [its actual source
+design][process-source]; callers consume that public interface.
+
+Each interval MUST state its actual observed start/end meanings and clock basis.
+Delivery delay MUST NOT change source observations. Preserve causal associations,
+repeated invocations, successful/failed exec distinctions and native exit/signal
+results. Record the observer/tool version as comparison context. Process lifetimes
+and syscall intervals retain their actual meanings; neither supplies an absent
+test, fixture, build-step or computation-body observation.
+
+Associate each selected child's actual relevant arguments, directory, environment
+and inputs with that same invocation. Root context alone cannot stand in for
+child-specific inputs changed during execution. Retain source/dirty state and
+toolchain identity, distinguish unset from empty relevant inputs, and preserve
+explicit loss or truncation as incomplete context. The existing trusted recording
+owner retains only the workload-relevant comparison information and excludes raw
+unselected environment values from published records and diagnostics.
+
+Native in-process boundaries MUST measure setup, acquisition, fixtures, test
+bodies, jobs, construction and nested public computations. Missing starts or
+terminals, unrecognised relevant observations, truncation, observer interruption
+or failed delivery MUST retain the native command result and delivered evidence
+while rejecting complete-history acceptance. No end, duration or success is
+invented. Qualification uses the actual prepared platform and workloads. Focused
+checks and hooks install nothing and add no kernel, privilege or timing threshold.
+
+[process-source]: https://github.com/dzackgarza/ai-review-ci/blob/6c077bdd26ff28f475cdd9380c21a72c9523cb32/specs/000-feedback-loop/research.md#t011-shared-process-observation-before-native-bootstrap
+
+### Priority and separate implementers
+
+These receiving tasks complete independent feedback engineering and may proceed
+alongside core development under their actual producer prerequisites. The existing
+[#16](https://github.com/dzackgarza/cas-dsl/issues/16) feedback obligation is
+front-loaded with the first real slice. The shared contract (AI T001) and QC T009
+provide the complete recorder/publication mechanism for the actual Lean/Lake and
+Python/Sage/libgap paths before the first core feedback invocation. Contract001
+T036 adopts it using the existing compatible T022 baseline before its own first check
+and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001 and
+formal010 T001/CAS160 own their first local adoption; contract001 T003 and
+leaves000 T001 retain their later full harness/adapter acceptance.
+The first-run coverage includes all exercised preparation, builds, fixtures,
+construction, returned-map continuations and nested service/engine work. The
+existing out-of-Git hook timer is not this capability. QC T010 retains the complete
+all-profile matrix; AI T002–T003 and the full downstream integrations remain due
+without making unselected adapters prerequisites of [T172][cas-gate].
+
+| Owner | Receiving tasks | Consumed result |
+| --- | --- | --- |
+| `ai`, this feature | T001 | Complete shared history contract and exact existing owner boundary |
+| `ai-review-ci`, [feature000][qc-tasks] | T001/T002/T003/T006/T008 → T009 | Complete shared publication and current-core profile capability before first core feedback |
+| `ai-review-ci`, [feature000][qc-tasks] | Complete T011, after T002 | Publish native descendant lifecycle and input identity before Lean001 source bootstrap; Cargo001 reuses it after CAS T172 |
+| `ai-review-ci`, [feature000][qc-tasks] | All T001–T011 | Every remaining native profile and complete original caller matrix |
+| `ai`, this feature | T002–T003 | This repository's own recipe integration, coherent guidance and verified shared handoff |
+| `lean-cas-dsl-leaves`, [feature000 T003][leaves-tasks] | Separate leaf implementer | Apply the published shared implementation to its original feedback timing requirement |
+| `lean-cas-dsl-leaf-contracts`, [feature001 T035][contract-tasks] | Separate contract implementer | Reuse the published shared recorder and durable history after its existing T003 harness; raw local captures alone do not satisfy publication |
+| `cas-dsl`, [feature001 T056][cas-tasks] | Separate CAS implementer | Complete downstream feedback/CI integration after the receiving tasks and leaf task close |
+
+The initial native Lean archive MUST use the [corrected Linux construction and publication route](https://github.com/dzackgarza/lean4/blob/30a3cdca9b2de8bd9c1fcdd464239e63a102fa30/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication): the complete producer prepares each ON root's actual native dependencies and T005 owns the release-policy source change before T006 qualifies the exact final stage2. T007 installs/archives that qualified output, verifies its exact remote source tag and downloaded asset bytes, and passes fresh-client compiler/Mathlib/library/CLI checks. Preserve the complete native suite and no-replacement release identities; a repository-wide immutable-release setting, later Cargo or unqualified other-platform work is not a prerequisite.
+
+The coordinator dispatches a separate implementer in each owner repository.
+An ai task does not authorize its implementer to implement the QC or leaf child.
+The caller consumes an exact published owner revision and public command/API.
+A link to ai#84 alone is not a fulfilled dependency. T003 closes this timing
+slice only after complete receiving implementations and evidence; it does not
+close unrelated unmet FR-001–FR-004 above.
+
+[cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md#core-transport-gate
+[cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md
+[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/main/specs/000-feedback-loop/tasks.md
+[leaves-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/main/specs/000-feedback-loop/tasks.md
+
+### User Story 4 — Compare the complete feedback history (Priority: P1 for each actual run)
+
+A contributor uses an existing focused recipe from the current-state table,
+then repeats it after changing the source. The native runner keeps its ordinary
+output, selection and result; recording observes that execution without another
+test run or an additional archive action. This story retains the original shared
+requirement under the actual receiving prerequisites above.
+
+**Reader and visible states**: keep the existing positional invocation
+`uv run "$HOME/ai-review-ci/tool-artifacts/scripts/pytest_history.py" records/timing/ [SUBSTRING ...]`.
+It groups observations by the selected test/operation identifier and prints the
+recorded runs oldest first, with run identity, source revision/dirty state,
+outcome and measured duration. The shared extension retains the recorded
+parent/child, environment and relevant input context for comparison. A started
+operation without an observed completion is `unfinished`, with its duration
+absent; an interrupted run is visibly marked. Missing history, a filter matching
+no recorded operation, or malformed history produces a diagnostic, not an empty
+successful measurement. These states extend the [actual existing reader][reader-source].
+
+**Acceptance scenarios**:
+
+1. After two ordinary runs on different source/input revisions, the same reader
+   distinguishes the actual operations, context, results and measured durations.
+2. Setup, fixtures, builds, construction and nested computations retain their
+   own actual observations. A parent interval never supplies a missing child
+   duration. The native command's failure and the recording's completeness remain
+   distinct, including interruption or an incomplete observation stream.
+3. At the existing authorized publication boundary, finalized records enter
+   `records/timing/` at the finite evidence cut. Later publication-hook records
+   remain durably pending for the next cut; publication does not rerun the work.
+4. A fresh checkout reads the same published history without an expired artifact
+   or ignored local directory. Concurrent runs own separate record files and
+   retain distinct identities rather than overwriting a shared accumulated file.
+
+**Record lifecycle and rationale**: the run owns its observed events and context;
+actual starts and terminals distinguish completed work from unfinished work.
+Finalized observations move from the existing pending store into ordinary
+repository history through the existing workflow. Historical records retain only
+what was actually observed. Reuse of native reporting and the existing reader
+preserves the developer's normal command sequence; artifact-only retention fails
+FR-006, while another recorder or archival service adds an unnecessary owner.
+This decision follows the [pinned existing producer/reader][reader-source] and
+[GitHub's documented artifact retention][artifact-retention], with the source
+comparison retained in [research.md](research.md).
+
+[reader-source]: https://github.com/dzackgarza/ai-review-ci/blob/c93e0e6714d40037ee617af5a91a52df4f510927/tool-artifacts/scripts/pytest_history.py
+[artifact-retention]: https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization
+
+[contract-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/blob/main/specs/001-released-contract-v2/tasks.md
