@@ -407,6 +407,8 @@ When evidence is insufficient to make that disposition, retain the original vali
 obligation; do not manufacture a new task to explain the uncertainty.
 Use `itree` for governed closure and placement; tree validity is not issue validity.
 
+For research issues, apply the mandatory Research preservation rule in `AGENTS.global.md` at every disposition and handoff. Read the full discussion and integrate its substantive mathematical findings at the maintained source owners before closing, transferring, retiring or handing off the issue. Inspect the actual published source, not merely a closure checklist, commit count, comment, or reference to the discussion. Existing source can be reused when it already contains the mathematics; recover missing content rather than creating a duplicate report. Completion requires the original objective as well as preservation; a failed proof attempt or a transfer cannot discharge an assigned proof. This obligation applies even when the issue predates the templates or omits the requirement.
+
 A replacement runner may make a defect of the retired runner moot, but it does
 not answer a study of the quality of the reviews that agents produce. A report
 whose alleged failure never occurred and which has no other intended outcome
