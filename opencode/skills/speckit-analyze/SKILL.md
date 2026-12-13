@@ -62,6 +62,8 @@ Audit the specification for completeness and ambiguity, and identify inconsisten
 
 **Constitution Authority**: The project constitution (`.specify/memory/constitution.md`) is **non-negotiable** within this analysis scope. Constitution conflicts are automatically CRITICAL and require adjustment of the spec, plan, or tasks—not dilution, reinterpretation, or silent ignoring of the principle. If a principle itself needs to change, that must occur in a separate, explicit constitution update outside `$speckit-analyze`.
 
+**Original need and justified complexity**: Read the original owner request and pre-change authority before the candidate artifacts. Apply the necessity and cost standard in [Review findings](../../../spec-kit/workflows/README.md#review-findings) (the shared runbook at `~/ai/spec-kit/workflows/README.md`) to every detection pass and severity decision. Do not treat a proposed requirement or earlier finding as proof of necessity. A gap in an unnecessary mechanism is not a reason to require its implementation; report the unsupported obligation and recommend removing it instead of expanding it. Preserve every actual requirement and binding constraint.
+
 ## Execution Steps
 
 ### 1. Initialize Analysis Context
