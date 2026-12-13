@@ -308,22 +308,16 @@ stored gate for authority.
 
 ## Workflow design
 
-Recurring work needs an executable procedure before execution. Use
-[workflow-design](workflow-design.yml) for a missing procedure or a repeated
-failure of the existing one. In the coordinator workspace run
-`speckit-flow start --workflow workflow-design design:specs/FEATURE`.
-Use the feature that owns the process. Recover its unfinished run with
-`speckit-flow next RUN_ID`.
+Use [workflow-design](workflow-design.yml) in the coordinator workspace.
+`speckit-flow start --workflow workflow-design design:specs/FEATURE:INTERVENTION`
+identifies one correction. Use a stable assignment key for INTERVENTION.
+Reuse the feature for later corrections with their own keys. Recover an
+unfinished run with `speckit-flow next RUN_ID`.
 
-The feature's `spec.md` owns the outcome. Its `research.md` preserves observed
-failures by ID with primary sources and comparisons over time. Its `plan.md`
-records the decision, cost limit and evidence that would change the decision.
-Keep private requests in the run. Use `Workflow: NAME` for an installed shared
-workflow and `Design: RUN_ID` for its design run in the corresponding
-coordination occurrence. A design run covers one best-effort intervention.
-Check the agreed delivery against the original case. A completed run
-records the decision and its limits. The coordinator compares later
-outcomes and regressions in ordinary work. Behaviour can change again.
+The feature owns the scope, dated findings and decision. Keep the original
+request private. The decision ID names the precise gate, branch or check
+in the shared definition. A design receipt covers delivery of the change.
+Operational acceptance stays with the original assignment.
 
 ## Coordination
 

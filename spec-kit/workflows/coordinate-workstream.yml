@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.2.1
+  version: 1.3.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -41,9 +41,11 @@ steps:
   type: gate
   verdict_input: ground_result
   message: |-
-    Before operational work, decide whether the assignment or its failure is likely to recur. Use one_off only for a genuinely isolated operation. For covered, record 'Workflow: NAME' in work.md with the shared workflow ID and identify its entry point. Recover unfinished design work. Compare new outcomes with recorded predictions and regressions in the feature's research.md. Use design for a new intervention. Completed attempts stay complete. For a missing procedure or a recurring failure of the procedure itself, choose design. Keep unrelated work on its existing workflow.
+    Coordination {{ inputs.work_unit }}. Recover the request, every correction, existing native runs and the workspace constitution. Verify cited user turns with reading-transcripts. Save the private request verbatim in request.md. Record the exact deliverable, decision owner, driver and acceptance in work.md. Use ~/coordinator/engines.md for role authority. Keep each worker's run with that worker. OpenMath workers have one driver, the OpenCode orchestrator.
 
-    Coordination {{ inputs.work_unit }}. Read the workspace role guide and constitution, the exact owner request and subsequent corrections, the shared journal and the actual workstream/task, resource, assignment and execution references. Record the request verbatim in this native run's request.md; preserve earlier entries. Recover the existing owning issues and native workflow runs in their actual projects or workspaces, actual execution status and delegated authority. Establish the authorized objective, required outcome and current evidence in work.md, using references to their owners rather than another task list. A pure question needs no run. For your own substantive software, writing or research work use its applicable native workflow in its actual owning context; this coordination graph never replaces it.
+    Classify the assignment before acting. A single restart recovers one invocation. Recurrent missed starts require a decision about supervision. Use one_off only for an isolated assignment. For covered work record 'Workflow: NAME' with its installed workflow ID. When work is likely to recur and lacks a procedure, or a procedure repeatedly fails, choose design. Apply this to your own decisions. Preserve prior findings and compare contrary evidence at the same owner.
+
+    A question alone requires an answer and grants no new work. For software, writing or research use its own workflow. Keep unrelated assignments moving.
   options:
   - one_off
   - covered
@@ -79,10 +81,10 @@ steps:
   - id: prepare-workflow
     type: gate
     verdict_input: prepare_workflow_result
-    message: 'Use the process feature in this workspace. Start or recover ''speckit-flow start --workflow
-      workflow-design design:specs/FEATURE''. Follow its returned steps before executing this assignment.
-      After the design run completes, put ''Design: RUN_ID'' in this occurrence''s work.md with the design
-      run ID. Resume this coordination with the bound procedure.'
+    message: |-
+      Find the process feature in this workspace. Recover its open intervention with speckit-flow next RUN_ID. For a new intervention use speckit-flow start --workflow workflow-design design:specs/FEATURE:INTERVENTION. Use the stable assignment identifier for INTERVENTION. A completed run belongs to its original decision.
+
+      After completion put 'Design: RUN_ID' in this occurrence's work.md. Identify the consuming operation and its remaining acceptance. Resume with the installed procedure.
     options:
     - prepared
     - reject
@@ -188,30 +190,35 @@ steps:
                    ". Read check-capacity.output.data in this run before acting. Inspect the last owner execution for each affected operation. "
                    "Keep active writers exclusive. When a remedy failed, commission a different remedy through the owning engine. "
                    "Act first on the shared prerequisite that frees the most eligible work. Keep independent work moving. ")
+      focus += ("Use specs/002-openmath-remediation/spec.md FR-009. Assess productive use of the 7-day allowance between actual resets. "
+                "Compare accepted work across projects with ready jobs left waiting, prerequisite delays and refill time. A point reading cannot measure the period. "
+                "Honor the 32-chat ceiling, task order and owner pauses. Keep scheduling with the sole driver. ")
       print(json.dumps({"pending": bool(open_work), "cycle": latest and latest["run_id"], "open": open_work, "previous": previous, "focus": focus}))
       PYTHON
   - id: act
     type: gate
     verdict_input: act_result
-    message: '{{ steps.check-capacity.output.data.focus }}Recover the original request, current work.md,
-      actual workstream associations, native run/occurrence and execution state before acting. Organize,
-      assign, direct, observe or reconcile only work within the user''s authorization. Use the installed
-      application CLI/API for its shared records and controls and the existing native tools for their
-      own operations. Attach an existing execution rather than launching a duplicate; direct delegated
-      work through its responsible supervisor. Do not prescribe a competing worker workflow, invent a
-      stage result, decide the author''s independent review, or repeat an unresolved mutation. Follow
-      the actual owning workflow for substantive work. Record the actual action, native reference, outcome
-      and evidence locator in work.md. Keep a blocked prerequisite at its owning run. Check what the current
-      action requires. A missing delivery receipt prevents delivery. Continue authorized implementation
-      and other independent work that does not require the receipt. A review belongs to the agent executing
-      the owning review gate. An absent verdict file does not mean a reviewer is free to start. For another
-      active author, inspect the current occurrence and the actual admitted executions. Leave reviewer
-      dispatch to that author. On an authorized takeover, reconcile all prior admissions and returned
-      reports for that run and review kind across workstreams immediately before dispatch. Count each
-      completed independent report once, including adverse verdicts and reports on earlier revisions.
-      An active or uncertain admission reserves its place until resolved. Replace a terminal attempt without
-      a complete review at the same gate. After three reports assign open findings and continue under
-      Review findings in the runbook. Preserve the actual verdicts and the delivery requirements.'
+    message: '{{ steps.check-capacity.output.data.focus }}Before dispatch, apply ~/coordinator/engines.md
+      to the selected engine. Consult its owner, current allowance and dispatch policy. Use the GitHub
+      activity cache for repository activity. Recover the original request, current work.md, actual workstream
+      associations, native run/occurrence and execution state before acting. Organize, assign, direct,
+      observe or reconcile only work within the user''s authorization. Use the installed application CLI/API
+      for its shared records and controls and the existing native tools for their own operations. Attach
+      an existing execution rather than launching a duplicate; direct delegated work through its responsible
+      supervisor. Do not prescribe a competing worker workflow, invent a stage result, decide the author''s
+      independent review, or repeat an unresolved mutation. Follow the actual owning workflow for substantive
+      work. Record the actual action, native reference, outcome and evidence locator in work.md. Keep
+      a blocked prerequisite at its owning run. Check what the current action requires. A missing delivery
+      receipt prevents delivery. Continue authorized implementation and other independent work that does
+      not require the receipt. A review belongs to the agent executing the owning review gate. An absent
+      verdict file does not mean a reviewer is free to start. For another active author, inspect the current
+      occurrence and the actual admitted executions. Leave reviewer dispatch to that author. On an authorized
+      takeover, reconcile all prior admissions and returned reports for that run and review kind across
+      workstreams immediately before dispatch. Count each completed independent report once, including
+      adverse verdicts and reports on earlier revisions. An active or uncertain admission reserves its
+      place until resolved. Replace a terminal attempt without a complete review at the same gate. After
+      three reports assign open findings and continue under Review findings in the runbook. Preserve the
+      actual verdicts and the delivery requirements.'
     options:
     - acted
     - reject
@@ -237,6 +244,8 @@ steps:
         Verify the intervention at the original operation. Record the affected keys, actual execution, changed input and consumer result in work.md. Continue to remeasure after an action. A new wake, a repeated diagnosis, a name, a send or progress elsewhere cannot discharge these keys. If all remaining operations depend on a running execution or unavailable prerequisite, use the native block here with its actual evidence and resumption condition. Do not poll or repeat the same action.
 
         Before continue, bind each changed remedy in the current work.md evidence with one line 'Recovery KEY PATH'. KEY is the affected check-capacity key. PATH is the absolute path in the responsible native run to the changed state.json, raw execution output (.log, .stdout, .stderr, .out) or repair diff (.patch, .diff). Use observed execution after this wake began. Inspect the result against that operation. Reusing a prior remedy or an unstarted admission fails check-uptake. If the check fails, preserve existing actions and resume it with corrected evidence. This establishes activity on a remedy only. The original consumer remains open until checked.
+
+        For example, an editorial publication accounts for one author. A delivery to another author proves receipt. Check acceptance at that author's consumer. Distinguish a later build's space requirement from the next eligible step in each checkout. After exhausted maintenance, commission a different remedy through the storage owner and track resumption with the pinned dependencies.
     - id: check-uptake
       type: shell
       strict: true
@@ -294,23 +303,14 @@ steps:
     - id: verify
       type: gate
       verdict_input: verify_result
-      message: Verify the actual effects against the original requested outcome, not merely an agent report
-        or application flag. Read the relevant native owner and shared application records, and the authoritative
-        work/acceptance evidence where the request concerns a delivered result. Respect the independent
-        verdicts required by the owning workflows; neither this gate nor a provider exit substitutes for
-        them. Keep remaining work and continuation at its existing owner. Return fulfilled only when the
-        requested coordination action or result is verified (including an explicitly requested set-aside);
-        merely starting a worker fulfills only a request to start it, not a request to finish its work.
-        Check the remaining obligations against their current native gates. Return continue with the next
-        executable action if any remains, including recovery at an existing owner. Block coordination
-        only when every remaining action requires an unavailable external prerequisite. Cite the affected
-        operations, their owners and the evidence needed to resume in work.md. Resumption after a chat
-        or harness change uses this same native run. For recovery or cognitive correction, compare the
-        same assignment before and after the intervention. Read the affected declaration, consuming expression
-        or failing command at its owner. An unchanged return, scheduled review or notice alone leaves
-        the assignment open. A precise diagnosis requires the original failing operation and evidence
-        identifying the unmet premise or external dependency. It fulfils a diagnosis alone. Remediation
-        requires the original operation to succeed under its assigned conditions.
+      message: |-
+        Compare the result with the original assignment and latest corrections. Check native evidence and required independent verdicts at the actual owner. Honor an explicit set-aside. Fulfilled applies only to the requested scope.
+
+        For design, verify the delivered decision and the recorded case. Assess future behaviour in ordinary work. For a diagnosis, cite the failed operation and the unmet prerequisite. For operational recovery, verify that operation under its assigned conditions. Check the affected declaration or consumer after a cognitive correction. A new worker, a receipt and an accepted result support different claims. Keep unrelated obligations at their owners.
+
+        Continue with the next authorized action for unfinished work. Block only on an unavailable external prerequisite that prevents every remaining action. Record the affected operations, owners and resumption evidence in work.md. Resume the same run after a handoff.
+
+        Answer the question asked. For design status use the delivery record. For live fleet status consult the current source. Give the outcome and material exceptions. A correction requires checking the affected decision and its consequences. Finish any existing obligation it exposes.
       options:
       - fulfilled
       - continue

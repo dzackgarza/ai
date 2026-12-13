@@ -1,0 +1,30 @@
+{
+  "status": "completed",
+  "run_id": "24b4c15a",
+  "workflow_id": "decompose",
+  "inputs": {
+    "parent_run": "52c5917d",
+    "task_ids": "T005",
+    "feature_directory": "specs/001-fixture"
+  },
+  "step_results": {
+    "plan-decomposition": {
+      "status": "completed",
+      "output": {
+        "choice": "decomposed"
+      }
+    },
+    "review-decomposition": {
+      "status": "completed",
+      "output": {
+        "choice": "accepted"
+      }
+    },
+    "write-tasks": {
+      "status": "completed",
+      "output": {
+        "choice": "written"
+      }
+    }
+  }
+}
