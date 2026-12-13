@@ -920,6 +920,8 @@ and providers before issuing a binding.
 
 ### Durable context and attributable work
 
+The mandatory Research preservation rule in `AGENTS.global.md` applies to all research routes, including literature investigations, computational work, proof attempts, formalization transfers, and monograph work. Read the full relevant issue history and the existing mathematical sources. At the normal research checkpoints, integrate useful findings into maintained, attributable mathematical source and publish through the existing owner's contribution route. The result must be usable without reconstructing the issue or private run. Preserve substantive findings even when the original proposition remains unsettled or work is transferred or retired. An unsettled proposition stays unsettled; no preservation commit checks off an unproved obligation. Do not create a parallel research ledger or make a separate report when existing source can be improved. Before parent issue closure, inspect the actual committed research contribution and reconcile all useful content of the issue discussion, not just the task's final result. This requirement applies to existing plans and runs as well as new intake; it does not change a frozen proposition, task order, or mathematical acceptance.
+
 When the approved task prescribes a per-artifact writing boundary, execute the
 prose workflow it names for each exact artifact within that assignment.
 Complete its independent reading and verified publication before the next
@@ -1027,8 +1029,9 @@ Links JSONL annotation in `literature-links.jsonl` in the proof run directory;
 record the source of the comparison in `scout.md`. Validate this file before
 submitting scouting and when adding to it. The existing check-scout step runs
 the upstream validator when this file exists. If the target remains unsettled,
-retain these findings in its original run for authorized subsequent work; they
-do not settle the target. Do not copy already maintained
+retain the original run evidence and publish established reusable findings at
+their existing mathematical owners under Research preservation; they do not
+settle the target. Do not copy already maintained
 annotations into a second durable catalogue. Publish established new or
 corrected correspondences at the mathematical owner's existing annotation
 or catalogue location. In lean-categories, the foundational corpus's
@@ -1149,7 +1152,8 @@ actual result is accepted, the required remote result and any external acceptanc
 have been verified, and the assigned task checkbox changes are published. The
 native completion check permits only the assigned unchecked-to-checked transition
 in the completion commit. A parent issue closes only when its own complete
-original acceptance holds.
+original acceptance holds and the mandatory Research preservation obligation is
+satisfied in the actual published repository sources.
 
 ### OpenMath use and existing runs
 
