@@ -1719,6 +1719,29 @@ which results a change invalidates. A new commit, chat turn, checkbox, unrelated
 or formatter change does not by itself require a rerun. A changed shared dependency can
 invalidate several cases; rerun those affected cases and required final acceptance.
 
+For a unit with a cold focused target, planning includes a line in its
+existing task-list section, after `Paths:` and before the task checkboxes:
+
+```text
+Focused preparation: just _prepare-service-test recording
+```
+
+The declared recipe prepares only the target of the already planned public
+selector (for example `just test-recording`); use native dependency/build
+freshness checks so valid prepared inputs are reused. The declaration is
+part of the committed plan, not an implementation decision. Bind the unit,
+then advance its `execute` gate with `prepare_focused` when preparation is
+necessary. The native step runs only the declared recipe and pauses at
+`execute` again with the original binding, before any commit or push.
+No new test or acceptance selection is made. The recipe has a separate
+300-second native preparation budget, not part of the focused selector's
+process bound. The run's `focused-preparation.jsonl` retains each preparation
+command, elapsed time, output and exit status. If it fails, inspect the
+preparation evidence and use `speckit-flow resume RUN_ID` after correcting
+the failure. Neither preparation nor its failure is a focused test run or
+red assertion. Continue with the unchanged public focused selector and its
+original red/post-fix limits and milestone acceptance.
+
 Preparation runs only when its real inputs change. Use development binaries and native
 incremental builds for local proof; verify installed/release artifacts at the required
 delivery boundary. Commit/push hooks run their declared bounded checks once and state
