@@ -91,15 +91,38 @@ def task_list(run: str, state: dict, supplied: str | None) -> Path:
     return path
 
 
+def replaced_by_decomposition(state: dict, binding: dict, feature: str, planned: list[dict]) -> bool:
+    consumed = state["inputs"].get("decompositions", "")
+    if not consumed or state["status"] != "paused" or "execute" not in state["current_step_id"].split(":"):
+        return False
+    if binding["feature"] != feature or any(set(binding["tasks"]) & set(unit["tasks"]) for unit in planned):
+        return False
+    child_id = consumed.rsplit(",", 1)[-1]
+    child = json.loads((RUNS / child_id / "state.json").read_text())
+    return (
+        child["workflow_id"] == "decompose"
+        and child["status"] == "completed"
+        and child["inputs"]["parent_run"] == state["run_id"]
+        and child["inputs"]["feature_directory"] == feature
+        and child["inputs"]["task_ids"].split(",") == binding["tasks"]
+        and child["step_results"]["plan-decomposition"]["output"]["choice"] == "decomposed"
+    )
+
+
 def bind(run: str, supplied: str | None) -> None:
     state = json.loads((RUNS / run / "state.json").read_text())
     binding = RUNS / run / "binding.json"
-    if binding.exists():
-        raise ValueError(f"A binding is open in {binding}. Commit its unit before the next binding.")
-    path = task_list(run, state, supplied)
+    previous = json.loads(binding.read_text()) if binding.exists() else None
+    path = task_list(run, state, None if previous is not None else supplied)
     text = path.read_text()
+    planned = units(text)
+    if previous is not None and (
+        (supplied and Path(supplied) != path.parent)
+        or not replaced_by_decomposition(state, previous, str(path.parent), planned)
+    ):
+        raise ValueError(f"A binding is open in {binding}. Commit its unit before the next binding.")
     open_tasks = unchecked(text)
-    unit = next((unit for unit in units(text) if open_tasks & set(unit["tasks"])), None)
+    unit = next((unit for unit in planned if open_tasks & set(unit["tasks"])), None)
     if unit is None:
         raise ValueError(f"{path} has no '### Unit N: TASKS' heading with an unchecked task.")
     record = {**unit, "base_sha": git("rev-parse", "HEAD"), "feature": str(path.parent)}

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.3.0
+  version: 1.4.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -151,21 +151,45 @@ steps:
           directory = driver / latest["run_id"]
           fleet = json.loads((directory / "openmath-lanes.json").read_text())
           allocations = json.loads((directory / "allocations.json").read_text())
-          repairs = {entry["run_id"]: entry["state"] for project in fleet.values()
-                     for lanes in (project["lanes"] or {}).values() for entry in lanes
+          repairs = {entry["run_id"]: dict(repository=repo, checkout=checkout, state=entry["state"],
+                     step=entry["step"], holder=entry.get("holder"), block=entry.get("block"))
+                     for repo, project in fleet.items()
+                     for checkout, lanes in (project["lanes"] or {}).items() for entry in lanes
                      if entry["workflow"] == "disk-repair" and entry.get("run_id")}
-          if repairs or latest["step_results"]["capacity"]["output"]["choice"] == "low_disk":
-              open_work["disk"] = repairs
+          results = latest["step_results"]
+          pressure = results["capacity"]["output"]["choice"] == "low_disk"
+          if repairs or pressure:
+              disk = dict(repairs=repairs, pressure=pressure, dispatch=results["disk-repair"]["output"]["choice"])
+              open_work["disk"] = disk
+              if pressure and disk["dispatch"] == "none":
+                  ai = Path.home() / "ai"
+                  index = json.loads((ai / ".specify/workflows/lanes.json").read_text())
+                  for checkout, lanes in index.items():
+                      for lane in lanes:
+                          if lane["work_unit"] != "openmath-worker-shared-environment":
+                              continue
+                          path = ai / checkout / ".specify/workflows/runs" / lane["run_id"] / "state.json"
+                          state = json.loads(path.read_text())
+                          if state["run_id"] != lane["run_id"] or state["inputs"]["work_unit"] != lane["work_unit"]:
+                              raise SystemExit("Resolve the stale environment binding at " + str(path))
+                          if "owner" in disk:
+                              raise SystemExit("Reconcile conflicting environment assignments before dispatch")
+                          disk["owner"] = dict(path=str(path.resolve()), step=state["current_step_id"],
+                                               status=state["status"], block=state["inputs"].get("block_reason"))
           for repo, item in allocations.items():
               if item["state"] == "ready" and not item.get("started") or item["state"] not in {"ready", "not_ready"} or (
                       item["state"] == "not_ready" and item.get("issue") and not item.get("held_by")):
                   open_work[repo] = item.get("reason", item["state"])
           checked = {}
+          earlier = {}
           for cycle in cycles:
               result = cycle["step_results"].get("check-returns", {})
               if result.get("status") == "completed":
                   for key, row in result["output"]["data"].items():
-                      checked.setdefault(key, (cycle["run_id"], row))
+                      if key in checked:
+                          earlier.setdefault(key, row)
+                      else:
+                          checked[key] = (cycle["run_id"], row)
           for key, (source, row) in checked.items():
               project = fleet.get(row["repository"], {})
               bindings = (project.get("bindings") or {}).get(row["checkout"], [])
@@ -173,27 +197,59 @@ steps:
                   continue
               if row["cause"] == "pause":
                   continue
-              if row.get("delivery"):
-                  open_work[key] = [source, row["repository"], row["step"], "verify " + row["delivery"]]
-                  continue
-              open_work[key] = [source, row["repository"], row["step"], row["cause"]]
+              pending = {name: row[name] for name in ("repository", "checkout", "work_unit", "step", "consumer",
+                         "owner", "cause", "delivery", "effect", "wait") if name in row}
+              prior = earlier.get(key)
+              if prior and all(prior.get(k) == row[k] for k in ("repository", "checkout", "work_unit", "step")):
+                  if row.get("wait") and prior.get("wait", {}).get("kind") == row["wait"]["kind"]:
+                      pending["previous_wait"] = prior["wait"]
+                  if prior.get("delivery"):
+                      pending["previous_delivery"] = prior["delivery"]
+              open_work[key] = dict(pending, cycle=source)
       previous = {}
-      for path in sorted(run.parent.glob("*/state.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True):
-          result = json.loads(path.read_text())["step_results"].get("check-uptake", {})
+      blocked = {}
+      history = sorted((json.loads(p.read_text()) for p in run.parent.glob("*/state.json") if p.parent != run),
+                       key=lambda s: s["updated_at"], reverse=True)
+      for attempt in history:
+          if attempt["workflow_id"] != "coordinate-workstream" or not attempt["inputs"]["work_unit"].startswith(task):
+              continue
+          steps = attempt["step_results"]
+          reason = attempt["inputs"].get("block_reason")
+          if reason and not blocked:
+              keys = steps.get("check-capacity", {}).get("output", {}).get("data", {}).get("open", {})
+              shared = sorted(open_work.keys() & keys.keys())
+              if shared:
+                  blocked = dict(run=attempt["run_id"], step=attempt["current_step_id"], reason=reason, keys=shared)
+          result = steps.get("check-uptake", {})
           if result.get("status") == "completed":
               for key, record in result["output"]["data"].items():
                   if key in open_work:
                       previous.setdefault(key, record["evidence"])
       focus = ""
       if open_work:
-          focus = ("OpenMath recovery is due for " + ", ".join(open_work) +
-                   ". Read check-capacity.output.data in this run before acting. Inspect the last owner execution for each affected operation. "
-                   "Keep active writers exclusive. When a remedy failed, commission a different remedy through the owning engine. "
-                   "Act first on the shared prerequisite that frees the most eligible work. Keep independent work moving. ")
+          focus = ("You are the coordinator. OpenMath’s OpenCode orchestrator alone selects and directs its workers. "
+                   "Allocate capacity across owners and engines. Read check-capacity.output.data.open for " + ", ".join(open_work) + ". ")
+          if blocked:
+              focus += ("Recover the previous blocked attempt " + blocked["run"] + " at " + blocked["step"] +
+                        ". Check its outstanding prerequisites against current owner executions before relying on its reasons. ")
+          disk = open_work.get("disk", {})
+          if disk.get("pressure") and disk["dispatch"] == "none":
+              focus += ("The last completed cycle dispatched no shared maintenance. Check for work already in progress. "
+                        "Inspect open.disk for the original operations and the environment assignment. "
+                        "Resolve the first unmet prerequisite with its owner. Commission eligible work there "
+                        "using available capacity outside the constrained VM, or attach to the active execution. "
+                        "Separate provider access, installation and publisher work. Do not wait for a release to arrange independent access. "
+                        "Preserve the existing repair, pins and floor. Verify resumption through the orchestrator’s evidence. ")
+          waits = [key for key, value in open_work.items() if isinstance(value, dict) and "previous_wait" in value]
+          if waits:
+              focus += ("Compare successive waits for " + ", ".join(waits) + ". Compare the pending operations with the orchestrator’s results. "
+                        "Commission external prerequisites. Leave checkout arbitration with the orchestrator. ")
+          focus += ("Check each earlier delivery at its consumer, including assignments absent from the latest index. "
+                    "Preserve active writers. Resolve order refusals at the planning owner independently of storage. ")
       focus += ("Use specs/002-openmath-remediation/spec.md FR-009. Assess productive use of the 7-day allowance between actual resets. "
                 "Compare accepted work across projects with ready jobs left waiting, prerequisite delays and refill time. A point reading cannot measure the period. "
                 "Honor the 32-chat ceiling, task order and owner pauses. Keep scheduling with the sole driver. ")
-      print(json.dumps({"pending": bool(open_work), "cycle": latest and latest["run_id"], "open": open_work, "previous": previous, "focus": focus}))
+      print(json.dumps({"pending": bool(open_work), "cycle": latest and latest["run_id"], "open": open_work, "previous": previous, "blocked": blocked, "focus": focus}))
       PYTHON
   - id: act
     type: gate
@@ -235,15 +291,17 @@ steps:
       - reject
       on_reject: retry
       message: |-
-        OpenMath still has outstanding work. Read check-capacity in this run's state.json. The open keys identify the driver, shared storage, refused repositories and affected runs. Each worker tuple gives the last checked cycle, repository, step and cause. Recover its original operation and last intervention from that cycle's check-returns. Check current evidence even for a run missing from the latest index. Preserve owner pauses.
+        OpenMath still has outstanding work. Read check-capacity in this run's state.json. The open keys identify the driver, shared storage, refused repositories and affected runs. Each worker record names the cycle and the pending operation. Compare previous_wait and previous_delivery with this operation. Recover its original operation and last intervention from that cycle's check-returns. Check current evidence even for a run missing from the latest index. Preserve owner pauses.
 
         Work first on the prerequisite that releases the most eligible assignments. Keep independent work moving in parallel. Trace the existing repair through its own native occurrence and execution record. If it never started, secure uptake through its authorized engine. If it failed or returned unchanged, change the remedy or commission the missing prerequisite at its actual owner. For an oversized task use its planning route. Preserve the sole driver and all bindings. Do not direct workers.
 
-        Compare previous check-uptake outputs for these keys. Reopen the same repair when a new wake finds its prerequisite available. If a repair run has itself stopped, follow the failing prerequisite to its owner and obtain execution there. Reconcile service starts with the matching native cycle. An active driver reserves the driver key. Never restart it or infer recovery until that invocation finishes.
+        Compare blocked and previous in check-capacity. A prior block is evidence of an attempt only. Reopen the same repair when a new wake finds its prerequisite available. If a repair run has itself stopped, follow the failing prerequisite to its owner and obtain execution there. Reconcile service starts with the matching native cycle. An active driver reserves the driver key. Never restart it or infer recovery until that invocation finishes.
 
         Verify the intervention at the original operation. Record the affected keys, actual execution, changed input and consumer result in work.md. Continue to remeasure after an action. A new wake, a repeated diagnosis, a name, a send or progress elsewhere cannot discharge these keys. If all remaining operations depend on a running execution or unavailable prerequisite, use the native block here with its actual evidence and resumption condition. Do not poll or repeat the same action.
 
         Before continue, bind each changed remedy in the current work.md evidence with one line 'Recovery KEY PATH'. KEY is the affected check-capacity key. PATH is the absolute path in the responsible native run to the changed state.json, raw execution output (.log, .stdout, .stderr, .out) or repair diff (.patch, .diff). Use observed execution after this wake began. Inspect the result against that operation. Reusing a prior remedy or an unstarted admission fails check-uptake. If the check fails, preserve existing actions and resume it with corrected evidence. This establishes activity on a remedy only. The original consumer remains open until checked.
+
+        When open.disk records pressure without a dispatch, account for the shared repair independently. Use Recovery disk PATH for new execution at the bound environment owner. If that owner is running or still blocked while an independent remedy proceeds, include 'Dependency disk PATH' with the environment owner's state.json and identify the prerequisite and its resumption condition in work.md. A dependency cannot count as activity. If no owner is bound, locate or commission the shared environment assignment before claiming its work.
 
         For example, an editorial publication accounts for one author. A delivery to another author proves receipt. Check acceptance at that author's consumer. Distinguish a later build's space requirement from the next eligible step in each checkout. After exhausted maintenance, commission a different remedy through the storage owner and track resumption with the pinned dependencies.
     - id: check-uptake
@@ -260,7 +318,17 @@ steps:
         run = Path(".specify/workflows/runs") / os.environ["RUN"]
         current = json.loads((run / "state.json").read_text())
         pending = current["step_results"]["check-capacity"]["output"]["data"]["open"]
-        links = [line.split(maxsplit=2) for line in (run / "work.md").read_text().splitlines() if line.startswith("Recovery ")]
+        lines = (run / "work.md").read_text().splitlines()
+        links = [line.split(maxsplit=2) for line in lines if line.startswith("Recovery ")]
+        disk = pending.get("disk", {})
+        shared = disk.get("pressure") and disk["dispatch"] == "none"
+        bound = disk.get("owner", {}).get("path")
+        if shared and not any(key == "disk" for _, key, _ in links):
+            if not bound or "Dependency disk " + bound not in lines:
+                raise SystemExit("Account for the shared repair separately from progress elsewhere")
+            state = json.loads(Path(bound).read_text())
+            if state["status"] != "running" and not (state["status"] == "paused" and state["inputs"].get("block_reason")):
+                raise SystemExit("The environment owner needs a new action. Inspect the original operation and resume recovery")
         if not links:
             raise SystemExit("Bind the affected key to observed owner execution in work.md, then resume this check")
         results = {}
@@ -272,6 +340,9 @@ steps:
             if not owner or owner == run.resolve() or evidence.name in {"request.md", "work.md", "workflow.yml", "inputs.json", "log.jsonl"}:
                 raise SystemExit("Use the owning execution result for " + key)
             state = json.loads((owner / "state.json").read_text())
+            if key == "disk" and shared:
+                if state["inputs"]["work_unit"] != "openmath-worker-shared-environment" or (bound and owner != Path(bound).parent):
+                    raise SystemExit("Use execution from the bound shared environment owner")
             if state["run_id"] != owner.name or state["workflow_id"] == "coordinate-workstream":
                 raise SystemExit("Trace the actual repair execution for " + key)
             if state["workflow_id"] == "openmath-orchestrator" and key not in {"driver", "cycle"}:
