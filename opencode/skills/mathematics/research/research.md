@@ -22,6 +22,10 @@ notes, papers, computation repositories and consumers cite its published
 declarations and exact revision. Apply the
 [[policy-index/SKILL#policy-registry|Bridge-Burning Policies]] to code work.
 
+## Preserve the mathematics as it is discovered
+
+Apply the mandatory Research preservation rule in `AGENTS.global.md` throughout mathematical research, not just after a successful proof. Read the complete relevant issue discussion alongside the maintained sources. Incorporate substantive findings into their existing mathematical owners as they become established: actual statements, arguments and counterexamples, exact computations and reproducible methods, precise hypotheses and citations, and mathematically informative unsuccessful approaches or unresolved obstructions. Distinguish established results from conjectures and failed attempts. Keep formal definitions and proofs at their formal owner; integrate the useful exposition and precise formal references in the research source that motivated the work. Before handing off, transferring, retiring, exhausting a proof attempt, or completing a research issue, publish the applicable substantive source contributions through the authorized delivery path. Run-local notes and issue comments are working evidence, not the permanent repository contribution. Do not make a second report when existing mathematical sources are the correct home. Preserving an unsettled result never settles the original problem.
+
 ## Proof discovery
 
 Use this method in both workflows, for definitions, statements, proofs and every
