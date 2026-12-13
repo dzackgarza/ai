@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: drive-agent
   name: Drive an autonomous worker session
-  version: 1.2.0
+  version: 1.2.1
   description: Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine session
     of a worker agent
 requires:
@@ -74,9 +74,10 @@ steps:
     and give each role only its own work. Record the revision in .specify/workflows/runs/{{ context.run_id }}/drive.md.
 
 
-    The implementer edits the assigned implementation, advances its own Spec Kit occurrence and resumes after correcting failures.
-    The workflow runs acceptance and delivers the unit. A stub implementer needs only domain source and stub reads, assigned
-    stub edits and its own advancement commands. Give it diagnostics, never the acceptance machinery.'
+    Implementers read, write and edit code and advance Spec Kit. They use the returned diagnostics to correct the implementation
+    and resume their workflow. The task defines what to implement. File permissions cover the codebase across tasks. Keep
+    tests, recipes, baselines and acceptance tooling outside the implementation workspace. Spec Kit runs the checks and delivers
+    the unit.'
   options:
   - briefed
   - reject
