@@ -14,7 +14,7 @@ the actual Lean/Lake and Python/Sage/libgap core-path acceptance after QC T001/T
 T036 adopts that exact tuple on its existing compatible T022 baseline before its own preparation/build/check,
 then precedes contract001 T001/T002 and contract002 T001/T007. Contract001 T003 reuses it after core002 T007.
 Leaves089 T001, formal010 T014 and CAS160 own initial local adoption before their first preparation/build/check;
-formal T001 uses T014; T015 produces the early resident capability consumed by later T013. Leaves000 T001 completes its adapter after the first089 T001 port. All exercised
+formal T001 uses T014; T015 produces the early resident capability. [Completed CAS T179](https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md) supplies the actual current operation after T168, genuine T009 and CAS T180's independently fixed and qualified C11 source; T013 consumes it before final CAS T171. Leaves000 T001 completes its adapter after the first089 T001 port. All exercised
 preparation, build, fixture, constructor/map and nested service work is recorded from that first invocation,
 with durable ordinary publication. The existing local hook timer alone does not meet this requirement.
 
@@ -25,27 +25,27 @@ CI callers retain their own launch, native result, output and cancellation polic
 focused timeout or process-group cleanup. Initial-launch exception handling stays with its original owner;
 observer failure is separate. Native in-process test/fixture/job/computation hooks retain their observations. A
 separate implementer in [lean4 feature001][native-tasks] consumes both releases for supported non-Lake T001
-bootstrap. T002–T005 form one complete assignable producer unit: every Lake/TOML/focused entry requires its full
+bootstrap. T011 completes the reserved-tag policy source next; T002–T005 form one complete assignable producer unit: every Lake/TOML/focused entry requires its full
 in-process setup observation. T006 qualifies the complete candidate, and T007's tested source/interface/archive
-release precedes QC T006. The authoritative bootstrap observations use T002's acknowledged
-owned-root/native-semantic starts and T011's asynchronous actual descendant lifecycle/input observations.
+release precedes QC T006. The authoritative bootstrap observations use QC T002's acknowledged
+owned-root/native-semantic starts and QC T011's asynchronous actual descendant lifecycle/input observations.
 Missing or truncated observations and observer/sink failure reject complete history; actual native failure or
 interruption remains a recorded native outcome. Compiler/cache identity and native perf behavior remain
 unchanged, with no observation views. The native owner fixes and qualifies the actual compiler/Mathlib tuple;
-its T008 handles later notebook compiler lines before those uses and does not block the initial core. The
-separate [Cargo source owner][cargo-tasks] starts after T172 and QC T002/T011/T012, including prepared native-libtest execution/validation and complete first-use constituent recording. T001–T004 form one complete bootstrap/producer unit before T005 publication to QC T005. Neither native producer waits for its own QC profile consumer; the AI implementer never
+after T007 and CAS T172, complete T009 qualifies/releases4.32 before complete T010 qualifies/releases4.36; both feed retained full T008. T009 supplies Notebook001 T003, and T010 supplies T004 before T012/T014, retaining the complete historical matrix without delaying the initial core. The
+separate [Cargo source owner][cargo-tasks] starts after T172 and published QC T002/T011. Complete QC T012 and Cargo T001–T004 form one cross-owner qualification unit with separate implementers, including prepared native-libtest execution/validation and complete first-use constituent recording. Shared live ingress, native hooks and producer sources precede their first affected invocation; every task's full acceptance and the complete joint native matrix, including centrally source-qualified valid feature/CI coverage, precede completion, then T005 publication supplies QC T005. Neither native producer waits for its own QC profile consumer; the AI implementer never
 performs those source-owner edits.
 
 AI T001 and QC T009, including the producers required by T009, precede [cas-dsl T172][cas-gate]. Their
-acceptance uses independent existing native fixture callers. Cargo T001 instead requires T172 and complete QC T012 after T002/T011; its
+acceptance uses independent existing native fixture callers. The complete QC T012 plus Cargo T001–T004 unit instead requires T172 and published QC T002/T011; its
 native release precedes QC T005, and therefore the full QC T010 and AI T002–T003 closure follows the core. No
 required core producer waits for T172. Unselected Bun/Rust/docs-only adapters do not delay the core-ready
 release. QC T010 still requires all T001–T009, T011/T012 and the complete original profile/work-kind matrix. AI
-T002–T003, leaves000 T003 and contract [feature001 T035][contract-tasks] consume that complete later tuple; T035
-also consumes its existing T003 harness under the contract repository's sole feedback specification. Cas T056
-closes only after both full downstream integrations. No original all-profile obligation is dropped.
+T002–T003 consume and independently qualify that complete later tuple before publishing it to leaves000 T003 and contract [feature001 T035][contract-tasks].
+Those separately allocated receiving tasks then complete their actual integrations; T035 also consumes its existing T003 harness under the sole contract feedback specification.
+CAS T056 consumes both completed receiving results and the published producer tuple. Every original all-profile obligation remains mandatory.
 
-The initial Lean archive uses the [qualified native Linux stage2 install/publication route](https://github.com/dzackgarza/lean4/blob/c65a97ae060f9f587417935d281bf9e10811220c/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication). The complete producer prepares each ON root's native dependency layout; T005 owns release-policy source changes before T006 qualifies that exact source. T007 packages and verifies the tested archive without adding source edits or requiring a repository-wide immutable-release setting. Complete native-suite and external-client qualification remain mandatory; later Cargo/platform work does not construct this initial artifact.
+The initial Lean archive uses the [qualified native Linux stage2 install/publication route](https://github.com/dzackgarza/lean4/blob/c65a97ae060f9f587417935d281bf9e10811220c/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication). The complete producer prepares each ON root's native dependency layout; T011 completes the release-policy source before coupled T002–T005; T005 retains full FR009 acceptance before T006 qualifies that exact source. T007 packages and verifies the tested archive without adding source edits or requiring a repository-wide immutable-release setting. Complete native-suite and external-client qualification remain mandatory; later Cargo/platform work does not construct this initial artifact.
 
 ## Design
 
@@ -93,16 +93,16 @@ data.
 | Shared implementation consumption | T002, after QC T010 | All actual ai feedback recipes use the published shared implementation and preserve native behavior |
 | Repository-carried evidence | T003 | A fresh checkout can compare real complete and interrupted nested runs; operator guidance and caller task handoff agree |
 
-T003 records the exact ai/QC revisions and public interfaces for separately
-allocated leaves000 T003 and contract001 T035 implementers. No spec/task checkbox, issue link or CI artifact
-alone proves that the shared timing requirement is implemented.
+T003 fully qualifies and publishes the exact ai/QC revisions, public interfaces and history before the separately
+allocated leaves000 T003 and contract001 T035 implementations. Their complete actual results are required by CAS T056;
+no spec/task checkbox, issue link or CI artifact alone proves the entire shared timing requirement implemented.
 
-[cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md#core-transport-gate
-[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/08c71b2c6fb1488c3f25a7fecf3c348e1c4e5e8f/specs/000-feedback-loop/tasks.md
+[cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md#core-transport-gate
+[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/55445ebcafa7b810de454460566b86a4a53d59df/specs/000-feedback-loop/tasks.md
 
 The [checked dependency graph](timing-dependencies.dot) records the exact owner-task prerequisites. The existing Spec Kit task files remain the allocation and completion authority.
 
 [contract-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/blob/892c5954f1317762567c720880b9db523f8d9606/specs/001-released-contract-v2/tasks.md
 
-[native-tasks]: https://github.com/dzackgarza/lean4/blob/d073dbce1ade652bbf4ff550595bc2f7aaa0529d/specs/001-native-build-observations/tasks.md
-[cargo-tasks]: https://github.com/dzackgarza/cargo/blob/b903a6e904b2cd24c69079a5691d2ca9640797e8/specs/001-native-build-observations/tasks.md
+[native-tasks]: https://github.com/dzackgarza/lean4/blob/68814bad22bbed9eaec1c31e5ca05108cb398334/specs/001-native-build-observations/tasks.md
+[cargo-tasks]: https://github.com/dzackgarza/cargo/blob/a52a3b360ad3a2040b283a7e2d9428da1fc6f86c/specs/001-native-build-observations/tasks.md
