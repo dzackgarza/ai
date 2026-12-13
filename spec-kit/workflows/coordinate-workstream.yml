@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.2.0
+  version: 1.2.1
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -41,7 +41,7 @@ steps:
   type: gate
   verdict_input: ground_result
   message: |-
-    Before operational work, decide whether the assignment or its failure is likely to recur. Use one_off only for a genuinely isolated operation. For covered, record 'Workflow: NAME' in work.md with the shared workflow ID and identify its entry point. Check open workflow-design runs for this process. When ordinary outcomes meet a pending comparison's trigger, resume that occurrence with those sources. For a missing procedure or a recurring failure of the procedure itself, choose design. Keep unrelated work on its existing workflow.
+    Before operational work, decide whether the assignment or its failure is likely to recur. Use one_off only for a genuinely isolated operation. For covered, record 'Workflow: NAME' in work.md with the shared workflow ID and identify its entry point. Recover unfinished design work. Compare new outcomes with recorded predictions and regressions in the feature's research.md. Use design for a new intervention. Completed attempts stay complete. For a missing procedure or a recurring failure of the procedure itself, choose design. Keep unrelated work on its existing workflow.
 
     Coordination {{ inputs.work_unit }}. Read the workspace role guide and constitution, the exact owner request and subsequent corrections, the shared journal and the actual workstream/task, resource, assignment and execution references. Record the request verbatim in this native run's request.md; preserve earlier entries. Recover the existing owning issues and native workflow runs in their actual projects or workspaces, actual execution status and delegated authority. Establish the authorized objective, required outcome and current evidence in work.md, using references to their owners rather than another task list. A pure question needs no run. For your own substantive software, writing or research work use its applicable native workflow in its actual owning context; this coordination graph never replaces it.
   options:
@@ -81,8 +81,8 @@ steps:
     verdict_input: prepare_workflow_result
     message: 'Use the process feature in this workspace. Start or recover ''speckit-flow start --workflow
       workflow-design design:specs/FEATURE''. Follow its returned steps before executing this assignment.
-      Keep that design run for later observation. After its installed step succeeds, put ''Design: RUN_ID''
-      in this occurrence''s work.md with the design run ID. Resume this coordination with the bound procedure.'
+      After the design run completes, put ''Design: RUN_ID'' in this occurrence''s work.md with the design
+      run ID. Resume this coordination with the bound procedure.'
     options:
     - prepared
     - reject
@@ -102,8 +102,8 @@ steps:
       design, = re.findall(r"^Design: ([0-9a-f]+)$", (run / "work.md").read_text(), re.M)
       state = json.loads((run.parent / design / "state.json").read_text())
       installed = state["step_results"].get("installed", {})
-      if state["workflow_id"] != "workflow-design" or installed.get("status") != "completed":
-          raise SystemExit("Resume the design run through its installation check")
+      if state["workflow_id"] != "workflow-design" or state["status"] != "completed" or installed.get("status") != "completed":
+          raise SystemExit("Resume the design run through its delivery decision")
       record = installed["output"]["data"]
       path = Path.home() / "ai/spec-kit/workflows" / (record["name"] + ".yml")
       if hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:

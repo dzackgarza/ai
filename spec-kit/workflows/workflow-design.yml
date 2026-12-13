@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.1.0
-  description: Bind observations, plan the intervention, and assess ordinary use across assignments.
+  version: 1.2.0
+  description: Ground a workflow intervention in recorded cases and check delivery against its agreed
+    scope.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -53,6 +54,8 @@ steps:
     Limit this phase to the assignment and primary records. Defer implementation inspection, tests, edits and dispatch. Use work.md for the current occurrence, evidence and next action.
 
     For a new process, establish the feature's spec.md first. Include the governing policies and actual caller's prompt by source. Commit the objective and acceptance with the feature. Keep request.md private and append corrections on every resumption.
+
+    When a previous discussion is cited, use reading-transcripts to inspect the relevant user turns with their context. In the private request record the session, turn, decision and any source you could not verify. Distinguish current instructions from historical claims. Define what finishes this intervention independently of later behavioural observations.
   options:
   - framed
   - reject
@@ -60,7 +63,7 @@ steps:
 - id: design
   type: do-while
   condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
-    or steps.evaluate.output.choice != ''retain'' }}'
+    or steps.evaluate.output.choice == ''revise'' }}'
   max_iterations: 3
   steps:
   - id: authority
@@ -176,6 +179,8 @@ steps:
 
       Private intake
       {{ steps.authority.output.data.request }}
+
+      Separate the deliverables and required checks for this attempt from the predicted behavioural gain and possible regressions. Assign follow-up to the ordinary owner. Later observations inform future decisions.
     options:
     - change
     - reuse
@@ -267,17 +272,15 @@ steps:
       type: gate
       verdict_input: evaluate_result
       message: |-
-        Compare ordinary use of {{ steps.installed.output.data.name }} with the plan below and {{ steps.observations.output.data.path }}. Confirm which version ran. Follow the original assignment and consumer through recovery. Compare multiple similar assignments including failures, unsuccessful interventions and supervision costs. Record the new evidence against the original IDs in research.md.
+        Check the work delivered for {{ steps.proposal.output.data.findings }} against the agreed scope, original case and later instructions in request.md. Confirm what the caller uses in {{ steps.installed.output.data.name }}, the required checks and any concrete omissions. Record the decision, predicted benefit, possible regressions and evidence available now in {{ steps.observations.output.data.path }}.
 
-        Retain only on strong, sustained evidence of useful outcomes at acceptable cost. Revise if the comparison warrants a different intervention. If evidence is insufficient, use the native block with the next discriminating event, its owner and the trigger to resume this occurrence. No polling, extra replay or speculative polishing. Installation permits use. It does not establish effect.
+        Choose complete when the planned intervention or justified reuse is delivered and checked. Choose revise for a concrete defect in that work. A missing future observation never requires a block, another test or further tuning. Later behaviour can improve or regress. The ordinary owner uses new outcomes to reassess the findings. Preserve all separate operational and mathematical obligations.
 
         {{ steps.proposal.output.data.content }}
 
-        Review the original criteria below and any subsequent corrections in request.md. Compare the cases recorded under {{ steps.proposal.output.data.findings }}. Reopen the decision if the intended gain disappeared across a handoff.
-
         {{ steps.objective.output.data.content }}
       options:
-      - retain
+      - complete
       - revise
       - reject
       on_reject: retry
@@ -305,18 +308,17 @@ steps:
             raise SystemExit(f"Commit the current {path} before continuing")
         print(json.dumps(dict(path=str(path), revision=rev, content=content)))
         PYTHON
-- id: unresolved
+- id: incomplete-delivery
   type: if
   condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
-    or steps.evaluate.output.choice != ''retain'' }}'
+    or steps.evaluate.output.choice == ''revise'' }}'
   then:
   - id: reconsider
     type: gate
     verdict_input: reconsider_result
-    message: The remedies did not converge. Preserve the original objective, failed comparisons and acceptance.
-      Obtain decomposition or a different prerequisite through the existing planning owner. Block here
-      until the changed approach has evidence on the original assignments. Record the actual resolution
-      and sources before closing.
+    message: Identify which deliverable or required check still fails. Use the existing planning owner
+      for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work
+      and its actual checks before closing. Assess future behaviour during ordinary use.
     options:
     - resolved
     - reject

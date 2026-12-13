@@ -320,8 +320,10 @@ failures by ID with primary sources and comparisons over time. Its `plan.md`
 records the decision, cost limit and evidence that would change the decision.
 Keep private requests in the run. Use `Workflow: NAME` for an installed shared
 workflow and `Design: RUN_ID` for its design run in the corresponding
-coordination occurrence. An installed procedure can be used while evaluation
-awaits ordinary outcomes. The coordinator owns that comparison.
+coordination occurrence. A design run covers one best-effort intervention.
+Check the agreed delivery against the original case. A completed run
+records the decision and its limits. The coordinator compares later
+outcomes and regressions in ordinary work. Behaviour can change again.
 
 ## Coordination
 
