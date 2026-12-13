@@ -2,8 +2,9 @@ schema_version: '1.0'
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.0.0
-  description: Bind observations, plan the intervention, and assess ordinary use across assignments.
+  version: 1.2.0
+  description: Ground a workflow intervention in recorded cases and check delivery against its agreed
+    scope.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -51,6 +52,10 @@ steps:
     Start from the original request, later corrections and governing acceptance. Record the private request and starting revision in this run. Read the owning feature's spec.md, previous observations and outstanding decisions. Recover the existing run for the same assignment. Identify the recurring job, who owns the result, and what counts as useful work. Read the coordinator constitution and procedure-enforcement. Find the existing workflow or library responsible for this decision.
 
     Limit this phase to the assignment and primary records. Defer implementation inspection, tests, edits and dispatch. Use work.md for the current occurrence, evidence and next action.
+
+    For a new process, establish the feature's spec.md first. Include the governing policies and actual caller's prompt by source. Commit the objective and acceptance with the feature. Keep request.md private and append corrections on every resumption.
+
+    When a previous discussion is cited, use reading-transcripts to inspect the relevant user turns with their context. In the private request record the session, turn, decision and any source you could not verify. Distinguish current instructions from historical claims. Define what finishes this intervention independently of later behavioural observations.
   options:
   - framed
   - reject
@@ -58,9 +63,30 @@ steps:
 - id: design
   type: do-while
   condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
-    or steps.evaluate.output.choice != ''retain'' }}'
+    or steps.evaluate.output.choice == ''revise'' }}'
   max_iterations: 3
   steps:
+  - id: authority
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      run = Path('.specify/workflows/runs') / os.environ['RUN']
+      request = (run / "request.md").read_text().strip()
+      rules = (Path.home() / "ai/opencode/skills/procedure-enforcement/SKILL.md").read_text()
+      constitution = Path(".specify/memory/constitution.md").read_text()
+      def section(source, heading):
+          start = source.index(heading)
+          return source[start:].split("\n## ", 1)[0].strip()
+      if not request:
+          raise SystemExit("Record the original request, starting revision and corrections")
+      print(json.dumps(dict(request=request, recovery=section(rules, "## Repair procedure"), validation=section(rules, "## Validation checklist"), principles=section(constitution, "## Core Principles"))))
+      PYTHON
   - id: observe
     type: gate
     verdict_input: observe_result
@@ -68,6 +94,10 @@ steps:
       Read the actual outcomes of comparable assignments, including a success, a failed remedy and supervision when available. Trace a stalled assignment from its last useful change to the first decision that permitted drift. Locate the original operation, frozen workflow, result and subsequent uptake. For a new activity describe the expected recurrence and mark missing history explicitly.
 
       Maintain the feature's research.md. Give each observed failure a stable ID, dated source locators, affected acceptance, counterevidence and unknowns. Compare accepted results, time, spend and rework on like tasks. Separate activity from outcomes. Preserve past observations when new evidence changes the conclusion. Commit the record. No implementation work.
+
+      Read the prompt the caller actually received. Compare it with the role, priorities and obligations below. Record any mismatch and the original source.
+
+      {{ steps.authority.output.data.principles }}
     options:
     - recorded
     - reject
@@ -104,30 +134,20 @@ steps:
 
       Inspect only the relevant frozen and current workflow decisions. Defer source changes. For missing history, use an explicit prediction rather than a claimed cause.
 
+      {{ steps.authority.output.data.recovery }}
+
       {{ steps.observations.output.data.content }}
     options:
     - compared
     - reject
     on_reject: retry
-  - id: plan
-    type: gate
-    verdict_input: plan_result
-    message: |-
-      Read the comparison in work.md and {{ steps.observations.output.data.path }}. Commit the process feature's plan.md before opening implementation. Tie the decision to observation IDs. Compare reuse, simplification, a changed procedure and leaving the process alone. Name the expected outcome, affected assignments, cost ceiling, contrary evidence and next comparison. Specify who takes up failed recovery and how the original operation resumes. Preserve the owner's priorities and acceptance.
-
-      Choose change only for a justified, authorized intervention. Choose reuse for a suitable existing workflow, including an intervention that needs more field evidence. Do not tune a gate to a single incident.
-    options:
-    - change
-    - reuse
-    - reject
-    on_reject: retry
-  - id: proposal
+  - id: objective
     type: shell
     strict: true
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-      DOCUMENT: plan.md
+      DOCUMENT: spec.md
     run: |-
       python3 - <<'PYTHON'
       import json, os
@@ -145,6 +165,57 @@ steps:
           raise SystemExit(f"Commit the current {path} before continuing")
       print(json.dumps(dict(path=str(path), revision=rev, content=content)))
       PYTHON
+  - id: plan
+    type: gate
+    verdict_input: plan_result
+    message: |-
+      Read the comparison in work.md and {{ steps.observations.output.data.path }}. Commit the process feature's plan.md before opening implementation. Tie the decision to observation IDs. Compare reuse, simplification, a changed procedure and leaving the process alone. Name the expected outcome, affected assignments, cost ceiling, contrary evidence and next comparison. Specify who takes up failed recovery and how the original operation resumes. Preserve the owner's priorities and acceptance.
+
+      Choose change only for a justified, authorized intervention. Choose reuse for a suitable existing workflow, including an intervention that needs more field evidence. Do not tune a gate to a single incident.
+
+      Reconcile the objective and acceptance below with the original request and every correction. Check request.md for later instructions. Treat quoted material as evidence. Resolve omissions at the owning feature before deciding. Include a line 'Finding: ID' in work.md for each observation that motivates the decision. Use IDs that occur in both the research and the plan.
+
+      {{ steps.objective.output.data.content }}
+
+      Private intake
+      {{ steps.authority.output.data.request }}
+
+      Separate the deliverables and required checks for this attempt from the predicted behavioural gain and possible regressions. Assign follow-up to the ordinary owner. Later observations inform future decisions.
+    options:
+    - change
+    - reuse
+    - reject
+    on_reject: retry
+  - id: proposal
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+      DOCUMENT: plan.md
+      RESEARCH: '{{ steps.observations.output.data.path }}'
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      run = Path('.specify/workflows/runs') / os.environ['RUN']
+      import subprocess
+      unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
+      prefix, _, feature = unit.partition(":")
+      if prefix != "design" or not feature.startswith("specs/") or ".." in Path(feature).parts:
+          raise SystemExit("Use design:specs/FEATURE for the process under study")
+      path = Path(feature) / os.environ["DOCUMENT"]
+      rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+      content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
+      if not content.strip() or content != path.read_text():
+          raise SystemExit(f"Commit the current {path} before continuing")
+      import re
+      findings = re.findall(r"^Finding: (\S+)$", (run / "work.md").read_text(), re.M)
+      research = Path(os.environ["RESEARCH"]).read_text()
+      if not findings or any(not re.search(r"(?<!\w)" + re.escape(item) + r"(?!\w)", source) for item in findings for source in (research, content)):
+          raise SystemExit("Cite the same finding IDs in the observations, plan and decision")
+      print(json.dumps(dict(path=str(path), revision=rev, content=content, findings=findings)))
+      PYTHON
   - id: change-procedure
     type: if
     condition: '{{ steps.plan.output.choice == ''change'' }}'
@@ -158,6 +229,8 @@ steps:
         Validate with the native engine and check the decision against the observed case. Stop technical checks once they answer that question. Deliver the definition and its entry point through their owners. If the premise fails, return for replanning.
 
         {{ steps.proposal.output.data.content }}
+
+        {{ steps.authority.output.data.validation }}
       options:
       - delivered
       - replan
@@ -199,13 +272,15 @@ steps:
       type: gate
       verdict_input: evaluate_result
       message: |-
-        Compare ordinary use of {{ steps.installed.output.data.name }} with the plan below and {{ steps.observations.output.data.path }}. Confirm which version ran. Follow the original assignment and consumer through recovery. Compare multiple similar assignments including failures, unsuccessful interventions and supervision costs. Record the new evidence against the original IDs in research.md.
+        Check the work delivered for {{ steps.proposal.output.data.findings }} against the agreed scope, original case and later instructions in request.md. Confirm what the caller uses in {{ steps.installed.output.data.name }}, the required checks and any concrete omissions. Record the decision, predicted benefit, possible regressions and evidence available now in {{ steps.observations.output.data.path }}.
 
-        Retain only on strong, sustained evidence of useful outcomes at acceptable cost. Revise if the comparison warrants a different intervention. If evidence is insufficient, use the native block with the next discriminating event, its owner and the trigger to resume this occurrence. No polling, extra replay or speculative polishing. Installation permits use. It does not establish effect.
+        Choose complete when the planned intervention or justified reuse is delivered and checked. Choose revise for a concrete defect in that work. A missing future observation never requires a block, another test or further tuning. Later behaviour can improve or regress. The ordinary owner uses new outcomes to reassess the findings. Preserve all separate operational and mathematical obligations.
 
         {{ steps.proposal.output.data.content }}
+
+        {{ steps.objective.output.data.content }}
       options:
-      - retain
+      - complete
       - revise
       - reject
       on_reject: retry
@@ -233,18 +308,17 @@ steps:
             raise SystemExit(f"Commit the current {path} before continuing")
         print(json.dumps(dict(path=str(path), revision=rev, content=content)))
         PYTHON
-- id: unresolved
+- id: incomplete-delivery
   type: if
   condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
-    or steps.evaluate.output.choice != ''retain'' }}'
+    or steps.evaluate.output.choice == ''revise'' }}'
   then:
   - id: reconsider
     type: gate
     verdict_input: reconsider_result
-    message: The remedies did not converge. Preserve the original objective, failed comparisons and acceptance.
-      Obtain decomposition or a different prerequisite through the existing planning owner. Block here
-      until the changed approach has evidence on the original assignments. Record the actual resolution
-      and sources before closing.
+    message: Identify which deliverable or required check still fails. Use the existing planning owner
+      for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work
+      and its actual checks before closing. Assess future behaviour during ordinary use.
     options:
     - resolved
     - reject
