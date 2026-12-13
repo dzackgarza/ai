@@ -381,6 +381,7 @@ steps:
       message: The native Lean Comparator has accepted the submitted proof or disproof of the producer's
         P. Publish that actual Lean source and its owned dependencies at lean-categories on origin/main
         through the authorized repository contribution path. Preserve P and the exact task assignment.
+        Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work. Integrate and publish the substantive mathematical findings from the issue history and proof discovery at their existing source owners. When the originating research owner differs from the Lean owner, preserve the mathematical exposition and exact formal references there. Complete this work before the applicable delivery review, not after it.
         Apply the Literature Links publication procedure to the accepted proof or refutation and new reusable
         correspondences from scouting. Publish only checked mathematical relationships, referencing the
         actual committed declarations; a proof of Not P is a refutation, not a formal proof of the informal
@@ -427,7 +428,7 @@ steps:
             record or external-consumer obligations for {{ inputs.feature_directory }}/{{ inputs.task_ids
             }}. Use the prescribed writing workflow for reader-facing work and perform the actual authorized
             publication or consumer action. Preserve the producer's P and the natively accepted proof
-            or disproof. Record actual delivery evidence in this run's work.md and attributable feature-owner
+            or disproof. Apply Research preservation in AGENTS.global.md to the actual source contribution before submitting it for delivery review. Review the published mathematics, not just the private record. Record actual delivery evidence in this run's work.md and attributable feature-owner
             artifact commit SHAs in its existing commits.txt. That file may be empty when all source is
             at the separately verified Lean owner. Submit the actual delivered result for the existing
             independent delivery review; repair findings here without returning to statement planning.
@@ -520,7 +521,7 @@ steps:
       type: gate
       verdict_input: complete_mathematical_task_result
       message: The actual statement and native proof or disproof are published and the required delivery
-        is complete. Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work. Integrate and publish the substantive mathematical findings of this assignment at their existing source owners, including useful results from its issue history and proof discovery. When the originating research owner differs from the Lean owner, preserve the mathematical exposition and exact formal references there. Private run records and issue comments do not discharge this obligation. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory
+        is complete. Verify that Research preservation in AGENTS.global.md and the runbook Durable context and attributable work has been satisfied in the published source. Do not mark a task complete while substantive mathematical findings remain solely in issue or run records. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory
         }}/tasks.md. Preserve all other tasks and governing requirement text. Record attributable feature-owner
         artifact commits in this run's existing commits.txt, empty when all source is at the separately
         verified Lean owner. Use the existing checklist-only completion commit and record its exact SHA
