@@ -79,6 +79,41 @@ class ReclaimTest(unittest.TestCase):
         self.assertTrue((paused / ".specify/workflows/runs" / run["run_id"] / "state.json").is_file())
         self.assertNotIn(str(delivered), self.git("worktree", "list", "--porcelain").stdout)
 
+    def test_idle_builds_in_a_paused_worktree_are_reclaimed_without_removing_the_work(self):
+        self.spec_kit(self.workspace)
+        self.env["TMPDIR"] = str(self.home)
+        tree = self.home / "gitclones/.worktrees/research"
+        self.git("worktree", "add", "-q", "--detach", tree)
+        run = self.cycle(tree)
+        project = tree / "dsls/nbdsl"
+        package = project / ".lake/packages/mathlib"
+        module = package / ".lake/build/lib/lean/Mathlib/Algebra.olean"
+        cache = project / "target/debug/incremental/example/session/dep-graph.bin"
+        for output in (module, cache):
+            output.parent.mkdir(parents=True)
+            output.write_bytes(b"generated")
+        (tree / ".gitignore").write_text(".lake/\ntarget/\n")
+        (project / "Cargo.toml").write_text('[package]\nname = "example"\nversion = "1.0.0"\n')
+        (project / "target/CACHEDIR.TAG").write_text("Signature: 8a477f597d28d172789f06886806bc55\n")
+        (package / "lakefile.lean").write_text("import Lake\n")
+        source = package / "Algebra.lean"
+        source.write_text("def exampleValue := 1\n")
+        result = module.with_name("result.txt")
+        result.write_text("retained result")
+        for path in (tree, *tree.rglob("*")):
+            os.utime(path, (1, 1))
+        cleaner = Path(__file__).resolve().parents[1] / "worker-scratch-clean"
+        with cache.open("rb"):
+            self.command(sys.executable, cleaner)
+            self.assertTrue(cache.exists())
+        self.command(sys.executable, cleaner)
+        self.assertFalse(module.exists())
+        self.assertFalse(cache.exists())
+        self.command(sys.executable, cleaner)
+        self.assertEqual(source.read_text(), "def exampleValue := 1\n")
+        self.assertEqual(result.read_text(), "retained result")
+        self.assertTrue((tree / ".specify/workflows/runs" / run["run_id"] / "state.json").is_file())
+
     def test_reclaim_removes_only_worktrees_that_are_clean_pushed_and_have_no_open_run(self):
         home, workspace = self.home, self.workspace
         self.spec_kit(workspace)
