@@ -1119,7 +1119,7 @@ A fresh independent reviewer that did not write the candidate starts the review 
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-Invoke the rack one-shot as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
+Invoke the reviewer as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
 writes into the request directory:
 
 | File | Content |
@@ -1502,7 +1502,7 @@ recorded at the owning issue. It records the owners in
 
 ### Reviewer invocation
 
-Every independent model review uses a fresh Chat On Steroids one-shot on
+By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
 product design, specification, artifact analysis, decomposition, writing,
 native research review runs, contribution alignment and delivery re-review.
@@ -1514,7 +1514,15 @@ one-shot without becoming an orchestrator. Retain the returned run ID and
 retrieve the completed answer using `agents action=status run_id=ID`.
 See the [one-shot contract](https://github.com/dzackgarza/chat-on-steroids/blob/main/docs/workstream-execution-contract.md#one-shot-agents).
 
-Identify the authoritative checkout by host and path. If it is not on rack,
+If the rack service is unavailable, fails or times out during dispatch or
+report retrieval, use a fresh independent subagent for that review. Start
+it without conversation history (`fork_turns="none"` in Codex). Give it the
+same fixed prompt or native review command and evidence locations. Record
+the service error and subagent ID with the review evidence. The subagent
+takes over that review. A late service reply cannot replace its verdict.
+If neither route returns a complete review, delivery remains blocked.
+
+Identify the authoritative checkout by host and path. If the reviewer is on another host,
 give the reviewer only the connection details needed to inspect that exact
 checkout through the authorized SSH mesh, including its uncommitted changes
 and private run artifacts. Do not substitute a stale replica. For inspect-only
@@ -1819,7 +1827,7 @@ more of them.
 Existing native workflow runs retain their immutable graph and identity.
 Apply the current delegation instructions when executing their contribution
 audit gate. For an older graph without that gate, obtain the same independent
-one-shot review during convergence and verify that it remains valid before
+review during convergence and verify that it remains valid before
 final delivery. A standalone convergence invocation cannot bypass independent
 review or the workflow's delivery obligations. An inspection-only review
 does not authorize repair or publication.
