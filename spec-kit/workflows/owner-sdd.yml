@@ -571,7 +571,9 @@ steps:
       task list, retaining stable task IDs and verified progress. Include full acceptance obligations and real
       dependencies. Write each committable unit as a heading `### Unit <n>: <task IDs>`, then a line `Paths:
       <path or glob>, ...` that names what the unit changes, then the unit''s task checkboxes (runbook, Native
-      Git checkpoints). Decide every open question yourself, with your best judgement, from evidence and existing
+      Git checkpoints). Where the planned focused selector needs a separate build or dependency preparation,
+      declare its exact Focused preparation recipe in the unit before implementation (runbook, Focused feedback
+      and evidence reuse). Decide every open question yourself, with your best judgement, from evidence and existing
       contracts. Use speckit-flow block only for an unmet external dependency. After producing the tasks, execute
       the global after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
       Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs.
@@ -722,8 +724,8 @@ steps:
   steps:
   - id: task-loop
     type: do-while
-    condition: '{{ steps.execute.output.choice == ''task_done'' or (steps.execute.output.choice == ''task_too_large''
-      and steps.await-decomposition.output.choice == ''decomposed'') }}'
+    condition: '{{ steps.execute.output.choice == ''prepare_focused'' or steps.execute.output.choice == ''task_done''
+      or (steps.execute.output.choice == ''task_too_large'' and steps.await-decomposition.output.choice == ''decomposed'') }}'
     max_iterations: 1000
     steps:
     - id: execute
@@ -766,7 +768,12 @@ steps:
         no local extension is registered; reuse an already executed result for unchanged relevant inputs. Other
         mandatory project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared
         runbook: one exact case or small file, a 60-second default process bound, one red and one post-fix run,
-        full retained logs, and explicit build/install ownership. Inspect failure evidence before another attempt.
+        full retained logs, and explicit build/install ownership. For a bound planned unit with a Focused preparation
+        declaration, select prepare_focused when locked dependencies or the selected target need preparation before
+        the public focused check. The graph runs the declared recipe only and returns to execute with the same
+        binding; do not bind again, commit, or invoke private recipes. Failed preparation stops at prepare-focused;
+        inspect its separately retained output and resume that step after correcting the failure. It is not a red
+        test result and does not consume a focused check. Reuse valid prepared inputs. Inspect failure evidence before another attempt.
         Broader acceptance runs once at its planned milestone or in CI; never reconstruct it with batches, regex
         unions, fan-out, or repeated trials. When implementation exposes an unstated decision, distinguish a
         technical realization from a change to user-visible or caller-visible behavior. For a material product
@@ -775,11 +782,24 @@ steps:
         governing artifacts and plan, and retain the accepted evidence before changing the behavior. Write other
         required decisions in the specification before the code that depends on them.'
       options:
+      - prepare_focused
       - task_done
       - executed
       - task_too_large
       - reject
       on_reject: retry
+    - id: prepare-if-requested
+      type: if
+      condition: '{{ steps.execute.output.choice == ''prepare_focused'' }}'
+      then:
+      - id: prepare-focused
+        type: shell
+        strict: true
+        timeout: 310
+        output_format: json
+        env:
+          SPECKIT_PREPARE_RUN: '{{ context.run_id }}'
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" prepare-focused
     - id: git-after-execute
       type: if
       condition: '{{ steps.execute.output.choice == ''task_done'' or steps.execute.output.choice == ''executed'' }}'
