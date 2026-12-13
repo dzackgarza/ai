@@ -22,11 +22,11 @@ def main() -> None:
         if automation["status"] == "done":
             continue
         session = sessions.setdefault(automation["sessionID"], api("GET", f"/api/session/{automation['sessionID']}")["data"])
-        if session["title"] == TITLE:
+        if session.get("title") == TITLE:
             api("DELETE", f"/api/experimental/automation/{automation['id']}")
             print("deleted", automation["id"], automation["name"])
     for session in api("GET", "/api/session")["data"]:
-        if session["title"] == TITLE and session["time"].get("busy", 0) > session["time"].get("idle", 0):
+        if session.get("title") == TITLE and session["time"].get("busy", 0) > session["time"].get("idle", 0):
             api("POST", f"/api/session/{session['id']}/interrupt")
             print("interrupted", session["id"])
 
