@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.8.1
+  version: 5.10.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -73,14 +73,7 @@ steps:
 - id: capacity
   type: gate
   verdict_input: capacity_result
-  message: 'Read the provider meter (`openmath-status meter`), the free disk of the host (`df -h /`) and
-    of the worker VM (`openmath-status vm resources`), and the number of agents against the VM''s ceiling
-    of 32 (the last line of `uv run openmath-status vm agents`). low_disk: the worker VM''s disk is more
-    than 80% used (`openmath-status vm resources` prints its free and total size). A task on a disk without
-    room fails in its environment and not in its mathematics, so the work of the fleet is then the repair
-    of the disk: the cycle starts a disk-repair run on the shared VM and continues existing repairs. free:
-    a new task may start. full: the cycle continues runs that exist and starts no new task; 30 or more
-    agents on the VM is full.'
+  message: 'Read the provider meter (`openmath-status meter`), the free disk of the host (`df -h /`) and of the worker VM (`openmath-status vm resources`), and the number of agents against the VM''s ceiling of 32 (the last line of `uv run openmath-status vm agents`). low_disk: the worker VM''s disk is more than 80% used (`openmath-status vm resources` prints its free and total size). A task on a disk without room fails in its environment and not in its mathematics, so reserve maintenance and prohibit builds, downloads and unbounded work. Continue independent operations that fit. Respect the team meter before each action. free: a new task may start. full: the cycle continues runs that exist and starts no new task; 30 or more agents on the VM is full.'
   options:
   - free
   - full
@@ -160,7 +153,7 @@ steps:
       step; allocations.json starts its task again.  When capacity is low_disk, an entry is due as
       tree_error on the host, as no_index, or when its work unit starts with `vm-disk`, or when it is a
       review whose request directory belongs to such an entry. The later recovery check inspects existing
-      research assignments. New tasks wait for space.
+      research assignments. Keep new starts that require a pull or build pending. Run independent local work through recovery.
     options:
     - no_index
     - review_pending
@@ -310,7 +303,7 @@ steps:
       CAPACITY: '{{ steps.capacity.output.choice }}'
     run: |-
       python3 - <<'PYTHON'
-      import json, os, re
+      import json, os, re, subprocess
       from pathlib import Path
       root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
       capacity = os.environ["CAPACITY"]
@@ -364,7 +357,18 @@ steps:
                   raise SystemExit("Changed assignment for " + run)
               holds.append(dict(hold, repository=repo, issue=allocation["issue"], step=entry["step"], updated=entry["updated"],
                                 prior=prior, corrections=notes))
-      print(json.dumps({"due": "yes" if holds else "no", "holds": holds}))
+      resources = {}
+      if holds:
+          def read(*args):
+              return json.loads(subprocess.check_output(["openmath-status", *args], text=True, timeout=45))
+          meter = read("meter")
+          agents = read("vm", "agents", "--json")
+          disk = read("vm", "resources", "--json")["disk"]
+          if not meter["rows"]:
+              raise SystemExit("Missing team usage")
+          resources = dict(meter=meter, disk=disk, agents=[agent["chat"] for agent in agents])
+          holds.sort(key=lambda h: (h["state"] == "blocked", h.get("prior") is not None and not h["prior"].get("delivery")))
+      print(json.dumps({"due": "yes" if holds else "no", "holds": holds, "resources": resources}))
       PYTHON
   - id: stalled-assignments
     type: if
@@ -383,7 +387,9 @@ steps:
 
         An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
 
-        Capacity is {{ steps.capacity.output.choice }}. Under low_disk keep new allocations suspended and the maintenance holder reserved. For existing work require the original checkout, no active repair touching its inputs, available agent capacity and evidence the pending operation fits the remaining space. Use the live free space and that operation's actual space requirements. If space is uncertain, inspect evidence only and choose waiting. When the pending check requires a new build or fetch, send no command. Never initiate a fetch, build or competing repair under pressure. Independent source and result inspection may continue. Do not resume work that needs a missing image or conflicts with an owner pause.
+        Use the meter, agents and available bytes from inspect-holds.resources. Work across every independent checkout before revisiting unchanged blockers. Dispatch runnable work first. Preserve the approved order, owner pauses, existing review limits and exclusive writers. Stop new agents at 30, never exceed 32, and respect both usage limits. Check live capacity again before each send.
+
+        Capacity is {{ steps.capacity.output.choice }}. Keep maintenance exclusive. Judge the immediate operation separately from its downstream checks. Under disk pressure, continue bounded edits to existing source, definitions, premise construction and review of local artifacts whenever those operations fit. In particular formalize-statement can write the missing declaration before check-lean-statement can run. Attach the exact source and consumer and supersede stale capacity instructions. Use only installed inputs. Under low_disk omit the git pull from the continuation below and replace its final printf instruction with 'Work on the assigned source now using only installed inputs. No fetch, build, export or advance into a check. Leave the complete native checks pending. Preserve actual edits and record the first unmet prerequisite.' If even this requires a missing input, identify that input and the failed source operation. Keep every required downstream check intact.
 
         For a blocked run without a job, identify the actual dependency and its owner. Keep pauses intact. Route missing definitions to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Require evidence that the prerequisite is now available before asking the holder to retest it. Never clear a worker block yourself.
 
@@ -398,6 +404,8 @@ steps:
         intervened requires confirmed delivery of a changed remedy. waiting requires a specific prerequisite, active owner or exhausted intervention. For an unchanged return, use the existing coordination owner with the failed action and evidence. Verify uptake on the next idle observation against the affected declaration and consumer, including the original correction. Preserve unresolved cases at their owner.
 
         Write one compact returns.json object in this cycle's run directory keyed by each inspected run ID. For each give return (turn locator), source (artifact and observation), consumer (specific operation), cause (partial, status, construction, premise, review, tool, pause, job or capacity), owner and action. Include delivery (message ID) only for an actual send, resolution evidence before a blocked retest, effect on the original consumer after a prior send, and corrections (array of the applicable note paths). Use the string "unchanged" for a previously waiting hold only after checking that the same obstacle and return persist. A delivery leaves its effect for the next idle observation.
+
+        Each independent checkout with an unblocked idle holder needs its own delivery or evidence preventing work now. For any such unsent holder without a delivery in its checkout, include wait with kind (pause, dependency, writer, uncertain, space, quota or agents), operation and evidence. For space include required_bytes for that immediate operation, excluding later checks. For a failed intervention include the changed remedy in action. An unchanged obstacle with no runnable alternative goes to the coordinator. Reuse "unchanged" only for a blocked entry with unchanged corrections and no pending delivery. If check-returns rejects a record, reconcile prior sends before repairing it. Resume the failed check on corrected evidence. Never resend to satisfy the check.
     - id: check-returns
       type: shell
       strict: true
@@ -411,7 +419,13 @@ steps:
         from pathlib import Path
         root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
         state = json.loads((root / "state.json").read_text())
-        holds = state["step_results"]["inspect-holds"]["output"]["data"]["holds"]
+        inspection = state["step_results"]["inspect-holds"]["output"]["data"]
+        holds = inspection["holds"]
+        resources = inspection["resources"]
+        agents = set(resources["agents"])
+        full = len(agents) >= 30 or state["step_results"]["capacity"]["output"]["choice"] == "full"
+        limited = any(row["pct_used"] >= 100 for row in resources["meter"]["rows"])
+        receipts = set()
         rows = json.loads((root / "returns.json").read_text())
         if set(rows) != {item["run_id"] for item in holds}:
             raise SystemExit("Account for each inspected assignment exactly once")
@@ -421,7 +435,7 @@ steps:
             row = rows[run]
             prior = item["prior"]
             if row == "unchanged":
-                if not prior or prior["updated"] != item["updated"] or prior["holder"] != item["holder"] or prior.get("delivery") or item["corrections"]:
+                if not prior or prior["updated"] != item["updated"] or prior["holder"] != item["holder"] or prior.get("delivery") or item["state"] != "blocked" or set(prior.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
                     raise SystemExit("Inspect the new return for " + run)
                 rows[run] = prior
                 continue
@@ -442,11 +456,30 @@ steps:
                     raise SystemExit("Repeated intervention for " + run)
                 if item["state"] == "blocked" and not row.get("resolution", "").strip():
                     raise SystemExit("Missing prerequisite evidence for " + run)
+                chat = item["repository"].split("/", 1)[1] + "/" + item["holder"]
+                if limited or (chat not in agents and (full or len(agents) >= 30)):
+                    raise SystemExit("No agent or usage capacity for " + run)
+                if row["delivery"] in receipts or row["delivery"] == (prior or {}).get("delivery") or row["action"] == "unchanged":
+                    raise SystemExit("Supply a distinct new delivery and remedy for " + run)
+                receipts.add(row["delivery"])
+                agents.add(chat)
                 sent.add(key)
                 row["last_sent"] = row["action"]
             elif prior:
                 row["last_sent"] = prior.get("last_sent")
             row.update({k: item[k] for k in ("repository", "checkout", "work_unit", "holder", "updated", "step")})
+        for item in holds:
+            run = item["run_id"]
+            if item["state"] == "blocked" or (item["repository"], item["checkout"]) in sent:
+                continue
+            wait = rows[run].get("wait", {})
+            kind = wait.get("kind")
+            if kind not in {"pause", "dependency", "writer", "uncertain", "space", "agents", "quota"} or not all(wait.get(k, "").strip() for k in ("operation", "evidence")):
+                raise SystemExit("Missing delivery or immediate obstacle for " + run)
+            if kind == "space" and wait.get("required_bytes", 0) <= resources["disk"]["available_bytes"]:
+                raise SystemExit("The current operation fits on disk for " + run)
+            if kind == "quota" and not limited or kind == "agents" and not full and len(agents) < 30:
+                raise SystemExit("Capacity remains for " + run)
         if bool(sent) != (os.environ["DECISION"] == "intervened"):
             raise SystemExit("The recovery decision must agree with the actual deliveries")
         print(json.dumps(rows))
