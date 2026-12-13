@@ -190,8 +190,8 @@ their actual producer prerequisites. The existing [#16](https://github.com/dzack
 feedback obligation is front-loaded with the first real slice. The shared contract (AI T001) and QC T009 provide
 the complete recorder/publication mechanism for the actual Lean/Lake and Python/Sage/libgap paths before the
 first core feedback invocation. Contract001 T036 adopts it using the existing compatible T022 baseline before
-its own first check and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001 and formal010
-T001/CAS160 own their first local adoption; contract001 T003 and leaves000 T001 retain their later full
+its own first check and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001, formal010 T014
+and CAS160 own initial local adoption; formal T001 uses T014 and T013 uses the early T015 resident producer. Contract001 T003 and leaves000 T001 retain their later full
 harness/adapter acceptance. The first-run coverage includes all exercised preparation, builds, fixtures,
 construction, returned-map continuations and nested service/engine work. The existing out-of-Git hook timer is
 not this capability. QC T010 retains the complete all-profile matrix; AI T002–T003 and the full downstream
@@ -223,7 +223,7 @@ complete receiving implementations and evidence; it does not close unrelated unm
 [cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md#core-transport-gate
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md
 [prepared-libtest]: https://github.com/dzackgarza/ai-review-ci/blob/e9451586b2843c4bebb74779899b1f6a3ac58f35/specs/002-qc-contract/spec.md#planned-prepared-libtest-interface-after-the-core-gate
-[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/5aa3003a798a3e0a1f3f3b40e4c50044805dc5c0/specs/000-feedback-loop/tasks.md
+[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/08c71b2c6fb1488c3f25a7fecf3c348e1c4e5e8f/specs/000-feedback-loop/tasks.md
 [leaves-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/main/specs/000-feedback-loop/tasks.md
 
 ### User Story 4 — Compare the complete feedback history (Priority: P1 for each actual run)

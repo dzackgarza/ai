@@ -13,8 +13,8 @@ implements its existing feature000 tasks. QC T009 publishes the complete shared 
 the actual Lean/Lake and Python/Sage/libgap core-path acceptance after QC T001/T002/T003/T006/T008. Contract001
 T036 adopts that exact tuple on its existing compatible T022 baseline before its own preparation/build/check,
 then precedes contract001 T001/T002 and contract002 T001/T007. Contract001 T003 reuses it after core002 T007.
-Leaves089 T001 and formal010 T001/CAS160 own their actual initial local adoption before their first
-preparation/build/check; leaves000 T001 completes its adapter after the first089 T001 port. All exercised
+Leaves089 T001, formal010 T014 and CAS160 own initial local adoption before their first preparation/build/check;
+formal T001 uses T014; T015 produces the early resident capability consumed by later T013. Leaves000 T001 completes its adapter after the first089 T001 port. All exercised
 preparation, build, fixture, constructor/map and nested service work is recorded from that first invocation,
 with durable ordinary publication. The existing local hook timer alone does not meet this requirement.
 
@@ -98,11 +98,11 @@ allocated leaves000 T003 and contract001 T035 implementers. No spec/task checkbo
 alone proves that the shared timing requirement is implemented.
 
 [cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/tasks.md#core-transport-gate
-[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/5aa3003a798a3e0a1f3f3b40e4c50044805dc5c0/specs/000-feedback-loop/tasks.md
+[qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/08c71b2c6fb1488c3f25a7fecf3c348e1c4e5e8f/specs/000-feedback-loop/tasks.md
 
 The [checked dependency graph](timing-dependencies.dot) records the exact owner-task prerequisites. The existing Spec Kit task files remain the allocation and completion authority.
 
 [contract-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/blob/892c5954f1317762567c720880b9db523f8d9606/specs/001-released-contract-v2/tasks.md
 
 [native-tasks]: https://github.com/dzackgarza/lean4/blob/d073dbce1ade652bbf4ff550595bc2f7aaa0529d/specs/001-native-build-observations/tasks.md
-[cargo-tasks]: https://github.com/dzackgarza/cargo/blob/e89bf98714328efc2ad4da7f8d8494b259d54046/specs/001-native-build-observations/tasks.md
+[cargo-tasks]: https://github.com/dzackgarza/cargo/blob/b903a6e904b2cd24c69079a5691d2ca9640797e8/specs/001-native-build-observations/tasks.md
