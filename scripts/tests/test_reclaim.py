@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -53,6 +54,30 @@ class ReclaimTest(unittest.TestCase):
         return json.loads(
             self.command(self.runner, "start", "--workflow", "openmath-orchestrator", "cycle:reclaim", cwd=checkout, root=checkout).stdout
         )
+
+    def test_hourly_cleanup_finds_abandoned_linked_work_without_a_final_dispatch(self):
+        self.spec_kit(self.workspace)
+        self.git("push", "-q", "-u", "origin", "main")
+        self.env["TMPDIR"] = str(self.home)
+        root = self.home / "ai/.worktrees"
+        delivered = root / "context-policy"
+        paused = root / "coord-recovery"
+        dirty = root / "coord-edit"
+        opencode = self.home / ".local/share/opencode/worktree/project/branch"
+        for tree in (delivered, paused, dirty, opencode):
+            self.git("worktree", "add", "-q", "--detach", tree)
+        run = self.cycle(paused)
+        (dirty / "note.txt").write_text("unpublished")
+        for tree in (delivered, paused, dirty, opencode):
+            for path in (tree, *tree.rglob("*")):
+                os.utime(path, (1, 1))
+        cleaner = Path(__file__).resolve().parents[1] / "worker-scratch-clean"
+        self.command(sys.executable, cleaner)
+        self.assertFalse(delivered.exists())
+        self.assertFalse(opencode.exists())
+        self.assertEqual((dirty / "note.txt").read_text(), "unpublished")
+        self.assertTrue((paused / ".specify/workflows/runs" / run["run_id"] / "state.json").is_file())
+        self.assertNotIn(str(delivered), self.git("worktree", "list", "--porcelain").stdout)
 
     def test_reclaim_removes_only_worktrees_that_are_clean_pushed_and_have_no_open_run(self):
         home, workspace = self.home, self.workspace
