@@ -12,8 +12,12 @@ TITLE = "OpenMath cycle"
 OPENCODE = "/home/dzack/.opencode/bin/opencode"
 
 
+def api_request(*request: str) -> str:
+    return subprocess.run([OPENCODE, "api", *request], check=True, capture_output=True, text=True).stdout
+
+
 def api(*request: str) -> dict:
-    return json.loads(subprocess.run([OPENCODE, "api", *request], check=True, capture_output=True, text=True).stdout)
+    return json.loads(api_request(*request))
 
 
 def main() -> None:
@@ -23,7 +27,7 @@ def main() -> None:
             continue
         session = sessions.setdefault(automation["sessionID"], api("GET", f"/api/session/{automation['sessionID']}")["data"])
         if session.get("title") == TITLE:
-            api("DELETE", f"/api/experimental/automation/{automation['id']}")
+            api_request("DELETE", f"/api/experimental/automation/{automation['id']}")
             print("deleted", automation["id"], automation["name"])
     for session in api("GET", "/api/session")["data"]:
         if session.get("title") == TITLE and session["time"].get("busy", 0) > session["time"].get("idle", 0):
