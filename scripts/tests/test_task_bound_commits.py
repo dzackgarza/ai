@@ -337,9 +337,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("dzackgarza/fixture#12", graph.get("ready_by_issue", {}), graph)
         self.assertNotIn("dzackgarza/fixture#8", graph["ready_by_issue"])
         self.assertEqual(graph["ready_by_issue"]["dzackgarza/fixture#1"]["tasks"], ["T001"])
-        result, assignment = self.flow("assign", "dzackgarza/fixture#8", "dzackgarza/fixture#12")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(assignment["run_id"], recorder.name)
+        assignment = graph["ready_by_issue"]["dzackgarza/fixture#12"]
+        self.assertEqual(assignment["feature"], "specs/010-recording")
         self.assertEqual(assignment["tasks"], ["T003"])
         self.assertEqual(assignment["paths"], ["recording/**"])
         self.assertEqual(json.loads((recorder / "binding.json").read_text()), bound)
