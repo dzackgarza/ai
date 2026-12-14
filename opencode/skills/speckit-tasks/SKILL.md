@@ -97,7 +97,7 @@ user-story phases below apply to software assignments.
    - If contracts/ exists: Map interface contracts to user stories
    - If research.md exists: Extract decisions for setup tasks
    - Generate tasks organized by user story (see Task Generation Rules below)
-   - Generate dependency graph showing user story completion order
+   - Record prerequisites for each task, including work in other features
    - Create parallel execution examples per user story
    - Validate task completeness (each user story has all needed tasks, independently testable)
 
@@ -110,7 +110,7 @@ user-story phases below apply to software assignments.
    - Final Phase: Polish & cross-cutting concerns. A task for a runtime timing limit, a timeout, a retry, performance, scale or hardening exists only for a requirement that the specification states, and it goes here, after each user story (runbook, Constitution defaults, *Order of development*)
    - All tasks must follow the strict checklist format (see Task Generation Rules below)
    - Clear file paths for each task
-   - Dependencies section showing story completion order
+   - For `owner-sdd`, let the workflow derive the dependency graph from these records
    - Parallel execution examples per story
    - Implementation strategy section (MVP first, incremental delivery)
 
@@ -169,19 +169,12 @@ The tasks.md should be immediately executable - each task must be specific enoug
 ## Task Generation Rules
 
 **One unit is one commit.** A unit is one task, or tasks so tightly coupled that they land
-together. Write each unit as a heading, a `Paths:` line and the unit's task checkboxes:
-
-```text
-### Unit 2: T002, T003
-Paths: scripts/speckit-flow, spec-kit/workflows/**, scripts/tests/**
-
-- [ ] T002 ...
-- [ ] T003 ...
-```
-
-`Paths:` lists the repository-relative files or Git `:(glob)` patterns (`**` crosses
-directories) that the unit changes. Before the first edit the workflow binds the first unit
-with an unchecked task, and its commit refuses a file that only a later unit declares. Each
+together. For `owner-sdd`, use the itree v1 format in the shared runbook,
+[Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints).
+Use `### Unit <n>: <task IDs>`, then `Paths: <path or glob>, ...`, then each
+complete task record with its checkbox. Keep labels and file
+paths in the description. Give each task explicit prerequisites. Use qualified
+references across features. The first ready unit in list order binds. Each
 task names its acceptance check and the private `just` recipe that runs it at the unit's
 commit. Each milestone names the same for its push. The implementing agent cannot change
 these and cannot commit; write them so that a unit lands whole. See `AGENTS.global.md`,
@@ -191,7 +184,7 @@ these and cannot commit; write them so that a unit lands whole. See `AGENTS.glob
 
 **Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.
 
-### Checklist Format (REQUIRED)
+### Checklist format for software outside owner-sdd
 
 Every task MUST strictly follow this format:
 

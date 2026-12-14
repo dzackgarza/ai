@@ -1151,7 +1151,7 @@ def main() -> None:
     unblock.add_argument("evidence")
     binder = commands.add_parser(
         "bind",
-        help="Bind the first unit of the run's task list that has an unchecked task; print the binding and write binding.json.",
+        help="Bind the first ready unit in the assigned feature and write binding.json.",
     )
     binder.add_argument("run_id")
     binder.add_argument("--feature", help="Feature directory of a run whose work unit is not one; recorded in the run directory.")

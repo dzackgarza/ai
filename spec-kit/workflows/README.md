@@ -86,12 +86,50 @@ before its correction. Do not start the next unit with uncommitted changes
 from the current one. See the enrolled repository's `AGENTS.md` for its
 workflow-owned Git checkpoints.
 
-The `execute` gate of `owner-sdd` lands one unit per pass, in the order of
-the feature's task list. Before the first edit of a unit, the agent runs
-`speckit-flow bind RUN_ID [--feature DIR]`. It binds the first unit with an
-unchecked task and writes `binding.json` in the run directory. The feature is
-the work unit when it is a directory with `tasks.md`, else the run directory's
-`feature` file, which `--feature` writes. The agent stages its changes and its
+For `owner-sdd`, write a single [itree v1 task document](https://github.com/dzackgarza/itree/blob/e32c566/src/itree/tasks.py)
+in `specs/<feature>/tasks.md`. Put all unit sections inside the markers. Use
+JSON values on the eight lines of each task. Number `order` from zero across
+the file. Keep existing task IDs, descriptions, acceptance and evidence.
+
+```markdown
+# Tasks for [recording](https://github.com/dzackgarza/fixture/issues/12)
+
+<!-- itree-task-document:v1:start -->
+### Unit 1: T003
+Paths: recording/**
+- [ ] T003 id = "T003"
+    order = 0
+    prerequisites = ["dzackgarza/fixture#8:T001"]
+    requirements = []
+    evidence = {"pending":"live receipt"}
+    goals = []
+    description = "Record live operations in recording/store.py"
+    acceptance = "A receipt survives restart under just _test-restart"
+<!-- itree-task-document:v1:end -->
+```
+
+Give roots `[]`. Use `"T001"` for a local prerequisite. A qualified reference
+requires one local provider with the owning issue URL in its title. If the
+work unit is not a directory, write the repository-relative feature directory
+to the run's `feature` file before the tasks or analysis gate advances.
+Convert old lists during planning. Check the actual dependencies with the
+[execution order check](#execution-order-check).
+
+The workflow validates the staged task graph before publication and the
+committed graph after analysis. It uses the locked itree reader and NetworkX
+through `uv`, then Graphviz `dot` and `acyclic` on the run's `dependencies.dot`.
+Each task must belong to exactly one unit. Both tasks and whole commits must
+form acyclic graphs. Within a commit, list providers before consumers.
+
+Before the first edit, run `speckit-flow bind RUN_ID [--feature DIR]`.
+It writes the first ready unit of the assigned feature to `binding.json`.
+List order breaks ties. Every prerequisite outside the unit must be checked
+in `HEAD`. The commit repeats this check. If no unit is ready, the command
+names unfinished prerequisites and leaves the run unbound. Have the owning
+run land the provider, then bind again. A review can return work by inserting
+one unchecked unit before the end marker. Bind it before editing.
+
+The agent stages its changes and its
 task checkboxes and lists its files in `commit-paths.txt`. The commit holds
 exactly the listed files and `tasks.md`, taken from the index; every other
 staged entry stays staged. The commit refuses a listed file that only units
@@ -529,7 +567,7 @@ holding finding, otherwise approve. Read only. Do not advance the run.
 Walk the proposed commits in the order the repository will select them.
 Use the repository's ordering authority. Where itree owns traversal, check
 the parent issue's order, GitHub blockers and `itree next`. Within each
-feature, use the first unchecked unit as `speckit-flow bind` would. At plan
+feature, use the first ready unit as `speckit-flow bind` does. At plan
 review use the proposed units, even when task IDs do not exist yet.
 
 For **each unit**, trace its real callers and acceptance checks to the
@@ -544,8 +582,8 @@ A missing provider, a cycle or a provider that cannot land in time is a
 holding finding in planning and at least HIGH in artifact analysis. A later
 issue naming the work does not make it available. Correct the order or unit
 boundaries at their owner, preserving the full acceptance and completed work.
-For `speckit-tasks`, include these dependencies in the story dependency graph
-in checked DOT. Compare the graph with the actual selection order.
+For `owner-sdd`, compare every required capability with the declared itree
+prerequisites. The graph check can only see edges the planner recorded.
 
 For a frozen feature run that predates plan review, retain its identity
 and obtain this review before the next task generation or implementation

@@ -31,6 +31,8 @@ The agent binds one unit before it edits. The Git helper refuses a commit withou
 
 ## Dependency contract and repair plan
 
+[itree US3](https://github.com/dzackgarza/itree/blob/e32c566/specs/001-issue-owned-execution/spec.md#us3-select-a-work-unit-then-a-task) shows why task prerequisites matter. A recorder can need the service foundation while service cutover needs the recorder. Blocking the two whole issues on each other would prevent both from starting.
+
 **FR-011 Local task graph.** Use the [itree v1 task reader](https://github.com/dzackgarza/itree/blob/e32c566/src/itree/tasks.py) on the existing `tasks.md`, preserving each task's ID, description, acceptance, completion, unit, paths and focused preparation. Each task belongs to exactly one unit in document order. Require explicit prerequisites, including an empty list for a root. A qualified task reference resolves to exactly one local feature by its owning GitHub issue link in the task list title. Reject absent or ambiguous providers. Local references need no issue. Keep the records in Git. Generate the DOT graph from these records in the run directory. Do not maintain another authored list or write issue state.
 
 **FR-012 Validation.** Check task generation, repairs, decomposition and analysis of existing lists. Use the candidate that will be published. Reject malformed or missing records, duplicate IDs or prerequisites, mismatched groupings, unresolved references, cycles between tasks or indivisible units, reversed order inside a unit and completion ahead of prerequisites. Identify the offending tasks or document. An old list needs explicit planning before use. Preserve prior evidence and bindings. Independent review still checks for omitted prerequisites against actual callers.
@@ -59,4 +61,4 @@ Acceptance uses the real `speckit-flow bind` regression in `TaskBoundCommitTest.
 
 ## Out of scope
 
-Decomposition of a unit (`decompose.yml`), research-task Git handling, a change of hook QC.
+Changing how a planner divides a unit (`decompose.yml`), research-task Git handling, a change of hook QC.

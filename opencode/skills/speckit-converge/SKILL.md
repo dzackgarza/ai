@@ -268,7 +268,13 @@ Before appending anything, output a compact, severity-graded summary (no file wr
 
 **If there are one or more actionable findings** (`tasks_appended` outcome):
 
-Append to the **end** of `tasks.md`, per the append contract:
+For an `owner-sdd` task list, reuse open tasks. Put any new corrections in
+one new unit before the itree end marker. Use the complete records in
+[Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints)
+with fresh IDs, prerequisites, acceptance and source references. Preserve all
+existing records. Bind the unit on return to execution.
+
+For other task lists, append to the **end** of `tasks.md` as follows.
 
 1. Reuse any existing open task covering the same correction; append only genuinely missing corrective tasks. Scan all existing task IDs; let `M` be the maximum. Determine the next phase number `N`
    (highest existing phase + 1).

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: decompose
   name: Decomposition of a task that did not land
-  version: 1.0.0
+  version: 1.1.0
   description: A fresh planner diagnoses why one task unit of an implementing run did not land and replaces it
     with independently committable subtasks whose acceptances together yield the original acceptance
 requires:
@@ -110,8 +110,9 @@ steps:
       its acceptance check and the private just recipe that runs it. Each subtask is one commit unit. Keep the
       acceptance of the original unit word for word in the task list as the acceptance of the last subtask, in
       addition to that subtask''s own check, so the original acceptance is still checked when the group completes.
-      Point each later task that named an original ID as its prerequisite to the last subtask. Change no other
-      task, no order outside the replaced unit, and no specification, plan or acceptance. Stage the task list only;
+      Use itree v1 records. Retain incoming prerequisites, update order fields and redirect every reference
+      to a replaced ID to the last subtask, including qualified references in other local task lists.
+      Preserve every other task, its relative order, specification, plan and acceptance. Stage only affected task lists;
       confirm with git diff --cached --name-only that nothing else is staged, and leave the implementer''s partial
       work unstaged in the working tree. Write the commit message to commit-message.txt in this run''s directory:
       the unit, the diagnosed difficulty and the subtask IDs. Do not commit or push: the workflow does. Then select

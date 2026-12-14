@@ -221,7 +221,11 @@ separate named owners and measured bounds; imports/preloads do none of them.
    - **Terraform**: `.terraform/`, `*.tfstate*`, `*.tfvars`, `.terraform.lock.hcl`
    - **Kubernetes/k8s**: `*.secret.yaml`, `secrets/`, `.kube/`, `kubeconfig*`, `*.key`, `*.crt`
 
-5. Parse tasks.md structure and extract:
+5. For `owner-sdd`, use the existing binding or run `speckit-flow bind RUN_ID`
+   before editing. Apply steps 6–9 and the completion checklist only to the
+   bound unit. Preserve the itree records and check only its boxes with `[x]`.
+   The workflow checks committed prerequisites again before it lands the unit.
+   For other software routes, parse tasks.md structure and extract:
    - **Task phases**: Setup, Tests, Core, Integration, Polish
    - **Task dependencies**: Sequential vs parallel execution rules
    - **Task details**: ID, description, file paths, parallel markers [P]
@@ -247,7 +251,7 @@ separate named owners and measured bounds; imports/preloads do none of them.
    - For parallel tasks [P], continue with successful tasks, report failed ones
    - Provide clear error messages with context for debugging
    - Suggest next steps if implementation cannot proceed
-   - **IMPORTANT** For completed tasks, make sure to mark the task off as [X] in the tasks file.
+   - **IMPORTANT** For completed tasks, make sure to mark the task off as [x] in the tasks file.
 
 9. Completion validation:
    - Verify all required tasks are completed
@@ -300,7 +304,7 @@ assignments report final status with a summary of completed work.
 
 ## Done When
 
-- [ ] All tasks in tasks.md completed and marked `[X]`
+- [ ] All tasks in tasks.md completed and marked `[x]`
 - [ ] Implementation validated against specification, plan, and test coverage
 - [ ] Extension hooks dispatched or skipped according to the rules in Mandatory Post-Execution Hooks above
 - [ ] Completion reported to user with summary of completed work

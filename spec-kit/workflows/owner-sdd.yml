@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.3.0
+  version: 7.4.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -606,7 +606,10 @@ steps:
     verdict_input: tasks_result
     message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered
       task list, retaining stable task IDs and verified progress. Apply the Execution order check in the runbook.
-      Include full acceptance obligations and real dependencies. Write each committable unit as a
+      Use the itree v1 records in Native Git checkpoints. Declare each prerequisite, including qualified
+      references to other local features, and give roots an empty list. Preserve all acceptance obligations.
+      When the work unit is not the feature directory, write its repository-relative directory to feature in
+      this run before advancing. Write each committable unit as a
       heading `### Unit <n>: <task IDs>`, then a line `Paths:
       <path or glob>, ...` that names what the unit changes, then the unit''s task checkboxes (runbook, Native
       Git checkpoints). Where the planned focused selector needs a separate build or dependency preparation,
@@ -656,7 +659,8 @@ steps:
     - id: analyze
       type: gate
       verdict_input: analyze_result
-      message: 'Work unit: {{ inputs.work_unit }}. You wrote these artifacts, so you do not analyze them. Use
+      message: 'Work unit: {{ inputs.work_unit }}. If the work unit is not a feature path, record its repository-relative
+        directory in the feature file in this run. You wrote these artifacts, so you do not analyze them. Use
         Reviewer invocation in the runbook to delegate the analysis to a fresh reviewer that wrote
         none of them. State no description of the artifacts and none of your conclusions to it. Wait for its
         completed answer and save its report in the run directory. The first analysis of the run is a full
@@ -744,6 +748,13 @@ steps:
       - continue
       - reject
       on_reject: retry
+  - id: validate-tasks
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" validate-tasks
 - id: research-framing
   type: if
   condition: '{{ steps.intake.output.choice == ''research'' }}'
@@ -777,9 +788,10 @@ steps:
       verdict_input: execute_result
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. This gate lands one
         committable unit per pass; the workflow commits and pushes each unit before the next begins. For feature/revise/plan/checklist/tasks/analyze,
-        the unit is the first incomplete unit of the feature''s task list, in the order of that list: one task, or the
+        the unit is the first ready unit in the assigned feature under the checked itree prerequisites. It is one task or the
         tasks that planning grouped into one commit. Before the first edit, run speckit-flow bind RUN_ID; it prints the bound unit, its
-        tasks and its paths. Execute speckit-implement on that unit only, with required hooks;
+        tasks and its paths. If none is ready, use the reported prerequisites to coordinate with their
+        planning or implementation owner. Never switch features or claim completion. Execute speckit-implement on that unit only, with required hooks;
         repair any real checklist deficiencies that the unit meets. Do not reorder, merge, split, skip or re-scope units,
         and do not change a unit''s acceptance. Stage the unit''s changes and its task checkboxes, list the files of
         the unit one per line in commit-paths.txt in the run directory, and write its commit message to

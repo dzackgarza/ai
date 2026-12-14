@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,7 @@ DEFINITIONS = "spec-kit/workflows/"
 TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
 BOX = re.compile(r"- \[([ xX])\] \**(T\d+[a-z]?)\b")
+END = "<!-- itree-task-document:v1:end -->"
 
 
 def git(*args: str, input: str | None = None) -> str:
@@ -56,16 +58,28 @@ def active_stage(operation: str) -> tuple[str, str]:
 
 def units(text: str) -> list[dict]:
     found: list[dict] = []
+    members: list[list[str]] = []
     for line in text.splitlines():
         heading = UNIT.fullmatch(line)
         if heading:
-            found.append({"unit": heading[1], "tasks": re.findall(r"T\d+[a-z]?", heading[2]), "paths": []})
+            tasks = [task.strip() for task in heading[2].split(",")]
+            if any(unit["unit"] == heading[1] for unit in found):
+                raise ValueError(f"Repeated unit {heading[1]}")
+            found.append({"unit": heading[1], "tasks": tasks, "paths": []})
+            members.append([])
+        elif box := BOX.match(line):
+            if not found:
+                raise ValueError(f"{box[2]} has no unit heading")
+            members[-1].append(box[2])
         elif found and line.startswith("Paths:") and not found[-1]["paths"]:
             found[-1]["paths"] = [path.strip() for path in line.removeprefix("Paths:").split(",") if path.strip()]
         elif found and line.startswith("Focused preparation:"):
             if "preparation" in found[-1]:
                 raise ValueError("Declare one focused preparation recipe per planned unit.")
             found[-1]["preparation"] = line.removeprefix("Focused preparation:").strip()
+    for unit, boxes in zip(found, members):
+        if boxes != unit["tasks"] or not unit["paths"]:
+            raise ValueError(f"Check paths and task membership in unit {unit['unit']} {unit['tasks']}, found {boxes}")
     return found
 
 
@@ -97,6 +111,58 @@ def task_list(run: str, state: dict, supplied: str | None) -> Path:
     return path
 
 
+def task_graph(run: str, target: str, revision: str, candidate: str | None = None) -> dict:
+    if revision == "worktree":
+        paths = {str(path) for path in Path("specs").glob("*/tasks.md")}
+    else:
+        paths = {path for path in git("ls-tree", "-r", "--name-only", revision, "--", "specs").splitlines()
+                 if re.fullmatch(r"specs/[^/]+/tasks\.md", path)}
+    documents = {}
+    for path in sorted(paths | {target}):
+        if path == target and candidate is not None:
+            source = candidate
+        elif revision == "worktree":
+            source = Path(path).read_text()
+        else:
+            source = git("show", f"{revision}:{path}")
+        if path != target and "<!-- itree-task-document:" not in source:
+            continue
+        try:
+            documents[path] = {"source": source, "units": units(source)}
+        except ValueError as error:
+            raise ValueError(f"{path} {error}. Check the itree v1 plan.") from error
+    project = Path(__file__).resolve().parent
+    result = subprocess.run(
+        ["uv", "run", "--locked", "--project", project, "python", project / "task_graph.py"],
+        input=json.dumps({"target": target, "documents": documents, "output": str(RUNS / run / "dependencies.dot")}),
+        text=True, capture_output=True,
+    )
+    if result.returncode:
+        raise ValueError(result.stderr.strip())
+    return json.loads(result.stdout)
+
+
+def validate_plan(run: str, revision: str) -> dict:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    if state["workflow_id"] == "decompose":
+        path = Path(state["inputs"]["feature_directory"]) / "tasks.md"
+    else:
+        path = task_list(run, state, None)
+    return task_graph(run, str(path), revision)
+
+
+def returned_unit(head: str, candidate: str) -> dict:
+    if candidate == head:
+        return {}
+    prefix, marker, suffix = head.partition(END)
+    if marker and candidate.startswith(prefix) and candidate.endswith(marker + suffix):
+        addition = candidate[len(prefix):-len(marker + suffix)]
+        extra = units(addition)
+        if len(extra) == 1 and set(extra[0]["tasks"]) == unchecked(addition):
+            return {"returned": hashlib.sha256(addition.encode()).hexdigest()}
+    raise ValueError("Only a new unchecked unit may be inserted before the itree end marker.")
+
+
 def replaced_by_decomposition(state: dict, binding: dict, feature: str, planned: list[dict]) -> bool:
     consumed = state["inputs"].get("decompositions", "")
     if not consumed or state["status"] != "paused" or "execute" not in state["current_step_id"].split(":"):
@@ -120,18 +186,22 @@ def bind(run: str, supplied: str | None) -> None:
     binding = RUNS / run / "binding.json"
     previous = json.loads(binding.read_text()) if binding.exists() else None
     path = task_list(run, state, None if previous is not None else supplied)
-    text = path.read_text()
+    text = path.read_text().strip()
     planned = units(text)
     if previous is not None and (
         (supplied and Path(supplied) != path.parent)
         or not replaced_by_decomposition(state, previous, str(path.parent), planned)
     ):
         raise ValueError(f"A binding is open in {binding}. Commit its unit before the next binding.")
-    open_tasks = unchecked(text)
-    unit = next((unit for unit in planned if open_tasks & set(unit["tasks"])), None)
-    if unit is None:
-        raise ValueError(f"{path} has no '### Unit N: TASKS' heading with an unchecked task.")
-    record = {**unit, "base_sha": git("rev-parse", "HEAD"), "feature": str(path.parent)}
+    base = git("rev-parse", "HEAD")
+    returned = returned_unit(git("show", f"{base}:{path}"), text)
+    graph = task_graph(run, str(path), base, text)
+    if not graph["ready"]:
+        raise ValueError("\n".join(graph["waiting"]) or f"{path} has no unfinished unit.")
+    unit = graph["ready"][0]
+    if returned and unit != planned[-1]:
+        raise ValueError(f"Complete the ready unit {unit['unit']} before adding another unit.")
+    record = {**unit, **returned, "base_sha": base, "feature": str(path.parent)}
     binding.write_text(json.dumps(record) + "\n")
     print(json.dumps(record))
 
@@ -195,12 +265,18 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
     head = git("show", f"HEAD:{tasks_path}")
     staged_tasks = git("show", f":{tasks_path}")
     expected = tick(staged_tasks, bound, " ")
-    appended = expected.removeprefix(head)
-    if expected != head and not (expected.startswith(head) and [unit["unit"] for unit in units(appended)] == [binding["unit"]] and binding["unit"] not in [unit["unit"] for unit in units(head)]):
+    returned = returned_unit(head, expected)
+    if returned.get("returned") != binding.get("returned") or staged_tasks != tick(expected, bound, "x"):
         raise ValueError(f"The staged {tasks_path} changes more than the boxes of {', '.join(binding['tasks'])}.")
     left = sorted(bound & unchecked(staged_tasks))
     if left:
         raise ValueError(f"The staged {tasks_path} does not check {', '.join(left)}.")
+    graph = task_graph(run, tasks_path, "HEAD", expected)
+    selected = {key: value for key, value in binding.items() if key not in {"feature", "base_sha", "returned"}}
+    if selected not in graph["ready"]:
+        raise ValueError(f"{tasks_path} {binding['tasks']} is no longer ready. " + " ".join(graph["waiting"]))
+    if any(re.fullmatch(r"specs/[^/]+/tasks\.md", path) and path != tasks_path for path in listed):
+        raise ValueError(f"The unit can change only its own task list {tasks_path}.")
     staged = set(git("diff", "--cached", "--name-only", "--no-renames").splitlines())
     for path in listed:
         if path not in staged:
@@ -318,6 +394,11 @@ def guard_push(url: str, refs: Path) -> None:
 
 def execute(operation: str) -> None:
     remote = destination()
+    if operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") in {
+        "git-commit-tasks", "git-commit-repair-artifacts", "git-commit-write-tasks",
+    }:
+        run, _ = active_stage(operation)
+        validate_plan(run, git("write-tree") if remote else "worktree")
     if remote is None:
         print(json.dumps({"skipped": "repository uses its existing delivery path"}))
         return
@@ -369,6 +450,8 @@ if __name__ == "__main__":
             guard_push(sys.argv[2], Path(sys.argv[3]))
         elif operation == "bind":
             bind(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+        elif operation == "validate-tasks":
+            print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
         elif operation == "prepare-focused":
             sys.exit(prepare_focused())
         elif operation in {"commit", "push"}:

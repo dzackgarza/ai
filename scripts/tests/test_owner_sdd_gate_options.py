@@ -6,6 +6,8 @@ import unittest
 import tempfile
 from pathlib import Path
 
+from test_task_bound_commits import task_document
+
 
 class OwnerWorkflowGateTest(unittest.TestCase):
     def setUp(self):
@@ -293,10 +295,11 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         for verdict in ("decomposed", "accepted"):
             result, planning = self.flow("advance", decomposition, planning["occurrence_id"], verdict, env=env)
         self.assertIn("write-tasks", planning["gate"]["step_id"].split(":"), planning)
-        (feature / "tasks.md").write_text(
-            "- [ ] T001 Write first.txt\n- [ ] T003 Write the header of second.txt\n"
-            "- [ ] T004 Write the body of second.txt\n"
-        )
+        (feature / "tasks.md").write_text(task_document(1, [
+            ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T003", " ", "second.txt", ["T001"], "Write the header of second.txt", "Read the header"),
+            ("T004", " ", "second.txt", ["T003"], "Write the body of second.txt", "Read all of second.txt"),
+        ]))
         self.git("add", "specs")
         (self.workspace / ".specify/workflows/runs" / decomposition / "commit-message.txt").write_text(
             "Replace T002 with T003 and T004\n"
