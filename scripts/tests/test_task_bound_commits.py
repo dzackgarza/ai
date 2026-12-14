@@ -43,6 +43,27 @@ TO_EXECUTE = (
 )
 
 
+def task_document(issue, rows):
+    lines = [
+        f"# Work unit [#{issue}](https://github.com/dzackgarza/fixture/issues/{issue})",
+        "<!-- itree-task-document:v1:start -->",
+    ]
+    for index, (task, mark, path, needs, action, acceptance) in enumerate(rows):
+        lines.extend([
+            f"### Unit {index + 1}: {task}",
+            f"Paths: {path}",
+            f'- [{mark}] {task} id = "{task}"',
+            f"    order = {index}",
+            f"    prerequisites = {json.dumps(needs)}",
+            "    requirements = []",
+            '    evidence = {"pending":"service exercise"}',
+            "    goals = []",
+            f"    description = {json.dumps(action)}",
+            f"    acceptance = {json.dumps(acceptance)}",
+        ])
+    return "\n".join([*lines, "<!-- itree-task-document:v1:end -->", ""])
+
+
 class TaskBoundCommitTest(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix="task-bound-commits-")
@@ -116,6 +137,20 @@ class TaskBoundCommitTest(unittest.TestCase):
         (self.workspace / "source.c").write_text(
             '#include <stdio.h>\nint main(void) { puts("focused assertion ran"); }\n'
         )
+        service = self.workspace / "specs/009-service"
+        service.mkdir()
+        (service / "tasks.md").write_text(task_document(8, [
+            ("T001", "x", "service/**", [], "Run the service", "A command succeeds"),
+            ("T003", " ", "hosts/**", ["T001", "dzackgarza/fixture#12:T003"],
+             "Retire old hosts", "Existing callers record commands"),
+            ("T004", " ", "controls/**", ["T001"], "Expose controls", "A client connects"),
+        ]))
+        recorder = self.workspace / "specs/010-recording"
+        recorder.mkdir()
+        (recorder / "tasks.md").write_text(task_document(12, [
+            ("T003", " ", "recording/**", ["dzackgarza/fixture#8:T001"],
+             "Record live operations", "A receipt survives restart"),
+        ]))
         self.git("add", "specs", "justfile", "Makefile", "source.c")
         self.git("commit", "-q", "-m", "Plan the fixture feature")
         self.git("push", "-q", "origin", "main")
@@ -269,6 +304,17 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.assertGreaterEqual(entry["elapsed_seconds"], 0)
         self.assertIn("up to date", attempts[1]["stdout"] + attempts[1]["stderr"])
         self.assertIn("error:", attempts[2]["stderr"])
+
+    def test_bind_respects_cross_feature_prerequisites(self):
+        result, state = self.flow("start", "specs/009-service")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = state["run_id"]
+        result, _ = self.flow("advance", run, state["occurrence_id"], "analyze")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, binding = self.flow("bind", run)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(binding["tasks"], ["T004"])
+        self.assertEqual(binding["paths"], ["controls/**"])
 
     def test_bind_after_consumed_decomposition(self):
         runs = self.workspace / ".specify/workflows/runs"
