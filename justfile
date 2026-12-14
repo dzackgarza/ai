@@ -277,6 +277,10 @@ setup-openmath-os:
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
     python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
 
+[doc("Exercise the native scoped installation boundary in a disposable checkout.")]
+test-install-delivered-source:
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
+
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
