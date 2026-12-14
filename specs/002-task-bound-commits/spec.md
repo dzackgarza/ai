@@ -51,6 +51,8 @@ Acceptance uses the real `speckit-flow bind` regression in `TaskBoundCommitTest.
 
 Extend the existing graph result with the first ready unit by issue and use the existing run state and itree library at assignment. The focused `test_assignment_finds_work_outside_the_waiting_feature` case checks the real Git checkpoint with an open recorder binding, a waiting consumer and a staged checkbox. Exercise the installed command against the live issue order with blocked runs, exclusions, an existing binding, a new assignment and no available work. Verify the actual recurring prompt and schedule. Keep scheduling policy in the caller and leave the research allocator unchanged.
 
+In an isolated Git repository with a waiting consumer and a runnable provider, execute the returned command, follow the provider's native workflow and verify that the selected task lands in its own run on remote main. Query again and verify that the landed progress releases the consumer. If a new external block intervenes, record it on the same run, select other available work in the same wake and verify that the block and binding survive. Reuse the existing native workflow and Git fixture for this exercise.
+
 ## Defaults
 
 - **Binding after [task decomposition](../../spec-kit/workflows/README.md#task-decomposition) (FR-002).** At the next execution gate, the previous binding has expired if the parent consumed a completed `decomposed` result for that exact parent, feature and ordered task list, and the feature has replaced the old unit. The ordinary `bind` command selects the first ready replacement with its own paths and the current base revision. This works even if the parent already resumed. A completed child alone cannot release a binding. All other open bindings remain in force.
