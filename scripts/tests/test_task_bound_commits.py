@@ -319,6 +319,32 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = self.flow("advance", run.name, state["occurrence_id"], verdict)
         self.assertEqual(result.returncode, 0, (result.stderr, state))
 
+    def test_assignment_finds_work_outside_the_waiting_feature(self):
+        service = self.native_run("specs/009-service")
+        result, unit = self.flow("bind", service.name)
+        self.assertEqual(unit["tasks"], ["T004"], result.stderr)
+        self.land(service, "specs/009-service", "T004", "task_done")
+        recorder = self.native_run("specs/010-recording")
+        result, bound = self.flow("bind", recorder.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.tick("T001")
+        checked = subprocess.run(
+            ["python3", str(HELPER), "validate-tasks"], cwd=self.workspace,
+            env={**self.env, "SPECKIT_GIT_RUN": service.name}, capture_output=True, text=True, check=True,
+        )
+        graph = json.loads(checked.stdout)
+        self.assertEqual(graph["ready"], [])
+        self.assertIn("dzackgarza/fixture#12", graph.get("ready_by_issue", {}), graph)
+        self.assertNotIn("dzackgarza/fixture#8", graph["ready_by_issue"])
+        self.assertEqual(graph["ready_by_issue"]["dzackgarza/fixture#1"]["tasks"], ["T001"])
+        result, assignment = self.flow("assign", "dzackgarza/fixture#8", "dzackgarza/fixture#12")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(assignment["run_id"], recorder.name)
+        self.assertEqual(assignment["tasks"], ["T003"])
+        self.assertEqual(assignment["paths"], ["recording/**"])
+        self.assertEqual(json.loads((recorder / "binding.json").read_text()), bound)
+        self.assertFalse((service / "binding.json").exists())
+
     def test_only_a_landed_provider_releases_cutover(self):
         service = "specs/009-service"
         recorder = "specs/010-recording"
