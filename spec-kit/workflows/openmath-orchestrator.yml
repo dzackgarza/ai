@@ -461,6 +461,8 @@ steps:
         full = len(agents) >= 30 or state["step_results"]["capacity"]["output"]["choice"] == "full"
         limited = any(row["pct_used"] >= 100 for row in resources["meter"]["rows"])
         targets = {}
+        target_refs = {}
+        fleet = json.loads((root / "openmath-lanes.json").read_text())
         maintenance = None
         rows = json.loads((root / "returns.json").read_text())
         if set(rows) != {item["run_id"] for item in holds}:
@@ -523,6 +525,8 @@ steps:
                         raise SystemExit("Missing or repeated maintenance evidence for " + run)
                     row["evidence_digest"] = digest
                     maintenance = run
+                holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
+                target_refs[run] = holder["ref"]
                 targets[run] = chat
                 agents.add(chat)
                 sent[key] = item
@@ -545,7 +549,7 @@ steps:
                     raise SystemExit("Resolve the longer writer wait before dispatch for " + run)
             if kind == "agents" and item["repository"].split("/", 1)[1] + "/" + item["holder"] in agents:
                 raise SystemExit("Holder already has an agent for " + run)
-        print(json.dumps(dict(rows=rows, targets=targets, maintenance=maintenance)))
+        print(json.dumps(dict(rows=rows, targets=targets, target_refs=target_refs, maintenance=maintenance)))
         PYTHON
     - id: dispatch
       type: gate
@@ -564,7 +568,7 @@ steps:
 
         For the maintenance target replace the final instruction with a request to verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Attach the owner's verification output. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup.
 
-        Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the provider result for confirmed delivery. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
+        Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the unmodified provider result for confirmed delivery; check-returns compares the provider reference against the approved holder reference. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
     - id: check-returns
       type: shell
       strict: true
@@ -599,7 +603,7 @@ steps:
                     row.pop("evidence_digest", None)
                 continue
             ref = receipt["chat"]
-            if receipt["outcome"] != "delivered" or ref["project"] + "/" + ref["session"] != chat:
+            if receipt["outcome"] != "delivered" or ref != approved["target_refs"][run]:
                 raise SystemExit("Confirm delivery to the approved holder for " + run)
             delivery = receipt["message_id"].strip()
             if not delivery or delivery in seen:

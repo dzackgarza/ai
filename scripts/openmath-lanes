@@ -44,6 +44,7 @@ def main() -> None:
         project = projects.setdefault(chat["repository"]["repository"], {"chats": []})
         project["chats"].append({
             "chat": chat["ref"]["session"],
+            "ref": chat["ref"],
             "state": "busy" if chat["active_swarms"] or (chat["live"] and chat["state"] != "Idle") else "idle",
             "queued": [message["id"] for message in chat["queue"]], "model": chat["turn_model"],
         })
