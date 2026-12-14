@@ -321,35 +321,14 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stderr, state))
 
     def test_assignment_finds_work_outside_the_waiting_feature(self):
-        repository = "dzackgarza/fixture"
+        repository = "dzackgarza/chat-on-steroids"
         feature = "specs/003-preparation"
-        def edge(number):
-            return {"number": number, "repository": {"nameWithOwner": repository}}
-        def issue(number, title, children=()):
-            return {
-                "id": str(number), "number": number, "databaseId": number,
-                "title": title, "state": "OPEN", "stateReason": None,
-                "body": "Fixture work unit", "url": f"https://github.com/{repository}/issues/{number}",
-                "milestone": None, "labels": {"nodes": []},
-                "subIssues": {"totalCount": len(children), "nodes": [edge(n) for n in children]},
-                "parent": None if children else edge(99),
-                "blockedBy": {"totalCount": 0, "nodes": []},
-            }
-        graph = {"data": {"repository": {"issues": {"nodes": [
-            issue(99, f"Ledger: {repository}", (8, 3)),
-            issue(8, "Service"), issue(3, "Preparation"),
-        ], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
-        pulls = {"data": {"repository": {"defaultBranchRef": {"name": "main"},
-                 "pullRequests": {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
-        bin_dir = self.workspace.parent / "bin"
-        bin_dir.mkdir()
-        gh = bin_dir / "gh"
-        gh.write_text("#!/usr/bin/env python3\nimport sys\n"
-                      "assert sys.argv[1:3] == ['api', 'graphql']\n"
-                      "query = next(arg for arg in sys.argv if arg.startswith('query='))\n"
-                      f"print({json.dumps(graph)!r} if 'issues(states:' in query else {json.dumps(pulls)!r})\n")
-        gh.chmod(0o755)
-        self.env["PATH"] = str(bin_dir) + os.pathsep + self.env["PATH"]
+        plan = self.workspace / feature / "tasks.md"
+        plan.write_text(plan.read_text().replace(
+            "[#3](https://github.com/dzackgarza/fixture/issues/3)",
+            "[#12](https://github.com/dzackgarza/chat-on-steroids/issues/12)",
+        ))
+        self.git("add", str(plan))
 
         service = self.workspace / "specs/009-service/tasks.md"
         service.write_text(service.read_text().replace("- [ ] T004", "- [x] T004"))
