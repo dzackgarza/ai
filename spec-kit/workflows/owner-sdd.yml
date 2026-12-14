@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.2.0
+  version: 7.3.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -28,6 +28,9 @@ inputs:
     type: string
     default: ''
   plan_result:
+    type: string
+    default: ''
+  speckit_review_plan_verdict:
     type: string
     default: ''
   checklist_result:
@@ -471,30 +474,64 @@ steps:
 - id: prepare-plan
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
-    == ''plan'' or ((steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise''
-    or steps.intake.output.choice == ''plan'' or steps.intake.output.choice == ''checklist'' or steps.intake.output.choice
-    == ''tasks'' or steps.intake.output.choice == ''analyze'') and steps.review-specification.output.choice
-    == ''aligned_replan'') }}'
+    == ''plan'' or steps.intake.output.choice == ''checklist'' or steps.intake.output.choice == ''tasks'' or
+    ((steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
+    == ''plan'' or steps.intake.output.choice == ''checklist'' or steps.intake.output.choice == ''tasks'' or
+    steps.intake.output.choice == ''analyze'') and steps.review-specification.output.choice == ''aligned_replan'')
+    }}'
   then:
-  - id: plan
-    type: gate
-    verdict_input: plan_result
-    message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual
-      specification. Reuse valid existing research and plan portions, repair missing or stale obligations.
-      Apply the necessity and cost standard in Review findings to architectural choices: compare against
-      the simplest supported design, justify added mechanisms by actual shortfalls or binding constraints,
-      and do not make an optional optimization a prerequisite for a sufficient baseline. Persist the plan. Decide every open question yourself, with your best judgement, from evidence and existing
-      contracts. Use speckit-flow block only for an unmet external dependency. Before planning, execute the
-      global before_plan hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
-      Use its actual instructions in the current agent, even if the project has no local extensions registry.
-      Reuse the result for unchanged relevant inputs if a native local registration already executed it. Behaviour
-      comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening
-      item that the request does not state, and ask no question about one (runbook, Constitution defaults,
-      Order of development).'
-    options:
-    - planned
-    - reject
-    on_reject: retry
+  - id: plan-review-loop
+    type: do-while
+    condition: '{{ steps.review-plan.output.choice == ''repair'' }}'
+    max_iterations: 3
+    steps:
+    - id: plan
+      type: gate
+      verdict_input: plan_result
+      message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual
+        specification. Reuse valid existing research and plan portions, repair missing or stale obligations.
+        Apply the necessity and cost standard in Review findings to architectural choices: compare against
+        the simplest supported design, justify added mechanisms by actual shortfalls or binding constraints,
+        and do not make an optional optimization a prerequisite for a sufficient baseline. Check each proposed
+        unit and its acceptance against the repository''s actual execution order as directed in the runbook''s
+        Execution order check. Correct ordering defects at their source on repair. Persist the plan. For an
+        unchanged valid plan with no pending edits, submit retained. Otherwise stage the plan and submit planned.
+        Decide every open question yourself, with your best judgement, from evidence and existing contracts.
+        Use speckit-flow block only for an unmet external dependency. Before planning, execute the global before_plan
+        hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
+        Use its actual instructions in the current agent, even if the project has no local extensions registry.
+        Reuse the result for unchanged relevant inputs if a native local registration already executed it.
+        Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target,
+        or hardening item that the request does not state, and ask no question about one (runbook, Constitution
+        defaults, Order of development).'
+      options:
+      - planned
+      - retained
+      - reject
+      on_reject: retry
+    - id: review-plan
+      type: gate
+      verdict_input: speckit_review_plan_verdict
+      message: Review the plan before generating tasks. Use Reviewer invocation and the fixed Plan reviewer
+        prompt in ~/ai/spec-kit/workflows/README.md. Give the fresh reviewer only the specified paths and run
+        ID. Require evidence that each unit can pass acceptance in the actual execution order across features.
+        Save the complete independent report in the run directory and submit its verdict unchanged. A missing
+        or incomplete review cannot approve the plan. On the third repair, record the owners under Review findings.
+        Task generation requires approval.
+      options:
+      - approve
+      - repair
+      - reject
+      on_reject: retry
+  - id: plan-not-approved
+    type: if
+    condition: '{{ steps.review-plan.output.choice != ''approve'' }}'
+    then:
+    - id: planning-not-delivered-failure
+      type: shell
+      strict: true
+      run: printf '%s\n' 'The plan lacks independent approval. Correct the planning findings before generating
+        tasks.' >&2; exit 1
   - id: git-after-plan
     type: if
     condition: '{{ steps.plan.output.choice == ''planned'' }}'
@@ -568,8 +605,9 @@ steps:
     type: gate
     verdict_input: tasks_result
     message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered
-      task list, retaining stable task IDs and verified progress. Include full acceptance obligations and real
-      dependencies. Write each committable unit as a heading `### Unit <n>: <task IDs>`, then a line `Paths:
+      task list, retaining stable task IDs and verified progress. Apply the Execution order check in the runbook.
+      Include full acceptance obligations and real dependencies. Write each committable unit as a
+      heading `### Unit <n>: <task IDs>`, then a line `Paths:
       <path or glob>, ...` that names what the unit changes, then the unit''s task checkboxes (runbook, Native
       Git checkpoints). Where the planned focused selector needs a separate build or dependency preparation,
       declare its exact Focused preparation recipe in the unit before implementation (runbook, Focused feedback
@@ -625,17 +663,22 @@ steps:
         analysis: the whole prompt is the repository path, the feature directory, the path of the recorded original
         request, and the instruction to execute speckit-analyze with required hooks, read-only, against the
         original request and pre-change authority, to apply the necessity and cost standard in Review findings
-        in the runbook, and to return its findings table. Each later analysis checks the repair and is not a
-        new analysis: the whole prompt is those same paths, the paths of the earlier reports and repair evidence,
+        in the runbook, to apply the runbook Execution order check to all units across
+        feature boundaries, and to return the evidence and findings table. Each later analysis checks
+        the repair and is not a new analysis:
+        the whole prompt is those same paths, the paths of the earlier reports and repair evidence,
         the revision range of the repair (possibly empty), and the instruction to apply that same standard and
         the severity rules of speckit-analyze, to reassess the premise of each earlier CRITICAL or HIGH finding
-        and mark it corrected, withdrawn or open with evidence, to report each contradiction that the repair diff
-        introduced, and to report nothing else, read-only. A finding holds the loop open only when it satisfies
+        and mark it corrected, withdrawn or open with evidence, to repeat the Execution order check for affected
+        units and their consumers, to report each contradiction that the repair diff introduced, and
+        to report nothing else, read-only. A finding holds the loop open only when it satisfies
         the necessity and cost standard, is CRITICAL or HIGH and an edit of the artifacts can close it. No other
         finding holds the loop open. Correct a MEDIUM or LOW finding now when a short edit closes it; record each other MEDIUM or LOW finding as one row of
         debt.md in the feature directory. A finding whose only remedy is to do an open task of the task list
-        belongs to the execute stage. A finding that only the owner can decide goes to the owning issue. Submit
-        consistent when no finding holds the loop open; otherwise submit repair with the findings unchanged.
+        belongs to the execute stage only if that task can land before its first use. An impossible order
+        is a HIGH planning finding. Submit repair even when the prerequisite has its own open task. A finding
+        that only the owner can decide goes to the owning issue. Submit consistent when no finding holds the
+        loop open; otherwise submit repair with the findings unchanged.
         Do not ask whether to propose or apply authorized remediation. Decide every open question yourself,
         with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an
         unmet external dependency.'
@@ -694,7 +737,8 @@ steps:
         and you continue the run. Record in the run directory the number of findings of each analysis and the
         cause of the missing convergence. Give each open finding its owner: a correction in place, an open
         task of the task list, a row of debt.md in the feature directory, or a decision that only the owner
-        can make, recorded at the owning issue. Submit continue only when no open finding is without an owner.
+        can make, recorded at the owning issue. Correct any impossible order in planning before continuing.
+        Submit continue only when no open finding is without an owner.
         Use speckit-flow block only for an unmet external dependency.'
       options:
       - continue

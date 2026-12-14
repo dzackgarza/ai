@@ -236,11 +236,11 @@ Intake classifies the actual requirements and current evidence:
 
 | Intake result | Next stage and obligations |
 | --- | --- |
-| `feature` | Design and independently review the feature, specify it and independently review the specification, then plan, checklist, tasks and analysis. |
+| `feature` | Independently review the design, specification and plan before the checklist, tasks and analysis. |
 | `revise` | Reconsider and review the design, revise the governing specification in place, review it and update affected downstream artifacts. |
 | `plan` | Review the actual design and spec before completing the missing/stale plan. |
-| `checklist` | Review the actual design and spec before completing the requirements review. |
-| `tasks` | Review the actual design and spec before completing missing/stale tasks. |
+| `checklist` | Review the actual design, spec and plan before completing the requirements review. |
+| `tasks` | Review the actual design, spec and plan before completing missing or stale tasks. |
 | `analyze` | Review the actual design and spec before analyzing current feature artifacts. |
 | `bug` | Reproduce the failure and commit its meaningful red regression before correction. Establish and review the intended interaction and focused repair contract before implementation. |
 | `design-source` | Design and review the explicitly requested behavior or specification artifact without implementing it. |
@@ -500,6 +500,58 @@ reviews before their next feature planning or implementation action and apply
 the same correction standard. Do not treat a previously accepted internally
 consistent spec as evidence of a reviewed product design.
 
+## Plan review
+
+`owner-sdd` extends Spec Kit's [review-plan gate](https://github.com/github/spec-kit/blob/v1.4.4/workflows/speckit/workflow.yml#L57-L73)
+with independent review and repair. A third `repair` leaves the plan
+unapproved. Follow the [loop bound procedure](#artifact-analysis-and-delivery).
+Use [Reviewer invocation](#reviewer-invocation).
+Substitute only the checkout, run ID and feature directory in the prompt.
+For a follow-up, append only the paths of earlier reports.
+
+### Plan reviewer prompt
+
+```text
+You are the independent plan reviewer for REPOSITORY, run RUN_ID, feature FEATURE.
+Read the original request in .specify/workflows/runs/RUN_ID/request.md and the
+rules, specification and source at its starting revision. Compare the current
+plan with that authority and the reviewed specification. Check that the proposed
+units deliver the requested behavior and that each can pass its acceptance
+checks when it lands. Apply "Execution order check" and "Review findings" in
+~/ai/spec-kit/workflows/README.md. Derive the scope from the actual consumers
+and acceptance checks, including those outside FEATURE.
+Return the execution order evidence and findings table. Return repair for any
+holding finding, otherwise approve. Read only. Do not advance the run.
+```
+
+### Execution order check
+
+Walk the proposed commits in the order the repository will select them.
+Use the repository's ordering authority. Where itree owns traversal, check
+the parent issue's order, GitHub blockers and `itree next`. Within each
+feature, use the first unchecked unit as `speckit-flow bind` would. At plan
+review use the proposed units, even when task IDs do not exist yet.
+
+For **each unit**, trace its real callers and acceptance checks to the
+capabilities they need. Cite the existing implementation or the unit that
+provides each capability before use. Include work within the same commit
+when it can pass acceptance together. Follow those prerequisites across
+features until their availability is established. Check what still depends
+on a component before retiring it. Return these source and unit references
+with the review, including the first use of any unavailable capability.
+
+A missing provider, a cycle or a provider that cannot land in time is a
+holding finding in planning and at least HIGH in artifact analysis. A later
+issue naming the work does not make it available. Correct the order or unit
+boundaries at their owner, preserving the full acceptance and completed work.
+For `speckit-tasks`, include these dependencies in the story dependency graph
+in checked DOT. Compare the graph with the actual selection order.
+
+For a frozen feature run that predates plan review, retain its identity
+and obtain this review before the next task generation or implementation
+action. Include existing tasks in the check. Reuse valid review evidence.
+Return a defective plan to its planning owner for correction.
+
 ## Artifact analysis and delivery
 
 The analysis loop has at most three analyses. The first is a full analysis.
@@ -518,8 +570,11 @@ edit; the next reviewer may withdraw the finding and the loop may converge.
 The author corrects a MEDIUM or LOW finding immediately when a short edit closes it. Each other MEDIUM or LOW
 finding becomes one row of `debt.md` in the feature directory, the ledger of
 technical debt of the feature. A finding whose only remedy is to do an open
-task of the task list belongs to the execute stage. A finding that only the
-owner can decide goes to the owning issue. When the third analysis returns a
+task belongs to execution only when the [execution order check](#execution-order-check)
+shows that the task can land before its first use. Correct an impossible
+order in planning before continuing, including after the third analysis.
+A finding that only the owner can decide goes to the owning issue.
+When the third analysis returns a
 finding that holds the loop open, the author gives each open finding its
 owner at the `analysis-not-converged` gate and continues the run. A run that
 failed at a loop bound retains its work unit and evidence. After diagnosing and
@@ -1440,7 +1495,7 @@ does not edit the reviewed text or publish its annotations.
 ## Review findings
 
 These rules govern each independent review of the general graphs: the product
-design review, the specification review, the contribution audit of
+design review, the specification review, the plan review, the contribution audit of
 `owner-sdd` and the independent reading of the three prose workflows. The artifact analysis
 has the equivalent rules in [Artifact analysis and delivery](#artifact-analysis-and-delivery).
 
@@ -1537,7 +1592,7 @@ recorded at the owning issue. It records the owners in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-product design, specification, artifact analysis, decomposition, writing,
+product design, specification, plan review, artifact analysis, decomposition, writing,
 native research review runs, contribution alignment and delivery re-review.
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
