@@ -9,7 +9,9 @@ import shlex
 import subprocess
 import sys
 import time
+from enum import StrEnum
 from pathlib import Path
+from typing import assert_never
 
 TARGET = "dzackgarza/chat-on-steroids"
 RUNS = Path(".specify/workflows/runs")
@@ -18,6 +20,21 @@ TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
 BOX = re.compile(r"- \[([ xX])\] \**(T\d+[a-z]?)\b")
 END = "<!-- itree-task-document:v1:end -->"
+
+
+class PlanWorkflow(StrEnum):
+    OWNER = "owner-sdd"
+    DECOMPOSE = "decompose"
+
+
+class Operation(StrEnum):
+    GUARD_COMMIT = "guard-commit"
+    GUARD_PUSH = "guard-push"
+    BIND = "bind"
+    VALIDATE = "validate-tasks"
+    PREPARE = "prepare-focused"
+    COMMIT = "commit"
+    PUSH = "push"
 
 
 def git(*args: str, input: str | None = None) -> str:
@@ -144,10 +161,14 @@ def task_graph(run: str, target: str, revision: str, candidate: str | None = Non
 
 def validate_plan(run: str, revision: str) -> dict:
     state = json.loads((RUNS / run / "state.json").read_text())
-    if state["workflow_id"] == "decompose":
-        path = Path(state["inputs"]["feature_directory"]) / "tasks.md"
-    else:
-        path = task_list(run, state, None)
+    workflow = PlanWorkflow(state["workflow_id"])
+    match workflow:
+        case PlanWorkflow.OWNER:
+            path = task_list(run, state, None)
+        case PlanWorkflow.DECOMPOSE:
+            path = Path(state["inputs"]["feature_directory"]) / "tasks.md"
+        case _:
+            assert_never(workflow)
     return task_graph(run, str(path), revision)
 
 
@@ -443,21 +464,22 @@ def execute(operation: str) -> None:
 if __name__ == "__main__":
     try:
         os.chdir(git("rev-parse", "--show-toplevel"))
-        operation = sys.argv[1]
-        if operation == "guard-commit":
-            guard_commit()
-        elif operation == "guard-push":
-            guard_push(sys.argv[2], Path(sys.argv[3]))
-        elif operation == "bind":
-            bind(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
-        elif operation == "validate-tasks":
-            print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
-        elif operation == "prepare-focused":
-            sys.exit(prepare_focused())
-        elif operation in {"commit", "push"}:
-            execute(operation)
-        else:
-            raise ValueError("Unknown native Git operation.")
+        operation = Operation(next(iter(sys.argv[1:]), ""))
+        match operation:
+            case Operation.GUARD_COMMIT:
+                guard_commit()
+            case Operation.GUARD_PUSH:
+                guard_push(sys.argv[2], Path(sys.argv[3]))
+            case Operation.BIND:
+                bind(sys.argv[2], next(iter(sys.argv[3:]), None))
+            case Operation.VALIDATE:
+                print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
+            case Operation.PREPARE:
+                sys.exit(prepare_focused())
+            case Operation.COMMIT | Operation.PUSH:
+                execute(operation)
+            case _:
+                assert_never(operation)
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         print(f"Spec Kit Git gate refused: {error}", file=sys.stderr)
         print("Read AGENTS.md, 'Workflow-owned Git checkpoints' (chat-on-steroids), "

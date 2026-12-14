@@ -389,27 +389,35 @@ class TaskBoundCommitTest(unittest.TestCase):
             ("T002", " ", "first/**", ["T003"], "Consume data", "Read data"),
             ("T003", " ", "second.txt", ["T001"], "Produce data", "Data available"),
         ]).replace("Unit 1: T001", "Unit 1: T001, T002").replace("### Unit 2: T002\nPaths: first/**\n", "")
+        def validate(candidate):
+            path.write_text(candidate)
+            return subprocess.run(
+                ["python3", str(HELPER), "validate-tasks"], cwd=self.workspace,
+                env={**self.env, "SPECKIT_GIT_RUN": run.name}, capture_output=True, text=True,
+            )
+
+        control = validate(TASKS)
+        self.assertEqual(control.returncode, 0, control.stderr)
+        self.assertEqual(json.loads(control.stdout)["ready"][0]["tasks"], ["T001"])
         cases = [
-            (TASKS.replace("prerequisites = []", 'prerequisites = ["T002"]'), "Task cycle"),
-            (grouped, "Commit unit cycle"),
+            (TASKS.replace("prerequisites = []", 'prerequisites = ["T002"]'), ["T001", "T002"]),
+            (grouped, ["T001", "T002", "T003"]),
             (grouped.replace('["T003"]', '[]').replace("prerequisites = []", 'prerequisites = ["T002"]', 1),
-             "must precede"),
-            (TASKS.replace("- [ ] T002", "- [x] T002"), "unfinished"),
-            (TASKS.replace("Unit 2: T002", "Unit 2: T003"), "membership"),
-            (TASKS.replace('["T001"]', '["T001", "T001"]'), "repeats prerequisite"),
-            (TASKS.replace('["T001"]', '["T099"]'), "missing"),
-            (TASKS.replace("    prerequisites = []\n", ""), "unsupported_task_wire"),
-            ("### Unit 1: T001\nPaths: src\n- [ ] T001 Old list\n", "itree v1"),
+             ["T001", "T002"]),
+            (TASKS.replace("- [ ] T002", "- [x] T002"), ["T001", "T002"]),
+            (TASKS.replace("Unit 2: T002", "Unit 2: T003"), ["T002", "T003"]),
+            (TASKS.replace('["T001"]', '["T001", "T001"]'), ["T001", "T002"]),
+            (TASKS.replace('["T001"]', '["T099"]'), ["T002", "T099"]),
+            (TASKS.replace("    prerequisites = []\n", ""), []),
+            ("### Unit 1: T001\nPaths: src\n- [ ] T001 Old list\n", []),
         ]
-        for candidate, reason in cases:
-            with self.subTest(reason=reason):
-                path.write_text(candidate)
-                check = subprocess.run(
-                    ["python3", str(HELPER), "validate-tasks"], cwd=self.workspace,
-                    env={**self.env, "SPECKIT_GIT_RUN": run.name}, capture_output=True, text=True,
-                )
+        for candidate, affected in cases:
+            with self.subTest(candidate=candidate):
+                check = validate(candidate)
                 self.assertEqual(check.returncode, 1, check.stdout)
-                self.assertIn(reason, check.stderr)
+                self.assertIn(f"{feature}/tasks.md", check.stderr)
+                for task in affected:
+                    self.assertIn(task, check.stderr)
 
     def test_grouped_returned_work(self):
         feature = "specs/004-returned"
