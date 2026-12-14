@@ -549,6 +549,64 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(repeated.returncode, 1, repeated.stderr)
         self.assertEqual(json.loads(binding.read_text()), replacement)
 
+    def test_explicit_checkpoint_inputs_and_native_failure_output(self):
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, _ = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        planned = self.git("rev-parse", "HEAD")
+        (self.workspace / "other.txt").write_text("another staged file\n")
+        self.git("add", "other.txt")
+        (self.workspace / "first").mkdir()
+        candidate = self.workspace / "first/a.txt"
+        candidate.write_text("broken\n")
+        hook = self.workspace / ".git/hooks/pre-commit"
+        hook.write_text(
+            f"#!/bin/sh\npython3 '{HELPER}' guard-commit || exit $?\n"
+            "if git show :first/a.txt | grep -qx fixed; then exit 0; fi\n"
+            "printf 'first/a.txt:1: error: rejected\\n' >&2\n"
+            "printf '    explanatory continuation\\nRead systematic-debugging\\n' >&2\n"
+            "exit 17\n"
+        )
+        self.env["SPECKIT_EDITABLE_ROOTS"] = '["first"]'
+        result, _ = self.flow("advance", run_id, state["occurrence_id"], "task_done",
+                              "--path", "other.txt", "--message", "Invalid path")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+        self.assertEqual(json.loads((run / "state.json").read_text())["status"], "paused")
+        result, failed = self.flow(
+            "advance", run_id, state["occurrence_id"], "task_done",
+            "--path", "first/a.txt", "--message", "T001 Write first/a.txt"
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIsNotNone(failed, result.stderr)
+        self.assertEqual(failed["current_step_id"], "git-commit-execute")
+        native = json.loads((run / "state.json").read_text())["step_results"]["git-commit-execute"]["output"]
+        self.assertEqual(failed["failure_output"], native)
+        self.assertIn("explanatory continuation", native["stderr"])
+        self.assertIn("Read systematic-debugging", native["stderr"])
+        _, again = self.flow("next", run_id)
+        self.assertEqual(again["failure_output"], native)
+        self.assertEqual(again["bound_unit"]["tasks"], ["T001"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), planned)
+        result, retry = self.flow("resume", run_id, "--path", "first/a.txt", "--message", "T001 Write first/a.txt")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(retry["failure_output"], json.loads((run / "state.json").read_text())["step_results"]["git-commit-execute"]["output"])
+        candidate.write_text("fixed\n")
+        result, landed = self.flow("resume", run_id, "--path", "first/a.txt", "--message", "T001 Write first/a.txt")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        revision = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(revision, planned)
+        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), revision)
+        self.assertEqual(sorted(self.git("show", "--format=", "--name-only", revision).splitlines()),
+                         ["first/a.txt", "specs/001-fixture/tasks.md"])
+        self.assertIn("Spec-Kit-Tasks: T001", self.git("show", "-s", "--format=%B", revision))
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+        self.assertFalse((run / "binding.json").exists())
+
     def test_two_units_land_as_two_bound_commits(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)
         run_id = state["run_id"]

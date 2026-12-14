@@ -1018,6 +1018,13 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
     if include_context and "work" not in context["missing"]:
         context["current_work"] = Path(context["work"]).read_text()
     state["resume_context"] = context
+    unit = run_directory(run_id) / "binding.json"
+    if unit.is_file():
+        state["bound_unit"] = json.loads(unit.read_text())
+    if state["status"] == "failed":
+        failed = json.loads((run_directory(run_id) / "state.json").read_text())["step_results"].get(state["current_step_id"], {})
+        if failed.get("type") == "shell" and isinstance(failed.get("output"), dict):
+            state["failure_output"] = failed["output"]
     block_reason = inputs.get("block_reason", "")
     state["execution_state"] = (
         ("ready" if gate else "engine_paused")
@@ -1164,6 +1171,10 @@ def main() -> None:
         help="Resume a failed or interrupted native engine step without submitting a stage verdict.",
     )
     recover.add_argument("run_id")
+    for checkpoint in (advance, recover):
+        checkpoint.add_argument("--path", dest="paths", action="append", metavar="FILE",
+                                help="Stage this explicit changed file for the native task checkpoint (repeatable).")
+        checkpoint.add_argument("--message", help="Commit message for explicit checkpoint paths.")
     for name, help_text in (
         ("statement-inputs", "Validate the native statement workflow's mathematical assignment."),
         ("proof-inputs", "Validate a completed statement output before native proof work."),
@@ -1698,6 +1709,17 @@ def main() -> None:
             raise SystemExit(
                 "Only a failed or interrupted engine step may be resumed without a stage verdict."
             )
+        if getattr(args, "paths", None) is not None or getattr(args, "message", None) is not None:
+            if not args.paths or not args.message:
+                raise SystemExit("Use --path FILE (repeatable) together with --message.")
+            if args.command == "advance" and args.result not in {"task_done", "executed"}:
+                raise SystemExit("Checkpoint paths require a task completion verdict.")
+            prepared = subprocess.run(
+                ["python3", str(DEFINITIONS / "git-stage.py"), "stage-unit", args.run_id,
+                 args.message, *args.paths]
+            )
+            if prepared.returncode:
+                raise SystemExit(prepared.returncode)
         options = [
             part
             for name, value in inputs.items()

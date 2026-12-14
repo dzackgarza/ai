@@ -37,6 +37,7 @@ class Operation(StrEnum):
     ADMIT = "admit-unit"
     VALIDATE = "validate-tasks"
     PREPARE = "prepare-focused"
+    STAGE_UNIT = "stage-unit"
     COMMIT = "commit"
     PUSH = "push"
 
@@ -468,6 +469,51 @@ def tick(text: str, tasks: set[str], mark: str) -> str:
     return "\n".join(lines)
 
 
+def stage_unit(run: str, message: str, paths: list[str]) -> None:
+    """Prepare the existing native checkpoint from the author's explicit paths."""
+    if not re.fullmatch(r"[a-f0-9-]+", run):
+        raise ValueError("Use an actual native workflow run ID.")
+    directory = RUNS / run
+    state = json.loads((directory / "state.json").read_text())
+    step = state["current_step_id"].split(":")
+    if state["workflow_id"] != "owner-sdd" or not (
+        (state["status"] == "paused" and "execute" in step)
+        or (state["status"] == "failed" and "git-commit-execute" in step)
+    ):
+        raise ValueError("Checkpoint inputs belong to a bound implementation or failed commit step.")
+    binding = json.loads((directory / "binding.json").read_text())
+    tasks = Path(binding["feature"]) / "tasks.md"
+    paths = list(dict.fromkeys(paths))
+    if not message.strip() or not paths:
+        raise ValueError("Supply changed file paths and a commit message.")
+    root = Path.cwd().resolve()
+    configured = os.environ.get("SPECKIT_EDITABLE_ROOTS")
+    roots = [root / path for path in json.loads(configured)] if configured else None
+    for name in paths:
+        path = Path(name)
+        if (
+            path.is_absolute() or ".." in path.parts or ".git" in path.parts
+            or "\n" in name or path == tasks or path.is_dir()
+        ):
+            raise ValueError(f"Specify an individual repository-relative changed file: {name}")
+        if roots is not None and (
+            (root / path).resolve() != root / path
+            or not any((root / path).is_relative_to(allowed) for allowed in roots)
+        ):
+            raise ValueError(f"Path is outside the worker's editable directories: {name}")
+    text = tasks.read_text()
+    checked = set(binding["tasks"])
+    original = tick(text, checked, " ")
+    returned = returned_unit(git("show", f"HEAD:{tasks}"), original.strip())
+    if returned.get("returned") != binding.get("returned"):
+        raise ValueError(f"{tasks} has changed outside the bound unit.")
+    subprocess.run(["git", "--literal-pathspecs", "add", "--", *paths], check=True)
+    tasks.write_text(tick(original, checked, "x"))
+    subprocess.run(["git", "--literal-pathspecs", "add", "-f", "--", str(tasks)], check=True)
+    (directory / "commit-paths.txt").write_text("\n".join(paths) + "\n")
+    (directory / "commit-message.txt").write_text(message + "\n")
+
+
 def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
     listing = RUNS / run / "commit-paths.txt"
     if not listing.is_file():
@@ -703,6 +749,8 @@ if __name__ == "__main__":
                 print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
             case Operation.PREPARE:
                 sys.exit(prepare_focused())
+            case Operation.STAGE_UNIT:
+                stage_unit(sys.argv[2], sys.argv[3], sys.argv[4:])
             case Operation.COMMIT | Operation.PUSH:
                 execute(operation)
             case _:

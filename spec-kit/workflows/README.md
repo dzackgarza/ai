@@ -131,7 +131,20 @@ run land the provider, then bind again. A review can return work by inserting
 one unchecked unit before the end marker. Bind it before editing.
 
 The agent stages its changes and its
-task checkboxes and lists its files in `commit-paths.txt`. The commit holds
+task checkboxes and lists its files in `commit-paths.txt`. Alternatively,
+the ordinary native CLI accepts explicit checkpoint inputs at a bound task
+boundary: `speckit-flow advance RUN_ID OCCURRENCE RESULT --path FILE --message MESSAGE`
+(repeat `--path` for each changed file). On a failed commit,
+`speckit-flow resume RUN_ID --path FILE --message MESSAGE` stages the
+corrected explicit file selection. Both forms use the same native Git
+checkpoint and acceptance; a failed push takes the ordinary resume without
+new checkpoint inputs. Restricted launchers can provide trusted
+`SPECKIT_EDITABLE_ROOTS` as a JSON list of repository-relative writable
+directories for these explicit file inputs. Task scope does not control
+filesystem permissions. The native result exposes the existing
+`bound_unit` and, for a failed shell step, its recorded `failure_output`
+including stdout, stderr and exit code.
+The commit holds
 exactly the listed files and `tasks.md`, taken from the index; every other
 staged entry stays staged. The commit refuses a listed file that only units
 not yet landed declare. It lands a file that no unit declares with a
