@@ -23,7 +23,7 @@ def write_graph(graph: nx.DiGraph, path: Path) -> None:
     subprocess.run(["acyclic", "-n", path], check=True)
 
 
-def validate(target: str, documents: dict, output: str) -> dict:
+def validate(target: str | None, documents: dict, output: str) -> dict:
     owners: dict[str, list[str]] = {}
     records: dict[str, TaskRecord] = {}
     groups: dict[str, str] = {}
@@ -80,19 +80,33 @@ def validate(target: str, documents: dict, output: str) -> dict:
     check_cycles(tasks, "Task")
     check_cycles(units, "Commit unit")
     write_graph(tasks, Path(output))
-    ready = []
-    waiting = []
-    for unit in documents[target]["units"]:
-        members = [f"{target}:{task}" for task in unit["tasks"]]
-        if records[members[0]].state == "complete":
-            continue
-        missing = sorted({dep for node in members for dep in tasks.predecessors(node)
-                          if dep not in members and records[dep].state != "complete"})
-        if missing:
-            waiting.append(f"{groups[members[0]]} requires " + ", ".join(missing))
-        else:
-            ready.append(unit)
-    return {"ready": ready, "waiting": waiting}
+    ready: dict[str, list[dict]] = {}
+    waiting: dict[str, list[str]] = {}
+    for path, document in documents.items():
+        ready[path] = []
+        waiting[path] = []
+        for unit in document["units"]:
+            members = [f"{path}:{task}" for task in unit["tasks"]]
+            if records[members[0]].state == "complete":
+                continue
+            missing = sorted({dep for node in members for dep in tasks.predecessors(node)
+                              if dep not in members and records[dep].state != "complete"})
+            if missing:
+                waiting[path].append(f"{groups[members[0]]} requires " + ", ".join(missing))
+            else:
+                ready[path].append(unit)
+    by_issue = {}
+    for issue, paths in owners.items():
+        if len(paths) != 1:
+            raise ValueError(f"{issue} has multiple local plans {paths}")
+        path = paths[0]
+        if ready[path]:
+            by_issue[issue] = {"feature": str(Path(path).parent), **ready[path][0]}
+    if target is None:
+        return {"ready_by_issue": by_issue, "ready": ready, "waiting": {
+            issue: waiting[paths[0]] for issue, paths in owners.items() if issue not in by_issue
+        }}
+    return {"ready": ready[target], "waiting": waiting[target], "ready_by_issue": by_issue}
 
 
 if __name__ == "__main__":

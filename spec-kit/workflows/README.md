@@ -217,6 +217,21 @@ workflow. Missing installation is a prerequisite, not a bypass.
 
 ## Single entry point
 
+For a repository-wide software assignment, run `speckit-flow assign OWNER/REPO`
+in the checkout. It reads live itree order, committed task prerequisites
+and native runs. Check active writers and owner pauses. Pass
+`--busy specs/FEATURE` for each unavailable feature. The query reserves
+nothing. Inspect the returned paths for conflicts before acting.
+
+Follow the returned `command` to start or resume the owning run. Keep its
+binding if present. At execution, use `speckit-flow bind RUN_ID --feature
+FEATURE` for an unbound unit. Verify the selection against the current
+assignment before editing. Follow the native gates through acceptance.
+If a genuine external dependency stops that run, preserve the evidence
+and binding, record the block and query again in the same wake. If
+`command` is null, inspect `skipped` and report the remaining dependencies.
+An existing assignment to a specific feature stays in that feature.
+
 ```sh
 speckit-flow start WORK_UNIT
 speckit-flow start --workflow source-transfer WORK_UNIT

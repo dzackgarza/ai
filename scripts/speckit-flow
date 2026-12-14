@@ -1116,6 +1116,9 @@ def main() -> None:
     allocator.add_argument("--lanes", type=Path, required=True, help="The cycle's openmath-lanes snapshot.")
     allocator.add_argument("repository", nargs="?", help="OWNER/REPO whose ready entry starts now.")
     allocator.add_argument("--holder", help="The idle chat that receives the printed line.")
+    assignment = commands.add_parser("assign", help="Find the first available planned task in live itree order.")
+    assignment.add_argument("repository", metavar="OWNER/REPO")
+    assignment.add_argument("--busy", action="append", default=[], metavar="FEATURE", help="Exclude an occupied or owner-paused feature for this query.")
     commands.add_parser(
         "reclaim",
         help="Remove each linked worktree of this repository that is clean, pushed and has no open run; "
@@ -1196,6 +1199,10 @@ def main() -> None:
         else:
             allocate_cycle(args.lanes)
         return
+    if args.command == "assign":
+        os.environ.pop("VIRTUAL_ENV", None)
+        os.execvp("uv", ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
+                         str(DEFINITIONS / "git-stage.py"), "assign", args.repository, *args.busy])
     if args.command == "bind":
         os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, *([args.feature] if args.feature else [])])
     if args.command == "check-proof":

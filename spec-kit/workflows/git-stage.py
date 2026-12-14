@@ -8,6 +8,7 @@ import re
 import shlex
 import subprocess
 import sys
+import tempfile
 import time
 from enum import StrEnum
 from pathlib import Path
@@ -31,6 +32,7 @@ class Operation(StrEnum):
     GUARD_COMMIT = "guard-commit"
     GUARD_PUSH = "guard-push"
     BIND = "bind"
+    ASSIGN = "assign"
     VALIDATE = "validate-tasks"
     PREPARE = "prepare-focused"
     COMMIT = "commit"
@@ -128,14 +130,16 @@ def task_list(run: str, state: dict, supplied: str | None) -> Path:
     return path
 
 
-def task_graph(run: str, target: str, revision: str, candidate: str | None = None) -> dict:
+def task_documents(revision: str, target: str | None = None, candidate: str | None = None) -> dict:
     if revision == "worktree":
         paths = {str(path) for path in Path("specs").glob("*/tasks.md")}
     else:
         paths = {path for path in git("ls-tree", "-r", "--name-only", revision, "--", "specs").splitlines()
                  if re.fullmatch(r"specs/[^/]+/tasks\.md", path)}
+    if target:
+        paths.add(target)
     documents = {}
-    for path in sorted(paths | {target}):
+    for path in sorted(paths):
         if path == target and candidate is not None:
             source = candidate
         elif revision == "worktree":
@@ -148,6 +152,11 @@ def task_graph(run: str, target: str, revision: str, candidate: str | None = Non
             documents[path] = {"source": source, "units": units(source)}
         except ValueError as error:
             raise ValueError(f"{path} {error}. Check the itree v1 plan.") from error
+    return documents
+
+
+def task_graph(run: str, target: str, revision: str, candidate: str | None = None) -> dict:
+    documents = task_documents(revision, target, candidate)
     project = Path(__file__).resolve().parent
     result = subprocess.run(
         ["uv", "run", "--locked", "--project", project, "python", project / "task_graph.py"],
@@ -157,6 +166,67 @@ def task_graph(run: str, target: str, revision: str, candidate: str | None = Non
     if result.returncode:
         raise ValueError(result.stderr.strip())
     return json.loads(result.stdout)
+
+
+def assign(repository: str, busy: set[str]) -> dict:
+    from itree.cli import GithubApi, build_dag, get_repo_root
+    from itree.readiness import ready_work_units
+    from task_graph import validate
+
+    repo, root = get_repo_root(repository)
+    dag = build_dag(repo)
+    pending = GithubApi.from_repo_ref(repo).pending_closing_prs()
+    revision = git("rev-parse", "HEAD")
+    with tempfile.TemporaryDirectory() as temporary:
+        graph = validate(None, task_documents(revision), str(Path(temporary) / "dependencies.dot"))
+    states = [json.loads(path.read_text()) for path in sorted(RUNS.glob("*/state.json"))]
+    superseded = {state["inputs"].get("supersedes") for state in states}
+    runs = {}
+    for state in states:
+        if state["workflow_id"] != "owner-sdd" or state["status"] == "completed" or state["run_id"] in superseded:
+            continue
+        directory = RUNS / state["run_id"]
+        names = {state["inputs"]["work_unit"].casefold()}
+        if (directory / "feature").exists():
+            names.add((directory / "feature").read_text().strip().casefold())
+        binding = directory / "binding.json"
+        bound = json.loads(binding.read_text()) if binding.exists() else None
+        if bound:
+            names.add(bound["feature"].casefold())
+        runs[directory] = names, state, bound
+    skipped = {}
+    for node in ready_work_units(dag.materialize_root(root), dag):
+        if node.issue.repository_slug.casefold() != repo.slug.casefold() or node.issue.number in pending:
+            continue
+        issue = f"{repo.slug.casefold()}#{node.issue.number}"
+        unit = graph["ready_by_issue"].get(issue)
+        if not unit:
+            skipped[issue] = graph["waiting"].get(issue, ["No local task plan"]) or ["No unfinished unit"]
+            continue
+        feature = unit["feature"]
+        names = {issue, feature.casefold(), node.issue.html_url.casefold()}
+        owners = [directory for directory, (identities, _, _) in runs.items() if identities & names]
+        if feature in busy or len(owners) > 1:
+            skipped[issue] = [f"{feature} unavailable", *[owner.name for owner in owners]]
+            continue
+        result = {"issue": issue, "base_sha": revision, "skipped": skipped}
+        if not owners:
+            return {**result, **unit, "run_id": None, "command": f"speckit-flow start {issue}"}
+        directory = owners[0]
+        _, state, bound = runs[directory]
+        block = directory / "block"
+        reason = block.read_text().strip() if block.exists() else state["inputs"].get("block_reason")
+        if reason or (directory / "holder").exists() or state["status"] not in {"paused", "failed"}:
+            skipped[issue] = [directory.name, reason or "Run occupied"]
+            continue
+        if bound:
+            selected = {k: v for k, v in bound.items() if k not in {"feature", "base_sha", "returned"}}
+            if bound["feature"] != feature or selected not in graph["ready"][f"{feature}/tasks.md"]:
+                skipped[issue] = [directory.name, "Bound unit unavailable"]
+                continue
+            unit = {"feature": feature, **selected}
+        return {**result, **unit, "run_id": directory.name, "command": f"speckit-flow next {directory.name}"}
+    return {"command": None, "base_sha": revision, "skipped": skipped}
 
 
 def validate_plan(run: str, revision: str) -> dict:
@@ -472,6 +542,8 @@ if __name__ == "__main__":
                 guard_push(sys.argv[2], Path(sys.argv[3]))
             case Operation.BIND:
                 bind(sys.argv[2], next(iter(sys.argv[3:]), None))
+            case Operation.ASSIGN:
+                print(json.dumps(assign(sys.argv[2], set(sys.argv[3:]))))
             case Operation.VALIDATE:
                 print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
             case Operation.PREPARE:
