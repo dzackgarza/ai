@@ -73,6 +73,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             (None, None, None),
             (ordered[0], (0, "", ""), json.JSONDecodeError),
             (ordered[1], (0, "not JSON", ""), json.JSONDecodeError),
+            (ordered[1], (1, '{"_tag":"SessionNotFoundError"}', "HTTP 404 Not Found\n"), subprocess.CalledProcessError),
             (ordered[2], (1, '{"_tag":"AutomationNotFoundError"}', "HTTP 404 Not Found\n"), subprocess.CalledProcessError),
             (ordered[5], (0, "", ""), json.JSONDecodeError),
             (ordered[6], (0, "", ""), json.JSONDecodeError),
