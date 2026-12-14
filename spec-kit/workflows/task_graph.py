@@ -103,7 +103,8 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
         if ready[path]:
             by_issue[issue] = {"feature": str(Path(path).parent), **ready[path][0]}
     if target is None:
-        return {"ready_by_issue": by_issue, "ready": ready, "waiting": {
+        return {"ready_by_issue": by_issue, "ready": ready,
+                "feature_by_issue": {issue: str(Path(paths[0]).parent) for issue, paths in owners.items()}, "waiting": {
             issue: waiting[paths[0]] for issue, paths in owners.items() if issue not in by_issue
         }}
     return {"ready": ready[target], "waiting": waiting[target], "ready_by_issue": by_issue}

@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 from typing import assert_never
@@ -33,6 +34,7 @@ class Operation(StrEnum):
     GUARD_PUSH = "guard-push"
     BIND = "bind"
     ASSIGN = "assign"
+    ADMIT = "admit-unit"
     VALIDATE = "validate-tasks"
     PREPARE = "prepare-focused"
     COMMIT = "commit"
@@ -117,6 +119,11 @@ def task_list(run: str, state: dict, supplied: str | None) -> Path:
     if route not in TASK_ROUTES:
         raise ValueError(f"Run {run} is on the {route} route, which has no task list and needs no binding.")
     record = RUNS / run / "feature"
+    selected = state["inputs"].get("feature_directory")
+    if selected:
+        if supplied and Path(supplied) != Path(selected):
+            raise ValueError(f"Run {run} owns {selected}, not {supplied}.")
+        return Path(selected) / "tasks.md"
     if supplied:
         record.write_text(supplied + "\n")
     unit = Path(state["inputs"]["work_unit"])
@@ -168,64 +175,154 @@ def task_graph(run: str, target: str, revision: str, candidate: str | None = Non
     return json.loads(result.stdout)
 
 
-def assign(repository: str, busy: set[str]) -> dict:
-    from itree.cli import GithubApi, build_dag, get_repo_root
-    from itree.readiness import ready_work_units
+def assignment_graph(revision: str) -> dict:
     from task_graph import validate
 
-    repo, root = get_repo_root(repository)
-    dag = build_dag(repo)
-    pending = GithubApi.from_repo_ref(repo).pending_closing_prs()
-    revision = git("rev-parse", "HEAD")
     with tempfile.TemporaryDirectory() as temporary:
-        graph = validate(None, task_documents(revision), str(Path(temporary) / "dependencies.dot"))
+        return validate(None, task_documents(revision), str(Path(temporary) / "dependencies.dot"))
+
+
+@dataclass(frozen=True)
+class AssignmentRun:
+    directory: Path
+    names: set[str]
+    tasks: list[str]
+    binding: dict | None
+    reason: str
+    occupied: bool
+    step: str
+    landed: set[str]
+
+
+def assignment_runs() -> list[AssignmentRun]:
     states = [json.loads(path.read_text()) for path in sorted(RUNS.glob("*/state.json"))]
     superseded = {state["inputs"].get("supersedes") for state in states}
-    runs = {}
+    runs = []
     for state in states:
-        if state["workflow_id"] != "owner-sdd" or state["status"] == "completed" or state["run_id"] in superseded:
+        if state["workflow_id"] != "owner-sdd" or state["status"] in {"completed", "aborted"} or state["run_id"] in superseded:
             continue
         directory = RUNS / state["run_id"]
-        names = {state["inputs"]["work_unit"].casefold()}
+        inputs = state["inputs"]
+        names = {inputs["work_unit"].casefold()}
+        if inputs.get("feature_directory"):
+            names.add(inputs["feature_directory"].casefold())
         if (directory / "feature").exists():
             names.add((directory / "feature").read_text().strip().casefold())
         binding = directory / "binding.json"
         bound = json.loads(binding.read_text()) if binding.exists() else None
         if bound:
             names.add(bound["feature"].casefold())
-        runs[directory] = names, state, bound
+        tasks = inputs["task_ids"].split(",") if inputs.get("task_ids") else bound["tasks"] if bound else []
+        block = directory / "block"
+        reason = block.read_text().strip() if block.exists() else inputs.get("block_reason", "")
+        occupied = (directory / "holder").exists() or state["status"] not in {"paused", "failed"}
+        ledger = directory / "units.jsonl"
+        landed = {task for line in ledger.read_text().splitlines() for task in json.loads(line)["tasks"]} if ledger.exists() else set()
+        runs.append(AssignmentRun(directory, names, tasks, bound, reason, occupied, state["current_step_id"], landed))
+    return runs
+
+
+def dirty_paths(feature: str, paths: list[str]) -> list[str]:
+    return git("status", "--porcelain=v1", "--untracked-files=all", "--",
+               *(f":(glob){path}" for path in [f"{feature}/tasks.md", *paths])).splitlines()
+
+
+def feature_owners(feature: str, issue: str, runs: list[AssignmentRun]) -> list[AssignmentRun]:
+    repo, number = issue.rsplit("#", 1)
+    names = {feature.casefold(), issue.casefold(), f"https://github.com/{repo}/issues/{number}".casefold()}
+    return [row for row in runs if row.names & names]
+
+
+def assignment_owner(feature: str, issue: str, unit: dict, ready: list[dict], runs: list[AssignmentRun]) -> tuple[Path | None, list[str]]:
+    owners = feature_owners(feature, issue, runs)
+    if any(row.occupied for row in owners):
+        return None, ["Feature has an active writer", *[row.directory.name for row in owners if row.occupied]]
+    matching = [row for row in owners if not row.tasks or set(row.tasks) & set(unit["tasks"])]
+    if len(matching) > 1:
+        return None, ["Competing native owners", *[row.directory.name for row in matching]]
+    if matching:
+        owner = matching[0]
+        if owner.reason:
+            return None, [owner.directory.name, owner.reason]
+        if owner.tasks and not set(unit["tasks"]) <= set(owner.tasks):
+            return None, [owner.directory.name, "Assigned unit changed"]
+        if not owner.tasks and unit != ready[0]:
+            return None, [owner.directory.name, "Unbound feature run must bind its first ready unit"]
+        if owner.binding and {k: v for k, v in owner.binding.items() if k not in {"feature", "base_sha", "returned"}} != unit:
+            return None, [owner.directory.name, "Bound unit unavailable"]
+        return owner.directory, []
+    dirty = dirty_paths(feature, unit["paths"])
+    if dirty:
+        return None, ["Unowned changes intersect the new unit", *dirty]
+    return None, []
+
+
+def admit_unit(issue: str, feature: str, tasks: str) -> None:
+    graph = assignment_graph(git("rev-parse", "HEAD"))
+    first = graph["ready_by_issue"].get(issue.casefold())
+    if first is None or first["feature"] != feature:
+        raise ValueError(f"{issue} has no ready plan at {feature}")
+    ready = graph["ready"][f"{feature}/tasks.md"]
+    selected = [unit for unit in ready if unit["tasks"] == tasks.split(",")]
+    if len(selected) != 1:
+        raise ValueError(f"{feature}:{tasks} is not one committed ready unit")
+    owner, reason = assignment_owner(feature, issue, selected[0], ready, assignment_runs())
+    if reason or owner is not None:
+        raise ValueError("Cannot start this unit: " + "; ".join(reason or [f"Resume {owner.name}"]))
+
+
+def assign(repository: str, busy: set[str]) -> dict:
+    from itree.cli import GithubApi, build_dag, get_repo_root
+    from itree.readiness import ready_work_units
+
+    repo, root = get_repo_root(repository)
+    dag = build_dag(repo)
+    pending = GithubApi.from_repo_ref(repo).pending_closing_prs()
+    revision = git("rev-parse", "HEAD")
+    graph = assignment_graph(revision)
+    runs = assignment_runs()
     skipped = {}
     for node in ready_work_units(dag.materialize_root(root), dag):
         if node.issue.repository_slug.casefold() != repo.slug.casefold() or node.issue.number in pending:
             continue
         issue = f"{repo.slug.casefold()}#{node.issue.number}"
-        unit = graph["ready_by_issue"].get(issue)
-        if not unit:
-            skipped[issue] = graph["waiting"].get(issue, ["No local task plan"]) or ["No unfinished unit"]
+        feature = graph["feature_by_issue"].get(issue)
+        if not feature:
+            skipped[issue] = ["No local task plan"]
             continue
-        feature = unit["feature"]
-        names = {issue, feature.casefold(), node.issue.html_url.casefold()}
-        owners = [directory for directory, (identities, _, _) in runs.items() if identities & names]
-        if feature in busy or len(owners) > 1:
-            skipped[issue] = [f"{feature} unavailable", *[owner.name for owner in owners]]
+        if feature in busy:
+            skipped[issue] = [f"{feature} unavailable"]
             continue
-        result = {"issue": issue, "base_sha": revision, "skipped": skipped}
-        if not owners:
-            return {**result, **unit, "run_id": None, "command": f"speckit-flow start {issue}"}
-        directory = owners[0]
-        _, state, bound = runs[directory]
-        block = directory / "block"
-        reason = block.read_text().strip() if block.exists() else state["inputs"].get("block_reason")
-        if reason or (directory / "holder").exists() or state["status"] not in {"paused", "failed"}:
-            skipped[issue] = [directory.name, reason or "Run occupied"]
-            continue
-        if bound:
-            selected = {k: v for k, v in bound.items() if k not in {"feature", "base_sha", "returned"}}
-            if bound["feature"] != feature or selected not in graph["ready"][f"{feature}/tasks.md"]:
-                skipped[issue] = [directory.name, "Bound unit unavailable"]
+        ready = graph["ready"][f"{feature}/tasks.md"]
+        owners = feature_owners(feature, issue, runs)
+        pending_tasks = unchecked(git("show", f"{revision}:{feature}/tasks.md"))
+        for owner in owners:
+            if owner.occupied or owner.reason or owner.binding or not owner.landed:
                 continue
-            unit = {"feature": feature, **selected}
-        return {**result, **unit, "run_id": directory.name, "command": f"speckit-flow next {directory.name}"}
+            finishing = owner.tasks and set(owner.tasks) <= owner.landed and not set(owner.tasks) & pending_tasks
+            finalizing = not ready and not graph["waiting"].get(issue) and "execute" not in owner.step.split(":")
+            if finishing or finalizing:
+                if any(row.occupied for row in owners):
+                    break
+                return {"issue": issue, "feature": feature, "tasks": owner.tasks or sorted(owner.landed),
+                        "base_sha": revision, "skipped": skipped, "run_id": owner.directory.name,
+                        "command": shlex.join(["speckit-flow", "next", owner.directory.name])}
+        if not ready:
+            skipped[issue] = graph["waiting"].get(issue) or ["No unfinished unit"]
+            continue
+        for unit in ready:
+            tasks = ",".join(unit["tasks"])
+            if f"{feature}:{tasks}" in busy:
+                skipped.setdefault(issue, []).append(f"{feature}:{tasks} unavailable")
+                continue
+            owner, reason = assignment_owner(feature, issue, unit, ready, runs)
+            if reason:
+                skipped.setdefault(issue, []).extend([f"Unit {unit['unit']} ({tasks})", *reason])
+                continue
+            command = shlex.join(["speckit-flow", "next", owner.name]) if owner else shlex.join(
+                ["speckit-flow", "start", "--feature", feature, "--tasks", tasks, issue])
+            return {"issue": issue, "base_sha": revision, "skipped": skipped, "feature": feature,
+                    **unit, "run_id": owner.name if owner else None, "command": command}
     return {"command": None, "base_sha": revision, "skipped": skipped}
 
 
@@ -272,11 +369,20 @@ def replaced_by_decomposition(state: dict, binding: dict, feature: str, planned:
     )
 
 
-def bind(run: str, supplied: str | None) -> None:
+def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> None:
     state = json.loads((RUNS / run / "state.json").read_text())
     binding = RUNS / run / "binding.json"
     previous = json.loads(binding.read_text()) if binding.exists() else None
-    path = task_list(run, state, None if previous is not None else supplied)
+    assigned = state["inputs"].get("task_ids", "")
+    recover_scope = bool(supplied_tasks and not assigned and previous is None
+                         and state["status"] == "paused" and state["current_step_id"] == "intake"
+                         and state["inputs"].get("block_reason") and supplied)
+    if supplied_tasks and not recover_scope and supplied_tasks != assigned:
+        raise ValueError("Use the exact task scope of the native assignment.")
+    if recover_scope:
+        path = Path(supplied) / "tasks.md"
+    else:
+        path = task_list(run, state, None if previous is not None else supplied)
     text = path.read_text().strip()
     planned = units(text)
     if previous is not None and (
@@ -289,7 +395,23 @@ def bind(run: str, supplied: str | None) -> None:
     graph = task_graph(run, str(path), base, text)
     if not graph["ready"]:
         raise ValueError("\n".join(graph["waiting"]) or f"{path} has no unfinished unit.")
-    unit = graph["ready"][0]
+    scope = supplied_tasks if recover_scope else assigned
+    ready = graph["ready"]
+    if scope:
+        selected = set(scope.split(","))
+        if returned and not (selected & unchecked(git("show", f"{base}:{path}"))):
+            ready = [unit for unit in ready if unit == planned[-1]]
+        else:
+            ready = [unit for unit in ready if set(unit["tasks"]) <= selected]
+        if not ready:
+            raise ValueError(f"{path}: the assigned tasks {scope} are not ready.")
+    unit = ready[0]
+    if recover_scope:
+        issue = state["inputs"]["work_unit"].casefold()
+        owner = graph["ready_by_issue"].get(issue)
+        if owner is None or owner["feature"] != str(path.parent) or unit["tasks"] != supplied_tasks.split(","):
+            raise ValueError("The blocked intake must bind the exact previously assigned unit of its owning issue.")
+        (RUNS / run / "feature").write_text(str(path.parent) + "\n")
     if returned and unit != planned[-1]:
         raise ValueError(f"Complete the ready unit {unit['unit']} before adding another unit.")
     record = {**unit, **returned, "base_sha": base, "feature": str(path.parent)}
@@ -403,6 +525,23 @@ def commit_index(message: str, env: dict[str, str] | None = None) -> dict[str, s
     return {"commit": revision, "tree": tree, "parent": parent}
 
 
+def commit_paths(message: str, paths: list[str], validate_run: str | None = None) -> dict:
+    index = Path(git("rev-parse", "--git-path", "speckit-unit-index")).resolve()
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    raw = git("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "--", *paths).split("\0")
+    entries = "".join(f"{meta.split()[1]} {meta.split()[3]}\t{path}\n" for meta, path in zip(raw[0::2], raw[1::2]))
+    try:
+        subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
+        subprocess.run(["git", "update-index", "--index-info"], input=entries, text=True, env=env, check=True)
+        if validate_run:
+            candidate = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
+            validate_plan(validate_run, candidate)
+        result = commit_index(message, env)
+    finally:
+        index.unlink(missing_ok=True)
+    return result
+
+
 def commit_unit(run: str, step: str, message: str) -> dict:
     binding_path = RUNS / run / "binding.json"
     if not binding_path.is_file():
@@ -413,16 +552,7 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     trailers = [f"Spec-Kit-Run: {run}", f"Spec-Kit-Step: {step}", f"Spec-Kit-Tasks: {', '.join(binding['tasks'])}"]
     if undeclared:
         trailers.append(f"Spec-Kit-Undeclared: {', '.join(undeclared)}")
-    index = Path(git("rev-parse", "--git-path", "speckit-unit-index")).resolve()
-    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
-    raw = git("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "--", *paths).split("\0")
-    entries = "".join(f"{meta.split()[1]} {meta.split()[3]}\t{path}\n" for meta, path in zip(raw[0::2], raw[1::2]))
-    try:
-        subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
-        subprocess.run(["git", "update-index", "--index-info"], input=entries, text=True, env=env, check=True)
-        result = commit_index(body + "\n\n" + "\n".join(trailers) + "\n", env)
-    finally:
-        index.unlink(missing_ok=True)
+    result = commit_paths(body + "\n\n" + "\n".join(trailers) + "\n", paths)
     with (RUNS / run / "units.jsonl").open("a") as ledger:
         ledger.write(json.dumps({"unit": binding["unit"], "tasks": binding["tasks"], "sha": result["commit"]}) + "\n")
     binding_path.unlink()
@@ -485,11 +615,14 @@ def guard_push(url: str, refs: Path) -> None:
 
 def execute(operation: str) -> None:
     remote = destination()
-    if operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") in {
+    validating = operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") in {
         "git-commit-tasks", "git-commit-repair-artifacts", "git-commit-write-tasks",
-    }:
+    }
+    if validating:
         run, _ = active_stage(operation)
-        validate_plan(run, git("write-tree") if remote else "worktree")
+        state = json.loads((RUNS / run / "state.json").read_text())
+        if not state["inputs"].get("task_ids") or remote is None:
+            validate_plan(run, git("write-tree") if remote else "worktree")
     if remote is None:
         print(json.dumps({"skipped": "repository uses its existing delivery path"}))
         return
@@ -507,6 +640,25 @@ def execute(operation: str) -> None:
                 raise ValueError(f"Write the commit message of the bound unit in {message_path}, then: speckit-flow resume {run}")
             result = commit_unit(run, step, message)
             message_path.unlink()
+            print(json.dumps(result))
+            return
+        if state["workflow_id"] == "owner-sdd" and state["inputs"].get("task_ids"):
+            listing = RUNS / run / "commit-paths.txt"
+            if not listing.exists() and not message_path.exists():
+                if validating:
+                    validate_plan(run, "HEAD")
+                print(json.dumps({"commit": None}))
+                return
+            if not listing.is_file() or not message_path.is_file() or not message_path.read_text().strip():
+                raise ValueError("List the run's attributable staged paths in commit-paths.txt and write commit-message.txt.")
+            paths = sorted({line.strip() for line in listing.read_text().splitlines() if line.strip()})
+            staged = set(git("diff", "--cached", "--name-only", "--no-renames").splitlines())
+            if not paths or not set(paths) <= staged:
+                raise ValueError("The scoped checkpoint requires exactly its own staged paths.")
+            message = message_path.read_text().strip() + f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
+            result = commit_paths(message, paths, run if validating else None)
+            message_path.unlink()
+            listing.unlink()
             print(json.dumps(result))
             return
         changed = subprocess.run(["git", "diff", "--cached", "--quiet"]).returncode
@@ -541,9 +693,12 @@ if __name__ == "__main__":
             case Operation.GUARD_PUSH:
                 guard_push(sys.argv[2], Path(sys.argv[3]))
             case Operation.BIND:
-                bind(sys.argv[2], next(iter(sys.argv[3:]), None))
+                bind(sys.argv[2], sys.argv[3] or None if len(sys.argv) > 3 else None,
+                     sys.argv[4] or None if len(sys.argv) > 4 else None)
             case Operation.ASSIGN:
                 print(json.dumps(assign(sys.argv[2], set(sys.argv[3:]))))
+            case Operation.ADMIT:
+                admit_unit(sys.argv[2], sys.argv[3], sys.argv[4])
             case Operation.VALIDATE:
                 print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
             case Operation.PREPARE:

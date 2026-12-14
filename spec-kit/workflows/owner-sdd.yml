@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.4.0
+  version: 7.5.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -12,6 +12,12 @@ inputs:
     type: string
     required: true
     prompt: Stable owning issue, feature path or authorized assignment identity
+  feature_directory:
+    type: string
+    default: ''
+  task_ids:
+    type: string
+    default: ''
   block_reason:
     type: string
     default: ''
@@ -108,7 +114,7 @@ steps:
     that Git excludes it, and add the run directory to `.git/info/exclude` when it does not. Read the actual
     authorized assignment, owning issue and discussion (if any), dependencies, constitution, existing feature
     artifacts, code and relevant evidence. Do not create a second issue or replace existing artifacts. Select
-    the earliest applicable path, not a label: feature = new requirements not yet specified; revise = amend
+    the earliest applicable path, not a label. An exact assigned unit ({{ inputs.feature_directory }}:{{ inputs.task_ids }}) uses its committed plan; list only the run''s attributable staged paths in commit-paths.txt at every writing checkpoint, not only execute; leave both commit files absent when there are no changes of this run; select analyze when its governing artifacts are current. Do not widen the assignment to the entire feature. The existing routes are: feature = new requirements not yet specified; revise = amend
     an existing spec for changed requirements; plan = valid spec, missing/stale plan; checklist = valid spec
     and plan, requirements review needed; tasks = valid preceding artifacts, missing/stale tasks; analyze =
     complete current artifacts. bug = any requested repair of an observed defect or failed acceptance, even
@@ -788,7 +794,7 @@ steps:
       verdict_input: execute_result
       message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. This gate lands one
         committable unit per pass; the workflow commits and pushes each unit before the next begins. For feature/revise/plan/checklist/tasks/analyze,
-        the unit is the first ready unit in the assigned feature under the checked itree prerequisites. It is one task or the
+        the unit is the exact ready unit of an assigned task scope ({{ inputs.task_ids }}), or otherwise the first ready unit in the assigned feature under the checked itree prerequisites. It is one task or the
         tasks that planning grouped into one commit. Before the first edit, run speckit-flow bind RUN_ID; it prints the bound unit, its
         tasks and its paths. If none is ready, use the reported prerequisites to coordinate with their
         planning or implementation owner. Never switch features or claim completion. Execute speckit-implement on that unit only, with required hooks;
@@ -796,8 +802,7 @@ steps:
         and do not change a unit''s acceptance. Stage the unit''s changes and its task checkboxes, list the files of
         the unit one per line in commit-paths.txt in the run directory, and write its commit message to
         commit-message.txt there; the commit holds exactly the listed files and tasks.md. Do not commit, push, or run builds or suites:
-        the commit and push hooks run the acceptance that planning assigned to the unit. Select task_done when incomplete
-        units remain after this one and executed when this unit completes the list. The other routes have no task list:
+        the commit and push hooks run the acceptance that planning assigned to the unit. Select task_done when incomplete units of this run''s assignment remain after this one and executed when this unit completes the assigned work. An exact task assignment does not own the entire feature. The other routes have no task list:
         their whole authorized work is one unit, and its result is executed. When the commit or push step of the workflow
         fails, the run stops at that step: read the complete log, correct the same unit, stage the correction, and run
         speckit-flow resume RUN_ID, which runs the step again. Do not begin another unit, and do not weaken or bypass

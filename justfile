@@ -281,6 +281,10 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
 test-task-bound-commits case="":
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
+[doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
+test-repository-assignment:
+    @timeout --signal=TERM --kill-after=5s 120s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
+
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
     python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py" {{ case }}

@@ -122,7 +122,8 @@ Each task must belong to exactly one unit. Both tasks and whole commits must
 form acyclic graphs. Within a commit, list providers before consumers.
 
 Before the first edit, run `speckit-flow bind RUN_ID [--feature DIR]`.
-It writes the first ready unit of the assigned feature to `binding.json`.
+It writes the exact selected ready unit of a scoped assignment, or the first
+ready unit of a feature-wide assignment, to `binding.json`.
 List order breaks ties. Every prerequisite outside the unit must be checked
 in `HEAD`. The commit repeats this check. If no unit is ready, the command
 names unfinished prerequisites and leaves the run unbound. Have the owning
@@ -218,19 +219,29 @@ workflow. Missing installation is a prerequisite, not a bypass.
 ## Single entry point
 
 For a repository-wide software assignment, run `speckit-flow assign OWNER/REPO`
-in the checkout. It reads live itree order, committed task prerequisites
-and native runs. Check active writers and owner pauses. Pass
-`--busy specs/FEATURE` for each unavailable feature. The query reserves
-nothing. Inspect the returned paths for conflicts before acting.
+in the checkout. It reads live itree order, committed prerequisites and native
+runs. Within each feature it considers all graph-ready units. An external
+block on a bound or explicitly assigned unit leaves other independent units
+eligible. A feature-wide planning block, active writer, competing owner or
+dirty path conflict is not bypassed. Pass `--busy specs/FEATURE` or
+`--busy specs/FEATURE:TASK_IDS` for an owner pause or occupied scope.
 
-Follow the returned `command` to start or resume the owning run. Keep its
-binding if present. At execution, use `speckit-flow bind RUN_ID --feature
-FEATURE` for an unbound unit. Verify the selection against the current
-assignment before editing. Follow the native gates through acceptance.
-If a genuine external dependency stops that run, preserve the evidence
-and binding, record the block and query again in the same wake. If
-`command` is null, inspect `skipped` and report the remaining dependencies.
-An existing assignment to a specific feature stays in that feature.
+Follow the returned native start or resume command. New planned assignments
+use `speckit-flow start --feature DIR --tasks IDS OWNER/REPO#ISSUE`: the native
+run owns those task IDs. The native start rechecks availability and bind selects
+only that unit. Complete its acceptance and publication; resume any outstanding
+contribution acceptance on the same run. At every scoped writing checkpoint,
+list only the run's staged paths in commit-paths.txt and supply its commit message.
+A checkpoint with no changes of that run leaves other staged files untouched. Do not finish the entire feature unless
+the assignment actually owns it. A genuine external block stays on its run and
+binding. Recheck its actual prerequisite before unblocking it. Query again in
+the same wake when it remains unavailable. A null command means that the
+selector found no safe eligible unit; inspect the returned reasons.
+
+To recover an earlier unbound intake whose recorded assignment identifies an
+exact blocked unit, use `speckit-flow bind RUN_ID --feature DIR --tasks IDS`.
+This records its original scope without lifting the block or advancing the run.
+An existing feature-wide planning block cannot be narrowed by this command.
 
 ```sh
 speckit-flow start WORK_UNIT

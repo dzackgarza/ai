@@ -1008,7 +1008,7 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
     state["work_unit"] = inputs["work_unit"]
     state["binding"] = {
         key: inputs[key] for key in ("feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "lean_project", "statement_module", "proposition", "statement_run", "solution_module", "parent_run")
-        if key in inputs
+        if key in inputs and (state["workflow_id"] != "owner-sdd" or inputs[key])
     }
     if inputs.get("supersedes"):
         state["supersedes"] = inputs["supersedes"]
@@ -1085,7 +1085,7 @@ def main() -> None:
         help="Move an explicitly reassigned unfinished work unit to the selected native graph, retaining its predecessor's evidence.",
     )
     start.add_argument("--feature", help="Actual Spec Kit feature directory.")
-    start.add_argument("--tasks", help="Exact ordered comma-separated task IDs assigned by the existing allocator.")
+    start.add_argument("--tasks", help="Exact ordered comma-separated task IDs of the assigned unit.")
     start.add_argument("--plan-revision", help="Approved planning commit for the assigned task(s).")
     start.add_argument("--domain", help="Domain of the assigned research work.")
     start.add_argument("--authority", help="Exact owner-fixed or independent planning-approval locator.")
@@ -1118,7 +1118,7 @@ def main() -> None:
     allocator.add_argument("--holder", help="The idle chat that receives the printed line.")
     assignment = commands.add_parser("assign", help="Find the first available planned task in live itree order.")
     assignment.add_argument("repository", metavar="OWNER/REPO")
-    assignment.add_argument("--busy", action="append", default=[], metavar="FEATURE", help="Exclude an occupied or owner-paused feature for this query.")
+    assignment.add_argument("--busy", action="append", default=[], metavar="FEATURE", help="Exclude an occupied or owner-paused feature or exact FEATURE:TASKS for this query.")
     commands.add_parser(
         "reclaim",
         help="Remove each linked worktree of this repository that is clean, pushed and has no open run; "
@@ -1158,6 +1158,7 @@ def main() -> None:
     )
     binder.add_argument("run_id")
     binder.add_argument("--feature", help="Feature directory of a run whose work unit is not one; recorded in the run directory.")
+    binder.add_argument("--tasks", help="Exact previously assigned tasks for recovery of a blocked unbound intake.")
     recover = commands.add_parser(
         "resume",
         help="Resume a failed or interrupted native engine step without submitting a stage verdict.",
@@ -1204,7 +1205,7 @@ def main() -> None:
         os.execvp("uv", ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
                          str(DEFINITIONS / "git-stage.py"), "assign", args.repository, *args.busy])
     if args.command == "bind":
-        os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, *([args.feature] if args.feature else [])])
+        os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""])
     if args.command == "check-proof":
         if not args.attempt:
             result = compare_proof(proof_export(run_state(args.run_id)), args.report)
@@ -1331,6 +1332,10 @@ def main() -> None:
                         "work_unit": identity,
                         **{key: binding[key] for key in ASSIGNMENT_INPUTS if key != "work_unit"},
                     })))
+            elif args.workflow == "owner-sdd" and binding:
+                if set(binding) != {"feature_directory", "task_ids"} or not re.fullmatch(r"specs/[^/:]+", args.feature or "") or not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks or ""):
+                    raise SystemExit("Bind one planned owner-sdd unit with --feature and --tasks.")
+                identity = f"{args.feature}:{args.tasks}"
             elif args.workflow == "research-plan":
                 required = {"feature_directory", "domain", "plan_authority", "allocation"}
                 if args.domain in MATHEMATICAL_DOMAINS:
@@ -1518,6 +1523,11 @@ def main() -> None:
                     raise SystemExit(f"Existing run {existing} has a different binding. Resume it at its actual native stage.")
                 output(describe(current(existing), include_context=True, holder=args.holder))
                 return
+            if args.workflow == "owner-sdd" and binding:
+                subprocess.run(["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
+                                str(DEFINITIONS / "git-stage.py"), "admit-unit",
+                                work_identity(args.work_unit), args.feature, args.tasks],
+                               check=True, env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"})
             state = native(
                 "run",
                 str(WORKFLOWS[args.workflow]),
@@ -1591,6 +1601,13 @@ def main() -> None:
                 raise SystemExit("Cannot resolve the pending native gate uniquely.")
             verdict = matches[0]["verdict_input"]
             if args.command == "advance":
+                if matches[0]["id"] == "execute" and state["workflow_id"] == "owner-sdd" and saved_inputs.get("task_ids") and args.result in {"executed", "task_done"}:
+                    bound = json.loads((run_directory(args.run_id) / "binding.json").read_text())
+                    source = subprocess.check_output(["git", "show", f"HEAD:{saved_inputs['feature_directory']}/tasks.md"], text=True)
+                    pending = set(re.findall(r"(?m)^- \[ \] \**(T[0-9]+[a-z]?)\b", source)) & set(saved_inputs["task_ids"].split(","))
+                    expected = "task_done" if pending - set(bound["tasks"]) else "executed"
+                    if args.result != expected:
+                        raise SystemExit(f"Use {expected}: this run owns only {saved_inputs['task_ids']}.")
                 if matches[0]["id"] == "await-plan" and args.result == "revised":
                     if not args.plan_revision or not re.fullmatch(r"[0-9a-f]{40}", args.plan_revision) or not args.authority or not args.authority.strip() or not args.allocation:
                         raise SystemExit("The corrected approved plan revision, authority and allocation are required at await-plan.")
@@ -1612,6 +1629,20 @@ def main() -> None:
                     ):
                         raise SystemExit("Implementation continues only on a completed decomposition run of this run with the same result.")
                     inputs["decompositions"] = ",".join([*consumed, args.decomposition])
+                    if saved_inputs.get("task_ids") and args.result == "decomposed":
+                        bound = json.loads((run_directory(args.run_id) / "binding.json").read_text())
+                        path = f"{saved_inputs['feature_directory']}/tasks.md"
+                        before = subprocess.check_output(["git", "show", f"{bound['base_sha']}:{path}"], text=True)
+                        after = subprocess.check_output(["git", "show", f"HEAD:{path}"], text=True)
+                        pattern = r"(?m)^- \[[ xX]\] \**(T[0-9]+[a-z]?)\b"
+                        old = set(re.findall(pattern, before))
+                        new = re.findall(pattern, after)
+                        replacements = [task for task in new if task not in old]
+                        if not replacements or set(bound["tasks"]) & set(new):
+                            raise SystemExit("The reviewed replacement units have not replaced the bound tasks.")
+                        scope = (set(saved_inputs["task_ids"].split(",")) - set(bound["tasks"])) | set(replacements)
+                        inputs["task_ids"] = ",".join(task for task in new if task in scope)
+
                 elif args.decomposition is not None:
                     raise SystemExit("Only the await-decomposition gate consumes a decomposition run.")
             blocked_reason = saved_inputs.get("block_reason", "")

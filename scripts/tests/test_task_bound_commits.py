@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -320,29 +321,111 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stderr, state))
 
     def test_assignment_finds_work_outside_the_waiting_feature(self):
-        service = self.native_run("specs/009-service")
-        result, unit = self.flow("bind", service.name)
-        self.assertEqual(unit["tasks"], ["T004"], result.stderr)
-        self.land(service, "specs/009-service", "T004", "task_done")
-        recorder = self.native_run("specs/010-recording")
-        result, bound = self.flow("bind", recorder.name)
+        repository = "dzackgarza/fixture"
+        feature = "specs/003-preparation"
+        def edge(number):
+            return {"number": number, "repository": {"nameWithOwner": repository}}
+        def issue(number, title, children=()):
+            return {
+                "id": str(number), "number": number, "databaseId": number,
+                "title": title, "state": "OPEN", "stateReason": None,
+                "body": "Fixture work unit", "url": f"https://github.com/{repository}/issues/{number}",
+                "milestone": None, "labels": {"nodes": []},
+                "subIssues": {"totalCount": len(children), "nodes": [edge(n) for n in children]},
+                "parent": None if children else edge(99),
+                "blockedBy": {"totalCount": 0, "nodes": []},
+            }
+        graph = {"data": {"repository": {"issues": {"nodes": [
+            issue(99, f"Ledger: {repository}", (8, 3)),
+            issue(8, "Service"), issue(3, "Preparation"),
+        ], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
+        pulls = {"data": {"repository": {"defaultBranchRef": {"name": "main"},
+                 "pullRequests": {"nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
+        bin_dir = self.workspace.parent / "bin"
+        bin_dir.mkdir()
+        gh = bin_dir / "gh"
+        gh.write_text("#!/usr/bin/env python3\nimport sys\n"
+                      "assert sys.argv[1:3] == ['api', 'graphql']\n"
+                      "query = next(arg for arg in sys.argv if arg.startswith('query='))\n"
+                      f"print({json.dumps(graph)!r} if 'issues(states:' in query else {json.dumps(pulls)!r})\n")
+        gh.chmod(0o755)
+        self.env["PATH"] = str(bin_dir) + os.pathsep + self.env["PATH"]
+
+        service = self.workspace / "specs/009-service/tasks.md"
+        service.write_text(service.read_text().replace("- [ ] T004", "- [x] T004"))
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(service))
+        self.git("commit", "-qm", "Fixture starts with the control unit complete")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+
+        def native(run, *inputs):
+            argv = ["specify", "workflow", "resume" if inputs else "status", run.name, "--json", *inputs]
+            result = subprocess.run(argv, cwd=self.workspace, env=self.env,
+                                    capture_output=True, text=True, timeout=30)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            return json.loads(result.stdout)
+
+        def occurrence(state):
+            gate = state["gate"]
+            return "/".join([*(str(part) for part in gate.get("scope_path", [])), gate["step_id"]])
+
+        blocked = self.native_run(feature)
+        result, bound = self.flow("bind", blocked.name)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.tick("T001")
-        checked = subprocess.run(
-            ["python3", str(HELPER), "validate-tasks"], cwd=self.workspace,
-            env={**self.env, "SPECKIT_GIT_RUN": service.name}, capture_output=True, text=True, check=True,
-        )
-        graph = json.loads(checked.stdout)
-        self.assertEqual(graph["ready"], [])
-        self.assertIn("dzackgarza/fixture#12", graph.get("ready_by_issue", {}), graph)
-        self.assertNotIn("dzackgarza/fixture#8", graph["ready_by_issue"])
-        self.assertEqual(graph["ready_by_issue"]["dzackgarza/fixture#1"]["tasks"], ["T001"])
-        assignment = graph["ready_by_issue"]["dzackgarza/fixture#12"]
-        self.assertEqual(assignment["feature"], "specs/010-recording")
-        self.assertEqual(assignment["tasks"], ["T003"])
-        self.assertEqual(assignment["paths"], ["recording/**"])
-        self.assertEqual(json.loads((recorder / "binding.json").read_text()), bound)
-        self.assertFalse((service / "binding.json").exists())
+        self.assertEqual(bound["tasks"], ["T001"])
+        state = native(blocked)
+        result, _ = self.flow("block", blocked.name, occurrence(state), "Compiler fixture unavailable")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        original = (blocked / "binding.json").read_bytes()
+        source = self.workspace / "source.c"
+        source.write_text(source.read_text() + "\n")
+        self.git("add", str(source))
+        original_source = self.git("show", ":source.c")
+        result, assignment = self.flow("assign", repository)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((assignment.get("feature"), assignment.get("tasks")), (feature, ["T002"]), assignment)
+        self.assertEqual((blocked / "binding.json").read_bytes(), original)
+        result, started = self.flow(*shlex.split(assignment["command"])[1:])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sibling = self.workspace / ".specify/workflows/runs" / started["run_id"]
+        state = native(sibling, *[arg for k, v in {
+                 "intake_result": "analyze", "product_ideation_result": "framed",
+                 "interaction_design_result": "proposed", "product_design_review_result": "accepted",
+                 "revise_spec_result": "retained", "specification_review_result": "aligned",
+                 "analyze_result": "consistent",
+             }.items() for arg in ("--input", f"{k}={v}")])
+        result, unit = self.flow("bind", sibling.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T002"])
+        other = self.workspace / "other.c"
+        other.write_text("int receipt(void) { return 42; }\n")
+        plan = self.workspace / feature / "tasks.md"
+        plan.write_text(plan.read_text().replace("- [ ] T002", "- [x] T002"))
+        self.git("add", str(other), str(plan))
+        (sibling / "commit-message.txt").write_text("Publish independent receipt target\n")
+        (sibling / "commit-paths.txt").write_text("other.c\n")
+        result, state = self.flow("advance", sibling.name, occurrence(state), "executed")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sha = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/main").split()[0], sha)
+        self.assertIn("Spec-Kit-Tasks: T002", self.git("show", "-s", "--format=%B", sha))
+        self.assertEqual((blocked / "binding.json").read_bytes(), original)
+        self.assertEqual(self.git("show", ":source.c"), original_source)
+        self.assertTrue(source.read_text().endswith("\n\n"))
+        self.assertEqual(self.git("--git-dir", str(self.hosted), "show", f"{sha}:other.c"), other.read_text().strip())
+        _, finishing = self.flow("assign", repository)
+        self.assertEqual((finishing["run_id"], finishing["tasks"]), (sibling.name, ["T002"]))
+        completed = native(sibling, "--input", "converge_result=converged", "--input",
+                           "audit_contribution_result=aligned", "--input", "deliver_result=delivered")
+        self.assertEqual(completed["status"], "completed", completed)
+        _, exhausted = self.flow("assign", repository)
+        self.assertIsNone(exhausted["command"], exhausted)
+        state = native(blocked)
+        result, _ = self.flow("unblock", blocked.name, occurrence(state), "Compiler fixture restored")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        _, resumed = self.flow("assign", repository)
+        self.assertEqual((resumed["run_id"], resumed["tasks"]), (blocked.name, ["T001"]))
 
     def test_only_a_landed_provider_releases_cutover(self):
         service = "specs/009-service"
