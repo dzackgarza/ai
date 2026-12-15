@@ -288,6 +288,10 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
 test-install-delivered-source:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
 
+[doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
+test-publication-config-boundary:
+    @timeout --signal=TERM --kill-after=5s 60s "{{ opencode_dir }}/.venv/bin/python" -B "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
+
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
