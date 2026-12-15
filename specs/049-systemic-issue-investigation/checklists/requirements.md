@@ -32,27 +32,31 @@
 ## Autonomous Clarify Taxonomy
 
 - [x] Core user goals, explicit scope, success criteria, and role differentiation are resolved
-- [x] Entities, attributes, relationships, identity, uniqueness, and native lifecycle are resolved
-- [x] Critical journeys, empty states, active states, and error states are resolved
+- [x] Entities, attributes, relationships, identity, uniqueness, and native lifecycle are resolved, including commission planning/implementation routes, causal verdicts, and initial operation contracts
+- [x] Critical journeys, empty states, active states, and error states are resolved, including no-plan reviewed delivery, direct delegation bypass, contradicted causation, and initial no-advance recovery
 - [x] Accessibility/localization is named out of scope for source-grounded CLI-only interfaces; plain diagnostic content is specified
-- [x] Existing native/API/service observability and failure evidence are specified without a second telemetry store
-- [x] Authorization, privacy, direct permission denial, unknown ownership, and credential protection are resolved
+- [x] Existing native/API/service observability and failure evidence are specified without a second telemetry store, including independent verdicts and complete unfiltered advance/hook results
+- [x] Authorization, privacy, direct permission denial, pre-mutation holder guards, required causal review, holderless inspection, unknown ownership, and credential protection are resolved
 - [x] Applicable owner/repository/review compliance constraints are resolved; no new regulatory domain is invented
 - [x] External services, native versions, failure responses, and the credential dependency are resolved without invented timeouts or retries
-- [x] Existing JSON/YAML/native receipt formats and Git/native protocol assumptions are resolved without a compatibility shim
-- [x] Negative scenarios, concurrency, unknown ownership, exclusive writers, and conflicting evidence are resolved
-- [x] Technical constraints, defaults, tradeoffs, and rejected alternatives are resolved
-- [x] Canonical terminology and unsuccessful terminal labels are consistent
-- [x] Acceptance criteria and observable definition-of-done indicators are complete
+- [x] Existing JSON/YAML/native receipt formats and Git/native protocol assumptions are resolved without a compatibility shim, including actual planning routes and tested-SHA receipts
+- [x] Negative scenarios, concurrency, direct bypass state preservation, counterevidence, initial no-advance activity, unknown ownership, exclusive writers, and conflicting evidence are resolved
+- [x] Technical constraints, defaults, tradeoffs, independent planning review, finite initial bounds, and rejected alternatives are resolved
+- [x] Canonical terminology and unsuccessful terminal labels are consistent; recovery signals are not post-exhaustion prerequisites and empty inventory has no successful `empty` route
+- [x] Acceptance criteria and observable definition-of-done indicators are complete for D-02–D-06 and S-01–S-04
 - [x] No placeholders, TODOs, vague qualities, or unresolved decisions remain
 
 ## Holding Finding Closure
 
-- [x] D-02: FR-008–FR-014 and SC-002 specify one working timer/selector/delegation/native-main route with no Core2 or non-draft-PR prerequisite
-- [x] D-03: FR-001–FR-007 and SC-001 require causal isolation and owner commission before every implementation boundary, while preserving diagnosis-only outcomes, historical runs, independent reviewers, and post-repair verification order
-- [x] D-04: FR-020–FR-025 and SC-004 define work-type/declared-operation bounds, objective no-progress, activity non-immunity, in-bound preservation, unknown-owner preservation, and same-run recovery
-- [x] D-05: FR-011–FR-012, FR-026–FR-027, and SC-003/SC-008 distinguish actionable filtered work, genuine empty inventory, owner pauses, and valid active work without renaming `none_due`
+- [x] D-02: FR-008–FR-014 and SC-002 specify one working timer/selector/planning-review/delegation/native-main route from no local plan through tested-SHA inclusion and original-operation verification, with no Core2 or non-draft-PR prerequisite
+- [x] D-03: FR-001–FR-007 and SC-001 require supported causal isolation, fresh independent assessment where nonmechanical, and matching owner commission before holder delegation and every later implementation boundary, while preserving diagnosis-only outcomes, historical runs, independent reviewers, and post-repair verification order
+- [x] D-04: FR-020–FR-025 and SC-004 define the finite initial implementation contract and other work-type/declared-operation bounds, objective exhaustion, activity non-immunity, in-bound preservation, unknown-owner preservation, and same-occurrence recovery without an additional stalled/handover prerequisite
+- [x] D-05: FR-011–FR-012, FR-026–FR-027, and SC-003/SC-008 distinguish actionable filtered work, genuine empty inventory, owner pauses, and valid active work without renaming `none_due`; empty inventory admits no cycle/session/run and returns no successful `empty`
 - [x] D-06: FR-015–FR-019 and SC-005/SC-006 stop, drain or transfer, and archive both named unattended roots before timer enablement without discarding attended, unrelated, or active work
+- [x] S-01: FR-002, FR-007, FR-009, Story 2, and SC-002 make investigation conditional on no valid commission, return the actual native planning/implementation route after commission, require independent planning review before implementation delegation, and prove the tested SHA on `origin/main` before original-operation verification
+- [x] S-02: FR-006, Story 1, and SC-001 guard holder-bearing start/next and failed-implementation resume before holder/handed or assignment mutation/output, preserve holderless inspection, and test the direct frozen-run bypass with exact investigation command and unchanged native state
+- [x] S-03: FR-001–FR-003, Story 1, and SC-001/SC-010 preserve the decisive F1 mechanical path, require fresh pre-commission independent assessment for every other inference, reject contradicted populated conclusions/symptom owners, and leave post-repair verification later
+- [x] S-04: FR-021–FR-023, Story 4, and SC-004 define the finite inspect/write/advance/retain contract before implementation delegation, reclaim an initial no-first-advance turn despite messages/job flags without repeated-handover/stalled evidence, bound hook recovery, retain native two-approach decomposition, and preserve valid in-bound work
 
 ## Original Commission and Later Owner Direction
 
@@ -70,7 +74,7 @@
 ## Notes
 
 - The request names native commands, APIs, service units, permissions, graph steps, and Git destinations. Their exact forms are the required contract, not incidental implementation choices.
-- All validation boxes passed after autonomous taxonomy review and contradiction checks. No interactive clarification markers exist.
-- Investigation precedes repair. Repair verification follows repair. Admission checks the completed causal isolation and owner commission, not completion of post-repair verification.
-- `command: null` alone never means empty inventory. The selector's skip reasons and current native recovery evidence determine whether a wake earns a session.
+- All 49 validation boxes passed after the autonomous full-taxonomy repair review and contradiction checks over only the affected behaviors. No interactive clarification markers exist.
+- Investigation precedes repair. A decisive mechanical observation records why no causal review is needed; every other inference receives fresh independent assessment before commission. Repair verification follows repair and is not a pre-commission condition.
+- `command: null` alone never means empty inventory. The selector's skip reasons and current native recovery evidence determine whether a wake earns a session. Genuinely empty inventory admits no cycle/session/run and returns no successful `empty`.
 - A valid commission authorizes repair without declaring the original broader issue complete. Only its complete original acceptance can close ai#141.
