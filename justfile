@@ -290,7 +290,7 @@ test-install-delivered-source:
 
 [doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
 test-publication-config-boundary:
-    @timeout --signal=TERM --kill-after=5s 60s "{{ opencode_dir }}/.venv/bin/python" -B "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
+    @PYTHONDONTWRITEBYTECODE=1 ai-test-focus --runner pytest --python "{{ opencode_dir }}/.venv/bin/python" --file "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":

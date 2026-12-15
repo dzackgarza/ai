@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import shutil
@@ -11,8 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class PublicationConfigBoundaryTest(unittest.TestCase):
-    def test_push_validates_candidate_without_writing_foreign_config(self):
-        with tempfile.TemporaryDirectory(prefix="publication-config-") as temp:
+    @contextmanager
+    def fixture(self):
+        with tempfile.TemporaryDirectory(prefix="publication-config-", dir="/dev/shm") as temp:
             top = Path(temp)
             home = top / "home"
             primary = home / "ai"
@@ -48,6 +51,10 @@ class PublicationConfigBoundaryTest(unittest.TestCase):
                 print(result.stdout + result.stderr, flush=True)
                 return result
 
+            yield candidate, foreign, before, validate, env
+
+    def test_push_validates_candidate_without_writing_foreign_config(self):
+        with self.fixture() as (candidate, foreign, before, validate, _):
             result = validate()
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("Push syntax:", result.stdout + result.stderr)
@@ -58,6 +65,34 @@ class PublicationConfigBoundaryTest(unittest.TestCase):
             result = validate()
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("JSONDecodeError", result.stdout + result.stderr)
+            self.assertEqual((foreign.read_bytes(), foreign.stat().st_mtime_ns,
+                              foreign.stat().st_ino), before)
+
+    def test_push_rejects_schema_invalid_candidate(self):
+        with self.fixture() as (candidate, foreign, before, validate, _):
+            skeleton = candidate / "opencode/configs/config_skeleton.json"
+            config = json.loads(skeleton.read_text())
+            config["model"] = 42
+            skeleton.write_text(json.dumps(config))
+            result = validate()
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("ValidationError", result.stdout + result.stderr)
+            self.assertIn("model", result.stdout + result.stderr)
+            self.assertEqual((foreign.read_bytes(), foreign.stat().st_mtime_ns,
+                              foreign.stat().st_ino), before)
+            self.assertFalse((candidate / "opencode/opencode.json").exists())
+
+    def test_explicit_build_writes_selected_config(self):
+        with self.fixture() as (candidate, foreign, before, _, env):
+            (candidate / "opencode/.venv").symlink_to(Path(sys.executable).parent.parent)
+            result = subprocess.run(
+                ["just", "--justfile", str(candidate / "justfile"), "build-config"],
+                cwd=candidate, env={**env, "REPO": str(candidate)}, text=True,
+                capture_output=True, timeout=50,
+            )
+            print(result.stdout + result.stderr, flush=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("provider", json.loads((candidate / "opencode/opencode.json").read_text()))
             self.assertEqual((foreign.read_bytes(), foreign.stat().st_mtime_ns,
                               foreign.stat().st_ino), before)
 
