@@ -86,9 +86,10 @@ _test-skill-cli:
 test-commit: check-plan-task-dirs
     @ai-review-ci local-check --scope staged
 
-[doc("Rebuild the OpenCode config and check outgoing syntax without rerunning the vault tests.")]
+[doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
-test-push: build-config
+test-push:
+    @"{{ opencode_dir }}/.venv/bin/python" -B "{{ justfile_directory() }}/opencode/scripts/build_config.py" --check
     @ai-review-ci local-check --scope push
 
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
