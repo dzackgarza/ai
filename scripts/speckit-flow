@@ -1561,6 +1561,21 @@ def main() -> None:
         if args.command == "next":
             output(describe(state, include_context=True, holder=args.holder))
             return
+        if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1":
+            step = (state["current_step_id"] or "").split(":")
+            commit = "git-commit-execute" in step
+            push = "git-push-execute" in step
+            paths = getattr(args, "paths", None)
+            message = getattr(args, "message", None)
+            allowed = state["workflow_id"] == "owner-sdd" and (
+                (args.command == "advance" and state["status"] == "paused"
+                 and "execute" in step and args.result in {"task_done", "executed"}
+                 and paths and message)
+                or (args.command == "resume" and state["status"] == "failed"
+                    and ((commit and paths and message) or (push and not paths and not message)))
+            )
+            if not allowed:
+                raise SystemExit("This implementation worker may submit its task or retry its commit/push only. Report other gates or host-tool failures to the driver.")
         if state["workflow_id"] in RETIRED:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
         if retired_mathematical_task(state):

@@ -162,6 +162,14 @@ A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
 
+A trusted restricted-worker launcher can set `SPECKIT_IMPLEMENTATION_ONLY=1`.
+The native commands then permit read-only status, binding at the implementation
+gate, explicit task-completion checkpoints, and the corresponding failed
+commit/push retries. The worker cannot advance planning, review, or delivery
+gates. Those remain with their designated actors. Host-tool recovery belongs
+to the driver; diagnostics remain unfiltered. The environment setting is
+separate from the editable-directory capability.
+
 A worker does not change the acceptance of a unit and does not divide a
 unit. A unit that does not land after a large effort goes to
 [Task decomposition](#task-decomposition).

@@ -372,6 +372,12 @@ def replaced_by_decomposition(state: dict, binding: dict, feature: str, planned:
 
 def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> None:
     state = json.loads((RUNS / run / "state.json").read_text())
+    if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1" and not (
+        state["workflow_id"] == "owner-sdd" and state["status"] == "paused"
+        and "execute" in (state["current_step_id"] or "").split(":")
+        and supplied is None and supplied_tasks is None
+    ):
+        raise ValueError("This implementation worker may bind only at its implementation gate.")
     binding = RUNS / run / "binding.json"
     previous = json.loads(binding.read_text()) if binding.exists() else None
     assigned = state["inputs"].get("task_ids", "")
