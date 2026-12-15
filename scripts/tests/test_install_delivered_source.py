@@ -9,6 +9,8 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = 'scripts/openmath-cycle-reap'
+REAPER_TEST = 'scripts/tests/test_openmath_cycle_reap.py'
+INSTALLER_TEST = 'scripts/tests/test_install_delivered_source.py'
 RUN = 'ab12cd34'
 BASE = '''import json
 import subprocess
@@ -39,14 +41,14 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result.stdout
 
-    def replay(self, initial, success, mixed=False, self_delivery=False):
+    def replay(self, initial, success, mixed=False, self_delivery=False, missing_authority=False, clean_primary=False):
         with tempfile.TemporaryDirectory(prefix='ai-install-delivered-', dir='/dev/shm') as directory:
             top = Path(directory)
             home = top / 'home'
             primary = home / 'ai'
             primary.mkdir(parents=True)
             remote = top / 'remote.git'
-            candidate = top / 'candidate'
+            candidate = primary if clean_primary else top / 'candidate'
             self.command('git', 'init', '-q', '-b', 'main', cwd=primary)
             self.command('git', 'config', 'user.name', 'Fixture', cwd=primary)
             self.command('git', 'config', 'user.email', 'fixture@example.invalid', cwd=primary)
@@ -55,7 +57,8 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(path + '\n')
             (primary / 'opencode/skills').mkdir(parents=True)
-            (primary / 'scripts').mkdir()
+            (primary / 'scripts/tests').mkdir(parents=True)
+            (primary / REAPER_TEST).write_text('old regression\n')
             (primary / SOURCE).write_text(BASE)
             (primary / SOURCE).chmod(0o755)
             implementation = ROOT / 'scripts/install-delivered-source'
@@ -68,24 +71,50 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             self.command('git', 'add', '.', cwd=primary)
             self.command('git', 'commit', '-qm', 'base', cwd=primary)
             self.command('git', 'init', '-q', '--bare', str(remote), cwd=top)
-            self.command('git', 'clone', '-q', str(primary), str(candidate), cwd=top)
-            self.command('git', 'remote', 'set-url', 'origin', str(remote), cwd=candidate)
+            if not clean_primary:
+                self.command('git', 'clone', '-q', str(primary), str(candidate), cwd=top)
+                self.command('git', 'remote', 'set-url', 'origin', str(remote), cwd=candidate)
+            else:
+                self.command('git', 'remote', 'add', 'origin', str(remote), cwd=candidate)
+            with (candidate / '.git/info/exclude').open('a') as exclude:
+                exclude.write('\n.specify/\n')
             self.command('git', 'config', 'user.name', 'Fixture', cwd=candidate)
             self.command('git', 'config', 'user.email', 'fixture@example.invalid', cwd=candidate)
             self.command('git', 'push', '-q', 'origin', 'HEAD:refs/heads/main', cwd=candidate)
-            if self_delivery:
+            if clean_primary:
+                regression = 'AGENTS.global.md'
+                (candidate / regression).write_text('accepted ordinary installation\n')
+            elif self_delivery:
+                regression = INSTALLER_TEST
+                shutil.copyfile(ROOT / INSTALLER_TEST, candidate / regression)
                 shutil.copyfile(ROOT / 'justfile', candidate / 'justfile')
                 if implementation.exists():
                     shutil.copyfile(implementation, candidate / 'scripts/install-delivered-source')
             else:
+                regression = REAPER_TEST
+                (candidate / regression).write_text('accepted regression\n')
                 (candidate / SOURCE).write_text(ACCEPTED)
             if mixed:
                 (candidate / 'dotfiles/systemd/openmath-cycle.service').write_text('unauthorized scope\n')
-            self.command('git', 'add', '.', cwd=candidate)
-            (primary / SOURCE).write_text(initial)
+            self.command('git', 'add', '--', regression, cwd=candidate)
             unit = primary / 'dotfiles/systemd/openmath-cycle.service'
-            unit.write_text('foreign unit bytes\n')
-            self.command('git', 'add', 'dotfiles/systemd/openmath-cycle.service', cwd=primary)
+            timer = primary / 'dotfiles/systemd/openmath-cycle.timer'
+            if not clean_primary:
+                (primary / SOURCE).write_text(initial)
+                (primary / SOURCE).chmod(0o751)
+                unit.write_text('foreign unit bytes\n')
+                self.command('git', 'add', 'dotfiles/systemd/openmath-cycle.service', cwd=primary)
+            lock = home / '.local/state/openmath-orchestrator/cycle.lock'
+            lock.parent.mkdir(parents=True)
+            lock.write_bytes(b'existing lock state')
+            lock.chmod(0o600)
+            def snapshot(path):
+                st = path.stat()
+                return path.read_bytes(), st.st_mode, st.st_ino
+            lock_before = snapshot(lock)
+            source_mode = (primary / SOURCE).stat().st_mode
+            unit_before, timer_before = snapshot(unit), snapshot(timer)
+            regression_before = (primary / regression).read_bytes() if (primary / regression).exists() else None
             staged = self.command('git', 'diff', '--cached', '--binary', cwd=primary)
             links = home / '.config/systemd/user'
             links.mkdir(parents=True)
@@ -114,11 +143,32 @@ inputs:
     type: string
     default: ''
 steps:
+- id: reproduce-history
+  type: do-while
+  condition: '{{ steps.git-commit-plan-repair.output.data.repeat == "again" }}'
+  max_iterations: 2
+  steps:
+  - id: git-commit-plan-repair
+    type: shell
+    strict: true
+    output_format: json
+    run: |
+      if git diff --cached --quiet; then
+        printf '{"commit":null,"repeat":"stop"}\\n'
+      else
+        git commit -qm 'accepted regression
+
+        Spec-Kit-Run: ab12cd34
+        Spec-Kit-Step: git-commit-plan-repair' &&
+        printf '{"commit":"%s","parent":"%s","tree":"%s","repeat":"again"}\\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^)" "$(git rev-parse HEAD^{tree})"
+      fi
 - id: git-commit-execute
   type: shell
   strict: true
   output_format: json
   run: |
+    git add -A -- justfile scripts dotfiles &&
+    if git diff --cached --quiet; then printf '{"commit":null}\\n'; exit 0; fi
     git commit -qm 'accepted source
 
     Spec-Kit-Run: ab12cd34
@@ -138,6 +188,8 @@ steps:
   strict: true
   run: if just --show install >/dev/null 2>&1; then just install; fi
 ''')
+            if missing_authority:
+                graph.write_text(graph.read_text().replace('id: git-push-audit-contribution', 'id: unassociated-publication'))
             env = {**os.environ, 'HOME': str(home), 'PATH': f'{tools}:{os.environ["PATH"]}', 'GIT_CONFIG_GLOBAL': '/dev/null', 'GIT_CONFIG_SYSTEM': '/dev/null', 'SPECIFY_INIT_DIR': str(candidate), 'SPECKIT_WORKFLOW_RUN_ID': RUN, 'REPO': str(primary)}
             specify = shutil.which('specify')
             started = json.loads(self.command(specify, 'workflow', 'run', str(graph), '--json', cwd=candidate, env=env))
@@ -145,15 +197,24 @@ steps:
             self.assertEqual(started['status'], 'paused')
             finished = subprocess.run([specify, 'workflow', 'resume', RUN, '--input', 'audit_contribution_result=aligned', '--json'], cwd=candidate, env=env, text=True, capture_output=True, timeout=30)
             state = json.loads((spec / 'workflows/runs' / RUN / 'state.json').read_text())
+            self.assertIsNone(state['step_results']['git-commit-plan-repair']['output']['data']['commit'])
+            if clean_primary:
+                self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
+                self.assertEqual(state['status'], 'completed', state['step_results'])
+                self.assertIn('--user daemon-reload', systemctl_calls.read_text())
+                return
             self.assertFalse(systemctl_calls.exists(), systemctl_calls.read_text() if systemctl_calls.exists() else '')
             self.assertEqual({p.name: p.readlink() for p in links.iterdir()}, before)
-            self.assertEqual(unit.read_text(), 'foreign unit bytes\n')
+            self.assertEqual(snapshot(unit), unit_before)
+            self.assertEqual(snapshot(timer), timer_before)
+            self.assertEqual(snapshot(lock), lock_before)
             self.assertEqual(self.command('git', 'diff', '--cached', '--binary', cwd=primary), staged)
-            self.assertTrue((primary / SOURCE).stat().st_mode & 0o111)
+            self.assertEqual((primary / SOURCE).stat().st_mode, source_mode)
             if success:
                 self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
                 self.assertEqual(state['status'], 'completed', state['step_results'])
                 self.assertEqual(state['step_results']['install-delivered']['output']['exit_code'], 0)
+                self.assertEqual((primary / regression).read_bytes(), (candidate / regression).read_bytes())
                 if self_delivery:
                     self.assertEqual((primary / 'justfile').read_bytes(), (candidate / 'justfile').read_bytes())
                     self.assertEqual((primary / 'scripts/install-delivered-source').read_bytes(), implementation.read_bytes())
@@ -164,6 +225,7 @@ steps:
                 self.assertEqual(state['status'], 'failed', state['step_results'])
                 self.assertNotEqual(state['step_results']['install-delivered']['output']['exit_code'], 0)
                 self.assertEqual((primary / SOURCE).read_text(), initial)
+                self.assertEqual((primary / regression).read_bytes() if (primary / regression).exists() else None, regression_before)
 
     def test_native_install_uses_only_reviewed_source(self):
         self.replay(portable(BASE), True)
@@ -179,6 +241,12 @@ steps:
 
     def test_native_self_delivery(self):
         self.replay(portable(BASE), True, self_delivery=True)
+
+    def test_missing_native_authority_refuses(self):
+        self.replay(portable(BASE), False, missing_authority=True)
+
+    def test_authorized_clean_primary_install(self):
+        self.replay(BASE, True, clean_primary=True)
 
 
 if __name__ == '__main__':
