@@ -76,13 +76,10 @@ The future `systemic-investigation.yml` owns these stages. The table is a contra
 
 ### Invalid examples and machine decision
 
-- Both plain implementation-owning `start` cases return the investigation route instead of implementation creation: no investigation, then investigation with no matching valid commission. All old run, holder, handed, binding and source bytes remain unchanged until a matching valid commission exists.
 - A helper creates a generic commission without the exact current workflow, workspace and assignment, delegates through it, or inserts the research-task guard into `proof-attempts`. Result: pre-mutation refusal and no changed operation or native occurrence; never acceptance by populated JSON alone. Matching sealed commissions retain the actual workspace and feature/task assignments.
 - Refusal drops its real reason, records a successful allocation, or re-offers the same rejected binding. Result: invalid recovery. The existing refused-start entry retains its actual reason and blocks reallocation until newer lawful planning authority appears; no Worker receives the task.
 - F1 candidate asserts absent Worker returns and owner `worker-capacity`, while six completed children and effective permission evidence contradict it. Adding `decisive`/confidence is outside predicate input. Result: predicate unsettled; independent assessment is mandatory; adverse assessment prevents commission/delegation.
 - Accepted assessment has `review_run == investigation_run`, incomplete review status, mismatched request digest or no evidence. Result: invalid causal proof.
-- A plain implementation-owning `start` has no investigation, or has an investigation lacking a matching valid commission. Result: route to the normalized issue's investigation before implementation creation and leave state unchanged.
-- Both plain holderless starts (no investigation and investigation without a valid matching commission) create the implementation run instead of routing to the exact systemic investigation command: illegal; creation/refusal order must leave existing native state unchanged.
 - Commission has a different issue, assignment, checkout, workflow, route or delivery destination from the delegation. Result: mismatched-commission refusal before mutation.
 - Commission is conditioned on completed `verify-enforcement`. Result: invalid sequencing.
 - A plain implementation-owning `start` has no investigation, or has an investigation without a valid matching commission. Result: start/resume investigation before creating the implementation run and leave native state unchanged. Only a subsequent matching valid commission can admit implementation.

@@ -44,6 +44,8 @@ FOCUS_TIMEOUT="${FOCUS_TIMEOUT:-60}"
 just mypy --python-executable opencode/.venv/bin/python \
   --strict --no-incremental \
   specs/049-systemic-issue-investigation/contracts/systemic_investigation_types.py
+focus t001-strict-models just test-native-operations \
+  NativeOperationTypeTest.test_strict_models_reject_illegal_states
 ```
 
 **After:** Exit zero reports no issues. `Any`, casts, unchecked domain payloads and same-run causal review are not available to the implementation.
@@ -74,6 +76,8 @@ focus t001-commission-isolation just test-systemic-investigation \
 ```bash
 focus t002-no-plan just test-task-bound-commits \
   TaskBoundCommitTest.test_assignment_routes_no_plan_investigation_then_reviewed_repair
+focus t002-commission-before-verify just test-native-operations \
+  NativeOperationTypeTest.test_commission_admits_before_verify_enforcement
 focus t002-owner-converge just test-speckit-recovery \
   OwnerWorkflowGateTest.test_convergence_reaches_audit_gate_without_codex_cli
 focus t002-owner-unit-publish just test-speckit-recovery \
@@ -102,6 +106,12 @@ focus t002-bind-grouped-returned just test-task-bound-commits \
   TaskBoundCommitTest.test_grouped_returned_work
 focus t002-bind-consumed-decomposition just test-task-bound-commits \
   TaskBoundCommitTest.test_bind_after_consumed_decomposition
+focus t002-explicit-checkpoint just test-task-bound-commits \
+  TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
+focus t002-suffixed-planner just test-task-bound-commits \
+  TaskBoundCommitTest.test_suffixed_planner_task_binds_in_declared_order
+focus t002-route-without-task-list just test-task-bound-commits \
+  TaskBoundCommitTest.test_route_without_task_list_has_no_binding
 FOCUS_TIMEOUT= focus t002-owner-exhausted just test-speckit-recovery \
   OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
 FOCUS_TIMEOUT=180 focus t002-research-fixed just test-research-task-workflow \
@@ -147,7 +157,7 @@ The recipe-default exhausted-writing case intentionally calls `FOCUS_TIMEOUT=`, 
 
 ### Native acceptance dispatch and same-issue association
 
-**Before:** Bind a native 049 unit whose acceptance command records its invocation and can deliberately fail. Include a mismatched trailer/binding, missing binding, missing message file, a planning occurrence and a valid unrelated feature. Separately retain open `a2048c4b` with its old holder, handed count, binding and historical evidence.
+**Before:** Bind a native 049 unit whose acceptance command records its invocation and can deliberately fail. Include a mismatched trailer/binding, missing binding, missing message file, a planning occurrence and a valid unrelated feature. Separately retain open successor `1012aa27` with its old holder, handed count, binding and historical evidence.
 
 **Action (focused):**
 
@@ -160,7 +170,7 @@ focus t001-association just test-systemic-investigation \
 
 **After:** The real advance → `commit_unit()` → `commit_paths()` → `commit_index()` → installed pre-commit path selects exactly `_accept-049-t001`. Missing message input/binding or mismatched run/step/task trailers fail before HEAD movement. Planning and legitimate no-task routes dispatch nothing. The failing selected recipe leaves HEAD/index/binding/ledger intact and deletes the private message file afterward.
 
-Starting `speckit-flow start --workflow systemic-investigation dzackgarza/ai#141` while `a2048c4b` remains open now creates or resumes exactly one investigation. A repeat reuses its run ID. A competing implementation or pre-existing duplicate investigation still refuses before mutation. Completing its commission leaves the implementation's old holder, handed count, binding and history unchanged and permits T002 to bind only with the matching commission.
+Starting `speckit-flow start --workflow systemic-investigation dzackgarza/ai#141` while successor `1012aa27` remains open now creates or resumes exactly one investigation. A repeat reuses its run ID. A competing implementation or pre-existing duplicate investigation still refuses before mutation. Completing its commission leaves the implementation's old holder, handed count, binding and history unchanged and permits T002 to bind only with the matching commission.
 
 ## 4. Delegation refusal with stable old holder
 
