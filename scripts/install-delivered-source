@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+REAPER = 'scripts/openmath-cycle-reap'
+SCOPED = {
+    REAPER, 'scripts/tests/test_openmath_cycle_reap.py',
+    'justfile', 'scripts/install-delivered-source',
+    'scripts/tests/test_install_delivered_source.py',
+}
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def git(root, *args):
+    return subprocess.check_output(
+        ['git', '-C', str(root), *args],
+        env={**os.environ, 'GIT_OPTIONAL_LOCKS': '0'},
+    )
+
+
+def clean(root, *paths):
+    return not git(root, 'status', '--porcelain', '--untracked-files=all', '--', *paths)
+
+
+def nodes(sequence):
+    for node in sequence['nodes']:
+        yield node
+        for child in node.get('children', []):
+            yield from nodes(child)
+
+
+def native_state(author):
+    found = []
+    for path in (author / '.specify/workflows/runs').glob('*/state.json'):
+        state = json.loads(path.read_bytes())
+        if (state['status'] == 'running'
+                and state['workflow_id'] == 'owner-sdd'
+                and 'install-delivered' in state['current_step_id'].split(':')):
+            require(state['run_id'] == path.parent.name, 'Native run identity mismatch')
+            require(state['execution']['version'] == 2, 'Unsupported native execution format')
+            leaves = [n for n in nodes(state['execution']['sequence'])
+                      if n.get('active') and not n.get('children')]
+            require(len(leaves) == 1, 'Native install occurrence is not unique')
+            found.append(state)
+    require(len(found) == 1, 'No unique running native install-delivered occurrence')
+    return found[0]
+
+
+def receipt(state, step, kind):
+    result = state['step_results'].get(step, {})
+    require(result.get('status') == 'completed' and result.get('type') == kind,
+            f'Missing completed native {step} receipt')
+    return result['output']
+
+
+def revision(value):
+    require(isinstance(value, str) and re.fullmatch(r'[0-9a-f]{40}|[0-9a-f]{64}', value),
+            'Invalid native Git revision')
+    return value
+
+
+def attributable(author, state, published):
+    changes = {}
+    for node in nodes(state['execution']['sequence']):
+        result = node.get('result') or {}
+        output = result.get('output') or {}
+        data = output.get('data')
+        if not (node.get('phase') == 'done' and result.get('status') == 'completed'
+                and result.get('type') == 'shell' and isinstance(data, dict)
+                and data.get('commit') is not None):
+            continue
+        commit, parent, tree = (revision(data[key]) for key in ('commit', 'parent', 'tree'))
+        actual = git(author, 'show', '-s', '--format=%P%n%T%n%(trailers:key=Spec-Kit-Run,valueonly,separator=%x2c)%n%(trailers:key=Spec-Kit-Step,valueonly,separator=%x2c)', commit).decode().splitlines()
+        require(len(actual) == 4 and actual[:3] == [parent, tree, state['run_id']]
+                and any(part.startswith('git-commit-') for part in actual[3].split(':')),
+                f'Git attribution mismatch: {commit}')
+        subprocess.run(['git', '-C', str(author), 'merge-base', '--is-ancestor', commit, published], check=True)
+        for path in git(author, 'diff', '--name-only', '--no-renames', '-z', parent, commit).decode().split('\0'):
+            if path:
+                changes.setdefault(path, []).append((parent, commit))
+    return changes
+
+
+@dataclass(frozen=True)
+class Blob:
+    content: bytes
+    mode: int
+
+
+def blob(author, revision, path):
+    entry = git(author, 'ls-tree', '-z', revision, '--', path)
+    if not entry:
+        return None
+    metadata, name = entry.rstrip(b'\0').split(b'\t', 1)
+    mode, kind, oid = metadata.split()
+    require(name.decode() == path and kind == b'blob' and mode in (b'100644', b'100755'),
+            f'Not a regular Git source: {path}')
+    return Blob(git(author, 'cat-file', 'blob', oid.decode()), int(mode, 8) & 0o777)
+
+
+def read_target(path):
+    require(path.parent.resolve(strict=True) == path.parent, f'Unsafe target parent: {path}')
+    try:
+        mode = path.lstat().st_mode
+    except FileNotFoundError:
+        return None
+    require(stat.S_ISREG(mode), f'Not a regular target: {path}')
+    return Blob(path.read_bytes(), stat.S_IMODE(mode))
+
+
+def merge(current, base, accepted):
+    with tempfile.TemporaryDirectory(dir='/dev/shm') as directory:
+        files = [Path(directory) / name for name in ('current', 'base', 'accepted')]
+        for path, content in zip(files, (current, base, accepted)):
+            path.write_bytes(content)
+        result = subprocess.run(['git', 'merge-file', '--stdout', *map(str, files)],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode == 0:
+            return result.stdout
+        if 1 <= result.returncode <= 127 and not result.stderr:
+            return None
+        raise ValueError(f'Git merge-file failed: {result.stderr.decode(errors="replace")}')
+
+
+def reconcile(path, current, base, accepted):
+    require(accepted is not None, f'Source deletion is not scoped installation: {path}')
+    if base is None:
+        require(current is None or current == accepted, f'Conflicting new source: {path}')
+        return accepted
+    require(current is not None, f'Missing existing source: {path}')
+    reverse = merge(current.content, accepted.content, base.content)
+    if reverse is not None and merge(reverse, base.content, accepted.content) == current.content:
+        content = current.content
+    else:
+        content = merge(current.content, base.content, accepted.content)
+        require(content is not None and merge(content, accepted.content, base.content) == current.content
+                and merge(current.content, base.content, accepted.content) == content,
+                f'Conflicting or ambiguous source reconciliation: {path}')
+    mode = current.mode
+    if base.mode != accepted.mode:
+        require(mode & 0o111 in (base.mode & 0o111, accepted.mode & 0o111),
+                f'Conflicting executable mode: {path}')
+        mode = (mode & ~0o111) | (accepted.mode & 0o111)
+    return Blob(content, mode)
+
+
+def install(author, primary, published, changes):
+    if REAPER in changes:
+        registered = subprocess.check_output(
+            ['systemctl', '--user', 'show', 'openmath-cycle.service', '-p', 'ExecStartPre', '--no-pager'],
+            text=True,
+        )
+        paths = re.findall(r'\bpath=([^;]+)\s*;', registered)
+        require(len(paths) == 1 and Path(paths[0].strip()).resolve() == primary / REAPER,
+                'Registered pre-start does not consume the primary reaper')
+    require(clean(author, *changes), 'Attributable source differs from published author checkout')
+    planned = []
+    for name, commits in sorted(changes.items()):
+        first = commits[0][0]
+        history = git(author, 'log', '--full-history', '--no-merges', '--format=%H',
+                      f'{first}..{published}', '--', name).decode().splitlines()
+        require(set(history) == {commit for _, commit in commits},
+                f'Intervening nonattributable source change: {name}')
+        base = blob(author, first, name)
+        previous = base
+        for parent, commit in commits:
+            require(blob(author, parent, name) == previous, f'Nonattributable source input: {name}')
+            previous = blob(author, commit, name)
+        accepted = blob(author, published, name)
+        require(accepted == previous, f'Nonattributable published source: {name}')
+        path = primary / name
+        current = read_target(path)
+        planned.append((path, current, reconcile(name, current, base, accepted)))
+    require(all(read_target(path) == current for path, current, _ in planned),
+            'Primary source changed during reconciliation')
+    for path, current, target in planned:
+        if current != target:
+            with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+                temporary = Path(directory) / path.name
+                temporary.write_bytes(target.content)
+                temporary.chmod(target.mode)
+                require(read_target(path) == current, f'Primary source changed: {path}')
+                os.replace(temporary, path)
+    require(all(read_target(path) == target for path, _, target in planned),
+            'Scoped installation readback mismatch')
+    print(f'Scoped native installation: {published}')
+    for path, current, target in planned:
+        print(f'{path.relative_to(primary)} {hashlib.sha256(target.content).hexdigest()} '
+              f'{target.mode:o} {"installed" if current != target else "verified"}')
+
+
+def main():
+    author = Path(__file__).resolve().parents[1]
+    primary = (Path.home() / 'ai').resolve(strict=True)
+    require(Path(sys.argv[1]).resolve(strict=True) == primary, 'Unexpected installation target')
+    for root in (author, primary):
+        require(Path(git(root, 'rev-parse', '--show-toplevel').decode().strip()).resolve() == root,
+                f'Invalid checkout root: {root}')
+    if 'SPECKIT_WORKFLOW_DIR' not in os.environ and 'SPECKIT_WORKFLOW_RUN_ID' not in os.environ:
+        require(author == primary and clean(primary), 'Full installation requires clean primary checkout')
+        return 3
+    state = native_state(author)
+    require(receipt(state, 'audit-contribution', 'gate')['choice'] in ('aligned', 'findings_applied'),
+            'Native contribution was not accepted')
+    push = receipt(state, 'git-push-audit-contribution', 'shell')
+    published = revision(push['data']['published'])
+    require(push['exit_code'] == 0 and published == git(author, 'rev-parse', 'HEAD').decode().strip(),
+            'Native publication does not match author HEAD')
+    changes = attributable(author, state, published)
+    if not changes or not changes.keys() <= SCOPED:
+        require(author == primary and clean(primary),
+                'Unrecognized native scope cannot perform full installation from dirty or isolated checkout')
+        return 3
+    install(author, primary, published, changes)
+    return 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (ValueError, OSError, subprocess.SubprocessError, KeyError, TypeError) as error:
+        print(f'Installation refused: {error}', file=sys.stderr)
+        sys.exit(1)

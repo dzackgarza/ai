@@ -102,6 +102,13 @@ install:
     #!/usr/bin/env bash
     set -euo pipefail
 
+    if python3 "{{ justfile_directory() }}/scripts/install-delivered-source" "{{ repo }}"; then
+        exit 0
+    else
+        result=$?
+        [[ "$result" == 3 ]] || exit "$result"
+    fi
+
     echo "Verifying repository targets..."
     for target in "{{ agents_md }}" "{{ skills_dir }}" \
                   "{{ tmux_conf }}" "{{ tmux_powerline_config }}" \

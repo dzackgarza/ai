@@ -157,10 +157,7 @@ steps:
       if git diff --cached --quiet; then
         printf '{"commit":null,"repeat":"stop"}\\n'
       else
-        git commit -qm 'accepted regression
-
-        Spec-Kit-Run: ab12cd34
-        Spec-Kit-Step: git-commit-plan-repair' &&
+        git commit -qm 'accepted regression' -m "$(printf 'Spec-Kit-Run: ab12cd34\\nSpec-Kit-Step: git-commit-plan-repair\\n')" &&
         printf '{"commit":"%s","parent":"%s","tree":"%s","repeat":"again"}\\n' "$(git rev-parse HEAD)" "$(git rev-parse HEAD^)" "$(git rev-parse HEAD^{tree})"
       fi
 - id: git-commit-execute
