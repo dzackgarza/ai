@@ -127,7 +127,8 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             (tools / 'systemctl').write_text(f'#!/bin/sh\nif [ "$*" = "--user show openmath-cycle.service -p ExecStartPre --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStartPre={ path=" + str(primary / SOURCE) + " ; argv[]=fixture ; }")}\n  exit 0\nfi\nprintf "%s\\n" "$*" >> {shlex.quote(str(systemctl_calls))}\n')
             (tools / 'systemctl').chmod(0o755)
             real_just = shutil.which('just')
-            (tools / 'just').write_text(f'#!/bin/sh\nif [ "$1" = --justfile ]; then exit 0; fi\nexec {shlex.quote(real_just)} "$@"\n')
+            bootstrap_calls = top / 'bootstrap.calls'
+            (tools / 'just').write_text(f'#!/bin/sh\nif [ "$1" = --justfile ]; then printf "%s\\n" "$*" >> {shlex.quote(str(bootstrap_calls))}; exit 0; fi\nexec {shlex.quote(real_just)} "$@"\n')
             (tools / 'just').chmod(0o755)
             spec = candidate / '.specify'
             spec.mkdir()
@@ -201,8 +202,28 @@ steps:
             if clean_primary:
                 self.assertEqual(finished.returncode, 0, finished.stdout + finished.stderr)
                 self.assertEqual(state['status'], 'completed', state['step_results'])
-                self.assertIn('--user daemon-reload', systemctl_calls.read_text())
+                self.assertEqual(systemctl_calls.read_text().splitlines(), [
+                    '--user status', '--user daemon-reload',
+                    '--user enable --now tmux-autosave.timer',
+                    '--user enable --now openmath-cycle.timer',
+                ])
+                self.assertEqual(bootstrap_calls.read_text().splitlines(), [
+                    f'--justfile {primary}/justfile {recipe}' for recipe in (
+                        '_link-opencode-home', '_update-shell-rc', '_install-skill-cli',
+                        '_install-specify-cli', 'install-speckit-flow', 'install-plugins',
+                    )
+                ])
+                for destination, target in (
+                    ('.claude/CLAUDE.md', 'AGENTS.global.md'),
+                    ('.codex/AGENTS.md', 'AGENTS.global.md'),
+                    ('.tmux.conf', 'dotfiles/tmux.conf'),
+                    ('.claude/skills', 'opencode/skills'),
+                    ('.config/systemd/user/openmath-cycle.service', 'dotfiles/systemd/openmath-cycle.service'),
+                    ('.config/systemd/user/openmath-cycle.timer', 'dotfiles/systemd/openmath-cycle.timer'),
+                ):
+                    self.assertEqual((home / destination).readlink(), primary / target)
                 return
+            self.assertFalse(bootstrap_calls.exists(), bootstrap_calls.read_text() if bootstrap_calls.exists() else '')
             self.assertFalse(systemctl_calls.exists(), systemctl_calls.read_text() if systemctl_calls.exists() else '')
             self.assertEqual({p.name: p.readlink() for p in links.iterdir()}, before)
             self.assertEqual(snapshot(unit), unit_before)
