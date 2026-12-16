@@ -279,6 +279,10 @@ Step one for every reported bug or unwanted behaviour is reproduction — my obs
 
 Only then fix, rerun the unchanged test, and keep it. Applies even to obvious one-line fixes — never patch speculatively. Diagnosis-only stops at reproduction and diagnosis.
 
+A failure seen only in your own environment (a cloud or sandbox session, a container, a worker home) is not evidence of a repository defect. Before filing or recording it as one, reproduce it where the repository's own checks run, against current `main`: its CI (in `ai`, dispatch `.github/workflows/tests.yml`) or a host with the declared toolchain. Rerunning on `main` in the same environment does not separate the two. A failure caused only by your environment lacking a network route or API, a host, a tool, a permission or a credential is a limit of that environment: report what you could not run and why, and never file it as the repository's defect or as work for anyone else.
+
+A failure seen only in your own environment (a cloud or sandbox session, a container, a worker home) is not evidence of a repository defect. Before filing or recording it as one, reproduce it where the repository's own checks run, against current `main`: its CI (in `ai`, dispatch `.github/workflows/tests.yml`) or a host with the declared toolchain. Rerunning on `main` in the same environment does not separate the two. A failure caused only by your environment lacking a network route or API, a host, a tool, a permission or a credential is a limit of that environment: report what you could not run and why, and never file it as the repository's defect or as work for anyone else.
+
 Editing `AGENTS`, prompt, skill, directive, or policy text follows the [prose workflow selection](spec-kit/workflows/README.md#writing-workflow): verify meaning and diff, without inventing a behavioural regression, test, feature plan, issue, or PR.
 
 ## Hard rules

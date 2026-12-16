@@ -452,6 +452,14 @@ into a second live tracker.
 
 7. **No Time Estimates**: NEVER include time estimates.
 
+8. **Reproduced outside the filing agent's environment**: Proof of a defect comes from
+   the repository's CI or a host with its declared toolchain, on current `main`.
+   A failure seen only in the filing agent's own sandbox, container or session
+   (a refused network route or API, a missing tool, a denied permission, an
+   unavailable credential) is a limit of that environment, not a repository defect:
+   it is not filed, and the agent reports it as not run. Rerunning the same command on
+   `main` in the same environment does not separate the two.
+
 **Minimal Issue Template:**
 
 Create a local `.md` file for the body and pass it to `gh issue create --body-file`:
