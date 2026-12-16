@@ -717,6 +717,47 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             ).exists()
         )
 
+    def test_a_retired_lane_with_no_ready_allocation_returns_to_planning_once(self):
+        cycle = self.cycle("cycle:retired-not-ready")
+        cycle = self.advance(cycle, "full")
+        cycle = self.advance(cycle, "none")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        selection = cycle["gate"]["message"]
+        self.assertIn(
+            "retired_workflow: the entry's state is retired_workflow and either",
+            selection,
+            cycle["gate"],
+        )
+        self.assertIn("has no comment that names the run", selection, cycle["gate"])
+        cycle = self.advance(cycle, "retired_workflow")
+        self.assertIn("start-task-retired", cycle["current_step_id"], cycle)
+        self.assertEqual(
+            cycle["gate"]["options"], ["sent", "planning", "reject"], cycle["gate"]
+        )
+        self.assertIn("no retry", cycle["gate"]["message"], cycle["gate"])
+        cycle = self.advance(cycle, "planning")
+        self.assertIn("return-retired-to-planning", cycle["current_step_id"], cycle)
+        self.assertEqual(
+            cycle["gate"]["options"], ["recorded", "reject"], cycle["gate"]
+        )
+        message = cycle["gate"]["message"]
+        self.assertIn("owning issue", message, cycle["gate"])
+        self.assertIn("planning authority", message, cycle["gate"])
+        self.assertIn("Start nothing for this task", message, cycle["gate"])
+        cycle = self.advance(cycle, "recorded")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "settled")
+        self.assertEqual(cycle["status"], "completed", cycle)
+        evidence = json.loads(
+            (
+                self.workspace
+                / ".specify/workflows/runs"
+                / cycle["run_id"]
+                / "state.json"
+            ).read_text()
+        )["step_results"]["cycle-action-evidence"]["output"]["data"]
+        self.assertEqual(evidence["actions"], ["return-retired-to-planning"], evidence)
+
     def test_cycle_requires_concrete_action_before_pause(self):
         cycle = self.cycle("cycle:pause-guard")
         cycle = self.advance(cycle, "full")

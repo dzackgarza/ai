@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.14.0
+  version: 5.15.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -170,9 +170,12 @@ steps:
       tasks.md, issue list or other file chooses one. stuck: two resumes failed again at the same
       step; allocations.json starts its task again through start-task. exhausted: the entry's state is
       exhausted; allocations.json starts its task again through a superseding start-task when its
-      allocation is ready. retired_workflow: the entry's state is retired_workflow; allocations.json
-      starts its task again through a superseding start-task when ready, and with no ready allocation
-      successor or decomposition goes to return-to-planning. blocked: the entry's state is blocked;
+      allocation is ready. retired_workflow: the entry's state is retired_workflow and either
+      the repository's entry in allocations.json is `ready` or the owning issue of its task has no
+      comment that names the run; a ready allocation starts its task again through a superseding
+      start-task, and with no ready allocation its successor or decomposition goes once to
+      return-retired-to-planning. A retired entry whose run is named on its owning issue and whose
+      allocation is not ready is not due. blocked: the entry's state is blocked;
       route its exact prerequisite or dependency to its owner through route-dependency, and when an
       operation does not fit available bytes or failed for an environment reason, route that operation
       to the environment owner with required_bytes, available_bytes and the failed operation as
@@ -436,15 +439,36 @@ steps:
       - id: start-task-retired
         type: gate
         verdict_input: start_task_result
-        message: 'The index entry is retired_workflow, and allocations.json starts its task again
-          through a superseding start-task when ready. Run the allocate-and-say command of the
-          task_ready route for the repository entry and idle chat CHAT. With no ready allocation, use
-          return-to-planning for successor or decomposition instead. The message is that one allocator
-          line, copied exactly, and nothing else.'
+        message: 'The index entry is retired_workflow. When the repository''s entry in allocations.json
+          is `ready`, run the allocate-and-say command of the task_ready route for the repository entry
+          and idle chat CHAT: the allocator line starts its task again through a superseding
+          start-task. The message is that one allocator line, copied exactly, and nothing else: sent.
+          When that entry is not `ready`, the retired run gets no start and no retry in this cycle:
+          planning, and return-retired-to-planning hands its successor or decomposition to the
+          feature''s planning authority.'
         options:
         - sent
+        - planning
         - reject
         on_reject: retry
+      - id: retired-planning-owner
+        type: if
+        condition: '{{ steps.start-task-retired.output.choice == ''planning'' }}'
+        then:
+        - id: return-retired-to-planning
+          type: gate
+          verdict_input: return_to_planning_result
+          message: 'The index entry of run RUN_ID in checkout CHECKOUT is retired_workflow and the
+            repository''s entry in allocations.json is not `ready`, so no superseding start exists for
+            its task. The decision belongs to the feature''s planning authority: a new approved plan
+            revision that names the successor of the task, decomposes it, or removes it. Put one comment
+            on the task''s owning issue: the run ID, the retired workflow, and the allocations.json state
+            and reason. Start nothing for this task until that plan revision exists or its allocation is
+            `ready`; the comment that names the run keeps the entry from being due again.'
+          options:
+          - recorded
+          - reject
+          on_reject: retry
       blocked:
       - id: route-dependency
         type: gate
@@ -973,6 +997,7 @@ steps:
         "resume-author": "sent",
         "repair-engine": "sent",
         "return-to-planning": "recorded",
+        "return-retired-to-planning": "recorded",
         "repair-tree": "repaired",
         "start-task": "sent",
         "start-task-stuck": "sent",
