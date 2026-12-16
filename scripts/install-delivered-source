@@ -17,6 +17,13 @@ MIGRATION_RECEIPT = '.specify/workflows/runs/1012aa27/assert-migrated-receipt.js
 SCOPED = {
     REAPER, 'scripts/tests/test_openmath_cycle_reap.py',
     'justfile', 'scripts/install-delivered-source',
+    'opencode/configs/rate-limit-fallback.json',
+    'opencode/configs/providers/openrouter.json',
+    'opencode/configs/providers/notes/model-scores.md',
+    'opencode/configs/providers/notes/openrouter-model-vetting.md',
+    'opencode/opencode.json',
+    'opencode/scripts/tests/test_rate_limit_fallback.py',
+    'opencode/scripts/tests/test_rate_limit_fallback_runtime.py',
     'scripts/tests/test_install_delivered_source.py',
     'scripts/tests/test_systemic_operational.py', 'spec-kit/workflows/README.md',
     'opencode/scripts/build_config.py',

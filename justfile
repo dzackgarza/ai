@@ -734,12 +734,64 @@ _link-opencode-home:
     test -d "{{ opencode_dir }}"
     mkdir -p "{{ home }}/.config"
     config="{{ opencode_home }}"
+    state_source="$config"
     if [[ -e "$config" && ! -L "$config" ]]; then
         backup=$(mktemp -d "$config.bak.XXXXXXXX")
         mv -- "$config" "$backup/opencode"
         printf 'Preserved previous OpenCode configuration at %s\n' "$backup/opencode"
+        state_source="$backup/opencode"
     fi
     ln -snfT "{{ opencode_dir }}" "$config"
+    printf 'Ensemble state source: %s\n' "$state_source"
+    just --justfile {{ justfile() }} _install-opencode-ensemble-state "$state_source"
+
+[positional-arguments]
+[private]
+_install-opencode-ensemble-state source_home:
+    #!/usr/bin/env python3
+    from __future__ import annotations
+    import os
+    import sqlite3
+    import sys
+    import tempfile
+    from contextlib import closing
+    from pathlib import Path
+
+    config = Path.home() / ".config" / "opencode"
+    local_state = Path.home() / ".local" / "state" / "opencode"
+    source_dir = Path(sys.argv[1])
+    source_db = source_dir / "ensemble.db"
+    local_db = local_state / "ensemble.db"
+    schema_sql = (
+        "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
+    )
+    local_state.mkdir(parents=True, exist_ok=True)
+
+    if local_db.exists():
+        with closing(sqlite3.connect(local_db)) as current:
+            assert current.execute("PRAGMA quick_check").fetchone()[0] == "ok", local_db
+    elif source_db.is_file():
+        with tempfile.TemporaryDirectory(dir=local_state) as staging:
+            copied_db = Path(staging) / "ensemble.db"
+            with closing(sqlite3.connect(source_db)) as source:
+                schema = source.execute(schema_sql).fetchall()
+                with closing(sqlite3.connect(copied_db)) as copied:
+                    source.backup(copied)
+                    copied.commit()
+            with closing(sqlite3.connect(copied_db)) as reopened:
+                assert reopened.execute("PRAGMA quick_check").fetchone()[0] == "ok", copied_db
+                assert reopened.execute(schema_sql).fetchall() == schema, source_db
+            os.replace(copied_db, local_db)
+
+    for suffix in ("ensemble.db", "ensemble.db-wal", "ensemble.db-shm"):
+        entry = config / suffix
+        if entry.is_dir() and not entry.is_symlink():
+            raise ValueError(f"Directory occupies {entry}")
+        if entry.exists() or entry.is_symlink():
+            entry.unlink()
+        entry.symlink_to(local_state / suffix)
+        assert entry.resolve() == local_state / suffix, entry
+        print(f"{entry} -> {local_state / suffix}")
 
 [private]
 install-rate-limit-fallback: _link-opencode-home
