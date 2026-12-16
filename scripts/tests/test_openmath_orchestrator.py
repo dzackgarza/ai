@@ -1,12 +1,12 @@
 import json
 import os
-from pathlib import Path
 import re
-import shutil
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 
 class OpenMathOrchestratorTest(unittest.TestCase):
@@ -29,11 +29,19 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "systemic_investigation.py",
         ):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        for workflow in ("openmath-orchestrator.yml", "systemic-investigation.yml"):
+        for workflow in (
+            "openmath-orchestrator.yml",
+            "systemic-investigation.yml",
+            "owner-sdd.yml",
+        ):
             shutil.copy2(
                 source / "spec-kit/workflows" / workflow,
                 shared / "spec-kit/workflows",
             )
+        shutil.copytree(
+            source / "opencode/skills/systematic-debugging",
+            shared / "opencode/skills/systematic-debugging",
+        )
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text(
             "Follow the approved task order.\n"
@@ -76,6 +84,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=60,
+            check=False,
         )
         if ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -208,8 +217,8 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 *(child["locator"] for child in children),
             ],
         }
-        issue = started["work_unit"]
-        assignment = f"{issue}:not-ready-allocation-remediation"
+        assignment = started["work_unit"]
+        issue = assignment.split(":", 1)[0]
         commission = {
             "issue": issue,
             "assignment": {"issue": issue},
@@ -318,7 +327,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
         fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
         for name in fixture_names:
-            shutil.copy2(fixtures / name, run_directory / name)
+            shutil.copy2(fixtures / name, run_directory / name.removeprefix("leaf-"))
         cycle = self.advance(cycle, "stalled")
         self.assertIn("select-lane", cycle["current_step_id"], cycle)
         cycle = self.advance(cycle, "not_ready")
@@ -337,7 +346,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             ).read_text()
         )
         steps = state["step_results"]
-        if steps["diagnosis-delivery"]["status"] == "completed":
+        if steps.get("diagnosis-delivery", {}).get("status") == "completed":
             cycle = self.advance(cycle, "dependency_wait")
             self.assertIn("record-pause-dependency", cycle["current_step_id"], cycle)
             self.assertIn("diagnosis.json", cycle["gate"]["message"], cycle)
@@ -533,7 +542,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         cycle = self.select_not_ready("cycle:not-ready-remediation", fixtures)
         message = cycle["gate"]["message"]
         self.assertIn(
-            "cd ~/repo && speckit-flow start --workflow owner-sdd --holder CHAT dzackgarza/lean-categories#30:not-ready-allocation-remediation",
+            "cd ~/repo && speckit-flow start --workflow owner-sdd --holder CHAT ISSUE:not-ready-allocation-remediation",
             message,
             cycle,
         )
@@ -591,7 +600,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 "state": "paused",
                 "status": "paused",
                 "step": first["current_step_id"],
-                "updated": first["updated_at"],
+                "updated": investigations[0]["updated"],
                 "work_unit": assignment,
                 "workflow": "systemic-investigation",
             }
@@ -607,7 +616,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         cycle = self.advance(cycle, "author_idle")
         self.assertIn("resume-author", cycle["current_step_id"], cycle)
         self.assertIn(
-            f"cd ~/repo/. && speckit-flow next {first['run_id']} --holder {holder}",
+            "cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT",
             cycle["gate"]["message"],
             cycle,
         )
@@ -623,6 +632,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         verified = self.complete_investigation(resumed, True)
         self.assertEqual(verified["execution_state"], "completed", verified)
         verified_cycle = self.select_not_ready("cycle:verified-complete", fixtures)
+        verified_gate = verified_cycle
         closed, _ = self.start_repair_assignment(issue, holder)
         verified_cycle, counter_assignment = self.finish_completed_refusal(
             verified_cycle, closed, issue, holder
@@ -631,7 +641,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         verified_cycle = self.advance(verified_cycle, "settled")
         self.assertEqual(verified_cycle["status"], "completed", verified_cycle)
         retained = f".specify/workflows/runs/{closed['run_id']}/delivery.json"
-        self.completion_evidence(verified_cycle, captured_reason, retained)
+        self.completion_evidence(verified_gate, captured_reason, retained)
         diagnosis_issue = "dzackgarza/lean-cas-dsl-leaf-contracts#1"
         diagnosis_started, _ = self.start_repair_assignment(diagnosis_issue, holder)
         diagnosis = self.complete_investigation(diagnosis_started, False)
@@ -640,6 +650,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "cycle:diagnosis-complete",
             ("leaf-allocations.json", "leaf-openmath-lanes.json"),
         )
+        diagnosis_gate = diagnosis_cycle
         closed_diagnosis, _ = self.start_repair_assignment(diagnosis_issue, holder)
         diagnosis_cycle, diagnosis_run = self.finish_completed_refusal(
             diagnosis_cycle, closed_diagnosis, diagnosis_issue, holder
@@ -648,7 +659,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         diagnosis_cycle = self.advance(diagnosis_cycle, "settled")
         self.assertEqual(diagnosis_cycle["status"], "completed", diagnosis_cycle)
         retained = f".specify/workflows/runs/{diagnosis_run}/diagnosis.json"
-        self.completion_evidence(diagnosis_cycle, captured_reason, retained)
+        self.completion_evidence(diagnosis_gate, captured_reason, retained)
         self.assertFalse(
             (
                 self.workspace

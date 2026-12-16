@@ -60,6 +60,10 @@ test-tmux-opencode-restore:
 test-fallback-runtime:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback_runtime.py" RateLimitFallbackRuntimeTest.test_recovered_session_uses_ordered_whitelist
 
+[doc("Exercise one OpenCode installation-layout case.")]
+test-opencode-install-layout case="OpenCodeInstallLayoutTest.test_ensemble_state_moves_to_local_state":
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback.py" {{ case }}
+
 [doc("Verify credential delivery on native OpenCode background service auto-start.")]
 test-opencode-service-credentials:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_opencode_service_startup.py"
@@ -661,6 +665,10 @@ check-allocator-model:
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}
+
+[doc("Check the urgent x important boxing of measured work items.")]
+test-urgency-boxes case="":
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_urgency_boxes.py" {{ case }}
 
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
 test-reclaim case="":
