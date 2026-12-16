@@ -452,13 +452,22 @@ into a second live tracker.
 
 7. **No Time Estimates**: NEVER include time estimates.
 
-8. **Reproduced outside the filing agent's environment**: Proof of a defect comes from
-   the repository's CI or a host with its declared toolchain, on current `main`.
-   A failure seen only in the filing agent's own sandbox, container or session
-   (a refused network route or API, a missing tool, a denied permission, an
-   unavailable credential) is a limit of that environment, not a repository defect:
-   it is not filed, and the agent reports it as not run. Rerunning the same command on
-   `main` in the same environment does not separate the two.
+8. **Environment failures classified by who controls the environment**: Proof of a
+   code defect comes from the repository's CI or a host with its declared toolchain,
+   on current `main`; rerunning in the failing environment does not separate code from
+   environment. A failure that belongs to an environment (a refused network route or
+   API, a missing tool, a denied permission, an unavailable credential) is classified
+   by who controls that environment's configuration, verified from documentation or
+   the environment's own settings:
+   - Owner-controlled (agent and worker sandboxes, bubblewrap CLIs, Actions runners and
+     workflow or container definitions in the owner's repositories, owner-changeable
+     account or environment settings): a defect of that environment, filed on the
+     repository that defines it (`ai` for agent infrastructure) with the environment,
+     the exact refusal, and the configuration change that fixes it, or fixed directly.
+   - Fixed platform policy: an external constraint, recorded once with its workaround,
+     never filed as a defect of any repository or as anyone's work.
+   - Unverified: control is recorded as unknown; neither class is asserted.
+   It is never filed as a defect of the code under test.
 
 **Minimal Issue Template:**
 
