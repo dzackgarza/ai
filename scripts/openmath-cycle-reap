@@ -3,6 +3,9 @@
 
 Deletes every automation that is not done and belongs to a session titled "OpenMath cycle",
 and interrupts the turn of every such session that is still busy.
+
+With the wake operation it first fast-forwards the ai checkout the cycle reads its workflow graphs
+from, then measures the fleet and starts a cycle session only when the measurement is actionable.
 """
 
 import argparse
@@ -18,6 +21,7 @@ TITLE = "OpenMath cycle"
 OPENCODE = "/home/dzack/.opencode/bin/opencode"
 MODEL = "openmathos/moonshotai/kimi-k3.1-pro"
 CHECKOUT = Path("/home/dzack/gitclones/openmath-status")
+AI_CHECKOUT = Path("/home/dzack/ai")
 LANES_SCRIPT = Path("/home/dzack/ai/scripts/openmath-lanes")
 SPECKIT_FLOW = Path("/home/dzack/ai/scripts/speckit-flow")
 STATE_DIR = Path("/home/dzack/.local/state/openmath-orchestrator/preflight")
@@ -46,10 +50,13 @@ class PreflightReport:
     created_native_run: bool
     snapshot: str
     allocations: str
+    ai_sync: str
 
 
 def api_request(*request: str) -> str:
-    return subprocess.run([OPENCODE, "api", *request], check=True, capture_output=True, text=True).stdout
+    return subprocess.run(
+        [OPENCODE, "api", *request], check=True, capture_output=True, text=True
+    ).stdout
 
 
 def api(*request: str) -> dict:
@@ -70,11 +77,59 @@ def clean_env() -> dict[str, str]:
 
 def run_command(argv: list[str], cwd: Path, timeout: int | None = 300) -> str:
     process = subprocess.run(
-        argv, cwd=cwd, env=clean_env(), capture_output=True, text=True, timeout=timeout
+        argv,
+        cwd=cwd,
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
     )
     if process.returncode != 0:
-        raise RuntimeError(f"{argv[0]} failed with exit {process.returncode}: {process.stderr.strip()}")
+        raise RuntimeError(
+            f"{argv[0]} failed with exit {process.returncode}: {process.stderr.strip()}"
+        )
     return process.stdout
+
+
+def sync_ai(ai_checkout: Path) -> str:
+    """Fast-forward the ai checkout that the cycle reads its scripts and workflow graphs from.
+
+    Uses the same pull every gate command uses (git -C ~/ai pull -q --ff-only). The checkout is
+    also a working tree where other agents commit, so a pull that cannot fast-forward is reported
+    and the cycle goes on with the revision it has.
+    """
+    before = subprocess.run(
+        ["git", "-C", str(ai_checkout), "rev-parse", "HEAD"],
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    pull = subprocess.run(
+        ["git", "-C", str(ai_checkout), "pull", "-q", "--ff-only"],
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    after = subprocess.run(
+        ["git", "-C", str(ai_checkout), "rev-parse", "HEAD"],
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    old = before.stdout.strip()[:12]
+    new = after.stdout.strip()[:12]
+    if pull.returncode != 0:
+        detail = " ".join((pull.stderr or pull.stdout).split())
+        print(f"ai pull failed at {new or 'unknown'}: {detail}", file=sys.stderr)
+        return f"failed at {new or 'unknown'}: {detail}"
+    if old == new:
+        return f"current at {new}"
+    return f"updated {old}..{new}"
 
 
 def preflight_actionable(
@@ -103,10 +158,13 @@ def preflight(
         encoding="utf-8",
     )
     run_command(
-        [str(speckit_flow_path), "allocate", "--lanes", str(snapshot_path)], cwd=checkout
+        [str(speckit_flow_path), "allocate", "--lanes", str(snapshot_path)],
+        cwd=checkout,
     )
     allocations_path = state_dir / "allocations.json"
-    snapshot = cast(dict[str, LaneProject], json.loads(snapshot_path.read_text(encoding="utf-8")))
+    snapshot = cast(
+        dict[str, LaneProject], json.loads(snapshot_path.read_text(encoding="utf-8"))
+    )
     allocations = cast(
         dict[str, Allocation], json.loads(allocations_path.read_text(encoding="utf-8"))
     )
@@ -114,8 +172,13 @@ def preflight(
 
 
 def wake(
-    checkout: Path, lanes_script: Path, speckit_flow_path: Path, state_dir: Path
+    checkout: Path,
+    lanes_script: Path,
+    speckit_flow_path: Path,
+    state_dir: Path,
+    ai_checkout: Path,
 ) -> PreflightReport:
+    ai_sync = sync_ai(ai_checkout)
     snapshot, allocations, snapshot_path, allocations_path = preflight(
         checkout, lanes_script, speckit_flow_path, state_dir
     )
@@ -126,6 +189,7 @@ def wake(
             created_native_run=False,
             snapshot=str(snapshot_path),
             allocations=str(allocations_path),
+            ai_sync=ai_sync,
         )
     run_command(
         [
@@ -149,23 +213,28 @@ def wake(
         created_native_run=False,
         snapshot=str(snapshot_path),
         allocations=str(allocations_path),
+        ai_sync=ai_sync,
     )
 
 
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "wake":
-        parser = argparse.ArgumentParser(description="OpenMath cycle preflight and wake")
+        parser = argparse.ArgumentParser(
+            description="OpenMath cycle preflight and wake"
+        )
         parser.add_argument("operation", choices=("wake",))
         parser.add_argument("--checkout", default=str(CHECKOUT))
         parser.add_argument("--lanes-script", default=str(LANES_SCRIPT))
         parser.add_argument("--speckit-flow", default=str(SPECKIT_FLOW))
         parser.add_argument("--state-dir", default=str(STATE_DIR))
+        parser.add_argument("--ai-checkout", default=str(AI_CHECKOUT))
         args = parser.parse_args()
         report = wake(
             Path(args.checkout),
             Path(args.lanes_script),
             Path(args.speckit_flow),
             Path(args.state_dir),
+            Path(args.ai_checkout),
         )
         print(
             json.dumps(
@@ -175,6 +244,7 @@ def main() -> None:
                     "created_native_run": report.created_native_run,
                     "snapshot": report.snapshot,
                     "allocations": report.allocations,
+                    "ai_sync": report.ai_sync,
                 }
             )
         )
@@ -183,12 +253,17 @@ def main() -> None:
     for automation in api("GET", "/api/experimental/automation")["data"]:
         if automation["status"] == "done":
             continue
-        session = sessions.setdefault(automation["sessionID"], api("GET", f"/api/session/{automation['sessionID']}")["data"])
+        session = sessions.setdefault(
+            automation["sessionID"],
+            api("GET", f"/api/session/{automation['sessionID']}")["data"],
+        )
         if session.get("title") == TITLE:
             api_request("DELETE", f"/api/experimental/automation/{automation['id']}")
             print("deleted", automation["id"], automation["name"])
     for session in api("GET", "/api/session")["data"]:
-        if session.get("title") == TITLE and session["time"].get("busy", 0) > session["time"].get("idle", 0):
+        if session.get("title") == TITLE and session["time"].get("busy", 0) > session[
+            "time"
+        ].get("idle", 0):
             api("POST", f"/api/session/{session['id']}/interrupt")
             print("interrupted", session["id"])
 

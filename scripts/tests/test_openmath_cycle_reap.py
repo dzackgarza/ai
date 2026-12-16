@@ -1,12 +1,35 @@
 import json
-from pathlib import Path
 import runpy
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "openmath-cycle-reap"
+
+
+def git(*argv: str, cwd: Path) -> str:
+    return subprocess.run(
+        ["git", *argv], cwd=cwd, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+
+def ai_checkouts(root: Path) -> tuple[Path, Path]:
+    """An origin with one commit and a clone of it standing in for the host ~/ai."""
+    origin = root / "ai-origin"
+    origin.mkdir()
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "user.email", "fixture@example.invalid", cwd=origin)
+    git("config", "user.name", "fixture", cwd=origin)
+    (origin / "graph.yml").write_text("version: 1\n")
+    git("add", "graph.yml", cwd=origin)
+    git("commit", "-q", "-m", "first", cwd=origin)
+    clone = root / "ai"
+    git("clone", "-q", str(origin), str(clone), cwd=root)
+    git("config", "user.email", "fixture@example.invalid", cwd=clone)
+    git("config", "user.name", "fixture", cwd=clone)
+    return origin, clone
 
 
 class OpenMathCycleReapTest(unittest.TestCase):
@@ -139,7 +162,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             namespace["wake"].__globals__["OPENCODE"] = str(opencode)
             snapshot_file.write_text(json.dumps(empty_snapshot))
             allocations_file.write_text(json.dumps(empty_allocations))
-            report = namespace["wake"](checkout, lanes, flow, state_dir)
+            _, ai = ai_checkouts(root)
+            report = namespace["wake"](checkout, lanes, flow, state_dir, ai)
             self.assertEqual(
                 (report.actionable, report.created_session, report.created_native_run),
                 (False, False, False),
@@ -167,7 +191,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             snapshot_file.write_text(json.dumps(actionable_snapshot))
             allocations_file.write_text(json.dumps(ready_allocations))
             calls.write_text("")
-            report = namespace["wake"](checkout, lanes, flow, state_dir)
+            report = namespace["wake"](checkout, lanes, flow, state_dir, ai)
             self.assertEqual(
                 (report.actionable, report.created_session, report.created_native_run),
                 (True, True, False),
@@ -185,6 +209,76 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertLess(service.index("ExecStartPre="), service.index("ExecStart="))
             self.assertIn("openmath-cycle-reap wake", service, service)
             self.assertNotIn("opencode run", service, service)
+
+    def test_wake_fast_forwards_the_ai_checkout_before_measuring(self):
+        """A fix that lands on ai main reaches the graphs the next cycle reads.
+
+        A checkout that cannot fast-forward is reported, and the cycle still measures and runs.
+        """
+        for case in ("behind", "diverged"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                origin, ai = ai_checkouts(root)
+                (origin / "graph.yml").write_text("version: 2\n")
+                git("commit", "-q", "-am", "repair", cwd=origin)
+                landed = git("rev-parse", "HEAD", cwd=origin)
+                if case == "diverged":
+                    (ai / "local.txt").write_text("agent work\n")
+                    git("add", "local.txt", cwd=ai)
+                    git("commit", "-q", "-m", "local", cwd=ai)
+                local = git("rev-parse", "HEAD", cwd=ai)
+                checkout = root / "openmath-status"
+                checkout.mkdir()
+                seen = root / "seen"
+                snapshot_file = root / "snapshot.json"
+                snapshot_file.write_text(
+                    json.dumps({"dzackgarza/sage": {"lanes": {".": []}}})
+                )
+                lanes = root / "openmath-lanes"
+                lanes.write_text(
+                    f"#!{sys.executable} -IS\n"
+                    "from pathlib import Path\n"
+                    f"Path({str(seen)!r}).write_text(Path({str(ai / 'graph.yml')!r}).read_text())\n"
+                    f"print(Path({str(snapshot_file)!r}).read_text())\n"
+                )
+                lanes.chmod(0o755)
+                flow = root / "speckit-flow"
+                flow.write_text(
+                    f"#!{sys.executable} -IS\n"
+                    "import json, sys\n"
+                    "from pathlib import Path\n"
+                    "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                    "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready'}}))\n"
+                )
+                flow.chmod(0o755)
+                namespace = runpy.run_path(str(SCRIPT))
+                report = namespace["wake"](
+                    checkout, lanes, flow, root / "preflight", ai
+                )
+                head = git("rev-parse", "HEAD", cwd=ai)
+                if case == "behind":
+                    self.assertEqual(head, landed)
+                    self.assertEqual(seen.read_text(), "version: 2\n")
+                    self.assertEqual(
+                        report.ai_sync, f"updated {local[:12]}..{landed[:12]}"
+                    )
+                else:
+                    self.assertEqual(head, local)
+                    self.assertEqual(seen.read_text(), "version: 1\n")
+                    self.assertTrue(
+                        report.ai_sync.startswith(f"failed at {local[:12]}: "),
+                        report.ai_sync,
+                    )
+                self.assertFalse(report.actionable, report)
+        service = (
+            SCRIPT.resolve().parents[1] / "dotfiles/systemd/openmath-cycle.service"
+        ).read_text()
+        self.assertIn(
+            "/home/dzack/ai/scripts/openmath-cycle-reap wake", service, service
+        )
+        self.assertEqual(
+            runpy.run_path(str(SCRIPT))["AI_CHECKOUT"], Path("/home/dzack/ai")
+        )
 
     def test_mutation_response_contract(self):
         cycles = [
