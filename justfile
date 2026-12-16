@@ -654,6 +654,10 @@ test-openmath-orchestrator case="":
 test-openmath-allocate case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_allocate.py" {{ case }}
 
+[doc("Install the managed trash launcher in a disposable home against a stub uv.")]
+test-install-managed-trash case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run python "{{ justfile_directory() }}/scripts/tests/test_install_managed_trash.py" {{ case }}
+
 [doc("Exercise the OpenMath cycle reaper and its pre-session preflight, or one exact case.")]
 test-openmath-cycle-reap case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
