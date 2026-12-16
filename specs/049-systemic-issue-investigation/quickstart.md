@@ -380,7 +380,79 @@ focus t008-operational just test-systemic-operational \
 
 The delivery report distinguishes measured original-consumer outcomes from hypotheses and retains negative results. It does not close ai#141.
 
-## 14. Existing credential dependency
+## 14. Successor linked history, complete installation and bounded registration
+
+**Before:** T001–T008 remain landed. Confirm their eight native unit receipts and the existing authoring-checkout migration receipt; do not repeat their migration or operational suites.
+
+```bash
+export PREDECESSOR_RUN=1012aa27
+export NATIVE_RUN=45254f08
+export LOG_DIR=".specify/workflows/runs/$NATIVE_RUN/acceptance"
+mkdir -p "$LOG_DIR"
+jq -s -e 'length == 8 and .[7].tasks == ["T008"]' \
+  ".specify/workflows/runs/$PREDECESSOR_RUN/units.jsonl"
+jq -e '.decision == "enable-general-timer" and
+  .old_roots_inactive_and_archived == true and
+  .unfinished_owned_automations == 0 and
+  .returns_consumed_or_replacements_live == true and
+  .attended_unrelated_active_work_preserved == true and
+  .source_preserved == true' \
+  ".specify/workflows/runs/$PREDECESSOR_RUN/assert-migrated-receipt.json"
+```
+
+Prepare real native replay states for predecessor `1012aa27` and active successor `45254f08`. Retain the predecessor's explicit `a2048c4b` link so attribution walks the complete three-state chain. Make two successor variants: one has no native Git checkpoint; the other has the actual T009 installer, fixture and `justfile` checkpoint followed by accepted audit/push receipts. Remove the initial primary `specs/049-systemic-issue-investigation/` tree only in the actual-T009-checkpoint variant. That target starts with no feature root, `checklists` or `contracts` directory; do not precreate any of them or remove the corresponding accepted author history. Keep the initial target trees in the zero-checkpoint and retained variants. Both have a final accepted `HEAD` on fetched `origin/main`. The second is the execution-order and first-installation-without-target-tree proof; the first proves only that inheritance supplies all predecessor paths. Construct expected installed content and modes independently from `changes` and `SCOPED`: all 52 predecessor paths listed in T009 and every newer successor planning/installer/fixture path.
+
+**Action (focused, one red and one post-fix run per defect class):**
+
+```bash
+focus t009-scope just test-install-delivered-source \
+  InstallDeliveredSourceTest.test_successor_scope_enrollment
+focus t009-history just test-install-delivered-source \
+  InstallDeliveredSourceTest.test_successor_scoped_history_and_registration
+focus t009-history-refusals just test-install-delivered-source \
+  InstallDeliveredSourceTest.test_successor_history_validation_refusals
+focus t009-registration just test-install-delivered-source \
+  InstallDeliveredSourceTest.test_scoped_registration_route_and_enabled_repetition
+```
+
+The scope red names exactly the ten omitted paths. After only scope enrollment, the history red distinguishes empty successor attribution from successor-only attribution. After linked-history correction but before the `read_target()` correction, the same history selector's actual-T009 absent-tree variant must reproduce `FileNotFoundError` at `path.parent.resolve(strict=True)` and leave every feature parent absent. Green supplies those parents through the scoped installer and proves complete readback. The registration red first shows that the current line-377 early exit omits registration. After a control correction that only removes that exit, the unchanged selector must still fail because execution enters full bootstrap. It passes only when the same invocation registers and then returns from the scoped route before current line 437.
+
+**After linked installation:** Both successor variants assert final accepted-head publication and fetched-main ancestry, per-owner commit/parent/tree/native-step trailer validation, successive ancestry, ordered per-path intervals and final-blob resolution. With no overlapping primary edit, every expected primary file has the exact final `HEAD` content and mode, including all 52 predecessor paths and the successor's later `spec.md`, `plan.md`, `tasks.md`, `quickstart.md`, `debt.md`, installer, fixture and `justfile` blobs. Shared paths use the final successor blob. Existing permitted-primary-edit cases instead assert their exact `git merge-file` reconciliation target. The actual-T009 absent-tree variant asserts the full independently constructed 52-predecessor-plus-successor content/mode map only after every missing parent has been supplied through `read_target()`. For accepted new targets only, its planning and repeated stability reads stay noncreating: a missing parent can yield an absent target only after lexical `primary` confinement and `lstat` directory/no-symlink checks of every existing prefix. Existing-base targets retain strict existing-parent handling. Once all attribution, author-cleanliness, history, reconciliation and stability checks pass, `read_target()` creates each missing parent immediately before that differing path's actual temporary write, `os.replace` and readback, repeating confinement and type checks before and after creation. No manual precreation or alternate target-read path participates. A singleton with no `supersedes` retains its former one-state source and refusal behavior.
+
+Missing state or run ID, wrong owner/directory/version, repeated or cyclic states, wrong run or commit-step trailer, parent/tree mismatch, duplicate ownership, nonancestor or out-of-order checkpoints, final push/HEAD mismatch, failed final-head remote ancestry and nonattributable interval edits refuse. Dirty author, ambiguous reconciliation and conflicting new/primary edits retain their existing refusal controls. The nonattributable-attribution, dirty-author, ambiguity and conflict variants in the existing history-refusal selector start without the feature tree and assert that no feature root, `checklists` or `contracts` parent appears. Separate variants put a regular file in a required parent chain, use a symlink-to-file prefix, use a symlink escaping `primary`, and use another symlinked existing prefix; each refuses with a before/after protected-state snapshot proving no directory creation, file replacement, link/registration change or other mutation. No case treats `changes.keys() <= SCOPED` as installed proof.
+
+**After first registration and enabled repetition:** First registration verifies the accepted repository-service blob before a registration exists. Later registration accepts only the resolved primary reaper path or literal `/home/dzack/ai/scripts/repository-issue-cycle-reap`; an unrelated `ExecStart` refuses. All four repository/OpenMath service/timer links resolve to their primary dotfiles. The captured in-install calls, before the separate final status probe, are exactly:
+
+```text
+systemctl --user status
+systemctl --user is-enabled repository-issue-cycle.timer
+systemctl --user daemon-reload
+systemctl --user enable --now tmux-autosave.timer
+systemctl --user enable --now openmath-cycle.timer
+systemctl --user enable --now repository-issue-cycle.timer
+```
+
+First enablement requires the valid authoring-checkout receipt and refuses a missing or invalid receipt before any enable operation. The already-enabled full-delivery repetition requires no migration receipt or new migration decision, but repeats complete readback, linking and idempotent registration. In both cases, finish with separate enabled evidence:
+
+```bash
+test "$(systemctl --user is-enabled repository-issue-cycle.timer)" = enabled
+```
+
+`bootstrap_calls` contains at most the common `_link-opencode-home` call. Sentinel files and directories show no shell-rc rewrite, safety-rule copy or edit, skill move/backup/later relink, forced tool installation, Spec Kit bootstrap/global-ignore change, or plugin bootstrap. The eligible clean-primary return-3 control retains its complete old bootstrap behavior.
+
+**Native final delivery only:** after T009's independent contribution acceptance and native final push, let the workflow run `install-delivered`; do not invoke private installation in the edit loop. The actual T009 task checkpoint supplies the corrected `read_target()` behavior and passes the absent-tree replay before that acceptance and push. The accepted published script therefore contains the parent provider before its first real target read; manual preparation of the real `specs/049-systemic-issue-investigation/` tree is not part of delivery. Verify the active successor's actual receipt and publication:
+
+```bash
+published=$(jq -r '.step_results["git-push-audit-contribution"].output.data.published' \
+  ".specify/workflows/runs/$NATIVE_RUN/state.json")
+test "$published" = "$(git rev-parse HEAD)"
+git fetch origin refs/heads/main
+git merge-base --is-ancestor "$published" FETCH_HEAD
+```
+
+Resume only `45254f08`. Keep the first-enable and already-enabled replay evidence above, the complete installed readback, four links and ordered registration receipt before `deliver`. No manual second install, predecessor resume, full-primary fallback or later full-bootstrap operation is part of this bounded acceptance. Private `_accept-049-t009` also runs the four new cases and all ten retained installer cases listed in T009; unchanged T001–T008 evidence is reused rather than replayed.
+
+## 15. Existing credential dependency
 
 **Before:** Identify the current delivery receipt of run `3ca1955b`; do not read or print the key. Preserve the unrelated `OPENCODE_TEST_KEEP` service environment entry. If that run has not delivered, record its external dependency and stop this section without a production-success claim.
 
