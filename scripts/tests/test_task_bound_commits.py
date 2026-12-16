@@ -15,6 +15,7 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
 TO_EXECUTE = (
     "analyze",
+    "implement",
     "framed",
     "proposed",
     "accepted",
@@ -345,6 +346,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         inputs = {
             "work_unit": feature,
             "intake_result": "analyze",
+            "authorization_result": "implement",
             "product_ideation_result": "framed",
             "interaction_design_result": "proposed",
             "product_design_review_result": "accepted",
@@ -569,6 +571,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             inputs = {
                 "work_unit": "specs/001-fixture",
                 "intake_result": "analyze",
+                "authorization_result": "implement",
                 "product_ideation_result": "framed",
                 "interaction_design_result": "proposed",
                 "product_design_review_result": "accepted",
@@ -918,6 +921,7 @@ class TaskBoundCommitTest(unittest.TestCase):
                 arg
                 for k, v in {
                     "intake_result": "analyze",
+                    "authorization_result": "implement",
                     "product_ideation_result": "framed",
                     "interaction_design_result": "proposed",
                     "product_design_review_result": "accepted",
@@ -1230,6 +1234,33 @@ class TaskBoundCommitTest(unittest.TestCase):
         repeated, _ = self.flow("bind", run_id)
         self.assertEqual(repeated.returncode, 1, repeated.stderr)
         self.assertEqual(json.loads(binding.read_text()), replacement)
+
+    def test_plan_only_assignment_ends_at_reviewed_plan_without_execution(self):
+        self.commission_for_feature("specs/001-fixture")
+        result, state = self.flow("start", "specs/001-fixture")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for verdict in (TO_EXECUTE[0], "plan_only", *TO_EXECUTE[2:]):
+            self.assertNotIn("execute", state["gate"]["step_id"].split(":"), state)
+            result, state = self.flow(
+                "advance", state["run_id"], state["occurrence_id"], verdict
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        record = json.loads((run / "state.json").read_text())
+        self.assertEqual(record["status"], "completed", record)
+        self.assertEqual(
+            record["step_results"]["authorization"]["output"]["choice"], "plan_only"
+        )
+        self.assertNotIn("execute", record["step_results"])
+        self.assertNotIn("deliver", record["step_results"])
+
+    def test_implement_assignment_still_reaches_execution(self):
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        record = json.loads((run / "state.json").read_text())
+        self.assertEqual(
+            record["step_results"]["authorization"]["output"]["choice"], "implement"
+        )
 
     def test_decomposition_publishes_only_the_reviewed_split(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)

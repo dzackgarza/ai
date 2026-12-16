@@ -322,9 +322,10 @@ the actual requirements and current evidence. The graph selects the stages of
 each route. The gate messages state the obligations of each stage, including
 the bug route's reproduction before correction and the reuse of verified
 evidence. A pure question is not an execution assignment (see
-`AGENTS.global.md`). A spec-only or planning-only request does not authorize
-product implementation; the graph does not yet encode the planning-only case
-([ai#152](https://github.com/dzackgarza/ai/issues/152)).
+`AGENTS.global.md`). On the planning routes, the `authorization` gate
+records whether the assignment authorizes implementation or planning only. A
+`plan_only` run ends when its planning artifacts are reviewed, committed and
+pushed; the graph skips execution and delivery for it.
 
 ## Resuming an assignment
 
@@ -349,7 +350,7 @@ requires.
 **Three kinds of work.**
 
 - Plan-only work stops when the plan is delivered. It authorizes no
-  implementation.
+  implementation. The `authorization` gate of `owner-sdd.yml` records it.
 - Software work with an accepted plan goes to execution with no further
   approval.
 - Mathematical proof work needs the completed statement run (`research-plan`)
