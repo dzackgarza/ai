@@ -1,7 +1,9 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -20,7 +22,12 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         (shared / "scripts").mkdir(parents=True)
         (shared / "spec-kit/workflows").mkdir(parents=True)
         self.runner = shared / "scripts/speckit-flow"
-        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
+        for name in (
+            "speckit-flow",
+            "lean_statement.py",
+            "lean_actions.py",
+            "systemic_investigation.py",
+        ):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for workflow in ("openmath-orchestrator.yml", "systemic-investigation.yml"):
             shutil.copy2(
@@ -89,6 +96,265 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         self.assertEqual(started["current_step_id"], "agents", started)
         return self.advance(started, "none")
+
+    def complete_investigation(self, started, verified):
+        run_directory = self.workspace / ".specify/workflows/runs" / started["run_id"]
+        intake = {
+            "behavior": "Route a non-held allocation refusal into a native repair",
+            "symptom": "The repository remains not_ready with no held_by",
+            "operation": [
+                "speckit-flow",
+                "allocate",
+                "--lanes",
+                "captured-cycle/openmath-lanes.json",
+            ],
+            "environment": "Captured OpenMath cycle e0563242",
+            "starting_revision": "4235af68e45c0e2a5461a139ff0199fc1a722fbc",
+            "ownership": "spec-kit/workflows/openmath-orchestrator.yml",
+            "evidence": [
+                "/dev/shm/opencode-orchestrator/not-ready-remediation-red.log"
+            ],
+            "reproduction": {
+                "kind": "reproduced",
+                "locator": "/dev/shm/opencode-orchestrator/not-ready-remediation-red.log",
+            },
+        }
+        (run_directory / "intake.json").write_text(json.dumps(intake))
+        session = "ses_d87057280ffeX3NysMA50wKsMM"
+        children = [
+            {"locator": f"outcome session {session} child {index}", "unprocessed": True}
+            for index in range(6)
+        ]
+        invocation = {
+            "record_type": "session_part",
+            "session_id": session,
+            "action": "question",
+            "locator": f"session_part question invocation in {session}",
+        }
+        incident = {
+            "incident": "dzackgarza/ai#141-f1",
+            "invocation": invocation,
+            "outcome": {
+                "record_type": "session_v2",
+                "unattended": True,
+                "modal": True,
+                "completed_children": children,
+            },
+            "completed_child_results": children,
+        }
+        configuration = {
+            "locator": "opencode debug agents effective permissions",
+            "orchestrator_question": {
+                "agent": "orchestrator",
+                "action": "question",
+                "resolved": "allow",
+                "matched_action": "*",
+                "later_matching_denials": [],
+            },
+            "orchestrator_edit": {
+                "agent": "orchestrator",
+                "action": "edit",
+                "resolved": "allow",
+                "matched_action": "*",
+                "later_matching_denials": [],
+            },
+            "general_question": {
+                "agent": "general",
+                "action": "question",
+                "resolved": "deny",
+                "matched_action": "question",
+                "later_matching_denials": [],
+            },
+        }
+        (run_directory / "incident.json").write_text(json.dumps(incident))
+        (run_directory / "configuration.json").write_text(json.dumps(configuration))
+        state = self.advance(started, "recorded")
+        if not verified:
+            claim = {
+                "kind": "narrative",
+                "premise": "A non-held allocation refused the next task",
+                "conclusion": "The planning owner must repair the refusal source",
+            }
+            owner = {
+                "kind": "workflow",
+                "locator": "spec-kit/workflows/openmath-orchestrator.yml",
+            }
+            diagnosis = {
+                "conclusion": "The planning owner must repair the refusal source",
+                "owner": owner,
+                "evidence": ["captured-cycle/allocations.json"],
+            }
+            (run_directory / "claim.json").write_text(json.dumps(claim))
+            (run_directory / "owner.json").write_text(json.dumps(owner))
+            (run_directory / "diagnosis.json").write_text(json.dumps(diagnosis))
+            state = self.advance(state, "diagnosis-only")
+            return self.advance(state, "delivered")
+        claim = {
+            "kind": "permission_admitted_action",
+            "agent": "orchestrator",
+            "action": "question",
+        }
+        owner = {
+            "kind": "harness-permission",
+            "path": "opencode/agents/orchestrator.md",
+        }
+        admission = {
+            "kind": "f1-modal-question-permission",
+            "conclusion": claim,
+            "owner": owner,
+            "evidence": [
+                invocation["locator"],
+                configuration["locator"],
+                *(child["locator"] for child in children),
+            ],
+        }
+        issue = started["work_unit"]
+        assignment = f"{issue}:not-ready-allocation-remediation"
+        commission = {
+            "issue": issue,
+            "assignment": {"issue": issue},
+            "admission": admission,
+            "conclusion": claim,
+            "owner": owner,
+            "evidence": admission["evidence"],
+            "repository": issue.split("#", 1)[0],
+            "checkout": str(self.workspace),
+            "repair_workflow": "owner-sdd",
+            "route": {
+                "kind": "start",
+                "workflow": "owner-sdd",
+                "work_unit": assignment,
+            },
+            "delivery": {"kind": "native-main", "remote": "origin"},
+            "original_operation": {
+                "operation": [
+                    "speckit-flow",
+                    "allocate",
+                    "--lanes",
+                    "captured-cycle/openmath-lanes.json",
+                ],
+                "expected_evidence": ["captured-cycle/allocations.json"],
+            },
+            "red_regression": "/dev/shm/opencode-orchestrator/not-ready-remediation-red.log",
+            "enforcement": "pending",
+        }
+        (run_directory / "claim.json").write_text(json.dumps(claim))
+        (run_directory / "owner.json").write_text(json.dumps(owner))
+        state = self.advance(state, "mechanical")
+        (run_directory / "commission-input.json").write_text(json.dumps(commission))
+        state = self.advance(state, "sealed")
+        self.command("git", "init", "-q", "--bare", self.workspace / "origin.git")
+        self.command("git", "remote", "add", "origin", self.workspace / "origin.git")
+        self.command(
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "fixture",
+        )
+        self.command("git", "push", "-q", "origin", "main")
+        tested = self.command("git", "rev-parse", "HEAD").stdout.strip()
+        delivery = {
+            "tested_sha": tested,
+            "published_sha": tested,
+            "consumer_evidence": ["captured-cycle/allocations.json"],
+            "original_operation_evidence": ["captured-cycle/openmath-lanes.json"],
+        }
+        (run_directory / "delivery.json").write_text(json.dumps(delivery))
+        return self.advance(state, "verified")
+
+    def start_repair_assignment(self, issue, holder, closed_run_id=""):
+        assignment = f"{issue}:not-ready-allocation-remediation"
+        if closed_run_id:
+            assignment += f":{closed_run_id}"
+        attempted = self.command(
+            self.runner,
+            "start",
+            "--workflow",
+            "owner-sdd",
+            "--holder",
+            holder,
+            assignment,
+            ok=False,
+        )
+        if attempted.returncode == 0:
+            return json.loads(attempted.stdout), assignment
+        diagnostic = attempted.stdout + attempted.stderr
+        existing = re.search(r"speckit-flow next ([a-f0-9]+)", diagnostic)
+        if existing:
+            return (
+                json.loads(
+                    self.command(
+                        self.runner, "next", existing[1], "--holder", holder
+                    ).stdout
+                ),
+                assignment,
+            )
+        route = f"speckit-flow start --workflow systemic-investigation {assignment}"
+        self.assertIn(route, diagnostic)
+        return (
+            json.loads(
+                self.command(
+                    self.runner,
+                    "start",
+                    "--workflow",
+                    "systemic-investigation",
+                    "--holder",
+                    holder,
+                    assignment,
+                ).stdout
+            ),
+            assignment,
+        )
+
+    def select_not_ready(self, identity, fixture_names):
+        cycle = self.advance(self.cycle(identity), "free")
+        cycle = self.advance(cycle, "none")
+        run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
+        fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
+        for name in fixture_names:
+            shutil.copy2(fixtures / name, run_directory / name)
+        cycle = self.advance(cycle, "stalled")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "not_ready")
+        self.assertIn("route-allocation-refusal", cycle["current_step_id"], cycle)
+        return cycle
+
+    def finish_completed_refusal(self, cycle, completed, issue, holder):
+        self.assertEqual(completed["execution_state"], "completed", completed)
+        self.assertNotIn("advance_command", completed, completed)
+        state = json.loads(
+            (
+                self.workspace
+                / ".specify/workflows/runs"
+                / completed["run_id"]
+                / "state.json"
+            ).read_text()
+        )
+        steps = state["step_results"]
+        if steps["diagnosis-delivery"]["status"] == "completed":
+            cycle = self.advance(cycle, "dependency_wait")
+            self.assertIn("record-pause-dependency", cycle["current_step_id"], cycle)
+            self.assertIn("diagnosis.json", cycle["gate"]["message"], cycle)
+            cycle = self.advance(cycle, "recorded")
+            return cycle, completed["run_id"]
+        self.assertEqual(steps["check-delivery"]["status"], "completed", steps)
+        repaired, assignment = self.start_repair_assignment(
+            issue, holder, completed["run_id"]
+        )
+        self.assertEqual(repaired["execution_state"], "ready", repaired)
+        self.assertEqual(repaired["occurrence_id"], "intake", repaired)
+        self.assertNotEqual(repaired["run_id"], completed["run_id"], repaired)
+        repeated, _ = self.start_repair_assignment(issue, holder, completed["run_id"])
+        self.assertEqual(repeated["run_id"], repaired["run_id"], repeated)
+        self.assertEqual(repeated["occurrence_id"], "intake", repeated)
+        cycle = self.advance(cycle, "sent")
+        return cycle, assignment
 
     def test_snapshot_includes_connected_projects_without_chats(self):
         source = Path(__file__).resolve().parents[1] / "openmath-lanes"
@@ -239,43 +505,64 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         cycle = self.advance(cycle, "settled")
         self.assertEqual(cycle["status"], "completed", cycle)
 
+    def completion_evidence(self, cycle, reason, retained):
+        original = "printf '%s\\n' 'Allocation refusal from 'CYCLE': 'REASON'. Record this refusal and the ordinary allocation stage as intake evidence; the next ordinary cycle re-evaluates after repair.'"
+        retained_template = "printf '%s\\n' 'Retained completion evidence: 'EVIDENCE'. The original cycle and reason remain the original allocation record.'"
+        message = cycle["gate"]["message"]
+        self.assertIn(original, message, cycle)
+        self.assertIn(retained_template, message, cycle)
+        rendered = original.replace("CYCLE", shlex.quote(cycle["run_id"])).replace(
+            "REASON", shlex.quote(reason)
+        )
+        rendered += " && " + retained_template.replace(
+            "EVIDENCE", shlex.quote(retained)
+        )
+        printed = self.command("bash", "-c", rendered).stdout
+        expected = (
+            f"Allocation refusal from {cycle['run_id']}: {reason}. Record this refusal and the ordinary allocation stage as intake evidence; the next ordinary cycle re-evaluates after repair.\n"
+            f"Retained completion evidence: {retained}. The original cycle and reason remain the original allocation record.\n"
+        )
+        self.assertEqual(printed, expected, (rendered, printed, expected))
+
     def test_not_ready_without_a_hold_routes_to_one_systemic_investigation(self):
         repository = "dzackgarza/lean-categories"
         issue = "dzackgarza/lean-categories#30"
         holder = "chat-c58301bdbe"
-        cycle = self.advance(self.cycle("cycle:not-ready-remediation"), "free")
-        cycle = self.advance(cycle, "none")
-        run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
-        fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
-        for name in ("allocations.json", "openmath-lanes.json"):
-            shutil.copy2(fixtures / name, run_directory / name)
-        cycle = self.advance(cycle, "stalled")
-        self.assertIn("select-lane", cycle["current_step_id"], cycle)
-        cycle = self.advance(cycle, "not_ready")
-        self.assertIn("route-allocation-refusal", cycle["current_step_id"], cycle)
+        assignment = f"{issue}:not-ready-allocation-remediation"
+        fixtures = ("allocations.json", "openmath-lanes.json")
+        cycle = self.select_not_ready("cycle:not-ready-remediation", fixtures)
         message = cycle["gate"]["message"]
         self.assertIn(
-            "cd ~/repo && speckit-flow start --workflow systemic-investigation --holder CHAT dzackgarza/lean-categories#30",
+            "cd ~/repo && speckit-flow start --workflow owner-sdd --holder CHAT dzackgarza/lean-categories#30:not-ready-allocation-remediation",
             message,
             cycle,
         )
         self.assertIn("no `held_by`", message, cycle)
         self.assertIn("next cycle", message, cycle)
-        command = (
-            self.runner,
-            "start",
-            "--workflow",
-            "systemic-investigation",
-            "--holder",
-            holder,
-            issue,
-        )
-        first = json.loads(self.command(*command).stdout)
-        repeated = json.loads(
-            self.command(
-                self.runner, "start", "--workflow", "systemic-investigation", issue
-            ).stdout
-        )
+        self.assertIn("execution_state", message, cycle)
+        self.assertIn("dependency_wait", message, cycle)
+        self.assertIn("diagnosis.json", message, cycle)
+        self.assertIn("delivery.json", message, cycle)
+        original = "printf '%s\\n' 'Allocation refusal from 'CYCLE': 'REASON'. Record this refusal and the ordinary allocation stage as intake evidence; the next ordinary cycle re-evaluates after repair.'"
+        self.assertIn(original, message, cycle)
+        run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
+        allocation = json.loads((run_directory / "allocations.json").read_text())
+        captured_reason = allocation[repository]["reason"]
+        for reason in (captured_reason, "planner doesn't accept this order"):
+            rendered = original.replace("CYCLE", shlex.quote(cycle["run_id"])).replace(
+                "REASON", shlex.quote(reason)
+            )
+            printed = self.command("bash", "-c", rendered).stdout
+            self.assertEqual(
+                printed,
+                f"Allocation refusal from {cycle['run_id']}: {reason}. Record this refusal and the ordinary allocation stage as intake evidence; the next ordinary cycle re-evaluates after repair.\n",
+                (rendered, printed),
+            )
+        first, _ = self.start_repair_assignment(issue, holder)
+        repeated, _ = self.start_repair_assignment(issue, holder)
+        self.assertEqual(first["execution_state"], "ready", first)
+        self.assertEqual(first["occurrence_id"], "intake", first)
+        self.assertEqual(first["work_unit"], assignment, first)
         self.assertEqual(repeated["run_id"], first["run_id"], repeated)
         self.assertEqual(repeated["occurrence_id"], "intake", repeated)
         index = json.loads(self.command(self.runner, "lanes").stdout)
@@ -290,7 +577,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 (row["workflow"], row["work_unit"], row["holder"])
                 for row in investigations
             ],
-            [("systemic-investigation", issue, holder)],
+            [("systemic-investigation", assignment, holder)],
             investigations,
         )
         fleet = json.loads((run_directory / "openmath-lanes.json").read_text())
@@ -305,7 +592,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 "status": "paused",
                 "step": first["current_step_id"],
                 "updated": first["updated_at"],
-                "work_unit": issue,
+                "work_unit": assignment,
                 "workflow": "systemic-investigation",
             }
         ]
@@ -333,6 +620,42 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         cycle = self.advance(cycle, "sent")
         cycle = self.advance(cycle, "settled")
         self.assertEqual(cycle["status"], "completed", cycle)
+        verified = self.complete_investigation(resumed, True)
+        self.assertEqual(verified["execution_state"], "completed", verified)
+        verified_cycle = self.select_not_ready("cycle:verified-complete", fixtures)
+        closed, _ = self.start_repair_assignment(issue, holder)
+        verified_cycle, counter_assignment = self.finish_completed_refusal(
+            verified_cycle, closed, issue, holder
+        )
+        self.assertIn(closed["run_id"], counter_assignment)
+        verified_cycle = self.advance(verified_cycle, "settled")
+        self.assertEqual(verified_cycle["status"], "completed", verified_cycle)
+        retained = f".specify/workflows/runs/{closed['run_id']}/delivery.json"
+        self.completion_evidence(verified_cycle, captured_reason, retained)
+        diagnosis_issue = "dzackgarza/lean-cas-dsl-leaf-contracts#1"
+        diagnosis_started, _ = self.start_repair_assignment(diagnosis_issue, holder)
+        diagnosis = self.complete_investigation(diagnosis_started, False)
+        self.assertEqual(diagnosis["execution_state"], "completed", diagnosis)
+        diagnosis_cycle = self.select_not_ready(
+            "cycle:diagnosis-complete",
+            ("leaf-allocations.json", "leaf-openmath-lanes.json"),
+        )
+        closed_diagnosis, _ = self.start_repair_assignment(diagnosis_issue, holder)
+        diagnosis_cycle, diagnosis_run = self.finish_completed_refusal(
+            diagnosis_cycle, closed_diagnosis, diagnosis_issue, holder
+        )
+        self.assertEqual(diagnosis_run, diagnosis["run_id"])
+        diagnosis_cycle = self.advance(diagnosis_cycle, "settled")
+        self.assertEqual(diagnosis_cycle["status"], "completed", diagnosis_cycle)
+        retained = f".specify/workflows/runs/{diagnosis_run}/diagnosis.json"
+        self.completion_evidence(diagnosis_cycle, captured_reason, retained)
+        self.assertFalse(
+            (
+                self.workspace
+                / ".specify/workflows/runs"
+                / f"{diagnosis_issue}:not-ready-allocation-remediation:{diagnosis_run}"
+            ).exists()
+        )
 
     def test_cycle_requires_concrete_action_before_pause(self):
         cycle = self.cycle("cycle:pause-guard")

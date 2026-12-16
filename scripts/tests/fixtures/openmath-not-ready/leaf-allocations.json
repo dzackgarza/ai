@@ -1,0 +1,7 @@
+{
+  "dzackgarza/lean-cas-dsl-leaf-contracts": {
+    "state": "not_ready",
+    "issue": "https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1",
+    "reason": "specs/001-released-contract-v2/tasks.md states its order in an Execution order section, not in list order"
+  }
+}
