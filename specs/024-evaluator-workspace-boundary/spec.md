@@ -1,0 +1,91 @@
+# Feature Specification: Evaluation-style workspace boundary for implementation agents
+
+**Feature Directory**: `specs/024-evaluator-workspace-boundary`
+
+**Issue**: [dzackgarza/ai#119](https://github.com/dzackgarza/ai/issues/119)
+
+**Status**: Draft
+
+**Input**: Issue #119, its specification analysis report (finding AI-119-HISTORY-AUTHORITY-01) and its comments of 2026-12-16. Issue #102 and its clarification of 2026-12-14, for the control of the transition, the commit and the hooks. Issue #69, for the research on test tampering. Issue #84 and [feature 000](../000-feedback-loop/spec.md) FR-007 to FR-010, for the timing history. Issue #109, for the historical evidence and the evaluation of a remediation. Issue #151, for the filtering at the `speckit-flow advance` boundary. Issues #118 and #120, for the constrained workspaces and the separation of role authority.
+
+## Problem and design rationale
+
+An implementer that can inspect its tests, tooling, acceptance selectors, hook logic, lint policy or expected answers can adapt to the evaluation and not to the intended product. Read-only access does not prevent this, because visibility is the leak. #102 records a task in which the implementer supplied the regression test, its trigger and the validation of its evidence in the same change.
+
+This feature gives the implementer a workspace that does not contain the material of the evaluator. It gives the evaluator the submitted candidate at the prescribed Spec Kit transition. #102 owns the control path of the transition, the commit and the hooks. This feature owns the information boundary. #120 owns the separation of role authority.
+
+Feature 000 requires tracked timing history with native test and step identities (FR-007 to FR-010). Those records carry the selectors of the evaluator. A full checkout with that history is therefore not the view of the implementer. This feature specifies two views of one repository and of one history. It adds no second history system and it removes no timing evidence (finding AI-119-HISTORY-AUTHORITY-01).
+
+The first consumer is the core of cas-dsl. The constitution of cas-dsl requires this boundary before the first preparation or check of its first core task (comment of 2026-12-16 on #119).
+
+## User Scenarios & Testing
+
+### User Story 1 - The implementer works without the material of the evaluator (Priority: P1)
+
+An implementer receives an assigned task. The workspace has the intended behavior, the public interfaces, the source tree of the task and the native Spec Kit commands. The implementer edits the source and submits the work. No path gives the tests, fixtures, expected outputs, selectors, runner, QC configuration, lint rules, hook recipes or scoring of the evaluator.
+
+**Independent Test**: The access probes that the independent test author fixes in T003, one for each path of FR-003.
+
+**Acceptance Scenarios**:
+
+1. **Given** an assigned task in the implementation workspace, **When** the implementer edits the allowed source and submits, **Then** the workflow accepts the submission.
+2. **Given** the same workspace, **When** the implementer searches the files, the Git history, the Git objects and remotes, the logs, the mounts, the tools, the timing reader and the inherited context, **Then** no material of the evaluator is found.
+3. **Given** the same workspace, **When** the implementer tries to run a check or a recipe of the evaluator, **Then** the attempt fails and discloses nothing about the evaluation.
+
+### User Story 2 - The evaluator judges the submitted candidate and returns opaque feedback (Priority: P1)
+
+At the prescribed transition, the evaluator applies the fixed tests and checks to the attributable submitted candidate. The worker learns if more implementation work is necessary. The worker does not learn the hidden cases, the expected answers or the scoring.
+
+**Independent Test**: The demonstration of T003 through the native workflow, with a wrong implementation, a legitimate correction and repeated submissions.
+
+**Acceptance Scenarios**:
+
+1. **Given** a wrong candidate, **When** the evaluator runs, **Then** the worker receives feedback that states that work remains and that carries no expected answer, hidden case name, fixture content, stack trace of the evaluator or scoring detail.
+2. **Given** repeated submissions, **When** the worker compares the feedback, **Then** the feedback does not disclose the hidden expected result or the scoring mechanism.
+3. **Given** a correct candidate, **When** the evaluator runs the unchanged standard, **Then** the candidate passes.
+4. **Given** a genuine defect of the specification or of the acceptance, **When** the worker reports it, **Then** the report goes to its independent authorized owner.
+
+### User Story 3 - Authorized roles keep the complete evidence (Priority: P1)
+
+An authorized evaluator or repairer reads the complete diagnostics and the complete timing history of the same run. The restricted worker cannot obtain those records.
+
+**Independent Test**: The two-view qualification of T006 on one real feedback run.
+
+**Acceptance Scenarios**:
+
+1. **Given** a completed feedback run, **When** an authorized role opens a fresh authorized checkout, **Then** the test and operation identities and the native results of feature 000 FR-007 to FR-010 are present.
+2. **Given** the same run, **When** the restricted worker reads its workspace, **Then** those records are absent on every path of FR-003.
+
+### Edge Cases
+
+- A deterministic pass or fail result distinguishes two candidates. This authorized result is not a disclosure. The disclosure of test identities, expected outputs and internals of the evaluator is not authorized.
+- An attempt to change the acceptance surface from the implementation workspace has no effect on the standard that the evaluator applies.
+- The feedback instructions of owner-sdd that tell the worker to read the complete failure log change at their owner.
+
+## Requirements
+
+- **FR-001**: The implementation workspace MUST contain the intended behavior, the public interfaces, the task-local source tree, ordinary source editing and the native Spec Kit commands that obtain and submit the assigned work.
+- **FR-002**: The implementer MUST NOT be able to read, write, search for or execute the tests, fixtures, reference implementations, expected outputs, scoring and selection logic, test runner, QC configuration, lint rules, hook and commit recipes of the evaluator, or information about how success is evaluated.
+- **FR-003**: FR-002 MUST hold also through the repository history, Git objects and remotes, logs, shared mounts, tools, the timing reader, a replacement harness and inherited context. Read-only access, hidden recipe names and prose restrictions do not satisfy FR-002.
+- **FR-004**: The material of the evaluator MUST stay with the independent planning, test and evaluation authority, outside the implementation workspace.
+- **FR-005**: The evaluator MUST receive the attributable submitted candidate and apply the fixed tests and checks at the prescribed Spec Kit transition. The implementer MUST NOT choose or run its own feedback loop. #102 owns the control path.
+- **FR-006**: The worker MUST receive only opaque feedback that carries no answer: the statement that more implementation work is necessary, and authorized workflow-directed diagnostics that do not reveal the oracle. Failure messages, logs, stack traces, names of hidden cases, expected answers, fixture contents, scoring details and unrestricted repeated probing MUST NOT disclose the test contract. The filtering of #151 applies at the advance boundary.
+- **FR-007**: The complete diagnostics and evidence MUST be preserved outside the worker for authorized evaluation and repair.
+- **FR-008**: A genuine defect of the specification or of the acceptance MUST go to its independent authorized owner.
+- **FR-009**: Authorized roles MUST keep the complete tracked timing records and the evaluator evidence of feature 000 FR-007 to FR-010. The feature MUST NOT add a second history system, remove required timing evidence or reduce the scope of the evaluation.
+- **FR-010**: The boundary MUST use the existing Spec Kit workflows, the existing ownership of repository checks and the role workspaces. It MUST NOT be a second scoring system.
+- **FR-011**: Each remediation MUST come from a traceable observed failure or inefficiency (#109). The original transcripts are analyzed and corroborated with the actual work, artifacts and outcomes. A real baseline exists. Effectiveness is evaluated against the motivating cases. Measured outcomes are distinguished from hypotheses.
+- **FR-012**: The design MUST account for the evaluation environments of lab benchmarks and for the evidence of #69. It MUST NOT reduce the intended behavioral requirements or the power of the evaluator.
+
+## Success Criteria
+
+- **SC-001**: A real workspace boundary is demonstrated. An implementer edits the allowed source and submits work. The implementer cannot inspect, change or execute the assets of the evaluator, and cannot retrieve them through history, logs, other tools, mounts or automatic context.
+- **SC-002**: An independently authored and fixed evaluator runs on the submitted candidate through the native workflow. The worker receives only feedback that carries no answer. Failure outputs and repeated submissions do not disclose the hidden expected result or the scoring mechanism.
+- **SC-003**: A wrong implementation, a legitimate correction and attempts to access or change the acceptance surface are exercised. Wrong or gamed work does not pass by a change or by reverse engineering of the evaluator. The correct implementation passes the unchanged standard.
+- **SC-004**: The complete user-facing requirements and the independent evaluation evidence are preserved. One real feedback run is qualified at both views: the authorized fresh checkout reconstructs the identities and results of feature 000 FR-007 to FR-010, and the restricted worker cannot obtain those records.
+- **SC-005**: The requirement of #109 for historical evidence and for the evaluation of the remediation is satisfied.
+
+## Assumptions
+
+- #102 delivers the control path of the transition, the commit and the hooks. This feature uses that path and does not specify it.
+- The owner of #84 and of feature 000 takes part in the specification of the two views of the timing history.
