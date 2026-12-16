@@ -36,7 +36,7 @@ Paths: scripts/speckit-flow, spec-kit/workflows/git-stage.py, scripts/native_ope
 
 ### Unit 4: T004
 Paths: opencode/agents/orchestrator.md, scripts/tests/test_orchestrator_permissions.py, justfile
-- [ ] T004 id = "T004"
+- [x] T004 id = "T004"
     order = 3
     prerequisites = ["T002"]
     requirements = ["FR-018", "FR-019", "SC-006"]

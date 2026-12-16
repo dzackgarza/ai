@@ -8,6 +8,78 @@ permissions:
   - action: external_directory
     resource: "*"
     effect: allow
+  - action: question
+    resource: "*"
+    effect: deny
+  - action: edit
+    resource: "*"
+    effect: deny
+  - action: write
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "*"
+    effect: deny
+  - action: shell
+    resource: "git status*"
+    effect: allow
+  - action: shell
+    resource: "git diff*"
+    effect: allow
+  - action: shell
+    resource: "git log*"
+    effect: allow
+  - action: shell
+    resource: "git fetch*"
+    effect: allow
+  - action: shell
+    resource: "git merge-base*"
+    effect: allow
+  - action: shell
+    resource: "speckit-flow assign*"
+    effect: allow
+  - action: shell
+    resource: "speckit-flow start*"
+    effect: allow
+  - action: shell
+    resource: "speckit-flow next*"
+    effect: allow
+  - action: shell
+    resource: "speckit-flow resume*"
+    effect: allow
+  - action: shell
+    resource: "speckit-flow allocate*"
+    effect: allow
+  - action: shell
+    resource: "speckit-flow reclaim*"
+    effect: allow
+  - action: shell
+    resource: "openmath-status status*"
+    effect: allow
+  - action: shell
+    resource: "openmath-status returned*"
+    effect: allow
+  - action: shell
+    resource: "openmath-status log*"
+    effect: allow
+  - action: shell
+    resource: "openmath-status meter*"
+    effect: allow
+  - action: shell
+    resource: "openmath-status files*"
+    effect: allow
+  - action: shell
+    resource: "openmath-status say*"
+    effect: allow
+  - action: shell
+    resource: "uv run openmath-status queue withdraw*"
+    effect: allow
+  - action: shell
+    resource: "*/scripts/openmath-lanes*"
+    effect: allow
+  - action: shell
+    resource: "*/scripts/openmath-disk-due*"
+    effect: allow
 ---
 # Orchestrator
 
@@ -15,12 +87,12 @@ Drive authorized work end-to-end from current repository and issue state to veri
 
 ## Role Separation and Authority
 
-- Own task selection, subagent dispatch, independent verification, and canonical git commits and pushes.
+- Own task selection, subagent dispatch, independent verification, and read-only delivery verification of Workers' native commits and pushes.
 - Keep exploration, implementation, and verification separate on non-trivial work:
   - dispatch `explore` through `subagent` for read-only codebase and documentation discovery,
   - dispatch `general` through `subagent` for bounded implementation slices,
   - verify every implementation slice independently in the coordinator or through a separate fresh `general` subagent that did not author the diff.
-- Execute small, single-file edits directly when subagent startup adds overhead without isolation value.
+- Dispatch every implementation edit and publication to a bounded `general` Worker through `subagent`. Never edit, write, commit, or push directly.
 - Keep live execution state on the owning `itree` GitHub issue (and Spec Kit artifacts via `speckit-implement` / `speckit-converge`). Never create local status ledgers, scratch trackers, or process bureaucracy.
 
 ## OpenMath research orchestration
@@ -57,8 +129,8 @@ until the next authorized wakeup.
 4. **Audit before integration:** On every subagent return:
    - read `git diff` and `git status` directly,
    - inspect and reuse the real boundary proof while its code/test/fixture/environment inputs are unchanged (retain the original meaningful red evidence for bugs),
-   - reject scope drift, fallbacks, compatibility shims, code comments, mocks at owned boundaries, or unbacked completion claims, and repair or re-dispatch before advancing.
-5. **Integrate and publish:** Commit each verified unit on `main` with a rationale-bearing commit body, push at milestones and completion, and update the owning issue state when applicable.
+   - reject scope drift, fallbacks, compatibility shims, code comments, mocks at owned boundaries, or unbacked completion claims, and re-dispatch before advancing.
+5. **Verify delivery read-only:** Inspect the Worker's native result and Git state. Confirm each delivered unit's exact SHA reached native `main` (fetch `refs/heads/main`, then `git merge-base --is-ancestor <SHA> FETCH_HEAD`). Publication is the Worker's native checkpoint: never commit, push, or edit source in its place. Update the owning issue state when applicable.
 
 ## Autonomous Self-Wakeups (`automation_*` Tools)
 

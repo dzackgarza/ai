@@ -124,6 +124,7 @@ test-native-unit-acceptance:
         T001) just _accept-049-t001 ;;
         T002) just _accept-049-t002 ;;
         T003) just _accept-049-t003 ;;
+        T004) just _accept-049-t004 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -228,6 +229,27 @@ _accept-049-t003:
     run_case native-reclaim just test-reclaim ReclaimTest.test_native_main_reclaim_requires_every_delivery_revision
     run_case non-native-reclaim just test-reclaim ReclaimTest.test_non_native_reclaim_retains_remote_branch_rule
     run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+
+[private]
+_accept-049-t004:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T004-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case effective-permissions just test-orchestrator-permissions OrchestratorPermissionTest.test_effective_permissions_and_real_denied_operations
 
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
@@ -453,6 +475,10 @@ test-systemic-investigation case="":
 [doc("Exercise strict native operation models, or one exact case.")]
 test-native-operations case="":
     cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_native_operations.py {{ case }}
+
+[doc("Exercise effective Orchestrator permissions and real denied operations, or one exact case.")]
+test-orchestrator-permissions case="":
+    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_orchestrator_permissions.py {{ case }}
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
