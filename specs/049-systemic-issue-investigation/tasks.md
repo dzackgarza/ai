@@ -47,7 +47,7 @@ Paths: opencode/agents/orchestrator.md, scripts/tests/test_orchestrator_permissi
 
 ### Unit 5: T005
 Paths: scripts/repository-issue-cycle-reap, scripts/native_operations.py, scripts/tests/test_repository_issue_cycle_reap.py, scripts/tests/test_native_operations.py, justfile
-- [ ] T005 id = "T005"
+- [x] T005 id = "T005"
     order = 4
     prerequisites = ["T001", "T002", "T003", "T004"]
     requirements = ["FR-020", "FR-021", "FR-022", "FR-023", "FR-024", "FR-025", "SC-004"]

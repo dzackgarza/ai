@@ -354,6 +354,185 @@ class NativeOperationTypeTest(unittest.TestCase):
         self.assertEqual(corrective.kind, "corrective-implementation")
         self.assertEqual(corrective.prior_failure.root, "retained hook failure log")
 
+    def persisted_contract(self):
+        contract = no.build_initial_operation_contract(
+            work_type="owner-sdd",
+            run="abc123",
+            occurrence="execute",
+            holder="ses_holder000000001",
+            checkout=Path("/tmp/systemic-fixture"),
+            orientation_receipt="orientation receipt",
+            owner_surface="scripts",
+            assigned_paths=("scripts/speckit-flow",),
+            advance=command(),
+            commission_sha256="a" * 64,
+            recovery_run="abc123",
+        )
+        return no.PersistedOperationContract(
+            contract=contract, sha256=no.operation_contract_sha256(contract)
+        )
+
+    def test_finished_idle_and_inbound_are_distinct_outcomes(self):
+        persisted = self.persisted_contract()
+        contract = persisted.contract
+        holder = no.SessionId(contract.holder.root)
+        parent = no.SessionId("ses_parent000000001")
+
+        def observe(turn_value, attempted=None, job=None, elapsed=None):
+            return no.evaluate_persisted_initial_implementation(
+                no.PersistedOperationObservation(
+                    persisted=persisted,
+                    holder=holder,
+                    parent=parent,
+                    turn=turn_value,
+                    attempted=attempted,
+                    job=job,
+                    elapsed_seconds=elapsed,
+                )
+            )
+
+        finished = observe(
+            turn(state="ended", result=no.EvidenceLocator("advance result log"))
+        )
+        idle = observe(turn(state="idle"))
+        attempted = no.AttemptedNativeOperation(
+            session_id=holder,
+            run=contract.run,
+            occurrence=contract.occurrence,
+            operation=contract.advance,
+        )
+        running_job = no.NativeJobRecord(
+            id="job_advance1",
+            sessionID=holder,
+            kind="shell",
+            status="running",
+            time=no.NativeJobTime(started=1000),
+        )
+        inbound = observe(
+            turn(state="running"), attempted=attempted, job=running_job, elapsed=10
+        )
+        expired = observe(
+            turn(state="running"), attempted=attempted, job=running_job, elapsed=60
+        )
+        self.assertEqual(finished, no.PreserveDeclaredResult())
+        self.assertEqual(
+            idle,
+            no.ReclaimExhausted(recovery=contract.recovery, interrupt_live_turn=False),
+        )
+        self.assertEqual(inbound, no.PreserveInBound())
+        self.assertEqual(
+            expired,
+            no.ReclaimExhausted(recovery=contract.recovery, interrupt_live_turn=True),
+        )
+        self.assertEqual(len({finished.kind, idle.kind, inbound.kind}), 3)
+
+    def test_same_bound_wrong_operation_is_not_preserved(self):
+        persisted = self.persisted_contract()
+        contract = persisted.contract
+        holder = no.SessionId(contract.holder.root)
+        parent = no.SessionId("ses_parent000000001")
+        turn_value = no.TurnObservation(
+            state="running",
+            orientation_complete=True,
+            owner_surface_inspected=True,
+            scoped_writes_used=1,
+            advance_attempted=True,
+            repeated_or_unrelated_activity=False,
+        )
+        running_job = no.NativeJobRecord(
+            id="job_advance1",
+            sessionID=holder,
+            kind="shell",
+            status="running",
+            time=no.NativeJobTime(started=1000),
+        )
+        wrong_operations = (
+            no.NativeCommand(
+                argv=("speckit-flow", "advance", "wrong-option"),
+                expected_result=contract.advance.expected_result,
+                result_log=contract.advance.result_log,
+                bound=contract.advance.bound,
+            ),
+            no.NativeCommand(
+                argv=contract.advance.argv,
+                expected_result=no.EvidenceLocator("different expected result"),
+                result_log=contract.advance.result_log,
+                bound=contract.advance.bound,
+            ),
+            no.NativeCommand(
+                argv=contract.advance.argv,
+                expected_result=contract.advance.expected_result,
+                result_log=no.EvidenceLocator("different result log"),
+                bound=contract.advance.bound,
+            ),
+        )
+        for operation in wrong_operations:
+            decision = no.evaluate_persisted_initial_implementation(
+                no.PersistedOperationObservation(
+                    persisted=persisted,
+                    holder=holder,
+                    parent=parent,
+                    turn=turn_value,
+                    attempted=no.AttemptedNativeOperation(
+                        session_id=holder,
+                        run=contract.run,
+                        occurrence=contract.occurrence,
+                        operation=operation,
+                    ),
+                    job=running_job,
+                    elapsed_seconds=10,
+                )
+            )
+            self.assertEqual(
+                decision,
+                no.ReclaimExhausted(
+                    recovery=contract.recovery, interrupt_live_turn=True
+                ),
+            )
+        for run, occurrence_id in (
+            (no.RunId("def456"), contract.occurrence),
+            (contract.run, no.OccurrenceId("other-occurrence")),
+        ):
+            decision = no.evaluate_persisted_initial_implementation(
+                no.PersistedOperationObservation(
+                    persisted=persisted,
+                    holder=holder,
+                    parent=parent,
+                    turn=turn_value,
+                    attempted=no.AttemptedNativeOperation(
+                        session_id=holder,
+                        run=run,
+                        occurrence=occurrence_id,
+                        operation=contract.advance,
+                    ),
+                    job=running_job,
+                    elapsed_seconds=10,
+                )
+            )
+            self.assertEqual(
+                decision,
+                no.ReclaimExhausted(
+                    recovery=contract.recovery, interrupt_live_turn=True
+                ),
+            )
+        exact = no.evaluate_persisted_initial_implementation(
+            no.PersistedOperationObservation(
+                persisted=persisted,
+                holder=holder,
+                parent=parent,
+                turn=turn_value,
+                attempted=no.AttemptedNativeOperation(
+                    session_id=holder,
+                    run=contract.run,
+                    occurrence=contract.occurrence,
+                    operation=contract.advance,
+                ),
+                job=running_job,
+                elapsed_seconds=10,
+            )
+        )
+        self.assertEqual(exact, no.PreserveInBound())
+
 
 if __name__ == "__main__":
     unittest.main()

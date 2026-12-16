@@ -1018,3 +1018,109 @@ def validate_commission_binding(
     ):
         raise ValueError("The commission binds a different delivery route")
     return commission
+
+
+class AttemptedNativeOperation(Contract):
+    session_id: SessionId
+    run: RunId
+    occurrence: OccurrenceId
+    operation: NativeCommand
+
+
+class PersistedOperationObservation(Contract):
+    persisted: PersistedOperationContract | None = None
+    holder: SessionId | None = None
+    parent: SessionId | None = None
+    turn: TurnObservation
+    attempted: AttemptedNativeOperation | None = None
+    job: NativeJobRecord | None = None
+    elapsed_seconds: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def job_elapsed_pair(self) -> Self:
+        if (self.job is None) != (self.elapsed_seconds is None):
+            raise ValueError("A job observation needs its elapsed seconds")
+        return self
+
+
+def construct_actual_job(
+    observation: PersistedOperationObservation,
+) -> ActualJob | None:
+    persisted = observation.persisted
+    attempted = observation.attempted
+    job = observation.job
+    elapsed = observation.elapsed_seconds
+    if persisted is None or attempted is None or job is None or elapsed is None:
+        return None
+    if job.status != "running":
+        return None
+    if attempted.session_id.root != persisted.contract.holder.root:
+        return None
+    if (
+        job.sessionID != attempted.session_id
+        and job.childSessionID != attempted.session_id
+    ):
+        return None
+    return ActualJob(
+        session_id=attempted.session_id,
+        run=attempted.run,
+        occurrence=attempted.occurrence,
+        kind=job.kind,
+        status="running",
+        operation=attempted.operation,
+        elapsed_seconds=elapsed,
+    )
+
+
+def evaluate_persisted_initial_implementation(
+    observation: PersistedOperationObservation,
+) -> OperationDecision:
+    persisted = observation.persisted
+    holder = observation.holder
+    parent = observation.parent
+    if persisted is None or holder is None or parent is None:
+        return PreserveUnknownOwner(
+            ownership_gap=EvidenceLocator(
+                "parent, holder or persisted operation contract is unknown"
+            )
+        )
+    contract = persisted.contract
+    if contract.kind != "initial-implementation":
+        return PreserveUnknownOwner(
+            ownership_gap=EvidenceLocator(
+                "persisted operation contract is not an initial implementation contract"
+            )
+        )
+    if contract.holder.root != holder.root:
+        return PreserveUnknownOwner(
+            ownership_gap=EvidenceLocator(
+                "holder differs from the persisted operation contract"
+            )
+        )
+    if SessionId.pattern.fullmatch(contract.holder.root) is None:
+        return PreserveUnknownOwner(
+            ownership_gap=EvidenceLocator(
+                "holder in the persisted operation contract is not a session"
+            )
+        )
+    occurrence = NativeOccurrence(
+        run=contract.run,
+        occurrence=contract.occurrence,
+        holder=SessionId(contract.holder.root),
+        parent=parent,
+        checkout=contract.checkout,
+        operation=InitialImplementationContract(
+            orientation=contract.orientation,
+            owner_surface=contract.owner_surface,
+            assigned_paths=contract.assigned_paths,
+            advance=contract.advance,
+        ),
+        recovery=contract.recovery,
+    )
+    return evaluate_initial_implementation(
+        OperationObservation(
+            occurrence=occurrence,
+            turn=observation.turn,
+            actual_job=construct_actual_job(observation),
+        )
+    )

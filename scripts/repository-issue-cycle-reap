@@ -1,0 +1,494 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.14"
+# dependencies = ["pydantic>=2"]
+# ///
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Literal, TypeVar
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from native_operations import (
+    ActiveTurn,
+    AttemptedNativeOperation,
+    AutomationRecord,
+    Contract,
+    DelegatedOperationContract,
+    EvidenceLocator,
+    ExternalRecord,
+    NativeCommand,
+    NativeJobRecord,
+    NextRoute,
+    OccurrenceId,
+    OperationDecision,
+    PersistedOperationObservation,
+    PreserveUnknownOwner,
+    ReclaimExhausted,
+    RepositorySlug,
+    RunId,
+    SessionId,
+    SessionRecord,
+    TurnObservation,
+    evaluate_persisted_initial_implementation,
+    load_operation_contract,
+)
+from pydantic import BaseModel, ValidationError
+
+GOVERNING_PATHS = {
+    "AGENTS.md",
+    "README.md",
+    "CONTRIBUTING.md",
+    "justfile",
+    ".specify/memory/constitution.md",
+}
+UNKNOWN_GAP = "holder, run or persisted operation contract is unknown"
+ModelT = TypeVar("ModelT", bound=BaseModel)
+
+
+class ApiFailure(RuntimeError):
+    pass
+
+
+class SessionListEnvelope(ExternalRecord):
+    data: tuple[SessionRecord, ...]
+
+
+class SessionEnvelope(ExternalRecord):
+    data: SessionRecord
+
+
+class ActiveEnvelope(ExternalRecord):
+    data: dict[SessionId, ActiveTurn]
+
+
+class JobListEnvelope(ExternalRecord):
+    data: tuple[NativeJobRecord, ...]
+
+
+class AutomationListEnvelope(ExternalRecord):
+    data: tuple[AutomationRecord, ...]
+
+
+class MutationReceipt(ExternalRecord):
+    interrupted: bool | None = None
+    id: str | None = None
+
+
+class MutationEnvelope(ExternalRecord):
+    data: MutationReceipt
+
+
+class ToolPartMetadata(ExternalRecord):
+    shellID: str | None = None
+
+
+class ToolPartInput(ExternalRecord):
+    command: str | None = None
+    path: str | None = None
+
+
+class ToolPartState(ExternalRecord):
+    status: str | None = None
+    input: ToolPartInput | None = None
+    metadata: ToolPartMetadata | None = None
+
+
+class MessagePart(ExternalRecord):
+    type: str
+    name: str | None = None
+    state: ToolPartState | None = None
+
+
+class MessageTime(ExternalRecord):
+    created: int
+
+
+class SessionMessage(ExternalRecord):
+    id: str
+    content: tuple[MessagePart, ...]
+    time: MessageTime | None = None
+
+
+class MessageListEnvelope(ExternalRecord):
+    data: tuple[SessionMessage, ...]
+
+
+class PreservedSession(Contract):
+    kind: Literal["preserved"] = "preserved"
+    session_id: SessionId
+    decision: OperationDecision
+
+
+class RecoveredSession(Contract):
+    kind: Literal["recovered"] = "recovered"
+    session_id: SessionId
+    decision: ReclaimExhausted
+    deleted_automations: tuple[str, ...]
+    interrupted: bool
+    recovery_command: tuple[str, ...]
+
+
+class InvestigateSession(Contract):
+    kind: Literal["investigate"] = "investigate"
+    session_id: SessionId
+    ownership_gap: str
+
+
+SessionResult = PreservedSession | RecoveredSession | InvestigateSession
+
+
+class ReapReport(Contract):
+    results: tuple[SessionResult, ...]
+
+
+class NativeApiClient:
+    def __init__(self, base_url: str) -> None:
+        parsed = urllib.parse.urlparse(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ApiFailure(f"Invalid server URL: {base_url!r}")
+        self.base_url = base_url.rstrip("/")
+
+    def request_model(self, model_type: type[ModelT], method: str, path: str) -> ModelT:
+        body = self.request_text(method, path)
+        try:
+            return model_type.model_validate_json(body)
+        except ValidationError as error:
+            raise ApiFailure(f"{method} {path} returned malformed data") from error
+
+    def request_text(self, method: str, path: str) -> str:
+        request = urllib.request.Request(
+            self.base_url + path,
+            method=method,
+            headers={"Accept": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                status = response.status
+                body = response.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            raise ApiFailure(f"{method} {path} failed with HTTP {error.code}") from error
+        except (TimeoutError, UnicodeDecodeError, urllib.error.URLError) as error:
+            raise ApiFailure(f"{method} {path} failed: {error}") from error
+        if status < 200 or status >= 300:
+            raise ApiFailure(f"{method} {path} failed with HTTP {status}")
+        return body
+
+    def sessions(self) -> tuple[SessionRecord, ...]:
+        return self.request_model(SessionListEnvelope, "GET", "/api/session").data
+
+    def session(self, session_id: SessionId) -> SessionRecord:
+        path = f"/api/session/{urllib.parse.quote(session_id.root, safe='')}"
+        record = self.request_model(SessionEnvelope, "GET", path).data
+        if record.id != session_id:
+            raise ApiFailure(f"GET {path} returned a different session")
+        return record
+
+    def active(self) -> dict[SessionId, ActiveTurn]:
+        return self.request_model(ActiveEnvelope, "GET", "/api/session/active").data
+
+    def messages(self, session_id: SessionId) -> tuple[SessionMessage, ...]:
+        path = f"/api/session/{urllib.parse.quote(session_id.root, safe='')}/message"
+        return self.request_model(MessageListEnvelope, "GET", path).data
+
+    def jobs(self) -> tuple[NativeJobRecord, ...]:
+        return self.request_model(JobListEnvelope, "GET", "/api/experimental/job").data
+
+    def automations(self) -> tuple[AutomationRecord, ...]:
+        return self.request_model(AutomationListEnvelope, "GET", "/api/experimental/automation").data
+
+    def delete_automation(self, automation_id: str) -> MutationReceipt:
+        path = f"/api/experimental/automation/{urllib.parse.quote(automation_id, safe='')}"
+        return self.request_model(MutationEnvelope, "DELETE", path).data
+
+    def interrupt(self, session_id: SessionId) -> MutationReceipt:
+        path = f"/api/session/{urllib.parse.quote(session_id.root, safe='')}/interrupt"
+        receipt = self.request_model(MutationEnvelope, "POST", path).data
+        if receipt.interrupted is not True:
+            raise ApiFailure(f"POST {path} did not confirm interruption")
+        return receipt
+
+
+def is_descendant(record: SessionRecord, by_id: dict[SessionId, SessionRecord], root_ids: set[SessionId]) -> bool:
+    parent = record.parentID
+    seen: set[SessionId] = set()
+    while parent is not None:
+        if parent in root_ids:
+            return True
+        if parent in seen:
+            return False
+        seen.add(parent)
+        parent_record = by_id.get(parent)
+        if parent_record is None:
+            return False
+        parent = parent_record.parentID
+    return False
+
+
+def holder_runs(checkout: Path) -> dict[SessionId, tuple[Path, ...]]:
+    runs_root = checkout / ".specify" / "workflows" / "runs"
+    if not runs_root.is_dir():
+        return {}
+    bindings: dict[SessionId, list[Path]] = {}
+    for run_directory in sorted(runs_root.iterdir()):
+        if not run_directory.is_dir():
+            continue
+        holder_path = run_directory / "holder"
+        if not holder_path.is_file():
+            continue
+        holder_text = holder_path.read_text(encoding="utf-8").strip()
+        if SessionId.pattern.fullmatch(holder_text) is None:
+            continue
+        bindings.setdefault(SessionId(holder_text), []).append(run_directory)
+    return {session_id: tuple(paths) for session_id, paths in bindings.items()}
+
+
+def under_path(path: str, prefix: str) -> bool:
+    base = prefix.rstrip("/")
+    return path == base or path.startswith(base + "/")
+
+
+def matches_assigned(path: str, assigned: tuple[str, ...]) -> bool:
+    for candidate in assigned:
+        base = candidate[: -len("/**")] if candidate.endswith("/**") else candidate.split("*", 1)[0].rstrip("/")
+        if base and under_path(path, base):
+            return True
+    return False
+
+
+def shell_argv(command: str) -> tuple[str, ...]:
+    try:
+        return tuple(shlex.split(command))
+    except ValueError as error:
+        raise ApiFailure(f"Malformed shell command in session messages: {command!r}") from error
+
+
+def turn_and_attempted(
+    messages: tuple[SessionMessage, ...],
+    contract: DelegatedOperationContract,
+    holder: SessionId,
+    state: Literal["running", "idle", "ended"],
+) -> tuple[TurnObservation, AttemptedNativeOperation | None, str | None]:
+    owner_surface = contract.owner_surface.root
+    assigned = tuple(path.root for path in contract.assigned_paths)
+    orientation_tree = False
+    governing_read = False
+    owner_inspected = False
+    scoped_writes = 0
+    repeated = False
+    write_seen = False
+    attempted: AttemptedNativeOperation | None = None
+    advance_link: str | None = None
+    result: EvidenceLocator | None = None
+    for message in messages:
+        for part in message.content:
+            if part.type != "tool":
+                continue
+            if part.state is None:
+                raise ApiFailure("A tool message part has no state")
+            part_state = part.state
+            part_input = part_state.input
+            command = part_input.command if part_input is not None else None
+            path = part_input.path if part_input is not None else None
+            argv = shell_argv(command) if command is not None else ()
+            is_advance = part.name == "shell" and len(argv) >= 2 and argv[0] == "speckit-flow" and argv[1] in {"advance", "resume"}
+            if write_seen and not is_advance:
+                repeated = True
+            if part.name == "shell" and argv[:1] == ("tree",):
+                orientation_tree = True
+            if part.name == "read" and path is not None:
+                if path in GOVERNING_PATHS:
+                    governing_read = True
+                if under_path(path, owner_surface):
+                    owner_inspected = True
+            if part.name in {"edit", "write"} and path is not None:
+                if matches_assigned(path, assigned):
+                    scoped_writes += 1
+                else:
+                    repeated = True
+                write_seen = True
+            if is_advance:
+                if argv[1] == "advance":
+                    if len(argv) < 4:
+                        raise ApiFailure("An advance attempt is missing its run or occurrence")
+                    attempted_run = RunId(argv[2])
+                    attempted_occurrence = OccurrenceId(argv[3])
+                else:
+                    if len(argv) < 3:
+                        raise ApiFailure("A resume attempt is missing its run")
+                    attempted_run = RunId(argv[2])
+                    attempted_occurrence = contract.occurrence
+                attempted = AttemptedNativeOperation(
+                    session_id=holder,
+                    run=attempted_run,
+                    occurrence=attempted_occurrence,
+                    operation=NativeCommand(
+                        argv=argv,
+                        expected_result=contract.advance.expected_result,
+                        result_log=contract.advance.result_log,
+                        bound=contract.advance.bound,
+                    ),
+                )
+                advance_link = part_state.metadata.shellID if part_state.metadata is not None else None
+                if part_state.status == "completed":
+                    result = contract.advance.result_log
+    turn = TurnObservation(
+        state=state,
+        orientation_complete=orientation_tree and governing_read,
+        owner_surface_inspected=owner_inspected,
+        scoped_writes_used=scoped_writes,
+        advance_attempted=attempted is not None,
+        repeated_or_unrelated_activity=repeated,
+        result=result,
+    )
+    return turn, attempted, advance_link
+
+
+def recovery_command(decision: ReclaimExhausted) -> tuple[str, ...]:
+    if isinstance(decision.recovery, NextRoute):
+        return ("speckit-flow", "next", decision.recovery.run.root, "--holder", "<NEW_CHILD_ID>")
+    return ("speckit-flow", "resume", decision.recovery.run.root)
+
+
+def reap(client: NativeApiClient, repository: RepositorySlug, checkout: Path) -> ReapReport:
+    sessions = client.sessions()
+    active = client.active()
+    jobs = client.jobs()
+    automations = client.automations()
+    now_ms = int(time.time() * 1000)
+    by_id = {record.id: record for record in sessions}
+    title = f"Repository issue cycle: {repository.root}"
+    checkout_text = str(checkout)
+    root_ids = {
+        record.id
+        for record in sessions
+        if record.title == title and record.agent == "orchestrator" and record.location is not None and record.location.directory == checkout_text
+    }
+    descendants = [record for record in sessions if record.id not in root_ids and is_descendant(record, by_id, root_ids)]
+    bindings = holder_runs(checkout)
+    results: list[SessionResult] = []
+    recoveries: list[tuple[SessionId, ReclaimExhausted]] = []
+    for record in descendants:
+        run_directories = bindings.get(record.id, ())
+        if len(run_directories) != 1:
+            results.append(InvestigateSession(session_id=record.id, ownership_gap=UNKNOWN_GAP))
+            continue
+        run_directory = run_directories[0]
+        holder_record = client.session(record.id)
+        if holder_record.location is None or holder_record.location.directory != checkout_text:
+            results.append(InvestigateSession(session_id=record.id, ownership_gap=UNKNOWN_GAP))
+            continue
+        try:
+            persisted = load_operation_contract(run_directory / "operation-contract.json")
+        except (OSError, ValueError):
+            results.append(InvestigateSession(session_id=record.id, ownership_gap=UNKNOWN_GAP))
+            continue
+        contract = persisted.contract
+        if contract.holder.root != record.id.root or contract.run.root != run_directory.name or contract.checkout.root != checkout:
+            results.append(
+                InvestigateSession(
+                    session_id=record.id,
+                    ownership_gap="persisted operation contract differs from the holder, run or checkout",
+                )
+            )
+            continue
+        session_messages = client.messages(record.id)
+        if record.id in active:
+            turn_state: Literal["running", "idle", "ended"] = "running"
+        elif record.time.idle is not None:
+            turn_state = "idle"
+        else:
+            turn_state = "ended"
+        turn, attempted, advance_link = turn_and_attempted(session_messages, contract, record.id, turn_state)
+        candidates = [job for job in jobs if job.sessionID == record.id or job.childSessionID == record.id]
+        selected_job = None
+        if advance_link is not None:
+            selected_job = next((job for job in candidates if job.id == advance_link), None)
+        if selected_job is None and candidates:
+            selected_job = candidates[0]
+        elapsed = None if selected_job is None else (now_ms - selected_job.time.started) // 1000
+        decision = evaluate_persisted_initial_implementation(
+            PersistedOperationObservation(
+                persisted=persisted,
+                holder=record.id,
+                parent=record.parentID,
+                turn=turn,
+                attempted=attempted,
+                job=selected_job,
+                elapsed_seconds=elapsed,
+            )
+        )
+        if isinstance(decision, PreserveUnknownOwner):
+            results.append(InvestigateSession(session_id=record.id, ownership_gap=decision.ownership_gap.root))
+        elif isinstance(decision, ReclaimExhausted):
+            recoveries.append((record.id, decision))
+            results.append(
+                RecoveredSession(
+                    session_id=record.id,
+                    decision=decision,
+                    deleted_automations=(),
+                    interrupted=False,
+                    recovery_command=(),
+                )
+            )
+        else:
+            results.append(PreservedSession(session_id=record.id, decision=decision))
+    recovered: dict[SessionId, RecoveredSession] = {}
+    for session_id, decision in recoveries:
+        deleted: list[str] = []
+        for automation in automations:
+            if automation.sessionID == session_id and automation.status != "done":
+                client.delete_automation(automation.id)
+                deleted.append(automation.id)
+        live = client.active()
+        interrupted = False
+        if decision.interrupt_live_turn and session_id in live and live[session_id].type == "running":
+            client.interrupt(session_id)
+            interrupted = True
+        recovered[session_id] = RecoveredSession(
+            session_id=session_id,
+            decision=decision,
+            deleted_automations=tuple(deleted),
+            interrupted=interrupted,
+            recovery_command=recovery_command(decision),
+        )
+    final_results = tuple(recovered.get(result.session_id, result) for result in results)
+    return ReapReport(results=final_results)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Reclaim exhausted repository issue cycle sessions")
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--checkout", required=True)
+    parser.add_argument("--server-url", default=os.environ.get("OPENCODE_SERVER_URL"))
+    args = parser.parse_args()
+    if not args.server_url:
+        parser.error("--server-url is required")
+    try:
+        repository = RepositorySlug(args.repository)
+    except ValidationError as error:
+        parser.error(str(error))
+    checkout = Path(args.checkout)
+    if not checkout.is_absolute():
+        parser.error("--checkout must be an absolute path")
+    try:
+        report = reap(NativeApiClient(args.server_url), repository, checkout)
+    except (ApiFailure, ValidationError) as error:
+        print(f"repository-issue-cycle-reap: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(report.model_dump(mode="json"), indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
