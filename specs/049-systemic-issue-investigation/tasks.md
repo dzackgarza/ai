@@ -69,7 +69,7 @@ Paths: dotfiles/systemd/repository-issue-cycle.service, dotfiles/systemd/reposit
 
 ### Unit 7: T007
 Paths: spec-kit/workflows/openmath-orchestrator.yml, spec-kit/workflows/coordinate-workstream.yml, dotfiles/systemd/openmath-cycle.service, scripts/openmath-cycle-reap, scripts/tests/test_openmath_orchestrator.py, scripts/tests/test_openmath_cycle_reap.py, scripts/tests/test_openmath_allocate.py, justfile
-- [ ] T007 id = "T007"
+- [x] T007 id = "T007"
     order = 6
     prerequisites = ["T001", "T005", "T006"]
     requirements = ["FR-026", "FR-027", "FR-028", "SC-003", "SC-008"]

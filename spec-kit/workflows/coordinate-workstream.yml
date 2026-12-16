@@ -157,11 +157,21 @@ steps:
                      for checkout, lanes in (project["lanes"] or {}).items() for entry in lanes
                      if entry["workflow"] == "disk-repair" and entry.get("run_id")}
           results = latest["step_results"]
-          pressure = results["capacity"]["output"]["choice"] == "low_disk"
-          if repairs or pressure:
-              disk = dict(repairs=repairs, pressure=pressure, dispatch=results["disk-repair"]["output"]["choice"])
+          returns_data = results.get("check-returns", {}).get("output", {}).get("data", {})
+          if not isinstance(returns_data, dict):
+              returns_data = {}
+          fit_failures = {}
+          for run_id, row in returns_data.items():
+              if not isinstance(row, dict):
+                  continue
+              wait = row.get("wait") if isinstance(row.get("wait"), dict) else {}
+              if wait.get("kind") == "space" or row.get("cause") == "capacity":
+                  fit_failures[run_id] = dict(repository=row.get("repository"), checkout=row.get("checkout"), cause=row.get("cause"), wait=wait, owner=row.get("owner"))
+          environment_failure = bool(fit_failures or any(entry["state"] in {"blocked", "failed"} for entry in repairs.values()))
+          if repairs or environment_failure:
+              disk = dict(repairs=repairs, environment_failure=environment_failure, failures=fit_failures, dispatch=results["disk-repair"]["output"]["choice"])
               open_work["disk"] = disk
-              if pressure and disk["dispatch"] == "none":
+              if environment_failure and disk["dispatch"] == "none":
                   ai = Path.home() / "ai"
                   index = json.loads((ai / ".specify/workflows/lanes.json").read_text())
                   for checkout, lanes in index.items():
@@ -233,8 +243,8 @@ steps:
               focus += ("Recover the previous blocked attempt " + blocked["run"] + " at " + blocked["step"] +
                         ". Check its outstanding prerequisites against current owner executions before relying on its reasons. ")
           disk = open_work.get("disk", {})
-          if disk.get("pressure") and disk["dispatch"] == "none":
-              focus += ("The last completed cycle dispatched no shared maintenance. Check for work already in progress. "
+          if disk.get("environment_failure") and disk["dispatch"] == "none":
+              focus += ("The last completed cycle recorded an environment operation-fit failure and dispatched no shared maintenance. Check for work already in progress. "
                         "Inspect open.disk for the original operations and the environment assignment. "
                         "Resolve the first unmet prerequisite with its owner. Commission eligible work there "
                         "using available capacity outside the constrained VM, or attach to the active execution. "
@@ -301,7 +311,7 @@ steps:
 
         Before continue, bind each changed remedy in the current work.md evidence with one line 'Recovery KEY PATH'. KEY is the affected check-capacity key. PATH is the absolute path in the responsible native run to the changed state.json, raw execution output (.log, .stdout, .stderr, .out) or repair diff (.patch, .diff). Use observed execution after this wake began. Inspect the result against that operation. Reusing a prior remedy or an unstarted admission fails check-uptake. If the check fails, preserve existing actions and resume it with corrected evidence. This establishes activity on a remedy only. The original consumer remains open until checked.
 
-        When open.disk records pressure without a dispatch, account for the shared repair independently. Use Recovery disk PATH for new execution at the bound environment owner. If that owner is running or still blocked while an independent remedy proceeds, include 'Dependency disk PATH' with the environment owner's state.json and identify the prerequisite and its resumption condition in work.md. A dependency cannot count as activity. If no owner is bound, locate or commission the shared environment assignment before claiming its work.
+        When open.disk records an environment operation-fit failure without a dispatch, account for the shared repair independently. Use Recovery disk PATH for new execution at the bound environment owner. If that owner is running or still blocked while an independent remedy proceeds, include 'Dependency disk PATH' with the environment owner's state.json and identify the prerequisite and its resumption condition in work.md. A dependency cannot count as activity. If no owner is bound, locate or commission the shared environment assignment before claiming its work.
 
         For example, an editorial publication accounts for one author. A delivery to another author proves receipt. Check acceptance at that author's consumer. Distinguish a later build's space requirement from the next eligible step in each checkout. After exhausted maintenance, commission a different remedy through the storage owner and track resumption with the pinned dependencies.
     - id: check-uptake
@@ -321,7 +331,7 @@ steps:
         lines = (run / "work.md").read_text().splitlines()
         links = [line.split(maxsplit=2) for line in lines if line.startswith("Recovery ")]
         disk = pending.get("disk", {})
-        shared = disk.get("pressure") and disk["dispatch"] == "none"
+        shared = disk.get("environment_failure") and disk["dispatch"] == "none"
         bound = disk.get("owner", {}).get("path")
         if shared and not any(key == "disk" for _, key, _ in links):
             if not bound or "Dependency disk " + bound not in lines:

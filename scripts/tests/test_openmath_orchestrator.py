@@ -9,7 +9,11 @@ import unittest
 
 class OpenMathOrchestratorTest(unittest.TestCase):
     def setUp(self):
-        home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="openmath-cycle-test-")))
+        home = Path(
+            self.enterContext(
+                tempfile.TemporaryDirectory(prefix="openmath-cycle-test-")
+            )
+        )
         shared = home / "ai"
         source = Path(__file__).resolve().parents[2]
         self.workspace = home / "project"
@@ -18,32 +22,70 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.runner = shared / "scripts/speckit-flow"
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        shutil.copy2(source / "spec-kit/workflows/openmath-orchestrator.yml", shared / "spec-kit/workflows")
+        shutil.copy2(
+            source / "spec-kit/workflows/openmath-orchestrator.yml",
+            shared / "spec-kit/workflows",
+        )
         (self.workspace / ".specify/memory").mkdir(parents=True)
-        (self.workspace / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
-        (self.workspace / ".specify/integration.json").write_text(json.dumps({
-            "version": "1.4.4", "integration_state_schema": 1,
-            "installed_integrations": ["claude"],
-            "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
-            "integration": "claude", "default_integration": "claude",
-        }))
+        (self.workspace / ".specify/memory/constitution.md").write_text(
+            "Follow the approved task order.\n"
+        )
+        (self.workspace / ".specify/integration.json").write_text(
+            json.dumps(
+                {
+                    "version": "1.4.4",
+                    "integration_state_schema": 1,
+                    "installed_integrations": ["claude"],
+                    "integration_settings": {
+                        "claude": {"script": "sh", "invoke_separator": "-"}
+                    },
+                    "integration": "claude",
+                    "default_integration": "claude",
+                }
+            )
+        )
         self.env = {
-            **os.environ, "HOME": str(home), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null",
+            **os.environ,
+            "HOME": str(home),
+            "GIT_CONFIG_GLOBAL": "/dev/null",
+            "GIT_CONFIG_SYSTEM": "/dev/null",
             "SPECIFY_INIT_DIR": str(self.workspace),
         }
+        for name in (
+            "GIT_INDEX_FILE",
+            "SPECKIT_GIT_RUN",
+            "SPECKIT_GIT_STEP",
+            "SPECKIT_COMMIT_MESSAGE_FILE",
+        ):
+            self.env.pop(name, None)
         self.command("git", "init", "-q", "-b", "main")
 
     def command(self, *args, ok=True):
-        result = subprocess.run(list(map(str, args)), cwd=self.workspace, env=self.env, capture_output=True, text=True, timeout=60)
+        result = subprocess.run(
+            list(map(str, args)),
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
         if ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
     def advance(self, state, result):
-        return json.loads(self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], result).stdout)
+        return json.loads(
+            self.command(
+                self.runner, "advance", state["run_id"], state["occurrence_id"], result
+            ).stdout
+        )
 
     def cycle(self, identity):
-        started = json.loads(self.command(self.runner, "start", "--workflow", "openmath-orchestrator", identity).stdout)
+        started = json.loads(
+            self.command(
+                self.runner, "start", "--workflow", "openmath-orchestrator", identity
+            ).stdout
+        )
         self.assertEqual(started["current_step_id"], "agents", started)
         return self.advance(started, "none")
 
@@ -58,18 +100,29 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "dzackgarza/sage-indefinite-port": [],
         }
         projects = [
-            {"project_name": repo.split("/")[1], "repository": {
-                "repository": repo, "state": "active", "operations": ["fetch", "push"],
-            }, "chats": chats}
+            {
+                "project_name": repo.split("/")[1],
+                "repository": {
+                    "repository": repo,
+                    "state": "active",
+                    "operations": ["fetch", "push"],
+                },
+                "chats": chats,
+            }
             for repo, chats in repositories.items()
         ]
         projects.append({"project_name": "default", "repository": None, "chats": []})
-        status = [{
-            "repository": projects[0]["repository"],
-            "ref": {"session": repositories["dzackgarza/sage"][0]},
-            "active_swarms": [], "live": True, "state": "Idle",
-            "queue": [], "turn_model": "openmathos/moonshotai/kimi-k3.1-pro",
-        }]
+        status = [
+            {
+                "repository": projects[0]["repository"],
+                "ref": {"session": repositories["dzackgarza/sage"][0]},
+                "active_swarms": [],
+                "live": True,
+                "state": "Idle",
+                "queue": [],
+                "turn_model": "openmathos/moonshotai/kimi-k3.1-pro",
+            }
+        ]
         provider.write_text(
             "#!/usr/bin/env python3\nimport json, sys\nfrom pathlib import Path\n"
             f"projects = {projects!r}\nstatus = {status!r}\n"
@@ -86,34 +139,191 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.env["PATH"] = str(self.workspace) + os.pathsep + self.env["PATH"]
         snapshot = json.loads(self.command(source).stdout)
         self.assertEqual(set(snapshot), set(repositories))
-        self.assertEqual(snapshot["dzackgarza/sage"]["chats"][0]["chat"], "chat-2fbb27da64")
+        self.assertEqual(
+            snapshot["dzackgarza/sage"]["chats"][0]["chat"], "chat-2fbb27da64"
+        )
         self.assertEqual(snapshot["dzackgarza/sage"]["lanes"], {".": []})
         for repo, chats in repositories.items():
             if not chats:
                 self.assertEqual(snapshot[repo]["chats"], [])
                 self.assertIsNone(snapshot[repo]["lanes"])
 
-    def test_low_disk_starts_the_disk_repair_and_then_drives_the_lanes(self):
-        low = self.cycle("cycle:low-disk")
-        self.assertEqual(low["current_step_id"], "capacity", low)
-        low = self.advance(low, "low_disk")
-        self.assertEqual(low["current_step_id"], "disk-repair", low)
-        low = self.advance(low, "sent")
-        self.assertIn("select-lane", low["current_step_id"], low)
-        low = self.advance(low, "author_idle")
-        self.assertIn("resume-author", low["current_step_id"], low)
+    def test_operation_fit_failure_routes_to_environment_owner_without_worker_disk_gate(
+        self,
+    ):
+        fit = self.cycle("cycle:operation-fit")
+        self.assertEqual(fit["current_step_id"], "capacity", fit)
+        self.assertEqual(
+            fit["gate"]["options"], ["free", "full", "reject"], fit["gate"]
+        )
+        self.assertNotIn("80%", fit["gate"]["message"], fit["gate"])
+        self.assertIn("environment owner", fit["gate"]["message"], fit["gate"])
+        self.assertIn("required bytes", fit["gate"]["message"], fit["gate"])
+        coordinate = (
+            Path(__file__).resolve().parents[2]
+            / "spec-kit/workflows/coordinate-workstream.yml"
+        ).read_text()
+        self.assertIn("environment_failure", coordinate, coordinate)
+        self.assertNotIn("low_disk", coordinate, coordinate)
+        fit = self.advance(fit, "free")
+        self.assertEqual(fit["current_step_id"], "disk-repair", fit)
+        fit = self.advance(fit, "sent")
+        self.assertIn("select-lane", fit["current_step_id"], fit)
+        self.assertIn("operation does not fit", fit["gate"]["message"], fit["gate"])
+        fit = self.advance(fit, "blocked")
+        self.assertIn("route-dependency", fit["current_step_id"], fit)
+        self.assertIn("environment owner", fit["gate"]["message"], fit["gate"])
+        self.assertIn("required_bytes", fit["gate"]["message"], fit["gate"])
+        fit = self.advance(fit, "recorded")
+        self.assertIn("select-lane", fit["current_step_id"], fit)
+        fit = self.advance(fit, "author_idle")
+        self.assertIn("resume-author", fit["current_step_id"], fit)
 
-    def test_a_cycle_with_capacity_starts_the_daily_disk_passes_then_selects_lanes_and_takes_no_blocker(self):
+    def test_filtered_states_take_native_reconciliation_actions(self):
+        cycle = self.cycle("cycle:filtered")
+        cycle = self.advance(cycle, "full")
+        cycle = self.advance(cycle, "none")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        select_options = cycle["gate"]["options"]
+        self.assertEqual(
+            select_options,
+            [
+                "no_index",
+                "review_pending",
+                "review_failed",
+                "author_idle",
+                "engine_failed",
+                "unsettled",
+                "tree_error",
+                "task_ready",
+                "stuck",
+                "exhausted",
+                "retired_workflow",
+                "blocked",
+                "stalled",
+                "owner_paused",
+                "active_writer",
+                "dependency_wait",
+                "settled",
+                "reject",
+            ],
+            cycle["gate"],
+        )
+        self.assertIn("review_issued", cycle["gate"]["message"], cycle["gate"])
+        self.assertIn(
+            "allocations.json starts", cycle["gate"]["message"], cycle["gate"]
+        )
+        actions = [
+            ("review_failed", "start-review", "sent"),
+            ("author_idle", "resume-author", "sent"),
+            ("engine_failed", "repair-engine", "sent"),
+            ("unsettled", "return-to-planning", "recorded"),
+            ("tree_error", "repair-tree", "repaired"),
+            ("no_index", "publish-index", "sent"),
+            ("stuck", "start-task", "sent"),
+            ("exhausted", "start-task", "sent"),
+            ("retired_workflow", "start-task", "sent"),
+            ("blocked", "route-dependency", "recorded"),
+        ]
+        for choice, step, result in actions:
+            with self.subTest(choice=choice):
+                cycle = self.advance(cycle, choice)
+                self.assertIn(step, cycle["current_step_id"], cycle)
+                cycle = self.advance(cycle, result)
+                self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "stalled")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "settled")
+        self.assertEqual(cycle["status"], "completed", cycle)
+
+    def test_cycle_requires_concrete_action_before_pause(self):
+        cycle = self.cycle("cycle:pause-guard")
+        cycle = self.advance(cycle, "full")
+        cycle = self.advance(cycle, "none")
+        refused = self.command(
+            self.runner,
+            "advance",
+            cycle["run_id"],
+            cycle["occurrence_id"],
+            "none_due",
+            ok=False,
+        )
+        self.assertNotEqual(refused.returncode, 0, refused.stdout + refused.stderr)
+        settled = self.command(
+            self.runner,
+            "advance",
+            cycle["run_id"],
+            cycle["occurrence_id"],
+            "settled",
+            ok=False,
+        )
+        self.assertNotEqual(settled.returncode, 0, settled.stdout + settled.stderr)
+        state = json.loads(
+            (
+                self.workspace
+                / ".specify/workflows/runs"
+                / cycle["run_id"]
+                / "state.json"
+            ).read_text()
+        )
+        self.assertEqual(state["status"], "failed", state)
+        acted = self.cycle("cycle:pause-after-action")
+        acted = self.advance(acted, "full")
+        acted = self.advance(acted, "none")
+        acted = self.advance(acted, "author_idle")
+        self.assertIn("resume-author", acted["current_step_id"], acted)
+        acted = self.advance(acted, "sent")
+        acted = self.advance(acted, "owner_paused")
+        self.assertIn("record-pause", acted["current_step_id"], acted)
+        acted = self.advance(acted, "recorded")
+        acted = self.advance(acted, "active_writer")
+        self.assertIn("record-pause", acted["current_step_id"], acted)
+        acted = self.advance(acted, "recorded")
+        acted = self.advance(acted, "settled")
+        self.assertEqual(acted["status"], "completed", acted)
+
+    def test_ordinary_write_at_forty_gib_is_not_capacity_blocked(self):
+        cycle = self.cycle("cycle:forty-gib")
+        self.assertEqual(cycle["current_step_id"], "capacity", cycle)
+        self.assertEqual(
+            cycle["gate"]["options"], ["free", "full", "reject"], cycle["gate"]
+        )
+        self.assertNotIn("80%", cycle["gate"]["message"], cycle["gate"])
+        cycle = self.advance(cycle, "free")
+        cycle = self.advance(cycle, "none")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        self.assertIn("task_ready", cycle["gate"]["options"], cycle["gate"])
+        cycle = self.advance(cycle, "task_ready")
+        self.assertIn("start-task", cycle["current_step_id"], cycle)
+
+    def test_a_cycle_with_capacity_starts_the_daily_disk_passes_then_selects_lanes_and_takes_no_blocker(
+        self,
+    ):
         full = self.advance(self.cycle("cycle:full"), "full")
         self.assertEqual(full["current_step_id"], "disk-repair", full)
         full = self.advance(full, "none")
         self.assertIn("select-lane", full["current_step_id"], full)
-        refused = self.command(self.runner, "block", full["run_id"], full["occurrence_id"], "One lane failed.", ok=False)
-        self.assertIn("A cycle has no blocker of its own", refused.stderr + refused.stdout)
-        full = self.advance(full, "none_due")
+        refused = self.command(
+            self.runner,
+            "block",
+            full["run_id"],
+            full["occurrence_id"],
+            "One lane failed.",
+            ok=False,
+        )
+        self.assertIn(
+            "A cycle has no blocker of its own", refused.stderr + refused.stdout
+        )
+        full = self.advance(full, "owner_paused")
+        self.assertIn("record-pause", full["current_step_id"], full)
+        full = self.advance(full, "recorded")
+        self.assertIn("select-lane", full["current_step_id"], full)
+        full = self.advance(full, "settled")
         self.assertEqual(full["status"], "completed", full)
 
-    def test_a_broken_issue_tree_is_repaired_on_this_host_by_the_itree_maintenance_procedure(self):
+    def test_a_broken_issue_tree_is_repaired_on_this_host_by_the_itree_maintenance_procedure(
+        self,
+    ):
         cycle = self.advance(self.advance(self.cycle("cycle:tree"), "free"), "none")
         cycle = self.advance(cycle, "tree_error")
         self.assertIn("repair-tree", cycle["current_step_id"], cycle)
@@ -122,9 +332,19 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         cycle = self.advance(cycle, "repaired")
         self.assertIn("select-lane", cycle["current_step_id"], cycle)
 
-    def test_a_new_session_starting_a_cycle_replaces_the_open_cycle_and_reads_the_lanes_again(self):
+    def test_a_new_session_starting_a_cycle_replaces_the_open_cycle_and_reads_the_lanes_again(
+        self,
+    ):
         first = self.advance(self.cycle("openmath-cycle:20261210T103603Z"), "free")
-        second = json.loads(self.command(self.runner, "start", "--workflow", "openmath-orchestrator", "openmath-cycle:20261210T104030Z").stdout)
+        second = json.loads(
+            self.command(
+                self.runner,
+                "start",
+                "--workflow",
+                "openmath-orchestrator",
+                "openmath-cycle:20261210T104030Z",
+            ).stdout
+        )
         self.assertNotEqual(second["run_id"], first["run_id"], second)
         self.assertEqual(second["current_step_id"], "agents", second)
         followed = json.loads(self.command(self.runner, "next", first["run_id"]).stdout)

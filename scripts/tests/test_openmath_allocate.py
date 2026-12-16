@@ -86,6 +86,13 @@ class AllocateTest(unittest.TestCase):
             ).strip(),
         }
         self.env.pop("SPECIFY_INIT_DIR", None)
+        for name in (
+            "GIT_INDEX_FILE",
+            "SPECKIT_GIT_RUN",
+            "SPECKIT_GIT_STEP",
+            "SPECKIT_COMMIT_MESSAGE_FILE",
+        ):
+            self.env.pop(name, None)
         (self.home / "bin").mkdir()
         self.answers = {"itree": {}, "gh": {}}
         self.cycle = self.home / "cycle"
@@ -759,6 +766,98 @@ class AllocateTest(unittest.TestCase):
             ("not_ready", STATEMENT_CHECKOUT, f"{RESEARCH_FEATURE}:T001", reason),
             entry,
         )
+
+    def test_independent_work_continues_during_environment_failure(self):
+        self.sage()
+        self.run_record(
+            self.checkout,
+            COMPLETED,
+            "completed",
+            "complete-task",
+            "T001",
+            "qual-corpus",
+        )
+        reason = self.refuse_mathematical_start()
+        self.publish(SAGE, self.checkout)
+        sage_snapshot = json.loads(self.snapshot.read_text())[SAGE]
+        second = "dzackgarza/sage-extensions"
+        second_issue = f"https://github.com/{second}/issues/24"
+
+        def second_text(name):
+            return (
+                (FIXTURES / "allocate" / name)
+                .read_text()
+                .replace("dzackgarza/sage/issues/23", f"{second}/issues/24")
+                .replace("[#23]", "[#24]")
+            )
+
+        files = {
+            f"{SAGE_FEATURE}/{name}": second_text(name)
+            for name in ("spec.md", "plan.md", "tasks.md")
+        }
+        files["AGENTS.md"] = (FIXTURES / "allocate/AGENTS.md").read_text()
+        files[".specify/memory/constitution.md"] = (
+            FIXTURES / "allocate/constitution.md"
+        ).read_text()
+        approved, origin = self.repository(second, "develop", files)
+        plan = self.command("git", "rev-parse", "HEAD", cwd=approved).stdout.strip()
+        tasks = approved / SAGE_FEATURE / "tasks.md"
+        tasks.write_text(tasks.read_text().replace("- [ ] T001 ", "- [x] T001 "))
+        self.command("git", "commit", "-qam", "Complete T001", cwd=approved)
+        self.publish_origin(approved, origin)
+        comments = self.home / "second-comments.ndjson"
+        comments.write_text(
+            (FIXTURES / "allocate/comments.ndjson")
+            .read_text()
+            .replace(SAGE_REVISION, plan)
+            .replace("dzackgarza/sage/issues/23", f"{second}/issues/24")
+        )
+        selected = self.home / "second-selected.json"
+        selected.write_text(json.dumps({"number": 24, "html_url": second_issue}))
+        self.answer("itree", ["next", second, "--json"], selected)
+        self.answer(
+            "gh",
+            [
+                "api",
+                "--paginate",
+                f"repos/{second}/issues/24/comments",
+                "--jq",
+                ".[] | {html_url, created_at, body}",
+            ],
+            comments,
+        )
+        checkout = self.worker(second)
+        self.plan = plan
+        self.run_record(
+            checkout,
+            COMPLETED,
+            "completed",
+            "complete-task",
+            "T001",
+            "research-infrastructure",
+        )
+        self.publish(second, checkout)
+        second_snapshot = json.loads(self.snapshot.read_text())[second]
+        self.snapshot.write_text(
+            json.dumps({SAGE: sage_snapshot, second: second_snapshot})
+        )
+        self.allocate()
+        entries = self.allocations()
+        refused = entries[SAGE]
+        self.assertEqual(
+            (
+                refused["state"],
+                refused["refused"]["checkout"],
+                refused["refused"]["work_unit"],
+                refused["refused"]["block"],
+            ),
+            ("not_ready", ".", f"{SAGE_FEATURE}:T002", reason),
+            refused,
+        )
+        self.assertEqual(entries[second]["state"], "ready", entries[second])
+        line = self.allocate(second, "--holder", "chat-a").stdout
+        self.assertTrue(line.startswith(PREFIX.format(".")), line)
+        self.assertIn(f"{SAGE_FEATURE}:T002", line, line)
 
     def research(self):
         files = {

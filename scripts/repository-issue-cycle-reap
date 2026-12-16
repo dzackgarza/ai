@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import errno
 import fcntl
 import json
@@ -248,12 +249,62 @@ class AssertMigratedReport(Contract):
     dispositions: tuple[DescendantDisposition, ...]
 
 
+def url_origin(url: str) -> tuple[str, str | None, int | None]:
+    parsed = urllib.parse.urlparse(url)
+    return (parsed.scheme, parsed.hostname, parsed.port)
+
+
+def service_url_and_password() -> tuple[str | None, str | None]:
+    service_file = Path.home() / ".local/state/opencode/service.json"
+    if not service_file.is_file():
+        return (None, None)
+    try:
+        record = json.loads(service_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ApiFailure(
+            f"Cannot read OpenCode service record at {service_file}: {error}"
+        ) from error
+    if not isinstance(record, dict):
+        raise ApiFailure(f"OpenCode service record at {service_file} does not have the expected shape")
+    url = record.get("url")
+    password = record.get("password")
+    return (
+        url if isinstance(url, str) and url else None,
+        password if isinstance(password, str) and password else None,
+    )
+
+
 class NativeApiClient:
     def __init__(self, base_url: str) -> None:
         parsed = urllib.parse.urlparse(base_url)
-        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc or not parsed.hostname:
             raise ApiFailure(f"Invalid server URL: {base_url!r}")
-        self.base_url = base_url.rstrip("/")
+        host = parsed.hostname
+        netloc = f"[{host}]" if ":" in host else host
+        if parsed.port is not None:
+            netloc = f"{netloc}:{parsed.port}"
+        stripped = urllib.parse.urlunparse(
+            (parsed.scheme, netloc, parsed.path.rstrip("/"), "", "", "")
+        )
+        self.base_url = stripped
+        username = urllib.parse.unquote(parsed.username) if parsed.username else "opencode"
+        password = urllib.parse.unquote(parsed.password) if parsed.password else None
+        if password is None:
+            password = os.environ.get("OPENCODE_SERVER_PASSWORD") or None
+        if password is None:
+            service_url, service_password = service_url_and_password()
+            if (
+                service_password is not None
+                and service_url is not None
+                and url_origin(service_url) == url_origin(stripped)
+            ):
+                password = service_password
+        self.authorization = (
+            "Basic "
+            + base64.b64encode(f"{username}:{password}".encode("utf-8")).decode("ascii")
+            if password is not None
+            else None
+        )
 
     def request_model(
         self, model_type: type[ModelT], method: str, path: str, body: str | None = None
@@ -266,6 +317,8 @@ class NativeApiClient:
 
     def request_text(self, method: str, path: str, body: str | None = None) -> str:
         headers = {"Accept": "application/json"}
+        if self.authorization is not None:
+            headers["Authorization"] = self.authorization
         if body is not None:
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(
@@ -1259,6 +1312,10 @@ def main() -> int:
     parser.add_argument("--tmux-bin", default="tmux")
     parser.add_argument("--inventory-file")
     args = parser.parse_args()
+    if not args.server_url:
+        discovered_url, _discovered_password = service_url_and_password()
+        if discovered_url:
+            args.server_url = discovered_url
     if not args.server_url:
         parser.error("--server-url is required")
     try:

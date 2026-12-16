@@ -127,6 +127,7 @@ test-native-unit-acceptance:
         T004) just _accept-049-t004 ;;
         T005) just _accept-049-t005 ;;
         T006) just _accept-049-t006 ;;
+        T007) just _accept-049-t007 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -302,6 +303,35 @@ _accept-049-t006:
     run_case selected-intake just test-repository-issue-cycle RepositoryIssueCycleTest.test_selected_intake_and_no_session_empty
     run_case legacy-migration just test-repository-issue-cycle RepositoryIssueCycleTest.test_two_legacy_roots_migrate_before_timer_enablement
     run_case attended-preserved just test-repository-issue-cycle RepositoryIssueCycleTest.test_attended_unrelated_active_work_is_preserved
+
+[private]
+_accept-049-t007:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T007-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case filtered-states just test-openmath-orchestrator OpenMathOrchestratorTest.test_filtered_states_take_native_reconciliation_actions
+    run_case concrete-action just test-openmath-orchestrator OpenMathOrchestratorTest.test_cycle_requires_concrete_action_before_pause
+    run_case forty-gib just test-openmath-orchestrator OpenMathOrchestratorTest.test_ordinary_write_at_forty_gib_is_not_capacity_blocked
+    run_case empty-preflight just test-openmath-cycle-reap OpenMathCycleReapTest.test_empty_preflight_creates_no_session_or_cycle
+    run_case independent-lanes just test-openmath-allocate AllocateTest.test_independent_work_continues_during_environment_failure
+    run_case operation-fit just test-openmath-orchestrator OpenMathOrchestratorTest.test_operation_fit_failure_routes_to_environment_owner_without_worker_disk_gate
+    run_case refused-recorded just test-openmath-allocate AllocateTest.test_a_refused_start_is_recorded_in_the_lane_index
+    run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
+    run_case full-orchestrator just test-openmath-orchestrator
 
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
@@ -550,11 +580,15 @@ test-research-task-workflow case="":
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":
-    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
+    @timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_orchestrator.py" {{ case }}
 
 [doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
 test-openmath-allocate case="":
-    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_allocate.py {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_allocate.py" {{ case }}
+
+[doc("Exercise the OpenMath cycle reaper and its pre-session preflight, or one exact case.")]
+test-openmath-cycle-reap case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
 [doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
 check-allocator-model:

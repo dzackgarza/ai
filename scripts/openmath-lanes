@@ -37,7 +37,12 @@ def record(repository: str, name: str, directory: Path) -> dict | None:
 
 def main() -> None:
     fleet = json.loads(subprocess.run(["openmath-status", "status", "--json"], check=True, stdout=subprocess.PIPE, text=True).stdout)
+    listed = json.loads(subprocess.run(["openmath-status", "github", "list", "--json"], check=True, stdout=subprocess.PIPE, text=True).stdout)
     projects: dict[str, dict] = {}
+    for entry in listed:
+        if entry["repository"] is None:
+            continue
+        projects[entry["repository"]["repository"]] = {"chats": []}
     for chat in fleet:
         if chat["repository"] is None:
             continue

@@ -5,11 +5,47 @@ Deletes every automation that is not done and belongs to a session titled "OpenM
 and interrupts the turn of every such session that is still busy.
 """
 
+import argparse
 import json
+import os
 import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TypedDict, cast
 
 TITLE = "OpenMath cycle"
 OPENCODE = "/home/dzack/.opencode/bin/opencode"
+MODEL = "openmathos/moonshotai/kimi-k3.1-pro"
+CHECKOUT = Path("/home/dzack/gitclones/openmath-status")
+LANES_SCRIPT = Path("/home/dzack/ai/scripts/openmath-lanes")
+SPECKIT_FLOW = Path("/home/dzack/ai/scripts/speckit-flow")
+STATE_DIR = Path("/home/dzack/.local/state/openmath-orchestrator/preflight")
+PROMPT = (
+    "Run the next OpenMath orchestration cycle from current repository state. "
+    "Work and run CLI commands from /home/dzack/gitclones/openmath-status. "
+    "Read /home/dzack/gitclones/openmath-status/AGENTS.md plus "
+    "/home/dzack/gitclones/openmath-status/docs/orchestration/cycle-prompt.md in full before acting."
+)
+
+
+class LaneProject(TypedDict, total=False):
+    lanes: dict[str, list[dict[str, str]]] | None
+    chats: list[dict[str, str]]
+
+
+class Allocation(TypedDict, total=False):
+    state: str
+    held_by: list[dict[str, str]]
+
+
+@dataclass(frozen=True)
+class PreflightReport:
+    actionable: bool
+    created_session: bool
+    created_native_run: bool
+    snapshot: str
+    allocations: str
 
 
 def api_request(*request: str) -> str:
@@ -20,7 +56,129 @@ def api(*request: str) -> dict:
     return json.loads(api_request(*request))
 
 
+def clean_env() -> dict[str, str]:
+    env = dict(os.environ)
+    for name in (
+        "GIT_INDEX_FILE",
+        "SPECKIT_GIT_RUN",
+        "SPECKIT_GIT_STEP",
+        "SPECKIT_COMMIT_MESSAGE_FILE",
+    ):
+        env.pop(name, None)
+    return env
+
+
+def run_command(argv: list[str], cwd: Path, timeout: int | None = 300) -> str:
+    process = subprocess.run(
+        argv, cwd=cwd, env=clean_env(), capture_output=True, text=True, timeout=timeout
+    )
+    if process.returncode != 0:
+        raise RuntimeError(f"{argv[0]} failed with exit {process.returncode}: {process.stderr.strip()}")
+    return process.stdout
+
+
+def preflight_actionable(
+    snapshot: dict[str, LaneProject], allocations: dict[str, Allocation]
+) -> bool:
+    for allocation in allocations.values():
+        if allocation.get("state") in {"ready", "tree_error", "no_index"}:
+            return True
+        if allocation.get("held_by"):
+            return True
+    for project in snapshot.values():
+        lanes = project.get("lanes") or {}
+        if any(entries for entries in lanes.values()):
+            return True
+    return False
+
+
+def preflight(
+    checkout: Path, lanes_script: Path, speckit_flow_path: Path, state_dir: Path
+) -> tuple[dict[str, LaneProject], dict[str, Allocation], Path, Path]:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    snapshot_path = state_dir / "openmath-lanes.json"
+    snapshot_text = run_command([str(lanes_script)], cwd=checkout)
+    snapshot_path.write_text(
+        snapshot_text if snapshot_text.endswith("\n") else snapshot_text + "\n",
+        encoding="utf-8",
+    )
+    run_command(
+        [str(speckit_flow_path), "allocate", "--lanes", str(snapshot_path)], cwd=checkout
+    )
+    allocations_path = state_dir / "allocations.json"
+    snapshot = cast(dict[str, LaneProject], json.loads(snapshot_path.read_text(encoding="utf-8")))
+    allocations = cast(
+        dict[str, Allocation], json.loads(allocations_path.read_text(encoding="utf-8"))
+    )
+    return snapshot, allocations, snapshot_path, allocations_path
+
+
+def wake(
+    checkout: Path, lanes_script: Path, speckit_flow_path: Path, state_dir: Path
+) -> PreflightReport:
+    snapshot, allocations, snapshot_path, allocations_path = preflight(
+        checkout, lanes_script, speckit_flow_path, state_dir
+    )
+    if not preflight_actionable(snapshot, allocations):
+        return PreflightReport(
+            actionable=False,
+            created_session=False,
+            created_native_run=False,
+            snapshot=str(snapshot_path),
+            allocations=str(allocations_path),
+        )
+    run_command(
+        [
+            OPENCODE,
+            "run",
+            "--agent",
+            "orchestrator",
+            "--model",
+            MODEL,
+            "--archived",
+            "--title",
+            TITLE,
+            PROMPT,
+        ],
+        cwd=checkout,
+        timeout=None,
+    )
+    return PreflightReport(
+        actionable=True,
+        created_session=True,
+        created_native_run=False,
+        snapshot=str(snapshot_path),
+        allocations=str(allocations_path),
+    )
+
+
 def main() -> None:
+    if len(sys.argv) > 1 and sys.argv[1] == "wake":
+        parser = argparse.ArgumentParser(description="OpenMath cycle preflight and wake")
+        parser.add_argument("operation", choices=("wake",))
+        parser.add_argument("--checkout", default=str(CHECKOUT))
+        parser.add_argument("--lanes-script", default=str(LANES_SCRIPT))
+        parser.add_argument("--speckit-flow", default=str(SPECKIT_FLOW))
+        parser.add_argument("--state-dir", default=str(STATE_DIR))
+        args = parser.parse_args()
+        report = wake(
+            Path(args.checkout),
+            Path(args.lanes_script),
+            Path(args.speckit_flow),
+            Path(args.state_dir),
+        )
+        print(
+            json.dumps(
+                {
+                    "actionable": report.actionable,
+                    "created_session": report.created_session,
+                    "created_native_run": report.created_native_run,
+                    "snapshot": report.snapshot,
+                    "allocations": report.allocations,
+                }
+            )
+        )
+        return
     sessions: dict[str, dict] = {}
     for automation in api("GET", "/api/experimental/automation")["data"]:
         if automation["status"] == "done":
