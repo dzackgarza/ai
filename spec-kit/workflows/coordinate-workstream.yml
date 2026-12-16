@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.4.0
+  version: 1.5.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -115,7 +115,7 @@ steps:
 - id: coordination
   type: do-while
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
-    }}'
+    or steps.check-fulfilled.output.data.established != true }}'
   max_iterations: 100
   steps:
   - id: check-capacity
@@ -264,7 +264,7 @@ steps:
   - id: act
     type: gate
     verdict_input: act_result
-    message: '{{ steps.check-capacity.output.data.focus }}Before dispatch, apply ~/coordinator/engines.md
+    message: '{{ steps.check-capacity.output.data.focus }}{{ steps.check-fulfilled.output.data.reason }}Before dispatch, apply ~/coordinator/engines.md
       to the selected engine. Consult its owner, current allowance and dispatch policy. Use the GitHub
       activity cache for repository activity. Recover the original request, current work.md, actual workstream
       associations, native run/occurrence and execution state before acting. Organize, assign, direct,
@@ -392,15 +392,81 @@ steps:
         Continue with the next authorized action for unfinished work. Block only on an unavailable external prerequisite that prevents every remaining action. Record the affected operations, owners and resumption evidence in work.md. Resume the same run after a handoff.
 
         Answer the question asked. For design status use the delivery record. For live fleet status consult the current source. Give the outcome and material exceptions. A correction requires checking the affected decision and its consequences. Finish any existing obligation it exposes.
+
+        Fulfilled counts only with authoritative state. Before fulfilled, add one line per result to work.md: 'Evidence commit CHECKOUT SHA' for a revision on the checkout's remote default branch, 'Evidence run PATH' for the state.json of a completed owner run, 'Evidence output PATH' for raw output (.log, .stdout, .stderr, .out, .exit) written by an owner run after this run began, or 'Evidence github API_PATH' for an issue or comment created after this run began. A worker's report, a delivery receipt, a session, a modified working tree or a stage transition is not a result. check-fulfilled reads these lines; if any fails, the run returns to act with the reason.
       options:
       - fulfilled
       - continue
       - reject
       on_reject: retry
+    - id: fulfilled-evidence
+      type: if
+      condition: '{{ steps.verify.output.choice == ''fulfilled'' }}'
+      then:
+      - id: check-fulfilled
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: |-
+          python3 - <<'PYTHON'
+          import json, os, subprocess
+          from datetime import datetime
+          from pathlib import Path
+          run = Path(".specify/workflows/runs") / os.environ["RUN"]
+          began = datetime.fromisoformat(json.loads((run / "state.json").read_text())["created_at"]).timestamp()
+          lines = [line.split() for line in (run / "work.md").read_text().splitlines() if line.startswith("Evidence ")]
+          OUTPUT = {".log", ".stdout", ".stderr", ".out", ".exit"}
+          def owner_of(path):
+              return next((p for p in path.parents if p.parent.parts[-3:] == (".specify", "workflows", "runs")), None)
+          def check(fields):
+              kind = fields[1] if len(fields) > 1 else ""
+              if kind == "commit" and len(fields) == 4:
+                  checkout, sha = Path(fields[2]).expanduser(), fields[3]
+                  git = ["git", "-C", str(checkout)]
+                  if subprocess.run([*git, "fetch", "-q", "origin"], capture_output=True).returncode:
+                      return "cannot read the remote of " + str(checkout)
+                  head = subprocess.run([*git, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"], capture_output=True, text=True).stdout.strip() or "refs/remotes/origin/main"
+                  if subprocess.run([*git, "merge-base", "--is-ancestor", sha, head], capture_output=True).returncode:
+                      return sha + " is not on " + head + " of " + str(checkout)
+                  return None
+              if kind in {"run", "output"} and len(fields) == 3:
+                  path = Path(fields[2]).expanduser().resolve()
+                  if not path.is_file():
+                      return str(path) + " does not exist"
+                  owner = owner_of(path)
+                  if owner is None or owner == run.resolve():
+                      return str(path) + " is not in another native run"
+                  state = json.loads((owner / "state.json").read_text())
+                  if state.get("workflow_id") == "coordinate-workstream":
+                      return str(path) + " belongs to a coordination run, not an owner"
+                  if kind == "run":
+                      if path != owner / "state.json" or state.get("status") != "completed":
+                          return str(path) + " is not the state of a completed run"
+                      return None
+                  if path.suffix not in OUTPUT or not path.stat().st_size or path.stat().st_mtime < began:
+                      return str(path) + " is not raw output written after this run began"
+                  return None
+              if kind == "github" and len(fields) == 3:
+                  found = subprocess.run(["gh", "api", fields[2]], capture_output=True, text=True)
+                  if found.returncode:
+                      return fields[2] + " cannot be read from GitHub"
+                  created = json.loads(found.stdout).get("created_at")
+                  if not created or datetime.fromisoformat(created.replace("Z", "+00:00")).timestamp() < began:
+                      return fields[2] + " was not created after this run began"
+                  return None
+              return "unrecognized evidence line: " + " ".join(fields)
+          failures = [reason for reason in map(check, lines) if reason]
+          if not lines:
+              failures = ["work.md has no Evidence line"]
+          reason = "" if not failures else "Fulfilled was not established: " + "; ".join(failures) + ". Continue the work or record authoritative evidence, then verify again. "
+          print(json.dumps({"established": not failures, "reason": reason, "evidence": [" ".join(fields[1:]) for fields in lines]}))
+          PYTHON
 - id: not-fulfilled
   type: if
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
-    }}'
+    or steps.check-fulfilled.output.data.established != true }}'
   then:
   - id: coordination-not-complete
     type: shell
