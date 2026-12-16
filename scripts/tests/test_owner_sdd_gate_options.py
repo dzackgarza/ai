@@ -537,6 +537,12 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             / decomposition
             / "commit-message.txt"
         ).write_text("Replace T002 with T003 and T004\n")
+        (
+            self.workspace
+            / ".specify/workflows/runs"
+            / decomposition
+            / "decomposition.md"
+        ).write_text("Replace T002 with T003 (header) and T004 (body).\n")
         result, planning = self.flow(
             "advance", decomposition, planning["occurrence_id"], "written", env=env
         )
