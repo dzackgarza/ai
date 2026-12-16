@@ -583,6 +583,10 @@ test-publication-config-boundary:
 test-task-bound-commits case="":
     @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
+[doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
+test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
+    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
+
 [doc("Exercise systemic causal admission, commissions and same-issue association, or one exact case.")]
 test-systemic-investigation case="":
     cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_systemic_investigation.py {{ case }}

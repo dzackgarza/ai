@@ -21,6 +21,7 @@
 - [x] Edge cases are identified
 - [x] Scope is clearly bounded
 - [x] Dependencies and assumptions identified
+- [x] FR-033 and SC-009 specify linked `supersedes`-history composition and complete final-HEAD content/mode readback, followed in the same invocation by scoped registration and return before full bootstrap (`spec.md:345-349,379-381`); the approved T009 acceptance covers accepted-new first-install parent creation through `read_target()` with noncreating planning/stability checks and no manual precreation (`tasks.md:99-100`; `plan.md:367,370,375`; `plan-review-2.md:53-63,77-91`)
 
 ## Feature Readiness
 
