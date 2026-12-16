@@ -317,30 +317,14 @@ stable identity). Do not create a new run just because a conversation
 ended. If multiple existing runs make identity ambiguous, inspect evidence
 and select the authoritative run ID explicitly.
 
-Intake classifies the actual requirements and current evidence:
-
-| Intake result | Next stage and obligations |
-| --- | --- |
-| `feature` | Independently review the design, specification and plan before the checklist, tasks and analysis. |
-| `revise` | Reconsider and review the design, revise the governing specification in place, review it and update affected downstream artifacts. |
-| `plan` | Review the actual design and spec before completing the missing/stale plan. |
-| `checklist` | Review the actual design, spec and plan before completing the requirements review. |
-| `tasks` | Review the actual design, spec and plan before completing missing or stale tasks. |
-| `analyze` | Review the actual design and spec before analyzing current feature artifacts. |
-| `bug` | Reproduce the failure and commit its meaningful red regression before correction. Establish and review the intended interaction and focused repair contract before implementation. |
-| `design-source` | Design and review the explicitly requested behavior or specification artifact without implementing it. |
-| `research` | Establish the research question, literature, definitions, and proof/verification obligations. |
-| `source` | Perform the authorized source or artifact correction directly; no manufactured feature or implementation authorization. |
-| `diagnose` | Reproduce and diagnose only; no repair or scope expansion. |
-
-A reported defect or failed acceptance takes the bug route regardless of its
-issue label; a mixed request retains every authorized requirement. Already
-verified red evidence can be reused, and an already repaired defect requires
-decisive evidence of the repair, not a manufactured failing test. The
-unchanged regression must pass after the real fix. A direct text/policy
-correction without a behavioral defect does not require an artificial red
-test. A pure question is not an execution assignment, and a spec-only or
-planning-only request does not authorize product implementation.
+The `intake` gate of `owner-sdd.yml` defines the routes and selects one from
+the actual requirements and current evidence. The graph selects the stages of
+each route. The gate messages state the obligations of each stage, including
+the bug route's reproduction before correction and the reuse of verified
+evidence. A pure question is not an execution assignment (see
+`AGENTS.global.md`). A spec-only or planning-only request does not authorize
+product implementation; the graph does not yet encode the planning-only case
+([ai#152](https://github.com/dzackgarza/ai/issues/152)).
 
 ## Resuming an assignment
 
@@ -425,8 +409,8 @@ current action and evidence contract. Execute each owning issue's own native
 workflow in its isolated checkout; the outer graph does not replace its
 acceptance or independent review. The shared reviewer state remains the owner
 of transferred and retained work. The native run holds its bound issue and
-delivery verification. Only a verified non-draft PR for that issue, or its
-explicitly transferred repair, followed by cleanup, completes the run.
+delivery verification. The `incomplete` step of
+`hourly-github-implementation.yml` defines a completed run.
 
 ## Systemic investigation and repair commissions
 
@@ -439,13 +423,13 @@ records from raw evidence. Author labels such as decisive and confidence text ar
 not predicate inputs.
 
 The typed predicate admits only the exact F1 question and F2 edit records. Every
-other case is predicate-unsettled. A predicate-unsettled case needs a fresh
-independent causal assessment through the existing `review` workflow before any
-commission. `diagnosis-only` delivery records the conclusion and owner and
-authorizes no product edit. `commission-owner` seals a typed commission for the
-exact owner, assignment, route and delivery. Enforcement verification follows
-delivery. Counterevidence invalidates the commission and returns the same run to
-isolation.
+other case is predicate-unsettled. `commission-owner` seals a typed commission for
+the exact owner, assignment, route and delivery. The `investigation-loop` of
+`systemic-investigation.yml` sets the order of the stages: the independent causal
+assessment of a predicate-unsettled case before any commission, `diagnosis-only`
+delivery without a product edit, enforcement verification after delivery, and
+invalidation and return to isolation on counterevidence. A run that ends without
+a delivered diagnosis or a verified repair fails.
 
 Implementation routes require a matching valid commission before holder,
 binding or checkpoint mutation: `owner-sdd` execute, the writing draft route,

@@ -22,10 +22,11 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.runner = shared / "scripts/speckit-flow"
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        shutil.copy2(
-            source / "spec-kit/workflows/openmath-orchestrator.yml",
-            shared / "spec-kit/workflows",
-        )
+        for workflow in ("openmath-orchestrator.yml", "systemic-investigation.yml"):
+            shutil.copy2(
+                source / "spec-kit/workflows" / workflow,
+                shared / "spec-kit/workflows",
+            )
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text(
             "Follow the approved task order.\n"
@@ -195,6 +196,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 "engine_failed",
                 "unsettled",
                 "tree_error",
+                "not_ready",
                 "task_ready",
                 "stuck",
                 "exhausted",
@@ -219,6 +221,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             ("engine_failed", "repair-engine", "sent"),
             ("unsettled", "return-to-planning", "recorded"),
             ("tree_error", "repair-tree", "repaired"),
+            ("not_ready", "route-allocation-refusal", "sent"),
             ("no_index", "publish-index", "sent"),
             ("stuck", "start-task", "sent"),
             ("exhausted", "start-task", "sent"),
@@ -233,6 +236,101 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 self.assertIn("select-lane", cycle["current_step_id"], cycle)
         cycle = self.advance(cycle, "stalled")
         self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "settled")
+        self.assertEqual(cycle["status"], "completed", cycle)
+
+    def test_not_ready_without_a_hold_routes_to_one_systemic_investigation(self):
+        repository = "dzackgarza/lean-categories"
+        issue = "dzackgarza/lean-categories#30"
+        holder = "chat-c58301bdbe"
+        cycle = self.advance(self.cycle("cycle:not-ready-remediation"), "free")
+        cycle = self.advance(cycle, "none")
+        run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
+        fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
+        for name in ("allocations.json", "openmath-lanes.json"):
+            shutil.copy2(fixtures / name, run_directory / name)
+        cycle = self.advance(cycle, "stalled")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "not_ready")
+        self.assertIn("route-allocation-refusal", cycle["current_step_id"], cycle)
+        message = cycle["gate"]["message"]
+        self.assertIn(
+            "cd ~/repo && speckit-flow start --workflow systemic-investigation --holder CHAT dzackgarza/lean-categories#30",
+            message,
+            cycle,
+        )
+        self.assertIn("no `held_by`", message, cycle)
+        self.assertIn("next cycle", message, cycle)
+        command = (
+            self.runner,
+            "start",
+            "--workflow",
+            "systemic-investigation",
+            "--holder",
+            holder,
+            issue,
+        )
+        first = json.loads(self.command(*command).stdout)
+        repeated = json.loads(
+            self.command(
+                self.runner, "start", "--workflow", "systemic-investigation", issue
+            ).stdout
+        )
+        self.assertEqual(repeated["run_id"], first["run_id"], repeated)
+        self.assertEqual(repeated["occurrence_id"], "intake", repeated)
+        index = json.loads(self.command(self.runner, "lanes").stdout)
+        investigations = [
+            row
+            for entries in index.values()
+            for row in entries
+            if row["run_id"] == first["run_id"]
+        ]
+        self.assertEqual(
+            [
+                (row["workflow"], row["work_unit"], row["holder"])
+                for row in investigations
+            ],
+            [("systemic-investigation", issue, holder)],
+            investigations,
+        )
+        fleet = json.loads((run_directory / "openmath-lanes.json").read_text())
+        fleet[repository]["chats"][0]["state"] = "busy"
+        fleet[repository]["lanes"]["."] = [
+            {
+                "feature": "",
+                "handed": 1,
+                "holder": holder,
+                "run_id": first["run_id"],
+                "state": "paused",
+                "status": "paused",
+                "step": first["current_step_id"],
+                "updated": first["updated_at"],
+                "work_unit": issue,
+                "workflow": "systemic-investigation",
+            }
+        ]
+        (run_directory / "openmath-lanes.json").write_text(json.dumps(fleet))
+        cycle = self.advance(cycle, "sent")
+        cycle = self.advance(cycle, "active_writer")
+        self.assertIn("record-pause-active", cycle["current_step_id"], cycle)
+        self.assertIn("Send nothing", cycle["gate"]["message"], cycle)
+        cycle = self.advance(cycle, "recorded")
+        fleet[repository]["chats"][0]["state"] = "idle"
+        (run_directory / "openmath-lanes.json").write_text(json.dumps(fleet))
+        cycle = self.advance(cycle, "author_idle")
+        self.assertIn("resume-author", cycle["current_step_id"], cycle)
+        self.assertIn(
+            f"cd ~/repo/. && speckit-flow next {first['run_id']} --holder {holder}",
+            cycle["gate"]["message"],
+            cycle,
+        )
+        resumed = json.loads(
+            self.command(
+                self.runner, "next", first["run_id"], "--holder", holder
+            ).stdout
+        )
+        self.assertEqual(resumed["occurrence_id"], "intake", resumed)
+        cycle = self.advance(cycle, "sent")
         cycle = self.advance(cycle, "settled")
         self.assertEqual(cycle["status"], "completed", cycle)
 

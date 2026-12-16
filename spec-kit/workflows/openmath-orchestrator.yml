@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.12.0
+  version: 5.12.1
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -436,424 +436,420 @@ steps:
     type: shell
     strict: true
     run: printf '%s\n' 'Lanes are still due after the cycle limit; start the next cycle' >&2; exit 1
-- id: recover-if-capacity
+- id: inspect-holds
+  type: shell
+  strict: true
+  output_format: json
+  env:
+    CYCLE: '{{ context.run_id }}'
+    CAPACITY: '{{ steps.capacity.output.choice }}'
+    MAINTENANCE_RESULT: '{{ steps.disk-repair.output.choice }}'
+  run: |-
+    python3 - <<'PYTHON'
+    import json, os, re, subprocess
+    from pathlib import Path
+    root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
+    capacity = os.environ["CAPACITY"]
+    holds = []
+    allocations = root / "allocations.json"
+    if capacity == "full" and not allocations.exists() and not (root / "openmath-lanes.json").exists():
+        print(json.dumps({"due": "no", "holds": [], "reason": "No observed lanes at capacity. No handover authorized."}))
+        raise SystemExit
+    fleet = json.loads((root / "openmath-lanes.json").read_text())
+    plan = json.loads(allocations.read_text())
+    history = {}
+    receipts = set()
+    pending = {}
+    for path in sorted(root.parent.glob("*/returns.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True):
+        if path.parent == root:
+            continue
+        state = json.loads((path.parent / "state.json").read_text())
+        checked = state["step_results"].get("check-returns", {})
+        if checked.get("status") == "completed":
+            for run, result in checked["output"]["data"].items():
+                history.setdefault(run, []).append(result)
+                if result.get("delivery"):
+                    receipts.add(result["delivery"])
+        else:
+            approval = state["step_results"].get("check-dispatch", {})
+            if approval.get("status") == "completed":
+                for run in approval["output"]["data"]["targets"]:
+                    if run not in history:
+                        pending.setdefault(run, str(path.parent))
+    corrections = {}
+    for path in root.parent.glob("*/corrections/*.json"):
+        correction = json.loads(path.read_text())
+        if not correction.get("verified"):
+            corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))
+    maintenance_blocked = any(
+        lane["workflow"] == "disk-repair" and lane["state"] == "blocked" and lane.get("run_id")
+        for project in fleet.values() for lanes in (project["lanes"] or {}).values() for lane in lanes)
+    recover_maintenance = maintenance_blocked and os.environ["MAINTENANCE_RESULT"] == "none" and not any(
+        lane["workflow"] == "disk-repair" and lane["state"] in {"paused", "running", "review_pending", "review_running", "review_issued"}
+        for project in fleet.values() for lanes in (project["lanes"] or {}).values() for lane in lanes)
+    for repo, project in fleet.items():
+        allocation = plan.get(repo, {})
+        candidates = [(hold, False) for hold in allocation.get("held_by", [])]
+        if recover_maintenance:
+            for checkout, lanes in (project["lanes"] or {}).items():
+                for lane in lanes:
+                    if lane["workflow"] == "disk-repair" and lane["state"] == "blocked" and lane.get("run_id"):
+                        candidates.append((dict(lane, checkout=checkout, uid=(project.get("disk") or {}).get("uid")), True))
+        for hold, maintenance in candidates:
+            if hold["state"] not in {"stalled", "paused", "blocked", "review_issued"} or not hold.get("holder"):
+                continue
+            checkout = hold["checkout"]
+            lanes = project["lanes"][checkout]
+            entry, = [row for row in lanes if row["run_id"] == hold["run_id"]]
+            run = entry["run_id"]
+            if any(entry.get(key) != hold.get(key) for key in ("state", "holder", "work_unit")):
+                raise SystemExit("Stale hold for " + run)
+            if not maintenance and entry["workflow"] == "disk-repair":
+                continue
+            research = entry["workflow"] in {"research-plan", "research-task"}
+            if not maintenance and not research and entry["state"] != "stalled":
+                continue
+            if not any(chat["chat"] == hold["holder"] and chat["state"] == "idle" and not chat["queued"]
+                       for chat in project["chats"]):
+                continue
+            if any((chat["state"] == "busy" or chat["queued"]) and any(lane.get("holder") == chat["chat"] for lane in lanes)
+                   for chat in project["chats"]):
+                continue
+            job = re.search(r"\bjob (j[a-z0-9]+)\b", entry.get("block", ""))
+            if job:
+                hold = dict(hold, job=job[1])
+            notes = [note for note in corrections.get(run, []) if note["repository"] == repo and note["checkout"] == checkout and note["work_unit"] == entry["work_unit"]]
+            records = history.get(run, [])
+            prior = records[0] if records else None
+            waits = 0
+            for row in records:
+                if (row.get("delivery") or row.get("wait", {}).get("kind") != "writer"
+                        or any(row.get(key) != entry[key] for key in ("work_unit", "holder", "step", "updated"))
+                        or row["repository"] != repo or row["checkout"] != checkout):
+                    break
+                waits += 1
+            if prior and (prior["repository"], prior["checkout"], prior["work_unit"]) != (repo, checkout, entry["work_unit"]):
+                raise SystemExit("Changed assignment for " + run)
+            holds.append(dict(hold, repository=repo, issue=None if maintenance else allocation["issue"], step=entry["step"], updated=entry["updated"],
+                              prior=prior, corrections=notes, writer_waits=waits, maintenance=maintenance,
+                              pending=pending.get(run), attempted=[r["evidence_digest"] for r in records if r.get("evidence_digest")],
+                              attempted_preparations=[r["preparation_digest"] for r in records
+                                  if r.get("preparation_digest") and (r.get("delivery") or r.get("wait", {}).get("kind") == "uncertain")]))
+    resources = {}
+    if holds:
+        def read(*args):
+            return json.loads(subprocess.check_output(["openmath-status", *args], text=True, timeout=45))
+        meter = read("meter")
+        agents = read("vm", "agents", "--json")
+        disk = read("vm", "resources", "--json")["disk"]
+        if not meter["rows"]:
+            raise SystemExit("Missing team usage")
+        resources = dict(meter=meter, disk=disk, agents=[agent["chat"] for agent in agents])
+        holds.sort(key=lambda h: (-h["writer_waits"], h["state"] == "blocked"))
+    print(json.dumps({"due": "yes" if holds else "no", "holds": holds, "resources": resources, "receipts": sorted(receipts)}))
+    PYTHON
+- id: stalled-assignments
   type: if
-  condition: "{{ steps.capacity.output.choice != 'reject' }}"
+  condition: '{{ steps.inspect-holds.output.data.due == ''yes'' }}'
   then:
-  - id: inspect-holds
+  - id: recover
+    type: gate
+    verdict_input: recover_result
+    options:
+    - prepared
+    - reject
+    on_reject: retry
+    message: |-
+      Prepare only. Read evidence without sending messages or writing to any worker. Check pending against the original chat and native operation before proposing another send. Preserve uncertain sends until reconciled.
+
+      You own recovery of the idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+
+      An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
+
+      Use the meter, agents and available bytes from inspect-holds.resources. Work across every independent checkout before revisiting unchanged blockers. Plan runnable work first. Preserve the approved order, owner pauses, existing review limits and exclusive writers. Stop new agents at 30, never exceed 32, and respect both usage limits. Check live capacity again before each send.
+
+      Capacity is {{ steps.capacity.output.choice }}. Keep maintenance exclusive. Judge the immediate operation separately from its downstream checks. Under disk pressure, continue bounded edits to existing source, definitions, premise construction and review of local artifacts whenever those operations fit. In particular formalize-statement can write the missing declaration before check-lean-statement can run. Attach the exact source and consumer and supersede stale capacity instructions. Use only installed inputs. If even this requires a missing input, identify that input and the failed source operation. Keep every required downstream check intact. An already independently reviewed source-transfer artifact at its native deliver occurrence may complete that occurrence when the repository's ordinary focused artifact check and publication gates use only installed inputs, have a demonstrated bounded path (no build, export, dependency download or full local suite), and its required bytes for this operation alone fit the current free space. Establish this from the exact child run and reviewed digest, the owner's check and publication recipes, and a comparable actual successful delivery; record those locators and a conservative operation-only space estimate in source, consumer and action. Preserve the existing review, holder and exclusive writer; use cause=review for delivery of an aligned review. If any required check or publication operation does not fit or lacks an installed input, retain that exact dependency or space wait and route the operation-fit failure to the environment owner with required_bytes evidence while independent work continues. Do not substitute a focused check for any required full check.
+
+      For a blocked run without a job, identify the actual dependency and its owner. Keep pauses intact. Route missing definitions to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Require evidence that the prerequisite is now available before asking the holder to retest it. Never clear a worker block yourself.
+
+      For a blocked run that names a background job, look only for the outcome of that exact job in the holder's latest records. A pending or failed job, an owner pause or missing evidence means no message and no unblock. On confirmed success only, plan to attach the outcome to recovery.md and require the same holder to recheck the original failing operation and its exact pin. Require speckit-flow unblock on the original occurrence with the successful consumer evidence before proceeding. The driver never clears the block. A completed download by itself cannot establish a usable toolchain. Do not repeat an intervention for the same job outcome.
+
+      On the first idle return as on later returns, distinguish a concrete change, relevant check or exact obstacle from another report of the stage. Read prior and corrections on the hold. Compare a correction with the actual target at its cited source. Retain unresolved corrections for delivery. Only the watch verifies cognitive uptake. A full VM permits only existing agents.
+
+      For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions have the planner register the fully qualified declaration in the parent's premises.json under constructions with module, source, type and consumer before delegating. Include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
+
+      Write returns.json in this cycle's directory keyed by each inspected run ID. Give return (turn locator), source (artifact and observation), consumer (immediate operation), cause (partial, status, construction, premise, review, tool, pause, job or capacity), owner, action and corrections (applicable paths). Include effect after a prior delivery and reconciliation of any pending or uncertain attempt before proposing work. For unchanged blocked waits with the same corrections and no pending delivery use the string "unchanged" after checking the obstacle persists.
+
+      For each run propose send=true with a different remedy, or give wait with kind (pause, dependency, writer, uncertain, space, quota or agents), operation and evidence. For space give required_bytes for this operation alone. Give the longest consecutive writer wait first claim within its checkout. Use writer only for a peer yielding to that choice. A distinct obstacle can release the turn to another author. Keep the operation with its owner. Escalate an unchanged obstacle with no runnable alternative to the coordinator.
+
+      A blocked maintenance holder may receive an installation-only preparation before a successful receipt exists. Use this solely for an existing shared-environment owner's UID-bound managed-trash bootstrap. Propose send=true, cause=tool, prepare_file equal to the owner's absolute provider-trash-RUN-preparation.json, and action describing the installation only. Do not supply retest resolution or evidence_file for preparation. Check actual space for the small pinned tool installation, the original holder's idle and exclusive checkout, and any earlier provider attempt; never repeat a delivered or uncertain preparation. No new chat, full setup, image fetch, compiler selection, cleanup or native advance. The owner supplies the approved payload; check-dispatch binds the exact command and holder. This permission does not authorize a maintenance retest.
+
+      For a blocked retest give resolution with the changed prerequisite and its source. For maintenance use the original blocked run and holder from inspect-holds, even without an issue allocation. Check the shared environment owner's evidence of installation for that exact provider user, operation and pin. Include evidence_file, the absolute path to the shared environment owner's provider check in its native run directory. Use the recorded .stdout with its matching .exit status. The check must print the affected run ID and provider UID from the hold. Quote the successful observation exactly in resolution. Require only the prerequisite, leaving the original operation to the holder. Host checks or inventory cannot establish provider readiness. Without this evidence record a dependency on the environment owner. Propose at most one maintenance retest across the VM. Preserve the original floor and compiler checks.
+  - id: check-dispatch
     type: shell
     strict: true
     output_format: json
     env:
       CYCLE: '{{ context.run_id }}'
-      CAPACITY: '{{ steps.capacity.output.choice }}'
-      MAINTENANCE_RESULT: '{{ steps.disk-repair.output.choice }}'
     run: |-
       python3 - <<'PYTHON'
-      import json, os, re, subprocess
+      import hashlib, json, os, shlex
+      from datetime import datetime
       from pathlib import Path
       root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
-      capacity = os.environ["CAPACITY"]
-      holds = []
-      allocations = root / "allocations.json"
-      if capacity == "full" and not allocations.exists() and not (root / "openmath-lanes.json").exists():
-          print(json.dumps({"due": "no", "holds": [], "reason": "No observed lanes at capacity. No handover authorized."}))
-          raise SystemExit
+      state = json.loads((root / "state.json").read_text())
+      inspection = state["step_results"]["inspect-holds"]["output"]["data"]
+      holds = inspection["holds"]
+      resources = inspection["resources"]
+      agents = set(resources["agents"])
+      full = len(agents) >= 30 or state["step_results"]["capacity"]["output"]["choice"] == "full"
+      limited = any(row["pct_used"] >= 100 for row in resources["meter"]["rows"])
+      targets = {}
+      target_refs = {}
       fleet = json.loads((root / "openmath-lanes.json").read_text())
-      plan = json.loads(allocations.read_text())
-      history = {}
-      receipts = set()
-      pending = {}
-      for path in sorted(root.parent.glob("*/returns.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True):
-          if path.parent == root:
+      maintenance = None
+      preparations = {}
+      rows = json.loads((root / "returns.json").read_text())
+      if set(rows) != {item["run_id"] for item in holds}:
+          raise SystemExit("Account for each inspected assignment exactly once")
+      sent = {}
+      for item in holds:
+          run = item["run_id"]
+          row = rows[run]
+          prior = item["prior"]
+          if row == "unchanged":
+              if not prior or prior["updated"] != item["updated"] or prior["holder"] != item["holder"] or prior.get("delivery") or item["state"] != "blocked" or set(prior.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
+                  raise SystemExit("Inspect the new return for " + run)
+              if item["pending"] or not prior.get("wait") or prior["wait"]["kind"] in {"writer", "uncertain"}:
+                  raise SystemExit("Reassess the obstacle for " + run)
+              rows[run] = prior
               continue
-          state = json.loads((path.parent / "state.json").read_text())
-          checked = state["step_results"].get("check-returns", {})
-          if checked.get("status") == "completed":
-              for run, result in checked["output"]["data"].items():
-                  history.setdefault(run, []).append(result)
-                  if result.get("delivery"):
-                      receipts.add(result["delivery"])
-          else:
-              approval = state["step_results"].get("check-dispatch", {})
-              if approval.get("status") == "completed":
-                  for run in approval["output"]["data"]["targets"]:
-                      if run not in history:
-                          pending.setdefault(run, str(path.parent))
-      corrections = {}
-      for path in root.parent.glob("*/corrections/*.json"):
-          correction = json.loads(path.read_text())
-          if not correction.get("verified"):
-              corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))
-      maintenance_blocked = any(
-          lane["workflow"] == "disk-repair" and lane["state"] == "blocked" and lane.get("run_id")
-          for project in fleet.values() for lanes in (project["lanes"] or {}).values() for lane in lanes)
-      recover_maintenance = maintenance_blocked and os.environ["MAINTENANCE_RESULT"] == "none" and not any(
-          lane["workflow"] == "disk-repair" and lane["state"] in {"paused", "running", "review_pending", "review_running", "review_issued"}
-          for project in fleet.values() for lanes in (project["lanes"] or {}).values() for lane in lanes)
-      for repo, project in fleet.items():
-          allocation = plan.get(repo, {})
-          candidates = [(hold, False) for hold in allocation.get("held_by", [])]
-          if recover_maintenance:
-              for checkout, lanes in (project["lanes"] or {}).items():
-                  for lane in lanes:
-                      if lane["workflow"] == "disk-repair" and lane["state"] == "blocked" and lane.get("run_id"):
-                          candidates.append((dict(lane, checkout=checkout, uid=(project.get("disk") or {}).get("uid")), True))
-          for hold, maintenance in candidates:
-              if hold["state"] not in {"stalled", "paused", "blocked", "review_issued"} or not hold.get("holder"):
-                  continue
-              checkout = hold["checkout"]
-              lanes = project["lanes"][checkout]
-              entry, = [row for row in lanes if row["run_id"] == hold["run_id"]]
-              run = entry["run_id"]
-              if any(entry.get(key) != hold.get(key) for key in ("state", "holder", "work_unit")):
-                  raise SystemExit("Stale hold for " + run)
-              if not maintenance and entry["workflow"] == "disk-repair":
-                  continue
-              research = entry["workflow"] in {"research-plan", "research-task"}
-              if not maintenance and not research and entry["state"] != "stalled":
-                  continue
-              if not any(chat["chat"] == hold["holder"] and chat["state"] == "idle" and not chat["queued"]
-                         for chat in project["chats"]):
-                  continue
-              if any((chat["state"] == "busy" or chat["queued"]) and any(lane.get("holder") == chat["chat"] for lane in lanes)
-                     for chat in project["chats"]):
-                  continue
-              job = re.search(r"\bjob (j[a-z0-9]+)\b", entry.get("block", ""))
-              if job:
-                  hold = dict(hold, job=job[1])
-              notes = [note for note in corrections.get(run, []) if note["repository"] == repo and note["checkout"] == checkout and note["work_unit"] == entry["work_unit"]]
-              records = history.get(run, [])
-              prior = records[0] if records else None
-              waits = 0
-              for row in records:
-                  if (row.get("delivery") or row.get("wait", {}).get("kind") != "writer"
-                          or any(row.get(key) != entry[key] for key in ("work_unit", "holder", "step", "updated"))
-                          or row["repository"] != repo or row["checkout"] != checkout):
-                      break
-                  waits += 1
-              if prior and (prior["repository"], prior["checkout"], prior["work_unit"]) != (repo, checkout, entry["work_unit"]):
-                  raise SystemExit("Changed assignment for " + run)
-              holds.append(dict(hold, repository=repo, issue=None if maintenance else allocation["issue"], step=entry["step"], updated=entry["updated"],
-                                prior=prior, corrections=notes, writer_waits=waits, maintenance=maintenance,
-                                pending=pending.get(run), attempted=[r["evidence_digest"] for r in records if r.get("evidence_digest")],
-                                attempted_preparations=[r["preparation_digest"] for r in records
-                                    if r.get("preparation_digest") and (r.get("delivery") or r.get("wait", {}).get("kind") == "uncertain")]))
-      resources = {}
-      if holds:
-          def read(*args):
-              return json.loads(subprocess.check_output(["openmath-status", *args], text=True, timeout=45))
-          meter = read("meter")
-          agents = read("vm", "agents", "--json")
-          disk = read("vm", "resources", "--json")["disk"]
-          if not meter["rows"]:
-              raise SystemExit("Missing team usage")
-          resources = dict(meter=meter, disk=disk, agents=[agent["chat"] for agent in agents])
-          holds.sort(key=lambda h: (-h["writer_waits"], h["state"] == "blocked"))
-      print(json.dumps({"due": "yes" if holds else "no", "holds": holds, "resources": resources, "receipts": sorted(receipts)}))
+          if row["cause"] not in {"partial", "status", "construction", "premise", "review", "tool", "pause", "job", "capacity"}:
+              raise SystemExit("Identify the cause for " + run)
+          for field in ("return", "source", "consumer", "owner", "action"):
+              if not isinstance(row[field], str) or not row[field].strip():
+                  raise SystemExit("Missing " + field + " for " + run)
+          if prior and prior.get("delivery") and not row.get("effect", "").strip():
+              raise SystemExit("Compare the previous intervention with its consumer for " + run)
+          if set(row.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
+              raise SystemExit("Account for the affected corrections for " + run)
+          if any(field in row for field in ("delivery", "last_sent", "evidence_digest", "preparation_digest")):
+              raise SystemExit("Only check-returns records deliveries for " + run)
+          if (item["pending"] or (prior or {}).get("wait", {}).get("kind") == "uncertain") and not row.get("reconciliation", "").strip() and row.get("wait", {}).get("kind") != "uncertain":
+              raise SystemExit("Reconcile the interrupted dispatch for " + run)
+          if prior:
+              row["last_sent"] = prior.get("last_sent")
+          if row.pop("send", False) is True:
+              key = item["repository"], item["checkout"]
+              if key in sent or "wait" in row or row["cause"] in {"pause", "capacity"}:
+                  raise SystemExit("Conflicting or ineligible dispatch for " + run)
+              if row["action"] in ("unchanged", row.get("last_sent")):
+                  raise SystemExit("Repeated intervention for " + run)
+              preparing = bool(row.get("prepare_file"))
+              if preparing and (not item["maintenance"] or item["state"] != "blocked" or row["cause"] != "tool"
+                                or row.get("resolution") or row.get("evidence_file") or item["pending"]):
+                  raise SystemExit("Preparation is installation only for a blocked maintenance holder")
+              if item["state"] == "blocked" and not preparing and not row.get("resolution", "").strip():
+                  raise SystemExit("Missing prerequisite evidence for " + run)
+              chat = item["repository"].split("/", 1)[1] + "/" + item["holder"]
+              if limited or (chat not in agents and (full or len(agents) >= 30)):
+                  raise SystemExit("No agent or usage capacity for " + run)
+              if chat in targets.values():
+                  raise SystemExit("Holder already selected for " + run)
+              if preparing:
+                  if maintenance or preparations:
+                      raise SystemExit("Only one maintenance operation across the VM")
+                  request_path = Path(row["prepare_file"]).resolve(strict=True)
+                  owner = request_path.parent
+                  record = json.loads((owner / "state.json").read_text())
+                  if (owner.parent != (Path.home() / "ai/.specify/workflows/runs").resolve()
+                          or record["run_id"] != owner.name or record["inputs"]["work_unit"] != "openmath-worker-shared-environment"
+                          or request_path.name != f"provider-trash-{run}-preparation.json"):
+                      raise SystemExit("Use the existing shared-environment owner's preparation authorization")
+                  request = json.loads(request_path.read_text())
+                  if any(request.get(k) != item.get(k) for k in ("run_id", "uid", "repository", "checkout", "holder", "updated", "block", "work_unit", "step")):
+                      raise SystemExit("Preparation must match the original blocked assignment")
+                  holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
+                  home = "/workspace/nucleus/work/projects/" + holder["ref"]["project"]
+                  if (request["ref"] != holder["ref"] or request["home"] != home
+                          or request["operation"] != "managed-trash" or item["uid"] is None
+                          or item["step"] != "correct" or "trash" not in item["block"]
+                          or holder["state"] != "idle" or holder["queued"]):
+                      raise SystemExit("Wrong provider identity or preparation operation")
+                  if not 0 < request["observed_install_bytes"] <= resources["disk"]["available_bytes"]:
+                      raise SystemExit("Preparation does not fit the observed disk")
+                  payload = (owner / f"provider-trash-{run}-bootstrap.sh").read_bytes()
+                  digest = hashlib.sha256(payload).hexdigest()
+                  if (digest != request["bootstrap_sha256"] or digest in item.get("attempted_preparations", [])
+                          or (prior or {}).get("preparation_digest") == digest and
+                             ((prior or {}).get("delivery") or (prior or {}).get("wait", {}).get("kind") == "uncertain")):
+                      raise SystemExit("Unapproved or previously attempted preparation")
+                  checkout = Path(item["checkout"])
+                  if checkout.is_absolute() or ".." in checkout.parts:
+                      raise SystemExit("Invalid original checkout")
+                  pins = request["pins"]
+                  if set(pins) != {".", str(checkout)} or not all(pins.values()):
+                      raise SystemExit("Require the original root and assigned checkout pins")
+                  pin_checks = [
+                      'test "$(cat ' + shlex.quote(str(Path(home) / "repo" / name / "lean-toolchain")) + ')" = ' + shlex.quote(pin)
+                      for name, pin in pins.items()
+                  ]
+                  native = f".specify/workflows/runs/{run}"
+                  receipt = native + "/preparation-trash-" + digest
+                  expected = {"run_id": run, "status": "paused", "current_step_id": item["step"]}
+                  state_check = "import json,sys; s=json.load(open(sys.argv[1])); e=json.loads(sys.argv[2]); sys.exit(0 if all(s.get(k)==v for k,v in e.items()) and s['inputs']['work_unit']==sys.argv[3] and s['inputs']['block_reason']==sys.argv[4] else 1)"
+                  shell = "\n".join([
+                      "set -euo pipefail",
+                      'if [[ "$(id -u)" != ' + shlex.quote(str(item["uid"])) + ' || "$HOME" != ' + shlex.quote(home) + ' ]]; then printf "Refusing preparation: run=%s actual_uid=%s actual_home=%s\\n" ' + shlex.quote(run) + ' "$(id -u)" "$HOME" >&2; exit 1; fi',
+                      'cd "$HOME/repo"/' + shlex.quote(str(checkout)),
+                      shlex.join(["python3", "-c", state_check, native+"/state.json", json.dumps(expected), item["work_unit"], item["block"]]),
+                      *pin_checks,
+                      "mkdir " + shlex.quote(receipt),
+                      "cd " + shlex.quote(receipt),
+                      "printf %s " + shlex.quote(payload.decode()) + " > bootstrap.sh",
+                      "printf '%s  %s\\n' " + shlex.quote(digest) + " bootstrap.sh | sha256sum -c -",
+                      "date -u +%FT%TZ > started",
+                      "set +e",
+                      "bash bootstrap.sh > provider-trash.stdout 2> provider-trash.stderr",
+                      "result=$?",
+                      "set -e",
+                      'printf \'%s\\n\' "$result" > provider-trash.exit',
+                      "date -u +%FT%TZ > finished",
+                      "cat provider-trash.stdout",
+                      "cat provider-trash.stderr >&2",
+                      "printf '%s\\n' " + shlex.quote(receipt),
+                      'exit "$result"',
+                  ])
+                  preparations[run] = {"command": shlex.join(["bash", "-c", shell]), "receipt": receipt, "sha256": digest}
+                  row["preparation_digest"] = digest
+              elif item["maintenance"]:
+                  if maintenance or preparations or not row.get("evidence_file"):
+                      raise SystemExit("One maintenance retest requires new provider evidence")
+                  evidence = Path(row["evidence_file"]).resolve(strict=True)
+                  owner = evidence.parent
+                  record = json.loads((owner / "state.json").read_text())
+                  if (not owner.is_relative_to((Path.home() / "ai").resolve()) or record["run_id"] != owner.name
+                          or record["inputs"]["work_unit"] != "openmath-worker-shared-environment"
+                          or evidence.suffix != ".stdout" or evidence.with_suffix(".exit").read_text().strip() != "0"
+                          or evidence.stat().st_mtime <= datetime.fromisoformat(item["updated"]).timestamp()):
+                      raise SystemExit("Use new evidence from the shared environment owner for " + run)
+                  proof = evidence.read_bytes()
+                  digest = hashlib.sha256(proof).hexdigest()
+                  if (item["uid"] is None or str(item["uid"]).encode() not in proof or run.encode() not in proof
+                          or row["resolution"].strip().encode() not in proof or digest in item["attempted"]):
+                      raise SystemExit("Missing or repeated maintenance evidence for " + run)
+                  if "trash" in item["block"] and "absent launcher" in item["block"]:
+                      holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
+                      home = "/workspace/nucleus/work/projects/" + holder["ref"]["project"]
+                      trash = f"run={run} uid={item['uid']} managed-trash={home}/.local/bin/trash version=0.23.11.10"
+                      if evidence.name != f"provider-prerequisites-{run}.stdout" or trash.encode() not in proof.splitlines():
+                          raise SystemExit("Managed trash alone is not maintenance readiness")
+                      compiler = next((json.loads(line) for line in proof.splitlines() if line.startswith(b'{"projects":')), {})
+                      request = json.loads((owner / f"provider-trash-{run}-preparation.json").read_text())
+                      if (request["ref"] != holder["ref"] or request["uid"] != item["uid"]
+                              or request["run_id"] != run or request["checkout"] != item["checkout"]
+                              or set(request["pins"]) != {".", item["checkout"]}):
+                          raise SystemExit("Use the original preparation and pinned checkout identities")
+                      if compiler.get("launcher") != home + "/.local/bin/lean" or not compiler.get("shared_release"):
+                          raise SystemExit("Require the actual pinned compiler probe before maintenance retest")
+                      for checkout, pin in request["pins"].items():
+                          project = compiler.get("projects", {}).get(str(Path(home) / "repo" / checkout), {})
+                          if project.get("pin") != pin or "version " + pin.split(":")[-1].removeprefix("v") + "," not in project.get("compiler", ""):
+                              raise SystemExit("Require the actual pinned compiler probe before maintenance retest")
+                  row["evidence_digest"] = digest
+                  maintenance = run
+              holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
+              target_refs[run] = holder["ref"]
+              targets[run] = chat
+              agents.add(chat)
+              sent[key] = item
+          row.update({k: item[k] for k in ("repository", "checkout", "work_unit", "holder", "updated", "step")})
+      for item in holds:
+          run = item["run_id"]
+          if run in targets:
+              continue
+          wait = rows[run].get("wait", {})
+          kind = wait.get("kind")
+          if kind not in {"pause", "dependency", "writer", "uncertain", "space", "agents", "quota"} or not all(wait.get(k, "").strip() for k in ("operation", "evidence")):
+              raise SystemExit("Missing delivery or immediate obstacle for " + run)
+          if kind == "space" and wait.get("required_bytes", 0) <= resources["disk"]["available_bytes"]:
+              raise SystemExit("The current operation fits on disk for " + run)
+          if kind == "quota" and not limited or kind == "agents" and not full and len(agents) < 30:
+              raise SystemExit("Capacity remains for " + run)
+          if kind == "writer":
+              peer = sent.get((item["repository"], item["checkout"]))
+              if not peer or item["writer_waits"] > peer["writer_waits"]:
+                  raise SystemExit("Resolve the longer writer wait before dispatch for " + run)
+          if kind == "agents" and item["repository"].split("/", 1)[1] + "/" + item["holder"] in agents:
+              raise SystemExit("Holder already has an agent for " + run)
+      print(json.dumps(dict(rows=rows, targets=targets, target_refs=target_refs, maintenance=maintenance, preparations=preparations)))
       PYTHON
-  - id: stalled-assignments
-    type: if
-    condition: '{{ steps.inspect-holds.output.data.due == ''yes'' }}'
-    then:
-    - id: recover
-      type: gate
-      verdict_input: recover_result
-      options:
-      - prepared
-      - reject
-      on_reject: retry
-      message: |-
-        Prepare only. Read evidence without sending messages or writing to any worker. Check pending against the original chat and native operation before proposing another send. Preserve uncertain sends until reconciled.
+  - id: dispatch
+    type: gate
+    verdict_input: dispatch_result
+    options:
+    - intervened
+    - waiting
+    - reject
+    on_reject: retry
+    message: |-
+      Read check-dispatch.output.data in this cycle's state.json. Only targets may receive messages. Match each run to its approved chat, action, corrections and immediate consumer. Before each send reconcile any earlier attempt in the provider log, recheck capacity, pauses, holder, idle state, empty queue and exclusive checkout. Preserve any uncertain delivery. Never resend to repair a receipt.
 
-        You own recovery of the idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+      Use files put to attach the applicable source evidence to CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, preserving earlier evidence. Include the exact run, occurrence, correction locator and required consumer check. For each checkout act on at most one eligible run. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
 
-        An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
+      When check-dispatch records that an operation does not fit available bytes, omit the git pull from the continuation above and route that operation-fit failure to the environment owner. For an already reviewed source-transfer delivery admitted under recover, attach its exact child occurrence, reviewed digest, required focused check and ordinary publication path; recheck their installed inputs, the operation-only space estimate and exclusive writer immediately before sending. Replace the final printf instruction with 'Complete only the identified native delivery of the already reviewed artifact. Run its required ordinary focused artifact check and normal bounded commit/push checks using installed inputs, publish through the existing repository path and verify the exact published artifact. No new artifact, review, dependency download, build, export or full local suite. If any required operation does not fit or lacks an input, preserve the candidate and record the precise obstacle; do not bypass a check. Stop at the end of this delivery.' Bounded repository metadata operations needed for this publication are permitted; no dependency or image fetch. For all other continuations whose operation does not fit, replace the final printf instruction with 'Work on the assigned source now using only installed inputs. No fetch, build, export or advance into a check. Leave the complete native checks pending. Preserve actual edits and record the first unmet prerequisite.'
 
-        Use the meter, agents and available bytes from inspect-holds.resources. Work across every independent checkout before revisiting unchanged blockers. Plan runnable work first. Preserve the approved order, owner pauses, existing review limits and exclusive writers. Stop new agents at 30, never exceed 32, and respect both usage limits. Check live capacity again before each send.
+      For a target in preparations, use only its exact checked command as the message to the original holder through openmath-status say --if-idle --json. Recheck the full provider ref, available space, usage, idle and empty queue, no competing checkout writer and no maintenance activity. Execute the line in the ordinary assigned-user shell; do not send recovery.md, call speckit-flow, pull, retest, unblock, or clean. The shell checks the original native state and UID/home before writing, preserves actual stdout, stderr, exit and timestamps in the exclusive receipt directory, and returns the actual status. Save the unmodified delivery receipt as usual. A delivery is not installation success. On the next idle return reconcile the exact provider message and shell result in log; use files get on the recorded receipt path and transfer the actual output/exit to the existing environment owner. An uncertain delivery or incomplete shell result remains pending, never a retry. Trash preparation does not establish the missing launcher; for the original combined blocker require the owner's fresh provider-prerequisites-RUN.stdout/.exit with the exact managed-trash line and the actual same-UID pinned compiler probe (the ordinary compiler-before algorithm, run without native advance, for both original root and assigned checkout pins). The probe must name the canonical launcher and verified shared release. Use the original owner's verifier after the publisher has resolved both pins; do not invoke an unapproved launcher. Retain the original pins and approved release; if absent, retain the launcher dependency. Never substitute a local receipt.
 
-        Capacity is {{ steps.capacity.output.choice }}. Keep maintenance exclusive. Judge the immediate operation separately from its downstream checks. Under disk pressure, continue bounded edits to existing source, definitions, premise construction and review of local artifacts whenever those operations fit. In particular formalize-statement can write the missing declaration before check-lean-statement can run. Attach the exact source and consumer and supersede stale capacity instructions. Use only installed inputs. If even this requires a missing input, identify that input and the failed source operation. Keep every required downstream check intact. An already independently reviewed source-transfer artifact at its native deliver occurrence may complete that occurrence when the repository's ordinary focused artifact check and publication gates use only installed inputs, have a demonstrated bounded path (no build, export, dependency download or full local suite), and its required bytes for this operation alone fit the current free space. Establish this from the exact child run and reviewed digest, the owner's check and publication recipes, and a comparable actual successful delivery; record those locators and a conservative operation-only space estimate in source, consumer and action. Preserve the existing review, holder and exclusive writer; use cause=review for delivery of an aligned review. If any required check or publication operation does not fit or lacks an installed input, retain that exact dependency or space wait and route the operation-fit failure to the environment owner with required_bytes evidence while independent work continues. Do not substitute a focused check for any required full check.
+      For the maintenance target replace the final instruction with a request to verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Attach the owner's verification output. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup.
 
-        For a blocked run without a job, identify the actual dependency and its owner. Keep pauses intact. Route missing definitions to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Require evidence that the prerequisite is now available before asking the holder to retest it. Never clear a worker block yourself.
-
-        For a blocked run that names a background job, look only for the outcome of that exact job in the holder's latest records. A pending or failed job, an owner pause or missing evidence means no message and no unblock. On confirmed success only, plan to attach the outcome to recovery.md and require the same holder to recheck the original failing operation and its exact pin. Require speckit-flow unblock on the original occurrence with the successful consumer evidence before proceeding. The driver never clears the block. A completed download by itself cannot establish a usable toolchain. Do not repeat an intervention for the same job outcome.
-
-        On the first idle return as on later returns, distinguish a concrete change, relevant check or exact obstacle from another report of the stage. Read prior and corrections on the hold. Compare a correction with the actual target at its cited source. Retain unresolved corrections for delivery. Only the watch verifies cognitive uptake. A full VM permits only existing agents.
-
-        For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions have the planner register the fully qualified declaration in the parent's premises.json under constructions with module, source, type and consumer before delegating. Include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
-
-        Write returns.json in this cycle's directory keyed by each inspected run ID. Give return (turn locator), source (artifact and observation), consumer (immediate operation), cause (partial, status, construction, premise, review, tool, pause, job or capacity), owner, action and corrections (applicable paths). Include effect after a prior delivery and reconciliation of any pending or uncertain attempt before proposing work. For unchanged blocked waits with the same corrections and no pending delivery use the string "unchanged" after checking the obstacle persists.
-
-        For each run propose send=true with a different remedy, or give wait with kind (pause, dependency, writer, uncertain, space, quota or agents), operation and evidence. For space give required_bytes for this operation alone. Give the longest consecutive writer wait first claim within its checkout. Use writer only for a peer yielding to that choice. A distinct obstacle can release the turn to another author. Keep the operation with its owner. Escalate an unchanged obstacle with no runnable alternative to the coordinator.
-
-        A blocked maintenance holder may receive an installation-only preparation before a successful receipt exists. Use this solely for an existing shared-environment owner's UID-bound managed-trash bootstrap. Propose send=true, cause=tool, prepare_file equal to the owner's absolute provider-trash-RUN-preparation.json, and action describing the installation only. Do not supply retest resolution or evidence_file for preparation. Check actual space for the small pinned tool installation, the original holder's idle and exclusive checkout, and any earlier provider attempt; never repeat a delivered or uncertain preparation. No new chat, full setup, image fetch, compiler selection, cleanup or native advance. The owner supplies the approved payload; check-dispatch binds the exact command and holder. This permission does not authorize a maintenance retest.
-
-        For a blocked retest give resolution with the changed prerequisite and its source. For maintenance use the original blocked run and holder from inspect-holds, even without an issue allocation. Check the shared environment owner's evidence of installation for that exact provider user, operation and pin. Include evidence_file, the absolute path to the shared environment owner's provider check in its native run directory. Use the recorded .stdout with its matching .exit status. The check must print the affected run ID and provider UID from the hold. Quote the successful observation exactly in resolution. Require only the prerequisite, leaving the original operation to the holder. Host checks or inventory cannot establish provider readiness. Without this evidence record a dependency on the environment owner. Propose at most one maintenance retest across the VM. Preserve the original floor and compiler checks.
-    - id: check-dispatch
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        CYCLE: '{{ context.run_id }}'
-      run: |-
-        python3 - <<'PYTHON'
-        import hashlib, json, os, shlex
-        from datetime import datetime
-        from pathlib import Path
-        root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
-        state = json.loads((root / "state.json").read_text())
-        inspection = state["step_results"]["inspect-holds"]["output"]["data"]
-        holds = inspection["holds"]
-        resources = inspection["resources"]
-        agents = set(resources["agents"])
-        full = len(agents) >= 30 or state["step_results"]["capacity"]["output"]["choice"] == "full"
-        limited = any(row["pct_used"] >= 100 for row in resources["meter"]["rows"])
-        targets = {}
-        target_refs = {}
-        fleet = json.loads((root / "openmath-lanes.json").read_text())
-        maintenance = None
-        preparations = {}
-        rows = json.loads((root / "returns.json").read_text())
-        if set(rows) != {item["run_id"] for item in holds}:
-            raise SystemExit("Account for each inspected assignment exactly once")
-        sent = {}
-        for item in holds:
-            run = item["run_id"]
-            row = rows[run]
-            prior = item["prior"]
-            if row == "unchanged":
-                if not prior or prior["updated"] != item["updated"] or prior["holder"] != item["holder"] or prior.get("delivery") or item["state"] != "blocked" or set(prior.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
-                    raise SystemExit("Inspect the new return for " + run)
-                if item["pending"] or not prior.get("wait") or prior["wait"]["kind"] in {"writer", "uncertain"}:
-                    raise SystemExit("Reassess the obstacle for " + run)
-                rows[run] = prior
-                continue
-            if row["cause"] not in {"partial", "status", "construction", "premise", "review", "tool", "pause", "job", "capacity"}:
-                raise SystemExit("Identify the cause for " + run)
-            for field in ("return", "source", "consumer", "owner", "action"):
-                if not isinstance(row[field], str) or not row[field].strip():
-                    raise SystemExit("Missing " + field + " for " + run)
-            if prior and prior.get("delivery") and not row.get("effect", "").strip():
-                raise SystemExit("Compare the previous intervention with its consumer for " + run)
-            if set(row.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
-                raise SystemExit("Account for the affected corrections for " + run)
-            if any(field in row for field in ("delivery", "last_sent", "evidence_digest", "preparation_digest")):
-                raise SystemExit("Only check-returns records deliveries for " + run)
-            if (item["pending"] or (prior or {}).get("wait", {}).get("kind") == "uncertain") and not row.get("reconciliation", "").strip() and row.get("wait", {}).get("kind") != "uncertain":
-                raise SystemExit("Reconcile the interrupted dispatch for " + run)
-            if prior:
-                row["last_sent"] = prior.get("last_sent")
-            if row.pop("send", False) is True:
-                key = item["repository"], item["checkout"]
-                if key in sent or "wait" in row or row["cause"] in {"pause", "capacity"}:
-                    raise SystemExit("Conflicting or ineligible dispatch for " + run)
-                if row["action"] in ("unchanged", row.get("last_sent")):
-                    raise SystemExit("Repeated intervention for " + run)
-                preparing = bool(row.get("prepare_file"))
-                if preparing and (not item["maintenance"] or item["state"] != "blocked" or row["cause"] != "tool"
-                                  or row.get("resolution") or row.get("evidence_file") or item["pending"]):
-                    raise SystemExit("Preparation is installation only for a blocked maintenance holder")
-                if item["state"] == "blocked" and not preparing and not row.get("resolution", "").strip():
-                    raise SystemExit("Missing prerequisite evidence for " + run)
-                chat = item["repository"].split("/", 1)[1] + "/" + item["holder"]
-                if limited or (chat not in agents and (full or len(agents) >= 30)):
-                    raise SystemExit("No agent or usage capacity for " + run)
-                if chat in targets.values():
-                    raise SystemExit("Holder already selected for " + run)
-                if preparing:
-                    if maintenance or preparations:
-                        raise SystemExit("Only one maintenance operation across the VM")
-                    request_path = Path(row["prepare_file"]).resolve(strict=True)
-                    owner = request_path.parent
-                    record = json.loads((owner / "state.json").read_text())
-                    if (owner.parent != (Path.home() / "ai/.specify/workflows/runs").resolve()
-                            or record["run_id"] != owner.name or record["inputs"]["work_unit"] != "openmath-worker-shared-environment"
-                            or request_path.name != f"provider-trash-{run}-preparation.json"):
-                        raise SystemExit("Use the existing shared-environment owner's preparation authorization")
-                    request = json.loads(request_path.read_text())
-                    if any(request.get(k) != item.get(k) for k in ("run_id", "uid", "repository", "checkout", "holder", "updated", "block", "work_unit", "step")):
-                        raise SystemExit("Preparation must match the original blocked assignment")
-                    holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
-                    home = "/workspace/nucleus/work/projects/" + holder["ref"]["project"]
-                    if (request["ref"] != holder["ref"] or request["home"] != home
-                            or request["operation"] != "managed-trash" or item["uid"] is None
-                            or item["step"] != "correct" or "trash" not in item["block"]
-                            or holder["state"] != "idle" or holder["queued"]):
-                        raise SystemExit("Wrong provider identity or preparation operation")
-                    if not 0 < request["observed_install_bytes"] <= resources["disk"]["available_bytes"]:
-                        raise SystemExit("Preparation does not fit the observed disk")
-                    payload = (owner / f"provider-trash-{run}-bootstrap.sh").read_bytes()
-                    digest = hashlib.sha256(payload).hexdigest()
-                    if (digest != request["bootstrap_sha256"] or digest in item.get("attempted_preparations", [])
-                            or (prior or {}).get("preparation_digest") == digest and
-                               ((prior or {}).get("delivery") or (prior or {}).get("wait", {}).get("kind") == "uncertain")):
-                        raise SystemExit("Unapproved or previously attempted preparation")
-                    checkout = Path(item["checkout"])
-                    if checkout.is_absolute() or ".." in checkout.parts:
-                        raise SystemExit("Invalid original checkout")
-                    pins = request["pins"]
-                    if set(pins) != {".", str(checkout)} or not all(pins.values()):
-                        raise SystemExit("Require the original root and assigned checkout pins")
-                    pin_checks = [
-                        'test "$(cat ' + shlex.quote(str(Path(home) / "repo" / name / "lean-toolchain")) + ')" = ' + shlex.quote(pin)
-                        for name, pin in pins.items()
-                    ]
-                    native = f".specify/workflows/runs/{run}"
-                    receipt = native + "/preparation-trash-" + digest
-                    expected = {"run_id": run, "status": "paused", "current_step_id": item["step"]}
-                    state_check = "import json,sys; s=json.load(open(sys.argv[1])); e=json.loads(sys.argv[2]); sys.exit(0 if all(s.get(k)==v for k,v in e.items()) and s['inputs']['work_unit']==sys.argv[3] and s['inputs']['block_reason']==sys.argv[4] else 1)"
-                    shell = "\n".join([
-                        "set -euo pipefail",
-                        'if [[ "$(id -u)" != ' + shlex.quote(str(item["uid"])) + ' || "$HOME" != ' + shlex.quote(home) + ' ]]; then printf "Refusing preparation: run=%s actual_uid=%s actual_home=%s\\n" ' + shlex.quote(run) + ' "$(id -u)" "$HOME" >&2; exit 1; fi',
-                        'cd "$HOME/repo"/' + shlex.quote(str(checkout)),
-                        shlex.join(["python3", "-c", state_check, native+"/state.json", json.dumps(expected), item["work_unit"], item["block"]]),
-                        *pin_checks,
-                        "mkdir " + shlex.quote(receipt),
-                        "cd " + shlex.quote(receipt),
-                        "printf %s " + shlex.quote(payload.decode()) + " > bootstrap.sh",
-                        "printf '%s  %s\\n' " + shlex.quote(digest) + " bootstrap.sh | sha256sum -c -",
-                        "date -u +%FT%TZ > started",
-                        "set +e",
-                        "bash bootstrap.sh > provider-trash.stdout 2> provider-trash.stderr",
-                        "result=$?",
-                        "set -e",
-                        'printf \'%s\\n\' "$result" > provider-trash.exit',
-                        "date -u +%FT%TZ > finished",
-                        "cat provider-trash.stdout",
-                        "cat provider-trash.stderr >&2",
-                        "printf '%s\\n' " + shlex.quote(receipt),
-                        'exit "$result"',
-                    ])
-                    preparations[run] = {"command": shlex.join(["bash", "-c", shell]), "receipt": receipt, "sha256": digest}
-                    row["preparation_digest"] = digest
-                elif item["maintenance"]:
-                    if maintenance or preparations or not row.get("evidence_file"):
-                        raise SystemExit("One maintenance retest requires new provider evidence")
-                    evidence = Path(row["evidence_file"]).resolve(strict=True)
-                    owner = evidence.parent
-                    record = json.loads((owner / "state.json").read_text())
-                    if (not owner.is_relative_to((Path.home() / "ai").resolve()) or record["run_id"] != owner.name
-                            or record["inputs"]["work_unit"] != "openmath-worker-shared-environment"
-                            or evidence.suffix != ".stdout" or evidence.with_suffix(".exit").read_text().strip() != "0"
-                            or evidence.stat().st_mtime <= datetime.fromisoformat(item["updated"]).timestamp()):
-                        raise SystemExit("Use new evidence from the shared environment owner for " + run)
-                    proof = evidence.read_bytes()
-                    digest = hashlib.sha256(proof).hexdigest()
-                    if (item["uid"] is None or str(item["uid"]).encode() not in proof or run.encode() not in proof
-                            or row["resolution"].strip().encode() not in proof or digest in item["attempted"]):
-                        raise SystemExit("Missing or repeated maintenance evidence for " + run)
-                    if "trash" in item["block"] and "absent launcher" in item["block"]:
-                        holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
-                        home = "/workspace/nucleus/work/projects/" + holder["ref"]["project"]
-                        trash = f"run={run} uid={item['uid']} managed-trash={home}/.local/bin/trash version=0.23.11.10"
-                        if evidence.name != f"provider-prerequisites-{run}.stdout" or trash.encode() not in proof.splitlines():
-                            raise SystemExit("Managed trash alone is not maintenance readiness")
-                        compiler = next((json.loads(line) for line in proof.splitlines() if line.startswith(b'{"projects":')), {})
-                        request = json.loads((owner / f"provider-trash-{run}-preparation.json").read_text())
-                        if (request["ref"] != holder["ref"] or request["uid"] != item["uid"]
-                                or request["run_id"] != run or request["checkout"] != item["checkout"]
-                                or set(request["pins"]) != {".", item["checkout"]}):
-                            raise SystemExit("Use the original preparation and pinned checkout identities")
-                        if compiler.get("launcher") != home + "/.local/bin/lean" or not compiler.get("shared_release"):
-                            raise SystemExit("Require the actual pinned compiler probe before maintenance retest")
-                        for checkout, pin in request["pins"].items():
-                            project = compiler.get("projects", {}).get(str(Path(home) / "repo" / checkout), {})
-                            if project.get("pin") != pin or "version " + pin.split(":")[-1].removeprefix("v") + "," not in project.get("compiler", ""):
-                                raise SystemExit("Require the actual pinned compiler probe before maintenance retest")
-                    row["evidence_digest"] = digest
-                    maintenance = run
-                holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
-                target_refs[run] = holder["ref"]
-                targets[run] = chat
-                agents.add(chat)
-                sent[key] = item
-            row.update({k: item[k] for k in ("repository", "checkout", "work_unit", "holder", "updated", "step")})
-        for item in holds:
-            run = item["run_id"]
-            if run in targets:
-                continue
-            wait = rows[run].get("wait", {})
-            kind = wait.get("kind")
-            if kind not in {"pause", "dependency", "writer", "uncertain", "space", "agents", "quota"} or not all(wait.get(k, "").strip() for k in ("operation", "evidence")):
-                raise SystemExit("Missing delivery or immediate obstacle for " + run)
-            if kind == "space" and wait.get("required_bytes", 0) <= resources["disk"]["available_bytes"]:
-                raise SystemExit("The current operation fits on disk for " + run)
-            if kind == "quota" and not limited or kind == "agents" and not full and len(agents) < 30:
-                raise SystemExit("Capacity remains for " + run)
-            if kind == "writer":
-                peer = sent.get((item["repository"], item["checkout"]))
-                if not peer or item["writer_waits"] > peer["writer_waits"]:
-                    raise SystemExit("Resolve the longer writer wait before dispatch for " + run)
-            if kind == "agents" and item["repository"].split("/", 1)[1] + "/" + item["holder"] in agents:
-                raise SystemExit("Holder already has an agent for " + run)
-        print(json.dumps(dict(rows=rows, targets=targets, target_refs=target_refs, maintenance=maintenance, preparations=preparations)))
-        PYTHON
-    - id: dispatch
-      type: gate
-      verdict_input: dispatch_result
-      options:
-      - intervened
-      - waiting
-      - reject
-      on_reject: retry
-      message: |-
-        Read check-dispatch.output.data in this cycle's state.json. Only targets may receive messages. Match each run to its approved chat, action, corrections and immediate consumer. Before each send reconcile any earlier attempt in the provider log, recheck capacity, pauses, holder, idle state, empty queue and exclusive checkout. Preserve any uncertain delivery. Never resend to repair a receipt.
-
-        Use files put to attach the applicable source evidence to CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, preserving earlier evidence. Include the exact run, occurrence, correction locator and required consumer check. For each checkout act on at most one eligible run. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
-
-        When check-dispatch records that an operation does not fit available bytes, omit the git pull from the continuation above and route that operation-fit failure to the environment owner. For an already reviewed source-transfer delivery admitted under recover, attach its exact child occurrence, reviewed digest, required focused check and ordinary publication path; recheck their installed inputs, the operation-only space estimate and exclusive writer immediately before sending. Replace the final printf instruction with 'Complete only the identified native delivery of the already reviewed artifact. Run its required ordinary focused artifact check and normal bounded commit/push checks using installed inputs, publish through the existing repository path and verify the exact published artifact. No new artifact, review, dependency download, build, export or full local suite. If any required operation does not fit or lacks an input, preserve the candidate and record the precise obstacle; do not bypass a check. Stop at the end of this delivery.' Bounded repository metadata operations needed for this publication are permitted; no dependency or image fetch. For all other continuations whose operation does not fit, replace the final printf instruction with 'Work on the assigned source now using only installed inputs. No fetch, build, export or advance into a check. Leave the complete native checks pending. Preserve actual edits and record the first unmet prerequisite.'
-
-        For a target in preparations, use only its exact checked command as the message to the original holder through openmath-status say --if-idle --json. Recheck the full provider ref, available space, usage, idle and empty queue, no competing checkout writer and no maintenance activity. Execute the line in the ordinary assigned-user shell; do not send recovery.md, call speckit-flow, pull, retest, unblock, or clean. The shell checks the original native state and UID/home before writing, preserves actual stdout, stderr, exit and timestamps in the exclusive receipt directory, and returns the actual status. Save the unmodified delivery receipt as usual. A delivery is not installation success. On the next idle return reconcile the exact provider message and shell result in log; use files get on the recorded receipt path and transfer the actual output/exit to the existing environment owner. An uncertain delivery or incomplete shell result remains pending, never a retry. Trash preparation does not establish the missing launcher; for the original combined blocker require the owner's fresh provider-prerequisites-RUN.stdout/.exit with the exact managed-trash line and the actual same-UID pinned compiler probe (the ordinary compiler-before algorithm, run without native advance, for both original root and assigned checkout pins). The probe must name the canonical launcher and verified shared release. Use the original owner's verifier after the publisher has resolved both pins; do not invoke an unapproved launcher. Retain the original pins and approved release; if absent, retain the launcher dependency. Never substitute a local receipt.
-
-        For the maintenance target replace the final instruction with a request to verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Attach the owner's verification output. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup.
-
-        Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the unmodified provider result for confirmed delivery; check-returns compares the provider reference against the approved holder reference. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
-    - id: check-returns
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        CYCLE: '{{ context.run_id }}'
-        DECISION: '{{ steps.dispatch.output.choice }}'
-      run: |-
-        python3 - <<'PYTHON'
-        import json, os
-        from pathlib import Path
-        root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
-        steps = json.loads((root / "state.json").read_text())["step_results"]
-        approved = steps["check-dispatch"]["output"]["data"]
-        rows = approved["rows"]
-        targets = approved["targets"]
-        seen = set(steps["inspect-holds"]["output"]["data"]["receipts"])
-        receipts = json.loads((root / "receipts.json").read_text())
-        if receipts.keys() != targets.keys():
-            raise SystemExit("Reconcile every approved target and only those targets")
-        sent = False
-        for run, chat in targets.items():
-            receipt = receipts[run]
-            row = rows[run]
-            if "wait" in receipt:
-                wait = receipt["wait"]
-                if ("message_id" in receipt or wait["kind"] not in {"uncertain", "pause", "dependency", "agents", "quota", "writer", "space"}
-                        or not all(wait[k].strip() for k in ("operation", "evidence"))):
-                    raise SystemExit("Identify the changed condition for " + run)
-                row["wait"] = wait
-                if wait["kind"] != "uncertain":
-                    row.pop("evidence_digest", None)
-                continue
-            ref = receipt["chat"]
-            if receipt["outcome"] != "delivered" or ref != approved["target_refs"][run]:
-                raise SystemExit("Confirm delivery to the approved holder for " + run)
-            delivery = receipt["message_id"].strip()
-            if not delivery or delivery in seen:
-                raise SystemExit("Supply a distinct confirmed delivery for " + run)
-            seen.add(delivery)
-            row.update(delivery=delivery, last_sent=row["action"])
-            sent = True
-        if sent != (os.environ["DECISION"] == "intervened"):
-            raise SystemExit("The recovery decision must agree with actual deliveries")
-        print(json.dumps(rows))
-        PYTHON
+      Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the unmodified provider result for confirmed delivery; check-returns compares the provider reference against the approved holder reference. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
+  - id: check-returns
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      CYCLE: '{{ context.run_id }}'
+      DECISION: '{{ steps.dispatch.output.choice }}'
+    run: |-
+      python3 - <<'PYTHON'
+      import json, os
+      from pathlib import Path
+      root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
+      steps = json.loads((root / "state.json").read_text())["step_results"]
+      approved = steps["check-dispatch"]["output"]["data"]
+      rows = approved["rows"]
+      targets = approved["targets"]
+      seen = set(steps["inspect-holds"]["output"]["data"]["receipts"])
+      receipts = json.loads((root / "receipts.json").read_text())
+      if receipts.keys() != targets.keys():
+          raise SystemExit("Reconcile every approved target and only those targets")
+      sent = False
+      for run, chat in targets.items():
+          receipt = receipts[run]
+          row = rows[run]
+          if "wait" in receipt:
+              wait = receipt["wait"]
+              if ("message_id" in receipt or wait["kind"] not in {"uncertain", "pause", "dependency", "agents", "quota", "writer", "space"}
+                      or not all(wait[k].strip() for k in ("operation", "evidence"))):
+                  raise SystemExit("Identify the changed condition for " + run)
+              row["wait"] = wait
+              if wait["kind"] != "uncertain":
+                  row.pop("evidence_digest", None)
+              continue
+          ref = receipt["chat"]
+          if receipt["outcome"] != "delivered" or ref != approved["target_refs"][run]:
+              raise SystemExit("Confirm delivery to the approved holder for " + run)
+          delivery = receipt["message_id"].strip()
+          if not delivery or delivery in seen:
+              raise SystemExit("Supply a distinct confirmed delivery for " + run)
+          seen.add(delivery)
+          row.update(delivery=delivery, last_sent=row["action"])
+          sent = True
+      if sent != (os.environ["DECISION"] == "intervened"):
+          raise SystemExit("The recovery decision must agree with actual deliveries")
+      print(json.dumps(rows))
+      PYTHON
 - id: cycle-action-evidence
   type: shell
   strict: true
