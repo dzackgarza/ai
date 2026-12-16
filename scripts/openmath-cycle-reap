@@ -92,44 +92,114 @@ def run_command(argv: list[str], cwd: Path, timeout: int | None = 300) -> str:
     return process.stdout
 
 
+def git_in(
+    ai_checkout: Path, *argv: str, timeout: int = 120
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(ai_checkout), *argv],
+        env=clean_env(),
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def delivered_copies(ai_checkout: Path) -> list[str] | None:
+    """Uncommitted paths that block a fast-forward and that main already holds.
+
+    Native delivery (scripts/install-delivered-source) writes accepted files into this checkout
+    without committing them. When main later changes such a file, a plain fast-forward refuses to
+    overwrite it. Each such path is safe to set aside only when its working-tree content is a
+    version of that path committed between HEAD and the upstream: nothing is lost. Returns None
+    when any blocking path holds other content, or when HEAD is not an ancestor of the upstream.
+    """
+    if git_in(
+        ai_checkout, "merge-base", "--is-ancestor", "HEAD", "@{upstream}"
+    ).returncode:
+        return None
+    changed = git_in(
+        ai_checkout, "diff", "--name-only", "-z", "HEAD", "@{upstream}"
+    ).stdout
+    incoming = [name for name in changed.split("\0") if name]
+    if not incoming:
+        return []
+    status = git_in(
+        ai_checkout,
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+        "--",
+        *incoming,
+    ).stdout
+    dirty = [
+        entry[3:] for entry in status.split("\0") if entry and entry[3:] in incoming
+    ]
+    for name in dirty:
+        path = ai_checkout / name
+        if not path.is_file() or path.is_symlink():
+            return None
+        content = git_in(ai_checkout, "hash-object", "--", name).stdout.strip()
+        commits = git_in(
+            ai_checkout, "log", "--format=%H", "HEAD..@{upstream}", "--", name
+        ).stdout.split()
+        versions = {
+            git_in(
+                ai_checkout, "rev-parse", "--verify", "-q", f"{commit}:{name}"
+            ).stdout.strip()
+            for commit in commits
+        }
+        if content not in versions:
+            return None
+    return dirty
+
+
 def sync_ai(ai_checkout: Path) -> str:
     """Fast-forward the ai checkout that the cycle reads its scripts and workflow graphs from.
 
-    Uses the same pull every gate command uses (git -C ~/ai pull -q --ff-only). The checkout is
-    also a working tree where other agents commit, so a pull that cannot fast-forward is reported
-    and the cycle goes on with the revision it has.
+    Uses the same pull every gate command uses (git -C ~/ai pull -q --ff-only). When that refuses
+    only because native delivery left uncommitted copies of files that main already holds, those
+    copies are stashed, the checkout fast-forwards, and the stash is dropped; any other refusal
+    (local commits, other local edits) is reported and the cycle goes on with the revision it has.
     """
-    before = subprocess.run(
-        ["git", "-C", str(ai_checkout), "rev-parse", "HEAD"],
-        env=clean_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    pull = subprocess.run(
-        ["git", "-C", str(ai_checkout), "pull", "-q", "--ff-only"],
-        env=clean_env(),
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
-    after = subprocess.run(
-        ["git", "-C", str(ai_checkout), "rev-parse", "HEAD"],
-        env=clean_env(),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    old = before.stdout.strip()[:12]
-    new = after.stdout.strip()[:12]
+    old = git_in(ai_checkout, "rev-parse", "HEAD").stdout.strip()[:12]
+    pull = git_in(ai_checkout, "pull", "-q", "--ff-only")
+    set_aside: list[str] = []
+    if pull.returncode != 0:
+        copies = delivered_copies(ai_checkout)
+        if copies:
+            stash = git_in(
+                ai_checkout,
+                "stash",
+                "push",
+                "-q",
+                "--include-untracked",
+                "-m",
+                "openmath-cycle: delivered copies main already holds",
+                "--",
+                *copies,
+            )
+            if stash.returncode == 0:
+                pull = git_in(ai_checkout, "merge", "-q", "--ff-only", "@{upstream}")
+                if pull.returncode == 0:
+                    git_in(ai_checkout, "stash", "drop", "-q")
+                    set_aside = copies
+                else:
+                    git_in(ai_checkout, "stash", "pop", "-q")
+            else:
+                pull = stash
+    new = git_in(ai_checkout, "rev-parse", "HEAD").stdout.strip()[:12]
     if pull.returncode != 0:
         detail = " ".join((pull.stderr or pull.stdout).split())
         print(f"ai pull failed at {new or 'unknown'}: {detail}", file=sys.stderr)
         return f"failed at {new or 'unknown'}: {detail}"
+    replaced = (
+        f" replacing delivered copies of {', '.join(set_aside)}" if set_aside else ""
+    )
     if old == new:
         return f"current at {new}"
-    return f"updated {old}..{new}"
+    return f"updated {old}..{new}{replaced}"
 
 
 def preflight_actionable(

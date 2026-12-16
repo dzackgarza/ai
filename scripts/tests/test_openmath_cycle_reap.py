@@ -213,20 +213,34 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
     def test_wake_fast_forwards_the_ai_checkout_before_measuring(self):
         """A fix that lands on ai main reaches the graphs the next cycle reads.
 
-        A checkout that cannot fast-forward is reported, and the cycle still measures and runs.
+        Native delivery leaves uncommitted copies of accepted files in the checkout. Copies that
+        main already holds are set aside and the checkout fast-forwards; other agent edits stay.
+        A checkout that cannot fast-forward without losing work is reported, and the cycle still
+        measures and runs.
         """
-        for case in ("behind", "diverged"):
+        for case in ("behind", "delivered", "edited", "diverged"):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 origin, ai = ai_checkouts(root)
                 (origin / "graph.yml").write_text("version: 2\n")
-                git("commit", "-q", "-am", "repair", cwd=origin)
+                (origin / "reap.py").write_text("accepted\n")
+                git("add", "graph.yml", "reap.py", cwd=origin)
+                git("commit", "-q", "-m", "delivered repair", cwd=origin)
+                (origin / "graph.yml").write_text("version: 3\n")
+                git("commit", "-q", "-am", "later repair", cwd=origin)
                 landed = git("rev-parse", "HEAD", cwd=origin)
+                (ai / "notes.txt").write_text("unrelated agent edit\n")
+                if case == "delivered":
+                    (ai / "graph.yml").write_text("version: 2\n")
+                    (ai / "reap.py").write_text("accepted\n")
+                if case == "edited":
+                    (ai / "graph.yml").write_text("version: 2 with local edit\n")
                 if case == "diverged":
                     (ai / "local.txt").write_text("agent work\n")
                     git("add", "local.txt", cwd=ai)
                     git("commit", "-q", "-m", "local", cwd=ai)
                 local = git("rev-parse", "HEAD", cwd=ai)
+                before = (ai / "graph.yml").read_text()
                 checkout = root / "openmath-status"
                 checkout.mkdir()
                 seen = root / "seen"
@@ -256,19 +270,34 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     checkout, lanes, flow, root / "preflight", ai
                 )
                 head = git("rev-parse", "HEAD", cwd=ai)
-                if case == "behind":
+                if case in {"behind", "delivered"}:
                     self.assertEqual(head, landed)
-                    self.assertEqual(seen.read_text(), "version: 2\n")
-                    self.assertEqual(
-                        report.ai_sync, f"updated {local[:12]}..{landed[:12]}"
+                    self.assertEqual(seen.read_text(), "version: 3\n")
+                    replaced = (
+                        " replacing delivered copies of graph.yml, reap.py"
+                        if case == "delivered"
+                        else ""
                     )
+                    self.assertEqual(
+                        report.ai_sync,
+                        f"updated {local[:12]}..{landed[:12]}{replaced}",
+                    )
+                    self.assertEqual(
+                        git("status", "--porcelain", cwd=ai), "?? notes.txt"
+                    )
+                    self.assertEqual(git("stash", "list", cwd=ai), "")
                 else:
                     self.assertEqual(head, local)
-                    self.assertEqual(seen.read_text(), "version: 1\n")
+                    self.assertEqual(seen.read_text(), before)
+                    self.assertEqual((ai / "graph.yml").read_text(), before)
                     self.assertTrue(
                         report.ai_sync.startswith(f"failed at {local[:12]}: "),
                         report.ai_sync,
                     )
+                    self.assertEqual(git("stash", "list", cwd=ai), "")
+                self.assertEqual(
+                    (ai / "notes.txt").read_text(), "unrelated agent edit\n"
+                )
                 self.assertFalse(report.actionable, report)
         service = (
             SCRIPT.resolve().parents[1] / "dotfiles/systemd/openmath-cycle.service"
