@@ -179,10 +179,18 @@ class OpenCodeInstallLayoutTest(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir="/dev/shm") as temporary:
             home, repo, env = self.install_fixture(Path(temporary))
             config = home / ".config/opencode"
-            config.mkdir(parents=True)
+            config.parent.mkdir(parents=True)
+            config.symlink_to(repo / "opencode", target_is_directory=True)
+            self.assertTrue(config.is_symlink())
+            self.assertEqual(config.resolve(), repo / "opencode")
             session_id = f"ses-native-{Path(temporary).name}"
             payload = f"preserved-native-state-{Path(temporary).name}"
             with closing(sqlite3.connect(config / "ensemble.db")) as source:
+                self.assertEqual(
+                    (config / "ensemble.db").resolve(),
+                    repo / "opencode/ensemble.db",
+                )
+                self.assertFalse((config / "ensemble.db").is_symlink())
                 self.assertEqual(
                     source.execute("PRAGMA journal_mode=WAL").fetchone()[0], "wal"
                 )
@@ -195,6 +203,14 @@ class OpenCodeInstallLayoutTest(unittest.TestCase):
                     (session_id, payload),
                 )
                 source.commit()
+                original_reference = Path(temporary) / "original-state"
+                original_reference.mkdir()
+                with closing(
+                    sqlite3.connect(original_reference / "ensemble.db")
+                ) as copied:
+                    source.backup(copied)
+                    copied.commit()
+                original_bytes = (original_reference / "ensemble.db").read_bytes()
                 result = subprocess.run(
                     ["just", "install"],
                     cwd=home / "ai",
@@ -239,10 +255,15 @@ class OpenCodeInstallLayoutTest(unittest.TestCase):
                     json.loads(reopened.stdout),
                     {"quick_check": "ok", "payload": payload},
                 )
-                backups = list(config.parent.glob("opencode.bak.*"))
-                self.assertEqual(len(backups), 1)
-                original = sqlite3.connect(backups[0] / "opencode/ensemble.db")
+                self.assertEqual(list(config.parent.glob("opencode.bak.*")), [])
+                self.assertEqual(
+                    (original_reference / "ensemble.db").read_bytes(), original_bytes
+                )
+                original = sqlite3.connect(original_reference / "ensemble.db")
                 with closing(original):
+                    self.assertEqual(
+                        original.execute("PRAGMA quick_check").fetchone()[0], "ok"
+                    )
                     self.assertEqual(
                         original.execute(
                             "SELECT payload FROM session_state WHERE session_id = ?",
