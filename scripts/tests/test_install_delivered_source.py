@@ -75,6 +75,8 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         scope_path=None,
         scope_text=None,
         migration_receipt=False,
+        scope_regression_file=None,
+        expected_install_error=None,
     ):
         with tempfile.TemporaryDirectory(
             prefix="ai-install-delivered-", dir="/dev/shm"
@@ -109,7 +111,9 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 target.write_text(path + "\n")
             (primary / "opencode/skills").mkdir(parents=True)
             (primary / "scripts/tests").mkdir(parents=True)
-            (primary / REAPER_TEST).write_text("old regression\n")
+            (primary / (scope_regression_file or REAPER_TEST)).write_text(
+                "old regression\n"
+            )
             (primary / SOURCE).write_text(BASE)
             (primary / SOURCE).chmod(0o755)
             implementation = ROOT / "scripts/install-delivered-source"
@@ -156,7 +160,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                         implementation, candidate / "scripts/install-delivered-source"
                     )
             else:
-                regression = REAPER_TEST
+                regression = scope_regression_file or REAPER_TEST
                 (candidate / regression).write_text("accepted regression\n")
                 (candidate / SOURCE).write_text(ACCEPTED)
                 if scope_path is not None:
@@ -367,6 +371,14 @@ steps:
                     "commit"
                 ]
             )
+            if finished.returncode != 0 and expected_install_error is not None:
+                install_stderr = state["step_results"]["install-delivered"]["output"][
+                    "stderr"
+                ]
+                self.assertTrue(
+                    install_stderr.startswith(expected_install_error),
+                    install_stderr,
+                )
             if clean_primary:
                 self.assertEqual(
                     finished.returncode, 0, finished.stdout + finished.stderr
@@ -493,6 +505,16 @@ steps:
 
     def test_native_self_delivery(self):
         self.replay(portable(BASE), True, self_delivery=True)
+
+    def test_scoped_conflict_resolution_paths_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="spec-kit/workflows/git-stage.py",
+            scope_text="accepted conflict support\n",
+            scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
+            expected_install_error="Installation refused: Unrecognized native scope",
+        )
 
     def test_missing_native_authority_refuses(self):
         self.replay(portable(BASE), False, missing_authority=True)
