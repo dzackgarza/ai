@@ -12,6 +12,10 @@
                             exists; the report goes to
                             ~/repo/.specify/workflows/disk.json
     disk.py floor PERCENT   whether the filesystem of HOME is at most PERCENT used
+    disk.py empty DIRECTORY empty a disk-repair run's trash directory, which must
+                            lie below ~/.local/share/disk-repair-trash, with
+                            trash-empty and report the bytes it freed; trashing
+                            into the home trash frees no space on its filesystem
 """
 
 from __future__ import annotations
@@ -92,9 +96,32 @@ def floor(percent: int) -> dict:
     return {"used_percent": used, "target_percent": percent, "free_gib": round(usage.free / GIB, 1), "met": "yes" if used <= percent else "no"}
 
 
+def size(path: Path) -> int:
+    listing = subprocess.run(["du", "-sB1", str(path)], capture_output=True, text=True, check=True)
+    return int(listing.stdout.split()[0])
+
+
+def empty(directory: str) -> dict:
+    root = Path.home() / ".local/share/disk-repair-trash"
+    path = Path(directory)
+    if path.is_symlink() or path.parent != root or root.is_symlink():
+        sys.exit(f"{path} is not a run trash directory directly below {root}.")
+    if not path.exists():
+        return {"path": str(path), "emptied_bytes": 0}
+    if not shutil.which("trash-empty"):
+        sys.exit(f"trash-empty is not installed for uid {os.getuid()}; the trashed files remain in {path}.")
+    before = size(path)
+    subprocess.run(["trash-empty", "--trash-dir", str(path), "-f"], check=True)
+    return {"path": str(path), "emptied_bytes": before - size(path)}
+
+
 def main() -> None:
-    command, *numbers = sys.argv[1:]
-    print(json.dumps({"measure": measure, "floor": floor}[command](*map(int, numbers)), indent=1))
+    command, *arguments = sys.argv[1:]
+    if command == "empty":
+        report = empty(*arguments)
+    else:
+        report = {"measure": measure, "floor": floor}[command](*map(int, arguments))
+    print(json.dumps(report, indent=1))
 
 
 if __name__ == "__main__":

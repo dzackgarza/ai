@@ -641,15 +641,12 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("intake", successor["gate"]["step_id"].split(":"), successor)
 
     def test_hourly_reselects_after_invalid_assignment_without_completing(self):
+        home = self.workspace / "home"
+        home.mkdir()
+        (home / "ai").symlink_to(REPOSITORY)
+
         def invoke(*args):
-            result = subprocess.run(
-                ["speckit-flow", *args],
-                cwd=self.workspace,
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            return result, json.loads(result.stdout)
+            return self.flow(*args, env={"HOME": str(home)})
 
         result, state = invoke(
             "start",

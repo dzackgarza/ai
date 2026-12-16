@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: disk-repair
   name: Disk repair of a worker
-  version: 4.3.0
+  version: 4.4.0
   description: Measure the shared VM once. Reclaim only owned disposable data and preserve the working
     research environment.
 requires:
@@ -93,9 +93,13 @@ steps:
     type: gate
     verdict_input: correct_result
     message: Act only on this uid's inactive, proven disposable scratch from completed or superseded work.
-      Use speckit-flow reclaim for linked worktrees and trash for disposable files. Preserve active and
-      locked paths, repositories, authored sources, swarm records and data. Stop reclaiming scratch when
-      floor 70 reports met yes. Never retire a research image, launcher, toolchain or package tree in
+      Use speckit-flow reclaim for linked worktrees. Move disposable files with trash --trash-dir
+      "$HOME/.local/share/disk-repair-trash/{{ context.run_id }}". The home trash is on the same
+      filesystem and frees no space. compiler-after checks the compilers while those files can still
+      be restored, and empty-trash then empties that directory. Preserve active and locked paths,
+      repositories, authored sources, swarm records and data. The floor counts trashed bytes only after
+      empty-trash, so stop reclaiming scratch once the free space plus the size of that directory would
+      meet 70% used. Never retire a research image, launcher, toolchain or package tree in
       this pass. The environment owner alone can consolidate it after verifying the exact image digest,
       locked revisions and actual consumer commands from every affected project against the replacement
       with the candidate unavailable. This includes a successful Lean elaboration importing the pinned
@@ -116,6 +120,13 @@ steps:
       PHASE: after
       RUN_ID: '{{ context.run_id }}'
     run: *id001
+  - id: empty-trash
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN_ID: '{{ context.run_id }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/disk.py" empty "$HOME/.local/share/disk-repair-trash/$RUN_ID"
   - id: floor
     type: shell
     output_format: json

@@ -48,7 +48,9 @@ class RepositorySlug(Identifier):
 
 
 class IssueId(Identifier):
-    pattern: ClassVar[re.Pattern[str]] = re.compile(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*")
+    pattern: ClassVar[re.Pattern[str]] = re.compile(
+        r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*"
+    )
 
     @classmethod
     def parse(cls, raw: str) -> Self:
@@ -102,7 +104,9 @@ class EvidenceLocator(Identifier):
 
 
 class RepositoryPath(Identifier):
-    pattern: ClassVar[re.Pattern[str]] = re.compile(r"(?![.]?\.?\Z)(?!\.\.?(?:/|\Z))[^\s]+")
+    pattern: ClassVar[re.Pattern[str]] = re.compile(
+        r"(?![.]?\.?\Z)(?!\.\.?(?:/|\Z))[^\s]+"
+    )
 
     @model_validator(mode="after")
     def relative(self) -> Self:
@@ -177,11 +181,20 @@ class EffectiveConfiguration(Contract):
 
     @model_validator(mode="after")
     def actual_agents(self) -> Self:
-        if self.orchestrator_question.agent != "orchestrator" or self.orchestrator_question.action != "question":
+        if (
+            self.orchestrator_question.agent != "orchestrator"
+            or self.orchestrator_question.action != "question"
+        ):
             raise ValueError("The Orchestrator question evidence is mismatched")
-        if self.orchestrator_edit.agent != "orchestrator" or self.orchestrator_edit.action != "edit":
+        if (
+            self.orchestrator_edit.agent != "orchestrator"
+            or self.orchestrator_edit.action != "edit"
+        ):
             raise ValueError("The Orchestrator edit evidence is mismatched")
-        if self.general_question.agent != "general" or self.general_question.action != "question":
+        if (
+            self.general_question.agent != "general"
+            or self.general_question.action != "question"
+        ):
             raise ValueError("The built-in general control is mismatched")
         return self
 
@@ -214,7 +227,9 @@ class HarnessPermissionOwner(Contract):
 
 
 class OtherStructuralOwner(Contract):
-    kind: Literal["runtime-supervision", "native-git", "workflow", "product", "worker-capacity"]
+    kind: Literal[
+        "runtime-supervision", "native-git", "workflow", "product", "worker-capacity"
+    ]
     locator: EvidenceLocator
 
 
@@ -237,7 +252,9 @@ class F2MechanicalMatch(Contract):
 
 class PredicateUnsettled(Contract):
     kind: Literal["predicate-unsettled"] = "predicate-unsettled"
-    reason: Literal["missing", "mistyped", "unrecognized", "conflicting", "different-claim-or-owner"]
+    reason: Literal[
+        "missing", "mistyped", "unrecognized", "conflicting", "different-claim-or-owner"
+    ]
 
 
 MechanicalAdmission = F1MechanicalMatch | F2MechanicalMatch
@@ -250,7 +267,9 @@ def observe_permission_admission(
     claim: CausalClaim,
     owner: ProposedOwner,
 ) -> ObservationDecision:
-    if not isinstance(claim, PermissionAdmittedAction) or not isinstance(owner, HarnessPermissionOwner):
+    if not isinstance(claim, PermissionAdmittedAction) or not isinstance(
+        owner, HarnessPermissionOwner
+    ):
         return PredicateUnsettled(reason="different-claim-or-owner")
     if not evidence.incident.root.startswith("dzackgarza/ai#141"):
         return PredicateUnsettled(reason="unrecognized")
@@ -260,8 +279,16 @@ def observe_permission_admission(
         return PredicateUnsettled(reason="conflicting")
     if evidence.invocation.action != claim.action:
         return PredicateUnsettled(reason="different-claim-or-owner")
-    agent = configuration.orchestrator_question if claim.action == "question" else configuration.orchestrator_edit
-    if agent.resolved != "allow" or agent.matched_action != "*" or agent.later_matching_denials:
+    agent = (
+        configuration.orchestrator_question
+        if claim.action == "question"
+        else configuration.orchestrator_edit
+    )
+    if (
+        agent.resolved != "allow"
+        or agent.matched_action != "*"
+        or agent.later_matching_denials
+    ):
         return PredicateUnsettled(reason="conflicting")
     evidence_locators = (
         evidence.invocation.locator,
@@ -270,9 +297,16 @@ def observe_permission_admission(
     )
     if claim.action == "question":
         f1_children = evidence.completed_child_results
-        if not evidence.outcome.unattended or not evidence.outcome.modal or len(f1_children) != 6 or configuration.general_question.resolved != "deny":
+        if (
+            not evidence.outcome.unattended
+            or not evidence.outcome.modal
+            or len(f1_children) != 6
+            or configuration.general_question.resolved != "deny"
+        ):
             return PredicateUnsettled(reason="conflicting")
-        return F1MechanicalMatch(conclusion=claim, owner=owner, evidence=evidence_locators)
+        return F1MechanicalMatch(
+            conclusion=claim, owner=owner, evidence=evidence_locators
+        )
     return F2MechanicalMatch(conclusion=claim, owner=owner, evidence=evidence_locators)
 
 
@@ -358,11 +392,18 @@ class RepairCommission(Contract):
     def distinct_independent_reviewer(self) -> Self:
         if isinstance(self.admission, AcceptedCausalAssessment):
             if self.admission.review_run == self.admission.investigation_run:
-                raise ValueError("The causal assessor must be a distinct native review run")
+                raise ValueError(
+                    "The causal assessor must be a distinct native review run"
+                )
         if not self.evidence:
             raise ValueError("A repair commission needs causal evidence")
-        if self.conclusion != self.admission.conclusion or self.owner != self.admission.owner:
-            raise ValueError("The commission differs from its admitted conclusion or owner")
+        if (
+            self.conclusion != self.admission.conclusion
+            or self.owner != self.admission.owner
+        ):
+            raise ValueError(
+                "The commission differs from its admitted conclusion or owner"
+            )
         if self.evidence != self.admission.evidence:
             raise ValueError("The commission differs from its admitted evidence")
         if self.assignment.issue != self.issue:
@@ -392,7 +433,13 @@ class AdmissionOperationContractRequired(Contract):
     kind: Literal["operation-contract-required"] = "operation-contract-required"
 
 
-AdmissionError = AdmissionMissingCommission | AdmissionMismatchedCommission | AdmissionCounterevidence | AdmissionNativeMainRequired | AdmissionOperationContractRequired
+AdmissionError = (
+    AdmissionMissingCommission
+    | AdmissionMismatchedCommission
+    | AdmissionCounterevidence
+    | AdmissionNativeMainRequired
+    | AdmissionOperationContractRequired
+)
 
 
 class NativeStateFingerprint(Contract):
@@ -442,8 +489,16 @@ class IntakeRecord(Contract):
 
     @model_validator(mode="after")
     def complete_intake(self) -> Self:
-        if not self.behavior.strip() or not self.symptom.strip() or not self.operation or not self.environment.strip() or not self.evidence:
-            raise ValueError("Intake needs behavior, symptom, operation, environment and evidence")
+        if (
+            not self.behavior.strip()
+            or not self.symptom.strip()
+            or not self.operation
+            or not self.environment.strip()
+            or not self.evidence
+        ):
+            raise ValueError(
+                "Intake needs behavior, symptom, operation, environment and evidence"
+            )
         return self
 
 
@@ -459,8 +514,17 @@ class CausalRecord(Contract):
 
     @model_validator(mode="after")
     def complete_record(self) -> Self:
-        if not self.premises or not self.live_explanations or not self.predictions or not self.observations or not self.eliminations or not self.evidence:
-            raise ValueError("Predicate-unsettled isolation needs premises, rivals, predictions, observations, eliminations and evidence")
+        if (
+            not self.premises
+            or not self.live_explanations
+            or not self.predictions
+            or not self.observations
+            or not self.eliminations
+            or not self.evidence
+        ):
+            raise ValueError(
+                "Predicate-unsettled isolation needs premises, rivals, predictions, observations, eliminations and evidence"
+            )
         return self
 
 
@@ -486,7 +550,9 @@ class DeliveryRecord(Contract):
         if self.tested_sha != self.published_sha:
             raise ValueError("The delivery record must publish the tested revision")
         if not self.consumer_evidence or not self.original_operation_evidence:
-            raise ValueError("Delivery verification needs consumer and original-operation evidence")
+            raise ValueError(
+                "Delivery verification needs consumer and original-operation evidence"
+            )
         return self
 
 
@@ -545,8 +611,12 @@ class ReviewRunState(ExternalRecord):
 
 CausalClaimAdapter: TypeAdapter[CausalClaim] = TypeAdapter(CausalClaim)
 ProposedOwnerAdapter: TypeAdapter[ProposedOwner] = TypeAdapter(ProposedOwner)
-ObservationDecisionAdapter: TypeAdapter[ObservationDecision] = TypeAdapter(ObservationDecision)
-AssessmentAdapter: TypeAdapter[AcceptedCausalAssessment | AdverseCausalAssessment] = TypeAdapter(AcceptedCausalAssessment | AdverseCausalAssessment)
+ObservationDecisionAdapter: TypeAdapter[ObservationDecision] = TypeAdapter(
+    ObservationDecision
+)
+AssessmentAdapter: TypeAdapter[AcceptedCausalAssessment | AdverseCausalAssessment] = (
+    TypeAdapter(AcceptedCausalAssessment | AdverseCausalAssessment)
+)
 
 
 def resolve_causal_admission(
@@ -556,7 +626,9 @@ def resolve_causal_admission(
     if isinstance(decision, (F1MechanicalMatch, F2MechanicalMatch)):
         return decision
     if assessment is None:
-        raise ValueError("Predicate-unsettled causation needs an independent assessment")
+        raise ValueError(
+            "Predicate-unsettled causation needs an independent assessment"
+        )
     if isinstance(assessment, AdverseCausalAssessment):
         raise ValueError("An adverse causal assessment cannot support a commission")
     return assessment
@@ -610,14 +682,20 @@ def load_review_assessment(
     runs_dir: Path,
     investigation_run: RunId,
 ) -> AcceptedCausalAssessment | AdverseCausalAssessment:
-    request = CausalRequestRecord.model_validate_json((request_dir / "request.json").read_text(encoding="utf-8"))
+    request = CausalRequestRecord.model_validate_json(
+        (request_dir / "request.json").read_text(encoding="utf-8")
+    )
     if request.run_id != investigation_run:
         raise ValueError("The causal request belongs to a different investigation run")
     for name, sha in request.files.items():
         if causal_request_sha256((request_dir / name).read_bytes()) != sha:
             raise ValueError(f"Causal request evidence changed: {name}")
-    receipt = ReviewReceipt.model_validate_json((request_dir / "receipt.json").read_text(encoding="utf-8"))
-    state = ReviewRunState.model_validate_json((runs_dir / receipt.review_run.root / "state.json").read_text(encoding="utf-8"))
+    receipt = ReviewReceipt.model_validate_json(
+        (request_dir / "receipt.json").read_text(encoding="utf-8")
+    )
+    state = ReviewRunState.model_validate_json(
+        (runs_dir / receipt.review_run.root / "state.json").read_text(encoding="utf-8")
+    )
     if Path(state.inputs.request).resolve() != request_dir.resolve():
         raise ValueError("The review run judged a different causal request")
     payload = ReviewPayload.model_validate_json(receipt.payload)
@@ -662,7 +740,9 @@ def seal_commission(
             raise ValueError("The commission differs from its causal assessment")
         if decision is not None and decision != commission.admission:
             raise ValueError("The commission differs from its observation decision")
-    return SealedCommission(commission=commission, sha256=canonical_commission_sha256(commission))
+    return SealedCommission(
+        commission=commission, sha256=canonical_commission_sha256(commission)
+    )
 
 
 def validate_commission_for(
@@ -684,7 +764,9 @@ def validate_commission_for(
     return commission
 
 
-def invalidate_commission(sealed: SealedCommission, counterevidence: EvidenceLocator) -> CommissionInvalidation:
+def invalidate_commission(
+    sealed: SealedCommission, counterevidence: EvidenceLocator
+) -> CommissionInvalidation:
     return CommissionInvalidation(
         error=AdmissionCounterevidence(),
         locator=counterevidence,
@@ -708,11 +790,20 @@ def _print_model(value: BaseModel) -> None:
 
 
 def observe_command(run_dir: Path) -> None:
-    evidence = IncidentEvidence.model_validate_json(_read_json(run_dir / "incident.json"))
-    configuration = EffectiveConfiguration.model_validate_json(_read_json(run_dir / "configuration.json"))
     claim = CausalClaimAdapter.validate_json(_read_json(run_dir / "claim.json"))
     owner = ProposedOwnerAdapter.validate_json(_read_json(run_dir / "owner.json"))
-    decision = observe_permission_admission(evidence, configuration, claim, owner)
+    if not isinstance(claim, PermissionAdmittedAction) or not isinstance(
+        owner, HarnessPermissionOwner
+    ):
+        decision = PredicateUnsettled(reason="different-claim-or-owner")
+    else:
+        evidence = IncidentEvidence.model_validate_json(
+            _read_json(run_dir / "incident.json")
+        )
+        configuration = EffectiveConfiguration.model_validate_json(
+            _read_json(run_dir / "configuration.json")
+        )
+        decision = observe_permission_admission(evidence, configuration, claim, owner)
     _write_json(run_dir / "observation.json", decision)
     _print_model(decision)
 
@@ -723,13 +814,21 @@ def intake_command(run_dir: Path) -> None:
 
 
 def prepare_review_command(run_dir: Path, request_dir: Path) -> None:
-    decision = ObservationDecisionAdapter.validate_json(_read_json(run_dir / "observation.json"))
+    decision = ObservationDecisionAdapter.validate_json(
+        _read_json(run_dir / "observation.json")
+    )
     if not isinstance(decision, PredicateUnsettled):
-        raise ValueError("Causal review preparation requires a predicate-unsettled decision")
-    record = CausalRecord.model_validate_json(_read_json(run_dir / "causal-record.json"))
+        raise ValueError(
+            "Causal review preparation requires a predicate-unsettled decision"
+        )
+    record = CausalRecord.model_validate_json(
+        _read_json(run_dir / "causal-record.json")
+    )
     request_dir.mkdir(parents=True, exist_ok=True)
     record_path = request_dir / "causal-record.json"
-    record_bytes = (json.dumps(record.model_dump(mode="json"), sort_keys=True, indent=2) + "\n").encode()
+    record_bytes = (
+        json.dumps(record.model_dump(mode="json"), sort_keys=True, indent=2) + "\n"
+    ).encode()
     record_path.write_bytes(record_bytes)
     request = CausalRequestRecord(
         run_id=RunId(run_dir.name),
@@ -755,14 +854,20 @@ def prepare_review_command(run_dir: Path, request_dir: Path) -> None:
 
 
 def assess_command(run_dir: Path, request_dir: Path) -> None:
-    assessment = load_review_assessment(request_dir, run_dir.parent, RunId(run_dir.name))
+    assessment = load_review_assessment(
+        request_dir, run_dir.parent, RunId(run_dir.name)
+    )
     _write_json(run_dir / "assessment.json", assessment)
     _print_model(assessment)
 
 
 def seal_command(run_dir: Path) -> None:
-    commission = RepairCommission.model_validate_json(_read_json(run_dir / "commission-input.json"))
-    decision = ObservationDecisionAdapter.validate_json(_read_json(run_dir / "observation.json"))
+    commission = RepairCommission.model_validate_json(
+        _read_json(run_dir / "commission-input.json")
+    )
+    decision = ObservationDecisionAdapter.validate_json(
+        _read_json(run_dir / "observation.json")
+    )
     assessment: AcceptedCausalAssessment | AdverseCausalAssessment | None = None
     assessment_path = run_dir / "assessment.json"
     if assessment_path.is_file():
@@ -781,8 +886,12 @@ def verify_command(run_dir: Path) -> None:
         capture_output=True,
         text=True,
     )
-    fetched = subprocess.check_output(["git", "rev-parse", "FETCH_HEAD"], text=True).strip()
-    ancestor = subprocess.run(["git", "merge-base", "--is-ancestor", record.tested_sha.root, "FETCH_HEAD"])
+    fetched = subprocess.check_output(
+        ["git", "rev-parse", "FETCH_HEAD"], text=True
+    ).strip()
+    ancestor = subprocess.run(
+        ["git", "merge-base", "--is-ancestor", record.tested_sha.root, "FETCH_HEAD"]
+    )
     if ancestor.returncode != 0:
         raise ValueError("The tested revision is not on the fetched main ref")
     verification = DeliveryVerification(
@@ -798,8 +907,12 @@ def verify_command(run_dir: Path) -> None:
 
 
 def invalidate_command(run_dir: Path) -> None:
-    counterevidence = CounterevidenceRecord.model_validate_json(_read_json(run_dir / "counterevidence.json"))
-    sealed = SealedCommission.model_validate_json(_read_json(run_dir / "commission.json"))
+    counterevidence = CounterevidenceRecord.model_validate_json(
+        _read_json(run_dir / "counterevidence.json")
+    )
+    sealed = SealedCommission.model_validate_json(
+        _read_json(run_dir / "commission.json")
+    )
     invalidation = invalidate_commission(sealed, counterevidence.locator)
     _write_json(run_dir / "invalidation.json", invalidation)
     _print_model(invalidation)
@@ -833,7 +946,9 @@ def main(argv: list[str]) -> None:
                 (run_dir,) = args
                 invalidate_command(Path(run_dir))
             case _:
-                raise SystemExit(f"Unknown systemic investigation operation: {operation}")
+                raise SystemExit(
+                    f"Unknown systemic investigation operation: {operation}"
+                )
     except (OSError, ValueError, ValidationError) as exc:
         raise SystemExit(f"Systemic investigation {operation} failed: {exc}") from exc
 

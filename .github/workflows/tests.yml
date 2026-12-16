@@ -1,0 +1,39 @@
+name: Tests
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: Space-separated unittest targets run from scripts/tests
+        type: string
+        default: test_task_bound_commits
+permissions:
+  contents: read
+  issues: read
+jobs:
+  unittest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q graphviz
+          uv tool install rust-just==1.59.0
+          release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
+          uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
+          uv tool install trash-cli==0.23.11.10
+          python3 -m pip install pyyaml
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+      - name: Run tests
+        working-directory: scripts/tests
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: python3 -m unittest -v $TARGETS

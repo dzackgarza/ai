@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -u
+status=0
+for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
+    before=$(git -C "$repo" rev-parse HEAD)
+    if ! git -C "$repo" fetch -q origin; then
+        echo "production-sync: fetch failed in $repo" >&2; status=1; continue
+    fi
+    if ! git -C "$repo" merge -q --ff-only origin/main; then
+        echo "production-sync: $repo cannot fast-forward to origin/main ($(git -C "$repo" status -sb | head -1))" >&2
+        status=1; continue
+    fi
+    after=$(git -C "$repo" rev-parse HEAD)
+    if [ "$before" != "$after" ] && git -C "$repo" diff --name-only "$before" "$after" | grep -q "^dotfiles/systemd/"; then
+        systemctl --user daemon-reload
+    fi
+done
+exit "$status"
