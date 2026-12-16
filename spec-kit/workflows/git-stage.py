@@ -1105,14 +1105,14 @@ def failed_conflict(run: str, step: str) -> dict | None:
     state = json.loads((RUNS / run / "state.json").read_text())
     result = state.get("step_results", {}).get(step, {})
     output = result.get("output", {})
-    if not isinstance(output, dict) or "stderr" not in output:
+    if result.get("status") != "failed" or not isinstance(output, dict) or "stderr" not in output:
         return None
     match = re.search(
         r"The remote main ([0-9a-f]{40}) conflicts with ([0-9a-f]{40}):\n",
         output["stderr"],
     )
     if match is None:
-        raise ValueError(f"Run {run} has no recorded conflict revisions at {step}.")
+        return None
     conflicts = sorted(
         set(re.findall(r"(?m)^\d{6} [0-9a-f]{40} [123]\t(.+)$", output["stderr"]))
     )
