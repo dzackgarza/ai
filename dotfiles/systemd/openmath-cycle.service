@@ -4,6 +4,7 @@ Description=One OpenMath orchestration cycle in a new OpenCode session
 [Service]
 Type=oneshot
 WorkingDirectory=/home/dzack/gitclones/openmath-status
+Environment=PATH=/home/dzack/.local/bin:/home/dzack/.opencode/bin:/usr/local/bin:/usr/bin:/bin
 ExecStartPre=/home/dzack/ai/scripts/openmath-cycle-reap
 ExecStart=/usr/bin/flock -n /home/dzack/.local/state/openmath-orchestrator/cycle.lock /home/dzack/ai/scripts/openmath-cycle-reap wake
 StandardOutput=append:/home/dzack/.local/state/openmath-orchestrator/cycle.log
