@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.6.0
+  version: 7.6.1
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -712,7 +712,10 @@ steps:
         debt.md in the feature directory. A finding whose only remedy is to do an open task of the task list
         belongs to the execute stage only if that task can land before its first use. An impossible order
         is a HIGH planning finding. Submit repair even when the prerequisite has its own open task. A finding
-        that only the owner can decide goes to the owning issue. Submit consistent when no finding holds the
+        that only the owner can decide goes to the owning issue. The author may resolve a finding by removing
+        unnecessary machinery while preserving the original requirements. When independent evidence shows that a
+        finding was unsupported and the artifacts need no change, submit repair with that evidence and no
+        invented edit; the next check may withdraw the finding. Submit consistent when no finding holds the
         loop open; otherwise submit repair with the findings unchanged.
         Do not ask whether to propose or apply authorized remediation. Decide every open question yourself,
         with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an

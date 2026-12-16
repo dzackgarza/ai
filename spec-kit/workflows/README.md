@@ -641,8 +641,9 @@ consistent spec as evidence of a reviewed product design.
 ## Plan review
 
 `owner-sdd` extends Spec Kit's [review-plan gate](https://github.com/github/spec-kit/blob/v1.4.4/workflows/speckit/workflow.yml#L57-L73)
-with independent review and repair. A third `repair` leaves the plan
-unapproved. Follow the [loop bound procedure](#artifact-analysis-and-delivery).
+with independent review and repair. The `plan-review-loop` allows three
+reviews; `plan-not-approved` fails the run when the last one is not `approve`.
+Follow the [loop bound procedure](#artifact-analysis-and-delivery).
 Use [Reviewer invocation](#reviewer-invocation).
 Substitute only the checkout, run ID and feature directory in the prompt.
 For a follow-up, append only the paths of earlier reports.
@@ -692,47 +693,24 @@ Return a defective plan to its planning owner for correction.
 
 ## Artifact analysis and delivery
 
-The analysis loop has at most three analyses. The first is a full analysis.
-Apply the necessity and cost standard in [Review findings](#review-findings)
-to each analysis, starting from the owner's original request and pre-change
-rules rather than treating newly proposed requirements as authority. Each later
-analysis is a check of the repair: a fresh independent reviewer reexamines the
-premise of each earlier CRITICAL or HIGH finding, marks it corrected, withdrawn
-or open with evidence, and checks for contradictions introduced by the repair
-diff. A finding holds the loop open only when it meets that standard, is
-CRITICAL or HIGH and an edit of the artifacts can close it. The author may
-resolve a finding by removing unnecessary machinery while preserving the original
-requirements. If independent evidence shows the finding was unsupported and the
-artifact needs no change, return that evidence for reanalysis without inventing an
-edit; the next reviewer may withdraw the finding and the loop may converge.
-The author corrects a MEDIUM or LOW finding immediately when a short edit closes it. Each other MEDIUM or LOW
-finding becomes one row of `debt.md` in the feature directory, the ledger of
-technical debt of the feature. A finding whose only remedy is to do an open
-task belongs to execution only when the [execution order check](#execution-order-check)
-shows that the task can land before its first use. Correct an impossible
-order in planning before continuing, including after the third analysis.
-A finding that only the owner can decide goes to the owning issue.
-When the third analysis returns a
-finding that holds the loop open, the author gives each open finding its
-owner at the `analysis-not-converged` gate and continues the run. A run that
-failed at a loop bound retains its work unit and evidence. After diagnosing and
-correcting the cause of nonconvergence, explicitly continue the same assignment
-with `speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
-using the predecessor's exact identity and workflow. Ordinary `start` returns the
-existing run; `next FAILED_RUN_ID` resolves to its linked successor. Do not reset
-an exhausted counter by inventing a new work-unit identity. All
-applicable routes execute their own substantive work, verify convergence,
-review contribution alignment, and deliver the requested result. The native
-loop is:
+`owner-sdd` owns both loops. The `analysis-loop` runs at most three analyses.
+The `analyze` gate message states the full first analysis, the later checks of
+the repair, which findings hold the loop open, the `debt.md` ledger, the rule
+for findings whose remedy is an open task, and owner decisions. After a third
+analysis that still holds the loop open, the `analysis-not-converged` gate
+assigns each open finding its owner and the run continues. The `delivery-loop`
+runs execute, converge, audit-contribution and deliver; a finding at any of
+the last three returns to execution, and `delivery-not-complete` fails the run
+after 10 passes without verified delivery. The gate messages state the
+obligations of each stage.
 
-    execute -> converge -> audit-contribution -> deliver
-
-A finding at convergence, contribution alignment, or delivery returns to
-execution. In particular, functional convergence alone cannot reach delivery.
-An earlier audit remains usable only while its relevant contribution and
-requirement bytes remain unchanged. The native loop guard fails the run
-after 10 passes without verified delivery; no iteration count is acceptance
-evidence.
+**Loop bound procedure.** A run that failed at a loop bound retains its work
+unit and evidence. After diagnosing and correcting the cause of
+nonconvergence, explicitly continue the same assignment with
+`speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
+using the predecessor's exact identity and workflow. Ordinary `start` returns
+the existing run; `next FAILED_RUN_ID` resolves to its linked successor. Do not
+reset an exhausted counter by inventing a new work-unit identity.
 
 ## Task decomposition
 
