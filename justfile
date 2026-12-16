@@ -83,8 +83,73 @@ _test-skill-cli:
 
 [doc("Check staged syntax and task-directory layout without builds or network access.")]
 [private]
-test-commit: check-plan-task-dirs
+test-commit: check-plan-task-dirs test-native-unit-acceptance
     @ai-review-ci local-check --scope staged
+
+[private]
+test-native-unit-acceptance:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [[ "${SPECKIT_GIT_STEP:-}" == "git-commit-execute" ]] || exit 0
+    message_file="${SPECKIT_COMMIT_MESSAGE_FILE:-}"
+    [[ "$message_file" == /* && -f "$message_file" ]] || {
+        printf 'Native execution has no valid commit message file\n' >&2; exit 1;
+    }
+    [[ "${SPECKIT_GIT_RUN:-}" =~ ^[a-f0-9-]+$ ]] || {
+        printf 'Native execution has no valid run identity\n' >&2; exit 1;
+    }
+    binding=".specify/workflows/runs/$SPECKIT_GIT_RUN/binding.json"
+    tasks=$(sed -n 's/^Spec-Kit-Tasks: //p' "$message_file")
+    if [[ -z "$tasks" && ! -f "$binding" ]]; then
+        exit 0
+    fi
+    [[ -n "$tasks" ]] || {
+        printf 'Bound execution has no Spec-Kit-Tasks trailer\n' >&2; exit 1;
+    }
+    [[ -f "$binding" ]] || { printf 'Missing native bound unit\n' >&2; exit 1; }
+    expected=$(jq -er '.tasks | join(", ")' "$binding")
+    [[ "$tasks" == "$expected" ]] || {
+        printf 'Commit task trailer differs from bound unit\n' >&2; exit 1;
+    }
+    [[ $(sed -n 's/^Spec-Kit-Run: //p' "$message_file") == "$SPECKIT_GIT_RUN" ]] || {
+        printf 'Commit run trailer differs from native run\n' >&2; exit 1;
+    }
+    step=$(sed -n 's/^Spec-Kit-Step: //p' "$message_file")
+    [[ "$step" == "$SPECKIT_GIT_STEP" || "$step" == *":$SPECKIT_GIT_STEP" ]] || {
+        printf 'Commit step trailer differs from native execution\n' >&2; exit 1;
+    }
+    feature=$(jq -er '.feature' "$binding")
+    [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
+    case "$tasks" in
+        T001) just _accept-049-t001 ;;
+        *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
+    esac
+
+[private]
+_accept-049-t001:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T001-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case f1-and-f2 just test-systemic-investigation SystemicInvestigationTest.test_f1_and_f2_mechanical_admission
+    run_case false-decisive-label just test-systemic-investigation SystemicInvestigationTest.test_false_decisive_label_requires_adverse_independent_assessment
+    run_case commission-isolation just test-systemic-investigation SystemicInvestigationTest.test_commission_is_owner_bound_and_review_user_isolated
+    run_case same-issue-association just test-systemic-investigation SystemicInvestigationTest.test_same_issue_investigation_repair_association
+    run_case strict-models just test-native-operations NativeOperationTypeTest.test_strict_models_reject_illegal_states
+    run_case commit-message just test-task-bound-commits TaskBoundCommitTest.test_commit_message_file_selects_and_blocks_native_unit_acceptance
 
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
@@ -295,11 +360,19 @@ test-publication-config-boundary:
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+
+[doc("Exercise systemic causal admission, commissions and same-issue association, or one exact case.")]
+test-systemic-investigation case="":
+    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_systemic_investigation.py {{ case }}
+
+[doc("Exercise strict native operation models, or one exact case.")]
+test-native-operations case="":
+    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_native_operations.py {{ case }}
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
-    @timeout --signal=TERM --kill-after=5s 120s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
+    @timeout --signal=TERM --kill-after=5s 120s python3 "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":

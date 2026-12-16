@@ -3,7 +3,7 @@
 **Branch**: `main`  
 **Date**: 2026-12-15  
 **Spec**: [`spec.md`](spec.md)  
-**Native run**: `a2048c4b`  
+**Native run**: `1012aa27`  
 **Tier**: implementation-adjacent  
 **Parent work unit**: [`dzackgarza/ai#141`](https://github.com/dzackgarza/ai/issues/141)
 

@@ -561,7 +561,13 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
 def commit_index(message: str, env: dict[str, str] | None = None) -> dict[str, str]:
     parent = git("rev-parse", "HEAD")
     before = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
-    subprocess.run(["git", "commit", "-F", "-"], input=message, text=True, env=env, stdout=sys.stderr, check=True)
+    message_path = Path(git("rev-parse", "--path-format=absolute", "--git-path", "speckit-unit-message"))
+    message_path.write_text(message, encoding="utf-8")
+    commit_env = {**(env if env is not None else os.environ), "SPECKIT_COMMIT_MESSAGE_FILE": str(message_path)}
+    try:
+        subprocess.run(["git", "commit", "-F", str(message_path)], text=True, env=commit_env, stdout=sys.stderr, check=True)
+    finally:
+        message_path.unlink(missing_ok=True)
     tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
     revision = git("rev-parse", "HEAD")
     if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:

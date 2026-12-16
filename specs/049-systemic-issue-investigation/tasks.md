@@ -3,7 +3,7 @@
 <!-- itree-task-document:v1:start -->
 ### Unit 1: T001
 Paths: spec-kit/workflows/systemic-investigation.yml, spec-kit/workflows/review.yml, spec-kit/workflows/research-review.py, spec-kit/workflows/review-policies/registry.json, spec-kit/workflows/git-stage.py, scripts/speckit-flow, scripts/systemic_investigation.py, scripts/native_operations.py, scripts/tests/test_systemic_investigation.py, scripts/tests/test_native_operations.py, scripts/tests/test_task_bound_commits.py, justfile, specs/049-systemic-issue-investigation/plan.md, specs/049-systemic-issue-investigation/quickstart.md, specs/049-systemic-issue-investigation/contracts/causal-admission.md
-- [ ] T001 id = "T001"
+- [x] T001 id = "T001"
     order = 0
     prerequisites = []
     requirements = ["FR-001", "FR-002", "FR-003", "FR-004", "SC-001"]

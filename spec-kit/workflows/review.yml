@@ -28,12 +28,12 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: 20e7df6d2d143264e1d38cedc50a1505d7fa00cb
+    REVIEW_POLICIES_BLOB: 400018c3267569b5ec3c1c7bdcb0c0f19aa89ec4
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
 
-    helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
+    helper="$(git -C "$HOME/ai" cat-file blob 5583378cc07ee93132ff041960f3c918f255bcc3)"
 
 
     python3 -c "$helper" review-bind "$REVIEW_REQUEST"'
@@ -55,12 +55,12 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: 20e7df6d2d143264e1d38cedc50a1505d7fa00cb
+    REVIEW_POLICIES_BLOB: 400018c3267569b5ec3c1c7bdcb0c0f19aa89ec4
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
 
-    helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
+    helper="$(git -C "$HOME/ai" cat-file blob 5583378cc07ee93132ff041960f3c918f255bcc3)"
 
 
     python3 -c "$helper" review-reconstruction "$REVIEW_REQUEST"'
@@ -88,12 +88,12 @@ steps:
   output_format: json
   env:
     REVIEW_REQUEST: '{{ inputs.request }}'
-    REVIEW_POLICIES_BLOB: 20e7df6d2d143264e1d38cedc50a1505d7fa00cb
+    REVIEW_POLICIES_BLOB: 400018c3267569b5ec3c1c7bdcb0c0f19aa89ec4
     REVIEW_RUN_ID: '{{ context.run_id }}'
   run: 'set -eu
 
 
-    helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
+    helper="$(git -C "$HOME/ai" cat-file blob 5583378cc07ee93132ff041960f3c918f255bcc3)"
 
 
     python3 -c "$helper" review-issue "$REVIEW_REQUEST" "$REVIEW_RUN_ID"'

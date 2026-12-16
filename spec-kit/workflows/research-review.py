@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 NAMESPACE = "speckit-research-review"
 SIGNER = "speckit-research-review"
 KEY = Path.home() / ".local/state/speckit-review/authority"
-PHASES = {"design", "spec", "plan", "statement", "result", "delivery"}
+PHASES = {"design", "spec", "plan", "statement", "result", "delivery", "causal"}
 MATHEMATICAL_DOMAINS = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
     "qual-corpus", "lattice-records", "research-contract",

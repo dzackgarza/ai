@@ -6,7 +6,7 @@ Set the owning run and a log directory. Every focused invocation records its exa
 
 ```bash
 cd /home/dzack/Dropbox/repos/ai/.worktrees/coord-ai-79-empty-project-admission
-export NATIVE_RUN=a2048c4b
+export NATIVE_RUN=1012aa27
 export LOG_DIR=".specify/workflows/runs/$NATIVE_RUN/acceptance"
 mkdir -p "$LOG_DIR"
 

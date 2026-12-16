@@ -39,6 +39,11 @@ ResultModel = TypeVar("ResultModel", bound=BaseModel)
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
 PROSE_WORKFLOWS = {"writing", "source-transfer", "mathematical-monograph"}
+INVESTIGATION_WORKFLOW = "systemic-investigation"
+IMPLEMENTATION_WORKFLOWS = {
+    "owner-sdd", "writing", "source-transfer", "mathematical-monograph",
+    "research-task", "workflow-design",
+}
 EXHAUSTION_STEPS = {
     "analysis-not-complete-failure", "design-not-complete-failure",
     "delivery-not-complete-failure", "writing-not-complete-failure",
@@ -408,6 +413,40 @@ def work_identity(value: str) -> str:
     if match:
         return f"{match[1].lower()}#{int(match[2])}"
     return value
+
+
+def systemic_adapter():
+    path = Path(__file__).resolve().parent / "systemic_investigation.py"
+    if not path.is_file():
+        raise SystemExit("The systemic investigation adapter is missing beside speckit-flow.")
+    spec = importlib.util.spec_from_file_location("systemic_investigation", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit("The systemic investigation adapter cannot be loaded.")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def investigation_commission_validates(run_id: str, identity: str, workflow: str) -> bool:
+    adapter = systemic_adapter()
+    run_dir = Path(".specify/workflows/runs") / run_id
+    if (run_dir / "invalidation.json").exists():
+        return False
+    commission_path = run_dir / "commission.json"
+    if not commission_path.is_file():
+        return False
+    try:
+        sealed = adapter.SealedCommission.model_validate_json(commission_path.read_text())
+        adapter.validate_commission_for(
+            sealed,
+            issue=adapter.IssueId.parse(identity),
+            repair_workflow=adapter.WorkflowId(workflow),
+            checkout=adapter.CheckoutPath(Path.cwd().resolve()),
+        )
+    except (OSError, ValueError):
+        return False
+    return True
 
 
 def definition(run_id: str) -> dict:
@@ -1495,14 +1534,86 @@ def main() -> None:
                 and r["status"] not in {"completed", "aborted"}
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
             ]
-            if other_active:
+
+            def refuse_active(rows, detail):
                 ids = ", ".join(
-                    f"{r['run_id']} ({r['workflow_id']})" for r in other_active
+                    f"{r['run_id']} ({r['workflow_id']})" for r in rows
                 )
                 raise SystemExit(
-                    f"An existing native run owns {identity}: {ids}. "
+                    f"An existing native run owns {identity}: {ids}. {detail}"
+                )
+
+            issue_identity = (
+                identity
+                if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity)
+                else None
+            )
+            same_issue_active = (
+                [
+                    r
+                    for r in active_graphs
+                    if r["status"] not in {"completed", "aborted"}
+                    and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
+                ]
+                if issue_identity
+                else []
+            )
+            investigations = [
+                r
+                for r in same_issue_active
+                if r["workflow_id"] == INVESTIGATION_WORKFLOW
+            ]
+            implementations = [
+                r
+                for r in same_issue_active
+                if r["workflow_id"] in IMPLEMENTATION_WORKFLOWS
+            ]
+            if args.workflow == INVESTIGATION_WORKFLOW and issue_identity:
+                unrelated = [
+                    r
+                    for r in same_issue_active
+                    if r["workflow_id"]
+                    not in IMPLEMENTATION_WORKFLOWS | {INVESTIGATION_WORKFLOW}
+                ]
+                if len(implementations) > 1:
+                    refuse_active(
+                        implementations,
+                        "Competing implementation owners already hold this issue; "
+                        "reconcile them before starting its investigation.",
+                    )
+                if unrelated:
+                    refuse_active(
+                        unrelated,
+                        "Recover it with speckit-flow next RUN_ID; do not restart it "
+                        "under another workflow.",
+                    )
+            elif args.workflow in IMPLEMENTATION_WORKFLOWS and issue_identity:
+                if len(investigations) > 1:
+                    refuse_active(
+                        investigations,
+                        "Duplicate systemic investigations already hold this issue; "
+                        "reconcile them before implementation.",
+                    )
+                if investigations and not investigation_commission_validates(
+                    investigations[0]["run_id"], identity, args.workflow
+                ):
+                    raise SystemExit(
+                        f"No matching valid commission admits {identity} to "
+                        f"{args.workflow}. Continue the investigation with "
+                        f"speckit-flow next {investigations[0]['run_id']}."
+                    )
+                competing = [r for r in other_active if r not in investigations]
+                if competing:
+                    refuse_active(
+                        competing,
+                        "Recover it with speckit-flow next RUN_ID; do not restart it "
+                        "under another workflow.",
+                    )
+            elif other_active:
+                refuse_active(
+                    other_active,
                     "Recover it with speckit-flow next RUN_ID; do not restart it "
-                    "under another workflow."
+                    "under another workflow.",
                 )
             matches = [
                 r
