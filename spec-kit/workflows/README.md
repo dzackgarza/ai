@@ -232,6 +232,17 @@ configuration or per-repository Frontier copy is needed. Read
 Verify the commands in the actual worker shell before starting the native
 workflow. Missing installation is a prerequisite, not a bypass.
 
+The shared itree worker in GitHub Actions
+(`dzackgarza/ai-review-ci/.github/workflows/_opencode.yml`) runs the same
+script with `OPENMATH_RESEARCH_IMAGE=job` and `GH_TOKEN` set to the job token.
+A `sage` profile job already runs inside the published research image, and
+the other profiles need no Sage, so the script then installs no image
+launchers and does not require an unpacked image cache; the launchers would
+otherwise shadow the image's own `sage` and `lean`. The job token is the
+existing GitHub authorization there; the project-home hosts file of
+`openmath-gh-login` does not exist in a job. The default,
+`OPENMATH_RESEARCH_IMAGE=launchers`, is the team VM behaviour above.
+
 ## Single entry point
 
 For a repository-wide software assignment, run `speckit-flow assign OWNER/REPO`
