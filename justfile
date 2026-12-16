@@ -126,6 +126,7 @@ test-native-unit-acceptance:
         T003) just _accept-049-t003 ;;
         T004) just _accept-049-t004 ;;
         T005) just _accept-049-t005 ;;
+        T006) just _accept-049-t006 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -278,6 +279,29 @@ _accept-049-t005:
     run_case same-bound-wrong-command just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_same_bound_wrong_command_is_reclaimed
     run_case finished-idle-inbound just test-native-operations NativeOperationTypeTest.test_finished_idle_and_inbound_are_distinct_outcomes
     run_case same-bound-wrong-operation just test-native-operations NativeOperationTypeTest.test_same_bound_wrong_operation_is_not_preserved
+
+[private]
+_accept-049-t006:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T006-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case selected-intake just test-repository-issue-cycle RepositoryIssueCycleTest.test_selected_intake_and_no_session_empty
+    run_case legacy-migration just test-repository-issue-cycle RepositoryIssueCycleTest.test_two_legacy_roots_migrate_before_timer_enablement
+    run_case attended-preserved just test-repository-issue-cycle RepositoryIssueCycleTest.test_attended_unrelated_active_work_is_preserved
 
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
@@ -511,6 +535,10 @@ test-orchestrator-permissions case="":
 [doc("Exercise the repository issue cycle reaper, or one exact case.")]
 test-repository-issue-cycle-reap case="":
     cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_repository_issue_cycle_reap.py {{ case }}
+
+[doc("Exercise the repository issue cycle wake and legacy migration, or one exact case.")]
+test-repository-issue-cycle case="":
+    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python tests/test_repository_issue_cycle.py {{ case }}
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
