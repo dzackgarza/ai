@@ -1039,19 +1039,212 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     return {**result, "unit": binding["unit"], "tasks": binding["tasks"]}
 
 
-def merge_incoming(url: str) -> None:
+def failed_conflict(run: str, step: str) -> dict | None:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    result = state.get("step_results", {}).get(step, {})
+    output = result.get("output", {})
+    if not isinstance(output, dict) or "stderr" not in output:
+        return None
+    match = re.search(
+        r"The remote main ([0-9a-f]{40}) conflicts with ([0-9a-f]{40}):\n",
+        output["stderr"],
+    )
+    if match is None:
+        raise ValueError(f"Run {run} has no recorded conflict revisions at {step}.")
+    conflicts = sorted(
+        set(re.findall(r"(?m)^\d{6} [0-9a-f]{40} [123]\t(.+)$", output["stderr"]))
+    )
+    if not conflicts:
+        raise ValueError(f"Run {run} has no recorded conflict paths at {step}.")
+    return {"source": match[2], "remote": match[1], "conflicts": conflicts}
+
+
+def automatic_merge(source: str, remote: str) -> tuple[str, list[str], str]:
+    merged = subprocess.run(
+        ["git", "merge-tree", "--write-tree", "--name-only", source, remote],
+        capture_output=True,
+        text=True,
+    )
+    if merged.returncode == 0:
+        return merged.stdout.splitlines()[0], [], merged.stdout
+    if merged.returncode != 1:
+        raise ValueError(merged.stdout)
+    rows = merged.stdout.splitlines()
+    tree = rows[0]
+    conflicts = []
+    for row in rows[1:]:
+        if not row:
+            break
+        conflicts.append(row)
+    if not conflicts:
+        raise ValueError(
+            f"The conflict at {source} and {remote} has no conflicted path records."
+        )
+    return tree, sorted(set(conflicts)), merged.stdout
+
+
+def resolved_tree(head: str, automatic_tree: str, conflicts: list[str]) -> str:
+    if git("ls-files", "--unmerged"):
+        raise ValueError(
+            f"The conflict resolution has unresolved index entries: {git('ls-files', '--unmerged')}"
+        )
+    staged = set(
+        git("diff", "--cached", "--name-only", "--no-renames", "-z", head, "--").split(
+            "\0"
+        )
+    ) - {""}
+    if staged != set(conflicts):
+        raise ValueError(
+            f"Staged paths {sorted(staged)} do not resolve exactly {conflicts}."
+        )
+    unstaged = git("diff", "--name-only", "--no-renames", "-z", "--", *conflicts).split(
+        "\0"
+    )
+    if unstaged != [""]:
+        raise ValueError(
+            f"Conflict paths have further unstaged edits: {sorted(set(unstaged) - {''})}"
+        )
+    index = Path(
+        git(
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-path",
+            "speckit-conflict-index",
+        )
+    ).resolve()
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    entries = {}
+    for row in git("ls-files", "--stage", "-z", "--", *conflicts).split("\0"):
+        if not row:
+            continue
+        metadata, path = row.split("\t", 1)
+        mode, oid, stage = metadata.split()
+        if stage != "0":
+            raise ValueError(f"Unresolved index entry: {row}")
+        entries[path] = (mode, oid)
+    updates = []
+    for path in conflicts:
+        if path in entries:
+            mode, oid = entries[path]
+            updates.append(f"{mode} {oid}\t{path}")
+        else:
+            updates.append(f"0 {'0' * 40}\t{path}")
+    try:
+        subprocess.run(["git", "read-tree", automatic_tree], env=env, check=True)
+        subprocess.run(
+            ["git", "update-index", "--index-info"],
+            input="\n".join(updates) + "\n",
+            text=True,
+            env=env,
+            check=True,
+        )
+        return subprocess.check_output(
+            ["git", "write-tree"], env=env, text=True
+        ).strip()
+    finally:
+        index.unlink(missing_ok=True)
+
+
+def merge_incoming(url: str, run: str, step: str) -> None:
     git("fetch", url, "refs/heads/main")
     head = git("rev-parse", "HEAD")
     target = git("rev-parse", "FETCH_HEAD")
-    if subprocess.run(["git", "merge-base", "--is-ancestor", target, head]).returncode == 0:
+    checkpoint = RUNS / run / "merge-conflict.json"
+    previous = json.loads(checkpoint.read_text()) if checkpoint.exists() else None
+    if previous is not None and (
+        previous.get("run") != run
+        or previous.get("step") != step
+        or previous.get("source") != head
+        or previous.get("remote") != target
+    ):
+        raise ValueError(
+            "The local or remote revision differs from the recorded conflict occurrence."
+        )
+    if (
+        previous is None
+        and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", target, head]
+        ).returncode
+        == 0
+    ):
         return
-    if subprocess.run(["git", "merge-base", "--is-ancestor", head, target]).returncode:
-        merged = subprocess.run(["git", "merge-tree", "--write-tree", head, target], capture_output=True, text=True)
-        if merged.returncode:
-            raise ValueError(f"The remote main {target} conflicts with {head}:\n{merged.stdout}")
-        target = git("commit-tree", merged.stdout.split()[0], "-p", head, "-p", target, "-m", "Merge remote main")
-    subprocess.run(["git", "read-tree", "-m", "-u", head, target], stdout=sys.stderr, check=True)
-    git("update-ref", "-m", "speckit: merge remote main", "refs/heads/main", target, head)
+    legacy = previous or failed_conflict(run, step)
+    if (
+        previous is None
+        and subprocess.run(
+            ["git", "merge-base", "--is-ancestor", head, target]
+        ).returncode
+        == 0
+        and legacy is None
+    ):
+        merged_target = target
+        accepted = False
+        automatic_tree = None
+    else:
+        if legacy is not None and (
+            legacy["source"] != head or legacy["remote"] != target
+        ):
+            raise ValueError(
+                "The local or remote revision differs from the original failed conflict occurrence."
+            )
+        automatic_tree, conflicts, _output = automatic_merge(head, target)
+        if legacy is not None and not conflicts:
+            raise ValueError("The recorded conflict no longer exists.")
+        if not conflicts:
+            merged_target = git(
+                "commit-tree",
+                automatic_tree,
+                "-p",
+                head,
+                "-p",
+                target,
+                "-m",
+                "Merge remote main",
+            )
+            accepted = False
+        else:
+            if legacy is not None and (
+                legacy.get("tree", automatic_tree) != automatic_tree
+                or legacy["conflicts"] != conflicts
+            ):
+                raise ValueError(
+                    "The conflicted tree or path set differs from the original failed occurrence."
+                )
+            record = {
+                "run": run,
+                "step": step,
+                "source": head,
+                "remote": target,
+                "tree": automatic_tree,
+                "conflicts": conflicts,
+            }
+            checkpoint.write_text(json.dumps(record, sort_keys=True) + "\n")
+            merged_target = git(
+                "commit-tree",
+                resolved_tree(head, automatic_tree, conflicts),
+                "-p",
+                head,
+                "-p",
+                target,
+                "-m",
+                "Merge remote main",
+            )
+            accepted = True
+    subprocess.run(
+        ["git", "read-tree", "-m", "-u", head, merged_target],
+        stdout=sys.stderr,
+        check=True,
+    )
+    git(
+        "update-ref",
+        "-m",
+        "speckit: merge remote main",
+        "refs/heads/main",
+        merged_target,
+        head,
+    )
+    if accepted:
+        checkpoint.unlink(missing_ok=True)
 
 
 def own_work(paths: list[str]) -> bool:
@@ -1160,7 +1353,7 @@ def execute(operation: str) -> None:
         message_path.unlink()
         print(json.dumps(result))
     else:
-        merge_incoming(url)
+        merge_incoming(url, run, step)
         revision = git("rev-parse", "HEAD")
         subprocess.run(["git", "push", remote, "HEAD:refs/heads/main"], stdout=sys.stderr, check=True)
         git("fetch", url, "refs/heads/main")

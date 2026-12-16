@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from test_task_bound_commits import TO_EXECUTE, HELPER, TaskBoundCommitTest
+from test_task_bound_commits import TO_EXECUTE, HELPER, REPOSITORY, TaskBoundCommitTest
 
 BASE_MACROS = """{
   "macros": {
@@ -44,10 +45,42 @@ BASE_EMIT = 'LOCAL = "base-local"\nSEPARATOR = "unchanged"\nREMOTE = "base-remot
 LOCAL_EMIT = 'LOCAL = "local-edit"\nSEPARATOR = "unchanged"\nREMOTE = "base-remote"\n'
 REMOTE_EMIT = 'LOCAL = "base-local"\nSEPARATOR = "unchanged"\nREMOTE = "remote-edit"\n'
 MERGED_EMIT = 'LOCAL = "local-edit"\nSEPARATOR = "unchanged"\nREMOTE = "remote-edit"\n'
+LEGACY_HELPER_REVISION = "0f249a4b42310effe199834b1b60f9e9d9432171"
 
 
 class NativeConflictResolutionTest(TaskBoundCommitTest):
-    def test_staged_resolution_resumes_native_push(self) -> None:
+    def prepare_legacy_runtime(self) -> Path:
+        runtime = self.workspace / "native-runtime"
+        shutil.copytree(
+            REPOSITORY / "spec-kit/workflows",
+            runtime / "spec-kit/workflows",
+            ignore=shutil.ignore_patterns(".venv", "__pycache__", ".owner-sdd.lock"),
+        )
+        (runtime / "scripts").mkdir()
+        for name in (
+            "speckit-flow",
+            "lean_actions.py",
+            "lean_statement.py",
+            "systemic_investigation.py",
+            "native_operations.py",
+        ):
+            shutil.copy2(REPOSITORY / "scripts" / name, runtime / "scripts" / name)
+        legacy = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(REPOSITORY),
+                "show",
+                f"{LEGACY_HELPER_REVISION}:spec-kit/workflows/git-stage.py",
+            ],
+            text=True,
+        )
+        (runtime / "spec-kit/workflows/git-stage.py").write_text(legacy)
+        self.env["PATH"] = f"{runtime / 'scripts'}:{self.env['PATH']}"
+        return runtime
+
+    def legacy_conflict(self) -> tuple[Path, str, str, Path, Path]:
+        runtime = self.prepare_legacy_runtime()
         macro_path = self.workspace / "vocabularies/macros.json"
         emit_path = self.workspace / "tools/qualc/emit.py"
         macro_path.parent.mkdir()
@@ -66,38 +99,13 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         result, binding = self.flow("bind", run_id)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(binding["tasks"], ["T001"])
-
-        with tempfile.TemporaryDirectory(prefix="native-conflict-peer-") as peer:
-            subprocess.run(
-                ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", peer],
-                env=self.env,
-                check=True,
-            )
-            peer_macro = Path(peer) / "vocabularies/macros.json"
-            peer_emit = Path(peer) / "tools/qualc/emit.py"
-            peer_macro.write_text(REMOTE_MACROS)
-            peer_emit.write_text(REMOTE_EMIT)
-            subprocess.run(
-                ["git", "add", "vocabularies/macros.json", "tools/qualc/emit.py"],
-                cwd=peer,
-                env=self.env,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "commit", "-q", "-m", "Advance the remote fixture"],
-                cwd=peer,
-                env=self.env,
-                check=True,
-            )
-            subprocess.run(
-                ["git", "push", "-q", "origin", "main"],
-                cwd=peer,
-                env=self.env,
-                check=True,
-            )
-            remote_candidate = subprocess.check_output(
-                ["git", "rev-parse", "HEAD"], cwd=peer, env=self.env, text=True
-            ).strip()
+        remote_candidate = self.advance_remote(
+            {
+                "vocabularies/macros.json": REMOTE_MACROS,
+                "tools/qualc/emit.py": REMOTE_EMIT,
+            },
+            "Advance the remote fixture",
+        )
 
         macro_path.write_text(LOCAL_MACROS)
         emit_path.write_text(LOCAL_EMIT)
@@ -111,7 +119,6 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         (run / "commit-paths.txt").write_text(
             "vocabularies/macros.json\ntools/qualc/emit.py\n"
         )
-
         conflicted, failed = self.flow(
             "advance", run_id, state["occurrence_id"], "executed"
         )
@@ -125,7 +132,44 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
             remote_candidate,
         )
+        self.assertFalse((run / "merge-conflict.json").exists())
+        (runtime / "spec-kit/workflows/git-stage.py").write_text(HELPER.read_text())
+        return run, local_candidate, remote_candidate, macro_path, emit_path
 
+    def advance_remote(self, changes: dict[str, str], message: str) -> str:
+        with tempfile.TemporaryDirectory(prefix="native-conflict-peer-") as peer:
+            subprocess.run(
+                ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", peer],
+                env=self.env,
+                check=True,
+            )
+            for name, content in changes.items():
+                path = Path(peer) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content)
+            subprocess.run(
+                ["git", "add", "--", *changes], cwd=peer, env=self.env, check=True
+            )
+            subprocess.run(
+                ["git", "commit", "-q", "-m", message],
+                cwd=peer,
+                env=self.env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "push", "-q", "origin", "main"],
+                cwd=peer,
+                env=self.env,
+                check=True,
+            )
+            return subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=peer, env=self.env, text=True
+            ).strip()
+
+    def test_staged_resolution_resumes_native_push(self) -> None:
+        run, local_candidate, remote_candidate, macro_path, emit_path = (
+            self.legacy_conflict()
+        )
         macro_path.write_text(RESOLVED_MACROS)
         self.git("add", "vocabularies/macros.json")
         foreign = self.workspace / "foreign.txt"
@@ -135,8 +179,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             set(self.git("diff", "--cached", "--name-only", "HEAD").splitlines()),
             {"foreign.txt", "vocabularies/macros.json"},
         )
-
-        refused, _ = self.flow("resume", run_id)
+        refused, _ = self.flow("resume", run.name)
         self.assertEqual(refused.returncode, 1)
         self.assertEqual(self.git("rev-parse", "HEAD"), local_candidate)
         self.assertEqual(
@@ -156,8 +199,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             f"git show HEAD:vocabularies/macros.json > '{qc_macros}'\n"
         )
         hook.chmod(0o755)
-
-        resumed, published = self.flow("resume", run_id)
+        resumed, published = self.flow("resume", run.name)
         self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
         self.assertIn("converge", published["gate"]["step_id"].split(":"))
         merge = self.git("rev-parse", "HEAD")
@@ -168,11 +210,11 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         self.git("fetch", "-q", "origin", "main")
         self.assertEqual(self.git("rev-parse", "FETCH_HEAD"), merge)
         self.assertEqual(
-            self.git(f"show {merge}:vocabularies/macros.json"),
+            self.git("show", f"{merge}:vocabularies/macros.json"),
             RESOLVED_MACROS.strip(),
         )
         self.assertEqual(
-            json.loads(self.git(f"show {merge}:vocabularies/macros.json")),
+            json.loads(self.git("show", f"{merge}:vocabularies/macros.json")),
             {
                 "macros": {
                     "alpha": "local-alpha",
@@ -182,7 +224,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             },
         )
         self.assertEqual(
-            self.git(f"show {merge}:tools/qualc/emit.py"), MERGED_EMIT.strip()
+            self.git("show", f"{merge}:tools/qualc/emit.py"), MERGED_EMIT.strip()
         )
         self.assertFalse((run / "merge-conflict.json").exists())
         self.assertEqual(
@@ -192,6 +234,49 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         self.assertEqual(qc_macros.read_text(), RESOLVED_MACROS)
         self.assertNotIn(
             "foreign.txt", self.git("ls-tree", "-r", "--name-only", merge).splitlines()
+        )
+
+        self.setUp()
+        self._investigation_ids = {}
+        run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict()
+        macro_path.write_text(RESOLVED_MACROS)
+        self.git("add", "vocabularies/macros.json")
+        later = self.workspace / "later.txt"
+        later.write_text("a later local commit\n")
+        self.git("add", "later.txt")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-q", "-m", "Move the local candidate", "--", "later.txt")
+        self.env.pop("SPECKIT_TRIVIAL")
+        changed_local = self.git("rev-parse", "HEAD")
+        self.assertEqual(
+            self.git("show", "-s", "--format=%P", changed_local), local_candidate
+        )
+        self.assertEqual(
+            set(self.git("diff", "--cached", "--name-only", "HEAD").splitlines()),
+            {"vocabularies/macros.json"},
+        )
+        refused, _ = self.flow("resume", run.name)
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(self.git("rev-parse", "HEAD"), changed_local)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            remote_candidate,
+        )
+
+        self.setUp()
+        self._investigation_ids = {}
+        run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict()
+        macro_path.write_text(RESOLVED_MACROS)
+        self.git("add", "vocabularies/macros.json")
+        changed_remote = self.advance_remote(
+            {"later-remote.txt": "a later remote commit\n"}, "Move the remote candidate"
+        )
+        refused, _ = self.flow("resume", run.name)
+        self.assertEqual(refused.returncode, 1)
+        self.assertEqual(self.git("rev-parse", "HEAD"), local_candidate)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            changed_remote,
         )
 
 
