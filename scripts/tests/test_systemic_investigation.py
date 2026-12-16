@@ -424,6 +424,31 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertEqual(invalidation.error, si.AdmissionCounterevidence())
             self.assertEqual(invalidation.commission_sha256, sealed.sha256)
 
+    def test_other_claim_reaches_independent_causal_assessment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            run_dir = Path(directory)
+            claim = si.NarrativeCausalClaim(
+                kind="narrative",
+                premise="runtime state is synchronized and the free route is retired",
+                conclusion="the installer and provider configuration own the repair",
+            )
+            owner = si.OtherStructuralOwner(
+                kind="product", locator=si.EvidenceLocator("justfile")
+            )
+            (run_dir / "claim.json").write_text(claim.model_dump_json())
+            (run_dir / "owner.json").write_text(owner.model_dump_json())
+            result = subprocess.run(
+                [sys.executable, str(ADAPTER), "observe", str(run_dir)],
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(
+                json.loads((run_dir / "observation.json").read_text()),
+                {"kind": "predicate-unsettled", "reason": "different-claim-or-owner"},
+            )
+
     def test_same_issue_investigation_repair_association(self):
         with tempfile.TemporaryDirectory(prefix="systemic-association-") as directory:
             workspace = Path(directory) / "work"
