@@ -122,6 +122,14 @@ test-native-unit-acceptance:
     [[ "$step" == "$SPECKIT_GIT_STEP" || "$step" == *":$SPECKIT_GIT_STEP" ]] || {
         printf 'Commit step trailer differs from native execution\n' >&2; exit 1;
     }
+    acceptance=$(sed -n 's/^Spec-Kit-Acceptance: //p' "$message_file")
+    if [[ -n "$acceptance" ]]; then
+        case "$acceptance" in
+            shared-host-repair) just _accept-shared-host-repair ;;
+            *) printf 'Unknown fixed acceptance %s\n' "$acceptance" >&2; exit 1 ;;
+        esac
+        exit 0
+    fi
     feature=$(jq -er '.feature' "$binding")
     [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
     case "$tasks" in
@@ -135,6 +143,11 @@ test-native-unit-acceptance:
         T008) just _accept-049-t008 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
+
+[private]
+_accept-shared-host-repair:
+    @just test-reclaim
+    @just test-install-delivered-source
 
 [private]
 _accept-049-t001:
@@ -369,6 +382,8 @@ test-push:
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
 [private]
 test-ci: build check-plan-task-dirs test
+    @just --justfile {{ justfile() }} test-reclaim
+    @just --justfile {{ justfile() }} test-install-delivered-source
     @python3 ~/ai-review-ci/scripts/ci-triage.py docs-and-configs --caller-check python-lint lint-python --caller-check typescript-lint lint-js --caller-check python-types mypy
 
 [doc("Install all symlinks and environment variables")]
@@ -417,10 +432,16 @@ install:
     for agent_script in "{{ tmux_restore_agents_dir }}"/*.sh; do
         [ -f "$agent_script" ] && ln -snf "$agent_script" "{{ home }}/.config/tmux-restore/agents/$(basename "$agent_script")"
     done
-    mkdir -p "{{ home }}/.config/systemd/user" "{{ home }}/.local/bin"
+    mkdir -p "{{ home }}/.config/systemd/user" "{{ home }}/.local/bin" "{{ home }}/.local/libexec"
     ln -snf "{{ tmux_bin_dir }}/tmr" "{{ home }}/.local/bin/tmr"
+    ln -snf "{{ repo }}/home-justfile" "{{ home }}/justfile"
+    ln -snf "{{ repo }}/scripts/worker-scratch-clean" "{{ home }}/.local/libexec/worker-scratch-clean"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
+    ln -snf "{{ dotfiles_dir }}/home-clean.service" "{{ home }}/.config/systemd/user/home-clean.service"
+    ln -snf "{{ dotfiles_dir }}/home-clean.timer" "{{ home }}/.config/systemd/user/home-clean.timer"
+    ln -snf "{{ dotfiles_dir }}/worker-scratch-clean.service" "{{ home }}/.config/systemd/user/worker-scratch-clean.service"
+    ln -snf "{{ dotfiles_dir }}/worker-scratch-clean.timer" "{{ home }}/.config/systemd/user/worker-scratch-clean.timer"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.service" "{{ home }}/.config/systemd/user/repository-issue-cycle.service"
@@ -434,6 +455,8 @@ install:
             exit 1
         fi
         systemctl --user daemon-reload
+        systemctl --user enable --now home-clean.timer
+        systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
         systemctl --user enable --now openmath-cycle.timer
         systemctl --user enable --now repository-issue-cycle.timer
