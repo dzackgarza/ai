@@ -87,5 +87,5 @@ An authorized evaluator or repairer reads the complete diagnostics and the compl
 
 ## Assumptions
 
-- #102 delivers the control path of the transition, the commit and the hooks. This feature uses that path and does not specify it.
+- #102 delivers the control path of the transition, the commit and the hooks ([feature 025](../025-workflow-controlled-feedback/spec.md)). This feature uses that path and does not specify it.
 - The owner of #84 and of feature 000 takes part in the specification of the two views of the timing history.

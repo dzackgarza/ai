@@ -26,4 +26,4 @@ The independent test author fixes the demonstration of T003 outside the implemen
 
 ## Order
 
-T001 gives the observed cases and the baseline. T002 selects the mechanism. T003 lands the failing demonstration. T004 delivers the workspace boundary. T005 delivers the evaluation at the transition and the opaque feedback. T006 runs the complete demonstration and evaluates effectiveness. If the selected mechanism needs more units than T004 and T005, the planner revises [tasks.md](tasks.md) before T003 starts.
+T001 gives the observed cases and the baseline. T002 selects the mechanism, together with T002 of [feature 025](../025-workflow-controlled-feedback/plan.md). T003 lands the failing demonstration. T004 delivers the workspace boundary. T005 delivers the evaluation at the transition and the opaque feedback. T006 runs the complete demonstration and evaluates effectiveness. If the selected mechanism needs more units than T004 and T005, the planner revises [tasks.md](tasks.md) before T003 starts.
