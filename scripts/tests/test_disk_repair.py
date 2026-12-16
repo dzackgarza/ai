@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -92,7 +93,7 @@ class DiskRepairTest(unittest.TestCase):
         )
         self.assertEqual(measured["due"], "yes", measured)
 
-    def walk(self, target):
+    def walk(self, target, correct=None):
         definition = self.helper.parent / "disk-repair.yml"
         definition.write_text(definition.read_text().replace("floor 70", f"floor {target}").replace("1073741824 80", "1073741824 0"))
         state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0000").stdout)
@@ -101,8 +102,92 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual(json.loads(record.read_text())["step_results"]["measure"]["output"]["data"]["roots"][0], str(self.homes))
         state = self.advance(state, "attributed")
         self.assertEqual(state["current_step_id"], "correct", state)
+        if correct:
+            correct(state["run_id"])
         finished = self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], "corrected", ok=False)
         return json.loads(record.read_text()), finished
+
+    def trash_directory(self, run_id):
+        return Path(self.env["HOME"]) / ".local/share/disk-repair-trash" / run_id
+
+    def trash(self, run_id, size):
+        """What trash --trash-dir leaves behind: the file under files/ and its record under info/."""
+        directory = self.trash_directory(run_id)
+        (directory / "files").mkdir(parents=True)
+        (directory / "info").mkdir()
+        (directory / "files/scratch").write_bytes(b"x" * size)
+        (directory / "info/scratch.trashinfo").write_text("[Trash Info]\nPath=/scratch\n")
+
+    def install_trash_empty(self):
+        """trash-empty --trash-dir DIR -f deletes everything under DIR/files and DIR/info."""
+        tools = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="tools-")))
+        self.calls = tools / "calls.jsonl"
+        stub = tools / "trash-empty"
+        stub.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, shutil, sys\n"
+            "from pathlib import Path\n"
+            f"open({str(self.calls)!r}, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "assert sys.argv[1] == '--trash-dir' and sys.argv[3:] == ['-f'], sys.argv\n"
+            "for part in ('files', 'info'):\n"
+            "    for entry in (Path(sys.argv[2]) / part).glob('*'):\n"
+            "        shutil.rmtree(entry) if entry.is_dir() else entry.unlink()\n"
+        )
+        stub.chmod(0o755)
+        self.env["PATH"] = f"{tools}:{self.env['PATH']}"
+
+    def test_a_pass_empties_what_it_trashed_after_the_compiler_check_and_before_the_floor(self):
+        self.install_trash_empty()
+        trashed = []
+
+        def correct(run_id):
+            self.trash(run_id, 500_000)
+            trashed.append(self.trash_directory(run_id))
+
+        record, finished = self.walk(100, correct)
+
+        self.assertEqual(record["status"], "completed", finished.stdout + finished.stderr)
+        steps = list(record["step_results"])
+        self.assertLess(steps.index("compiler-after"), steps.index("empty-trash"), steps)
+        self.assertLess(steps.index("empty-trash"), steps.index("floor"), steps)
+        emptied = record["step_results"]["empty-trash"]["output"]["data"]
+        self.assertGreaterEqual(emptied["emptied_bytes"], 500_000, emptied)
+        self.assertEqual(emptied["path"], str(trashed[0]))
+        self.assertEqual([json.loads(line) for line in self.calls.read_text().splitlines()], [["--trash-dir", str(trashed[0]), "-f"]])
+        self.assertFalse((trashed[0] / "files/scratch").exists())
+
+    def test_a_pass_that_trashed_nothing_needs_no_trash_tool(self):
+        record, finished = self.walk(100)
+
+        self.assertEqual(record["status"], "completed", finished.stdout + finished.stderr)
+        self.assertEqual(record["step_results"]["empty-trash"]["output"]["data"]["emptied_bytes"], 0)
+
+    def test_empty_without_trash_empty_keeps_the_trashed_files_and_fails(self):
+        self.trash("abc12345", 1_000)
+        directory = self.trash_directory("abc12345")
+
+        result = subprocess.run([sys.executable, str(self.helper), "empty", str(directory)],
+                                env={**self.env, "PATH": "/nonexistent"}, capture_output=True, text=True, timeout=60)
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("trash-empty is not installed", result.stderr)
+        self.assertTrue((directory / "files/scratch").is_file())
+
+    def test_empty_touches_only_a_run_trash_directory(self):
+        self.install_trash_empty()
+        home_trash = Path(self.env["HOME"]) / ".local/share/Trash"
+        (home_trash / "files").mkdir(parents=True)
+        (home_trash / "files/owner-deleted").write_text("kept\n")
+        nested = self.trash_directory("abc12345") / "files"
+        nested.mkdir(parents=True)
+
+        for target in (home_trash, nested, Path(self.env["HOME"])):
+            with self.subTest(target=target):
+                result = self.command("python3", self.helper, "empty", target, ok=False)
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("is not a run trash directory", result.stderr)
+        self.assertTrue((home_trash / "files/owner-deleted").is_file())
+        self.assertFalse(self.calls.exists())
 
     def test_a_daily_pass_with_the_disk_under_its_trigger_and_no_copy_completes_after_its_measurement(self):
         definition = self.helper.parent / "disk-repair.yml"

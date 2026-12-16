@@ -35,6 +35,12 @@ if ! command -v just >/dev/null; then
     uv tool install 'rust-just==1.46.0'
 fi
 
+# disk-repair moves disposable files with trash and empties them with trash-empty; the
+# orchestrator's provider check expects this launcher and version in ~/.local/bin.
+if [[ "$("$HOME/.local/bin/trash" --version 2>/dev/null)" != 0.23.11.10 ]]; then
+    uv tool install --force 'trash-cli==0.23.11.10'
+fi
+
 if ! command -v gh >/dev/null; then
     python3 - "$HOME/.local/bin/gh" <<'PYTHON'
 from pathlib import Path
@@ -121,6 +127,8 @@ specify --version
 speckit-flow --help >/dev/null
 itree --help >/dev/null
 ai-review-ci --help >/dev/null
+test "$("$HOME/.local/bin/trash" --version)" = 0.23.11.10
+trash-empty --version >/dev/null
 for skill in speckit-plan speckit-converge frontier-simplify frontier-simplify-audit frontier-simplify-review test-guidelines policy-index; do
     test -r "$(skill-cli get "$skill")"
 done
