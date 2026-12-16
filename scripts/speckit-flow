@@ -642,9 +642,37 @@ def commission_matches(commission: dict, *, workflow: str, identity: str, featur
     return bool(route.get("kind") == "next" and run_id and route.get("run") == run_id)
 
 
+def commissioned_tasks(runs: Path, run_id: str | None, tasks: tuple) -> tuple:
+    """Map tasks that a consumed, published decomposition introduced back to the commissioned tasks they replace."""
+    if not run_id or not tasks or not (runs / run_id / "state.json").is_file():
+        return tasks
+    origin: dict[str, tuple] = {}
+    consumed = json.loads((runs / run_id / "state.json").read_text()).get("inputs", {}).get("decompositions", "")
+    for child_id in (value for value in consumed.split(",") if value):
+        try:
+            child = json.loads((runs / child_id / "state.json").read_text())
+        except (OSError, ValueError):
+            continue
+        published = ((child.get("step_results", {}).get("git-commit-write-tasks") or {}).get("output") or {}).get("data") or {}
+        split = published.get("split") if "skipped" in published else published
+        if (
+            child.get("workflow_id") != "decompose"
+            or child.get("status") != "completed"
+            or child.get("inputs", {}).get("parent_run") != run_id
+            or not split
+            or not split.get("replacements")
+        ):
+            continue
+        root = tuple(dict.fromkeys(item for task in child["inputs"]["task_ids"].split(",") for item in origin.get(task, (task,))))
+        for task in split["replacements"]:
+            origin[task] = root
+    return tuple(dict.fromkeys(item for task in tasks for item in origin.get(task, (task,))))
+
+
 def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str]]:
     derived = derived_issue(identity, feature)
     runs_dir = Path(".specify/workflows/runs")
+    tasks = commissioned_tasks(runs_dir, run_id, tasks)
     if not runs_dir.is_dir():
         return None, []
     states = []
@@ -1995,7 +2023,17 @@ def main() -> None:
                 if args.workflow in PROSE_WORKFLOWS | {"owner-sdd", "decompose"}:
                     if work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                         raise SystemExit("Use the predecessor's original work-unit identity.")
-                    if not (
+                    recorded = json.loads((run_directory(args.supersede) / "state.json").read_text())
+                    write = (recorded.get("step_results") or {}).get("git-commit-write-tasks") or {}
+                    unpublished = (
+                        args.workflow == "decompose"
+                        and predecessor["workflow_id"] == "decompose"
+                        and predecessor["status"] == "completed"
+                        and recorded["step_results"]["plan-decomposition"]["output"]["choice"] == "decomposed"
+                        and ((write.get("output") or {}).get("data") or {}).get("commit") is None
+                        and "skipped" not in ((write.get("output") or {}).get("data") or {})
+                    )
+                    if not unpublished and not (
                         predecessor["workflow_id"] == args.workflow
                         and predecessor["status"] == "failed"
                         and predecessor.get("current_step_id") in EXHAUSTION_STEPS
@@ -2350,6 +2388,18 @@ def main() -> None:
                         or decomposition["step_results"]["plan-decomposition"]["output"]["choice"] != args.result
                     ):
                         raise SystemExit("Implementation continues only on a completed decomposition run of this run with the same result.")
+                    binding_path = run_directory(args.run_id) / "binding.json"
+                    if binding_path.is_file():
+                        unit = json.loads(binding_path.read_text())
+                        if decomposition["inputs"]["feature_directory"] != unit["feature"] or decomposition["inputs"]["task_ids"].split(",") != unit["tasks"]:
+                            raise SystemExit(f"Decomposition {args.decomposition} is of {decomposition['inputs']['feature_directory']} {decomposition['inputs']['task_ids']}, not the stopped unit {unit['feature']} {','.join(unit['tasks'])}.")
+                    if args.result == "decomposed":
+                        published = ((decomposition["step_results"].get("git-commit-write-tasks") or {}).get("output") or {}).get("data") or {}
+                        split = published.get("split") if "skipped" in published else published
+                        if not split or not split.get("replacements") or ("skipped" not in published and not published.get("commit")):
+                            raise SystemExit(f"Decomposition {args.decomposition} completed without publishing its reviewed split. Start its successor: speckit-flow start --workflow decompose --supersede {args.decomposition} --parent {args.run_id} --feature {decomposition['inputs']['feature_directory']} --tasks {decomposition['inputs']['task_ids']} decompose")
+                        if "skipped" not in published and subprocess.run(["git", "merge-base", "--is-ancestor", published["commit"], "HEAD"]).returncode:
+                            raise SystemExit(f"The split commit {published['commit']} of {args.decomposition} is not in HEAD.")
                     inputs["decompositions"] = ",".join([*consumed, args.decomposition])
                     if saved_inputs.get("task_ids") and args.result == "decomposed":
                         bound = json.loads((run_directory(args.run_id) / "binding.json").read_text())
@@ -2362,6 +2412,8 @@ def main() -> None:
                         replacements = [task for task in new if task not in old]
                         if not replacements or set(bound["tasks"]) & set(new):
                             raise SystemExit("The reviewed replacement units have not replaced the bound tasks.")
+                        if replacements != split["replacements"]:
+                            raise SystemExit(f"HEAD replaces {','.join(bound['tasks'])} with {','.join(replacements)}; decomposition {args.decomposition} published {','.join(split['replacements'])}.")
                         scope = (set(saved_inputs["task_ids"].split(",")) - set(bound["tasks"])) | set(replacements)
                         inputs["task_ids"] = ",".join(task for task in new if task in scope)
 
