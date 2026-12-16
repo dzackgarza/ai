@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.12.1
+  version: 5.13.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -63,6 +63,9 @@ inputs:
     type: string
     default: ''
   pause_result:
+    type: string
+    default: ''
+  refusal_result:
     type: string
     default: ''
 steps:
@@ -158,7 +161,12 @@ steps:
       task_ready: capacity ({{ steps.capacity.output.choice }}) is free, a project has an idle chat, and
       the repository's entry in allocations.json is `ready` with no `started` field. tree_error: the
       repository's entry in allocations.json is `tree_error` and this cycle has not repaired that tree;
-      this comes before task_ready of that project. Only allocations.json names a task to start: no
+      this comes before task_ready of that project. not_ready: after the lane states of the index
+      are reconciled, the repository's entry in allocations.json is `not_ready`, names an issue and
+      has no `held_by` entries (a missing or empty held_by both mean none; a nonempty held_by takes
+      the held-lane path through inspect-holds), capacity is free and the project has an idle chat;
+      a full meter or agent ceiling starts no new work, and existing writers, holds and other lane
+      actions keep precedence. route-allocation-refusal owns that refusal. Only allocations.json names a task to start: no
       tasks.md, issue list or other file chooses one. stuck: two resumes failed again at the same
       step; allocations.json starts its task again through start-task. exhausted: the entry's state is
       exhausted; allocations.json starts its task again through a superseding start-task when its
@@ -196,6 +204,7 @@ steps:
     - engine_failed
     - unsettled
     - tree_error
+    - not_ready
     - task_ready
     - stuck
     - exhausted
@@ -308,6 +317,65 @@ steps:
         - repaired
         - reject
         on_reject: retry
+      not_ready:
+      - id: route-allocation-refusal
+        type: gate
+        verdict_input: refusal_result
+        message: |-
+          The repository's entry in allocations.json of this cycle is `not_ready`, names an issue and has no `held_by` entries, and chat CHAT of the project is idle. This entry gets this one action in this cycle and the allocator does not run again: the next cycle's ordinary allocation is the only re-evaluation after repair. ISSUE is the entry's issue as OWNER/REPO#N, CYCLE is this cycle's run ID and REASON is the entry's reason. CYCLE, REASON and EVIDENCE are each shell-quoted as one standalone word (spec 016 FR-006) and stay outside the single-quoted static text. No cause, candidate, feature, task or checkout is taken from REASON.
+
+          Admit the stable remediation assignment through owner-sdd with CHAT as holder and read the JSON result:
+
+          ```sh
+          git -C ~/ai pull -q --ff-only && cd ~/repo && speckit-flow start --workflow owner-sdd --holder CHAT ISSUE:not-ready-allocation-remediation
+          ```
+
+          Admission returns the actual pending repair, or the route to it: `speckit-flow next RUN_ID --holder CHAT` for the existing run, or the repair commission `speckit-flow start --workflow systemic-investigation --holder CHAT ISSUE:not-ready-allocation-remediation`. Follow the returned route with the same chat. Repeating the admission returns the same current occurrence, never another run or holder. A busy holder of that run is active_writer on a later selection; an idle holder resumes through author_idle at the same occurrence.
+
+          Then inspect the result's `execution_state`.
+
+          A pending result (an occurrence such as intake that waits for the chat): send CHAT the admitted route and append the intake evidence:
+
+          ```sh
+          printf '%s\n' 'Allocation refusal from 'CYCLE': 'REASON'. Record this refusal and the ordinary allocation stage as intake evidence; the next ordinary cycle re-evaluates after repair.'
+          ```
+
+          sent: one real pending intake or next occurrence received the refusal.
+
+          A `completed` result is never sent. Read `step_results` in the state.json of that run (RUN_ID):
+
+          - `step_results.get("diagnosis-delivery", {}).get("status") == "completed"`: diagnosis-only. The supported diagnosis and owner were delivered without repair authorization. dependency_wait: record the retained owner of `.specify/workflows/runs/RUN_ID/diagnosis.json` and the original refusal. Start no owner-sdd repair and no derived investigation, and leave diagnosis.json unmodified.
+          - `step_results.get("check-delivery", {}).get("status") == "completed"`: a verified repair exists and its refusal persists, which is counterevidence against `.specify/workflows/runs/RUN_ID/delivery.json`. Admit the bounded defect assignment `cd ~/repo && speckit-flow start --workflow owner-sdd --holder CHAT ISSUE:not-ready-allocation-remediation:RUN_ID` (no `--supersede`) and follow its admission to the pending repair-commission intake. Repeating it follows that same intake. sent only after that new pending occurrence, never for the closed run.
+
+          At each completed branch carry the original refusal intake text above unchanged, and the retained locator, into the receiving intake or the recorded dependency:
+
+          ```sh
+          printf '%s\n' 'Retained completion evidence: 'EVIDENCE'. The original cycle and reason remain the original allocation record.'
+          ```
+
+          EVIDENCE is the path of the selected diagnosis.json or delivery.json. The message is the admitted command line and these printf lines, copied exactly with the names filled in, and nothing else: no task text, no summary, no finding and no opinion go through chat.
+        options:
+        - sent
+        - dependency_wait
+        - reject
+        on_reject: retry
+      - id: refusal-diagnosis-owner
+        type: if
+        condition: '{{ steps.route-allocation-refusal.output.choice == ''dependency_wait'' }}'
+        then:
+        - id: record-pause-dependency-refusal
+          type: gate
+          verdict_input: pause_result
+          message: 'The remediation run RUN_ID of this not_ready entry completed diagnosis-only. Record
+            the retained owner named in `.specify/workflows/runs/RUN_ID/diagnosis.json`, the original
+            refusal (CYCLE and REASON) and the retained locator, as the two printf lines of
+            route-allocation-refusal render them, with that owner''s action or new authority as the
+            resumption condition. Send nothing, start no owner-sdd repair and no derived investigation,
+            and leave diagnosis.json unmodified.'
+          options:
+          - recorded
+          - reject
+          on_reject: retry
       task_ready:
       - id: start-task
         type: gate
@@ -882,12 +950,13 @@ steps:
         "start-task-retired": "sent",
         "start-review-failed": "sent",
         "route-dependency": "recorded",
+        "route-allocation-refusal": "sent",
         "disk-repair": "sent",
         "dispatch": "intervened",
         "agents": "stopped",
     }
     actions = [step_id for step_id, wanted in expected.items() if choice(step_id) == wanted]
-    evidenced_pause = any(choice(step_id) == "recorded" for step_id in ("record-pause-owner", "record-pause-active", "record-pause-dependency"))
+    evidenced_pause = any(choice(step_id) == "recorded" for step_id in ("record-pause-owner", "record-pause-active", "record-pause-dependency", "record-pause-dependency-refusal"))
     returns = steps.get("check-returns") or {}
     rows = ((returns.get("output") or {}).get("data") or {})
     recovery_evidenced = isinstance(rows, dict) and any(
