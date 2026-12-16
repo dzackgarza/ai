@@ -529,6 +529,44 @@ def destination_remote() -> str | None:
     return _DESTINATION
 
 
+def current_branch() -> str:
+    return subprocess.run(["git", "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
+def workflow_text_has_native_git_steps(text: str) -> bool:
+    return bool(re.search(r'git-stage\.py"?\s+(?:commit|push)\b', text))
+
+
+def graph_has_native_git_steps(value: dict | list) -> bool:
+    if isinstance(value, dict):
+        run = value.get("run")
+        if value.get("type") == "shell" and isinstance(run, str) and re.search(r'git-stage\.py"?\s+(?:commit|push)\b', run):
+            return True
+        return any(graph_has_native_git_steps(item) for item in value.values() if isinstance(item, dict | list))
+    return any(graph_has_native_git_steps(item) for item in value if isinstance(item, dict | list))
+
+
+def run_native_main_applies(run_id: str) -> bool:
+    if destination_remote() is None:
+        return False
+    frozen = run_directory(run_id) / "workflow.yml"
+    if frozen.is_file():
+        return workflow_text_has_native_git_steps(frozen.read_text())
+    return graph_has_native_git_steps(definition(run_id).get("steps", []))
+
+
+def workflow_native_main_applies(workflow: str) -> bool:
+    return destination_remote() is not None and workflow_text_has_native_git_steps(WORKFLOWS[workflow].read_text())
+
+
+def require_native_main(attempted: str, applies: Callable[[], bool]) -> None:
+    branch = current_branch()
+    if branch == "main":
+        return
+    if applies():
+        raise SystemExit(f"Refused {attempted}: native-main preflight requires HEAD on main (found {branch or 'detached HEAD'}).")
+
+
 def derived_issue(identity: str, feature: str | None) -> str | None:
     if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity):
         return identity
@@ -957,6 +995,74 @@ def private(root: Path, common: Path, name: str) -> Path:
     return path
 
 
+def collect_published_revisions(value: dict | list, revisions: list[str]) -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "published" and isinstance(item, str):
+                revisions.append(item)
+            elif isinstance(item, dict | list):
+                collect_published_revisions(item, revisions)
+    else:
+        for item in value:
+            if isinstance(item, dict | list):
+                collect_published_revisions(item, revisions)
+
+
+def delivery_revisions(directory: Path, state: dict) -> list[str]:
+    revisions: list[str] = []
+    ledger = directory / "units.jsonl"
+    if ledger.is_file():
+        for line in ledger.read_text().splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                revisions.append("")
+                continue
+            sha = row.get("sha") if isinstance(row, dict) else None
+            revisions.append(sha if isinstance(sha, str) else "")
+    published: list[str] = []
+    collect_published_revisions(state.get("step_results", {}), published)
+    return revisions + published
+
+
+def native_main_reclaim_reason(worktree: Path) -> str | None:
+    remote = destination_remote()
+    if remote is None:
+        return None
+    runs = worktree / ".specify/workflows/runs"
+    if not runs.is_dir():
+        return None
+    required: list[str] = []
+    governed = False
+    for record in sorted(runs.glob("*/state.json")):
+        state = json.loads(record.read_text())
+        if state.get("status") != "completed":
+            continue
+        frozen = record.parent / "workflow.yml"
+        revisions = delivery_revisions(record.parent, state)
+        if revisions or (frozen.is_file() and workflow_text_has_native_git_steps(frozen.read_text())):
+            governed = True
+            required.extend(revisions)
+    if not governed:
+        return None
+    head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    revisions = list(dict.fromkeys([head, *required]))
+    for revision in revisions:
+        if not re.fullmatch(r"[0-9a-f]{40}", revision) or subprocess.run(["git", "-C", str(worktree), "cat-file", "-e", f"{revision}^{{commit}}"], capture_output=True, text=True).returncode:
+            return "a required delivery revision is unresolved"
+    if subprocess.run(["git", "-C", str(worktree), "fetch", "--no-tags", remote, "refs/heads/main"], capture_output=True, text=True).returncode:
+        return "fetching the owned native main failed"
+    main = subprocess.run(["git", "-C", str(worktree), "rev-parse", "FETCH_HEAD"], capture_output=True, text=True).stdout.strip()
+    if not re.fullmatch(r"[0-9a-f]{40}", main):
+        return "a required delivery revision is unresolved"
+    for revision in revisions:
+        if subprocess.run(["git", "-C", str(worktree), "merge-base", "--is-ancestor", revision, main], capture_output=True, text=True).returncode:
+            return "its delivered revisions are not on the fetched native main"
+    return ""
+
+
 def held(worktree: Path) -> str:
     if Path.cwd().is_relative_to(worktree):
         return "this command runs in it"
@@ -966,6 +1072,9 @@ def held(worktree: Path) -> str:
             return f"run {state['run_id']} is {state['status']}"
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=worktree, text=True).strip():
         return "it has uncommitted or untracked files"
+    governed = native_main_reclaim_reason(worktree)
+    if governed is not None:
+        return governed
     if not subprocess.check_output(["git", "branch", "-r", "--contains", "HEAD"], cwd=worktree, text=True).strip():
         return "its HEAD is on no remote branch"
     return ""
@@ -1382,6 +1491,7 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
     run_id = state["run_id"]
     contract_info: dict | None = None
     if holder:
+        require_native_main(f"speckit-flow next {run_id} --holder {holder}", lambda: run_native_main_applies(run_id))
         directory = run_directory(run_id)
         gate_now = state.get("gate") or {}
         guarded_now = is_guarded(state["workflow_id"], gate_now.get("step_id", ""), state) or (
@@ -1950,6 +2060,7 @@ def main() -> None:
                         run_id=None,
                         attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
                     )
+                require_native_main(f"speckit-flow start --workflow {args.workflow} {identity}", lambda: workflow_native_main_applies(args.workflow))
                 state = native(
                     "run", str(WORKFLOWS[args.workflow]),
                     "--input", f"work_unit={identity}",
@@ -2091,6 +2202,7 @@ def main() -> None:
                     raise SystemExit(f"Existing run {existing} has a different binding. Resume it at its actual native stage.")
                 output(describe(current(existing), include_context=True, holder=args.holder))
                 return
+            require_native_main(f"speckit-flow start --workflow {args.workflow} {identity}", lambda: workflow_native_main_applies(args.workflow))
             if args.workflow == "owner-sdd" and binding:
                 subprocess.run(["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
                                 str(DEFINITIONS / "git-stage.py"), "admit-unit",
@@ -2118,6 +2230,8 @@ def main() -> None:
         if args.command == "next":
             output(describe(state, include_context=True, holder=args.holder))
             return
+        if args.command == "resume":
+            require_native_main(f"speckit-flow resume {args.run_id}", lambda: run_native_main_applies(args.run_id))
         if args.command in {"advance", "resume"} and state["workflow_id"] in IMPLEMENTATION_WORKFLOWS:
             workflow, identity, feature, tasks = run_commission_context(args.run_id, state)
             gate_now = state.get("gate") or {}

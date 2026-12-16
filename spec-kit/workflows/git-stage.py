@@ -79,6 +79,21 @@ def destination() -> str | None:
     return _DESTINATION
 
 
+def native_git_steps_in_text(text: str) -> bool:
+    return bool(re.search(r'git-stage\.py"?\s+(?:commit|push)\b', text))
+
+
+def require_native_main_preflight(run: str, attempted: str) -> None:
+    branch = subprocess.run(["git", "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+    if branch == "main" or destination() is None:
+        return
+    frozen = RUNS / run / "workflow.yml"
+    if not frozen.is_file():
+        raise ValueError(f"Refused {attempted}: native-main preflight cannot verify the frozen graph of {run} (missing {frozen}).")
+    if native_git_steps_in_text(frozen.read_text()):
+        raise ValueError(f"Refused {attempted}: native-main preflight requires HEAD on main (found {branch or 'detached HEAD'}).")
+
+
 IMPLEMENTATION_WORKFLOWS = {
     "owner-sdd",
     "writing",
@@ -760,6 +775,7 @@ def replaced_by_decomposition(state: dict, binding: dict, feature: str, planned:
 
 
 def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> None:
+    require_native_main_preflight(run, f"speckit-flow bind {run}")
     state = json.loads((RUNS / run / "state.json").read_text())
     if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1" and not (
         state["workflow_id"] == "owner-sdd" and state["status"] == "paused"

@@ -123,6 +123,7 @@ test-native-unit-acceptance:
     case "$tasks" in
         T001) just _accept-049-t001 ;;
         T002) just _accept-049-t002 ;;
+        T003) just _accept-049-t003 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -202,6 +203,31 @@ _accept-049-t002:
     run_case research-planner-reviews just test-research-task-workflow ResearchTaskWorkflowTest.test_planner_reviews_and_publication
     run_case research-planning-rejections just test-research-task-workflow ResearchTaskWorkflowTest.test_planning_rejections_require_the_affected_independent_review
     run_case repository-assignment just test-repository-assignment
+
+[private]
+_accept-049-t003:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T003-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case native-main-preflight just test-task-bound-commits TaskBoundCommitTest.test_native_main_preflight_precedes_mutation
+    run_case isolated-branch-start just test-task-bound-commits TaskBoundCommitTest.test_isolated_branch_start_is_refused_and_preserves_local_main
+    run_case native-reclaim just test-reclaim ReclaimTest.test_native_main_reclaim_requires_every_delivery_revision
+    run_case non-native-reclaim just test-reclaim ReclaimTest.test_non_native_reclaim_retains_remote_branch_rule
+    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
 
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
@@ -477,7 +503,7 @@ test-disk-repair case="":
 
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
 test-reclaim case="":
-    cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_reclaim.py" {{ case }}
 
 [doc("Check the Lean reduction guard of a proof run against its fixture project.")]
 test-lean-reduction:

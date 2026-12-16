@@ -25,7 +25,7 @@ Paths: scripts/speckit-flow, spec-kit/workflows/git-stage.py, spec-kit/workflows
 
 ### Unit 3: T003
 Paths: scripts/speckit-flow, spec-kit/workflows/git-stage.py, scripts/native_operations.py, scripts/tests/test_task_bound_commits.py, scripts/tests/test_reclaim.py, justfile
-- [ ] T003 id = "T003"
+- [x] T003 id = "T003"
     order = 2
     prerequisites = ["T002"]
     requirements = ["FR-029", "FR-030", "SC-007"]

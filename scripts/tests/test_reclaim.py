@@ -21,6 +21,8 @@ class ReclaimTest(unittest.TestCase):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(source / "spec-kit/workflows/openmath-orchestrator.yml", shared / "spec-kit/workflows")
         self.env = {**os.environ, "HOME": str(self.home), "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
+        for name in ("SPECKIT_TRIVIAL", "GIT_INDEX_FILE", "SPECKIT_GIT_RUN", "SPECKIT_GIT_STEP", "SPECKIT_COMMIT_MESSAGE_FILE"):
+            self.env.pop(name, None)
         self.workspace.mkdir()
         self.git("init", "-q", "--bare", "-b", "main", self.home / "remote.git", cwd=self.home)
         self.git("init", "-q", "-b", "main")
@@ -49,6 +51,36 @@ class ReclaimTest(unittest.TestCase):
         }))
         self.git("add", ".", cwd=checkout)
         self.git("commit", "-q", "-m", "Spec Kit project", cwd=checkout)
+
+    def native_remote(self):
+        hosted = self.home / "hosted.git"
+        self.git("init", "-q", "--bare", "-b", "main", hosted, cwd=self.home)
+        transport = self.home / "transport"
+        transport.write_text(
+            '#!/bin/sh\ncase "$*" in\n'
+            f"*git-receive-pack*) exec git-receive-pack '{hosted}';;\n"
+            f"*) exec git-upload-pack '{hosted}';;\nesac\n"
+        )
+        transport.chmod(0o755)
+        self.env["GIT_SSH_COMMAND"] = str(transport)
+        self.git("remote", "set-url", "origin", "git@github.com:dzackgarza/fixture.git")
+        self.git("config", "speckit.nativeGit", "true")
+        self.git("push", "-q", "origin", "main")
+        return hosted, transport
+
+    def completed_run(self, worktree, workflow_name, revisions, published=None):
+        run = worktree / ".specify/workflows/runs/aaaa1111"
+        run.mkdir(parents=True)
+        source = Path(__file__).resolve().parents[2]
+        shutil.copy2(source / "spec-kit/workflows" / workflow_name, run / "workflow.yml")
+        results = {}
+        if published is not None:
+            results["git-push-execute"] = {"type": "shell", "status": "completed", "output": {"data": {"published": published}}}
+        state = {"run_id": "aaaa1111", "workflow_id": workflow_name.removesuffix(".yml"), "status": "completed", "step_results": results}
+        (run / "state.json").write_text(json.dumps(state) + "\n")
+        if revisions is not None:
+            (run / "units.jsonl").write_text("".join(json.dumps({"unit": "1", "tasks": ["T001"], "sha": revision}) + "\n" for revision in revisions))
+        return run
 
     def cycle(self, checkout):
         return json.loads(
@@ -165,6 +197,55 @@ class ReclaimTest(unittest.TestCase):
         self.assertEqual(report["removed"], [], report)
         self.assertEqual(report["kept"], [{"path": str(home / "task"), "reason": f"run {cycle['run_id']} is paused"}], report)
         self.assertEqual(self.git("status", "--porcelain").stdout, "")
+
+    def test_native_main_reclaim_requires_every_delivery_revision(self):
+        home, workspace = self.home, self.workspace
+        self.spec_kit(workspace)
+        hosted, transport = self.native_remote()
+        transport_text = transport.read_text()
+        self.git("worktree", "add", "-q", "-b", "topic-native", home / "native-delivered")
+        tree = home / "native-delivered"
+        (tree / "delivered.txt").write_text("delivered\n")
+        self.git("add", "delivered.txt", cwd=tree)
+        self.git("commit", "-q", "-m", "deliver on topic", cwd=tree)
+        delivered = self.git("rev-parse", "HEAD", cwd=tree).stdout.strip()
+        self.git("push", "-q", "origin", "topic-native", cwd=tree)
+        run = self.completed_run(tree, "owner-sdd.yml", [delivered], delivered)
+
+        def reclaim_kept(reason):
+            report = json.loads(self.command(self.runner, "reclaim").stdout)
+            self.assertEqual(report["removed"], [], report)
+            self.assertEqual(report["kept"], [{"path": str(tree), "reason": reason}], report)
+            self.assertTrue(tree.exists())
+
+        reclaim_kept("its delivered revisions are not on the fetched native main")
+        (run / "units.jsonl").write_text(json.dumps({"unit": "1", "tasks": ["T001"], "sha": "0" * 40}) + "\n")
+        reclaim_kept("a required delivery revision is unresolved")
+        (run / "units.jsonl").write_text(json.dumps({"unit": "1", "tasks": ["T001"], "sha": delivered}) + "\n")
+        transport.write_text("#!/bin/sh\nexit 1\n")
+        transport.chmod(0o755)
+        reclaim_kept("fetching the owned native main failed")
+        transport.write_text(transport_text)
+        transport.chmod(0o755)
+        self.git("push", "-q", "origin", "topic-native:refs/heads/main")
+        report = json.loads(self.command(self.runner, "reclaim").stdout)
+        self.assertEqual(report["removed"], [str(tree)], report)
+        self.assertFalse(tree.exists())
+
+    def test_non_native_reclaim_retains_remote_branch_rule(self):
+        home, workspace = self.home, self.workspace
+        self.spec_kit(workspace)
+        self.native_remote()
+        self.git("worktree", "add", "-q", "-b", "topic-plain", home / "plain-delivered")
+        tree = home / "plain-delivered"
+        (tree / "delivered.txt").write_text("topic only\n")
+        self.git("add", "delivered.txt", cwd=tree)
+        self.git("commit", "-q", "-m", "deliver on topic", cwd=tree)
+        self.git("push", "-q", "origin", "topic-plain", cwd=tree)
+        self.completed_run(tree, "openmath-orchestrator.yml", None, None)
+        report = json.loads(self.command(self.runner, "reclaim").stdout)
+        self.assertEqual(report["removed"], [str(tree)], report)
+        self.assertFalse(tree.exists())
 
 
 if __name__ == "__main__":

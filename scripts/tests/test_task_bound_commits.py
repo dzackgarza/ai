@@ -1651,69 +1651,67 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("rev-parse", "HEAD"),
         )
 
-    def test_isolated_branch_checkpoint_preserves_local_main(self):
+    def test_native_main_preflight_precedes_mutation(self):
+        self.commission_for_feature("specs/002-suffixed")
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        runs = self.workspace / ".specify/workflows/runs"
+
+        def run_count():
+            return len(list(runs.glob("*/state.json")))
+
+        def snapshot():
+            return {
+                name: (run / name).read_bytes()
+                for name in ("holder", "handed", "binding.json", "state.json", "operation-contract.json")
+                if (run / name).is_file()
+            }
+
+        before_count = run_count()
+        self.git("switch", "--detach", "HEAD")
+        result, _ = self.flow("start", "specs/002-suffixed")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("native-main", result.stderr)
+        self.assertEqual(run_count(), before_count)
+        before = snapshot()
+        result, inspected = self.flow("next", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(snapshot(), before)
+        result, _ = self.flow("next", run_id, "--holder", "ses_nativepreflight01")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("native-main", result.stderr)
+        self.assertNotIn("assignment", result.stdout)
+        self.assertEqual(snapshot(), before)
+        result, _ = self.flow("bind", run_id)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("native-main", result.stderr)
+        self.assertEqual(snapshot(), before)
+        self.assertFalse((run / "binding.json").exists())
+        self.git("switch", "main")
+        result, _ = self.flow("next", run_id, "--holder", "ses_nativepreflight01")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((run / "holder").read_text(), "ses_nativepreflight01\n")
+        self.git("switch", "--detach", "HEAD")
+        failed = json.loads((run / "state.json").read_text())
+        failed["status"] = "failed"
+        failed["current_step_id"] = "git-commit-execute"
+        (run / "state.json").write_text(json.dumps(failed))
+        before = snapshot()
+        result, _ = self.flow("resume", run_id)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("native-main", result.stderr)
+        self.assertEqual(snapshot(), before)
+
+    def test_isolated_branch_start_is_refused_and_preserves_local_main(self):
         self.git("switch", "-qc", "isolated")
         main_checkout = self.workspace.parent / "main-checkout"
         self.git("worktree", "add", "-q", str(main_checkout), "main")
         (main_checkout / "other-main.txt").write_text("unpublished main work\n")
-        subprocess.run(
-            ["git", "-c", "core.hooksPath=/dev/null", "add", "other-main.txt"],
-            cwd=main_checkout,
-            env=self.env,
-            check=True,
-        )
-        subprocess.run(
-            [
-                "git",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "commit",
-                "-q",
-                "-m",
-                "Move only local main",
-            ],
-            cwd=main_checkout,
-            env=self.env,
-            check=True,
-        )
+        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "add", "other-main.txt"], cwd=main_checkout, env=self.env, check=True)
+        subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Move only local main"], cwd=main_checkout, env=self.env, check=True)
         local_main = self.git("rev-parse", "main")
         (main_checkout / "dirty.txt").write_text("preserve this dirty file\n")
-        upstream = self.workspace.parent / "isolated-upstream"
-        subprocess.run(
-            [
-                "git",
-                "clone",
-                "-q",
-                "git@github.com:dzackgarza/fixture.git",
-                str(upstream),
-            ],
-            env=self.env,
-            check=True,
-        )
-        (upstream / "upstream.txt").write_text("published independently\n")
-        subprocess.run(
-            ["git", "add", "upstream.txt"], cwd=upstream, env=self.env, check=True
-        )
-        subprocess.run(
-            [
-                "git",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "commit",
-                "-q",
-                "-m",
-                "Advance remote main",
-            ],
-            cwd=upstream,
-            env=self.env,
-            check=True,
-        )
-        subprocess.run(
-            ["git", "-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"],
-            cwd=upstream,
-            env=self.env,
-            check=True,
-        )
         self.commission(
             "dzackgarza/fixture#1",
             route={
@@ -1723,40 +1721,17 @@ class TaskBoundCommitTest(unittest.TestCase):
                 "feature": None,
                 "tasks": [],
             },
-            investigation_identity="fixture isolated red regression",
+            investigation_identity="fixture isolated branch start",
         )
-        result, state = self.flow("start", "fixture isolated red regression")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
-        result, state = self.flow(
-            "advance", state["run_id"], state["occurrence_id"], "bug"
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        (self.workspace / "regression.txt").write_text("red\n")
-        self.git("add", "regression.txt")
-        (run / "commit-message.txt").write_text(
-            "Reproduce the isolated fixture defect\n"
-        )
-        result, state = self.flow(
-            "advance", state["run_id"], state["occurrence_id"], "red_verified"
-        )
-        self.assertEqual(result.returncode, 0, (run / "state.json").read_text())
+        runs = self.workspace / ".specify/workflows/runs"
+        before_count = len(list(runs.glob("*/state.json")))
+        result, _ = self.flow("start", "fixture isolated branch start")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("native-main", result.stderr)
+        self.assertEqual(len(list(runs.glob("*/state.json"))), before_count)
         self.assertEqual(self.git("symbolic-ref", "--short", "HEAD"), "isolated")
-        self.assertEqual(
-            self.git("show", "-s", "--format=%s", "HEAD^1"),
-            "Reproduce the isolated fixture defect",
-        )
         self.assertEqual(self.git("rev-parse", "main"), local_main)
-        self.assertEqual(
-            (main_checkout / "dirty.txt").read_text(), "preserve this dirty file\n"
-        )
-        self.assertEqual(
-            (self.workspace / "upstream.txt").read_text(), "published independently\n"
-        )
-        self.assertEqual(
-            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
-            self.git("rev-parse", "HEAD"),
-        )
+        self.assertEqual((main_checkout / "dirty.txt").read_text(), "preserve this dirty file\n")
 
     def test_commit_message_file_selects_and_blocks_native_unit_acceptance(self):
         feature = "specs/049-systemic-issue-investigation"
