@@ -23,9 +23,9 @@ commit declares it with `SPECKIT_TRIVIAL=1 git commit`. Select the research
 programme workflow for an assignment in the mathematical programme before
 applying the prose or software routes. Select other prose assignments under
 [Writing workflow](#writing-workflow); general software work uses `owner-sdd`. Under
-`owner-sdd`, an assignment to update only one
-artifact does not authorize product implementation: use `design-source` for
-product behavior design or specification, and `source` for other source edits. A pure
+`owner-sdd`, the `intake` gate defines the `design-source` and `source` routes
+for an assignment to update only one artifact; neither authorizes product
+implementation. A pure
 question without a work assignment requires an answer, not a workflow run.
 No agent may decide that a repository is too unusual or insufficiently
 initialized to use Spec Kit.
@@ -194,14 +194,9 @@ There is one shared Frontier extension and skill installation, owned by
 `~/ai/spec-kit/extensions/frontier-simplify/`. The shared workflow executes
 its command instructions at the matching stages, regardless of whether the
 owning project has an extension registry. Do not install separate copies of
-Frontier in each repository.
-
-| Native stage | Required shared command |
-| --- | --- |
-| Before plan | `commands/speckit.frontier-simplify.plan.md` |
-| After tasks | `commands/speckit.frontier-simplify.plan.md` |
-| Before implement | `commands/speckit.frontier-simplify.audit.md` |
-| Before converge | `commands/speckit.frontier-simplify.audit.md` |
+Frontier in each repository. The gate message of each stage that runs a
+shared command names the command (in `owner-sdd`: `plan`, `tasks`, `execute`
+and `converge`).
 
 Read and apply each command for an author stage in the current agent;
 respect its stated scope.
