@@ -14,7 +14,7 @@ Paths: spec-kit/workflows/systemic-investigation.yml, spec-kit/workflows/review.
 
 ### Unit 2: T002
 Paths: scripts/speckit-flow, spec-kit/workflows/git-stage.py, spec-kit/workflows/owner-sdd.yml, spec-kit/workflows/writing.yml, spec-kit/workflows/source-transfer.yml, spec-kit/workflows/mathematical-monograph.yml, spec-kit/workflows/research-task.yml, spec-kit/workflows/workflow-design.yml, scripts/native_operations.py, scripts/tests/test_task_bound_commits.py, scripts/tests/test_owner_sdd_gate_options.py, scripts/tests/test_research_task_workflow.py, scripts/tests/test_native_operations.py, justfile
-- [ ] T002 id = "T002"
+- [x] T002 id = "T002"
     order = 1
     prerequisites = ["T001"]
     requirements = ["FR-005", "FR-006", "FR-007", "FR-008", "FR-009", "SC-001", "SC-002"]

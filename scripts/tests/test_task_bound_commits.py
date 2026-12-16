@@ -1,11 +1,15 @@
+import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+import yaml
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
@@ -41,6 +45,61 @@ def task_document(issue, rows):
             ]
         )
     return "\n".join([*lines, "<!-- itree-task-document:v1:end -->", ""])
+
+
+def fixture_commission(
+    *,
+    investigation_run,
+    issue,
+    workflow,
+    checkout,
+    route,
+    feature=None,
+    tasks=(),
+    delivery,
+):
+    slug = issue.split("#", 1)[0]
+    review_run = "deadbeef" if investigation_run != "deadbeef" else "beefdead"
+    evidence = [f"{feature or issue} fixture causal evidence"]
+    conclusion = {
+        "kind": "narrative",
+        "premise": f"The {workflow} repair for {issue} is owned by its declared workflow",
+        "conclusion": f"Commission {workflow} for {issue}",
+    }
+    owner = {"kind": "workflow", "locator": f"{feature}/tasks.md" if feature else issue}
+    commission = {
+        "issue": issue,
+        "assignment": {"issue": issue, "feature": feature, "tasks": list(tasks)},
+        "admission": {
+            "kind": "accepted-independent-assessment",
+            "investigation_run": investigation_run,
+            "review_run": review_run,
+            "review_workflow": "review",
+            "review_status": "completed",
+            "request_sha256": "0" * 64,
+            "conclusion": conclusion,
+            "owner": owner,
+            "evidence": evidence,
+        },
+        "conclusion": conclusion,
+        "owner": owner,
+        "evidence": evidence,
+        "repository": slug,
+        "checkout": str(checkout),
+        "repair_workflow": workflow,
+        "route": route,
+        "delivery": delivery,
+        "original_operation": {
+            "operation": ["speckit-flow", "assign", slug],
+            "expected_evidence": [f"{issue} assignment"],
+        },
+        "red_regression": None,
+        "enforcement": "pending",
+    }
+    sha256 = hashlib.sha256(
+        json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return {"commission": commission, "sha256": sha256}
 
 
 TASKS = task_document(
@@ -91,6 +150,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         }
         self.env.pop("SPECKIT_TRIVIAL", None)
         self.env.pop("GIT_INDEX_FILE", None)
+        self.env.pop("SPECKIT_GIT_RUN", None)
+        self.env.pop("SPECKIT_GIT_STEP", None)
+        self.env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
         (self.workspace / ".specify").mkdir()
         (self.workspace / ".specify/integration.json").write_text(
             json.dumps(
@@ -245,6 +307,20 @@ class TaskBoundCommitTest(unittest.TestCase):
         ) else None
 
     def to_execute(self, identity, route_results):
+        if identity.startswith("specs/"):
+            self.commission_for_feature(identity)
+        else:
+            self.commission(
+                "dzackgarza/fixture#1",
+                route={
+                    "kind": "start",
+                    "workflow": "owner-sdd",
+                    "work_unit": "dzackgarza/fixture#1",
+                    "feature": None,
+                    "tasks": [],
+                },
+                investigation_identity=identity,
+            )
         result, state = self.flow("start", identity)
         self.assertEqual(result.returncode, 0, result.stderr)
         for verdict in route_results:
@@ -265,6 +341,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("add", "specs/001-fixture/tasks.md")
 
     def native_run(self, feature, **overrides):
+        self.commission_for_feature(feature)
         inputs = {
             "work_unit": feature,
             "intake_result": "analyze",
@@ -297,6 +374,356 @@ class TaskBoundCommitTest(unittest.TestCase):
             / ".specify/workflows/runs"
             / json.loads(started.stdout)["run_id"]
         )
+
+    def issue_for_feature(self, feature):
+        text = (self.workspace / feature / "tasks.md").read_text()
+        match = re.search(r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)", text)
+        self.assertIsNotNone(match, text[:200])
+        return f"{match[1].lower()}#{int(match[2])}"
+
+    def commission(
+        self,
+        issue,
+        workflow="owner-sdd",
+        feature=None,
+        tasks=(),
+        route=None,
+        investigation_identity=None,
+    ):
+        investigation_identity = investigation_identity or issue
+        cache = getattr(self, "_investigation_ids", None)
+        if cache is None:
+            cache = self._investigation_ids = {}
+        if investigation_identity in cache:
+            investigation_id = cache[investigation_identity]
+        else:
+            result, investigation = self.flow(
+                "start",
+                "--workflow",
+                "systemic-investigation",
+                investigation_identity,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            investigation_id = investigation["run_id"]
+            cache[investigation_identity] = investigation_id
+        if route is None:
+            route = {
+                "kind": "start",
+                "workflow": workflow,
+                "work_unit": issue,
+                "feature": feature,
+                "tasks": list(tasks),
+            }
+        remote = self.git("remote", "get-url", "origin")
+        slug_match = re.search(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$", remote)
+        native = self.git("config", "--get", "--bool", "speckit.nativeGit") == "true"
+        if (
+            slug_match and slug_match[1].lower().startswith("dzackgarza/") and native
+        ) or (slug_match and slug_match[1].lower() == "dzackgarza/chat-on-steroids"):
+            delivery = {
+                "kind": "native-main",
+                "remote": "origin",
+                "ref": "refs/heads/main",
+            }
+        else:
+            delivery = {"kind": "existing-workflow-delivery", "workflow": workflow}
+        sealed = fixture_commission(
+            investigation_run=investigation_id,
+            issue=issue,
+            workflow=workflow,
+            checkout=self.workspace.resolve(),
+            route=route,
+            feature=feature,
+            tasks=tasks,
+            delivery=delivery,
+        )
+        directory = self.workspace / ".specify/workflows/runs" / investigation_id
+        (directory / "commission.json").write_text(
+            json.dumps(sealed, sort_keys=True) + "\n"
+        )
+        (directory / "invalidation.json").unlink(missing_ok=True)
+        return investigation_id, sealed
+
+    def ready_tasks(self, feature):
+        documents = {}
+        for path in sorted((self.workspace / "specs").glob("*/tasks.md")):
+            text = path.read_text()
+            match = re.search(
+                r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)", text
+            )
+            issue = f"{match[1].lower()}#{int(match[2])}" if match else None
+            documents[str(path.parent.relative_to(self.workspace))] = (issue, text)
+
+        def task_marks(text):
+            marks = {}
+            prerequisites = {}
+            current = None
+            for line in text.splitlines():
+                box = re.match(r"- \[([ xX])\] \**(T\d+[a-z]?)\b", line)
+                if box:
+                    current = box[2]
+                    marks[current] = box[1] != " "
+                    prerequisites[current] = []
+                    continue
+                found = re.search(r"prerequisites\s*=\s*(\[.*?\])", line)
+                if found and current:
+                    prerequisites[current] = json.loads(found[1])
+            return marks, prerequisites
+
+        parsed = {name: task_marks(text) for name, (_, text) in documents.items()}
+
+        def complete(owner_feature, members):
+            def done(feature_name, task):
+                marks, _ = parsed.get(feature_name, ({}, {}))
+                return marks.get(task, False)
+
+            for ref in members:
+                if ":" in ref and "#" in ref:
+                    ref_issue, ref_task = ref.rsplit(":", 1)
+                    owner = next(
+                        (
+                            name
+                            for name, (issue, _) in documents.items()
+                            if issue == ref_issue.lower()
+                        ),
+                        None,
+                    )
+                    if owner is None or not done(owner, ref_task):
+                        return False
+                elif not done(owner_feature, ref):
+                    return False
+            return True
+
+        marks, prerequisites = parsed.get(feature, ({}, {}))
+        text = documents.get(feature, (None, ""))[1]
+        for line in text.splitlines():
+            heading = re.match(r"### Unit \S+: (.+)", line)
+            if not heading:
+                continue
+            members = [part.strip() for part in heading[1].split(",")]
+            if any(marks.get(task, True) for task in members):
+                continue
+            needed = [
+                ref
+                for task in members
+                for ref in prerequisites.get(task, [])
+                if ref not in members and not (":" not in ref and ref in members)
+            ]
+            if complete(feature, needed):
+                return members
+        return []
+
+    def commission_for_feature(self, feature, workflow="owner-sdd", tasks=None):
+        issue = self.issue_for_feature(feature)
+        if tasks is None:
+            tasks = tuple(self.ready_tasks(feature))
+        return self.commission(issue, workflow=workflow, feature=feature, tasks=tasks)
+
+    def test_uncommissioned_frozen_execute_guards_are_atomic(self):
+        def strip_guards(steps):
+            kept = []
+            for step in steps:
+                if str(step.get("id", "")).startswith("guard-commission"):
+                    continue
+                for key in ("steps", "then", "else"):
+                    if isinstance(step.get(key), list):
+                        step[key] = strip_guards(step[key])
+                kept.append(step)
+            return kept
+
+        definition = yaml.safe_load(
+            (REPOSITORY / "spec-kit/workflows/owner-sdd.yml").read_text()
+        )
+        definition["steps"] = strip_guards(definition["steps"])
+        frozen_dir = self.workspace / "frozen-workflow"
+        frozen_dir.mkdir()
+        (frozen_dir / "git-stage.py").symlink_to(HELPER)
+        frozen = frozen_dir / "owner-sdd.yml"
+        frozen.write_text(yaml.safe_dump(definition))
+        issue = "dzackgarza/fixture#1"
+        runs = self.workspace / ".specify/workflows/runs"
+
+        def run_count():
+            return len(list(runs.glob("*/state.json"))) if runs.is_dir() else 0
+
+        before = run_count()
+        result, _ = self.flow("start", "--workflow", "owner-sdd", issue)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(
+            f"speckit-flow start --workflow systemic-investigation {issue}",
+            result.stderr,
+        )
+        self.assertEqual(run_count(), before)
+        result, investigation = self.flow(
+            "start", "--workflow", "systemic-investigation", issue
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        investigation_id = investigation["run_id"]
+        before = run_count()
+        result, _ = self.flow("start", "--workflow", "owner-sdd", issue)
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"speckit-flow next {investigation_id}", result.stderr)
+        self.assertEqual(run_count(), before)
+
+        def frozen_run(**extra):
+            inputs = {
+                "work_unit": "specs/001-fixture",
+                "intake_result": "analyze",
+                "product_ideation_result": "framed",
+                "interaction_design_result": "proposed",
+                "product_design_review_result": "accepted",
+                "revise_spec_result": "retained",
+                "specification_review_result": "aligned",
+                "analyze_result": "consistent",
+                **extra,
+            }
+            started = subprocess.run(
+                [
+                    "specify",
+                    "workflow",
+                    "run",
+                    str(frozen),
+                    "--json",
+                    *[
+                        arg
+                        for k, v in inputs.items()
+                        for arg in ("--input", f"{k}={v}")
+                    ],
+                ],
+                cwd=self.workspace,
+                env=self.env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            if started.returncode:
+                failed_id = json.loads(started.stdout)["run_id"]
+                failed_state = json.loads((runs / failed_id / "state.json").read_text())
+                detail = failed_state["step_results"].get(
+                    failed_state["current_step_id"]
+                )
+                self.fail(started.stdout + started.stderr + json.dumps(detail))
+            return json.loads(started.stdout)["run_id"]
+
+        run_id = frozen_run()
+        run = runs / run_id
+        (run / "holder").write_text("old-holder\n")
+        (run / "handed").write_text("3\n")
+        (run / "binding.json").write_text(
+            json.dumps(
+                {
+                    "unit": "1",
+                    "tasks": ["T001"],
+                    "paths": ["first/**"],
+                    "feature": "specs/001-fixture",
+                    "base_sha": self.git("rev-parse", "HEAD"),
+                }
+            )
+            + "\n"
+        )
+
+        def snapshot(directory):
+            return {
+                name: (directory / name).read_bytes()
+                for name in (
+                    "holder",
+                    "handed",
+                    "binding.json",
+                    "state.json",
+                    "workflow.yml",
+                )
+                if (directory / name).is_file()
+            } | {
+                "HEAD": self.git("rev-parse", "HEAD").encode(),
+                "staged": self.git("diff", "--cached", "--name-only").encode(),
+                "status": self.git("status", "--porcelain").encode(),
+            }
+
+        before_bytes = snapshot(run)
+        result, state = self.flow("next", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(snapshot(run), before_bytes)
+        occurrence = state["occurrence_id"]
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+
+        def attempt(*args):
+            before_bytes = snapshot(run)
+            result, _ = self.flow(*args)
+            self.assertNotEqual(result.returncode, 0, (args, result.stdout))
+            self.assertIn(f"speckit-flow next {investigation_id}", result.stderr)
+            self.assertNotIn("assignment", result.stdout)
+            self.assertEqual(snapshot(run), before_bytes, args)
+            return result
+
+        attempt("next", run_id, "--holder", "ses_newholder0000001")
+        attempt("resume", run_id)
+        attempt("bind", run_id)
+        attempt(
+            "advance",
+            run_id,
+            occurrence,
+            "task_done",
+            "--path",
+            "first/a.txt",
+            "--message",
+            "T001 Write first/a.txt",
+        )
+        original_state = (run / "state.json").read_bytes()
+        waiting = json.loads(original_state)
+        waiting["status"] = "running"
+        waiting["current_step_id"] = "prepare-focused"
+        (run / "state.json").write_text(json.dumps(waiting))
+        before_bytes = snapshot(run)
+        prepared = subprocess.run(
+            ["python3", str(HELPER), "prepare-focused"],
+            cwd=self.workspace,
+            env={**self.env, "SPECKIT_PREPARE_RUN": run_id},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertNotEqual(prepared.returncode, 0, prepared.stdout)
+        self.assertIn(f"speckit-flow next {investigation_id}", prepared.stderr)
+        self.assertEqual(snapshot(run), before_bytes)
+        (run / "state.json").write_bytes(original_state)
+        investigation_id, _ = self.commission(
+            issue,
+            feature="specs/001-fixture",
+            tasks=("T001",),
+            route={"kind": "next", "run": run_id},
+        )
+        (self.workspace / "first").mkdir(exist_ok=True)
+        (self.workspace / "first/a.txt").write_text("first\n")
+        tasks_path = self.workspace / "specs/001-fixture/tasks.md"
+        tasks_path.write_text(
+            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
+        )
+        self.git("add", "first/a.txt", "specs/001-fixture/tasks.md")
+        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
+        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        result, state = self.flow("advance", run_id, occurrence, "executed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        (runs / investigation_id / "invalidation.json").write_text("{}\n")
+        before_bytes = snapshot(run)
+        result, _ = self.flow("advance", run_id, state["occurrence_id"], "converged")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(f"speckit-flow next {investigation_id}", result.stderr)
+        self.assertEqual(snapshot(run), before_bytes)
+        (run / "handed").write_text("3\n")
+        self.commission(
+            issue,
+            feature="specs/001-fixture",
+            tasks=("T001",),
+            route={"kind": "next", "run": run_id},
+        )
+        result, state = self.flow("next", run_id, "--holder", "ses_newholder0000001")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((run / "holder").read_text(), "ses_newholder0000001\n")
+        self.assertEqual((run / "handed").read_text(), "4\n")
+        contract = json.loads((run / "operation-contract.json").read_text())
+        self.assertEqual(state["operation_contract"]["sha256"], contract["sha256"])
+        self.assertIn(contract["sha256"], state["assignment"])
 
     def test_focused_preparation_returns_to_the_bound_unit_before_commit(self):
         run = self.native_run("specs/003-preparation")
@@ -391,6 +818,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("error:", attempts[2]["stderr"])
 
     def test_bind_respects_cross_feature_prerequisites(self):
+        self.commission_for_feature("specs/009-service")
         result, state = self.flow("start", "specs/009-service")
         self.assertEqual(result.returncode, 0, result.stderr)
         run = state["run_id"]
@@ -480,6 +908,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             assignment,
         )
         self.assertEqual((blocked / "binding.json").read_bytes(), original)
+        self.commission_for_feature(feature, tasks=("T002",))
         result, started = self.flow(*shlex.split(assignment["command"])[1:])
         self.assertEqual(result.returncode, 0, result.stderr)
         sibling = self.workspace / ".specify/workflows/runs" / started["run_id"]
@@ -544,7 +973,12 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertEqual(completed["status"], "completed", completed)
         _, exhausted = self.flow("assign", repository)
-        self.assertIsNone(exhausted["command"], exhausted)
+        self.assertTrue(
+            exhausted["command"].startswith(
+                "speckit-flow start --workflow systemic-investigation"
+            ),
+            exhausted,
+        )
         state = native(blocked)
         result, _ = self.flow(
             "unblock", blocked.name, occurrence(state), "Compiler fixture restored"
@@ -576,6 +1010,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("010-recording/tasks.md:T003", refused.stderr)
         self.assertFalse((run / "binding.json").exists())
         self.land(other, recorder, "T003", "executed")
+        self.commission_for_feature(service, tasks=("T003",))
         result, unit = self.flow("bind", run.name)
         self.assertEqual(unit["tasks"], ["T003"], result.stderr)
 
@@ -717,6 +1152,7 @@ class TaskBoundCommitTest(unittest.TestCase):
                 "order = 1", "order = 3"
             )
         )
+        self.commission_for_feature(feature, tasks=("T001", "T002"))
         result, unit = self.flow("bind", run.name)
         self.assertEqual(unit["tasks"], ["T001", "T002"], result.stderr)
         path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
@@ -737,6 +1173,41 @@ class TaskBoundCommitTest(unittest.TestCase):
         waiting["inputs"]["decompositions"] = ""
         waiting["current_step_id"] = "await-decomposition"
         state.write_text(json.dumps(waiting))
+        started = subprocess.run(
+            [
+                "specify",
+                "workflow",
+                "run",
+                str(REPOSITORY / "spec-kit/workflows/systemic-investigation.yml"),
+                "--input",
+                f"work_unit={self.issue_for_feature('specs/001-fixture')}",
+                "--json",
+            ],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        investigation_id = json.loads(started.stdout)["run_id"]
+        sealed = fixture_commission(
+            investigation_run=investigation_id,
+            issue=self.issue_for_feature("specs/001-fixture"),
+            workflow="owner-sdd",
+            checkout=self.workspace.resolve(),
+            route={"kind": "next", "run": run_id},
+            feature="specs/001-fixture",
+            tasks=("T001",),
+            delivery={
+                "kind": "native-main",
+                "remote": "origin",
+                "ref": "refs/heads/main",
+            },
+        )
+        (runs / investigation_id / "commission.json").write_text(
+            json.dumps(sealed, sort_keys=True) + "\n"
+        )
         refused, _ = self.flow("bind", run_id)
         self.assertEqual(refused.returncode, 1, refused.stderr)
         self.assertEqual(
@@ -970,6 +1441,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             check=True,
         )
 
+        self.commission_for_feature("specs/001-fixture", tasks=("T002",))
         result, _ = self.flow("bind", run_id)
         self.assertEqual(
             json.loads((run / "binding.json").read_text())["tasks"], ["T002"]
@@ -1003,7 +1475,121 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("merge-base", "--is-ancestor", second, "FETCH_HEAD")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
+    def test_assignment_routes_no_plan_investigation_then_reviewed_repair(self):
+        repository = "dzackgarza/chat-on-steroids"
+        result, selection = self.flow("assign", repository)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNotNone(selection.get("command"), selection)
+        issue = selection["issue"]
+        slug, number = issue.rsplit("#", 1)
+        self.assertTrue(
+            selection["command"].startswith(
+                "speckit-flow start --workflow systemic-investigation"
+            ),
+            selection,
+        )
+        self.assertIn(issue, selection["command"])
+        result, investigation = self.flow(*shlex.split(selection["command"])[1:])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        investigation_id = investigation["run_id"]
+        feature = "specs/099-noplan"
+        sealed = fixture_commission(
+            investigation_run=investigation_id,
+            issue=issue,
+            workflow="owner-sdd",
+            checkout=self.workspace.resolve(),
+            route={
+                "kind": "start",
+                "workflow": "owner-sdd",
+                "work_unit": issue,
+                "feature": feature,
+                "tasks": ["T001"],
+            },
+            feature=feature,
+            tasks=("T001",),
+            delivery={
+                "kind": "native-main",
+                "remote": "origin",
+                "ref": "refs/heads/main",
+            },
+        )
+        investigation_dir = (
+            self.workspace / ".specify/workflows/runs" / investigation_id
+        )
+        (investigation_dir / "commission.json").write_text(
+            json.dumps(sealed, sort_keys=True) + "\n"
+        )
+        result, selection = self.flow("assign", repository)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(selection.get("issue"), issue, selection)
+        self.assertIn("start", selection["command"])
+        self.assertNotIn("systemic-investigation", selection["command"])
+        plan = self.workspace / feature
+        plan.mkdir()
+        (plan / "tasks.md").write_text(
+            task_document(
+                int(number),
+                [
+                    (
+                        "T001",
+                        " ",
+                        "first/**",
+                        [],
+                        "Write first/a.txt",
+                        "Read the first file",
+                    )
+                ],
+            ).replace("dzackgarza/fixture", slug)
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(plan / "tasks.md"))
+        self.git("commit", "-qm", "Plan the fixture issue")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        result, state = self.flow(*shlex.split(selection["command"])[1:])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, state = self.flow(
+            "advance", run_id, state["occurrence_id"], TO_EXECUTE[0]
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result, _ = self.flow("bind", run_id, "--feature", feature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for verdict in TO_EXECUTE[1:]:
+            result, state = self.flow(
+                "advance", run_id, state["occurrence_id"], verdict
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        reviewed = json.loads((run / "state.json").read_text())["step_results"]
+        self.assertEqual(
+            reviewed["review-product-design"]["output"]["choice"], "accepted"
+        )
+        self.assertEqual(
+            reviewed["review-specification"]["output"]["choice"], "aligned"
+        )
+        (self.workspace / "first").mkdir(exist_ok=True)
+        (self.workspace / "first/a.txt").write_text("first\n")
+        tasks_path = plan / "tasks.md"
+        tasks_path.write_text(
+            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
+        )
+        self.git("add", "first/a.txt", str(tasks_path))
+        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
+        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        tested = self.git("rev-parse", "HEAD")
+        self.git("fetch", "-q", "origin", "main")
+        self.git("merge-base", "--is-ancestor", tested, "FETCH_HEAD")
+        self.assertIn(
+            "Spec-Kit-Tasks: T001",
+            self.git("show", "-s", "--format=%B", tested),
+        )
+
     def test_suffixed_planner_task_binds_in_declared_order(self):
+        self.commission_for_feature("specs/002-suffixed")
         result, state = self.flow("start", "specs/002-suffixed")
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
@@ -1032,6 +1618,17 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("source route", result.stderr)
 
     def test_red_regression_commits_without_binding(self):
+        self.commission(
+            "dzackgarza/fixture#1",
+            route={
+                "kind": "start",
+                "workflow": "owner-sdd",
+                "work_unit": "dzackgarza/fixture#1",
+                "feature": None,
+                "tasks": [],
+            },
+            investigation_identity="fixture red regression",
+        )
         result, state = self.flow("start", "fixture red regression")
         run = self.workspace / ".specify/workflows/runs" / state["run_id"]
         result, state = self.flow(
@@ -1116,6 +1713,17 @@ class TaskBoundCommitTest(unittest.TestCase):
             cwd=upstream,
             env=self.env,
             check=True,
+        )
+        self.commission(
+            "dzackgarza/fixture#1",
+            route={
+                "kind": "start",
+                "workflow": "owner-sdd",
+                "work_unit": "dzackgarza/fixture#1",
+                "feature": None,
+                "tasks": [],
+            },
+            investigation_identity="fixture isolated red regression",
         )
         result, state = self.flow("start", "fixture isolated red regression")
         self.assertEqual(result.returncode, 0, result.stderr)

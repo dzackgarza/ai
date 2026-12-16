@@ -232,6 +232,15 @@ steps:
     type: if
     condition: '{{ steps.plan.output.choice == ''change'' }}'
     then:
+    - id: guard-commission-implement
+      type: shell
+      strict: true
+      timeout: 120
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: guard-commission-implement
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
     - id: implement
       type: gate
       verdict_input: implement_result

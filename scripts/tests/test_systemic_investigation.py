@@ -46,9 +46,15 @@ def configuration(
 ):
     return si.EffectiveConfiguration(
         locator=si.EvidenceLocator("opencode debug agents effective permissions"),
-        orchestrator_question=effective("orchestrator", "question", question_resolved, denials=question_denials),
-        orchestrator_edit=effective("orchestrator", "edit", edit_resolved, denials=edit_denials),
-        general_question=effective("general", "question", general_resolved, matched="question"),
+        orchestrator_question=effective(
+            "orchestrator", "question", question_resolved, denials=question_denials
+        ),
+        orchestrator_edit=effective(
+            "orchestrator", "edit", edit_resolved, denials=edit_denials
+        ),
+        general_question=effective(
+            "general", "question", general_resolved, matched="question"
+        ),
     )
 
 
@@ -60,7 +66,9 @@ def incident(action="question", incident_id="dzackgarza/ai#141-f1", child_count=
             record_type="session_part",
             session_id=si.SessionId(SESSION),
             action=action,
-            locator=si.EvidenceLocator(f"session_part {action} invocation in {SESSION}"),
+            locator=si.EvidenceLocator(
+                f"session_part {action} invocation in {SESSION}"
+            ),
         ),
         outcome=si.ModalOutcome(
             record_type="session_v2",
@@ -94,7 +102,9 @@ def commission(admission, checkout, workflow="owner-sdd"):
         delivery=si.NativeMainDelivery(remote="origin"),
         original_operation=si.OriginalOperation(
             operation=("opencode", "debug", "agents"),
-            expected_evidence=(si.EvidenceLocator("effective permissions for orchestrator"),),
+            expected_evidence=(
+                si.EvidenceLocator("effective permissions for orchestrator"),
+            ),
         ),
     )
 
@@ -104,7 +114,9 @@ class SystemicInvestigationTest(unittest.TestCase):
         claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
         owner = harness_owner()
         evidence = incident()
-        decision = si.observe_permission_admission(evidence, configuration(), claim, owner)
+        decision = si.observe_permission_admission(
+            evidence, configuration(), claim, owner
+        )
         self.assertIsInstance(decision, si.F1MechanicalMatch)
         self.assertEqual(decision.conclusion, claim)
         self.assertEqual(decision.owner, owner)
@@ -118,19 +130,31 @@ class SystemicInvestigationTest(unittest.TestCase):
         )
         denied = si.observe_permission_admission(
             evidence,
-            configuration(question_denials=(si.PermissionRule(action="question", resource="*", effect="deny"),)),
+            configuration(
+                question_denials=(
+                    si.PermissionRule(action="question", resource="*", effect="deny"),
+                )
+            ),
             claim,
             owner,
         )
         self.assertEqual(denied, si.PredicateUnsettled(reason="conflicting"))
-        short = si.observe_permission_admission(incident(child_count=5), configuration(), claim, owner)
+        short = si.observe_permission_admission(
+            incident(child_count=5), configuration(), claim, owner
+        )
         self.assertEqual(short, si.PredicateUnsettled(reason="conflicting"))
-        general_allowed = si.observe_permission_admission(evidence, configuration(general_resolved="allow"), claim, owner)
+        general_allowed = si.observe_permission_admission(
+            evidence, configuration(general_resolved="allow"), claim, owner
+        )
         self.assertEqual(general_allowed, si.PredicateUnsettled(reason="conflicting"))
 
         edit_claim = si.PermissionAdmittedAction(agent="orchestrator", action="edit")
-        edit_evidence = incident(action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2)
-        edit_decision = si.observe_permission_admission(edit_evidence, configuration(), edit_claim, owner)
+        edit_evidence = incident(
+            action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2
+        )
+        edit_decision = si.observe_permission_admission(
+            edit_evidence, configuration(), edit_claim, owner
+        )
         self.assertIsInstance(edit_decision, si.F2MechanicalMatch)
         self.assertEqual(edit_decision.conclusion, edit_claim)
         self.assertEqual(edit_decision.owner, owner)
@@ -143,7 +167,11 @@ class SystemicInvestigationTest(unittest.TestCase):
         self.assertEqual(out_of_scope, si.PredicateUnsettled(reason="unrecognized"))
         edit_denied = si.observe_permission_admission(
             edit_evidence,
-            configuration(edit_denials=(si.PermissionRule(action="edit", resource="*", effect="deny"),)),
+            configuration(
+                edit_denials=(
+                    si.PermissionRule(action="edit", resource="*", effect="deny"),
+                )
+            ),
             edit_claim,
             owner,
         )
@@ -159,11 +187,19 @@ class SystemicInvestigationTest(unittest.TestCase):
             kind="worker-capacity",
             locator=si.EvidenceLocator("unprocessed completed child returns"),
         )
-        unsettled = si.observe_permission_admission(incident(), configuration(), claim, owner)
-        self.assertEqual(unsettled, si.PredicateUnsettled(reason="different-claim-or-owner"))
+        unsettled = si.observe_permission_admission(
+            incident(), configuration(), claim, owner
+        )
+        self.assertEqual(
+            unsettled, si.PredicateUnsettled(reason="different-claim-or-owner")
+        )
         canonical = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-        wrong_owner = si.observe_permission_admission(incident(), configuration(), canonical, owner)
-        self.assertEqual(wrong_owner, si.PredicateUnsettled(reason="different-claim-or-owner"))
+        wrong_owner = si.observe_permission_admission(
+            incident(), configuration(), canonical, owner
+        )
+        self.assertEqual(
+            wrong_owner, si.PredicateUnsettled(reason="different-claim-or-owner")
+        )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             investigation = "a1b2c3"
@@ -171,7 +207,9 @@ class SystemicInvestigationTest(unittest.TestCase):
             run_dir.mkdir(parents=True)
             evidence = incident()
             (run_dir / "incident.json").write_text(evidence.model_dump_json())
-            (run_dir / "configuration.json").write_text(configuration().model_dump_json())
+            (run_dir / "configuration.json").write_text(
+                configuration().model_dump_json()
+            )
             (run_dir / "claim.json").write_text(claim.model_dump_json())
             (run_dir / "owner.json").write_text(owner.model_dump_json())
             observed = subprocess.run(
@@ -193,7 +231,9 @@ class SystemicInvestigationTest(unittest.TestCase):
                 ),
                 predictions=("Absent returns predicts zero completed children",),
                 observations=("Six completed child records are unprocessed",),
-                eliminations=("Absent Worker returns contradicted by six completed children",),
+                eliminations=(
+                    "Absent Worker returns contradicted by six completed children",
+                ),
                 claim=claim,
                 owner=owner,
                 evidence=(
@@ -240,7 +280,9 @@ class SystemicInvestigationTest(unittest.TestCase):
                             {
                                 "verdict": "repair",
                                 "request_sha256": sha,
-                                "findings": ["Premise contradicted by six completed children"],
+                                "findings": [
+                                    "Premise contradicted by six completed children"
+                                ],
                                 "evidence": ["outcome session_v2 completed children"],
                             }
                         ),
@@ -248,7 +290,9 @@ class SystemicInvestigationTest(unittest.TestCase):
                     }
                 )
             )
-            adverse = si.load_review_assessment(request_dir, root / "runs", si.RunId(investigation))
+            adverse = si.load_review_assessment(
+                request_dir, root / "runs", si.RunId(investigation)
+            )
             self.assertIsInstance(adverse, si.AdverseCausalAssessment)
             self.assertEqual(adverse.verdict, "repair")
             self.assertEqual(adverse.request_sha256.root, sha)
@@ -271,7 +315,9 @@ class SystemicInvestigationTest(unittest.TestCase):
                     }
                 )
             )
-            accepted = si.load_review_assessment(request_dir, root / "runs", si.RunId(investigation))
+            accepted = si.load_review_assessment(
+                request_dir, root / "runs", si.RunId(investigation)
+            )
             self.assertIsInstance(accepted, si.AcceptedCausalAssessment)
             self.assertEqual(accepted.conclusion, claim)
             self.assertEqual(accepted.owner, owner)
@@ -280,7 +326,9 @@ class SystemicInvestigationTest(unittest.TestCase):
 
     def test_commission_is_owner_bound_and_review_user_isolated(self):
         claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-        decision = si.observe_permission_admission(incident(), configuration(), claim, harness_owner())
+        decision = si.observe_permission_admission(
+            incident(), configuration(), claim, harness_owner()
+        )
         self.assertIsInstance(decision, si.F1MechanicalMatch)
         with tempfile.TemporaryDirectory() as directory:
             checkout = Path(directory).resolve()
@@ -319,8 +367,12 @@ class SystemicInvestigationTest(unittest.TestCase):
                 )
             tampered = sealed.model_dump(mode="json")
             tampered["commission"]["evidence"] = ["tampered evidence locator"]
-            tampered["commission"]["admission"]["evidence"] = ["tampered evidence locator"]
-            tampered_sealed = si.SealedCommission.model_validate_json(json.dumps(tampered))
+            tampered["commission"]["admission"]["evidence"] = [
+                "tampered evidence locator"
+            ]
+            tampered_sealed = si.SealedCommission.model_validate_json(
+                json.dumps(tampered)
+            )
             with self.assertRaises(ValueError):
                 si.validate_commission_for(
                     tampered_sealed,
@@ -366,14 +418,18 @@ class SystemicInvestigationTest(unittest.TestCase):
                     owner=harness_owner(),
                     evidence=(si.EvidenceLocator("evidence locator"),),
                 )
-            invalidation = si.invalidate_commission(sealed, si.EvidenceLocator("counterevidence locator"))
+            invalidation = si.invalidate_commission(
+                sealed, si.EvidenceLocator("counterevidence locator")
+            )
             self.assertEqual(invalidation.error, si.AdmissionCounterevidence())
             self.assertEqual(invalidation.commission_sha256, sealed.sha256)
 
     def test_same_issue_investigation_repair_association(self):
         with tempfile.TemporaryDirectory(prefix="systemic-association-") as directory:
             workspace = Path(directory) / "work"
-            subprocess.run(["git", "init", "-q", "-b", "main", str(workspace)], check=True)
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main", str(workspace)], check=True
+            )
             env = {
                 **os.environ,
                 "SPECIFY_INIT_DIR": str(workspace),
@@ -383,6 +439,10 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "GIT_COMMITTER_NAME": "fixture",
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
             }
+            env.pop("GIT_INDEX_FILE", None)
+            env.pop("SPECKIT_GIT_RUN", None)
+            env.pop("SPECKIT_GIT_STEP", None)
+            env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
             (workspace / ".specify").mkdir()
             (workspace / ".specify/integration.json").write_text(
                 json.dumps(
@@ -390,7 +450,9 @@ class SystemicInvestigationTest(unittest.TestCase):
                         "version": "1.4.4",
                         "integration_state_schema": 1,
                         "installed_integrations": ["claude"],
-                        "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
+                        "integration_settings": {
+                            "claude": {"script": "sh", "invoke_separator": "-"}
+                        },
                         "integration": "claude",
                         "default_integration": "claude",
                     }
@@ -407,12 +469,52 @@ class SystemicInvestigationTest(unittest.TestCase):
                     text=True,
                     timeout=60,
                 )
-                state = json.loads(result.stdout) if result.stdout.strip().startswith("{") else None
+                state = (
+                    json.loads(result.stdout)
+                    if result.stdout.strip().startswith("{")
+                    else None
+                )
                 return result, state
 
             def run_count():
                 runs = workspace / ".specify/workflows/runs"
                 return len(list(runs.glob("*/state.json"))) if runs.is_dir() else 0
+
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(workspace),
+                    "remote",
+                    "add",
+                    "origin",
+                    "https://github.com/dzackgarza/ai.git",
+                ],
+                check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(workspace), "config", "speckit.nativeGit", "true"],
+                check=True,
+            )
+            result, investigation = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
+            decision = si.observe_permission_admission(
+                incident(), configuration(), claim, harness_owner()
+            )
+            sealed = si.seal_commission(
+                commission(decision, workspace.resolve()), decision
+            )
+            (
+                workspace
+                / ".specify/workflows/runs"
+                / investigation["run_id"]
+                / "commission.json"
+            ).write_text(
+                json.dumps(sealed.model_dump(mode="json"), sort_keys=True) + "\n"
+            )
 
             result, implementation = flow(
                 "start",
@@ -424,28 +526,44 @@ class SystemicInvestigationTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             implementation_id = implementation["run_id"]
-            implementation_dir = workspace / ".specify/workflows/runs" / implementation_id
+            implementation_dir = (
+                workspace / ".specify/workflows/runs" / implementation_id
+            )
             holder_bytes = (implementation_dir / "holder").read_bytes()
             state_bytes = (implementation_dir / "state.json").read_bytes()
             self.assertEqual(holder_bytes, b"old-holder\n")
 
-            result, investigation = flow("start", "--workflow", "systemic-investigation", "dzackgarza/ai#141")
+            result, investigation = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             investigation_id = investigation["run_id"]
             self.assertNotEqual(investigation_id, implementation_id)
-            result, resumed = flow("start", "--workflow", "systemic-investigation", "dzackgarza/ai#141")
+            result, resumed = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(resumed["run_id"], investigation_id)
 
             claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-            decision = si.observe_permission_admission(incident(), configuration(), claim, harness_owner())
-            sealed = si.seal_commission(commission(decision, workspace.resolve()), decision)
+            decision = si.observe_permission_admission(
+                incident(), configuration(), claim, harness_owner()
+            )
+            sealed = si.seal_commission(
+                commission(decision, workspace.resolve()), decision
+            )
             investigation_dir = workspace / ".specify/workflows/runs" / investigation_id
-            (investigation_dir / "commission.json").write_text(json.dumps(sealed.model_dump(mode="json"), sort_keys=True) + "\n")
+            (investigation_dir / "commission.json").write_text(
+                json.dumps(sealed.model_dump(mode="json"), sort_keys=True) + "\n"
+            )
             self.assertEqual((implementation_dir / "holder").read_bytes(), holder_bytes)
-            self.assertEqual((implementation_dir / "state.json").read_bytes(), state_bytes)
+            self.assertEqual(
+                (implementation_dir / "state.json").read_bytes(), state_bytes
+            )
 
-            result, admitted = flow("start", "--workflow", "owner-sdd", "dzackgarza/ai#141")
+            result, admitted = flow(
+                "start", "--workflow", "owner-sdd", "dzackgarza/ai#141"
+            )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(admitted["run_id"], implementation_id)
             self.assertEqual((implementation_dir / "holder").read_bytes(), holder_bytes)
@@ -473,16 +591,22 @@ class SystemicInvestigationTest(unittest.TestCase):
                 text=True,
                 timeout=60,
             )
-            self.assertEqual(duplicate.returncode, 0, duplicate.stderr + duplicate.stdout)
+            self.assertEqual(
+                duplicate.returncode, 0, duplicate.stderr + duplicate.stdout
+            )
             self.assertEqual(run_count(), before + 1)
-            result, _ = flow("start", "--workflow", "systemic-investigation", "dzackgarza/ai#141")
+            result, _ = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(run_count(), before + 1)
             result, _ = flow("start", "--workflow", "owner-sdd", "dzackgarza/ai#141")
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(run_count(), before + 1)
             self.assertEqual((implementation_dir / "holder").read_bytes(), holder_bytes)
-            self.assertEqual((implementation_dir / "state.json").read_bytes(), state_bytes)
+            self.assertEqual(
+                (implementation_dir / "state.json").read_bytes(), state_bytes
+            )
 
 
 if __name__ == "__main__":

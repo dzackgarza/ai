@@ -122,6 +122,7 @@ test-native-unit-acceptance:
     [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
     case "$tasks" in
         T001) just _accept-049-t001 ;;
+        T002) just _accept-049-t002 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -150,6 +151,57 @@ _accept-049-t001:
     run_case same-issue-association just test-systemic-investigation SystemicInvestigationTest.test_same_issue_investigation_repair_association
     run_case strict-models just test-native-operations NativeOperationTypeTest.test_strict_models_reject_illegal_states
     run_case commit-message just test-task-bound-commits TaskBoundCommitTest.test_commit_message_file_selects_and_blocks_native_unit_acceptance
+
+[private]
+_accept-049-t002:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T002-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case frozen-guards just test-task-bound-commits TaskBoundCommitTest.test_uncommissioned_frozen_execute_guards_are_atomic
+    run_case no-plan-route just test-task-bound-commits TaskBoundCommitTest.test_assignment_routes_no_plan_investigation_then_reviewed_repair
+    run_case commission-admits just test-native-operations NativeOperationTypeTest.test_commission_admits_before_verify_enforcement
+    run_case initial-contract just test-native-operations NativeOperationTypeTest.test_initial_contract_is_required_and_reaches_worker
+    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+    run_case focused-preparation just test-task-bound-commits TaskBoundCommitTest.test_focused_preparation_returns_to_the_bound_unit_before_commit
+    run_case bind-cross-feature just test-task-bound-commits TaskBoundCommitTest.test_bind_respects_cross_feature_prerequisites
+    run_case landed-provider just test-task-bound-commits TaskBoundCommitTest.test_only_a_landed_provider_releases_cutover
+    run_case commit-rechecks just test-task-bound-commits TaskBoundCommitTest.test_commit_rechecks_the_provider
+    run_case grouped-returned just test-task-bound-commits TaskBoundCommitTest.test_grouped_returned_work
+    run_case bind-decomposition just test-task-bound-commits TaskBoundCommitTest.test_bind_after_consumed_decomposition
+    run_case explicit-checkpoint just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
+    run_case suffixed-planner just test-task-bound-commits TaskBoundCommitTest.test_suffixed_planner_task_binds_in_declared_order
+    run_case route-without-tasks just test-task-bound-commits TaskBoundCommitTest.test_route_without_task_list_has_no_binding
+    run_case convergence-audit just test-speckit-recovery OwnerWorkflowGateTest.test_convergence_reaches_audit_gate_without_codex_cli
+    run_case unit-lands-peer just test-speckit-recovery OwnerWorkflowGateTest.test_unit_lands_when_another_writer_publishes_first
+    run_case ordered-units just test-speckit-recovery OwnerWorkflowGateTest.test_workflow_commits_and_pushes_each_task_unit_in_order
+    run_case exhausted-writing just test-speckit-recovery OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
+    run_case landed-waits just test-speckit-recovery OwnerWorkflowGateTest.test_landed_task_unit_waits_for_the_next_unit
+    run_case too-large just test-speckit-recovery OwnerWorkflowGateTest.test_too_large_unit_stops_implementation_until_its_decomposition_completes
+    run_case planning-flaw just test-speckit-recovery OwnerWorkflowGateTest.test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor
+    run_case native-retry-gate just test-speckit-recovery OwnerWorkflowGateTest.test_native_start_and_next_return_the_retry_gate
+    run_case research-fixed-task just test-research-task-workflow ResearchTaskWorkflowTest.test_fixed_task_review_recovery_and_publication
+    run_case research-frozen-result just test-research-task-workflow ResearchTaskWorkflowTest.test_frozen_result_consumer_recovers_completed_native_review
+    run_case research-external-delivery just test-research-task-workflow ResearchTaskWorkflowTest.test_external_delivery_requires_independent_acceptance
+    run_case research-obstruction just test-research-task-workflow ResearchTaskWorkflowTest.test_obstruction_returns_to_scouting_without_using_an_attempt
+    run_case research-statement-required just test-research-task-workflow ResearchTaskWorkflowTest.test_mathematical_proof_requires_completed_statement_workflow
+    run_case research-feature-change just test-research-task-workflow ResearchTaskWorkflowTest.test_changed_bound_feature_artifact_returns_to_planning
+    run_case research-planner-reviews just test-research-task-workflow ResearchTaskWorkflowTest.test_planner_reviews_and_publication
+    run_case research-planning-rejections just test-research-task-workflow ResearchTaskWorkflowTest.test_planning_rejections_require_the_affected_independent_review
+    run_case repository-assignment just test-repository-assignment
 
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
@@ -348,7 +400,13 @@ setup-openmath-os:
 
 [doc("Exercise recovery through the native workflow CLI.")]
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
-    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ "{{ case }}" == "OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor" ]]; then
+        uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+    else
+        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+    fi
 
 [doc("Exercise the native scoped installation boundary in a disposable checkout.")]
 test-install-delivered-source:
@@ -360,7 +418,7 @@ test-publication-config-boundary:
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
 [doc("Exercise systemic causal admission, commissions and same-issue association, or one exact case.")]
 test-systemic-investigation case="":
@@ -372,11 +430,11 @@ test-native-operations case="":
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
-    @timeout --signal=TERM --kill-after=5s 120s python3 "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
+    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
-    python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 450s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_research_task_workflow.py" {{ case }}
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":

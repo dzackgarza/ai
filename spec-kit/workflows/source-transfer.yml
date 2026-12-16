@@ -88,6 +88,15 @@ steps:
     != ''delivered'' }}'
   max_iterations: 10
   steps:
+  - id: guard-commission-transfer
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: guard-commission-transfer
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
   - id: transfer
     type: gate
     verdict_input: transfer_result

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,61 @@ import tempfile
 import unittest
 
 import yaml
+
+
+def fixture_commission(
+    *,
+    investigation_run,
+    issue,
+    workflow,
+    checkout,
+    route,
+    feature=None,
+    tasks=(),
+    delivery,
+):
+    slug = issue.split("#", 1)[0]
+    review_run = "deadbeef" if investigation_run != "deadbeef" else "beefdead"
+    evidence = [f"{feature or issue} fixture causal evidence"]
+    conclusion = {
+        "kind": "narrative",
+        "premise": f"The {workflow} repair for {issue} is owned by its declared workflow",
+        "conclusion": f"Commission {workflow} for {issue}",
+    }
+    owner = {"kind": "workflow", "locator": f"{feature}/tasks.md" if feature else issue}
+    commission = {
+        "issue": issue,
+        "assignment": {"issue": issue, "feature": feature, "tasks": list(tasks)},
+        "admission": {
+            "kind": "accepted-independent-assessment",
+            "investigation_run": investigation_run,
+            "review_run": review_run,
+            "review_workflow": "review",
+            "review_status": "completed",
+            "request_sha256": "0" * 64,
+            "conclusion": conclusion,
+            "owner": owner,
+            "evidence": evidence,
+        },
+        "conclusion": conclusion,
+        "owner": owner,
+        "evidence": evidence,
+        "repository": slug,
+        "checkout": str(checkout),
+        "repair_workflow": workflow,
+        "route": route,
+        "delivery": delivery,
+        "original_operation": {
+            "operation": ["speckit-flow", "assign", slug],
+            "expected_evidence": [f"{issue} assignment"],
+        },
+        "red_regression": None,
+        "enforcement": "pending",
+    }
+    sha256 = hashlib.sha256(
+        json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    return {"commission": commission, "sha256": sha256}
 
 
 class ResearchTaskWorkflowTest(unittest.TestCase):
@@ -33,7 +89,12 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
         self.exercise("planning-repair")
 
     def test_obstruction_returns_to_scouting_without_using_an_attempt(self):
-        workflow = yaml.safe_load((Path(__file__).resolve().parents[2] / "spec-kit/workflows/research-task.yml").read_text())
+        workflow = yaml.safe_load(
+            (
+                Path(__file__).resolve().parents[2]
+                / "spec-kit/workflows/research-task.yml"
+            ).read_text()
+        )
 
         def walk(steps):
             for step in steps:
@@ -41,15 +102,26 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 for key in ("steps", "then", "else"):
                     yield from walk(step.get(key, []))
 
-        attempts = next(step for step in walk(workflow["steps"]) if step["id"] == "proof-attempts")
-        diagnosis = next(step for step in walk(attempts["steps"]) if step["id"] == "diagnose-attempt")
+        attempts = next(
+            step for step in walk(workflow["steps"]) if step["id"] == "proof-attempts"
+        )
+        diagnosis = next(
+            step for step in walk(attempts["steps"]) if step["id"] == "diagnose-attempt"
+        )
         self.assertIn("new_obstruction", diagnosis["options"])
         self.assertIn("scout.md", diagnosis["message"])
-        counters = [step["id"] for step in walk(attempts["steps"]) if step["type"] == "shell" and step["run"].rstrip().endswith('attempt "$NATIVE_RUN_ID"')]
+        counters = [
+            step["id"]
+            for step in walk(attempts["steps"])
+            if step["type"] == "shell"
+            and step["run"].rstrip().endswith('attempt "$NATIVE_RUN_ID"')
+        ]
         self.assertEqual(counters, ["count-attempt"])
         ids = [step["id"] for step in attempts["steps"]]
         self.assertEqual(ids[ids.index("solve-mathematical-task") + 1], "count-attempt")
-        branch = next(step for step in attempts["steps"] if step["id"] == "rejected-attempt")
+        branch = next(
+            step for step in attempts["steps"] if step["id"] == "rejected-attempt"
+        )
         self.assertNotIn("count-attempt", [step["id"] for step in walk(branch["then"])])
 
     def exercise(self, publication_kind):
@@ -70,22 +142,42 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 "GIT_COMMITTER_NAME": "Workflow fixture",
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
                 "SPECIFY_INIT_DIR": str(workspace),
-                "UV_CACHE_DIR": subprocess.check_output(["uv", "cache", "dir"], text=True).strip(),
-                "UV_PYTHON_INSTALL_DIR": os.environ.get("UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")),
+                "UV_CACHE_DIR": subprocess.check_output(
+                    ["uv", "cache", "dir"], text=True
+                ).strip(),
+                "UV_PYTHON_INSTALL_DIR": os.environ.get(
+                    "UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")
+                ),
             }
+            env.pop("GIT_INDEX_FILE", None)
+            env.pop("SPECKIT_GIT_RUN", None)
+            env.pop("SPECKIT_GIT_STEP", None)
+            env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
 
             def command(*args, cwd=workspace, data=None, ok=True, extra_env=None):
                 result = subprocess.run(
-                    list(map(str, args)), cwd=cwd, env={**env, **(extra_env or {})},
-                    input=data, capture_output=True, text=True, timeout=60,
+                    list(map(str, args)),
+                    cwd=cwd,
+                    env={**env, **(extra_env or {})},
+                    input=data,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
                 )
                 if ok:
                     detail = result.stdout + result.stderr
                     if result.returncode:
-                        for state_path in (workspace / ".specify/workflows/runs").glob("*/state.json"):
+                        for state_path in (workspace / ".specify/workflows/runs").glob(
+                            "*/state.json"
+                        ):
                             failed = json.loads(state_path.read_text())
                             if failed["status"] == "failed":
-                                detail += json.dumps(failed["step_results"].get(failed["current_step_id"]), indent=2)
+                                detail += json.dumps(
+                                    failed["step_results"].get(
+                                        failed["current_step_id"]
+                                    ),
+                                    indent=2,
+                                )
                     self.assertEqual(result.returncode, 0, detail)
                 return result
 
@@ -99,25 +191,59 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             (shared / "spec-kit/workflows").mkdir(parents=True)
             runner = shared / "scripts/speckit-flow"
             shutil.copy2(source / "scripts/speckit-flow", runner)
-            for name in ("lean_statement.py", "lean_actions.py"):
+            for name in (
+                "lean_statement.py",
+                "lean_actions.py",
+                "systemic_investigation.py",
+                "native_operations.py",
+            ):
                 shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
+            shutil.copy2(
+                source / "spec-kit/workflows/git-stage.py",
+                shared / "spec-kit/workflows/git-stage.py",
+            )
             helper = shared / "spec-kit/workflows/research-review.py"
             shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
-            (helper.parent / "research-review.allowed-signers").write_text(signer + "\n")
-            old_signer = (source / "spec-kit/workflows/research-review.allowed-signers").read_text().strip()
+            (helper.parent / "research-review.allowed-signers").write_text(
+                signer + "\n"
+            )
+            old_signer = (
+                (source / "spec-kit/workflows/research-review.allowed-signers")
+                .read_text()
+                .strip()
+            )
             helper_blobs = set()
-            shutil.copytree(source / "spec-kit/workflows/review-policies", helper.parent / "review-policies")
-            for name in ("research-task.yml", "research-plan.yml", "review.yml"):
+            shutil.copytree(
+                source / "spec-kit/workflows/review-policies",
+                helper.parent / "review-policies",
+            )
+            for name in (
+                "research-task.yml",
+                "research-plan.yml",
+                "review.yml",
+                "systemic-investigation.yml",
+            ):
                 workflow = (source / "spec-kit/workflows" / name).read_text()
-                helper_blobs.update(re.findall(r"cat-file blob ([0-9a-f]{40})", workflow))
+                helper_blobs.update(
+                    re.findall(r"cat-file blob ([0-9a-f]{40})", workflow)
+                )
                 (helper.parent / name).write_text(workflow.replace(old_signer, signer))
             if publication_kind == "legacy-result":
-                legacy = command("git", "show", "ea9b0915de8ac71cb55e47e9baaaab1359c0edc0:spec-kit/workflows/research-task.yml", cwd=source).stdout
+                legacy = command(
+                    "git",
+                    "show",
+                    "ea9b0915de8ac71cb55e47e9baaaab1359c0edc0:spec-kit/workflows/research-task.yml",
+                    cwd=source,
+                ).stdout
                 helper_blobs.update(re.findall(r"cat-file blob ([0-9a-f]{40})", legacy))
             command("git", "init", "-q", cwd=shared)
             for revision in helper_blobs:
-                content = command("git", "cat-file", "blob", revision, cwd=source).stdout
-                stored = command("git", "hash-object", "-w", "--stdin", cwd=shared, data=content).stdout.strip()
+                content = command(
+                    "git", "cat-file", "blob", revision, cwd=source
+                ).stdout
+                stored = command(
+                    "git", "hash-object", "-w", "--stdin", cwd=shared, data=content
+                ).stdout.strip()
                 self.assertEqual(stored, revision)
             command("git", "add", ".", cwd=shared)
             command("git", "commit", "-qm", "Native fixture", cwd=shared)
@@ -128,16 +254,30 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             feature_dir.mkdir(parents=True)
             spec = workspace / ".specify"
             (spec / "memory").mkdir(parents=True)
-            (spec / "memory/constitution.md").write_text("Follow the approved task order.\n")
-            (spec / "integration.json").write_text(json.dumps({
-                "version": "1.4.4", "integration_state_schema": 1,
-                "installed_integrations": ["claude"],
-                "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
-                "integration": "claude", "default_integration": "claude",
-            }))
+            (spec / "memory/constitution.md").write_text(
+                "Follow the approved task order.\n"
+            )
+            (spec / "integration.json").write_text(
+                json.dumps(
+                    {
+                        "version": "1.4.4",
+                        "integration_state_schema": 1,
+                        "installed_integrations": ["claude"],
+                        "integration_settings": {
+                            "claude": {"script": "sh", "invoke_separator": "-"}
+                        },
+                        "integration": "claude",
+                        "default_integration": "claude",
+                    }
+                )
+            )
             (workspace / ".gitignore").write_text(".specify/workflows/\n")
-            (feature_dir / "spec.md").write_text("Change the assigned source, preserving other work.\n")
-            (feature_dir / "plan.md").write_text("Implement in the order in tasks.md.\n")
+            (feature_dir / "spec.md").write_text(
+                "Change the assigned source, preserving other work.\n"
+            )
+            (feature_dir / "plan.md").write_text(
+                "Implement in the order in tasks.md.\n"
+            )
             roadmap = feature_dir / "category-versions.md"
             roadmap.write_text("Approved category order.\n")
             tasks = feature_dir / "tasks.md"
@@ -149,83 +289,235 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             command("git", "add", ".")
             command("git", "commit", "-qm", "Approved fixture")
             plan = command("git", "rev-parse", "HEAD").stdout.strip()
-            command("git", "remote", "add", "origin", "https://github.com/fixture/project")
+            command(
+                "git", "remote", "add", "origin", "https://github.com/fixture/project"
+            )
             bare = home / "remote.git"
             command("git", "init", "-q", "--bare", bare)
-            command("git", "config", f"url.{bare}.insteadOf", "https://github.com/fixture/project")
+            command(
+                "git",
+                "config",
+                f"url.{bare}.insteadOf",
+                "https://github.com/fixture/project",
+            )
             command("git", "push", "-q", "origin", "main")
             authority = "Local structural test fixture; not a real task approval or reviewer verdict."
             identity = feature + ":T001"
-            domain = "mathematical-research" if publication_kind == "missing-statement" else "software"
+            domain = (
+                "mathematical-research"
+                if publication_kind == "missing-statement"
+                else "software"
+            )
 
             def allocation(revision=plan):
                 return command(
-                    "python3", helper, "authorize", "fixture/project", "task", identity,
-                    feature, domain, authority, "T001", revision,
+                    "python3",
+                    helper,
+                    "authorize",
+                    "fixture/project",
+                    "task",
+                    identity,
+                    feature,
+                    domain,
+                    authority,
+                    "T001",
+                    revision,
                 ).stdout.strip()
 
+            def establish_commission(
+                task_ids=("T001",), work_unit=None, cwd=workspace, extra_env=None
+            ):
+                investigation = json.loads(
+                    command(
+                        runner,
+                        "start",
+                        "--workflow",
+                        "systemic-investigation",
+                        "fixture/project#1",
+                        cwd=cwd,
+                        extra_env=extra_env,
+                    ).stdout
+                )
+                sealed = fixture_commission(
+                    investigation_run=investigation["run_id"],
+                    issue="fixture/project#1",
+                    workflow="research-task",
+                    checkout=Path(cwd).resolve(),
+                    route={
+                        "kind": "start",
+                        "workflow": "research-task",
+                        "work_unit": work_unit or identity,
+                        "feature": feature,
+                        "tasks": list(task_ids),
+                    },
+                    feature=feature,
+                    tasks=tuple(task_ids),
+                    delivery={
+                        "kind": "existing-workflow-delivery",
+                        "workflow": "research-task",
+                    },
+                )
+                directory = (
+                    Path(cwd) / ".specify/workflows/runs" / investigation["run_id"]
+                )
+                (directory / "commission.json").write_text(
+                    json.dumps(sealed, sort_keys=True) + "\n"
+                )
+                (directory / "invalidation.json").unlink(missing_ok=True)
+                return investigation["run_id"]
+
             def start(revision=plan):
-                return json.loads(command(
-                    runner, "start", "--workflow", "research-task", "--feature", feature,
-                    "--tasks", "T001", "--plan-revision", revision, "--domain", domain,
-                    "--authority", authority, "--allocation", allocation(revision), identity,
-                ).stdout)
+                establish_commission()
+                return json.loads(
+                    command(
+                        runner,
+                        "start",
+                        "--workflow",
+                        "research-task",
+                        "--feature",
+                        feature,
+                        "--tasks",
+                        "T001",
+                        "--plan-revision",
+                        revision,
+                        "--domain",
+                        domain,
+                        "--authority",
+                        authority,
+                        "--allocation",
+                        allocation(revision),
+                        identity,
+                    ).stdout
+                )
 
             def advance(state, result, *extra):
-                return json.loads(command(
-                    runner, "advance", state["run_id"], state["occurrence_id"], result, *extra,
-                ).stdout)
+                return json.loads(
+                    command(
+                        runner,
+                        "advance",
+                        state["run_id"],
+                        state["occurrence_id"],
+                        result,
+                        *extra,
+                    ).stdout
+                )
 
             def fixture_review(directory, disposition, publication=None):
-                request = directory.relative_to(workspace) if directory.is_absolute() else directory
+                request = (
+                    directory.relative_to(workspace)
+                    if directory.is_absolute()
+                    else directory
+                )
 
                 def lanes():
-                    return json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
+                    return json.loads(
+                        (workspace / ".specify/workflows/lanes.json").read_text()
+                    )["."]
 
                 def author_lane():
-                    return next(entry for entry in lanes() if entry["run_id"] == request.parts[-3])
+                    return next(
+                        entry
+                        for entry in lanes()
+                        if entry["run_id"] == request.parts[-3]
+                    )
 
                 refused_early = author_lane()["status"] == "failed"
                 self.assertEqual(author_lane()["state"], "review_pending")
-                review = json.loads(command(
-                    runner, "start", "--workflow", "review", "--holder", "chat-reviewer", "--request", request, f"review:{request}",
-                ).stdout)
+                review = json.loads(
+                    command(
+                        runner,
+                        "start",
+                        "--workflow",
+                        "review",
+                        "--holder",
+                        "chat-reviewer",
+                        "--request",
+                        request,
+                        f"review:{request}",
+                    ).stdout
+                )
                 self.assertEqual(review["current_step_id"], "reconstruct", review)
                 self.assertEqual(author_lane()["state"], "review_running")
                 self.assertEqual(
-                    [(entry["holder"], entry["request"]) for entry in lanes() if entry["run_id"] == review["run_id"]],
+                    [
+                        (entry["holder"], entry["request"])
+                        for entry in lanes()
+                        if entry["run_id"] == review["run_id"]
+                    ],
                     [("chat-reviewer", str(request))],
                 )
-                policies = json.loads((workspace / request / "policies.json").read_text())
-                (workspace / request / "reconstruction.md").write_text("Fixture reconstruction; not a real reading.\n")
+                policies = json.loads(
+                    (workspace / request / "policies.json").read_text()
+                )
+                (workspace / request / "reconstruction.md").write_text(
+                    "Fixture reconstruction; not a real reading.\n"
+                )
                 review = advance(review, "written")
                 self.assertEqual(review["current_step_id"], "judge", review)
-                failed = None if disposition == "accepted" else next(
-                    policy["id"] for policy in policies if policy["on_fail"] == disposition
+                failed = (
+                    None
+                    if disposition == "accepted"
+                    else next(
+                        policy["id"]
+                        for policy in policies
+                        if policy["on_fail"] == disposition
+                    )
                 )
-                judged = {"policies": [
-                    {"policy": policy["id"], "result": "fail", "evidence": ["Local fixture source"], "finding": "Fixture correction"}
-                    if policy["id"] == failed else
-                    {"policy": policy["id"], "result": "pass", "evidence": ["Local fixture source"]}
-                    for policy in policies
-                ]}
+                judged = {
+                    "policies": [
+                        {
+                            "policy": policy["id"],
+                            "result": "fail",
+                            "evidence": ["Local fixture source"],
+                            "finding": "Fixture correction",
+                        }
+                        if policy["id"] == failed
+                        else {
+                            "policy": policy["id"],
+                            "result": "pass",
+                            "evidence": ["Local fixture source"],
+                        }
+                        for policy in policies
+                    ]
+                }
                 if publication:
                     judged["publication"] = publication
                 (workspace / request / "findings.json").write_text(json.dumps(judged))
                 review = advance(review, "judged")
                 self.assertEqual(review["status"], "completed", review)
-                self.assertEqual(author_lane()["state"], "failed" if refused_early else "review_issued")
-                self.assertNotIn(review["run_id"], [entry["run_id"] for entry in lanes()])
+                self.assertEqual(
+                    author_lane()["state"],
+                    "failed" if refused_early else "review_issued",
+                )
+                self.assertNotIn(
+                    review["run_id"], [entry["run_id"] for entry in lanes()]
+                )
                 verdict = json.loads((workspace / request / "verdict.json").read_text())
                 self.assertEqual(verdict["verdict"], disposition, verdict)
                 if failed:
-                    self.assertEqual(verdict["findings"], [failed + ": Fixture correction"], verdict)
+                    self.assertEqual(
+                        verdict["findings"], [failed + ": Fixture correction"], verdict
+                    )
 
             if publication_kind == "missing-statement":
                 result = command(
-                    runner, "start", "--workflow", "research-task", "--feature", feature,
-                    "--tasks", "T001", "--plan-revision", plan, "--domain", domain,
-                    "--authority", authority, "--allocation", allocation(), identity,
+                    runner,
+                    "start",
+                    "--workflow",
+                    "research-task",
+                    "--feature",
+                    feature,
+                    "--tasks",
+                    "T001",
+                    "--plan-revision",
+                    plan,
+                    "--domain",
+                    domain,
+                    "--authority",
+                    authority,
+                    "--allocation",
+                    allocation(),
+                    identity,
                     ok=False,
                 )
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -242,7 +534,14 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             if publication_kind == "legacy-result":
                 definition = helper.parent / "research-task.yml"
                 current_definition = definition.read_bytes()
-                definition.write_text(legacy.replace(old_signer, signer))
+                current_pin = re.search(
+                    r"cat-file blob ([0-9a-f]{40})", current_definition.decode()
+                ).group(1)
+                definition.write_text(
+                    legacy.replace(old_signer, signer).replace(
+                        "a72e8330177b1dbce3a0c61d97c5f3b9b0785e85", current_pin
+                    )
+                )
                 command("git", "switch", "-qc", "wt248-t364")
                 author = start()
                 definition.write_bytes(current_definition)
@@ -256,16 +555,30 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 (run / "commits.txt").write_text("\n".join(commits) + "\n")
                 (run / "work.md").write_text("Fixture only: four candidate commits.\n")
                 author = advance(author, "submitted")
-                self.assertEqual(author["current_step_id"], "await-result-review", author)
+                self.assertEqual(
+                    author["current_step_id"], "await-result-review", author
+                )
                 state_file = run / "state.json"
-                record = json.loads(state_file.read_text())["step_results"]["prepare-result-review"]["output"]["data"]
+                record = json.loads(state_file.read_text())["step_results"][
+                    "prepare-result-review"
+                ]["output"]["data"]
                 directory = workspace / record["directory"]
-                fixture_review(directory, "accepted", {"kind": "git", "ref": "refs/heads/wt248-t364"})
+                fixture_review(
+                    directory,
+                    "accepted",
+                    {"kind": "git", "ref": "refs/heads/wt248-t364"},
+                )
                 request = json.loads((directory / "request.json").read_text())
                 self.assertEqual(request["candidate"]["commits"], commits)
                 receipt = directory / "receipt.json"
-                self.assertEqual(set(json.loads(receipt.read_text())), {"payload", "review_run"})
-                frozen = {path: path.read_bytes() for path in directory.iterdir() if path.is_file()}
+                self.assertEqual(
+                    set(json.loads(receipt.read_text())), {"payload", "review_run"}
+                )
+                frozen = {
+                    path: path.read_bytes()
+                    for path in directory.iterdir()
+                    if path.is_file()
+                }
                 command("git", "push", "-q", "origin", "wt248-t364")
                 author = advance(author, "received")
                 self.assertEqual(author["current_step_id"], "deliver-task", author)
@@ -273,9 +586,18 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 author = advance(author, "submitted")
                 self.assertEqual(author["current_step_id"], "complete-task", author)
                 tasks.write_text(original.replace("- [ ] T001", "- [x] T001"))
-                command("git", "commit", "-qm", "Complete only the assigned task", "--", tasks)
+                command(
+                    "git",
+                    "commit",
+                    "-qm",
+                    "Complete only the assigned task",
+                    "--",
+                    tasks,
+                )
                 continuation = spec / "workflows/runs" / author["run_id"]
-                (continuation / "completion.txt").write_text(command("git", "rev-parse", "HEAD").stdout)
+                (continuation / "completion.txt").write_text(
+                    command("git", "rev-parse", "HEAD").stdout
+                )
                 command("git", "push", "-q", "origin", "wt248-t364")
                 author = advance(author, "submitted")
                 self.assertEqual(author["status"], "completed", author)
@@ -286,17 +608,38 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             if publication_kind in {"planning", "planning-repair"}:
                 identity = feature + ":planning"
                 signed = command(
-                    "python3", helper, "authorize", "fixture/project", "planner",
-                    identity, feature, "software", authority,
+                    "python3",
+                    helper,
+                    "authorize",
+                    "fixture/project",
+                    "planner",
+                    identity,
+                    feature,
+                    "software",
+                    authority,
                 ).stdout.strip()
-                state = json.loads(command(
-                    runner, "start", "--workflow", "research-plan", "--feature", feature,
-                    "--domain", "software", "--authority", authority, "--allocation", signed, identity,
-                ).stdout)
+                state = json.loads(
+                    command(
+                        runner,
+                        "start",
+                        "--workflow",
+                        "research-plan",
+                        "--feature",
+                        feature,
+                        "--domain",
+                        "software",
+                        "--authority",
+                        authority,
+                        "--allocation",
+                        signed,
+                        identity,
+                    ).stdout
+                )
                 self.assertEqual(state["current_step_id"], "intake", state)
                 run = spec / "workflows/runs" / state["run_id"]
                 state = advance(state, "grounded")
                 revisions = []
+
                 def submit_phase(state, phase, verdict="accepted", choice="submitted"):
                     step, filename = {
                         "design": ("design", "research.md"),
@@ -307,16 +650,35 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     if choice == "submitted":
                         path = feature_dir / filename
                         original_content = path.read_text() if path.exists() else ""
-                        path.write_text(original_content + "\nReviewed fixture planning artifact.\n")
+                        path.write_text(
+                            original_content + "\nReviewed fixture planning artifact.\n"
+                        )
                         command("git", "add", path)
                         command("git", "commit", "-qm", "Fixture " + phase, "--", path)
-                        revisions.append(command("git", "rev-parse", "HEAD").stdout.strip())
+                        revisions.append(
+                            command("git", "rev-parse", "HEAD").stdout.strip()
+                        )
                     (run / "commits.txt").write_text("\n".join(revisions) + "\n")
-                    (run / "work.md").write_text("Fixture only: " + phase + " candidate.\n")
+                    (run / "work.md").write_text(
+                        "Fixture only: " + phase + " candidate.\n"
+                    )
                     state = advance(state, choice)
-                    self.assertEqual(state["current_step_id"], "await-" + phase + "-review", state)
-                    review = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-" + phase + "-review"]["output"]["data"]["directory"]
-                    fixture_review(review, verdict, {"kind": "git", "ref": "refs/heads/main"} if phase == "plan" and verdict == "accepted" else None)
+                    self.assertEqual(
+                        state["current_step_id"], "await-" + phase + "-review", state
+                    )
+                    review = (
+                        workspace
+                        / json.loads((run / "state.json").read_text())["step_results"][
+                            "prepare-" + phase + "-review"
+                        ]["output"]["data"]["directory"]
+                    )
+                    fixture_review(
+                        review,
+                        verdict,
+                        {"kind": "git", "ref": "refs/heads/main"}
+                        if phase == "plan" and verdict == "accepted"
+                        else None,
+                    )
                     return advance(state, "received")
 
                 state = submit_phase(state, "design")
@@ -346,16 +708,32 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             state = start()
             self.assertEqual(state["current_step_id"], "await-plan", state)
             tasks.write_text(original)
-            state = advance(state, "revised", "--plan-revision", plan,
-                            "--authority", authority, "--allocation", allocation())
+            state = advance(
+                state,
+                "revised",
+                "--plan-revision",
+                plan,
+                "--authority",
+                authority,
+                "--allocation",
+                allocation(),
+            )
             self.assertEqual(state["current_step_id"], "execute-task", state)
             run = spec / "workflows/runs" / state["run_id"]
 
             def held():
-                index = json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
-                return next(entry for entry in index if entry["run_id"] == state["run_id"])
+                index = json.loads(
+                    (workspace / ".specify/workflows/lanes.json").read_text()
+                )["."]
+                return next(
+                    entry for entry in index if entry["run_id"] == state["run_id"]
+                )
 
-            handed = json.loads(command(runner, "next", state["run_id"], "--holder", "chat-author").stdout)
+            handed = json.loads(
+                command(
+                    runner, "next", state["run_id"], "--holder", "chat-author"
+                ).stdout
+            )
             self.assertIn("chat-author", handed["assignment"])
             self.assertEqual((held()["state"], held()["handed"]), ("paused", 1))
             command(runner, "next", state["run_id"], "--holder", "chat-author")
@@ -364,24 +742,72 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             other = home / "parallel"
             command("git", "worktree", "add", "-q", "--detach", other, plan)
             duplicate = command(
-                runner, "start", "--workflow", "research-task", "--feature", feature,
-                "--tasks", "T001", "--plan-revision", plan, "--domain", "software",
-                "--authority", authority, "--allocation", allocation(), identity,
-                cwd=other, extra_env={"SPECIFY_INIT_DIR": str(other)}, ok=False,
+                runner,
+                "start",
+                "--workflow",
+                "research-task",
+                "--feature",
+                feature,
+                "--tasks",
+                "T001",
+                "--plan-revision",
+                plan,
+                "--domain",
+                "software",
+                "--authority",
+                authority,
+                "--allocation",
+                allocation(),
+                identity,
+                cwd=other,
+                extra_env={"SPECIFY_INIT_DIR": str(other)},
+                ok=False,
             )
             self.assertNotEqual(duplicate.returncode, 0, duplicate.stdout)
             self.assertIn("overlapping assigned task", duplicate.stderr.lower())
             parallel_identity = feature + ":T003"
             parallel_allocation = command(
-                "python3", helper, "authorize", "fixture/project", "task", parallel_identity,
-                feature, "software", authority, "T003", plan,
+                "python3",
+                helper,
+                "authorize",
+                "fixture/project",
+                "task",
+                parallel_identity,
+                feature,
+                "software",
+                authority,
+                "T003",
+                plan,
             ).stdout.strip()
-            parallel_state = json.loads(command(
-                runner, "start", "--workflow", "research-task", "--feature", feature,
-                "--tasks", "T003", "--plan-revision", plan, "--domain", "software",
-                "--authority", authority, "--allocation", parallel_allocation, parallel_identity,
-                cwd=other, extra_env={"SPECIFY_INIT_DIR": str(other)},
-            ).stdout)
+            establish_commission(
+                task_ids=("T003",),
+                work_unit=parallel_identity,
+                cwd=other,
+                extra_env={"SPECIFY_INIT_DIR": str(other)},
+            )
+            parallel_state = json.loads(
+                command(
+                    runner,
+                    "start",
+                    "--workflow",
+                    "research-task",
+                    "--feature",
+                    feature,
+                    "--tasks",
+                    "T003",
+                    "--plan-revision",
+                    plan,
+                    "--domain",
+                    "software",
+                    "--authority",
+                    authority,
+                    "--allocation",
+                    parallel_allocation,
+                    parallel_identity,
+                    cwd=other,
+                    extra_env={"SPECIFY_INIT_DIR": str(other)},
+                ).stdout
+            )
             self.assertEqual(parallel_state["current_step_id"], "execute-task")
 
             (workspace / "b.txt").write_text("other worker's uncommitted work\n")
@@ -389,45 +815,87 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             command("git", "commit", "-qm", "Assigned change", "--", "a.txt")
             candidate = command("git", "rev-parse", "HEAD").stdout.strip()
             (run / "commits.txt").write_text(candidate + "\n")
-            (run / "work.md").write_text("Fixture: a.txt changed to new. b.txt belongs to a different task.\n")
+            (run / "work.md").write_text(
+                "Fixture: a.txt changed to new. b.txt belongs to a different task.\n"
+            )
             state = advance(state, "submitted")
             self.assertEqual(state["current_step_id"], "await-result-review", state)
             self.assertEqual((held()["state"], held()["handed"]), ("review_pending", 0))
-            review = Path(json.loads((run / "state.json").read_text())["step_results"]["prepare-result-review"]["output"]["data"]["directory"])
+            review = Path(
+                json.loads((run / "state.json").read_text())["step_results"][
+                    "prepare-result-review"
+                ]["output"]["data"]["directory"]
+            )
             if not review.is_absolute():
                 review = workspace / review
             request = json.loads((review / "request.json").read_text())
             self.assertEqual(set(request["candidate"]["paths"]), {"a.txt"})
 
-            refused = command(runner, "advance", state["run_id"], state["occurrence_id"], "received", ok=False)
+            refused = command(
+                runner,
+                "advance",
+                state["run_id"],
+                state["occurrence_id"],
+                "received",
+                ok=False,
+            )
             self.assertNotEqual(refused.returncode, 0, refused.stdout)
-            failed_step = json.loads((run / "state.json").read_text())["current_step_id"]
+            failed_step = json.loads((run / "state.json").read_text())[
+                "current_step_id"
+            ]
             command(runner, "block", state["run_id"], failed_step, "fixture cause")
-            index = json.loads((workspace / ".specify/workflows/lanes.json").read_text())["."]
-            blocked = next(entry for entry in index if entry["run_id"] == state["run_id"])
-            self.assertEqual((blocked["state"], blocked["block"]), ("review_pending", "fixture cause"))
+            index = json.loads(
+                (workspace / ".specify/workflows/lanes.json").read_text()
+            )["."]
+            blocked = next(
+                entry for entry in index if entry["run_id"] == state["run_id"]
+            )
+            self.assertEqual(
+                (blocked["state"], blocked["block"]),
+                ("review_pending", "fixture cause"),
+            )
             held = command(runner, "resume", state["run_id"], ok=False)
             self.assertIn("speckit-flow unblock", held.stderr + held.stdout)
-            command(runner, "unblock", state["run_id"], failed_step, "fixture resolution")
-            fixture_review(review, "accepted", {"kind": publication_kind, "ref": "refs/heads/main"})
+            command(
+                runner, "unblock", state["run_id"], failed_step, "fixture resolution"
+            )
+            fixture_review(
+                review, "accepted", {"kind": publication_kind, "ref": "refs/heads/main"}
+            )
             state = json.loads(command(runner, "resume", state["run_id"]).stdout)
             self.assertEqual(state["current_step_id"], "deliver-task", state)
             command("git", "push", "-q", "origin", "main")
             state = advance(state, "submitted")
             if publication_kind == "independent":
-                self.assertEqual(state["current_step_id"], "await-delivery-review", state)
-                delivery = workspace / json.loads((run / "state.json").read_text())["step_results"]["prepare-delivery-review"]["output"]["data"]["directory"]
-                self.assertEqual(json.loads((delivery / "request.json").read_text())["candidate"], request["candidate"])
+                self.assertEqual(
+                    state["current_step_id"], "await-delivery-review", state
+                )
+                delivery = (
+                    workspace
+                    / json.loads((run / "state.json").read_text())["step_results"][
+                        "prepare-delivery-review"
+                    ]["output"]["data"]["directory"]
+                )
+                self.assertEqual(
+                    json.loads((delivery / "request.json").read_text())["candidate"],
+                    request["candidate"],
+                )
                 fixture_review(delivery, "accepted")
                 state = advance(state, "received")
             self.assertEqual(state["current_step_id"], "complete-task", state)
             tasks.write_text(original.replace("- [ ] T001", "- [x] T001"))
-            command("git", "commit", "-qm", "Complete assigned fixture task", "--", tasks)
-            (run / "completion.txt").write_text(command("git", "rev-parse", "HEAD").stdout)
+            command(
+                "git", "commit", "-qm", "Complete assigned fixture task", "--", tasks
+            )
+            (run / "completion.txt").write_text(
+                command("git", "rev-parse", "HEAD").stdout
+            )
             command("git", "push", "-q", "origin", "main")
             state = advance(state, "submitted")
             self.assertEqual(state["status"], "completed", state)
-            self.assertEqual((workspace / "b.txt").read_text(), "other worker's uncommitted work\n")
+            self.assertEqual(
+                (workspace / "b.txt").read_text(), "other worker's uncommitted work\n"
+            )
             self.assertIn("- [ ] T002", tasks.read_text())
 
 

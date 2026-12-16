@@ -44,6 +44,14 @@ IMPLEMENTATION_WORKFLOWS = {
     "owner-sdd", "writing", "source-transfer", "mathematical-monograph",
     "research-task", "workflow-design",
 }
+GUARDED_STEPS = {
+    "owner-sdd": {"execute", "converge", "audit-contribution", "deliver"},
+    "writing": {"write", "compare", "independent-review", "deliver"},
+    "source-transfer": {"transfer", "compare-source", "independent-review", "deliver"},
+    "mathematical-monograph": {"develop-subject", "check-monograph", "independent-review", "deliver"},
+    "research-task": {"scout", "falsify", "solve-mathematical-task", "diagnose-attempt", "publish-mathematical-proof", "deliver-mathematical-obligations", "await-mathematical-delivery-review", "complete-mathematical-task", "execute-task", "await-result-review", "deliver-task", "await-delivery-review", "complete-task"},
+    "workflow-design": {"implement", "bind", "evaluate", "reconsider"},
+}
 EXHAUSTION_STEPS = {
     "analysis-not-complete-failure", "design-not-complete-failure",
     "delivery-not-complete-failure", "writing-not-complete-failure",
@@ -447,6 +455,341 @@ def investigation_commission_validates(run_id: str, identity: str, workflow: str
     except (OSError, ValueError):
         return False
     return True
+
+
+_NATIVE_ADAPTER = None
+_DESTINATION: str | None = None
+_DESTINATION_KNOWN = False
+
+
+def native_adapter():
+    global _NATIVE_ADAPTER
+    if _NATIVE_ADAPTER is not None:
+        return _NATIVE_ADAPTER
+    path = Path(__file__).resolve().parent / "native_operations.py"
+    if not path.is_file():
+        raise SystemExit("The native operations adapter is missing beside speckit-flow.")
+    spec = importlib.util.spec_from_file_location("native_operations", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit("The native operations adapter cannot be loaded.")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    _NATIVE_ADAPTER = module
+    return module
+
+
+def remote_slug(url: str) -> str | None:
+    match = re.fullmatch(r"(?:https?://(?:[^/@]+@)?github\.com/|ssh://(?:[^/@]+@)?github\.com/|[^/@]+@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?", url.strip())
+    return match[1].lower() if match else None
+
+
+_ORIGIN_SLUG: str | None = None
+_ORIGIN_SLUG_KNOWN = False
+
+
+def origin_slug() -> str | None:
+    global _ORIGIN_SLUG, _ORIGIN_SLUG_KNOWN
+    if _ORIGIN_SLUG_KNOWN:
+        return _ORIGIN_SLUG
+    _ORIGIN_SLUG_KNOWN = True
+    result = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    if result.returncode:
+        return None
+    _ORIGIN_SLUG = remote_slug(result.stdout)
+    return _ORIGIN_SLUG
+
+
+def destination_remote() -> str | None:
+    global _DESTINATION, _DESTINATION_KNOWN
+    if _DESTINATION_KNOWN:
+        return _DESTINATION
+    _DESTINATION_KNOWN = True
+    remotes = subprocess.run(["git", "remote"], capture_output=True, text=True).stdout.splitlines()
+    owned = []
+    for name in remotes:
+        url = subprocess.run(["git", "remote", "get-url", "--push", name], capture_output=True, text=True).stdout
+        if remote_slug(url) == "dzackgarza/chat-on-steroids":
+            owned.append(name)
+    if len(owned) == 1:
+        _DESTINATION = owned[0]
+        return _DESTINATION
+    if owned:
+        return None
+    native_git = subprocess.run(["git", "config", "--get", "--bool", "speckit.nativeGit"], capture_output=True, text=True).stdout.strip() == "true"
+    if native_git:
+        owned = []
+        for name in remotes:
+            url = subprocess.run(["git", "remote", "get-url", "--push", name], capture_output=True, text=True).stdout
+            slug = remote_slug(url)
+            if slug and slug.startswith("dzackgarza/"):
+                owned.append(name)
+        if len(owned) == 1:
+            _DESTINATION = owned[0]
+    return _DESTINATION
+
+
+def derived_issue(identity: str, feature: str | None) -> str | None:
+    if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity):
+        return identity
+    directory = feature or (identity if identity.startswith("specs/") and ":" not in identity else None)
+    if directory:
+        path = Path(directory) / "tasks.md"
+        if path.is_file():
+            match = re.search(r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)", path.read_text()[:4000])
+            if match:
+                return f"{match[1].lower()}#{int(match[2])}"
+    return None
+
+
+def sealed_commission(directory: Path) -> dict | None:
+    if (directory / "invalidation.json").exists():
+        return None
+    path = directory / "commission.json"
+    if not path.is_file():
+        return None
+    try:
+        sealed = json.loads(path.read_text())
+        commission = sealed["commission"]
+        digest = hashlib.sha256(json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        if digest != sealed["sha256"]:
+            return None
+        adapter = systemic_adapter()
+        model = adapter.SealedCommission.model_validate_json(path.read_text())
+        if adapter.canonical_commission_sha256(model.commission) != model.sha256:
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return sealed
+
+
+def commission_matches(commission: dict, *, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, derived: str | None, investigation_work_unit: str | None = None) -> bool:
+    if commission.get("repair_workflow") != workflow or commission.get("enforcement") != "pending":
+        return False
+    try:
+        if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+            return False
+    except OSError:
+        return False
+    repository = str(commission.get("repository", "")).lower()
+    expected_repository = derived.split("#", 1)[0] if derived else origin_slug()
+    if expected_repository and repository != expected_repository:
+        return False
+    assignment = commission.get("assignment") or {}
+    if feature and assignment.get("feature") and assignment["feature"] != feature:
+        return False
+    if tasks and assignment.get("tasks") and tuple(assignment["tasks"]) != tuple(tasks):
+        return False
+    delivery = commission.get("delivery") or {}
+    destination = destination_remote()
+    if destination:
+        if delivery.get("kind") != "native-main" or delivery.get("remote") != destination:
+            return False
+    elif delivery.get("kind") != "existing-workflow-delivery" or delivery.get("workflow") != workflow:
+        return False
+    if investigation_work_unit is not None and investigation_work_unit == identity:
+        return True
+    if derived and commission.get("issue") == derived:
+        return True
+    if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity) and commission.get("issue") == identity:
+        return True
+    route = commission.get("route") or {}
+    if route.get("kind") == "start":
+        if route.get("workflow") and route["workflow"] != workflow:
+            return False
+        if route.get("work_unit") is not None and route.get("work_unit") in {value for value in (identity, derived, feature) if value}:
+            return True
+        if feature and route.get("feature") == feature:
+            return True
+    return bool(route.get("kind") == "next" and run_id and route.get("run") == run_id)
+
+
+def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str]]:
+    derived = derived_issue(identity, feature)
+    runs_dir = Path(".specify/workflows/runs")
+    if not runs_dir.is_dir():
+        return None, []
+    states = []
+    for path in sorted(runs_dir.glob("*/state.json")):
+        try:
+            states.append(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            continue
+    superseded = {state.get("inputs", {}).get("supersedes") for state in states}
+    tied: list[str] = []
+    matching: dict | None = None
+    for state in states:
+        if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") in {"completed", "aborted"} or state.get("run_id") in superseded:
+            continue
+        run_id_value = state["run_id"]
+        work_unit = work_identity(state.get("inputs", {}).get("work_unit", ""))
+        sealed = sealed_commission(runs_dir / run_id_value)
+        commission = sealed["commission"] if sealed else {}
+        route = commission.get("route") or {}
+        keys = {value for value in (identity, derived, feature) if value}
+        if work_unit in keys or commission.get("issue") in keys or route.get("work_unit") in keys or (run_id and route.get("run") == run_id):
+            tied.append(run_id_value)
+        if matching is None and sealed is not None and commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived, investigation_work_unit=work_unit):
+            matching = sealed
+    if len(tied) > 1:
+        return None, tied
+    return matching, tied
+
+
+def require_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, attempted: str) -> dict:
+    sealed, tied = find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id)
+    if sealed is None:
+        derived = derived_issue(identity, feature)
+        route = f"speckit-flow next {tied[0]}" if tied else f"speckit-flow start --workflow systemic-investigation {derived or identity}"
+        raise SystemExit(f"Refused {attempted}: no matching valid commission admits {workflow} for {identity}. Continue with {route}.")
+    return sealed
+
+
+def step_tail(step_id: str) -> str:
+    return step_id.rsplit(":", 1)[-1] if step_id else ""
+
+
+def intake_choice(state: dict) -> str | None:
+    try:
+        results = run_state(state["run_id"]).step_results
+    except (OSError, ValueError):
+        return None
+    step = results.get("intake")
+    if step is None or not isinstance(step.output, dict):
+        return None
+    choice = step.output.get("choice")
+    return choice if isinstance(choice, str) else None
+
+
+def is_guarded(workflow: str, step_id: str, state: dict | None = None) -> bool:
+    if workflow not in GUARDED_STEPS or step_tail(step_id) not in GUARDED_STEPS[workflow]:
+        return False
+    if workflow == "writing" and state is not None and intake_choice(state) == "review":
+        return False
+    return True
+
+
+def run_commission_context(run_id: str, state: dict) -> tuple[str, str, str | None, tuple]:
+    inputs = run_inputs(run_id)
+    identity = work_identity(inputs["work_unit"])
+    binding: dict = {}
+    binding_path = run_directory(run_id) / "binding.json"
+    if binding_path.is_file():
+        binding = json.loads(binding_path.read_text())
+    feature = inputs.get("feature_directory") or binding.get("feature") or (identity.split(":", 1)[0] if identity.startswith("specs/") else None)
+    tasks = tuple(value for value in (inputs.get("task_ids") or "").split(",") if value) or tuple(binding.get("tasks") or ())
+    return state["workflow_id"], identity, feature, tasks
+
+
+def feature_paths(feature: str, tasks: tuple) -> list[str]:
+    path = Path(feature) / "tasks.md"
+    if not path.is_file():
+        return []
+    units: list[tuple[tuple, list[str]]] = []
+    current_tasks: tuple = ()
+    current_paths: list[str] = []
+    for line in path.read_text().splitlines():
+        heading = re.match(r"### Unit \S+: (.+)", line)
+        if heading:
+            if current_tasks:
+                units.append((current_tasks, current_paths))
+            current_tasks = tuple(part.strip() for part in heading[1].split(","))
+            current_paths = []
+        elif line.startswith("Paths:") and not current_paths:
+            current_paths = [part.strip() for part in line.removeprefix("Paths:").split(",") if part.strip()]
+    if current_tasks:
+        units.append((current_tasks, current_paths))
+    for unit_tasks, paths in units:
+        if tasks and set(unit_tasks) == set(tasks):
+            return paths
+    return units[0][1] if units else []
+
+
+def delegation_contract(state: dict, holder: str, sealed: dict):
+    adapter = native_adapter()
+    run_id = state["run_id"]
+    workflow, identity, feature, tasks = run_commission_context(run_id, state)
+    assignment = sealed["commission"].get("assignment") or {}
+    if not feature:
+        feature = assignment.get("feature")
+    binding: dict = {}
+    binding_path = run_directory(run_id) / "binding.json"
+    if binding_path.is_file():
+        binding = json.loads(binding_path.read_text())
+    paths = list(binding.get("paths") or [])
+    if not paths and feature:
+        paths = feature_paths(feature, tasks)
+    if not paths and feature:
+        paths = [feature]
+    gate = state.get("gate")
+    occurrence_str = occurrence(gate) if gate else (state.get("current_step_id") or "intake")
+    if not paths:
+        raise SystemExit(f"Refused holder delegation for {run_id}: operation contract required (missing assigned paths, owner surface, exact advance, expected result, bound or result log for {workflow}).")
+    first = str(paths[0])
+    owner_surface = first[: -len("/**")] if first.endswith("/**") else first.split("*", 1)[0].rstrip("/")
+    if not owner_surface:
+        owner_surface = feature or first
+    options = list((gate or {}).get("options") or [])
+    argv = ("speckit-flow", "advance", run_id, occurrence_str, "<one of gate.options>") if gate else ("speckit-flow", "resume", run_id)
+    expected = ("one of " + ", ".join(options)) if options else "resumed"
+    command = adapter.NativeCommand(
+        argv=argv,
+        expected_result=adapter.EvidenceLocator(expected),
+        result_log=adapter.EvidenceLocator(f".specify/workflows/runs/{run_id}/state.json"),
+        bound=adapter.ProcessBound(seconds=60, source="focused-default"),
+    )
+    try:
+        return adapter.build_initial_operation_contract(
+            work_type=workflow,
+            run=run_id,
+            occurrence=occurrence_str,
+            holder=holder,
+            checkout=Path.cwd().resolve(),
+            orientation_receipt=f".specify/workflows/runs/{run_id}/work.md",
+            owner_surface=owner_surface,
+            assigned_paths=tuple(paths),
+            advance=command,
+            commission_sha256=sealed["sha256"],
+            recovery_run=run_id,
+        )
+    except ValueError as refusal:
+        raise SystemExit(f"Refused holder delegation for {run_id}: operation contract required: {refusal}") from refusal
+
+
+def corrective_contract(run_id: str, state: dict, sealed: dict) -> None:
+    path = run_directory(run_id) / "operation-contract.json"
+    if not path.is_file() or state.get("status") != "failed":
+        return
+    step = state.get("current_step_id") or ""
+    if not (step_tail(step).startswith("git-commit-") or step_tail(step).startswith("git-push-")):
+        return
+    adapter = native_adapter()
+    try:
+        existing = adapter.load_operation_contract(path)
+    except (OSError, ValueError):
+        return
+    if existing.contract.kind == "corrective-implementation":
+        return
+    command = adapter.NativeCommand(
+        argv=("speckit-flow", "resume", run_id),
+        expected_result=adapter.EvidenceLocator("resumed"),
+        result_log=adapter.EvidenceLocator(f".specify/workflows/runs/{run_id}/state.json"),
+        bound=adapter.ProcessBound(seconds=60, source="focused-default"),
+    )
+    contract = adapter.build_corrective_operation_contract(
+        work_type=existing.contract.work_type,
+        run=existing.contract.run,
+        occurrence=existing.contract.occurrence,
+        holder=existing.contract.holder,
+        checkout=Path.cwd().resolve(),
+        owner_surface=existing.contract.owner_surface,
+        assigned_paths=existing.contract.assigned_paths,
+        advance_or_resume=command,
+        commission_sha256=sealed["sha256"],
+        recovery=adapter.ResumeRoute(run=adapter.RunId(run_id)),
+        prior_failure=f".specify/workflows/runs/{run_id}/state.json",
+    )
+    adapter.persist_operation_contract(path, contract)
 
 
 def definition(run_id: str) -> dict:
@@ -1037,11 +1380,50 @@ def require_work_context(run_id: str, current_occurrence: str, outcome: str) -> 
 
 def describe(state: dict, *, include_context: bool = False, holder: str = "") -> dict:
     run_id = state["run_id"]
+    contract_info: dict | None = None
     if holder:
         directory = run_directory(run_id)
+        gate_now = state.get("gate") or {}
+        guarded_now = is_guarded(state["workflow_id"], gate_now.get("step_id", ""), state) or (
+            state.get("status") == "failed"
+            and step_tail(state.get("current_step_id") or "") in GUARDED_STEPS.get(state["workflow_id"], set())
+        )
+        if state["workflow_id"] in IMPLEMENTATION_WORKFLOWS and guarded_now:
+            workflow, identity, feature, tasks = run_commission_context(run_id, state)
+            sealed = require_commission(
+                workflow=workflow,
+                identity=identity,
+                feature=feature,
+                tasks=tasks,
+                run_id=run_id,
+                attempted=f"speckit-flow next {run_id} --holder {holder}",
+            )
+            contract = delegation_contract(state, holder, sealed)
+            adapter = native_adapter()
+            contract_path = directory / "operation-contract.json"
+            digest = None
+            if contract_path.is_file():
+                existing = adapter.load_operation_contract(contract_path)
+                if (
+                    existing.contract.run == contract.run
+                    and existing.contract.occurrence == contract.occurrence
+                    and existing.contract.holder == contract.holder
+                    and existing.contract.commission_sha256 == contract.commission_sha256
+                ):
+                    contract = existing.contract
+                    digest = existing.sha256
+            if digest is None:
+                digest = adapter.persist_operation_contract(contract_path, contract)
+            contract_info = {
+                "sha256": digest.root,
+                "locator": str(contract_path),
+                "contract": contract.model_dump(mode="json"),
+            }
         (directory / "holder").write_text(holder + "\n")
         (directory / "handed").write_text(f"{handovers(directory) + 1}\n")
         state["assignment"] = ASSIGNMENT.format(holder=holder)
+        if contract_info is not None:
+            state["assignment"] += f" Operation contract {contract_info['locator']} sha256:{contract_info['sha256']}."
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
@@ -1107,6 +1489,20 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
                 " Resolve ambiguity autonomously, with your best judgement, from existing evidence; do not invoke interactive questioning."
             )
 
+    if contract_info is not None:
+        state["operation_contract"] = contract_info
+    elif not holder:
+        contract_path = run_directory(run_id) / "operation-contract.json"
+        if contract_path.is_file():
+            try:
+                persisted = native_adapter().load_operation_contract(contract_path)
+                state["operation_contract"] = {
+                    "sha256": persisted.sha256.root,
+                    "locator": str(contract_path),
+                    "contract": persisted.contract.model_dump(mode="json"),
+                }
+            except (OSError, ValueError):
+                pass
     return state
 
 
@@ -1255,6 +1651,22 @@ def main() -> None:
         os.execvp("uv", ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
                          str(DEFINITIONS / "git-stage.py"), "assign", args.repository, *args.busy])
     if args.command == "bind":
+        bound_state = json.loads((run_directory(args.run_id) / "state.json").read_text())
+        if bound_state.get("workflow_id") in IMPLEMENTATION_WORKFLOWS:
+            workflow, identity, feature, tasks = run_commission_context(args.run_id, bound_state)
+            tasks = tuple(value for value in (run_inputs(args.run_id).get("task_ids") or "").split(",") if value)
+            if args.feature:
+                feature = args.feature
+            if args.tasks:
+                tasks = tuple(args.tasks.split(","))
+            require_commission(
+                workflow=workflow,
+                identity=identity,
+                feature=feature,
+                tasks=tasks,
+                run_id=args.run_id,
+                attempted=f"speckit-flow bind {args.run_id}",
+            )
         os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""])
     if args.command == "check-proof":
         if not args.attempt:
@@ -1508,17 +1920,36 @@ def main() -> None:
                     existing = current(target)
                     if existing["workflow_id"] != args.workflow or any(run_inputs(target).get(k) != v for k, v in binding.items()):
                         raise SystemExit("A different successor already owns this work unit.")
+                    if args.workflow in IMPLEMENTATION_WORKFLOWS:
+                        require_commission(
+                            workflow=args.workflow,
+                            identity=identity,
+                            feature=args.feature or (identity.split(":", 1)[0] if identity.startswith("specs/") else None),
+                            tasks=tuple(args.tasks.split(",")) if args.tasks else (),
+                            run_id=target,
+                            attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
+                        )
                     output(describe(existing, include_context=True, holder=args.holder))
                     return
                 if predecessor["status"] not in {"paused", "failed", "completed", "aborted"}:
                     raise SystemExit("The predecessor must be stopped before reassignment.")
                 if any(
                     r["run_id"] != args.supersede
+                    and r["workflow_id"] != INVESTIGATION_WORKFLOW
                     and r["status"] not in {"completed", "aborted"}
                     and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
                     for r in active_graphs
                 ):
                     raise SystemExit("A second live run owns this work unit; reconcile it first.")
+                if args.workflow in IMPLEMENTATION_WORKFLOWS:
+                    require_commission(
+                        workflow=args.workflow,
+                        identity=identity,
+                        feature=args.feature or (identity.split(":", 1)[0] if identity.startswith("specs/") else None),
+                        tasks=tuple(args.tasks.split(",")) if args.tasks else (),
+                        run_id=None,
+                        attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
+                    )
                 state = native(
                     "run", str(WORKFLOWS[args.workflow]),
                     "--input", f"work_unit={identity}",
@@ -1568,6 +1999,20 @@ def main() -> None:
                 for r in same_issue_active
                 if r["workflow_id"] in IMPLEMENTATION_WORKFLOWS
             ]
+            same_identity_active = [
+                r
+                for r in active_graphs
+                if r["status"] not in {"completed", "aborted"}
+                and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
+            ]
+            investigations_by_identity = [
+                r
+                for r in same_identity_active
+                if r["workflow_id"] == INVESTIGATION_WORKFLOW
+            ]
+            tied_investigations = investigations + [
+                r for r in investigations_by_identity if r not in investigations
+            ]
             if args.workflow == INVESTIGATION_WORKFLOW and issue_identity:
                 unrelated = [
                     r
@@ -1587,22 +2032,14 @@ def main() -> None:
                         "Recover it with speckit-flow next RUN_ID; do not restart it "
                         "under another workflow.",
                     )
-            elif args.workflow in IMPLEMENTATION_WORKFLOWS and issue_identity:
-                if len(investigations) > 1:
+            elif args.workflow in IMPLEMENTATION_WORKFLOWS:
+                if len(tied_investigations) > 1:
                     refuse_active(
-                        investigations,
+                        tied_investigations,
                         "Duplicate systemic investigations already hold this issue; "
                         "reconcile them before implementation.",
                     )
-                if investigations and not investigation_commission_validates(
-                    investigations[0]["run_id"], identity, args.workflow
-                ):
-                    raise SystemExit(
-                        f"No matching valid commission admits {identity} to "
-                        f"{args.workflow}. Continue the investigation with "
-                        f"speckit-flow next {investigations[0]['run_id']}."
-                    )
-                competing = [r for r in other_active if r not in investigations]
+                competing = [r for r in other_active if r not in tied_investigations]
                 if competing:
                     refuse_active(
                         competing,
@@ -1636,6 +2073,15 @@ def main() -> None:
             if len(matches) > 1:
                 raise SystemExit(
                     "Multiple existing runs for this work unit; inspect their evidence and select the authoritative run ID."
+                )
+            if args.workflow in IMPLEMENTATION_WORKFLOWS:
+                require_commission(
+                    workflow=args.workflow,
+                    identity=identity,
+                    feature=args.feature or (identity.split(":", 1)[0] if identity.startswith("specs/") else None),
+                    tasks=tuple(args.tasks.split(",")) if args.tasks else (),
+                    run_id=matches[0]["run_id"] if matches else None,
+                    attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
                 )
             if matches:
                 existing = matches[0]["run_id"]
@@ -1672,6 +2118,31 @@ def main() -> None:
         if args.command == "next":
             output(describe(state, include_context=True, holder=args.holder))
             return
+        if args.command in {"advance", "resume"} and state["workflow_id"] in IMPLEMENTATION_WORKFLOWS:
+            workflow, identity, feature, tasks = run_commission_context(args.run_id, state)
+            gate_now = state.get("gate") or {}
+            if args.command == "advance" and is_guarded(workflow, gate_now.get("step_id", ""), state):
+                require_commission(
+                    workflow=workflow,
+                    identity=identity,
+                    feature=feature,
+                    tasks=tasks,
+                    run_id=args.run_id,
+                    attempted=f"speckit-flow advance {args.run_id} {args.occurrence_id} {args.result}",
+                )
+            elif args.command == "resume":
+                step_now = state.get("current_step_id") or ""
+                resume_guarded = is_guarded(workflow, gate_now.get("step_id", ""), state) or step_tail(step_now) in GUARDED_STEPS.get(workflow, set()) or any(part in step_now.split(":") for part in ("execute", "scout", "execute-task", "transfer", "write", "develop-subject", "implement", "prepare-focused", "git-commit-execute", "git-push-execute"))
+                if resume_guarded:
+                    sealed = require_commission(
+                        workflow=workflow,
+                        identity=identity,
+                        feature=feature,
+                        tasks=tasks,
+                        run_id=args.run_id,
+                        attempted=f"speckit-flow resume {args.run_id}",
+                    )
+                    corrective_contract(args.run_id, state, sealed)
         if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1":
             step = (state["current_step_id"] or "").split(":")
             commit = "git-commit-execute" in step

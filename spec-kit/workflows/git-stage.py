@@ -40,6 +40,7 @@ class Operation(StrEnum):
     STAGE_UNIT = "stage-unit"
     COMMIT = "commit"
     PUSH = "push"
+    GUARD_COMMISSION = "guard-commission"
 
 
 def git(*args: str, input: str | None = None) -> str:
@@ -51,7 +52,7 @@ def remote_slug(url: str) -> str:
     return match[1].lower() if match else ""
 
 
-def destination() -> str | None:
+def _destination_uncached() -> str | None:
     remotes = git("remote").splitlines()
     owned = [name for name in remotes if remote_slug(git("remote", "get-url", "--push", name)) == TARGET]
     if owned:
@@ -64,6 +65,332 @@ def destination() -> str | None:
             raise ValueError("Native Git requires exactly one owned push remote.")
         return owned[0]
     return None
+
+
+_DESTINATION: str | None = None
+_DESTINATION_KNOWN = False
+
+
+def destination() -> str | None:
+    global _DESTINATION, _DESTINATION_KNOWN
+    if not _DESTINATION_KNOWN:
+        _DESTINATION_KNOWN = True
+        _DESTINATION = _destination_uncached()
+    return _DESTINATION
+
+
+IMPLEMENTATION_WORKFLOWS = {
+    "owner-sdd",
+    "writing",
+    "source-transfer",
+    "mathematical-monograph",
+    "research-task",
+    "workflow-design",
+}
+GUARDED_STEPS = {
+    "owner-sdd": {"execute", "converge", "audit-contribution", "deliver"},
+    "writing": {"write", "compare", "independent-review", "deliver"},
+    "source-transfer": {"transfer", "compare-source", "independent-review", "deliver"},
+    "mathematical-monograph": {
+        "develop-subject",
+        "check-monograph",
+        "independent-review",
+        "deliver",
+    },
+    "research-task": {
+        "scout",
+        "falsify",
+        "solve-mathematical-task",
+        "diagnose-attempt",
+        "publish-mathematical-proof",
+        "deliver-mathematical-obligations",
+        "await-mathematical-delivery-review",
+        "complete-mathematical-task",
+        "execute-task",
+        "await-result-review",
+        "deliver-task",
+        "await-delivery-review",
+        "complete-task",
+    },
+    "workflow-design": {"implement", "bind", "evaluate", "reconsider"},
+}
+
+
+def normalized_identity(value: str) -> str:
+    value = value.strip()
+    match = re.fullmatch(
+        r"(?:https://github\.com/)?([\w.-]+/[\w.-]+)(?:/issues/|#)([0-9]+)/?", value
+    )
+    if match:
+        return f"{match[1].lower()}#{int(match[2])}"
+    return value
+
+
+def derived_issue(identity: str, feature: str | None) -> str | None:
+    if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity):
+        return identity
+    directory = feature or (
+        identity if identity.startswith("specs/") and ":" not in identity else None
+    )
+    if directory:
+        path = Path(directory) / "tasks.md"
+        if path.is_file():
+            match = re.search(
+                r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)",
+                path.read_text()[:4000],
+            )
+            if match:
+                return f"{match[1].lower()}#{int(match[2])}"
+    return None
+
+
+_ORIGIN_SLUG: str | None = None
+_ORIGIN_SLUG_KNOWN = False
+
+
+def origin_slug() -> str | None:
+    global _ORIGIN_SLUG, _ORIGIN_SLUG_KNOWN
+    if _ORIGIN_SLUG_KNOWN:
+        return _ORIGIN_SLUG
+    _ORIGIN_SLUG_KNOWN = True
+    result = subprocess.run(
+        ["git", "remote", "get-url", "origin"], capture_output=True, text=True
+    )
+    if result.returncode:
+        return None
+    _ORIGIN_SLUG = remote_slug(result.stdout)
+    return _ORIGIN_SLUG
+
+
+def sealed_commission(directory: Path) -> dict | None:
+    if (directory / "invalidation.json").exists():
+        return None
+    path = directory / "commission.json"
+    if not path.is_file():
+        return None
+    try:
+        sealed = json.loads(path.read_text())
+        commission = sealed["commission"]
+        digest = hashlib.sha256(
+            json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+        if digest != sealed["sha256"]:
+            return None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return sealed
+
+
+def commission_matches(
+    commission: dict,
+    *,
+    workflow: str,
+    identity: str,
+    feature: str | None,
+    tasks: tuple,
+    run_id: str | None,
+    derived: str | None,
+    investigation_work_unit: str | None = None,
+) -> bool:
+    if (
+        commission.get("repair_workflow") != workflow
+        or commission.get("enforcement") != "pending"
+    ):
+        return False
+    if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+        return False
+    repository = str(commission.get("repository", "")).lower()
+    expected_repository = derived.split("#", 1)[0] if derived else origin_slug()
+    if expected_repository and repository != expected_repository:
+        return False
+    assignment = commission.get("assignment") or {}
+    if feature and assignment.get("feature") and assignment["feature"] != feature:
+        return False
+    if tasks and assignment.get("tasks") and tuple(assignment["tasks"]) != tuple(tasks):
+        return False
+    delivery = commission.get("delivery") or {}
+    remote = destination()
+    if remote:
+        if delivery.get("kind") != "native-main" or delivery.get("remote") != remote:
+            return False
+    elif (
+        delivery.get("kind") != "existing-workflow-delivery"
+        or delivery.get("workflow") != workflow
+    ):
+        return False
+    if investigation_work_unit is not None and investigation_work_unit == identity:
+        return True
+    if derived and commission.get("issue") == derived:
+        return True
+    if (
+        re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity)
+        and commission.get("issue") == identity
+    ):
+        return True
+    route = commission.get("route") or {}
+    if route.get("kind") == "start":
+        if route.get("workflow") and route["workflow"] != workflow:
+            return False
+        if route.get("work_unit") is not None and route.get("work_unit") in {
+            value for value in (identity, derived, feature) if value
+        }:
+            return True
+        if feature and route.get("feature") == feature:
+            return True
+    return bool(route.get("kind") == "next" and run_id and route.get("run") == run_id)
+
+
+def find_matching_commission(
+    *,
+    workflow: str,
+    identity: str,
+    feature: str | None,
+    tasks: tuple,
+    run_id: str | None,
+) -> tuple[dict | None, list[str]]:
+    derived = derived_issue(identity, feature)
+    if not RUNS.is_dir():
+        return None, []
+    states = []
+    for path in sorted(RUNS.glob("*/state.json")):
+        try:
+            states.append(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            continue
+    superseded = {state.get("inputs", {}).get("supersedes") for state in states}
+    tied: list[str] = []
+    matching: dict | None = None
+    for state in states:
+        if (
+            state.get("workflow_id") != "systemic-investigation"
+            or state.get("status") in {"completed", "aborted"}
+            or state.get("run_id") in superseded
+        ):
+            continue
+        candidate = state["run_id"]
+        work_unit = normalized_identity(state.get("inputs", {}).get("work_unit", ""))
+        sealed = sealed_commission(RUNS / candidate)
+        commission = sealed["commission"] if sealed else {}
+        route = commission.get("route") or {}
+        keys = {value for value in (identity, derived, feature) if value}
+        if (
+            work_unit in keys
+            or commission.get("issue") in keys
+            or route.get("work_unit") in keys
+            or (run_id and route.get("run") == run_id)
+        ):
+            tied.append(candidate)
+        if (
+            matching is None
+            and sealed is not None
+            and commission_matches(
+                commission,
+                workflow=workflow,
+                identity=identity,
+                feature=feature,
+                tasks=tasks,
+                run_id=run_id,
+                derived=derived,
+                investigation_work_unit=work_unit,
+            )
+        ):
+            matching = sealed
+    if len(tied) > 1:
+        return None, tied
+    return matching, tied
+
+
+def require_commission(
+    *,
+    workflow: str,
+    identity: str,
+    feature: str | None,
+    tasks: tuple,
+    run_id: str | None,
+    attempted: str,
+) -> dict:
+    sealed, tied = find_matching_commission(
+        workflow=workflow,
+        identity=identity,
+        feature=feature,
+        tasks=tasks,
+        run_id=run_id,
+    )
+    if sealed is None:
+        derived = derived_issue(identity, feature)
+        route = (
+            f"speckit-flow next {tied[0]}"
+            if tied
+            else f"speckit-flow start --workflow systemic-investigation {derived or identity}"
+        )
+        raise ValueError(
+            f"Refused {attempted}: no matching valid commission admits {workflow} for {identity}. Continue with {route}."
+        )
+    return sealed
+
+
+def run_context(run: str, state: dict) -> tuple[str, str, str | None, tuple]:
+    inputs = state.get("inputs", {})
+    identity = normalized_identity(inputs.get("work_unit", ""))
+    binding: dict = {}
+    binding_path = RUNS / run / "binding.json"
+    if binding_path.is_file():
+        binding = json.loads(binding_path.read_text())
+    feature = (
+        inputs.get("feature_directory")
+        or binding.get("feature")
+        or (identity.split(":", 1)[0] if identity.startswith("specs/") else None)
+    )
+    tasks = tuple(
+        value for value in (inputs.get("task_ids") or "").split(",") if value
+    ) or tuple(binding.get("tasks") or ())
+    return state.get("workflow_id", ""), identity, feature, tasks
+
+
+def guard_commission() -> None:
+    run = os.environ.get("SPECKIT_GIT_RUN", "")
+    if not re.fullmatch(r"[a-f0-9-]+", run):
+        raise ValueError("Commission guard requires the current native run.")
+    state = json.loads((RUNS / run / "state.json").read_text())
+    workflow, identity, feature, tasks = run_context(run, state)
+    if workflow not in IMPLEMENTATION_WORKFLOWS:
+        print(
+            json.dumps(
+                {
+                    "commission_sha256": None,
+                    "workflow": workflow,
+                    "skipped": "workflow is outside the commission predicate",
+                }
+            )
+        )
+        return
+    if workflow == "writing":
+        choice = (
+            state.get("step_results", {})
+            .get("intake", {})
+            .get("output", {})
+            .get("choice")
+        )
+        if choice == "review":
+            print(
+                json.dumps(
+                    {
+                        "commission_sha256": None,
+                        "workflow": workflow,
+                        "skipped": "findings-only review route",
+                    }
+                )
+            )
+            return
+    sealed = require_commission(
+        workflow=workflow,
+        identity=identity,
+        feature=feature,
+        tasks=tasks,
+        run_id=run,
+        attempted=f"native transition {os.environ.get('SPECKIT_GIT_STEP', workflow)} in run {run}",
+    )
+    print(json.dumps({"commission_sha256": sealed["sha256"], "workflow": workflow}))
 
 
 def active_stage(operation: str) -> tuple[str, str]:
@@ -272,6 +599,46 @@ def admit_unit(issue: str, feature: str, tasks: str) -> None:
         raise ValueError("Cannot start this unit: " + "; ".join(reason or [f"Resume {owner.name}"]))
 
 
+def _assign_commission(issue: str) -> tuple[dict | None, str | None]:
+    if not RUNS.is_dir():
+        return None, None
+    states = []
+    for path in sorted(RUNS.glob("*/state.json")):
+        try:
+            states.append(json.loads(path.read_text()))
+        except (OSError, ValueError):
+            continue
+    superseded = {state.get("inputs", {}).get("supersedes") for state in states}
+    tied: str | None = None
+    matching: dict | None = None
+    for state in states:
+        if state.get("workflow_id") != "systemic-investigation" or state.get("status") in {"completed", "aborted"} or state.get("run_id") in superseded:
+            continue
+        candidate = state["run_id"]
+        sealed = sealed_commission(RUNS / candidate)
+        commission = sealed["commission"] if sealed else {}
+        if tied is None and (normalized_identity(state.get("inputs", {}).get("work_unit", "")) == issue or commission.get("issue") == issue):
+            tied = candidate
+        if matching is not None or sealed is None:
+            continue
+        if commission.get("issue") != issue or commission.get("enforcement") != "pending":
+            continue
+        if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+            continue
+        workflow = commission.get("repair_workflow", "")
+        if workflow not in IMPLEMENTATION_WORKFLOWS:
+            continue
+        delivery = commission.get("delivery") or {}
+        remote = destination()
+        if remote:
+            matches = delivery.get("kind") == "native-main" and delivery.get("remote") == remote
+        else:
+            matches = delivery.get("kind") == "existing-workflow-delivery" and delivery.get("workflow") == workflow
+        if matches:
+            matching = sealed
+    return matching, tied
+
+
 def assign(repository: str, busy: set[str]) -> dict:
     from itree.cli import GithubApi, build_dag, get_repo_root
     from itree.readiness import ready_work_units
@@ -283,13 +650,35 @@ def assign(repository: str, busy: set[str]) -> dict:
     graph = assignment_graph(revision)
     runs = assignment_runs()
     skipped = {}
+    deferred = None
     for node in ready_work_units(dag.materialize_root(root), dag):
         if node.issue.repository_slug.casefold() != repo.slug.casefold() or node.issue.number in pending:
             continue
         issue = f"{repo.slug.casefold()}#{node.issue.number}"
         feature = graph["feature_by_issue"].get(issue)
         if not feature:
-            skipped[issue] = ["No local task plan"]
+            sealed, tied = _assign_commission(issue)
+            if sealed is not None:
+                commission = sealed["commission"]
+                route = commission.get("route") or {}
+                if route.get("kind") == "next":
+                    command = shlex.join(["speckit-flow", "next", route["run"]])
+                    assignment = commission.get("assignment") or {}
+                    if deferred is None:
+                        deferred = {"issue": issue, "feature": assignment.get("feature"), "tasks": list(assignment.get("tasks") or []), "base_sha": revision, "skipped": skipped, "run_id": route["run"], "command": command}
+                    continue
+                command_parts = ["speckit-flow", "start", "--workflow", route.get("workflow", commission.get("repair_workflow", "owner-sdd"))]
+                if route.get("feature"):
+                    command_parts += ["--feature", route["feature"]]
+                if route.get("tasks"):
+                    command_parts += ["--tasks", ",".join(route["tasks"])]
+                command_parts.append(route.get("work_unit", issue))
+                if deferred is None:
+                    deferred = {"issue": issue, "feature": route.get("feature"), "tasks": list(route.get("tasks") or []), "base_sha": revision, "skipped": skipped, "run_id": None, "command": shlex.join(command_parts)}
+                continue
+            command = shlex.join(["speckit-flow", "next", tied]) if tied else shlex.join(["speckit-flow", "start", "--workflow", "systemic-investigation", issue])
+            if deferred is None:
+                deferred = {"issue": issue, "base_sha": revision, "skipped": skipped, "run_id": tied, "command": command}
             continue
         if feature in busy:
             skipped[issue] = [f"{feature} unavailable"]
@@ -324,7 +713,7 @@ def assign(repository: str, busy: set[str]) -> dict:
                 ["speckit-flow", "start", "--feature", feature, "--tasks", tasks, issue])
             return {"issue": issue, "base_sha": revision, "skipped": skipped, "feature": feature,
                     **unit, "run_id": owner.name if owner else None, "command": command}
-    return {"command": None, "base_sha": revision, "skipped": skipped}
+    return deferred if deferred is not None else {"command": None, "base_sha": revision, "skipped": skipped}
 
 
 def validate_plan(run: str, revision: str) -> dict:
@@ -380,6 +769,10 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         raise ValueError("This implementation worker may bind only at its implementation gate.")
     binding = RUNS / run / "binding.json"
     previous = json.loads(binding.read_text()) if binding.exists() else None
+    workflow_now, identity_now, feature_now, tasks_now = run_context(run, state)
+    early_tasks = tuple(value for value in (state["inputs"].get("task_ids") or "").split(",") if value)
+    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+        require_commission(workflow=workflow_now, identity=identity_now, feature=feature_now, tasks=early_tasks, run_id=run, attempted=f"speckit-flow bind {run}")
     assigned = state["inputs"].get("task_ids", "")
     recover_scope = bool(supplied_tasks and not assigned and previous is None
                          and state["status"] == "paused" and state["current_step_id"] == "intake"
@@ -413,6 +806,8 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         if not ready:
             raise ValueError(f"{path}: the assigned tasks {scope} are not ready.")
     unit = ready[0]
+    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+        require_commission(workflow=workflow_now, identity=identity_now, feature=str(path.parent), tasks=tuple(unit["tasks"]), run_id=run, attempted=f"speckit-flow bind {run}")
     if recover_scope:
         issue = state["inputs"]["work_unit"].casefold()
         owner = graph["ready_by_issue"].get(issue)
@@ -442,6 +837,9 @@ def prepare_focused() -> int:
     if not binding_path.is_file():
         raise ValueError("Bind the planned unit before requesting focused preparation.")
     binding = json.loads(binding_path.read_text())
+    workflow_now, identity_now, feature_now, tasks_now = run_context(run, state)
+    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+        require_commission(workflow=workflow_now, identity=identity_now, feature=binding["feature"], tasks=tuple(binding["tasks"]), run_id=run, attempted=f"focused preparation for {run}")
     tasks = f"{binding['feature']}/tasks.md"
     planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
     unit = next((u for u in planned if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]), None)
@@ -481,6 +879,9 @@ def stage_unit(run: str, message: str, paths: list[str]) -> None:
         raise ValueError("Use an actual native workflow run ID.")
     directory = RUNS / run
     state = json.loads((directory / "state.json").read_text())
+    workflow_now, identity_now, feature_now, tasks_now = run_context(run, state)
+    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+        require_commission(workflow=workflow_now, identity=identity_now, feature=feature_now, tasks=tasks_now, run_id=run, attempted=f"checkpoint preparation for {run}")
     step = state["current_step_id"].split(":")
     if state["workflow_id"] != "owner-sdd" or not (
         (state["status"] == "paused" and "execute" in step)
@@ -605,6 +1006,10 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     if not binding_path.is_file():
         raise ValueError(f"No unit is bound. Run speckit-flow bind {run}, then speckit-flow resume {run}.")
     binding = json.loads(binding_path.read_text())
+    state = json.loads((RUNS / run / "state.json").read_text())
+    workflow_now, identity_now, feature_now, tasks_now = run_context(run, state)
+    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+        require_commission(workflow=workflow_now, identity=identity_now, feature=feature_now, tasks=tasks_now, run_id=run, attempted=f"native Git checkpoint for {run}")
     paths, undeclared = unit_paths(run, binding)
     body = message
     trailers = [f"Spec-Kit-Run: {run}", f"Spec-Kit-Step: {step}", f"Spec-Kit-Tasks: {', '.join(binding['tasks'])}"]
@@ -689,6 +1094,12 @@ def execute(operation: str) -> None:
     os.environ["SPECKIT_GIT_REMOTE_URL"] = url
     if git("symbolic-ref", "--short", "HEAD") != "main":
         raise ValueError("Use main for native Git operations.")
+    suffix = step.removeprefix("git-commit-").removeprefix("git-push-")
+    if suffix in {"execute", "write", "transfer", "develop-subject", "independent-review", "audit-contribution"}:
+        state_now = json.loads((RUNS / run / "state.json").read_text())
+        workflow_now, identity_now, feature_now, tasks_now = run_context(run, state_now)
+        if workflow_now in IMPLEMENTATION_WORKFLOWS:
+            require_commission(workflow=workflow_now, identity=identity_now, feature=feature_now, tasks=tasks_now, run_id=run, attempted=f"native Git checkpoint {step} for {run}")
     if operation == "commit":
         message_path = RUNS / run / "commit-message.txt"
         state = json.loads((RUNS / run / "state.json").read_text())
@@ -763,6 +1174,8 @@ if __name__ == "__main__":
                 sys.exit(prepare_focused())
             case Operation.STAGE_UNIT:
                 stage_unit(sys.argv[2], sys.argv[3], sys.argv[4:])
+            case Operation.GUARD_COMMISSION:
+                guard_commission()
             case Operation.COMMIT | Operation.PUSH:
                 execute(operation)
             case _:

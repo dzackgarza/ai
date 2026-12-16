@@ -5,6 +5,8 @@
 # ///
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from pathlib import Path
 from typing import ClassVar, Literal, Self
@@ -435,6 +437,13 @@ class NativeCommand(Contract):
     result_log: EvidenceLocator
     bound: ProcessBound
 
+    @model_validator(mode="after")
+    def exact_argv(self) -> Self:
+        if not self.argv or any(not part.strip() for part in self.argv):
+            raise ValueError("The declared advance argv must be exact and complete")
+        return self
+
+
 
 class InitialImplementationContract(Contract):
     kind: Literal["initial-implementation"] = "initial-implementation"
@@ -483,6 +492,50 @@ class NativeOccurrence(Contract):
     checkout: CheckoutPath
     operation: OperationContract
     recovery: RecoveryRoute
+
+
+
+class HolderId(Identifier):
+    pass
+
+class DelegatedOperationContract(Contract):
+    kind: Literal["initial-implementation", "corrective-implementation"] = "initial-implementation"
+    work_type: WorkflowId
+    run: RunId
+    occurrence: OccurrenceId
+    holder: HolderId
+    checkout: CheckoutPath
+    orientation: Orientation
+    owner_surface: RepositoryPath
+    assigned_paths: tuple[RepositoryPath, ...]
+    advance: NativeCommand
+    commission_sha256: Sha256
+    recovery: RecoveryRoute
+    prior_failure: EvidenceLocator | None = None
+
+    @model_validator(mode="after")
+    def complete_contract(self) -> Self:
+        if not self.assigned_paths:
+            raise ValueError("The operation contract needs assigned paths")
+        surface = self.owner_surface.root
+        covered = False
+        for path in self.assigned_paths:
+            candidate = path.root[: -len("/**")] if path.root.endswith("/**") else path.root
+            candidate = candidate.split("*", 1)[0].rstrip("/")
+            if surface == candidate or surface.startswith(candidate + "/") or candidate.startswith(surface + "/"):
+                covered = True
+        if not covered:
+            raise ValueError("The operation contract owner surface must come from its assigned paths")
+        if self.kind == "corrective-implementation" and self.prior_failure is None:
+            raise ValueError("A corrective contract needs the retained hook failure")
+        if self.kind == "initial-implementation" and self.prior_failure is not None:
+            raise ValueError("An initial contract cannot claim a prior hook failure")
+        return self
+
+
+class PersistedOperationContract(Contract):
+    contract: DelegatedOperationContract
+    sha256: Sha256
 
 
 class TurnObservation(Contract):
@@ -722,3 +775,246 @@ class CredentialDependency(Contract):
     variable: Literal["OPENMATH_OS_API_KEY"] = "OPENMATH_OS_API_KEY"
     persistent_source: Literal["~/.envrc"] = "~/.envrc"
     upstream_interface_delivered: bool
+
+
+def operation_contract_sha256(contract: DelegatedOperationContract) -> Sha256:
+    data = json.dumps(
+        contract.model_dump(mode="json"),
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode()
+    return Sha256(hashlib.sha256(data).hexdigest())
+
+
+def persist_operation_contract(
+    path: Path, contract: DelegatedOperationContract
+) -> Sha256:
+    digest = operation_contract_sha256(contract)
+    persisted = PersistedOperationContract(contract=contract, sha256=digest)
+    path.write_text(
+        json.dumps(persisted.model_dump(mode="json"), sort_keys=True, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return digest
+
+
+def load_operation_contract(path: Path) -> PersistedOperationContract:
+    persisted = PersistedOperationContract.model_validate_json(
+        path.read_text(encoding="utf-8")
+    )
+    if operation_contract_sha256(persisted.contract) != persisted.sha256:
+        raise ValueError("The persisted operation contract seal does not match")
+    return persisted
+
+
+def _orientation(receipt: EvidenceLocator | str) -> Orientation:
+    return Orientation(
+        receipt=(
+            receipt
+            if isinstance(receipt, EvidenceLocator)
+            else EvidenceLocator(receipt)
+        ),
+        layout_inspected=True,
+        governing_documents_read=True,
+        markdown_paths_scanned=True,
+        unfamiliar_files_opened=True,
+        relevant_documents_read=True,
+    )
+
+
+def build_initial_operation_contract(
+    *,
+    work_type: WorkflowId | str,
+    run: RunId | str,
+    occurrence: OccurrenceId | str,
+    holder: HolderId | str,
+    checkout: CheckoutPath | Path,
+    orientation_receipt: EvidenceLocator | str,
+    owner_surface: RepositoryPath | str | None,
+    assigned_paths: tuple[RepositoryPath | str, ...] | None,
+    advance: NativeCommand,
+    commission_sha256: Sha256 | str,
+    recovery_run: RunId | str,
+) -> DelegatedOperationContract:
+    if owner_surface is None or (
+        isinstance(owner_surface, str) and not owner_surface.strip()
+    ):
+        raise ValueError("The operation contract needs one owner surface")
+    if not assigned_paths:
+        raise ValueError("The operation contract needs assigned paths")
+    if not advance.argv:
+        raise ValueError("The operation contract needs an exact advance argv")
+    return DelegatedOperationContract(
+        kind="initial-implementation",
+        work_type=(
+            work_type if isinstance(work_type, WorkflowId) else WorkflowId(work_type)
+        ),
+        run=run if isinstance(run, RunId) else RunId(run),
+        occurrence=(
+            occurrence
+            if isinstance(occurrence, OccurrenceId)
+            else OccurrenceId(occurrence)
+        ),
+        holder=holder if isinstance(holder, HolderId) else HolderId(holder),
+        checkout=(
+            checkout if isinstance(checkout, CheckoutPath) else CheckoutPath(checkout)
+        ),
+        orientation=_orientation(orientation_receipt),
+        owner_surface=(
+            owner_surface
+            if isinstance(owner_surface, RepositoryPath)
+            else RepositoryPath(owner_surface)
+        ),
+        assigned_paths=tuple(
+            path if isinstance(path, RepositoryPath) else RepositoryPath(path)
+            for path in assigned_paths
+        ),
+        advance=advance,
+        commission_sha256=(
+            commission_sha256
+            if isinstance(commission_sha256, Sha256)
+            else Sha256(commission_sha256)
+        ),
+        recovery=NextRoute(
+            run=recovery_run if isinstance(recovery_run, RunId) else RunId(recovery_run)
+        ),
+    )
+
+
+def build_corrective_operation_contract(
+    *,
+    work_type: WorkflowId | str,
+    run: RunId | str,
+    occurrence: OccurrenceId | str,
+    holder: HolderId | str,
+    checkout: CheckoutPath | Path,
+    owner_surface: RepositoryPath | str | None,
+    assigned_paths: tuple[RepositoryPath | str, ...] | None,
+    advance_or_resume: NativeCommand,
+    commission_sha256: Sha256 | str,
+    recovery: RecoveryRoute,
+    prior_failure: EvidenceLocator | str,
+) -> DelegatedOperationContract:
+    if owner_surface is None or (
+        isinstance(owner_surface, str) and not owner_surface.strip()
+    ):
+        raise ValueError("The corrective contract needs one owner surface")
+    if not assigned_paths:
+        raise ValueError("The corrective contract needs assigned paths")
+    if not advance_or_resume.argv:
+        raise ValueError(
+            "The corrective contract needs an exact advance or resume argv"
+        )
+    return DelegatedOperationContract(
+        kind="corrective-implementation",
+        work_type=(
+            work_type if isinstance(work_type, WorkflowId) else WorkflowId(work_type)
+        ),
+        run=run if isinstance(run, RunId) else RunId(run),
+        occurrence=(
+            occurrence
+            if isinstance(occurrence, OccurrenceId)
+            else OccurrenceId(occurrence)
+        ),
+        holder=holder if isinstance(holder, HolderId) else HolderId(holder),
+        checkout=(
+            checkout if isinstance(checkout, CheckoutPath) else CheckoutPath(checkout)
+        ),
+        orientation=_orientation(
+            prior_failure
+            if isinstance(prior_failure, EvidenceLocator)
+            else EvidenceLocator(prior_failure)
+        ),
+        owner_surface=(
+            owner_surface
+            if isinstance(owner_surface, RepositoryPath)
+            else RepositoryPath(owner_surface)
+        ),
+        assigned_paths=tuple(
+            path if isinstance(path, RepositoryPath) else RepositoryPath(path)
+            for path in assigned_paths
+        ),
+        advance=advance_or_resume,
+        commission_sha256=(
+            commission_sha256
+            if isinstance(commission_sha256, Sha256)
+            else Sha256(commission_sha256)
+        ),
+        recovery=recovery,
+        prior_failure=(
+            prior_failure
+            if isinstance(prior_failure, EvidenceLocator)
+            else EvidenceLocator(prior_failure)
+        ),
+    )
+
+
+def validate_commission_binding(
+    commission: RepairCommission,
+    *,
+    issue: IssueId | str,
+    repair_workflow: WorkflowId | str,
+    checkout: CheckoutPath | Path,
+    feature: FeatureDirectory | str | None = None,
+    tasks: tuple[TaskId | str, ...] = (),
+    route_work_unit: StableWorkUnitId | str | None = None,
+    route_run: RunId | str | None = None,
+    expected_delivery_kind: Literal["native-main", "existing-workflow-delivery"]
+    | None = None,
+) -> RepairCommission:
+    expected_issue = issue if isinstance(issue, IssueId) else IssueId.parse(issue)
+    if commission.issue != expected_issue:
+        raise ValueError("The commission binds a different issue")
+    expected_workflow = (
+        repair_workflow
+        if isinstance(repair_workflow, WorkflowId)
+        else WorkflowId(repair_workflow)
+    )
+    if commission.repair_workflow != expected_workflow:
+        raise ValueError("The commission binds a different repair workflow")
+    expected_checkout = (
+        checkout if isinstance(checkout, CheckoutPath) else CheckoutPath(checkout)
+    )
+    if commission.checkout != expected_checkout:
+        raise ValueError("The commission binds a different checkout")
+    if commission.enforcement != "pending":
+        raise ValueError("The commission enforcement must still be pending")
+    if feature is not None:
+        expected_feature = (
+            feature
+            if isinstance(feature, FeatureDirectory)
+            else FeatureDirectory(feature)
+        )
+        if commission.assignment.feature != expected_feature:
+            raise ValueError("The commission binds a different feature assignment")
+    if tasks:
+        expected_tasks = tuple(
+            task if isinstance(task, TaskId) else TaskId(task) for task in tasks
+        )
+        if commission.assignment.tasks != expected_tasks:
+            raise ValueError("The commission binds a different task assignment")
+    if route_work_unit is not None:
+        expected_unit = (
+            route_work_unit
+            if isinstance(route_work_unit, StableWorkUnitId)
+            else StableWorkUnitId(route_work_unit)
+        )
+        if (
+            not isinstance(commission.route, StartRoute)
+            or commission.route.work_unit != expected_unit
+        ):
+            raise ValueError("The commission binds a different start route")
+    if route_run is not None:
+        expected_run = route_run if isinstance(route_run, RunId) else RunId(route_run)
+        if (
+            not isinstance(commission.route, NextRoute)
+            or commission.route.run != expected_run
+        ):
+            raise ValueError("The commission binds a different next route")
+    if (
+        expected_delivery_kind is not None
+        and commission.delivery.kind != expected_delivery_kind
+    ):
+        raise ValueError("The commission binds a different delivery route")
+    return commission

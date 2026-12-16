@@ -95,6 +95,15 @@ steps:
     != ''delivered'' }}'
   max_iterations: 10
   steps:
+  - id: guard-commission-write
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: guard-commission-write
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
   - id: write
     type: gate
     verdict_input: write_result

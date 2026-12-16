@@ -789,6 +789,15 @@ steps:
       or (steps.execute.output.choice == ''task_too_large'' and steps.await-decomposition.output.choice == ''decomposed'') }}'
     max_iterations: 1000
     steps:
+    - id: guard-commission-execute
+      type: shell
+      strict: true
+      timeout: 120
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: guard-commission-execute
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
     - id: execute
       type: gate
       verdict_input: execute_result
@@ -868,6 +877,7 @@ steps:
       - id: git-commit-execute
         type: shell
         strict: true
+        timeout: 3600
         output_format: json
         env:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -924,6 +934,15 @@ steps:
           type: shell
           run: printf '%s\n' 'A reviewed decomposition found a planning flaw in the acceptance of a task; continue
             this work unit in a successor run on the revise route' >&2; exit 1
+  - id: guard-commission-converge
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: guard-commission-converge
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
   - id: converge
     type: gate
     verdict_input: converge_result
@@ -1017,6 +1036,15 @@ steps:
     condition: '{{ steps.converge.output.choice == ''converged'' and (steps.audit-contribution.output.choice
       == ''aligned'' or steps.audit-contribution.output.choice == ''findings_applied'') }}'
     then:
+    - id: guard-commission-deliver
+      type: shell
+      strict: true
+      timeout: 120
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: guard-commission-deliver
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
     - id: deliver
       type: gate
       verdict_input: deliver_result

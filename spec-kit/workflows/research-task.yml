@@ -166,6 +166,15 @@ steps:
     run: 'set -eu
 
       "$HOME/ai/scripts/speckit-flow" proof-inputs "$NATIVE_RUN_ID"'
+  - id: guard-commission-scout
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: guard-commission-scout
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
   - id: scout
     type: gate
     verdict_input: scout_result
@@ -668,6 +677,15 @@ steps:
       type: if
       condition: '{{ steps.read-task.output.data.ready == true }}'
       then:
+      - id: guard-commission-execute-task
+        type: shell
+        strict: true
+        timeout: 120
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: guard-commission-execute-task
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
       - id: execute-task
         type: gate
         verdict_input: execute_task_result
