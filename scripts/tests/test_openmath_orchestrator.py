@@ -22,10 +22,11 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.runner = shared / "scripts/speckit-flow"
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        shutil.copy2(
-            source / "spec-kit/workflows/openmath-orchestrator.yml",
-            shared / "spec-kit/workflows",
-        )
+        for workflow in ("openmath-orchestrator.yml", "systemic-investigation.yml"):
+            shutil.copy2(
+                source / "spec-kit/workflows" / workflow,
+                shared / "spec-kit/workflows",
+            )
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text(
             "Follow the approved task order.\n"
@@ -233,6 +234,40 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 self.assertIn("select-lane", cycle["current_step_id"], cycle)
         cycle = self.advance(cycle, "stalled")
         self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "settled")
+        self.assertEqual(cycle["status"], "completed", cycle)
+
+    def test_not_ready_without_a_hold_routes_to_one_systemic_investigation(self):
+        cycle = self.advance(self.cycle("cycle:not-ready-remediation"), "free")
+        cycle = self.advance(cycle, "none")
+        run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
+        fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
+        for name in ("allocations.json", "openmath-lanes.json"):
+            shutil.copy2(fixtures / name, run_directory / name)
+        cycle = self.advance(cycle, "stalled")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        cycle = self.advance(cycle, "not_ready")
+        self.assertIn("route-allocation-refusal", cycle["current_step_id"], cycle)
+        message = cycle["gate"]["message"]
+        self.assertIn(
+            "cd ~/repo && speckit-flow start --workflow systemic-investigation dzackgarza/lean-categories#30",
+            message,
+            cycle,
+        )
+        self.assertIn("no `held_by`", message, cycle)
+        self.assertIn("next cycle", message, cycle)
+        command = (
+            self.runner,
+            "start",
+            "--workflow",
+            "systemic-investigation",
+            "dzackgarza/lean-categories#30",
+        )
+        first = json.loads(self.command(*command).stdout)
+        repeated = json.loads(self.command(*command).stdout)
+        self.assertEqual(repeated["run_id"], first["run_id"], repeated)
+        self.assertEqual(repeated["occurrence_id"], "intake", repeated)
+        cycle = self.advance(cycle, "sent")
         cycle = self.advance(cycle, "settled")
         self.assertEqual(cycle["status"], "completed", cycle)
 
