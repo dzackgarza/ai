@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: drive-agent
   name: Drive an autonomous worker session
-  version: 1.2.3
+  version: 1.2.4
   description: Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine session
     of a worker agent
 requires:
@@ -148,6 +148,15 @@ steps:
     - reviewed
     - reject
     on_reject: retry
+- id: session-still-running
+  type: if
+  condition: '{{ steps.await.output.choice != ''session_ended'' }}'
+  then:
+  - id: session-still-running-failure
+    type: shell
+    strict: true
+    run: printf '%s\n' 'The supervise loop reached its review limit while the engine session continues; the
+      session is not settled' >&2; exit 1
 - id: settle
   type: gate
   verdict_input: settle_result
