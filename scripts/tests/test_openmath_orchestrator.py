@@ -8,6 +8,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+NOT_READY = ("allocations.json", "openmath-lanes.json")
+LEAF_NOT_READY = ("leaf-allocations.json", "leaf-openmath-lanes.json")
+REPOSITORY = "dzackgarza/lean-categories"
+ISSUE = "dzackgarza/lean-categories#30"
+LEAF_ISSUE = "dzackgarza/lean-cas-dsl-leaf-contracts#1"
+HOLDER = "chat-c58301bdbe"
+
 
 class OpenMathOrchestratorTest(unittest.TestCase):
     def setUp(self):
@@ -60,9 +67,13 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 }
             )
         )
+        cache = os.environ.get("UV_CACHE_DIR") or str(
+            Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "uv"
+        )
         self.env = {
             **os.environ,
             "HOME": str(home),
+            "UV_CACHE_DIR": cache,
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null",
             "SPECIFY_INIT_DIR": str(self.workspace),
@@ -321,15 +332,21 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             assignment,
         )
 
-    def select_not_ready(self, identity, fixture_names):
+    def lane_selection(self, identity, fixture_names=NOT_READY):
         cycle = self.advance(self.cycle(identity), "free")
         cycle = self.advance(cycle, "none")
+        self.assertIn("select-lane", cycle["current_step_id"], cycle)
         run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
         fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
         for name in fixture_names:
             shutil.copy2(fixtures / name, run_directory / name.removeprefix("leaf-"))
-        cycle = self.advance(cycle, "stalled")
-        self.assertIn("select-lane", cycle["current_step_id"], cycle)
+        return cycle, run_directory
+
+    def select_not_ready(self, identity, fixture_names=NOT_READY, stalled=True):
+        cycle, _ = self.lane_selection(identity, fixture_names)
+        if stalled:
+            cycle = self.advance(cycle, "stalled")
+            self.assertIn("select-lane", cycle["current_step_id"], cycle)
         cycle = self.advance(cycle, "not_ready")
         self.assertIn("route-allocation-refusal", cycle["current_step_id"], cycle)
         return cycle
@@ -533,13 +550,41 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         self.assertEqual(printed, expected, (rendered, printed, expected))
 
+    def hold_lane(self, run_directory, started, chat_state):
+        rows = [
+            row
+            for entries in json.loads(
+                self.command(self.runner, "lanes").stdout
+            ).values()
+            for row in entries
+            if row["run_id"] == started["run_id"]
+        ]
+        self.assertEqual(len(rows), 1, rows)
+        fleet = json.loads((run_directory / "openmath-lanes.json").read_text())
+        fleet[REPOSITORY]["chats"][0]["state"] = chat_state
+        fleet[REPOSITORY]["lanes"]["."] = [
+            {
+                "feature": "",
+                "handed": 1,
+                "holder": HOLDER,
+                "run_id": started["run_id"],
+                "state": "paused",
+                "status": "paused",
+                "step": started["current_step_id"],
+                "updated": rows[0]["updated"],
+                "work_unit": started["work_unit"],
+                "workflow": "systemic-investigation",
+            }
+        ]
+        (run_directory / "openmath-lanes.json").write_text(json.dumps(fleet))
+
+    def captured_reason(self, fixture, repository):
+        fixtures = Path(__file__).resolve().parent / "fixtures/openmath-not-ready"
+        return json.loads((fixtures / fixture).read_text())[repository]["reason"]
+
     def test_not_ready_without_a_hold_routes_to_one_systemic_investigation(self):
-        repository = "dzackgarza/lean-categories"
-        issue = "dzackgarza/lean-categories#30"
-        holder = "chat-c58301bdbe"
-        assignment = f"{issue}:not-ready-allocation-remediation"
-        fixtures = ("allocations.json", "openmath-lanes.json")
-        cycle = self.select_not_ready("cycle:not-ready-remediation", fixtures)
+        assignment = f"{ISSUE}:not-ready-allocation-remediation"
+        cycle = self.select_not_ready("cycle:not-ready-remediation")
         message = cycle["gate"]["message"]
         self.assertIn(
             "cd ~/repo && speckit-flow start --workflow owner-sdd --holder CHAT ISSUE:not-ready-allocation-remediation",
@@ -556,7 +601,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertIn(original, message, cycle)
         run_directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
         allocation = json.loads((run_directory / "allocations.json").read_text())
-        captured_reason = allocation[repository]["reason"]
+        captured_reason = allocation[REPOSITORY]["reason"]
         for reason in (captured_reason, "planner doesn't accept this order"):
             rendered = original.replace("CYCLE", shlex.quote(cycle["run_id"])).replace(
                 "REASON", shlex.quote(reason)
@@ -567,8 +612,8 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 f"Allocation refusal from {cycle['run_id']}: {reason}. Record this refusal and the ordinary allocation stage as intake evidence; the next ordinary cycle re-evaluates after repair.\n",
                 (rendered, printed),
             )
-        first, _ = self.start_repair_assignment(issue, holder)
-        repeated, _ = self.start_repair_assignment(issue, holder)
+        first, _ = self.start_repair_assignment(ISSUE, HOLDER)
+        repeated, _ = self.start_repair_assignment(ISSUE, HOLDER)
         self.assertEqual(first["execution_state"], "ready", first)
         self.assertEqual(first["occurrence_id"], "intake", first)
         self.assertEqual(first["work_unit"], assignment, first)
@@ -586,33 +631,28 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 (row["workflow"], row["work_unit"], row["holder"])
                 for row in investigations
             ],
-            [("systemic-investigation", assignment, holder)],
+            [("systemic-investigation", assignment, HOLDER)],
             investigations,
         )
-        fleet = json.loads((run_directory / "openmath-lanes.json").read_text())
-        fleet[repository]["chats"][0]["state"] = "busy"
-        fleet[repository]["lanes"]["."] = [
-            {
-                "feature": "",
-                "handed": 1,
-                "holder": holder,
-                "run_id": first["run_id"],
-                "state": "paused",
-                "status": "paused",
-                "step": first["current_step_id"],
-                "updated": investigations[0]["updated"],
-                "work_unit": assignment,
-                "workflow": "systemic-investigation",
-            }
-        ]
-        (run_directory / "openmath-lanes.json").write_text(json.dumps(fleet))
         cycle = self.advance(cycle, "sent")
+        cycle = self.advance(cycle, "settled")
+        self.assertEqual(cycle["status"], "completed", cycle)
+
+    def test_not_ready_busy_investigation_holder_gets_no_second_dispatch(self):
+        started, _ = self.start_repair_assignment(ISSUE, HOLDER)
+        cycle, run_directory = self.lane_selection("cycle:busy-holder")
+        self.hold_lane(run_directory, started, "busy")
         cycle = self.advance(cycle, "active_writer")
         self.assertIn("record-pause-active", cycle["current_step_id"], cycle)
         self.assertIn("Send nothing", cycle["gate"]["message"], cycle)
         cycle = self.advance(cycle, "recorded")
-        fleet[repository]["chats"][0]["state"] = "idle"
-        (run_directory / "openmath-lanes.json").write_text(json.dumps(fleet))
+        cycle = self.advance(cycle, "settled")
+        self.assertEqual(cycle["status"], "completed", cycle)
+
+    def test_not_ready_idle_investigation_holder_resumes_at_intake(self):
+        started, _ = self.start_repair_assignment(ISSUE, HOLDER)
+        cycle, run_directory = self.lane_selection("cycle:idle-holder")
+        self.hold_lane(run_directory, started, "idle")
         cycle = self.advance(cycle, "author_idle")
         self.assertIn("resume-author", cycle["current_step_id"], cycle)
         self.assertIn(
@@ -622,49 +662,58 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         resumed = json.loads(
             self.command(
-                self.runner, "next", first["run_id"], "--holder", holder
+                self.runner, "next", started["run_id"], "--holder", HOLDER
             ).stdout
         )
+        self.assertEqual(resumed["run_id"], started["run_id"], resumed)
         self.assertEqual(resumed["occurrence_id"], "intake", resumed)
         cycle = self.advance(cycle, "sent")
         cycle = self.advance(cycle, "settled")
         self.assertEqual(cycle["status"], "completed", cycle)
-        verified = self.complete_investigation(resumed, True)
+
+    def test_not_ready_after_a_verified_repair_starts_the_next_owner_run(self):
+        started, _ = self.start_repair_assignment(ISSUE, HOLDER)
+        verified = self.complete_investigation(started, True)
         self.assertEqual(verified["execution_state"], "completed", verified)
-        verified_cycle = self.select_not_ready("cycle:verified-complete", fixtures)
-        verified_gate = verified_cycle
-        closed, _ = self.start_repair_assignment(issue, holder)
-        verified_cycle, counter_assignment = self.finish_completed_refusal(
-            verified_cycle, closed, issue, holder
+        cycle = self.select_not_ready("cycle:verified-complete", stalled=False)
+        gate = cycle
+        closed, _ = self.start_repair_assignment(ISSUE, HOLDER)
+        self.assertEqual(closed["run_id"], started["run_id"], closed)
+        cycle, counter_assignment = self.finish_completed_refusal(
+            cycle, closed, ISSUE, HOLDER
         )
         self.assertIn(closed["run_id"], counter_assignment)
-        verified_cycle = self.advance(verified_cycle, "settled")
-        self.assertEqual(verified_cycle["status"], "completed", verified_cycle)
         retained = f".specify/workflows/runs/{closed['run_id']}/delivery.json"
-        self.completion_evidence(verified_gate, captured_reason, retained)
-        diagnosis_issue = "dzackgarza/lean-cas-dsl-leaf-contracts#1"
-        diagnosis_started, _ = self.start_repair_assignment(diagnosis_issue, holder)
-        diagnosis = self.complete_investigation(diagnosis_started, False)
-        self.assertEqual(diagnosis["execution_state"], "completed", diagnosis)
-        diagnosis_cycle = self.select_not_ready(
-            "cycle:diagnosis-complete",
-            ("leaf-allocations.json", "leaf-openmath-lanes.json"),
+        self.completion_evidence(
+            gate, self.captured_reason("allocations.json", REPOSITORY), retained
         )
-        diagnosis_gate = diagnosis_cycle
-        closed_diagnosis, _ = self.start_repair_assignment(diagnosis_issue, holder)
-        diagnosis_cycle, diagnosis_run = self.finish_completed_refusal(
-            diagnosis_cycle, closed_diagnosis, diagnosis_issue, holder
+
+    def test_not_ready_after_diagnosis_only_records_the_dependency_wait(self):
+        started, _ = self.start_repair_assignment(LEAF_ISSUE, HOLDER)
+        diagnosis = self.complete_investigation(started, False)
+        self.assertEqual(diagnosis["execution_state"], "completed", diagnosis)
+        cycle = self.select_not_ready(
+            "cycle:diagnosis-complete", LEAF_NOT_READY, stalled=False
+        )
+        gate = cycle
+        closed, _ = self.start_repair_assignment(LEAF_ISSUE, HOLDER)
+        cycle, diagnosis_run = self.finish_completed_refusal(
+            cycle, closed, LEAF_ISSUE, HOLDER
         )
         self.assertEqual(diagnosis_run, diagnosis["run_id"])
-        diagnosis_cycle = self.advance(diagnosis_cycle, "settled")
-        self.assertEqual(diagnosis_cycle["status"], "completed", diagnosis_cycle)
         retained = f".specify/workflows/runs/{diagnosis_run}/diagnosis.json"
-        self.completion_evidence(diagnosis_gate, captured_reason, retained)
+        self.completion_evidence(
+            gate,
+            self.captured_reason(
+                "leaf-allocations.json", "dzackgarza/lean-cas-dsl-leaf-contracts"
+            ),
+            retained,
+        )
         self.assertFalse(
             (
                 self.workspace
                 / ".specify/workflows/runs"
-                / f"{diagnosis_issue}:not-ready-allocation-remediation:{diagnosis_run}"
+                / f"{LEAF_ISSUE}:not-ready-allocation-remediation:{diagnosis_run}"
             ).exists()
         )
 

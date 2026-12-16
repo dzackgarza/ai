@@ -75,6 +75,14 @@ printf '%s\n' 'Retained completion evidence: 'EVIDENCE'. The original cycle and 
 
 Use the unchanged exact selector once after the root fix, under the same outer 60-second process bound, and retain full stdout/stderr/exit/elapsed at `/dev/shm/opencode-orchestrator/not-ready-remediation-green.log`.
 
+One case that walks all three cycles and both completed investigations runs 62 commands, nearly all of them `speckit-flow`, and does not fit the 60-second bound (152 s measured on 2026-12-16). The requirements below are therefore split across five cases of `OpenMathOrchestratorTest`, and each case runs under its own outer 60-second bound with the same `timeout --signal=TERM --kill-after=5s 60s just test-openmath-orchestrator` form:
+
+- `test_not_ready_without_a_hold_routes_to_one_systemic_investigation` (the exact selector above): items 1, 2 and 4, and the repeated admission and lane binding of item 3.
+- `test_not_ready_busy_investigation_holder_gets_no_second_dispatch`: the busy holder of item 3.
+- `test_not_ready_idle_investigation_holder_resumes_at_intake`: the idle holder of item 3.
+- `test_not_ready_after_diagnosis_only_records_the_dependency_wait`: item 5.
+- `test_not_ready_after_a_verified_repair_starts_the_next_owner_run`: item 6.
+
 The regression must prove these through the real cycle, native graph, shell and lane interfaces:
 
 1. The captured non-held refusal reaches `route-allocation-refusal`; the old graph rejects it. The ordinary action begins with owner-sdd, uses `--holder CHAT`, the stable remediation assignment, exact cycle/refusal intake text and next-cycle allocation.
