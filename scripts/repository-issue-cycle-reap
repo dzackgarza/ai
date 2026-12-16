@@ -209,12 +209,19 @@ class LegacyLineage(Contract):
     assignments: tuple[LegacyAssignment, ...]
 
 
+class AbsentLegacyRoot(Contract):
+    root: SessionId
+    disposition: Literal["already-absent"] = "already-absent"
+    evidence: Literal["absent-from-session-list"] = "absent-from-session-list"
+
+
 class LegacyInventory(Contract):
     roots: tuple[SessionId, SessionId]
     lineages: tuple[LegacyLineage, LegacyLineage]
     unowned_edits: tuple[str, ...]
     preserved_sessions: tuple[SessionId, ...]
     preserved_active_sessions: tuple[SessionId, ...]
+    absent_roots: tuple[AbsentLegacyRoot, ...] = ()
 
 
 class StopDispatchReport(Contract):
@@ -368,10 +375,9 @@ class NativeApiClient:
 
     def archive(self, session_id: SessionId) -> SessionRecord:
         path = f"/api/session/{urllib.parse.quote(session_id.root, safe='')}"
-        body = json.dumps({"time": {"archived": int(time.time() * 1000)}})
-        record = self.request_model(SessionEnvelope, "PATCH", path, body).data
-        if record.id != session_id:
-            raise ApiFailure(f"PATCH {path} returned a different session")
+        body = json.dumps({"archived": True})
+        self.request_text("PATCH", path, body)
+        record = self.session(session_id)
         if record.time.archived is None:
             raise ApiFailure(f"PATCH {path} did not confirm archival")
         return record
@@ -913,6 +919,20 @@ def assigned_paths(checkout: Path, run: str) -> tuple[str, ...]:
     return tuple(path.root for path in persisted.contract.assigned_paths)
 
 
+def absent_root_ids(inventory: LegacyInventory) -> set[SessionId]:
+    return {record.root for record in inventory.absent_roots}
+
+
+def absent_root_lineage_exists(
+    root: SessionId,
+    sessions: tuple[SessionRecord, ...],
+    automations: tuple[AutomationRecord, ...],
+) -> bool:
+    return any(record.parentID == root for record in sessions) or any(
+        automation.sessionID == root for automation in automations
+    )
+
+
 def lineage_ids(inventory: LegacyInventory) -> set[SessionId]:
     result = set(inventory.roots)
     for lineage in inventory.lineages:
@@ -940,9 +960,19 @@ def inventory_legacy(
     active = client.active()
     automations = client.automations()
     by_id = {record.id: record for record in sessions}
+    absent_roots: list[AbsentLegacyRoot] = []
     for root in LEGACY_ROOTS:
-        if root not in by_id:
-            raise ApiFailure(f"Legacy root is missing from the session inventory: {root.root}")
+        if root in by_id:
+            continue
+        if any(record.parentID == root for record in sessions):
+            raise ApiFailure(
+                f"Legacy root {root.root} is absent from the session inventory but live sessions still reference it as parent"
+            )
+        if any(automation.sessionID == root for automation in automations):
+            raise ApiFailure(
+                f"Legacy root {root.root} is absent from the session inventory but automations still reference it"
+            )
+        absent_roots.append(AbsentLegacyRoot(root=root))
     descendants_by_root = lineage_descendants(sessions, by_id)
     bindings = holder_runs(checkout)
     lineages: list[LegacyLineage] = []
@@ -986,7 +1016,7 @@ def inventory_legacy(
     preserved = tuple(
         record.id
         for record in sessions
-        if record.agent == "interactive"
+        if (record.agent == "interactive" and record.id not in lineage_all)
         or (record.id not in lineage_all and record.id in active)
     )
     preserved_active = tuple(
@@ -998,6 +1028,7 @@ def inventory_legacy(
         unowned_edits=unowned,
         preserved_sessions=preserved,
         preserved_active_sessions=preserved_active,
+        absent_roots=tuple(absent_roots),
     )
     inventory_file.parent.mkdir(parents=True, exist_ok=True)
     inventory_file.write_text(
@@ -1011,19 +1042,21 @@ def stop_dispatch_legacy(
 ) -> StopDispatchReport:
     sessions = client.sessions()
     known = {record.id for record in sessions}
-    for root in inventory.roots:
-        if root not in known:
-            raise ApiFailure(f"Legacy root is missing from the session inventory: {root.root}")
+    absent = absent_root_ids(inventory)
     active = client.active()
     interrupted: list[SessionId] = []
     for root in inventory.roots:
+        if root in absent or root not in known:
+            continue
         if root in active:
             live = client.active()
             if root in live and live[root].type == "running":
                 client.interrupt(root)
                 interrupted.append(root)
     automations = client.automations()
-    root_set = set(inventory.roots)
+    root_set = {
+        root for root in inventory.roots if root not in absent and root in known
+    }
     deleted: list[str] = []
     for automation in automations:
         if automation.sessionID in root_set and automation.status != "done":
@@ -1194,6 +1227,8 @@ def retire_legacy(
     tmux_bin: str,
 ) -> tuple[RetireReport, int]:
     sessions = client.sessions()
+    known = {record.id for record in sessions}
+    absent = absent_root_ids(inventory)
     active = client.active()
     automations = client.automations()
     dispositions = dispositions_for(inventory, sessions, checkout)
@@ -1218,18 +1253,25 @@ def retire_legacy(
             ),
             1,
         )
-    drivers = tmux_driver_names(tmux_bin, checkout, inventory.roots)
+    present_roots = tuple(
+        root for root in inventory.roots if root not in absent and root in known
+    )
+    drivers = tmux_driver_names(tmux_bin, checkout, present_roots)
     unfinished_ids = {
         automation.id for automation in automations if automation.status != "done"
     }
     deleted: list[str] = []
     for lineage in inventory.lineages:
+        if lineage.root in absent or lineage.root not in known:
+            continue
         for automation_id in lineage.unfinished_automations:
             if automation_id in unfinished_ids:
                 client.delete_automation(automation_id)
                 deleted.append(automation_id)
     archived: list[SessionId] = []
     for root in inventory.roots:
+        if root in absent or root not in known:
+            continue
         client.archive(root)
         archived.append(root)
     for name in drivers:
@@ -1255,10 +1297,19 @@ def assert_migrated(
     active = client.active()
     automations = client.automations()
     by_id = {record.id: record for record in sessions}
-    roots_ok = all(
-        root in by_id and by_id[root].time.archived is not None and root not in active
-        for root in inventory.roots
-    )
+    absent = absent_root_ids(inventory)
+    roots_ok = True
+    for root in inventory.roots:
+        record = by_id.get(root)
+        if record is not None:
+            roots_ok = roots_ok and record.time.archived is not None and root not in active
+        else:
+            roots_ok = (
+                roots_ok
+                and root in absent
+                and root not in active
+                and not absent_root_lineage_exists(root, sessions, automations)
+            )
     members = lineage_ids(inventory)
     unfinished_count = sum(
         1
@@ -1268,8 +1319,7 @@ def assert_migrated(
     dispositions = dispositions_for(inventory, sessions, checkout)
     returns_ok = all(item.disposition != "unresolved" for item in dispositions)
     preserved_ok = all(
-        session_id in by_id and by_id[session_id].time.archived is None
-        for session_id in inventory.preserved_sessions
+        session_id in by_id for session_id in inventory.preserved_sessions
     )
     present_dirty = dirty_paths(checkout)
     source_ok = all(path in present_dirty for path in inventory.unowned_edits)

@@ -128,6 +128,7 @@ test-native-unit-acceptance:
         T005) just _accept-049-t005 ;;
         T006) just _accept-049-t006 ;;
         T007) just _accept-049-t007 ;;
+        T008) just _accept-049-t008 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -333,6 +334,28 @@ _accept-049-t007:
     run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
     run_case full-orchestrator just test-openmath-orchestrator
 
+[private]
+_accept-049-t008:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T008-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case installer just test-install-delivered-source
+    run_case operational just test-systemic-operational SystemicOperationalAcceptanceTest.test_original_f1_to_f5_consumers
+
 [doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
 test-push:
@@ -396,10 +419,20 @@ install:
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.service" "{{ home }}/.config/systemd/user/repository-issue-cycle.service"
+    ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.timer" "{{ home }}/.config/systemd/user/repository-issue-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
+        migration_receipt="{{ justfile_directory() }}/.specify/workflows/runs/1012aa27/assert-migrated-receipt.json"
+        if systemctl --user is-enabled repository-issue-cycle.timer >/dev/null 2>&1; then
+            :
+        elif ! jq -e '.decision == "enable-general-timer" and .old_roots_inactive_and_archived == true and .unfinished_owned_automations == 0 and .returns_consumed_or_replacements_live == true and .attended_unrelated_active_work_preserved == true and .source_preserved == true' "$migration_receipt" >/dev/null 2>&1; then
+            echo "Refusing repository-issue-cycle.timer enablement without assert-migrated receipt: $migration_receipt" >&2
+            exit 1
+        fi
         systemctl --user daemon-reload
         systemctl --user enable --now tmux-autosave.timer
         systemctl --user enable --now openmath-cycle.timer
+        systemctl --user enable --now repository-issue-cycle.timer
     fi
     mkdir -p "{{ home }}/.cc-safety-net/rules"
     for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
@@ -540,7 +573,7 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
 
 [doc("Exercise the native scoped installation boundary in a disposable checkout.")]
 test-install-delivered-source:
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
 
 [doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
 test-publication-config-boundary:
@@ -557,6 +590,10 @@ test-systemic-investigation case="":
 [doc("Exercise strict native operation models, or one exact case.")]
 test-native-operations case="":
     cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_native_operations.py {{ case }}
+
+[doc("Exercise the original F1-F5 operational consumers against delivered artifacts, or one exact case.")]
+test-systemic-operational case="":
+    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python tests/test_systemic_operational.py {{ case }}
 
 [doc("Exercise effective Orchestrator permissions and real denied operations, or one exact case.")]
 test-orchestrator-permissions case="":

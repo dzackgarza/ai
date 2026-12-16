@@ -80,7 +80,7 @@ Paths: spec-kit/workflows/openmath-orchestrator.yml, spec-kit/workflows/coordina
 
 ### Unit 8: T008
 Paths: scripts/install-delivered-source, scripts/tests/test_install_delivered_source.py, scripts/tests/test_systemic_operational.py, spec-kit/workflows/README.md, justfile
-- [ ] T008 id = "T008"
+- [x] T008 id = "T008"
     order = 7
     prerequisites = ["T001", "T002", "T003", "T004", "T005", "T006", "T007"]
     requirements = ["FR-031", "FR-032", "FR-033", "FR-034", "SC-009", "SC-010", "SC-011"]

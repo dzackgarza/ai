@@ -116,7 +116,30 @@ class FixtureHandler(BaseHTTPRequestHandler):
     def handle_request(self, method):
         key = f"{method} {self.path}"
         self.server.calls.append(key)
-        status, body = self.server.routes.get(key, (404, envelope({"error": "no fixture route"})))
+        if method == "PATCH":
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            raw = self.rfile.read(length) if length else b""
+            try:
+                payload = json.loads(raw.decode("utf-8")) if raw else None
+            except (UnicodeDecodeError, ValueError):
+                payload = None
+            if payload != {"archived": True}:
+                status, body = 400, ""
+            else:
+                status, body = 200, ""
+                get_key = f"GET {self.path}"
+                route = self.server.routes.get(get_key)
+                if route is not None:
+                    try:
+                        record = json.loads(route[1])["data"]
+                        record["time"]["archived"] = 1950
+                        self.server.routes[get_key] = (route[0], envelope(record))
+                    except (KeyError, TypeError, ValueError):
+                        pass
+        else:
+            status, body = self.server.routes.get(
+                key, (404, envelope({"error": "no fixture route"}))
+            )
         encoded = body.encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -221,7 +244,11 @@ def run_reaper(arguments, extra_env):
 def read_calls(calls_file):
     if not calls_file.exists():
         return []
-    return [json.loads(line) for line in calls_file.read_text(encoding="utf-8").splitlines() if line]
+    return [
+        json.loads(line)
+        for line in calls_file.read_text(encoding="utf-8").splitlines()
+        if line
+    ]
 
 
 def write_run(checkout, run, holder, status="running"):
@@ -237,7 +264,9 @@ def write_run(checkout, run, holder, status="running"):
         owner_surface="scripts",
         assigned_paths=("scripts/native_operations.py",),
         advance=no.NativeCommand(
-            argv=ADVANCE_ARGV if run == RUN_ACTIVE else ("speckit-flow", "advance", run, "execute", "execute"),
+            argv=ADVANCE_ARGV
+            if run == RUN_ACTIVE
+            else ("speckit-flow", "advance", run, "execute", "execute"),
             expected_result=no.EvidenceLocator("execute"),
             result_log=no.EvidenceLocator(f".specify/workflows/runs/{run}/state.json"),
             bound=no.ProcessBound(seconds=60, source="focused-default"),
@@ -247,7 +276,9 @@ def write_run(checkout, run, holder, status="running"):
     )
     no.persist_operation_contract(run_directory / "operation-contract.json", contract)
     (run_directory / "holder").write_text(holder + "\n", encoding="utf-8")
-    (run_directory / "state.json").write_text(json.dumps({"status": status}), encoding="utf-8")
+    (run_directory / "state.json").write_text(
+        json.dumps({"status": status}), encoding="utf-8"
+    )
     return run_directory
 
 
@@ -271,10 +302,14 @@ def init_checkout(directory):
         check=True,
         env=clean_env(),
     )
-    (directory / ".gitignore").write_text(".specify/workflows/runs/\n", encoding="utf-8")
+    (directory / ".gitignore").write_text(
+        ".specify/workflows/runs/\n", encoding="utf-8"
+    )
     (directory / "notes.txt").write_text("committed\n", encoding="utf-8")
     (directory / "scripts").mkdir(exist_ok=True)
-    (directory / "scripts" / "native_operations.py").write_text("# fixture\n", encoding="utf-8")
+    (directory / "scripts" / "native_operations.py").write_text(
+        "# fixture\n", encoding="utf-8"
+    )
     subprocess.run(["git", "add", "-A"], cwd=directory, check=True, env=clean_env())
     subprocess.run(
         ["git", "commit", "-q", "-m", "fixture"],
@@ -295,7 +330,7 @@ def migration_sessions(checkout, roots_archived=False, transferred=False):
         session_record(
             LEGACY_ROOT_1,
             title=f"Repository issue cycle: {REPOSITORY}",
-            agent="orchestrator",
+            agent="interactive",
             directory=str(checkout),
             archived=roots_archived,
         ),
@@ -335,8 +370,11 @@ def migration_sessions(checkout, roots_archived=False, transferred=False):
             title="Attended work",
             agent="interactive",
             directory=str(checkout),
+            archived=True,
         ),
-        session_record(UNRELATED, title="Unrelated work", agent="general", directory=str(checkout)),
+        session_record(
+            UNRELATED, title="Unrelated work", agent="general", directory=str(checkout)
+        ),
     ]
     if transferred:
         sessions.append(
@@ -429,11 +467,118 @@ def migration_routes(checkout, stage):
             200,
             envelope({"interrupted": True}),
         )
-        patched_record = dict(archived_record)
-        patched_record["time"] = dict(archived_record["time"])
-        patched_record["time"]["archived"] = 1950
-        routes[f"PATCH /api/session/{root}"] = (200, envelope(patched_record))
+        routes[f"PATCH /api/session/{root}"] = (200, "")
     for automation_id in ("aut_r1", "aut_r2", "aut_d1", "aut_d2", "aut_d3"):
+        routes[f"DELETE /api/experimental/automation/{automation_id}"] = (
+            200,
+            envelope({}),
+        )
+    return routes
+
+
+def absent_root_sessions(checkout, roots_archived=False, transferred=False):
+    return [
+        session_record(
+            LEGACY_ROOT_1,
+            title=f"Repository issue cycle: {REPOSITORY}",
+            agent="orchestrator",
+            directory=str(checkout),
+            archived=roots_archived,
+        ),
+        session_record(
+            CHILD_1,
+            parent=LEGACY_ROOT_1,
+            title="Implement fixture one",
+            agent="general",
+            directory=str(checkout),
+            idle=transferred,
+        ),
+        session_record(
+            CHILD_2,
+            parent=CHILD_1,
+            title="Fixture grandchild",
+            agent="general",
+            directory=str(checkout),
+            idle=transferred,
+        ),
+        session_record(
+            ATTENDED,
+            title="Attended work",
+            agent="interactive",
+            directory=str(checkout),
+        ),
+        session_record(
+            UNRELATED, title="Unrelated work", agent="general", directory=str(checkout)
+        ),
+    ]
+
+
+def absent_root_routes(checkout, stage):
+    sessions = absent_root_sessions(
+        checkout,
+        roots_archived=stage == "migrated",
+        transferred=stage in {"transferred", "migrated"},
+    )
+    if stage == "initial":
+        active = {
+            LEGACY_ROOT_1: {"type": "running"},
+            CHILD_1: {"type": "running"},
+            ATTENDED: {"type": "running"},
+            UNRELATED: {"type": "running"},
+        }
+        automations = [
+            automation_record("aut_r1", LEGACY_ROOT_1),
+            automation_record("aut_d1", CHILD_1),
+            automation_record("aut_d2", CHILD_2),
+            automation_record("aut_done_r1", LEGACY_ROOT_1, status="done"),
+            automation_record("aut_att", ATTENDED),
+            automation_record("aut_unr", UNRELATED),
+        ]
+    elif stage == "stopped":
+        active = {
+            CHILD_1: {"type": "running"},
+            ATTENDED: {"type": "running"},
+            UNRELATED: {"type": "running"},
+        }
+        automations = [
+            automation_record("aut_d1", CHILD_1),
+            automation_record("aut_d2", CHILD_2),
+            automation_record("aut_att", ATTENDED),
+            automation_record("aut_unr", UNRELATED),
+        ]
+    elif stage == "migrated":
+        active = {
+            ATTENDED: {"type": "running"},
+            UNRELATED: {"type": "running"},
+        }
+        automations = [
+            automation_record("aut_att", ATTENDED),
+            automation_record("aut_unr", UNRELATED),
+        ]
+    else:
+        active = {
+            ATTENDED: {"type": "running"},
+            UNRELATED: {"type": "running"},
+        }
+        automations = [
+            automation_record("aut_d1", CHILD_1),
+            automation_record("aut_d2", CHILD_2),
+            automation_record("aut_att", ATTENDED),
+            automation_record("aut_unr", UNRELATED),
+        ]
+    routes = {
+        "GET /api/session": (200, envelope(sessions)),
+        "GET /api/session/active": (200, envelope(active)),
+        "GET /api/experimental/automation": (200, envelope(automations)),
+    }
+    record = {item["id"]: item for item in sessions}[LEGACY_ROOT_1]
+    routes[f"GET /api/session/{LEGACY_ROOT_1}"] = (200, envelope(record))
+    routes[f"POST /api/session/{LEGACY_ROOT_1}/interrupt"] = (
+        200,
+        envelope({"interrupted": True}),
+    )
+    routes[f"PATCH /api/session/{LEGACY_ROOT_1}"] = (200, "")
+    for automation_id in ("aut_r1", "aut_d1", "aut_d2"):
         routes[f"DELETE /api/experimental/automation/{automation_id}"] = (
             200,
             envelope({}),
@@ -489,7 +634,13 @@ class RepositoryIssueCycleTest(unittest.TestCase):
             routes = {
                 "GET /api/session": (
                     200,
-                    envelope([session_record(UNRELATED, agent="general", directory=str(checkout))]),
+                    envelope(
+                        [
+                            session_record(
+                                UNRELATED, agent="general", directory=str(checkout)
+                            )
+                        ]
+                    ),
                 ),
                 "GET /api/session/active": (200, envelope({})),
                 "GET /api/experimental/job": (200, envelope([])),
@@ -610,7 +761,11 @@ class RepositoryIssueCycleTest(unittest.TestCase):
 
                 calls_file.write_text("", encoding="utf-8")
                 api.reset_calls()
-                paused_skipped = {f"{REPOSITORY}#5": ["specs/049-systemic-issue-investigation unavailable"]}
+                paused_skipped = {
+                    f"{REPOSITORY}#5": [
+                        "specs/049-systemic-issue-investigation unavailable"
+                    ]
+                }
                 assign_file.write_text(
                     json.dumps(
                         {
@@ -646,7 +801,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                     [
                         {
                             "issue": f"{REPOSITORY}#5",
-                            "reasons": ["specs/049-systemic-issue-investigation unavailable"],
+                            "reasons": [
+                                "specs/049-systemic-issue-investigation unavailable"
+                            ],
                         }
                     ],
                 )
@@ -657,7 +814,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
 
                 calls_file.write_text("", encoding="utf-8")
                 api.reset_calls()
-                actionable_skipped = {f"{REPOSITORY}#99": ["Competing native owners", RUN_1]}
+                actionable_skipped = {
+                    f"{REPOSITORY}#99": ["Competing native owners", RUN_1]
+                }
                 assign_file.write_text(
                     json.dumps(
                         {
@@ -701,7 +860,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                         {"bin": "speckit-flow", "argv": ["assign", REPOSITORY]},
                         {
                             "bin": "opencode",
-                            "argv": expected_root_argv(actionable_prompt(actionable_skipped)),
+                            "argv": expected_root_argv(
+                                actionable_prompt(actionable_skipped)
+                            ),
                         },
                     ],
                 )
@@ -783,7 +944,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                 return arguments
 
             with FixtureApi(migration_routes(checkout, "initial")) as api:
-                process = run_reaper([*legacy_args("inventory-legacy"), "--server-url", api.url], extra)
+                process = run_reaper(
+                    [*legacy_args("inventory-legacy"), "--server-url", api.url], extra
+                )
                 self.assertEqual(process.returncode, 0, process.stderr)
                 inventory = json.loads(process.stdout)
                 self.assertEqual(
@@ -823,9 +986,12 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                         "unowned_edits": ["notes.txt", "root-edit.txt"],
                         "preserved_sessions": [ATTENDED, UNRELATED],
                         "preserved_active_sessions": [ATTENDED, UNRELATED],
+                        "absent_roots": [],
                     },
                 )
-                self.assertEqual(json.loads(inventory_file.read_text(encoding="utf-8")), inventory)
+                self.assertEqual(
+                    json.loads(inventory_file.read_text(encoding="utf-8")), inventory
+                )
                 self.assertEqual(
                     api.calls(),
                     [
@@ -836,7 +1002,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                 )
 
                 api.reset_calls()
-                process = run_reaper([*legacy_args("assert-migrated"), "--server-url", api.url], extra)
+                process = run_reaper(
+                    [*legacy_args("assert-migrated"), "--server-url", api.url], extra
+                )
                 self.assertNotEqual(process.returncode, 0, process.stdout)
                 early = json.loads(process.stdout)
                 self.assertEqual(early["decision"], "preserve-legacy-migration")
@@ -882,7 +1050,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                 api.server.routes = migration_routes(checkout, "stopped")
                 api.reset_calls()
                 calls_file.write_text("", encoding="utf-8")
-                process = run_reaper([*legacy_args("retire-legacy"), "--server-url", api.url], extra)
+                process = run_reaper(
+                    [*legacy_args("retire-legacy"), "--server-url", api.url], extra
+                )
                 self.assertNotEqual(process.returncode, 0, process.stdout)
                 premature = json.loads(process.stdout)
                 self.assertEqual(premature["decision"], "preserve-legacy-migration")
@@ -916,12 +1086,16 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                 )
                 self.assertEqual(read_calls(calls_file), [])
 
-                (run_1 / "state.json").write_text(json.dumps({"status": "completed"}), encoding="utf-8")
+                (run_1 / "state.json").write_text(
+                    json.dumps({"status": "completed"}), encoding="utf-8"
+                )
                 (run_2 / "holder").write_text(REPLACEMENT + "\n", encoding="utf-8")
                 api.server.routes = migration_routes(checkout, "transferred")
                 api.reset_calls()
                 calls_file.write_text("", encoding="utf-8")
-                process = run_reaper([*legacy_args("retire-legacy"), "--server-url", api.url], extra)
+                process = run_reaper(
+                    [*legacy_args("retire-legacy"), "--server-url", api.url], extra
+                )
                 self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
                 self.assertEqual(
                     json.loads(process.stdout),
@@ -961,7 +1135,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                         "DELETE /api/experimental/automation/aut_d2",
                         "DELETE /api/experimental/automation/aut_d3",
                         f"PATCH /api/session/{LEGACY_ROOT_1}",
+                        f"GET /api/session/{LEGACY_ROOT_1}",
                         f"PATCH /api/session/{LEGACY_ROOT_2}",
+                        f"GET /api/session/{LEGACY_ROOT_2}",
                     ],
                 )
                 self.assertEqual(
@@ -1020,7 +1196,9 @@ class RepositoryIssueCycleTest(unittest.TestCase):
 
                 api.server.routes = migration_routes(checkout, "migrated")
                 api.reset_calls()
-                process = run_reaper([*legacy_args("assert-migrated"), "--server-url", api.url], extra)
+                process = run_reaper(
+                    [*legacy_args("assert-migrated"), "--server-url", api.url], extra
+                )
                 self.assertEqual(process.returncode, 0, process.stderr)
                 self.assertEqual(
                     json.loads(process.stdout),
@@ -1059,8 +1237,44 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                     ],
                 )
 
-            service = (SCRIPTS.parent / "dotfiles" / "systemd" / "repository-issue-cycle.service").read_text(encoding="utf-8")
-            timer = (SCRIPTS.parent / "dotfiles" / "systemd" / "repository-issue-cycle.timer").read_text(encoding="utf-8")
+                migrated = migration_routes(checkout, "migrated")
+                migrated_sessions = [
+                    record
+                    for record in json.loads(migrated["GET /api/session"][1])["data"]
+                    if record["id"] != ATTENDED
+                ]
+                migrated["GET /api/session"] = (200, envelope(migrated_sessions))
+                api.server.routes = migrated
+                api.reset_calls()
+                process = run_reaper(
+                    [*legacy_args("assert-migrated"), "--server-url", api.url], extra
+                )
+                self.assertNotEqual(process.returncode, 0, process.stdout)
+                missing_attended = json.loads(process.stdout)
+                self.assertEqual(
+                    missing_attended["decision"], "preserve-legacy-migration"
+                )
+                self.assertEqual(
+                    missing_attended["attended_unrelated_active_work_preserved"], False
+                )
+                self.assertEqual(
+                    api.calls(),
+                    [
+                        "GET /api/session",
+                        "GET /api/session/active",
+                        "GET /api/experimental/automation",
+                    ],
+                )
+
+            service = (
+                SCRIPTS.parent
+                / "dotfiles"
+                / "systemd"
+                / "repository-issue-cycle.service"
+            ).read_text(encoding="utf-8")
+            timer = (
+                SCRIPTS.parent / "dotfiles" / "systemd" / "repository-issue-cycle.timer"
+            ).read_text(encoding="utf-8")
             self.assertEqual(
                 service,
                 "[Unit]\n"
@@ -1077,6 +1291,323 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                 timer,
                 "[Unit]\nDescription=Start a repository orchestration cycle every hour\n\n[Timer]\nOnCalendar=hourly\nPersistent=false\n\n[Install]\nWantedBy=timers.target\n",
             )
+
+    def test_absent_legacy_root_migrates_with_zero_lineage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            checkout = root / "checkout"
+            checkout.mkdir()
+            init_checkout(checkout)
+            run_1 = write_run(checkout, RUN_1, CHILD_1)
+            bins = root / "bins"
+            bins.mkdir()
+            speckit_flow, opencode, tmux = write_stub_bins(bins)
+            calls_file = root / "stub-calls.jsonl"
+            tmux_state_file = root / "tmux-state.json"
+            tmux_state_file.write_text(
+                json.dumps(
+                    {
+                        "legacy-one": f"{opencode} run --session {LEGACY_ROOT_1}",
+                        "attended": f"{opencode} run --session {ATTENDED}",
+                        "legacy-two": f"{opencode} run --session={LEGACY_ROOT_2}",
+                        "unrelated": f"{opencode} run --session {UNRELATED}",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            inventory_file = root / "legacy-inventory.json"
+            extra = {
+                "REPO_CYCLE_FIXTURE_CALLS": str(calls_file),
+                "REPO_CYCLE_FIXTURE_TMUX_STATE": str(tmux_state_file),
+            }
+            inventory_reads = [
+                "GET /api/session",
+                "GET /api/session/active",
+                "GET /api/experimental/automation",
+            ]
+
+            def legacy_args(operation):
+                return [
+                    operation,
+                    "--repository",
+                    REPOSITORY,
+                    "--checkout",
+                    str(checkout),
+                    "--inventory-file",
+                    str(inventory_file),
+                    "--tmux-bin",
+                    str(tmux),
+                ]
+
+            with FixtureApi(absent_root_routes(checkout, "initial")) as api:
+                orphan_sessions = absent_root_sessions(checkout)
+                orphan_sessions.append(
+                    session_record(
+                        CHILD_3,
+                        parent=LEGACY_ROOT_2,
+                        title="Orphaned fixture child",
+                        agent="general",
+                        directory=str(checkout),
+                    )
+                )
+                api.server.routes["GET /api/session"] = (200, envelope(orphan_sessions))
+                process = run_reaper(
+                    [*legacy_args("inventory-legacy"), "--server-url", api.url], extra
+                )
+                self.assertNotEqual(process.returncode, 0, process.stdout)
+                self.assertIn(LEGACY_ROOT_2, process.stderr)
+                self.assertIn("still reference it as parent", process.stderr)
+                self.assertFalse(inventory_file.exists())
+                self.assertEqual(api.calls(), inventory_reads)
+
+                api.server.routes = absent_root_routes(checkout, "initial")
+                api.server.routes["GET /api/experimental/automation"] = (
+                    200,
+                    envelope([automation_record("aut_r2", LEGACY_ROOT_2)]),
+                )
+                api.reset_calls()
+                process = run_reaper(
+                    [*legacy_args("inventory-legacy"), "--server-url", api.url], extra
+                )
+                self.assertNotEqual(process.returncode, 0, process.stdout)
+                self.assertIn(LEGACY_ROOT_2, process.stderr)
+                self.assertIn("automations still reference it", process.stderr)
+                self.assertFalse(inventory_file.exists())
+                self.assertEqual(api.calls(), inventory_reads)
+
+                api.server.routes = absent_root_routes(checkout, "initial")
+                api.reset_calls()
+                process = run_reaper(
+                    [*legacy_args("inventory-legacy"), "--server-url", api.url], extra
+                )
+                self.assertEqual(process.returncode, 0, process.stderr)
+                inventory = json.loads(process.stdout)
+                self.assertEqual(
+                    inventory,
+                    {
+                        "roots": [LEGACY_ROOT_1, LEGACY_ROOT_2],
+                        "lineages": [
+                            {
+                                "root": LEGACY_ROOT_1,
+                                "descendants": [CHILD_1, CHILD_2],
+                                "unfinished_automations": [
+                                    "aut_r1",
+                                    "aut_d1",
+                                    "aut_d2",
+                                ],
+                                "assignments": [
+                                    {
+                                        "session_id": CHILD_1,
+                                        "run": RUN_1,
+                                        "checkout": str(checkout),
+                                    }
+                                ],
+                            },
+                            {
+                                "root": LEGACY_ROOT_2,
+                                "descendants": [],
+                                "unfinished_automations": [],
+                                "assignments": [],
+                            },
+                        ],
+                        "unowned_edits": ["notes.txt", "root-edit.txt"],
+                        "preserved_sessions": [ATTENDED, UNRELATED],
+                        "preserved_active_sessions": [ATTENDED, UNRELATED],
+                        "absent_roots": [
+                            {
+                                "root": LEGACY_ROOT_2,
+                                "disposition": "already-absent",
+                                "evidence": "absent-from-session-list",
+                            }
+                        ],
+                    },
+                )
+                self.assertEqual(
+                    json.loads(inventory_file.read_text(encoding="utf-8")), inventory
+                )
+                self.assertEqual(api.calls(), inventory_reads)
+
+                api.reset_calls()
+                process = run_reaper(
+                    [*legacy_args("stop-dispatch-legacy"), "--server-url", api.url],
+                    extra,
+                )
+                self.assertEqual(process.returncode, 0, process.stderr)
+                self.assertEqual(
+                    json.loads(process.stdout),
+                    {
+                        "roots": [LEGACY_ROOT_1, LEGACY_ROOT_2],
+                        "interrupted": [LEGACY_ROOT_1],
+                        "deleted_automations": ["aut_r1"],
+                    },
+                )
+                self.assertEqual(
+                    api.calls(),
+                    [
+                        "GET /api/session",
+                        "GET /api/session/active",
+                        "GET /api/session/active",
+                        f"POST /api/session/{LEGACY_ROOT_1}/interrupt",
+                        "GET /api/experimental/automation",
+                        "DELETE /api/experimental/automation/aut_r1",
+                    ],
+                )
+
+                api.server.routes = absent_root_routes(checkout, "stopped")
+                api.reset_calls()
+                calls_file.write_text("", encoding="utf-8")
+                process = run_reaper(
+                    [*legacy_args("retire-legacy"), "--server-url", api.url], extra
+                )
+                self.assertNotEqual(process.returncode, 0, process.stdout)
+                premature = json.loads(process.stdout)
+                self.assertEqual(premature["decision"], "preserve-legacy-migration")
+                self.assertEqual(
+                    premature["dispositions"],
+                    [
+                        {
+                            "session_id": CHILD_1,
+                            "disposition": "unresolved",
+                            "detail": RUN_1,
+                        },
+                        {
+                            "session_id": CHILD_2,
+                            "disposition": "unresolved",
+                            "detail": RUN_1,
+                        },
+                    ],
+                )
+                self.assertEqual(api.calls(), inventory_reads)
+                self.assertEqual(read_calls(calls_file), [])
+
+                (run_1 / "state.json").write_text(
+                    json.dumps({"status": "completed"}), encoding="utf-8"
+                )
+                api.server.routes = absent_root_routes(checkout, "transferred")
+                api.reset_calls()
+                calls_file.write_text("", encoding="utf-8")
+                process = run_reaper(
+                    [*legacy_args("retire-legacy"), "--server-url", api.url], extra
+                )
+                self.assertEqual(process.returncode, 0, process.stderr + process.stdout)
+                self.assertEqual(
+                    json.loads(process.stdout),
+                    {
+                        "decision": "retired",
+                        "dispositions": [
+                            {
+                                "session_id": CHILD_1,
+                                "disposition": "delivered",
+                                "detail": RUN_1,
+                            },
+                            {
+                                "session_id": CHILD_2,
+                                "disposition": "delivered",
+                                "detail": RUN_1,
+                            },
+                        ],
+                        "blockers": [],
+                        "deleted_automations": ["aut_d1", "aut_d2"],
+                        "archived_roots": [LEGACY_ROOT_1],
+                        "stopped_tmux_drivers": ["legacy-one"],
+                        "accounted_unowned_edits": ["notes.txt", "root-edit.txt"],
+                    },
+                )
+                self.assertEqual(
+                    api.calls(),
+                    [
+                        *inventory_reads,
+                        "DELETE /api/experimental/automation/aut_d1",
+                        "DELETE /api/experimental/automation/aut_d2",
+                        f"PATCH /api/session/{LEGACY_ROOT_1}",
+                        f"GET /api/session/{LEGACY_ROOT_1}",
+                    ],
+                )
+                self.assertEqual(
+                    read_calls(calls_file),
+                    [
+                        {
+                            "bin": "tmux",
+                            "argv": ["list-sessions", "-F", "#{session_name}"],
+                        },
+                        {
+                            "bin": "tmux",
+                            "argv": [
+                                "list-panes",
+                                "-t",
+                                "legacy-one",
+                                "-F",
+                                "#{pane_start_command}",
+                            ],
+                        },
+                        {
+                            "bin": "tmux",
+                            "argv": [
+                                "list-panes",
+                                "-t",
+                                "attended",
+                                "-F",
+                                "#{pane_start_command}",
+                            ],
+                        },
+                        {
+                            "bin": "tmux",
+                            "argv": [
+                                "list-panes",
+                                "-t",
+                                "legacy-two",
+                                "-F",
+                                "#{pane_start_command}",
+                            ],
+                        },
+                        {
+                            "bin": "tmux",
+                            "argv": [
+                                "list-panes",
+                                "-t",
+                                "unrelated",
+                                "-F",
+                                "#{pane_start_command}",
+                            ],
+                        },
+                        {"bin": "tmux", "argv": ["kill-session", "-t", "legacy-one"]},
+                    ],
+                )
+                remaining_tmux = json.loads(tmux_state_file.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    sorted(remaining_tmux), ["attended", "legacy-two", "unrelated"]
+                )
+
+                api.server.routes = absent_root_routes(checkout, "migrated")
+                api.reset_calls()
+                process = run_reaper(
+                    [*legacy_args("assert-migrated"), "--server-url", api.url], extra
+                )
+                self.assertEqual(process.returncode, 0, process.stderr)
+                self.assertEqual(
+                    json.loads(process.stdout),
+                    {
+                        "decision": "enable-general-timer",
+                        "old_roots_inactive_and_archived": True,
+                        "unfinished_owned_automations": 0,
+                        "returns_consumed_or_replacements_live": True,
+                        "attended_unrelated_active_work_preserved": True,
+                        "source_preserved": True,
+                        "dispositions": [
+                            {
+                                "session_id": CHILD_1,
+                                "disposition": "delivered",
+                                "detail": RUN_1,
+                            },
+                            {
+                                "session_id": CHILD_2,
+                                "disposition": "delivered",
+                                "detail": RUN_1,
+                            },
+                        ],
+                    },
+                )
+                self.assertEqual(api.calls(), inventory_reads)
 
     def test_attended_unrelated_active_work_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1249,13 +1780,22 @@ class RepositoryIssueCycleTest(unittest.TestCase):
                 )
                 self.assertEqual(process.returncode, 0, process.stderr)
                 inventory = json.loads(process.stdout)
-                lineage_sessions = [session_id for lineage in inventory["lineages"] for session_id in [lineage["root"], *lineage["descendants"]]]
+                lineage_sessions = [
+                    session_id
+                    for lineage in inventory["lineages"]
+                    for session_id in [lineage["root"], *lineage["descendants"]]
+                ]
                 self.assertEqual(
                     sorted(lineage_sessions),
                     sorted([LEGACY_ROOT_1, LEGACY_ROOT_2, CHILD_1, CHILD_2, CHILD_3]),
                 )
                 self.assertEqual(inventory["preserved_sessions"], [ATTENDED, UNRELATED])
-                lineage_automations = [automation_id for lineage in inventory["lineages"] for automation_id in lineage["unfinished_automations"]]
+                self.assertEqual(inventory["absent_roots"], [])
+                lineage_automations = [
+                    automation_id
+                    for lineage in inventory["lineages"]
+                    for automation_id in lineage["unfinished_automations"]
+                ]
                 self.assertEqual(
                     lineage_automations,
                     ["aut_r1", "aut_d1", "aut_d2", "aut_r2", "aut_d3"],

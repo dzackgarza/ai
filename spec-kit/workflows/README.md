@@ -428,6 +428,74 @@ of transferred and retained work. The native run holds its bound issue and
 delivery verification. Only a verified non-draft PR for that issue, or its
 explicitly transferred repair, followed by cleanup, completes the run.
 
+## Systemic investigation and repair commissions
+
+Run `speckit-flow start --workflow systemic-investigation OWNER/REPO#ISSUE` when a
+reported defect has no established cause or owner. One investigation may coexist
+with one implementation owner for the same issue. Repeated start reuses the
+existing investigation. The `intake` stage binds the issue. The
+`isolate-root-cause` stage writes typed incident, configuration, claim and owner
+records from raw evidence. Author labels such as decisive and confidence text are
+not predicate inputs.
+
+The typed predicate admits only the exact F1 question and F2 edit records. Every
+other case is predicate-unsettled. A predicate-unsettled case needs a fresh
+independent causal assessment through the existing `review` workflow before any
+commission. `diagnosis-only` delivery records the conclusion and owner and
+authorizes no product edit. `commission-owner` seals a typed commission for the
+exact owner, assignment, route and delivery. Enforcement verification follows
+delivery. Counterevidence invalidates the commission and returns the same run to
+isolation.
+
+Implementation routes require a matching valid commission before holder,
+binding or checkpoint mutation: `owner-sdd` execute, the writing draft route,
+source-transfer, mathematical-monograph develop-subject, research-task scout and
+execute-task, workflow-design implement, later implementation, convergence and
+delivery transitions, and the CLI holder, bind, prepare and advance boundaries.
+An uncommissioned issue takes the investigation route. Hourly, decompose,
+review and research-plan starts remain outside this predicate.
+
+## Repository issue cycle, reaper and migration gate
+
+`repository-issue-cycle.timer` starts `repository-issue-cycle.service` every hour
+in `/home/dzack/ai`. The service holds one flock across reap and wake and appends
+its log. `scripts/repository-issue-cycle-reap wake` classifies empty, paused,
+active and actionable intake before it creates a session. Genuine empty intake
+creates no session and no run and returns no successful empty result. Wake
+executes the returned native argument vectors directly. It starts no hourly
+graph and no new outer run.
+
+The reaper reads the persisted operation contract. It preserves an exact
+in-bound operation. It reclaims an exhausted occurrence on continued irrelevant
+activity or on idle silence, deletes only owned unfinished automations,
+interrupts only a live turn, preserves source and native evidence, and resumes
+the same occurrence through guarded `next` or `resume`. Unknown ownership
+preserves the work and starts investigation. The reaper does not use elapsed,
+tool or token quotas as its recovery rule.
+
+Migration uses `inventory-legacy`, `stop-dispatch-legacy`, `retire-legacy` and
+`assert-migrated` with exact legacy root identities and native lineage. Timer
+enablement needs the recorded assert-migrated receipt at
+`.specify/workflows/runs/1012aa27/assert-migrated-receipt.json`: decision
+`enable-general-timer`, old roots inactive and archived, zero unfinished owned
+automations, returns consumed or replacements live, and attended, unrelated work
+and source preserved. `just install` refuses `repository-issue-cycle.timer`
+enablement without that receipt. The scoped installer refuses a timer delivery
+without it.
+
+`just install` links `repository-issue-cycle.service` and
+`repository-issue-cycle.timer` beside the OpenMath units in
+`~/.config/systemd/user`, reloads the user manager and enables the timers. The
+scoped installer enrolls the delivered systemic, commission, permission,
+repository-cycle, reaper and OpenMath reconciliation paths. It installs only
+native attributable revisions with matching trees and reconciles primary work
+under the existing safeguards. An unrecognized scope does not install from a
+dirty or isolated checkout.
+
+Run `3ca1955b` alone owns the service-spawn environment-source mechanism. This
+feature reports that dependency and makes no host-wide authenticated recovery
+claim before that owner lands.
+
 ## Product design
 
 The source of requirements is the owner's actual goal, not an existing
@@ -1381,6 +1449,13 @@ the cycle continues with the other lanes.
 A completed cycle is a scheduling pause, not completion of any open task. An
 orchestration run of an earlier graph is retired; start its successor with
 `--supersede`.
+
+The cycle reconciles filtered lane states through their existing review, author,
+engine, recovery, successor, decomposition, tree and prerequisite owners. A pass
+records a concrete action before a successful pause. Empty preflight creates no
+session and no run. An operation-fit or operation failure goes to the environment
+owner while independent lanes continue. No percentage of free disk gates ordinary
+writing.
 
 ### Lane index
 
