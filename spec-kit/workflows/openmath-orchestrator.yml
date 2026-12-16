@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 5.13.0
+  version: 5.14.0
   description: Read each lane's state from the lane index of its project and start or resume the workflow
     step that the state requires.
 requires:
@@ -598,11 +598,19 @@ steps:
                 waits += 1
             if prior and (prior["repository"], prior["checkout"], prior["work_unit"]) != (repo, checkout, entry["work_unit"]):
                 raise SystemExit("Changed assignment for " + run)
+            delivered = (prior or {}).get("delivered_state")
+            if prior and prior.get("delivery") and not delivered:
+                delivered = {"step": prior["step"], "updated": prior["updated"]}
+            since = None if not delivered else (
+                "unchanged" if (delivered["step"], delivered["updated"]) == (entry["step"], entry["updated"]) else "changed")
             holds.append(dict(hold, repository=repo, issue=None if maintenance else allocation["issue"], step=entry["step"], updated=entry["updated"],
-                              prior=prior, corrections=notes, writer_waits=waits, maintenance=maintenance,
+                              prior=prior, delivered_state=delivered, since_delivery=since,
+                              corrections=notes, writer_waits=waits, maintenance=maintenance,
                               pending=pending.get(run), attempted=[r["evidence_digest"] for r in records if r.get("evidence_digest")],
                               attempted_preparations=[r["preparation_digest"] for r in records
-                                  if r.get("preparation_digest") and (r.get("delivery") or r.get("wait", {}).get("kind") == "uncertain")]))
+                                  if r.get("preparation_digest") and (r.get("delivery") or r.get("wait", {}).get("kind") == "uncertain")],
+                              attempted_attachments=sorted({r["attachment"] for r in records
+                                  if r.get("attachment") and (r.get("delivery") or r.get("wait", {}).get("kind") == "uncertain")})))
     resources = {}
     if holds:
         def read(*args):
@@ -630,7 +638,9 @@ steps:
     message: |-
       Prepare only. Read evidence without sending messages or writing to any worker. Check pending against the original chat and native operation before proposing another send. Preserve uncertain sends until reconciled.
 
-      You own recovery of the idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Never deliver the same remedy twice. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+      You own recovery of the idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+
+      A delivery receipt establishes transport only. inspect-holds gives since_delivery from the holder's native step and updated: unchanged means the native run did not move after the last delivery, so the receipt does not show that the remedy governed the holder, was taken up or was rejected. Then read back the attachment that governed the recipient and find which action it presented as current. Correct a wrong or contradictory attachment; do not record a new dependency in place of an independently determined correction. Never repeat a remedy after since_delivery is changed, and never deliver the same attachment twice.
 
       An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
 
@@ -645,6 +655,8 @@ steps:
       On the first idle return as on later returns, distinguish a concrete change, relevant check or exact obstacle from another report of the stage. Read prior and corrections on the hold. Compare a correction with the actual target at its cited source. Retain unresolved corrections for delivery. Only the watch verifies cognitive uptake. A full VM permits only existing agents.
 
       For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions have the planner register the fully qualified declaration in the parent's premises.json under constructions with module, source, type and consumer before delegating. Include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
+
+      For each send other than a preparation write the complete recovery.md to attach under this cycle's attachments directory and give its absolute path as attachment_file. Start it with exactly one operative current action for the holder; keep the earlier recovery sections after it as history and mark them as superseded.
 
       Write returns.json in this cycle's directory keyed by each inspected run ID. Give return (turn locator), source (artifact and observation), consumer (immediate operation), cause (partial, status, construction, premise, review, tool, pause, job or capacity), owner, action and corrections (applicable paths). Include effect after a prior delivery and reconciliation of any pending or uncertain attempt before proposing work. For unchanged blocked waits with the same corrections and no pending delivery use the string "unchanged" after checking the obstacle persists.
 
@@ -701,19 +713,35 @@ steps:
               raise SystemExit("Compare the previous intervention with its consumer for " + run)
           if set(row.get("corrections", [])) != {note["path"] for note in item["corrections"]}:
               raise SystemExit("Account for the affected corrections for " + run)
-          if any(field in row for field in ("delivery", "last_sent", "evidence_digest", "preparation_digest")):
+          if any(field in row for field in ("delivery", "last_sent", "evidence_digest", "preparation_digest", "attachment", "delivered_state")):
               raise SystemExit("Only check-returns records deliveries for " + run)
           if (item["pending"] or (prior or {}).get("wait", {}).get("kind") == "uncertain") and not row.get("reconciliation", "").strip() and row.get("wait", {}).get("kind") != "uncertain":
               raise SystemExit("Reconcile the interrupted dispatch for " + run)
           if prior:
               row["last_sent"] = prior.get("last_sent")
+          if item["delivered_state"]:
+              row["delivered_state"] = item["delivered_state"]
+          attachment_file = row.pop("attachment_file", None)
           if row.pop("send", False) is True:
               key = item["repository"], item["checkout"]
               if key in sent or "wait" in row or row["cause"] in {"pause", "capacity"}:
                   raise SystemExit("Conflicting or ineligible dispatch for " + run)
-              if row["action"] in ("unchanged", row.get("last_sent")):
-                  raise SystemExit("Repeated intervention for " + run)
               preparing = bool(row.get("prepare_file"))
+              if row["action"] == "unchanged" or row["action"] == row.get("last_sent") and item["since_delivery"] != "unchanged":
+                  raise SystemExit("Repeated intervention for " + run)
+              if preparing:
+                  if attachment_file:
+                      raise SystemExit("A preparation sends its checked command, not an attachment, for " + run)
+              else:
+                  if not attachment_file:
+                      raise SystemExit("Give the complete attachment_file for " + run)
+                  attachment = Path(attachment_file).resolve(strict=True)
+                  if attachment.parent != (root / "attachments").resolve() or not attachment.is_file():
+                      raise SystemExit("Write the attachment under this cycle's attachments directory for " + run)
+                  digest = hashlib.sha256(attachment.read_bytes()).hexdigest()
+                  if digest in item["attempted_attachments"]:
+                      raise SystemExit("Repeated attachment for " + run)
+                  row.update(attachment=digest, attachment_file=str(attachment))
               if preparing and (not item["maintenance"] or item["state"] != "blocked" or row["cause"] != "tool"
                                 or row.get("resolution") or row.get("evidence_file") or item["pending"]):
                   raise SystemExit("Preparation is installation only for a blocked maintenance holder")
@@ -863,7 +891,7 @@ steps:
     message: |-
       Read check-dispatch.output.data in this cycle's state.json. Only targets may receive messages. Match each run to its approved chat, action, corrections and immediate consumer. Before each send reconcile any earlier attempt in the provider log, recheck capacity, pauses, holder, idle state, empty queue and exclusive checkout. Preserve any uncertain delivery. Never resend to repair a receipt.
 
-      Use files put to attach the applicable source evidence to CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, preserving earlier evidence. Include the exact run, occurrence, correction locator and required consumer check. For each checkout act on at most one eligible run. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
+      Use files put to write exactly the row's attachment_file as CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, then read it back with files get. It carries the exact run, occurrence, correction locator and required consumer check. If the readback differs from the approved file, send nothing for that run and record wait with kind uncertain. For each checkout act on at most one eligible run. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
 
       When check-dispatch records that an operation does not fit available bytes, omit the git pull from the continuation above and route that operation-fit failure to the environment owner. For an already reviewed source-transfer delivery admitted under recover, attach its exact child occurrence, reviewed digest, required focused check and ordinary publication path; recheck their installed inputs, the operation-only space estimate and exclusive writer immediately before sending. Replace the final printf instruction with 'Complete only the identified native delivery of the already reviewed artifact. Run its required ordinary focused artifact check and normal bounded commit/push checks using installed inputs, publish through the existing repository path and verify the exact published artifact. No new artifact, review, dependency download, build, export or full local suite. If any required operation does not fit or lacks an input, preserve the candidate and record the precise obstacle; do not bypass a check. Stop at the end of this delivery.' Bounded repository metadata operations needed for this publication are permitted; no dependency or image fetch. For all other continuations whose operation does not fit, replace the final printf instruction with 'Work on the assigned source now using only installed inputs. No fetch, build, export or advance into a check. Leave the complete native checks pending. Preserve actual edits and record the first unmet prerequisite.'
 
@@ -871,7 +899,7 @@ steps:
 
       For the maintenance target replace the final instruction with a request to verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Attach the owner's verification output. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup.
 
-      Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the unmodified provider result for confirmed delivery; check-returns compares the provider reference against the approved holder reference. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
+      Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the unmodified provider result for confirmed delivery and add attachment_sha256, the SHA-256 of the recovery.md readback, to each delivery that attached one; check-returns compares the provider reference against the approved holder reference and the readback against the approved attachment. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
   - id: check-returns
     type: shell
     strict: true
@@ -911,8 +939,10 @@ steps:
           delivery = receipt["message_id"].strip()
           if not delivery or delivery in seen:
               raise SystemExit("Supply a distinct confirmed delivery for " + run)
+          if "attachment" in row and receipt.get("attachment_sha256") != row["attachment"]:
+              raise SystemExit("The recovery.md readback is not the approved attachment for " + run)
           seen.add(delivery)
-          row.update(delivery=delivery, last_sent=row["action"])
+          row.update(delivery=delivery, last_sent=row["action"], delivered_state={"step": row["step"], "updated": row["updated"]})
           sent = True
       if sent != (os.environ["DECISION"] == "intervened"):
           raise SystemExit("The recovery decision must agree with actual deliveries")

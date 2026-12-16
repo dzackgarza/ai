@@ -832,5 +832,106 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(followed["run_id"], second["run_id"], followed)
 
 
+    def held_recovery(self, identity, updated=None):
+        status = self.workspace / "bin/openmath-status"
+        if not status.exists():
+            status.parent.mkdir(exist_ok=True)
+            status.write_text(
+                "#!/usr/bin/env python3\nimport json, sys\nargs = sys.argv[1:]\n"
+                "if args == ['meter']:\n    print(json.dumps({'rows': [{'pct_used': 10}]}))\n"
+                "elif args == ['vm', 'agents', '--json']:\n    print('[]')\n"
+                "elif args == ['vm', 'resources', '--json']:\n    print(json.dumps({'disk': {'available_bytes': 10 ** 12}}))\n"
+                "else:\n    sys.exit(f'unexpected provider request {args}')\n"
+            )
+            status.chmod(0o755)
+            self.env["PATH"] = str(status.parent) + os.pathsep + self.env["PATH"]
+        cycle, run_directory = self.lane_selection(identity)
+        fleet = json.loads((run_directory / "openmath-lanes.json").read_text())
+        lane, = fleet[REPOSITORY]["lanes"][".scratch/wt248-native-recovery"]
+        if updated:
+            lane["updated"] = updated
+        (run_directory / "openmath-lanes.json").write_text(json.dumps(fleet))
+        hold = {key: lane[key] for key in ("run_id", "state", "holder", "work_unit")}
+        hold["checkout"] = ".scratch/wt248-native-recovery"
+        (run_directory / "allocations.json").write_text(json.dumps({
+            REPOSITORY: {"state": "not_ready", "issue": "https://github.com/" + ISSUE.replace("#", "/issues/"),
+                         "reason": "held", "held_by": [hold]}}))
+        cycle = self.advance(cycle, "settled")
+        self.assertIn("recover", cycle["current_step_id"], cycle)
+        state = json.loads((run_directory / "state.json").read_text())
+        held, = state["step_results"]["inspect-holds"]["output"]["data"]["holds"]
+        return cycle, run_directory, held
+
+    def propose(self, run_directory, held, action, attachment, **extra):
+        attachments = run_directory / "attachments"
+        attachments.mkdir(exist_ok=True)
+        path = attachments / (held["run_id"] + ".md")
+        path.write_text(attachment)
+        row = {
+            "return": "chat-704c0dbcae latest turn",
+            "source": "reviews/bffa6e447a7e46288d05a372507a8f04 has no receipt.json",
+            "consumer": "await-result-review",
+            "cause": "review",
+            "owner": HOLDER,
+            "action": action,
+            "corrections": [],
+            "send": True,
+            "attachment_file": str(path),
+            **extra,
+        }
+        (run_directory / "returns.json").write_text(json.dumps({held["run_id"]: row}))
+        return path
+
+    def test_a_delivery_receipt_does_not_discharge_a_remedy_the_holder_never_took_up(self):
+        action = "Attach the frozen packet's review receipt to await-result-review"
+        cycle, run_directory, held = self.held_recovery("cycle:receipt-1")
+        self.assertIsNone(held["since_delivery"], held)
+        first = "# Current action\n\n" + action + "\n"
+        self.propose(run_directory, held, action, first)
+        cycle = self.advance(cycle, "prepared")
+        self.assertIn("dispatch", cycle["current_step_id"], cycle)
+        state = json.loads((run_directory / "state.json").read_text())
+        approved = state["step_results"]["check-dispatch"]["output"]["data"]
+        digest = approved["rows"][held["run_id"]]["attachment"]
+        (run_directory / "receipts.json").write_text(json.dumps({held["run_id"]: {
+            "chat": approved["target_refs"][held["run_id"]], "outcome": "delivered",
+            "message_id": "oc_first", "attachment_sha256": digest}}))
+        delivered = self.advance(cycle, "intervened")
+        state = json.loads((run_directory / "state.json").read_text())
+        recorded = state["step_results"]["check-returns"]["output"]["data"][held["run_id"]]
+        self.assertEqual(recorded["delivered_state"], {"step": held["step"], "updated": held["updated"]}, recorded)
+        self.assertEqual(recorded["last_sent"], action, recorded)
+
+        # The holder's native run did not move after the delivery: the receipt is transport only.
+        cycle, run_directory, held = self.held_recovery("cycle:receipt-2")
+        self.assertEqual(held["since_delivery"], "unchanged", held)
+        self.assertEqual(held["attempted_attachments"], [digest], held)
+        self.propose(run_directory, held, action, first, effect="The holder received the remedy")
+        refused = self.command(self.runner, "advance", cycle["run_id"], cycle["occurrence_id"], "prepared", ok=False)
+        self.assertIn("Repeated attachment for " + held["run_id"], refused.stdout + refused.stderr)
+
+        # The same remedy in a corrected attachment is not a repeated intervention.
+        cycle, run_directory, held = self.held_recovery("cycle:receipt-3")
+        corrected = "# Current action\n\n" + action + "\n\n# History (superseded)\n\n" + action + "\n"
+        self.propose(run_directory, held, action, corrected, effect="No native change after oc_first")
+        cycle = self.advance(cycle, "prepared")
+        self.assertIn("dispatch", cycle["current_step_id"], cycle)
+        state = json.loads((run_directory / "state.json").read_text())
+        approved = state["step_results"]["check-dispatch"]["output"]["data"]
+        self.assertIn(held["run_id"], approved["targets"], approved)
+        (run_directory / "receipts.json").write_text(json.dumps({held["run_id"]: {
+            "chat": approved["target_refs"][held["run_id"]], "outcome": "delivered",
+            "message_id": "oc_corrected", "attachment_sha256": digest}}))
+        refused = self.command(self.runner, "advance", cycle["run_id"], cycle["occurrence_id"], "intervened", ok=False)
+        self.assertIn("readback is not the approved attachment", refused.stdout + refused.stderr)
+
+        # Once the native run moves after a delivery, the same remedy is a repeat whatever its attachment.
+        cycle, run_directory, held = self.held_recovery("cycle:receipt-4", updated="2026-12-10T12:00:00+00:00")
+        self.assertEqual(held["since_delivery"], "changed", held)
+        self.propose(run_directory, held, action, "# Current action\n\nAgain\n", effect="Moved",
+                     reconciliation="oc_corrected was never confirmed")
+        refused = self.command(self.runner, "advance", cycle["run_id"], cycle["occurrence_id"], "prepared", ok=False)
+        self.assertIn("Repeated intervention for " + held["run_id"], refused.stdout + refused.stderr)
+
 if __name__ == "__main__":
     unittest.main()
