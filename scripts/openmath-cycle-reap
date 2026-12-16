@@ -227,6 +227,7 @@ def preflight(
         snapshot_text if snapshot_text.endswith("\n") else snapshot_text + "\n",
         encoding="utf-8",
     )
+    (state_dir / "allocations.json").unlink(missing_ok=True)
     run_command(
         [str(speckit_flow_path), "allocate", "--lanes", str(snapshot_path)],
         cwd=checkout,

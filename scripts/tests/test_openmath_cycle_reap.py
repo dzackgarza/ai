@@ -11,7 +11,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "openmath-cycle-reap"
 
 def git(*argv: str, cwd: Path) -> str:
     return subprocess.run(
-        ["git", *argv], cwd=cwd, check=True, capture_output=True, text=True
+        ["git", "-c", "core.hooksPath=/dev/null", *argv], cwd=cwd, check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
@@ -147,6 +147,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"calls = {str(calls)!r}\n"
                 "open(calls, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
                 "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "if target.exists():\n"
+                "    sys.exit(f'{target} exists: this cycle has allocated its repositories.')\n"
                 "target.write_text(open(allocations).read())\n"
             )
             flow.chmod(0o755)
