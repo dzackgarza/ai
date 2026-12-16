@@ -110,8 +110,66 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
     return {"ready": ready[target], "waiting": waiting[target], "ready_by_issue": by_issue}
 
 
+def replacement(target: str, documents: dict, base: dict, replaced: list[str], reviewed: list[str]) -> dict:
+    def records(source: str, path: str) -> list[TaskRecord]:
+        parsed = parse_task_document(source)
+        if isinstance(parsed, TaskWireFailure):
+            raise ValueError(f"{path} {parsed.task_id or ''} {parsed.reason}: {parsed.detail}")
+        return list(parsed.tasks)
+
+    if target not in documents:
+        raise ValueError(f"The approved split does not change {target}.")
+    before = {task.id: task for task in records(base[target], target)}
+    # A list that predates itree records carries only checklist IDs; its tasks have no fields to preserve.
+    legacy = {} if before else dict.fromkeys(re.findall(r"(?m)^- \[[ xX]\] \**(T[0-9]+[a-z]?)\b", base[target]))
+    after = records(documents[target]["source"], target)
+    after_ids = [task.id for task in after]
+    missing = [task for task in replaced if task not in before and task not in legacy]
+    if missing:
+        raise ValueError(f"{target} at HEAD has no {', '.join(missing)}.")
+    kept = [task for task in replaced if task in after_ids]
+    if kept:
+        raise ValueError(f"{target} still holds the replaced {', '.join(kept)}.")
+    added = [task for task in after if task.id not in before and task.id not in legacy]
+    if not added:
+        raise ValueError(f"{target} holds no replacement subtask.")
+    unreviewed = [task.id for task in added if task.id not in reviewed]
+    if unreviewed:
+        raise ValueError(f"{', '.join(unreviewed)} are not in the reviewed decomposition.md.")
+    lost = [task for task in [*before, *legacy] if task not in replaced and task not in after_ids]
+    if lost:
+        raise ValueError(f"{target} lost the unreplaced {', '.join(lost)}.")
+    for task in after:
+        if task.id in before:
+            old = before[task.id]
+            for name in ("state", "requirements", "evidence", "goals", "description", "acceptance"):
+                if getattr(old, name) != getattr(task, name):
+                    raise ValueError(f"{task.id} {name} changed; the split may change only order and references to the replaced unit.")
+    final = added[-1]
+    for task in (replaced if before else ()):
+        if str(before[task].acceptance) not in str(final.acceptance):
+            raise ValueError(f"The acceptance of {task} is not word for word in the last subtask {final.id}.")
+    incoming = {str(ref) for task in replaced if task in before for ref in before[task].prerequisites
+                if getattr(ref, "task_id", None) not in replaced}
+    retained = {str(ref) for task in added for ref in task.prerequisites}
+    if incoming - retained:
+        raise ValueError(f"The subtasks drop the incoming prerequisites {', '.join(sorted(incoming - retained))}.")
+    title = base[target].partition("\n")[0]
+    issue = re.findall(r"https://github\.com/([\w.-]+/[\w.-]+)/issues/([1-9]\d*)\b", title)
+    owner = f"{issue[0][0]}#{issue[0][1]}".lower() if issue else None
+    for path, document in documents.items():
+        for task in records(document["source"], path):
+            for ref in task.prerequisites:
+                local = not isinstance(ref, QualifiedTaskRef) and path == target
+                remote = isinstance(ref, QualifiedTaskRef) and owner and ref.issue_ref.slug.lower() == owner
+                if (local or remote) and ref.task_id in replaced:
+                    raise ValueError(f"{path}:{task.id} still requires the replaced {ref.task_id}.")
+    return {"replaces": replaced, "replacements": [task.id for task in added]}
+
+
 if __name__ == "__main__":
     try:
-        print(json.dumps(validate(**json.load(sys.stdin))))
+        data = json.load(sys.stdin)
+        print(json.dumps(replacement(**data["replacement"]) if "replacement" in data else validate(**data)))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))

@@ -255,6 +255,33 @@ def commission_matches(
     return bool(route.get("kind") == "next" and run_id and route.get("run") == run_id)
 
 
+def commissioned_tasks(runs: Path, run_id: str | None, tasks: tuple) -> tuple:
+    """Map tasks that a consumed, published decomposition introduced back to the commissioned tasks they replace."""
+    if not run_id or not tasks or not (runs / run_id / "state.json").is_file():
+        return tasks
+    origin: dict[str, tuple] = {}
+    consumed = json.loads((runs / run_id / "state.json").read_text()).get("inputs", {}).get("decompositions", "")
+    for child_id in (value for value in consumed.split(",") if value):
+        try:
+            child = json.loads((runs / child_id / "state.json").read_text())
+        except (OSError, ValueError):
+            continue
+        published = ((child.get("step_results", {}).get("git-commit-write-tasks") or {}).get("output") or {}).get("data") or {}
+        split = published.get("split") if "skipped" in published else published
+        if (
+            child.get("workflow_id") != "decompose"
+            or child.get("status") != "completed"
+            or child.get("inputs", {}).get("parent_run") != run_id
+            or not split
+            or not split.get("replacements")
+        ):
+            continue
+        root = tuple(dict.fromkeys(item for task in child["inputs"]["task_ids"].split(",") for item in origin.get(task, (task,))))
+        for task in split["replacements"]:
+            origin[task] = root
+    return tuple(dict.fromkeys(item for task in tasks for item in origin.get(task, (task,))))
+
+
 def find_matching_commission(
     *,
     workflow: str,
@@ -264,6 +291,7 @@ def find_matching_commission(
     run_id: str | None,
 ) -> tuple[dict | None, list[str]]:
     derived = derived_issue(identity, feature)
+    tasks = commissioned_tasks(RUNS, run_id, tasks)
     if not RUNS.is_dir():
         return None, []
     states = []
@@ -742,6 +770,40 @@ def validate_plan(run: str, revision: str) -> dict:
         case _:
             assert_never(workflow)
     return task_graph(run, str(path), revision)
+
+
+def decomposition_write(run: str) -> dict:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    if state["workflow_id"] != "decompose":
+        raise ValueError(f"Run {run} is not a decomposition.")
+    target = f"{state['inputs']['feature_directory']}/tasks.md"
+    replaced = [task for task in state["inputs"]["task_ids"].split(",") if task]
+    resume = f"Write the reviewed subtasks into {target}, stage only the affected task lists, then: speckit-flow resume {run}"
+    staged = git("diff", "--cached", "--name-only", "--no-renames").splitlines()
+    if not staged:
+        raise ValueError(f"The approved split of {', '.join(replaced)} is not staged; the index is empty. {resume}")
+    other = [path for path in staged if Path(path).name != "tasks.md"]
+    if other:
+        raise ValueError(f"Only task lists belong to the split; also staged: {', '.join(other)}. {resume}")
+    if target not in staged:
+        raise ValueError(f"The split does not change {target}. {resume}")
+    reviewed = RUNS / run / "decomposition.md"
+    if not reviewed.is_file():
+        raise ValueError(f"The reviewed {reviewed} is missing.")
+    candidate = git("write-tree")
+    documents = task_documents(candidate, target)
+    base = {target: git("show", f"HEAD:{target}")}
+    project = Path(__file__).resolve().parent
+    request = {"replacement": {"target": target, "documents": documents, "base": base, "replaced": replaced,
+                               "reviewed": sorted(set(re.findall(r"\bT\d+[a-z]?\b", reviewed.read_text())))}}
+    result = subprocess.run(
+        ["uv", "run", "--locked", "--project", project, "python", project / "task_graph.py"],
+        input=json.dumps(request), text=True, capture_output=True,
+    )
+    if result.returncode:
+        raise ValueError(f"{result.stderr.strip()} {resume}")
+    task_graph(run, target, candidate)
+    return {**json.loads(result.stdout), "paths": staged}
 
 
 def returned_unit(head: str, candidate: str) -> dict:
@@ -1290,13 +1352,16 @@ def execute(operation: str) -> None:
     validating = operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") in {
         "git-commit-tasks", "git-commit-repair-artifacts", "git-commit-write-tasks",
     }
-    if validating:
+    split = None
+    if operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") == "git-commit-write-tasks":
+        split = decomposition_write(active_stage(operation)[0])
+    elif validating:
         run, _ = active_stage(operation)
         state = json.loads((RUNS / run / "state.json").read_text())
         if not state["inputs"].get("task_ids") or remote is None:
             validate_plan(run, git("write-tree") if remote else "worktree")
     if remote is None:
-        print(json.dumps({"skipped": "repository uses its existing delivery path"}))
+        print(json.dumps({"skipped": "repository uses its existing delivery path", **({"split": split} if split else {})}))
         return
     run, step = active_stage(operation)
     url = git("remote", "get-url", "--push", remote)
@@ -1319,6 +1384,15 @@ def execute(operation: str) -> None:
             result = commit_unit(run, step, message)
             message_path.unlink()
             print(json.dumps(result))
+            return
+        if split is not None:
+            message = message_path.read_text().strip() if message_path.is_file() else ""
+            if not message:
+                raise ValueError(f"Write the commit message of the split in {message_path}, then: speckit-flow resume {run}")
+            trailers = f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\nSpec-Kit-Replaces: {', '.join(split['replaces'])}\n"
+            result = commit_paths(message + trailers, split["paths"])
+            message_path.unlink()
+            print(json.dumps({**result, "replaces": split["replaces"], "replacements": split["replacements"]}))
             return
         if state["workflow_id"] == "owner-sdd" and state["inputs"].get("task_ids"):
             listing = RUNS / run / "commit-paths.txt"
