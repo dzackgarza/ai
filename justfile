@@ -666,6 +666,10 @@ check-allocator-model:
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}
 
+[doc("Check the urgent x important boxing of measured work items.")]
+test-urgency-boxes case="":
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_urgency_boxes.py" {{ case }}
+
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
 test-reclaim case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_reclaim.py" {{ case }}
