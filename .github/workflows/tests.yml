@@ -24,7 +24,8 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q just graphviz
+          sudo apt-get install -y -q graphviz
+          uv tool install rust-just==1.59.0
           release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
           uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
           uv tool install trash-cli==0.23.11.10
