@@ -30,6 +30,7 @@ SCOPED = {
     'spec-kit/workflows/systemic-investigation.yml', 'spec-kit/workflows/review.yml',
     'spec-kit/workflows/research-review.py', 'spec-kit/workflows/review-policies/registry.json',
     'spec-kit/workflows/git-stage.py', 'scripts/speckit-flow',
+    'scripts/tests/test_native_conflict_resolution.py',
     'scripts/systemic_investigation.py', 'scripts/native_operations.py',
     'scripts/tests/test_systemic_investigation.py', 'scripts/tests/test_native_operations.py',
     'scripts/tests/test_task_bound_commits.py',
