@@ -259,8 +259,9 @@ def main():
             'Native contribution was not accepted')
     push = receipt(state, 'git-push-audit-contribution', 'shell')
     published = revision(push['data']['published'])
-    require(push['exit_code'] == 0 and published == git(author, 'rev-parse', 'HEAD').decode().strip(),
-            'Native publication does not match author HEAD')
+    require(push['exit_code'] == 0 and subprocess.run(
+        ['git', '-C', str(author), 'merge-base', '--is-ancestor', published, 'HEAD']).returncode == 0,
+        'Author HEAD does not contain the native publication')
     changes = attributable(author, state, published)
     if not changes or not changes.keys() <= SCOPED:
         require(author == primary and clean(primary),

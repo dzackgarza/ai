@@ -77,7 +77,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         migration_receipt=False,
         scope_regression_file=None,
         expected_install_error=None,
-        advance_after_audit=False,
+        after_publication=None,
     ):
         with tempfile.TemporaryDirectory(
             prefix="ai-install-delivered-", dir="/dev/shm"
@@ -305,24 +305,22 @@ steps:
   strict: true
   output_format: json
   run: git push origin HEAD:refs/heads/main >&2 && printf '{"published":"%s"}\\n' "$(git rev-parse HEAD)"
-- id: advance-after-publication
-  type: shell
-  strict: true
-  output_format: json
-  run: |
-    advanced=0
-    if [ "${ADVANCE_AFTER_AUDIT:-0}" = 1 ]; then
-      printf 'later accepted history\n' > later.txt
-      git add later.txt
-      git commit -qm 'Advance after accepted publication'
-      advanced=1
-    fi
-    printf '{"advanced":%s}\n' "$advanced"
 - id: install-delivered
   type: shell
   strict: true
   run: if just --show install >/dev/null 2>&1; then just install; fi
 """)
+            if after_publication is not None:
+                graph.write_text(
+                    graph.read_text().replace(
+                        "- id: install-delivered\n",
+                        "- id: after-publication\n"
+                        "  type: shell\n"
+                        "  strict: true\n"
+                        f"  run: {after_publication}\n"
+                        "- id: install-delivered\n",
+                    )
+                )
             if missing_authority:
                 graph.write_text(
                     graph.read_text().replace(
@@ -339,7 +337,6 @@ steps:
                 "SPECIFY_INIT_DIR": str(candidate),
                 "SPECKIT_WORKFLOW_RUN_ID": RUN,
                 "REPO": str(primary),
-                "ADVANCE_AFTER_AUDIT": "1" if advance_after_audit else "0",
             }
             for name in (
                 "GIT_INDEX_FILE",
@@ -394,6 +391,19 @@ steps:
                     install_stderr.startswith(expected_install_error),
                     install_stderr,
                 )
+            if clean_primary and not success:
+                self.assertIsNotNone(expected_install_error)
+                self.assertNotEqual(finished.returncode, 0)
+                self.assertEqual(state["status"], "failed", state["step_results"])
+                self.assertFalse(
+                    systemctl_calls.exists(),
+                    systemctl_calls.read_text() if systemctl_calls.exists() else "",
+                )
+                self.assertFalse(
+                    bootstrap_calls.exists(),
+                    bootstrap_calls.read_text() if bootstrap_calls.exists() else "",
+                )
+                return
             if clean_primary:
                 self.assertEqual(
                     finished.returncode,
@@ -564,7 +574,7 @@ steps:
             scope_path="spec-kit/workflows/git-stage.py",
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
-            advance_after_audit=True,
+            after_publication="git commit -q --allow-empty -m later-publication",
         )
 
     def test_missing_native_authority_refuses(self):
@@ -577,6 +587,34 @@ steps:
         self,
     ):
         self.replay(BASE, True, clean_primary=True)
+
+    def test_clean_primary_install_after_a_later_publication(self):
+        self.replay(
+            BASE,
+            True,
+            clean_primary=True,
+            after_publication="git commit -q --allow-empty -m later-publication && git push -q origin HEAD:refs/heads/main",
+        )
+
+    def test_clean_primary_install_refuses_a_head_without_the_publication(self):
+        self.replay(
+            BASE,
+            False,
+            clean_primary=True,
+            after_publication="git reset -q --hard HEAD^",
+            expected_install_error="Installation refused: Author HEAD does not contain the native publication",
+        )
+
+    def test_clean_primary_install_refuses_a_dirty_checkout_after_a_later_publication(
+        self,
+    ):
+        self.replay(
+            BASE,
+            False,
+            clean_primary=True,
+            after_publication="git commit -q --allow-empty -m later-publication && printf stray > stray.txt",
+            expected_install_error="Installation refused: Unrecognized native scope cannot perform full installation from dirty or isolated checkout",
+        )
 
     def test_repository_timer_scoped_install_without_migration_receipt(self):
         self.replay(
