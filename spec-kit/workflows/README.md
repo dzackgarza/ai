@@ -485,8 +485,9 @@ enablement needs the recorded assert-migrated receipt at
 automations, returns consumed or replacements live, and attended, unrelated work
 and source preserved. Without that receipt, `just install` withholds only the
 first `repository-issue-cycle.timer` enablement, names it and the receipt path
-on stderr, and completes the rest of the installation. The scoped installer
-refuses a timer delivery without it.
+on stderr, and completes the rest of the installation. The install helper
+`scripts/install-delivered-source` installs a delivered timer unit without it;
+enablement stays under that receipt gate.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside the OpenMath units in

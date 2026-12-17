@@ -471,7 +471,9 @@ steps:
             self.assertEqual((primary / SOURCE).stat().st_mode, source_mode)
             if success:
                 self.assertEqual(
-                    finished.returncode, 0, finished.stdout + finished.stderr
+                    finished.returncode,
+                    0,
+                    state["step_results"]["install-delivered"]["output"]["stderr"],
                 )
                 self.assertEqual(state["status"], "completed", state["step_results"])
                 self.assertEqual(
@@ -547,22 +549,12 @@ steps:
     ):
         self.replay(BASE, True, clean_primary=True)
 
-    def test_repository_timer_scoped_install_with_migration_receipt(self):
+    def test_repository_timer_scoped_install_without_migration_receipt(self):
         self.replay(
             portable(BASE),
             True,
             scope_path="dotfiles/systemd/repository-issue-cycle.timer",
             scope_text="accepted repository timer\n",
-            migration_receipt=True,
-        )
-
-    def test_repository_timer_without_migration_receipt_refuses(self):
-        self.replay(
-            portable(BASE),
-            False,
-            scope_path="dotfiles/systemd/repository-issue-cycle.timer",
-            scope_text="accepted repository timer\n",
-            migration_receipt=False,
         )
 
     def test_repository_reaper_scoped_install(self):
