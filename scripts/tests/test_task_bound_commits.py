@@ -11,6 +11,8 @@ from pathlib import Path
 
 import yaml
 
+from github_api import GITHUB, GitHubGraphQL
+
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
 TO_EXECUTE = (
@@ -283,6 +285,13 @@ class TaskBoundCommitTest(unittest.TestCase):
         for hook in ("pre-commit", "pre-push"):
             (hooks / hook).chmod(0o755)
         self.git("config", "speckit.nativeGit", "true")
+
+    def github_fixture(self, name):
+        """Serve github/fixtures/NAME.json as the GitHub GraphQL API for this test's gh calls."""
+        server = self.enterContext(GitHubGraphQL(GITHUB / "fixtures" / f"{name}.json"))
+        self.env.pop("GH_TOKEN", None)
+        self.env.update(server.env)
+        return server
 
     def git(self, *args):
         return subprocess.run(
@@ -844,16 +853,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stderr, state))
 
     def test_assignment_finds_work_outside_the_waiting_feature(self):
-        repository = "dzackgarza/chat-on-steroids"
+        repository = "dzackgarza/fixture"
+        self.github_fixture("assignment-waiting-feature")
         feature = "specs/003-preparation"
-        plan = self.workspace / feature / "tasks.md"
-        plan.write_text(
-            plan.read_text().replace(
-                "[#3](https://github.com/dzackgarza/fixture/issues/3)",
-                "[#12](https://github.com/dzackgarza/chat-on-steroids/issues/12)",
-            )
-        )
-        self.git("add", str(plan))
 
         service = self.workspace / "specs/009-service/tasks.md"
         service.write_text(service.read_text().replace("- [ ] T004", "- [x] T004"))
@@ -906,8 +908,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, assignment = self.flow("assign", repository)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
-            (assignment.get("feature"), assignment.get("tasks")),
-            (feature, ["T002"]),
+            (assignment.get("issue"), assignment.get("feature"), assignment.get("tasks")),
+            (f"{repository}#3", feature, ["T002"]),
             assignment,
         )
         self.assertEqual((blocked / "binding.json").read_bytes(), original)
@@ -977,9 +979,17 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertEqual(completed["status"], "completed", completed)
         _, exhausted = self.flow("assign", repository)
-        self.assertTrue(
-            exhausted["command"].startswith(
-                "speckit-flow start --workflow systemic-investigation"
+        # #21 is closed by an open pull request, so the unplanned #20 is next.
+        self.assertEqual(
+            exhausted["command"],
+            shlex.join(
+                [
+                    "speckit-flow",
+                    "start",
+                    "--workflow",
+                    "systemic-investigation",
+                    f"{repository}#20",
+                ]
             ),
             exhausted,
         )
@@ -1637,11 +1647,13 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
     def test_assignment_routes_no_plan_investigation_then_reviewed_repair(self):
-        repository = "dzackgarza/chat-on-steroids"
+        repository = "dzackgarza/fixture"
+        self.github_fixture("assignment-no-plan")
         result, selection = self.flow("assign", repository)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIsNotNone(selection.get("command"), selection)
         issue = selection["issue"]
+        self.assertEqual(issue, f"{repository}#20", selection)
         slug, number = issue.rsplit("#", 1)
         self.assertTrue(
             selection["command"].startswith(

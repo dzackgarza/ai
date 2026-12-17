@@ -608,7 +608,7 @@ test-publication-config-boundary:
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
 [doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
 test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
@@ -640,7 +640,7 @@ test-repository-issue-cycle case="":
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
-    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
+    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
