@@ -125,6 +125,9 @@ permissions:
   - action: "shell"
     resource: "gh issue comment *"
     effect: "allow"
+  - action: "shell"
+    resource: "openmath-status new *"
+    effect: "allow"
 ---
 # Orchestrator
 
