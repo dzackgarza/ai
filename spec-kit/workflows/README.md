@@ -470,9 +470,10 @@ enablement needs the recorded assert-migrated receipt at
 `.specify/workflows/runs/1012aa27/assert-migrated-receipt.json`: decision
 `enable-general-timer`, old roots inactive and archived, zero unfinished owned
 automations, returns consumed or replacements live, and attended, unrelated work
-and source preserved. `just install` refuses `repository-issue-cycle.timer`
-enablement without that receipt. The scoped installer refuses a timer delivery
-without it.
+and source preserved. Without that receipt, `just install` withholds only the
+first `repository-issue-cycle.timer` enablement, names it and the receipt path
+on stderr, and completes the rest of the installation. The scoped installer
+refuses a timer delivery without it.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside the OpenMath units in
