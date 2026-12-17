@@ -109,9 +109,22 @@ Paths: recording/**
 ```
 
 Give roots `[]`. Use `"T001"` for a local prerequisite. A qualified reference
-requires one local provider with the owning issue URL in its title. If the
-work unit is not a directory, write the repository-relative feature directory
-to the run's `feature` file before the tasks or analysis gate advances.
+requires one local provider with the owning issue URL in its title.
+
+The `prerequisites` field is the only statement of order. Planning exists to
+turn every need of the work into work: a need that no task of the plan meets
+yet (data, an install, a tool or connector, a review, a missing
+specification, or work in another repository) is a task of the plan that
+addresses it, listed as a prerequisite of each task that needs it. Work in
+another repository is a local task that files the receiving feature in that
+repository, or links its existing feature, in the issue tree, and is accepted
+on that feature's delivered result; it is dispatched like any other task. A
+difference between versions of a source or a tool is a reconciliation task,
+never a condition on the work that uses the source. A plan never records such
+a need as something its tasks wait for or cannot do, in a field or in prose.
+
+If the work unit is not a directory, write the repository-relative feature
+directory to the run's `feature` file before the tasks or analysis gate advances.
 Convert old lists during planning. Check the actual dependencies with the
 [execution order check](#execution-order-check).
 
@@ -690,6 +703,9 @@ A missing provider, a cycle or a provider that cannot land in time is a
 holding finding in planning and at least HIGH in artifact analysis. A later
 issue naming the work does not make it available. Correct the order or unit
 boundaries at their owner, preserving the full acceptance and completed work.
+A missing provider is corrected by adding the task that provides it, in
+another repository through the routing task of
+[Native Git checkpoints](#native-git-checkpoints), never by a wait in prose.
 For `owner-sdd`, compare every required capability with the declared itree
 prerequisites. The graph check can only see edges the planner recorded.
 
@@ -835,7 +851,9 @@ speckit-tasks. Each subtask has:
   or the lemma that it proves.
 The cut follows the diagnosis. Several concerns give one subtask for each
 concern. An unproved prerequisite or a missing interface becomes the first
-subtask, with its own acceptance. A research unknown gives first a bounded
+subtask, with its own acceptance; when another repository owns it, that
+subtask files or links the receiving feature there and is accepted on its
+delivered result. A research unknown gives first a bounded
 investigation whose acceptance is a decided question with its evidence, and
 then the remainder with the original acceptance; when the remainder is still
 too large it is decomposed again after the investigation lands. The step at
@@ -1744,11 +1762,13 @@ one-shot without becoming an orchestrator. Retain the returned run ID and
 retrieve the completed answer using `agents action=status run_id=ID`.
 See the [one-shot contract](https://github.com/dzackgarza/chat-on-steroids/blob/main/docs/workstream-execution-contract.md#one-shot-agents).
 
-If the rack service is unavailable, fails or times out during dispatch or
-report retrieval, use a fresh independent subagent for that review. Start
-it without conversation history (`fork_turns="none"` in Codex). Give it the
-same fixed prompt or native review command and evidence locations. Record
-the service error and subagent ID with the review evidence. The subagent
+If the session has no rack connector, or the rack service is unavailable,
+fails or times out during dispatch or report retrieval, use a fresh
+independent subagent for that review. An absent connector is never the
+blocker of a review. Start it without conversation history
+(`fork_turns="none"` in Codex). Give it the same fixed prompt or native
+review command and evidence locations. Record the service error, or the
+absent connector, and the subagent ID with the review evidence. The subagent
 takes over that review. A late service reply cannot replace its verdict.
 If neither route returns a complete review, delivery remains blocked.
 
@@ -2100,9 +2120,18 @@ requested interactive session. A failing
 requirements checklist calls for correction at its owner, not permission to
 ignore the problem. Required hooks still execute within the authorized stage.
 
-A genuinely unmet external dependency is a blocked state, not a successful
-stage. Persist the specific evidence at the existing owner and run the
-command returned by `next`:
+A question that the request, the specification or the repository's rules
+answer is not put to the owner, in a block reason or in a report.
+
+A need that a task can meet is never a blocker. Data, an install, a tool or
+connector, a review, a missing specification and work in any of the owner's
+repositories become tasks of the plan, as
+[Native Git checkpoints](#native-git-checkpoints) states; a review whose rack
+route is unavailable takes the subagent route of
+[Reviewer invocation](#reviewer-invocation). A genuinely unmet external
+dependency, one that no task in the owner's repositories and no agent can
+meet, is a blocked state, not a successful stage. Persist the specific
+evidence at the existing owner and run the command returned by `next`:
 
 ```sh
 speckit-flow block RUN_ID OCCURRENCE_ID 'Specific unmet prerequisite and evidence'
