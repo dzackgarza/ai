@@ -436,6 +436,93 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             "foreign.bin", self.git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
         )
 
+    def test_legacy_published_source_readback_preserves_divergent_head(self) -> None:
+        run, local_candidate, remote_candidate, _, _ = self.legacy_conflict(
+            True, seed_execute=True
+        )
+        later_local = self.workspace / "later-local.txt"
+        later_local.write_text("advance HEAD beyond current main\n")
+        self.git("add", "later-local.txt")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-q", "-m", "Advance local HEAD", "--", "later-local.txt")
+        self.env.pop("SPECKIT_TRIVIAL")
+        advanced_head = self.git("rev-parse", "HEAD")
+        self.assertEqual(
+            self.git("show", "-s", "--format=%P", advanced_head), local_candidate
+        )
+        with tempfile.TemporaryDirectory(prefix="native-conflict-publisher-") as peer:
+            peer_env = {**self.env, "SPECKIT_TRIVIAL": "1"}
+            subprocess.run(
+                ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", peer],
+                env=self.env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "config", "core.hooksPath", ".git/hooks"],
+                cwd=peer,
+                env=self.env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "fetch", "-q", str(self.workspace), local_candidate],
+                cwd=peer,
+                env=self.env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "merge", "-q", "-s", "ours", "--no-edit", "FETCH_HEAD"],
+                cwd=peer,
+                env=peer_env,
+                check=True,
+            )
+            subprocess.run(
+                ["git", "push", "-q", "origin", "main"],
+                cwd=peer,
+                env=peer_env,
+                check=True,
+            )
+            current_main = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=peer, env=self.env, text=True
+            ).strip()
+        self.git("fetch", "-q", "origin", "main")
+        self.assertEqual(self.git("rev-parse", "FETCH_HEAD"), current_main)
+        self.assertEqual(
+            self.git("merge-base", "--is-ancestor", local_candidate, current_main),
+            "",
+        )
+        unpublished_head = subprocess.run(
+            ["git", "merge-base", "--is-ancestor", advanced_head, current_main],
+            cwd=self.workspace,
+            env=self.env,
+        )
+        self.assertEqual(unpublished_head.returncode, 1)
+        foreign = self.workspace / "foreign.bin"
+        foreign.write_bytes(b"\x00foreign staged bytes\n")
+        self.git("add", "foreign.bin")
+        foreign_oid = self.git("rev-parse", ":foreign.bin")
+
+        resumed, published = self.flow("resume", run.name)
+        self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
+        self.assertIn("converge", published["gate"]["step_id"].split(":"))
+        self.assertEqual(self.git("rev-parse", "HEAD"), advanced_head)
+        self.assertEqual(self.git("show", "-s", "--format=%P", "HEAD"), local_candidate)
+        self.git("fetch", "-q", "origin", "main")
+        self.assertEqual(self.git("rev-parse", "FETCH_HEAD"), current_main)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            current_main,
+        )
+        state = json.loads((run / "state.json").read_text())
+        self.assertEqual(
+            state["step_results"]["git-push-execute"]["output"]["data"]["published"],
+            local_candidate,
+        )
+        self.assertEqual(self.git("rev-parse", ":foreign.bin"), foreign_oid)
+        self.assertEqual(foreign.read_bytes(), b"\x00foreign staged bytes\n")
+        self.assertNotIn(
+            "foreign.bin", self.git("ls-tree", "-r", "--name-only", "HEAD").splitlines()
+        )
+
     def test_legacy_unpublished_source_retains_remote_revision_refusal(self) -> None:
         run, local_candidate, _, _, _ = self.legacy_conflict(True, seed_execute=True)
         changed_remote = self.advance_remote(
