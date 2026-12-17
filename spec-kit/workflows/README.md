@@ -1073,6 +1073,15 @@ and [Lean 4.37.0-rc2](https://github.com/leanprover/lean4/blob/v4.37.0-rc2/src/l
 Statement checking and proof comparison use native exit status with `--paranoid`;
 their raw output is retained in logs. The active project's `.lake` is preserved.
 
+External constraint (verified 2026-12-17): the Open Math OS VM cannot run these checks.
+`lake check` and `lake comparator` start `bwrap` inside the research image, which
+`sage-image.py` already runs under `bwrap`. The VM kernel sets
+`kernel.apparmor_restrict_unprivileged_userns=1` with Ubuntu's `bwrap-userns-restrict`
+profile, so the inner `bwrap` fails with `No permissions to create a new namespace`.
+Every project runs with `NoNewPrivs=1` and no capabilities, so no owner setting changes
+this. Run the native check off the VM on a host that permits nested `bwrap` (rack does)
+with the same image and pins. Do not use `--inadvisably-no-sandbox`.
+
 Allocation commands run on rack and start commands in the existing worker's actual
 workspace. The allocator sends the exact binding with the start command.
 A software or infrastructure planning assignment uses the same authority with role `planner`, its
