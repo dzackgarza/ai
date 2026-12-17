@@ -535,7 +535,6 @@ steps:
             scope_path="spec-kit/workflows/git-stage.py",
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
-            expected_install_error="Installation refused: Unrecognized native scope",
         )
 
     def test_missing_native_authority_refuses(self):
