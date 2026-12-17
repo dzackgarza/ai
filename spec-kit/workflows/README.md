@@ -1098,14 +1098,13 @@ and [Lean 4.37.0-rc2](https://github.com/leanprover/lean4/blob/v4.37.0-rc2/src/l
 Statement checking and proof comparison use native exit status with `--paranoid`;
 their raw output is retained in logs. The active project's `.lake` is preserved.
 
-External constraint (verified 2026-12-17): the Open Math OS VM cannot run these checks.
-`lake check` and `lake comparator` start `bwrap` inside the research image, which
-`sage-image.py` already runs under `bwrap`. The VM kernel sets
-`kernel.apparmor_restrict_unprivileged_userns=1` with Ubuntu's `bwrap-userns-restrict`
-profile, so the inner `bwrap` fails with `No permissions to create a new namespace`.
-Every project runs with `NoNewPrivs=1` and no capabilities, so no owner setting changes
-this. Run the native check off the VM on a host that permits nested `bwrap` (rack does)
-with the same image and pins. Do not use `--inadvisably-no-sandbox`.
+On the Open Math OS VM (verified 2026-12-17) AppArmor's `bwrap-userns-restrict` profile
+permits one `bwrap` level only, and Lake starts one `bwrap` per kernel. The `lake` launcher
+of [`docker/sage-image.py`](https://github.com/dzackgarza/sage/blob/develop/docker/sage-image.py)
+(dzackgarza/sage#56, from `60f71761`) therefore runs `lake check --from-export` and
+`lake comparator` with both `--*-from-export` flags on the host with the image's toolchain,
+so Lake's own sandbox is the only level; every other `lake` command runs in the image. Run
+these checks through that launcher on the VM. Do not use `--inadvisably-no-sandbox`.
 
 Allocation commands run on rack and start commands in the existing worker's actual
 workspace. The allocator sends the exact binding with the start command.
