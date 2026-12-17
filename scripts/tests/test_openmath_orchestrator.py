@@ -74,7 +74,9 @@ with (Path(os.environ["OPENMATH_FAKE"]) / "calls.jsonl").open("a") as calls:
 def fixture(name):
     directory = CYCLES / name
     return {
-        "openmath-lanes.json": json.loads((directory / "openmath-lanes.json").read_text()),
+        "openmath-lanes.json": json.loads(
+            (directory / "openmath-lanes.json").read_text()
+        ),
         "allocations.json": json.loads((directory / "allocations.json").read_text()),
         "resources": json.loads((directory / "resources.json").read_text()),
     }
@@ -82,11 +84,17 @@ def fixture(name):
 
 def not_ready(measured=True):
     fleet = json.loads((NOT_READY / "openmath-lanes.json").read_text())
-    fleet[REPOSITORY]["disk"] = {"time": datetime.now(UTC).isoformat(timespec="seconds")} if measured else None
+    fleet[REPOSITORY]["disk"] = (
+        {"time": datetime.now(UTC).isoformat(timespec="seconds")} if measured else None
+    )
     return {
         "openmath-lanes.json": fleet,
         "allocations.json": json.loads((NOT_READY / "allocations.json").read_text()),
-        "resources": {"meter": {"rows": [{"pct_used": 10}]}, "agents": [], "disk": {"available_bytes": 10**12}},
+        "resources": {
+            "meter": {"rows": [{"pct_used": 10}]},
+            "agents": [],
+            "disk": {"available_bytes": 10**12},
+        },
     }
 
 
@@ -95,7 +103,11 @@ def default_answer(question):
     if kind == "bool":
         return question["id"].endswith((":current", ":fits"))
     if kind == "enum":
-        return question["options"][-1] if question["id"].endswith(":reviewer") else question["options"][0]
+        return (
+            question["options"][-1]
+            if question["id"].endswith(":reviewer")
+            else question["options"][0]
+        )
     if kind == "locator":
         return ISSUE_URL
     if question["id"].endswith(":writes"):
@@ -105,27 +117,47 @@ def default_answer(question):
 
 class OpenMathOrchestratorTest(unittest.TestCase):
     def setUp(self):
-        home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="openmath-cycle-test-")))
+        home = Path(
+            self.enterContext(
+                tempfile.TemporaryDirectory(prefix="openmath-cycle-test-")
+            )
+        )
         shared = home / "ai"
         source = Path(__file__).resolve().parents[2]
         self.workspace = home / "project"
         (shared / "scripts").mkdir(parents=True)
         (shared / "spec-kit/workflows").mkdir(parents=True)
         self.runner = shared / "scripts/speckit-flow"
-        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py", "systemic_investigation.py", "openmath-disk-due"):
+        for name in (
+            "speckit-flow",
+            "lean_statement.py",
+            "lean_actions.py",
+            "systemic_investigation.py",
+            "openmath-disk-due",
+        ):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for name in ("openmath-orchestrator.yml", "openmath-cycle.py"):
-            shutil.copy2(source / "spec-kit/workflows" / name, shared / "spec-kit/workflows")
+            shutil.copy2(
+                source / "spec-kit/workflows" / name, shared / "spec-kit/workflows"
+            )
         (self.workspace / ".specify/memory").mkdir(parents=True)
-        (self.workspace / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
-        (self.workspace / ".specify/integration.json").write_text(json.dumps({
-            "version": "1.4.4",
-            "integration_state_schema": 1,
-            "installed_integrations": ["claude"],
-            "integration_settings": {"claude": {"script": "sh", "invoke_separator": "-"}},
-            "integration": "claude",
-            "default_integration": "claude",
-        }))
+        (self.workspace / ".specify/memory/constitution.md").write_text(
+            "Follow the approved task order.\n"
+        )
+        (self.workspace / ".specify/integration.json").write_text(
+            json.dumps(
+                {
+                    "version": "1.4.4",
+                    "integration_state_schema": 1,
+                    "installed_integrations": ["claude"],
+                    "integration_settings": {
+                        "claude": {"script": "sh", "invoke_separator": "-"}
+                    },
+                    "integration": "claude",
+                    "default_integration": "claude",
+                }
+            )
+        )
         self.fake = home / "fake"
         bin_directory = home / "bin"
         self.fake.mkdir()
@@ -146,21 +178,35 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "OPENMATH_FAKE": str(self.fake),
             "PATH": str(bin_directory) + os.pathsep + os.environ["PATH"],
         }
-        for name in ("GIT_INDEX_FILE", "SPECKIT_GIT_RUN", "SPECKIT_GIT_STEP", "SPECKIT_COMMIT_MESSAGE_FILE"):
+        for name in (
+            "GIT_INDEX_FILE",
+            "SPECKIT_GIT_RUN",
+            "SPECKIT_GIT_STEP",
+            "SPECKIT_COMMIT_MESSAGE_FILE",
+        ):
             self.env.pop(name, None)
         self.command("git", "init", "-q", "-b", "main")
 
     def command(self, *args, ok=True):
         result = subprocess.run(
-            list(map(str, args)), cwd=self.workspace, env=self.env,
-            capture_output=True, text=True, timeout=60, check=False,
+            list(map(str, args)),
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
         )
         if ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
     def advance(self, state, result):
-        return json.loads(self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], result).stdout)
+        return json.loads(
+            self.command(
+                self.runner, "advance", state["run_id"], state["occurrence_id"], result
+            ).stdout
+        )
 
     def run_directory(self, state):
         return self.workspace / ".specify/workflows/runs" / state["run_id"]
@@ -170,13 +216,19 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
     def calls(self):
         path = self.fake / "calls.jsonl"
-        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return (
+            [json.loads(line) for line in path.read_text().splitlines()]
+            if path.exists()
+            else []
+        )
 
     def start(self, identity, data, ok=True):
         for name in ("openmath-lanes.json", "allocations.json"):
             (self.fake / name).write_text(json.dumps(data[name]))
         (self.fake / "resources.json").write_text(json.dumps(data["resources"]))
-        return self.command(self.runner, "start", "--workflow", "openmath-orchestrator", identity, ok=ok)
+        return self.command(
+            self.runner, "start", "--workflow", "openmath-orchestrator", identity, ok=ok
+        )
 
     def collect(self, identity, data):
         return json.loads(self.start(identity, data).stdout)
@@ -185,7 +237,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         chosen = {}
         for question in questions:
             when = question.get("when")
-            if when and chosen.get(when["question"], {}).get("value") not in when.get("in", [when.get("value")]):
+            if when and chosen.get(when["question"], {}).get("value") not in when.get(
+                "in", [when.get("value")]
+            ):
                 continue
             value = answers.get(question["id"], default_answer(question))
             chosen[question["id"]] = {"value": value, "evidence": "fixture reading"}
@@ -197,7 +251,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         questions = self.read(state, "questions.json")
         if questions:
             self.assertEqual(state["current_step_id"], "answer", state)
-            self.assertEqual(state["gate"]["options"], ["answered", "reject"], state["gate"])
+            self.assertEqual(
+                state["gate"]["options"], ["answered", "reject"], state["gate"]
+            )
             state = self.answer(state, questions, "answers.json", answers or {})
         return state, self.read(state, "plan.json")
 
@@ -221,21 +277,27 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         projects = [
             {
                 "project_name": repo.split("/")[1],
-                "repository": {"repository": repo, "state": "active", "operations": ["fetch", "push"]},
+                "repository": {
+                    "repository": repo,
+                    "state": "active",
+                    "operations": ["fetch", "push"],
+                },
                 "chats": chats,
             }
             for repo, chats in repositories.items()
         ]
         projects.append({"project_name": "default", "repository": None, "chats": []})
-        status = [{
-            "repository": projects[0]["repository"],
-            "ref": {"session": repositories["dzackgarza/sage"][0]},
-            "active_swarms": [],
-            "live": True,
-            "state": "Idle",
-            "queue": [],
-            "turn_model": "openmathos/moonshotai/kimi-k3.1-pro",
-        }]
+        status = [
+            {
+                "repository": projects[0]["repository"],
+                "ref": {"session": repositories["dzackgarza/sage"][0]},
+                "active_swarms": [],
+                "live": True,
+                "state": "Idle",
+                "queue": [],
+                "turn_model": "openmathos/moonshotai/kimi-k3.1-pro",
+            }
+        ]
         provider.write_text(
             "#!/usr/bin/env python3\nimport json, sys\nfrom pathlib import Path\n"
             f"projects = {projects!r}\nstatus = {status!r}\n"
@@ -252,7 +314,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.env["PATH"] = str(self.workspace) + os.pathsep + self.env["PATH"]
         snapshot = json.loads(self.command(source).stdout)
         self.assertEqual(set(snapshot), set(repositories))
-        self.assertEqual(snapshot["dzackgarza/sage"]["chats"][0]["chat"], "chat-2fbb27da64")
+        self.assertEqual(
+            snapshot["dzackgarza/sage"]["chats"][0]["chat"], "chat-2fbb27da64"
+        )
         self.assertEqual(snapshot["dzackgarza/sage"]["lanes"], {".": []})
         for repo, chats in repositories.items():
             if not chats:
@@ -260,66 +324,143 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 self.assertIsNone(snapshot[repo]["lanes"])
 
     def test_filtered_states_take_native_reconciliation_actions(self):
-        state, plan = self.decide("cycle:630ee5f7", fixture("630ee5f7"))
+        state = self.collect("cycle:630ee5f7", fixture("630ee5f7"))
+        question_rows = self.read(state, "questions.json")
+        state = self.answer(
+            state,
+            [
+                row
+                for row in question_rows
+                if row["id"] not in {"88dc43e2:issue", "88dc43e2:named"}
+            ],
+            "answers.json",
+            {},
+        )
+        plan = self.read(state, "plan.json")
         facts = self.read(state, "facts.json")
-        self.assertEqual({lane["key"] for lane in facts["lanes"]} - set(plan["decisions"]), set())
+        self.assertEqual(
+            {lane["key"] for lane in facts["lanes"]} - set(plan["decisions"]), set()
+        )
         for key, decision in plan["decisions"].items():
             self.assertIn(decision["kind"], SETTLED_KINDS, (key, decision))
-        questions = {question["id"] for question in self.read(state, "questions.json")}
+        questions = {row["id"] for row in question_rows}
         for absent in ("47fb4afd", "7042b59e", "72819f3f"):
             self.assertIn(absent + ":current", questions)
-        self.assertEqual(plan["decisions"]["88dc43e2"]["kind"], "comment", plan["decisions"]["88dc43e2"])
-        self.assertIn("88dc43e2", plan["decisions"]["88dc43e2"]["command"])
+        maintenance = plan["decisions"]["88dc43e2"]
+        self.assertEqual(
+            {key: maintenance[key] for key in ("kind", "route")},
+            {"kind": "work", "route": "environment"},
+            maintenance,
+        )
+        for fragment in (
+            "88dc43e2",
+            "dzackgarza/sage",
+            "checkout .",
+            "state exhausted",
+            "step floor-not-met-failure",
+            "retires it or names its successor",
+        ):
+            self.assertIn(fragment, maintenance["work"])
         self.assertEqual(plan["decisions"]["e5bbd6a5"]["kind"], "recover")
         self.assertEqual(plan["decisions"]["850a0fdf"]["kind"], "recover")
-        state = self.act(state, {row["id"]: {"outcome": "done", "evidence": "fixture routing"} for row in plan["work"]})
+        state = self.act(
+            state,
+            {
+                row["id"]: {"outcome": "done", "evidence": "fixture routing"}
+                for row in plan["work"]
+            },
+        )
         sends = [call["target"] for call in self.calls() if call["op"] == "say"]
         self.assertEqual(len(sends), len(set(sends)), sends)
-        executed = self.read(state, "state.json")["step_results"]["check-actions"]["output"]["data"]
+        executed = self.read(state, "state.json")["step_results"]["check-actions"][
+            "output"
+        ]["data"]
         self.assertEqual(len(executed["executed"]), len(plan["commands"]), executed)
         self.assertEqual(state["current_step_id"], "recover", state)
-        holds = self.read(state, "state.json")["step_results"]["inspect-holds"]["output"]["data"]["holds"]
+        holds = self.read(state, "state.json")["step_results"]["inspect-holds"][
+            "output"
+        ]["data"]["holds"]
         self.assertEqual({hold["run_id"] for hold in holds}, set(plan["recover"]))
+        _, plan = self.decide("cycle:630ee5f7-deduplicated", fixture("630ee5f7"))
+        waiting = plan["decisions"]["88dc43e2"]
+        self.assertEqual(
+            waiting["wait"],
+            {
+                "kind": "dependency",
+                "evidence": "routed in an earlier cycle: fixture routing",
+            },
+            waiting,
+        )
 
     def test_every_idle_holder_gets_its_next_step_in_the_same_cycle(self):
         lanes = ("05306e39", "d78df40b", "d83af3d9")
         separate = {f"{run}:writes": f"Statement/{run}.lean" for run in lanes}
         _, plan = self.decide("cycle:disjoint", fixture("630ee5f7"), separate)
         for run in lanes:
-            self.assertEqual(plan["decisions"][run]["kind"], "recover", plan["decisions"][run])
+            self.assertEqual(
+                plan["decisions"][run]["kind"], "recover", plan["decisions"][run]
+            )
         self.assertEqual(len({plan["decisions"][run]["chat"] for run in lanes}), 3)
         shared = {**separate, "d83af3d9:writes": "Statement/d78df40b.lean"}
         _, plan = self.decide("cycle:shared", fixture("630ee5f7"), shared)
-        kinds = sorted(plan["decisions"][run]["kind"] for run in ("d78df40b", "d83af3d9"))
+        kinds = sorted(
+            plan["decisions"][run]["kind"] for run in ("d78df40b", "d83af3d9")
+        )
         self.assertEqual(kinds, ["recover", "wait"], plan["decisions"])
-        waiting = next(plan["decisions"][run] for run in ("d78df40b", "d83af3d9") if plan["decisions"][run]["kind"] == "wait")
+        waiting = next(
+            plan["decisions"][run]
+            for run in ("d78df40b", "d83af3d9")
+            if plan["decisions"][run]["kind"] == "wait"
+        )
         self.assertEqual(waiting["wait"]["kind"], "writer", waiting)
 
     def test_a_lane_that_waited_for_its_chat_is_served_first_in_the_next_cycle(self):
         _, plan = self.decide("cycle:first", fixture("630ee5f7"))
         pair = ("8967458e", "b5b62390")
-        served = [run for run in pair if plan["decisions"][run]["kind"] in {"send", "recover"}]
+        served = [
+            run for run in pair if plan["decisions"][run]["kind"] in {"send", "recover"}
+        ]
         waited = [run for run in pair if plan["decisions"][run]["kind"] == "wait"]
         self.assertEqual((len(served), len(waited)), (1, 1), plan["decisions"])
         self.assertEqual(plan["decisions"][waited[0]]["wait"]["kind"], "chat_used")
         _, plan = self.decide("cycle:second", fixture("630ee5f7"))
-        self.assertIn(plan["decisions"][waited[0]]["kind"], {"send", "recover"}, plan["decisions"][waited[0]])
-        self.assertEqual(plan["decisions"][served[0]]["kind"], "wait", plan["decisions"][served[0]])
+        self.assertIn(
+            plan["decisions"][waited[0]]["kind"],
+            {"send", "recover"},
+            plan["decisions"][waited[0]],
+        )
+        self.assertEqual(
+            plan["decisions"][served[0]]["kind"], "wait", plan["decisions"][served[0]]
+        )
 
     def test_answers_are_typed_before_any_decision(self):
         state = self.collect("cycle:typed", not_ready())
         self.assertEqual(state["current_step_id"], "answer", state)
         question = self.read(state, "questions.json")[0]
         self.assertEqual(question["id"], REPOSITORY + ":remediation", question)
-        (self.run_directory(state) / "answers.json").write_text(json.dumps({question["id"]: {"value": "maybe", "evidence": ""}}))
-        refused = self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], "answered", ok=False)
+        (self.run_directory(state) / "answers.json").write_text(
+            json.dumps({question["id"]: {"value": "maybe", "evidence": ""}})
+        )
+        refused = self.command(
+            self.runner,
+            "advance",
+            state["run_id"],
+            state["occurrence_id"],
+            "answered",
+            ok=False,
+        )
         output = refused.stdout + refused.stderr
         self.assertIn(question["id"] + " needs one of", output)
         self.assertIn(question["id"] + " needs an evidence locator", output)
         self.assertFalse((self.run_directory(state) / "plan.json").exists())
 
-    def test_operation_fit_failure_routes_to_environment_owner_without_worker_disk_gate(self):
-        workflow = (Path(__file__).resolve().parents[2] / "spec-kit/workflows/openmath-orchestrator.yml").read_text()
+    def test_operation_fit_failure_routes_to_environment_owner_without_worker_disk_gate(
+        self,
+    ):
+        workflow = (
+            Path(__file__).resolve().parents[2]
+            / "spec-kit/workflows/openmath-orchestrator.yml"
+        ).read_text()
         self.assertNotIn("id: capacity", workflow)
         self.assertNotIn("low_disk", workflow)
         answers = {
@@ -332,7 +473,13 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(routed["kind"], "work", routed)
         self.assertIn("disk-repair owner", routed["work"])
         self.assertIn("lake build needs 60 GiB", routed["work"])
-        work = {row["id"]: {"outcome": "done", "evidence": "https://github.com/dzackgarza/ai/issues/1#issuecomment-1"} for row in plan["work"]}
+        work = {
+            row["id"]: {
+                "outcome": "done",
+                "evidence": "https://github.com/dzackgarza/ai/issues/1#issuecomment-1",
+            }
+            for row in plan["work"]
+        }
         self.act(state, work)
         state, plan = self.decide("cycle:fit-again", fixture("630ee5f7"), answers)
         waiting = plan["decisions"]["369f4aca"]
@@ -341,9 +488,18 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
     def test_ordinary_write_at_forty_gib_is_not_capacity_blocked(self):
         data = not_ready()
-        data["resources"]["disk"] = {"available_bytes": 40 * 2**30, "total_bytes": 265 * 2**30}
-        data["allocations.json"][REPOSITORY] = {"state": "ready", "issue": ISSUE_URL, "action": "start"}
-        state, plan = self.decide("cycle:forty-gib", data, {"b5b62390:writes": "A.lean"})
+        data["resources"]["disk"] = {
+            "available_bytes": 40 * 2**30,
+            "total_bytes": 265 * 2**30,
+        }
+        data["allocations.json"][REPOSITORY] = {
+            "state": "ready",
+            "issue": ISSUE_URL,
+            "action": "start",
+        }
+        state, plan = self.decide(
+            "cycle:forty-gib", data, {"b5b62390:writes": "A.lean"}
+        )
         self.assertEqual(self.read(state, "facts.json")["capacity"], "free")
         start = plan["decisions"]["repository:" + REPOSITORY]
         self.assertEqual(start["kind"], "start", start)
@@ -354,10 +510,22 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         retired = plan["decisions"]["1a658aad"]
         self.assertEqual(retired["kind"], "comment", retired)
         self.assertIn("planning authority", retired["command"])
-        self.act(state, {row["id"]: {"outcome": "done", "evidence": "fixture"} for row in plan["work"]})
-        comments = [call["args"] for call in self.calls() if call["op"] == "gh" and "1a658aad" in " ".join(call["args"])]
+        self.act(
+            state,
+            {
+                row["id"]: {"outcome": "done", "evidence": "fixture"}
+                for row in plan["work"]
+            },
+        )
+        comments = [
+            call["args"]
+            for call in self.calls()
+            if call["op"] == "gh" and "1a658aad" in " ".join(call["args"])
+        ]
         self.assertEqual(len(comments), 1, comments)
-        state, plan = self.decide("cycle:retired-again", fixture("630ee5f7"), {"1a658aad:named": True})
+        state, plan = self.decide(
+            "cycle:retired-again", fixture("630ee5f7"), {"1a658aad:named": True}
+        )
         self.assertEqual(plan["decisions"]["1a658aad"]["wait"]["kind"], "planning")
 
     def remediation(self, outcome):
@@ -372,7 +540,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
     def test_not_ready_without_a_hold_starts_one_remediation(self):
         line = self.remediation("none")
         self.assertIn("--workflow owner-sdd --holder", line["command"])
-        self.assertIn("lean-categories#30:not-ready-allocation-remediation", line["command"])
+        self.assertIn(
+            "lean-categories#30:not-ready-allocation-remediation", line["command"]
+        )
 
     def test_not_ready_after_a_verified_repair_starts_the_next_owner_run(self):
         line = self.remediation("repair-verified")
@@ -386,37 +556,67 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
     def test_a_broken_tree_and_a_missing_index_get_their_owners(self):
         data = not_ready()
-        data["allocations.json"][REPOSITORY] = {"state": "tree_error", "reason": "cycle in the issue tree"}
+        data["allocations.json"][REPOSITORY] = {
+            "state": "tree_error",
+            "reason": "cycle in the issue tree",
+        }
         _, plan = self.decide("cycle:tree", data, {"b5b62390:writes": "A.lean"})
         tree = plan["decisions"]["repository:" + REPOSITORY]
         self.assertEqual(tree["kind"], "work", tree)
         self.assertIn("itree help maintenance", tree["work"])
         self.assertIn("Send nothing to a chat", tree["work"])
-        data["allocations.json"][REPOSITORY] = {"state": "no_index", "reason": "no lanes.json"}
+        data["allocations.json"][REPOSITORY] = {
+            "state": "no_index",
+            "reason": "no lanes.json",
+        }
         _, plan = self.decide("cycle:index", data)
         index = plan["decisions"]["repository:" + REPOSITORY]
         self.assertIn("speckit-flow lanes", index["command"])
 
     def test_a_pending_review_without_an_idle_holder_starts_its_reviewer(self):
         data = not_ready()
-        lane = data["openmath-lanes.json"][REPOSITORY]["lanes"][".scratch/wt248-native-recovery"][0]
+        lane = data["openmath-lanes.json"][REPOSITORY]["lanes"][
+            ".scratch/wt248-native-recovery"
+        ][0]
         lane.update(state="review_pending", holder="chat-gone", request="reviews/r1")
-        _, plan = self.decide("cycle:review-chosen", data, {"b5b62390:reviewer": HOLDER})
+        _, plan = self.decide(
+            "cycle:review-chosen", data, {"b5b62390:reviewer": HOLDER}
+        )
         chosen = plan["decisions"]["b5b62390"]
-        self.assertIn("openmath-status say --if-idle --json lean-categories/" + HOLDER, chosen["command"])
+        self.assertIn(
+            "openmath-status say --if-idle --json lean-categories/" + HOLDER,
+            chosen["command"],
+        )
         self.assertIn("--workflow review --holder " + HOLDER, chosen["command"])
-        _, plan = self.decide("cycle:review-new", data, {"b5b62390:reviewer": "new", "b5b62390:model": "reviewer-model"})
+        _, plan = self.decide(
+            "cycle:review-new",
+            data,
+            {"b5b62390:reviewer": "new", "b5b62390:model": "reviewer-model"},
+        )
         created = plan["decisions"]["b5b62390"]
-        self.assertTrue(created["command"].startswith("openmath-status new lean-categories --model reviewer-model"), created)
+        self.assertTrue(
+            created["command"].startswith(
+                "openmath-status new lean-categories --model reviewer-model"
+            ),
+            created,
+        )
 
     def test_cycle_requires_concrete_action_before_pause(self):
         data = not_ready()
         data["openmath-lanes.json"][REPOSITORY]["lanes"] = {}
-        data["allocations.json"][REPOSITORY] = {"state": "not_ready", "reason": "held", "held_by": [{"run_id": "x"}]}
+        data["allocations.json"][REPOSITORY] = {
+            "state": "not_ready",
+            "reason": "held",
+            "held_by": [{"run_id": "x"}],
+        }
         refused = self.start("cycle:pause-guard", data, ok=False)
         self.assertIn("no concrete native action", refused.stdout + refused.stderr)
         runs = self.workspace / ".specify/workflows/runs"
-        state = json.loads(max(runs.glob("*/state.json"), key=lambda path: path.stat().st_mtime_ns).read_text())
+        state = json.loads(
+            max(
+                runs.glob("*/state.json"), key=lambda path: path.stat().st_mtime_ns
+            ).read_text()
+        )
         self.assertEqual(state["status"], "failed", state)
         state, plan = self.decide("cycle:pause-after-action", not_ready())
         self.assertEqual(plan["decisions"]["b5b62390"]["kind"], "recover")
@@ -425,20 +625,38 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         data = not_ready(measured=False)
         data["resources"]["agents"] = ["lean-categories/chat-gone"]
         data["resources"]["archived"] = ["lean-categories/chat-gone"]
-        state, plan = self.decide("cycle:disk-pass", data, {REPOSITORY + ":remediation": "none"})
-        stopped = self.read(state, "state.json")["step_results"]["agents"]["output"]["data"]["stopped"]
+        state, plan = self.decide(
+            "cycle:disk-pass", data, {REPOSITORY + ":remediation": "none"}
+        )
+        stopped = self.read(state, "state.json")["step_results"]["agents"]["output"][
+            "data"
+        ]["stopped"]
         self.assertEqual(stopped, ["lean-categories/chat-gone"])
         disk = plan["decisions"]["maintenance"]
-        self.assertIn("speckit-flow start --workflow disk-repair --holder chat-c58301bdbe", disk["command"])
-        self.assertEqual(self.read(state, "maintenance.json"), {"chat": "lean-categories/chat-c58301bdbe"})
+        self.assertIn(
+            "speckit-flow start --workflow disk-repair --holder chat-c58301bdbe",
+            disk["command"],
+        )
+        self.assertEqual(
+            self.read(state, "maintenance.json"),
+            {"chat": "lean-categories/chat-c58301bdbe"},
+        )
         remediation = plan["decisions"]["repository:" + REPOSITORY]
         self.assertEqual(remediation["wait"]["kind"], "chat_used", remediation)
 
-    def test_a_new_session_starting_a_cycle_replaces_the_open_cycle_and_reads_the_lanes_again(self):
+    def test_a_new_session_starting_a_cycle_replaces_the_open_cycle_and_reads_the_lanes_again(
+        self,
+    ):
         first = self.collect("openmath-cycle:20261210T103603Z", not_ready())
-        second = json.loads(self.command(
-            self.runner, "start", "--workflow", "openmath-orchestrator", "openmath-cycle:20261210T104030Z"
-        ).stdout)
+        second = json.loads(
+            self.command(
+                self.runner,
+                "start",
+                "--workflow",
+                "openmath-orchestrator",
+                "openmath-cycle:20261210T104030Z",
+            ).stdout
+        )
         self.assertNotEqual(second["run_id"], first["run_id"], second)
         self.assertEqual(second["current_step_id"], "answer", second)
         followed = json.loads(self.command(self.runner, "next", first["run_id"]).stdout)
@@ -446,28 +664,40 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
     def held_recovery(self, identity, updated=None):
         data = not_ready()
-        lane = data["openmath-lanes.json"][REPOSITORY]["lanes"][".scratch/wt248-native-recovery"][0]
+        lane = data["openmath-lanes.json"][REPOSITORY]["lanes"][
+            ".scratch/wt248-native-recovery"
+        ][0]
         if updated:
             lane["updated"] = updated
         hold = {key: lane[key] for key in ("run_id", "state", "holder", "work_unit")}
-        data["allocations.json"][REPOSITORY].update(held_by=[dict(hold, checkout=".scratch/wt248-native-recovery")])
+        data["allocations.json"][REPOSITORY].update(
+            held_by=[dict(hold, checkout=".scratch/wt248-native-recovery")]
+        )
         state, plan = self.decide(identity, data)
         self.assertEqual(plan["recover"], [lane["run_id"]], plan)
         self.assertEqual(state["current_step_id"], "recover", state)
-        held, = self.read(state, "state.json")["step_results"]["inspect-holds"]["output"]["data"]["holds"]
+        (held,) = self.read(state, "state.json")["step_results"]["inspect-holds"][
+            "output"
+        ]["data"]["holds"]
         return state, held
 
     def recover(self, state, held, **extra):
         run = held["run_id"]
         answers = {
             run + ":achieved": "status-only",
-            run + ":source": "reviews/bffa6e447a7e46288d05a372507a8f04 has no receipt.json",
+            run
+            + ":source": "reviews/bffa6e447a7e46288d05a372507a8f04 has no receipt.json",
             run + ":consumer": "await-result-review",
             run + ":next": "the frozen packet's review receipt",
             run + ":writes": f".specify/workflows/runs/{run}/receipt.json",
             **{run + ":" + key: value for key, value in extra.items()},
         }
-        return self.answer(state, self.read(state, "recover-questions.json"), "recover-answers.json", answers)
+        return self.answer(
+            state,
+            self.read(state, "recover-questions.json"),
+            "recover-answers.json",
+            answers,
+        )
 
     def deliver_first(self):
         state, held = self.held_recovery("cycle:receipt-1")
@@ -477,35 +707,70 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         steps = self.read(state, "state.json")["step_results"]
         self.assertEqual(steps["dispatch"]["output"]["data"]["decision"], "intervened")
         recorded = steps["check-returns"]["output"]["data"][held["run_id"]]
-        self.assertEqual(recorded["delivered_state"], {"step": held["step"], "updated": held["updated"]}, recorded)
-        attachment = (self.run_directory(state) / "attachments" / (held["run_id"] + ".md")).read_text()
-        self.assertTrue(attachment.startswith("# Current action\n\nWork on the frozen packet's review receipt now"), attachment)
+        self.assertEqual(
+            recorded["delivered_state"],
+            {"step": held["step"], "updated": held["updated"]},
+            recorded,
+        )
+        attachment = (
+            self.run_directory(state) / "attachments" / (held["run_id"] + ".md")
+        ).read_text()
+        self.assertTrue(
+            attachment.startswith(
+                "# Current action\n\nWork on the frozen packet's review receipt now"
+            ),
+            attachment,
+        )
         self.assertEqual(recorded["last_sent"], attachment.split("\n")[2], recorded)
         sends = [call for call in self.calls() if call["op"] == "say"]
-        self.assertEqual([call["target"] for call in sends], ["lean-categories/chat-704c0dbcae"])
-        self.assertIn(f"speckit-flow next {held['run_id']} && cat .specify/workflows/runs/{held['run_id']}/recovery.md", sends[0]["text"])
+        self.assertEqual(
+            [call["target"] for call in sends], ["lean-categories/chat-704c0dbcae"]
+        )
+        self.assertIn(
+            f"speckit-flow next {held['run_id']} && cat .specify/workflows/runs/{held['run_id']}/recovery.md",
+            sends[0]["text"],
+        )
         return recorded
 
-    def test_a_delivery_receipt_does_not_discharge_a_remedy_the_holder_never_took_up(self):
+    def test_a_delivery_receipt_does_not_discharge_a_remedy_the_holder_never_took_up(
+        self,
+    ):
         first = self.deliver_first()
         state, held = self.held_recovery("cycle:receipt-2")
         self.assertEqual(held["since_delivery"], "unchanged", held)
         self.assertEqual(held["attempted_attachments"], [first["attachment"]], held)
-        state = self.recover(state, held, effect="The native run did not move after the delivery")
+        state = self.recover(
+            state, held, effect="The native run did not move after the delivery"
+        )
         steps = self.read(state, "state.json")["step_results"]
-        self.assertIn(held["run_id"], steps["check-dispatch"]["output"]["data"]["targets"])
-        attachment = (self.run_directory(state) / "attachments" / (held["run_id"] + ".md")).read_text()
+        self.assertIn(
+            held["run_id"], steps["check-dispatch"]["output"]["data"]["targets"]
+        )
+        attachment = (
+            self.run_directory(state) / "attachments" / (held["run_id"] + ".md")
+        ).read_text()
         self.assertIn("# History (superseded)\n\n## Superseded action", attachment)
 
-    def test_a_remedy_repeated_after_the_native_run_moved_waits_for_the_coordinator(self):
+    def test_a_remedy_repeated_after_the_native_run_moved_waits_for_the_coordinator(
+        self,
+    ):
         self.deliver_first()
-        state, held = self.held_recovery("cycle:receipt-moved", updated="2026-12-10T12:00:00+00:00")
+        state, held = self.held_recovery(
+            "cycle:receipt-moved", updated="2026-12-10T12:00:00+00:00"
+        )
         self.assertEqual(held["since_delivery"], "changed", held)
-        state = self.recover(state, held, effect="Moved", reconciliation="oc_1 delivered")
+        state = self.recover(
+            state, held, effect="Moved", reconciliation="oc_1 delivered"
+        )
         row = self.read(state, "returns.json")[held["run_id"]]
         self.assertEqual(row["wait"]["kind"], "dependency", row)
         self.assertIn("escalate to the coordinator", row["wait"]["evidence"])
-        self.assertNotIn(held["run_id"], self.read(state, "state.json")["step_results"]["check-dispatch"]["output"]["data"]["targets"])
+        self.assertNotIn(
+            held["run_id"],
+            self.read(state, "state.json")["step_results"]["check-dispatch"]["output"][
+                "data"
+            ]["targets"],
+        )
 
     def test_a_readback_that_differs_from_the_approved_attachment_sends_nothing(self):
         state, held = self.held_recovery("cycle:readback")
@@ -513,8 +778,12 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         state = self.recover(state, held)
         steps = self.read(state, "state.json")["step_results"]
         self.assertEqual(steps["dispatch"]["output"]["data"]["decision"], "waiting")
-        self.assertEqual(steps["check-returns"]["output"]["data"][held["run_id"]]["wait"]["kind"], "uncertain")
+        self.assertEqual(
+            steps["check-returns"]["output"]["data"][held["run_id"]]["wait"]["kind"],
+            "uncertain",
+        )
         self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
