@@ -1,7 +1,7 @@
 ---- MODULE Orchestrator ----
 EXTENDS Naturals, FiniteSets, Sequences
 
-CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet,
+CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet, HoldFactSet, HoldAnswerSet,
           N, Chats, Holder, Checkout, Writes, Priority, PerCheckout, OldRules
 
 ASSUME Priority \in {"served", "fixed"} /\ PerCheckout \in BOOLEAN /\ OldRules \in BOOLEAN
@@ -22,6 +22,8 @@ UnheldFailed == [state |-> "failed", presence |-> "none", workflow |-> "task", f
                  maintenanceFree |-> FALSE, refused |-> FALSE, routed |-> FALSE, projectBusy |-> FALSE]
 
 FleetFacts == {HeldPaused, UnheldFailed}
+
+OneFact == {HeldPaused}
 
 FleetAnswers == {[pause |-> FALSE, resolved |-> FALSE, current |-> TRUE, named |-> FALSE, reviewer |-> "new"]}
 
@@ -80,9 +82,47 @@ Decide(f, a) ==
             ELSE Planning(a)
       [] OTHER -> "none"
 
-VARIABLES fact, answer, phase, chatOf, order, missed
+HoldFacts == [state : {"blocked", "stalled", "paused"}, maintenance : BOOLEAN, job : BOOLEAN,
+              unchanged : BOOLEAN, limited : BOOLEAN, noAgent : BOOLEAN, conflict : BOOLEAN,
+              repeated : BOOLEAN, retestTaken : BOOLEAN]
 
-vars == <<fact, answer, phase, chatOf, order, missed>>
+HoldAnswers == [achieved : {"changed-source", "relevant-check", "exact-obstacle", "status-only", "none"},
+                obstacle : {"construction", "premise", "review", "tool", "job", "pause", "capacity"},
+                job : {"pending", "failed", "succeeded"}, available : BOOLEAN, prepare : BOOLEAN,
+                fits : BOOLEAN, requiredFits : BOOLEAN]
+
+OneHoldFact == {[state |-> "stalled", maintenance |-> FALSE, job |-> FALSE, unchanged |-> FALSE, limited |-> FALSE,
+                 noAgent |-> FALSE, conflict |-> FALSE, repeated |-> FALSE, retestTaken |-> FALSE]}
+
+OneHoldAnswer == {[achieved |-> "status-only", obstacle |-> "pause", job |-> "pending", available |-> FALSE,
+                   prepare |-> FALSE, fits |-> TRUE, requiredFits |-> FALSE]}
+
+HoldActions == {"send", "prepare", "unchanged", "reject", "wait_pause", "wait_dependency",
+                "wait_space", "wait_quota", "wait_agents", "wait_writer"}
+
+Cause(a) == IF a.achieved \in {"changed-source", "relevant-check"} THEN "partial"
+            ELSE IF a.achieved = "exact-obstacle" THEN a.obstacle ELSE "status"
+
+Released(h, a) == Cause(a) = "job" /\ h.job /\ a.job = "succeeded"
+
+DecideHold(h, a) ==
+    CASE h.unchanged -> "unchanged"
+      [] Cause(a) = "pause" -> "wait_pause"
+      [] Cause(a) = "job" /\ ~Released(h, a) -> "wait_dependency"
+      [] Cause(a) = "tool" -> IF h.maintenance /\ a.prepare THEN "prepare" ELSE "wait_dependency"
+      [] h.state = "blocked" /\ ~Released(h, a) /\ ~a.available -> "wait_dependency"
+      [] ~a.fits -> IF a.requiredFits THEN "reject" ELSE "wait_space"
+      [] h.limited -> "wait_quota"
+      [] h.noAgent -> "wait_agents"
+      [] Cause(a) = "capacity" -> "reject"
+      [] h.conflict -> "wait_writer"
+      [] h.repeated -> "wait_dependency"
+      [] h.maintenance /\ h.retestTaken -> "wait_dependency"
+      [] OTHER -> "send"
+
+VARIABLES fact, answer, phase, chatOf, order, missed, hold, reply
+
+vars == <<fact, answer, phase, chatOf, order, missed, hold, reply>>
 
 Pick(l) == IF fact[l].presence = "idle" THEN "holder" ELSE "idle"
 
@@ -130,6 +170,8 @@ Init ==
     /\ chatOf = [l \in Lanes |-> 0]
     /\ order \in {s \in [Lanes -> Lanes] : \A i, j \in Lanes : i # j => s[i] # s[j]}
     /\ missed = {}
+    /\ hold \in HoldFactSet
+    /\ reply \in HoldAnswerSet
 
 Cycle ==
     \E due \in {{l \in Lanes : Due(l)}} :
@@ -143,13 +185,13 @@ Cycle ==
                         LET older == {m \in due \ served : Key(m) < Key(l)}
                             claimed == UNION {Claim(m) : m \in older}
                         IN Free(l, used \cup claimed) # {} /\ ~Overlap(l, Writers \cup served \cup older)}
-       /\ UNCHANGED <<fact, answer>>
+       /\ UNCHANGED <<fact, answer, hold, reply>>
 
 Return(l) ==
     /\ phase[l] = "busy"
     /\ phase' = [phase EXCEPT ![l] = "due"]
     /\ chatOf' = [chatOf EXCEPT ![l] = 0]
-    /\ UNCHANGED <<fact, answer, order, missed>>
+    /\ UNCHANGED <<fact, answer, order, missed, hold, reply>>
 
 Next == Cycle \/ \E l \in Lanes : Return(l)
 
@@ -166,6 +208,16 @@ NoConflictingWriters ==
         => Writes[l] \cap Writes[m] = {}
 
 SameCycle == missed = {}
+
+HoldNoDeadEnd == DecideHold(hold, reply) \in HoldActions
+
+SendOnlyWhenAdmitted ==
+    DecideHold(hold, reply) = "send" =>
+        /\ reply.fits /\ ~hold.limited /\ ~hold.noAgent /\ ~hold.conflict /\ ~hold.repeated
+        /\ Cause(reply) \notin {"pause", "tool", "capacity"}
+        /\ (hold.state = "blocked" => reply.available \/ Released(hold, reply))
+
+PauseKept == Cause(reply) = "pause" /\ ~hold.unchanged => DecideHold(hold, reply) = "wait_pause"
 
 EveryDueLaneServed == \A l \in Lanes : Due(l) ~> phase[l] = "busy"
 ====

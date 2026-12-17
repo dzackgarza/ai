@@ -703,7 +703,7 @@ check-orchestrator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Decision:0 OldDecision:12 Orchestrator:0 FixedPriority:13 PerCheckout:12; do
+    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         started=$SECONDS

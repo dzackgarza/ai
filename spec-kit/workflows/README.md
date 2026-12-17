@@ -1397,9 +1397,12 @@ The model chooses no branch. `collect` reads each lane's plain fields; the
 `answer` gate asks only the typed questions that need reading or judgment
 (bool, enum, locator, text, each with an evidence locator); `decide`
 ([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
-command lines from those answers; `act` runs them all in one pass, one send
-per chat, with runs in one checkout held back only when they write the same
-files. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this
+command lines from those answers, with the daily disk pass; `act` runs them
+all in one pass, one send per chat, with runs in one checkout held back only
+when they write the same files. Held runs take the same form: `recover` asks
+what the holder's return achieved, the obstacle, the next source and the files
+written; `compose` computes each send or wait and its recovery.md;
+`check-dispatch` checks them; `dispatch` sends them. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this
 decision procedure; `just check-orchestrator-model` runs TLC on it. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
 `~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and

@@ -2,9 +2,10 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.0.0
+  version: 6.1.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
-    compute every lane's action deterministically and take all actions of the cycle together.
+    compute every lane's and every held run's action deterministically and take all actions of the cycle
+    together.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -20,16 +21,7 @@ inputs:
   block_resolution:
     type: string
     default: ''
-  agents_result:
-    type: string
-    default: ''
-  disk_repair_result:
-    type: string
-    default: ''
   recover_result:
-    type: string
-    default: ''
-  dispatch_result:
     type: string
     default: ''
   answer_result:
@@ -40,18 +32,10 @@ inputs:
     default: ''
 steps:
 - id: agents
-  type: gate
-  verdict_input: agents_result
-  message: 'Run `uv run openmath-status vm agents`. It lists each agent on the worker VM and marks the
-    agents of archived chats. The VM runs at most 32 agents; at that ceiling a message to a chat with
-    no agent is queued and does not start. An archived chat is a finished chat. For each agent marked
-    archived, run `uv run openmath-status stop CHAT`, with the chat exactly as the list prints it. stopped:
-    at least one agent was stopped. none: no agent of an archived chat runs.'
-  options:
-  - stopped
-  - none
-  - reject
-  on_reject: retry
+  type: shell
+  strict: true
+  output_format: json
+  run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" stop
 - id: collect
   type: shell
   strict: true
@@ -68,32 +52,6 @@ steps:
     openmath-status vm agents --json > "$run/agents.json"
     openmath-status vm resources --json > "$run/resources.json"
     python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" collect "$run"
-- id: disk-repair
-  type: gate
-  verdict_input: disk_repair_result
-  message: |-
-    The collect step wrote this cycle's snapshot to `.specify/workflows/runs/{{ context.run_id }}/openmath-lanes.json`. The maintenance roster excludes every holder and queued chat before the helper selects the first idle chat.
-
-    ```sh
-    snapshot=.specify/workflows/runs/{{ context.run_id }}/openmath-lanes.json
-    ```
-
-    The projects share one VM. Inspect the newest disk.time across projects and every disk-repair lane. With a measurement less than 24 hours old or any existing disk-repair lane, send no daily pass. Otherwise get the eligible commands.
-
-    ```sh
-    jq 'map_values([.lanes[]?[]?.holder // empty] as $held | .chats |= map(select(.state == "idle" and (.queued | length) == 0 and (.chat as $c | $held | index($c) == null))))' "$snapshot" | ~/ai/scripts/openmath-disk-due /dev/stdin
-    ```
-
-    Never supersede an existing repair. These are alternatives. Under disk pressure prefer the uid of the largest remaining disposable store in the existing measurement. Respect ownership and existing blocks. Use the first eligible command, checking the chat is still free and the checkout has no active writer. Send at most one line and reserve that chat for the cycle: write `{"chat": "PROJECT/CHAT"}` to maintenance.json in this cycle's run directory. No direct cleanup or environment retirement. sent means one command delivered. none requires no eligible pass.
-
-    For an existing repair, resume only a single ready, unblocked, paused disk-repair when no other maintenance is active. Recheck its original holder, empty queue and exclusive checkout. Use openmath-status say --if-idle with the original project/chat and the command cd ~/repo/CHECKOUT && speckit-flow next RUN_ID --holder CHAT. Reserve the holder in maintenance.json the same way. Leave blocked runs for inspect-holds and preserve failed and unheld runs.
-
-    This gate is the environment owner for operation-fit failures: when a lane operation's required bytes exceed available bytes, or it failed for a disk, container, pin or host reason, this owner receives that exact operation and evidence. Route it here and continue independent lanes.
-  options:
-  - sent
-  - none
-  - reject
-  on_reject: retry
 - id: questionnaire
   type: if
   condition: '{{ steps.collect.output.data.ask == ''yes'' }}'
@@ -102,7 +60,7 @@ steps:
     type: gate
     verdict_input: answer_result
     message: |-
-      Answer each question below from what you read. You choose no action: the decide step computes every lane's action from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side. Do not send anything.
+      Answer each question below from what you read. You choose no action: the decide step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
 
       Write answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`. VALUE is true or false for bool, one listed option for enum, and a nonempty string for locator and text. The evidence locator names what you read: a file path with its line, a comment URL, or a chat turn. Leave out a question whose condition does not hold. When check-answers reports an error, correct answers.json and run `speckit-flow resume {{ context.run_id }}`.
 
@@ -126,8 +84,7 @@ steps:
   output_format: json
   env:
     RUN: '{{ context.run_id }}'
-    MAINTENANCE_RESULT: '{{ steps.disk-repair.output.choice }}'
-  run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" decide ".specify/workflows/runs/$RUN" "$MAINTENANCE_RESULT"
+  run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" decide ".specify/workflows/runs/$RUN"
 - id: lane-actions
   type: if
   condition: '{{ steps.decide.output.data.acts == ''yes'' }}'
@@ -250,43 +207,43 @@ steps:
   type: if
   condition: '{{ steps.inspect-holds.output.data.due == ''yes'' }}'
   then:
-  - id: recover
-    type: gate
-    verdict_input: recover_result
-    options:
-    - prepared
-    - reject
-    on_reject: retry
-    message: |-
-      Prepare only. Read evidence without sending messages or writing to any worker. Check pending against the original chat and native operation before proposing another send. Preserve uncertain sends until reconciled.
+  - id: ask-holds
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" holds ".specify/workflows/runs/$RUN"
+  - id: recover-questions
+    type: if
+    condition: '{{ steps.ask-holds.output.data.ask == ''yes'' }}'
+    then:
+    - id: recover
+      type: gate
+      verdict_input: recover_result
+      options:
+      - answered
+      - reject
+      on_reject: retry
+      message: |-
+        Answer the questions below for the held runs in inspect-holds of this cycle's state.json. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
 
-      You own recovery of the idle assignments in inspect-holds of this cycle's state.json. Use the actual issue and approved task order. Preserve owner pauses, existing tasks, reviews and accepted work. Resolve earlier prerequisites first. For each eligible checkout inspect the exact holder's latest return, native occurrence and source via openmath-status log and files get. Compare any prior intervention in the same run to the actual changed source, native check or specific impediment. A status read or repeated plan is a failed intervention. Acknowledgement, dispatch and swarm labels cannot establish recovery.
+        Read the exact holder's latest return, its native occurrence and source with `openmath-status log` and `openmath-status files get`. Use the actual issue and approved task order. A delivery receipt establishes transport only: inspect-holds gives since_delivery, and unchanged means the native run did not move after the last delivery. An idle chat's last tool call without its result leaves that operation unresolved; inspect the original output path, run and job. A status read or repeated plan is a status-only return; acknowledgement, dispatch and swarm labels establish nothing. A changed source that compiled still needs its export, independent review and publication.
 
-      A delivery receipt establishes transport only. inspect-holds gives since_delivery from the holder's native step and updated: unchanged means the native run did not move after the last delivery, so the receipt does not show that the remedy governed the holder, was taken up or was rejected. Then read back the attachment that governed the recipient and find which action it presented as current. Correct a wrong or contradictory attachment; do not record a new dependency in place of an independently determined correction. Never repeat a remedy after since_delivery is changed, and never deliver the same attachment twice.
+        For the next source, name the exact first source and declaration, the next consuming declaration after a partial result, or for a wrong premise the owning issue correction, the primary source locator and the distinction to test in the actual target. For a missing definition name the fully qualified declaration with its module, source, Lean type and consuming expression. Missing definitions go to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Never clear a worker block. A completed download alone does not establish a usable toolchain. For a blocked maintenance run, only the shared environment owner's provider check, printed for this run and provider UID, establishes the prerequisite; host checks and inventory do not.
 
-      An idle chat's last tool call without a corresponding result leaves that operation unresolved. Inspect the original output path, run and job before another launch. Preserve a live writer. A changed source that compiled still needs the exact export, independent review and publication. On failure attach the actual error and the failed consumer to the existing assignment.
+        Write recover-answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/recover-answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`, with the types and conditions of answers.json. When compose reports an error, correct recover-answers.json and run `speckit-flow resume {{ context.run_id }}`.
 
-      Use the meter, agents and available bytes from inspect-holds.resources. Work across every independent checkout before revisiting unchanged blockers. Plan runnable work first. Preserve the approved order, owner pauses, existing review limits and exclusive writers. Stop new agents at 30, never exceed 32, and respect both usage limits. Check live capacity again before each send.
+        {{ steps.ask-holds.output.data.questionnaire }}
 
-      Capacity is {{ steps.collect.output.data.capacity }}. Keep maintenance exclusive. Judge the immediate operation separately from its downstream checks. Under disk pressure, continue bounded edits to existing source, definitions, premise construction and review of local artifacts whenever those operations fit. In particular formalize-statement can write the missing declaration before check-lean-statement can run. Attach the exact source and consumer and supersede stale capacity instructions. Use only installed inputs. If even this requires a missing input, identify that input and the failed source operation. Keep every required downstream check intact. An already independently reviewed source-transfer artifact at its native deliver occurrence may complete that occurrence when the repository's ordinary focused artifact check and publication gates use only installed inputs, have a demonstrated bounded path (no build, export, dependency download or full local suite), and its required bytes for this operation alone fit the current free space. Establish this from the exact child run and reviewed digest, the owner's check and publication recipes, and a comparable actual successful delivery; record those locators and a conservative operation-only space estimate in source, consumer and action. Preserve the existing review, holder and exclusive writer; use cause=review for delivery of an aligned review. If any required check or publication operation does not fit or lacks an installed input, retain that exact dependency or space wait and route the operation-fit failure to the environment owner with required_bytes evidence while independent work continues. Do not substitute a focused check for any required full check.
-
-      For a blocked run without a job, identify the actual dependency and its owner. Keep pauses intact. Route missing definitions to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Require evidence that the prerequisite is now available before asking the holder to retest it. Never clear a worker block yourself.
-
-      For a blocked run that names a background job, look only for the outcome of that exact job in the holder's latest records. A pending or failed job, an owner pause or missing evidence means no message and no unblock. On confirmed success only, plan to attach the outcome to recovery.md and require the same holder to recheck the original failing operation and its exact pin. Require speckit-flow unblock on the original occurrence with the successful consumer evidence before proceeding. The driver never clears the block. A completed download by itself cannot establish a usable toolchain. Do not repeat an intervention for the same job outcome.
-
-      On the first idle return as on later returns, distinguish a concrete change, relevant check or exact obstacle from another report of the stage. Read prior and corrections on the hold. Compare a correction with the actual target at its cited source. Retain unresolved corrections for delivery. Only the watch verifies cognitive uptake. A full VM permits only existing agents.
-
-      For a substantive partial result continue from the changed artifact, naming the next consuming declaration. For a status-only return, supply the exact first source and declaration to work on. For a wrong premise, give the owning issue correction and primary source locator with the distinction the worker must test in the actual target. For missing definitions have the planner register the fully qualified declaration in the parent's premises.json under constructions with module, source, type and consumer before delegating. Include the actual child command in the source attachment: speckit-flow start --workflow statement-construction construction:RUN_ID:Module:Declaration. Use the parent checkout and the approved statement only. Every construction assigned to UltraMath must name its exact source, Lean type and consuming expression. Verify the published definition in the target's checked export. Never credit an unused result. For a broken tool, route the exact failure to its installation owner and continue independent source work. Preserve the approved digest and all live fetches. Do not commission a project-local download. A review receipt goes to its native consumer. Do not change the task or mark a blocker cleared from a message.
-
-      For each send other than a preparation write the complete recovery.md to attach under this cycle's attachments directory and give its absolute path as attachment_file. Start it with exactly one operative current action for the holder; keep the earlier recovery sections after it as history and mark them as superseded.
-
-      Write returns.json in this cycle's directory keyed by each inspected run ID. Give return (turn locator), source (artifact and observation), consumer (immediate operation), cause (partial, status, construction, premise, review, tool, pause, job or capacity), owner, action and corrections (applicable paths). Include effect after a prior delivery and reconciliation of any pending or uncertain attempt before proposing work. For unchanged blocked waits with the same corrections and no pending delivery use the string "unchanged" after checking the obstacle persists.
-
-      For each run propose send=true with a different remedy, or give wait with kind (pause, dependency, writer, uncertain, space, quota or agents), operation and evidence. For space give required_bytes for this operation alone. For each proposed send give writes, the repository paths that its immediate operation writes. Runs in one checkout that write different files are sent in the same cycle. Use writer only when a peer's send in the same checkout writes one of the same files; the longest consecutive writer wait claims those files first. A distinct obstacle can release the turn to another author. Keep the operation with its owner. Escalate an unchanged obstacle with no runnable alternative to the coordinator.
-
-      A blocked maintenance holder may receive an installation-only preparation before a successful receipt exists. Use this solely for an existing shared-environment owner's UID-bound managed-trash bootstrap. Propose send=true, cause=tool, prepare_file equal to the owner's absolute provider-trash-RUN-preparation.json, and action describing the installation only. Do not supply retest resolution or evidence_file for preparation. Check actual space for the small pinned tool installation, the original holder's idle and exclusive checkout, and any earlier provider attempt; never repeat a delivered or uncertain preparation. No new chat, full setup, image fetch, compiler selection, cleanup or native advance. The owner supplies the approved payload; check-dispatch binds the exact command and holder. This permission does not authorize a maintenance retest.
-
-      For a blocked retest give resolution with the changed prerequisite and its source. For maintenance use the original blocked run and holder from inspect-holds, even without an issue allocation. Check the shared environment owner's evidence of installation for that exact provider user, operation and pin. Include evidence_file, the absolute path to the shared environment owner's provider check in its native run directory. Use the recorded .stdout with its matching .exit status. The check must print the affected run ID and provider UID from the hold. Quote the successful observation exactly in resolution. Require only the prerequisite, leaving the original operation to the holder. Host checks or inventory cannot establish provider readiness. Without this evidence record a dependency on the environment owner. Propose at most one maintenance retest across the VM. Preserve the original floor and compiler checks.
+        answered: recover-answers.json holds an answer to every applicable question.
+  - id: compose
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" compose ".specify/workflows/runs/$RUN"
   - id: check-dispatch
     type: shell
     strict: true
@@ -511,32 +468,19 @@ steps:
       print(json.dumps(dict(rows=rows, targets=targets, target_refs=target_refs, maintenance=maintenance, preparations=preparations)))
       PYTHON
   - id: dispatch
-    type: gate
-    verdict_input: dispatch_result
-    options:
-    - intervened
-    - waiting
-    - reject
-    on_reject: retry
-    message: |-
-      Read check-dispatch.output.data in this cycle's state.json. Only targets may receive messages. Match each run to its approved chat, action, corrections and immediate consumer. Before each send reconcile any earlier attempt in the provider log, recheck capacity, pauses, holder, idle state, empty queue and exclusive checkout. Preserve any uncertain delivery. Never resend to repair a receipt.
-
-      Use files put to write exactly the row's attachment_file as CHECKOUT/.specify/workflows/runs/RUN_ID/recovery.md, then read it back with files get. It carries the exact run, occurrence, correction locator and required consumer check. If the readback differs from the approved file, send nothing for that run and record wait with kind uncertain. Recheck holder, idle status, empty queue and exclusive workspace before sending. Only to the existing idle holder send this one command line with names filled in: `git -C ~/ai pull -q --ff-only && cd ~/repo/CHECKOUT && speckit-flow next RUN_ID && cat .specify/workflows/runs/RUN_ID/recovery.md && printf '%s\n' 'Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status.'` No new allocation, holder change or handover counter reset. Do not send to a chat already used this cycle.
-
-      When check-dispatch records that an operation does not fit available bytes, omit the git pull from the continuation above and route that operation-fit failure to the environment owner. For an already reviewed source-transfer delivery admitted under recover, attach its exact child occurrence, reviewed digest, required focused check and ordinary publication path; recheck their installed inputs, the operation-only space estimate and exclusive writer immediately before sending. Replace the final printf instruction with 'Complete only the identified native delivery of the already reviewed artifact. Run its required ordinary focused artifact check and normal bounded commit/push checks using installed inputs, publish through the existing repository path and verify the exact published artifact. No new artifact, review, dependency download, build, export or full local suite. If any required operation does not fit or lacks an input, preserve the candidate and record the precise obstacle; do not bypass a check. Stop at the end of this delivery.' Bounded repository metadata operations needed for this publication are permitted; no dependency or image fetch. For all other continuations whose operation does not fit, replace the final printf instruction with 'Work on the assigned source now using only installed inputs. No fetch, build, export or advance into a check. Leave the complete native checks pending. Preserve actual edits and record the first unmet prerequisite.'
-
-      For a target in preparations, use only its exact checked command as the message to the original holder through openmath-status say --if-idle --json. Recheck the full provider ref, available space, usage, idle and empty queue, no competing checkout writer and no maintenance activity. Execute the line in the ordinary assigned-user shell; do not send recovery.md, call speckit-flow, pull, retest, unblock, or clean. The shell checks the original native state and UID/home before writing, preserves actual stdout, stderr, exit and timestamps in the exclusive receipt directory, and returns the actual status. Save the unmodified delivery receipt as usual. A delivery is not installation success. On the next idle return reconcile the exact provider message and shell result in log; use files get on the recorded receipt path and transfer the actual output/exit to the existing environment owner. An uncertain delivery or incomplete shell result remains pending, never a retry. Trash preparation does not establish the missing launcher; for the original combined blocker require the owner's fresh provider-prerequisites-RUN.stdout/.exit with the exact managed-trash line and the actual same-UID pinned compiler probe (the ordinary compiler-before algorithm, run without native advance, for both original root and assigned checkout pins). The probe must name the canonical launcher and verified shared release. Use the original owner's verifier after the publisher has resolved both pins; do not invoke an unapproved launcher. Retain the original pins and approved release; if absent, retain the launcher dependency. Never substitute a local receipt.
-
-      For the maintenance target replace the final instruction with a request to verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Attach the owner's verification output. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup.
-
-      Use openmath-status say --if-idle --json. Write receipts.json keyed by every target run ID. Save the unmodified provider result for confirmed delivery and add attachment_sha256, the SHA-256 of the recovery.md readback, to each delivery that attached one; check-returns compares the provider reference against the approved holder reference and the readback against the approved attachment. For a queue or unknown outcome record wait with kind uncertain, operation and evidence including any message ID. If a live check prevents the send, record wait with kind pause, dependency, agents, quota, writer or space, operation and current evidence. Save each result before the next send. With no targets write {}. Choose intervened only for confirmed delivery. Check the effect at the original consumer on the next idle return.
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" dispatch ".specify/workflows/runs/$RUN"
   - id: check-returns
     type: shell
     strict: true
     output_format: json
     env:
       CYCLE: '{{ context.run_id }}'
-      DECISION: '{{ steps.dispatch.output.choice }}'
+      DECISION: '{{ steps.dispatch.output.data.decision }}'
     run: |-
       python3 - <<'PYTHON'
       import json, os
@@ -590,20 +534,17 @@ steps:
     from pathlib import Path
     root = Path(".specify/workflows/runs") / os.environ["CYCLE"]
     steps = json.loads((root / "state.json").read_text())["step_results"]
-    def choice(step_id):
+    def data(step_id):
         entry = steps.get(step_id) or {}
-        if entry.get("status") != "completed":
-            return None
-        value = (entry.get("output") or {}).get("choice")
-        return value if isinstance(value, str) else None
+        return (entry.get("output") or {}).get("data") or {} if entry.get("status") == "completed" else {}
     plan = json.loads((root / "plan.json").read_text())
-    executed = ((steps.get("check-actions") or {}).get("output") or {}).get("data") or {}
-    actions = [row["id"] for row in executed.get("executed", [])]
-    actions += [step_id for step_id, wanted in {"disk-repair": "sent", "dispatch": "intervened", "agents": "stopped"}.items() if choice(step_id) == wanted]
+    actions = [row["id"] for row in data("check-actions").get("executed", []) if row["exit"] == 0]
+    actions += ["agents"] if data("agents").get("stopped") else []
+    actions += ["dispatch"] if data("dispatch").get("decision") == "intervened" else []
     work = json.loads((root / "work.json").read_text()) if (root / "work.json").is_file() else {}
     actions += [key for key, result in work.items() if result.get("outcome") == "done"]
     recorded = [key for key, decision in plan["decisions"].items() if decision["kind"] == "wait"]
-    rows = ((steps.get("check-returns") or {}).get("output") or {}).get("data") or {}
+    rows = data("check-returns")
     recovery_evidenced = any(isinstance(row, dict) and ("delivery" in row or "wait" in row) for row in rows.values())
     if not actions and not recorded and not recovery_evidenced:
         raise SystemExit("Cycle recorded no concrete native action and no evidenced pause; settled alone cannot complete")

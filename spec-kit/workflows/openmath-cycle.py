@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+import hashlib
 import json
 import shlex
+import subprocess
 import sys
+import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -45,7 +48,9 @@ class Need(TypedDict, total=False):
     command: str
     work: str
     wait: Record
-    record: Record
+    route: str
+    updated: str | None
+    writes: list[str]
     capacity: bool
     order: int
     withdraw: list[str]
@@ -217,13 +222,45 @@ def render(questions: list[Question]) -> str:
     for question in questions:
         options = f" One of: {', '.join(question['options'])}." if question.get("options") else ""
         when = question.get("when")
-        condition = f" Answer only when {when['question']} is {json.dumps(when['value'])}." if when else ""
-        rows.append(f"- `{question['id']}` ({question['type']}) {question['subject']}: {question['ask']}{options}{condition}")
+        only = f" Answer only when {condition(when)}." if when else ""
+        rows.append(f"- `{question['id']}` ({question['type']}) {question['subject']}: {question['ask']}{options}{only}")
     return "\n".join(rows)
+
+
+def maintenance_facts(fleet: Record, lanes: list[Record]) -> Record:
+    now = datetime.now(UTC)
+    repairs = [lane for lane in lanes if lane["workflow"] == MAINTENANCE]
+    times = [datetime.fromisoformat(record["disk"]["time"]) for record in fleet.values() if record.get("disk")]
+    measured = bool(times) and now - max(times) < FRESH
+    active = [lane for lane in repairs if lane["state"] in {"running", "review_pending", "review_running", "review_issued"} or lane["presence"] == "busy"]
+    ready = [lane for lane in repairs if lane["state"] == "paused" and not lane["block"] and lane["presence"] == "idle" and not lane["queued"]]
+    candidates = []
+    if not measured and not repairs:
+        held = {lane["holder"] for lane in lanes if lane["holder"]}
+        roster = {name: {**record, "chats": [chat for chat in record["chats"] if chat["state"] == "idle" and not chat["queued"] and chat["chat"] not in held]}
+                  for name, record in fleet.items()}
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
+            json.dump(roster, handle)
+            handle.flush()
+            printed = subprocess.check_output([str(Path.home() / "ai/scripts/openmath-disk-due"), handle.name], text=True)
+        for line in printed.splitlines():
+            parts = shlex.split(line)
+            candidates.append({"target": parts[4], "line": parts[5]})
+    return {"measured": measured, "repairs": len(repairs), "candidates": candidates,
+            "resume": ready[0]["key"] if len(ready) == 1 and not active else None}
+
+
+def maintenance_questions(maintenance: Record) -> list[Question]:
+    targets = [candidate["target"] for candidate in maintenance["candidates"]]
+    if len(targets) < 2:
+        return []
+    return [{"id": "maintenance:pass", "subject": f"daily disk pass, candidates {', '.join(targets)}", "type": "enum", "options": targets,
+             "ask": "Which candidate's project owns, by its uid, the largest remaining disposable store in the newest disk measurement? Answer the first candidate when the VM is not under disk pressure."}]
 
 
 def collect(run: Path) -> None:
     observed = facts(run)
+    observed["maintenance"] = maintenance_facts(read(run / "openmath-lanes.json"), observed["lanes"])
     carried = carried_answers(run, observed["lanes"])
     questions: list[Question] = []
     for lane in observed["lanes"]:
@@ -231,6 +268,7 @@ def collect(run: Path) -> None:
     questions += write_questions(observed["lanes"])
     for name, repository in observed["repositories"].items():
         questions += repository_questions(name, repository, observed["lanes"])
+    questions += maintenance_questions(observed["maintenance"])
     (run / "facts.json").write_text(json.dumps(observed, indent=1))
     (run / "questions.json").write_text(json.dumps(questions, indent=1))
     (run / "carried.json").write_text(json.dumps(carried, indent=1))
@@ -242,19 +280,24 @@ def applies(question: Question, answers: dict[str, Record]) -> bool:
     if not when:
         return True
     prior = answers.get(str(when["question"]))
-    return prior is not None and prior.get("value") == when["value"]
+    if prior is None:
+        return False
+    return prior.get("value") in when["in"] if "in" in when else prior.get("value") == when["value"]
 
 
-def check_answers(run: Path) -> None:
-    questions: list[Question] = read(run / "questions.json")
-    answers: dict[str, Record] = read(run / "answers.json")
+def condition(when: dict[str, JsonValue]) -> str:
+    wanted = f"one of {json.dumps(when['in'])}" if "in" in when else json.dumps(when["value"])
+    return f"{when['question']} is {wanted}"
+
+
+def validate(questions: list[Question], answers: dict[str, Record]) -> list[str]:
     known = {question["id"] for question in questions}
     errors = [f"{name} answers no question of this cycle" for name in answers if name not in known]
     for question in questions:
         answer = answers.get(question["id"])
         if not applies(question, answers):
             if answer is not None:
-                errors.append(f"{question['id']} applies only when {question['when']['question']} is {json.dumps(question['when']['value'])}")
+                errors.append(f"{question['id']} applies only when {condition(question['when'])}")
             continue
         if not isinstance(answer, dict) or set(answer) != {"value", "evidence"}:
             errors.append(f"{question['id']} needs an object with value and evidence")
@@ -269,6 +312,12 @@ def check_answers(run: Path) -> None:
             errors.append(f"{question['id']} needs one of {question['options']}")
         if kind in {"locator", "text"} and (not isinstance(value, str) or not value.strip()):
             errors.append(f"{question['id']} needs a nonempty {kind}")
+    return errors
+
+
+def check_answers(run: Path) -> None:
+    answers: dict[str, Record] = read(run / "answers.json")
+    errors = validate(read(run / "questions.json"), answers)
     if errors:
         raise SystemExit("\n".join(errors))
     print(json.dumps({"answered": len(answers)}))
@@ -468,14 +517,14 @@ def assign(needs: list[Need], observed: Record, reserved: set[str], served: tupl
         name = need["repository"]
         chats = observed["repositories"][name]["chats"]
 
-        def wait(kind: str, detail: str) -> None:
+        def wait(kind: str, detail: str, need: Need = need) -> None:
             decided[need["key"]] = {**need, "kind": "wait", "wait": {"kind": kind, "evidence": detail}}
 
-        def hold(kind: str, detail: str) -> None:
-            wait(kind, detail)
+        def hold(kind: str, detail: str, need: Need = need, name: str = name) -> None:
+            wait(kind, detail, need)
             if need.get("pick") in {"holder", "chosen"}:
                 used.add(f"{project(name)}/{need['chat']}")
-            writing.setdefault(block, []).append((need["key"], writes))
+            writing.setdefault((name, need["checkout"]), []).append((need["key"], set(need.get("writes", []))))
 
         if observed["limited"]:
             wait("quota", "a provider usage meter is at 100 percent")
@@ -529,12 +578,29 @@ def assign(needs: list[Need], observed: Record, reserved: set[str], served: tupl
     return decided
 
 
-def decide(run: Path, maintenance_result: str) -> None:
+def maintenance_need(observed: Record, answers: dict[str, Record]) -> Need | None:
+    facts_ = observed["maintenance"]
+    lanes = {lane["key"]: lane for lane in observed["lanes"]}
+    if facts_["resume"]:
+        lane = lanes[facts_["resume"]]
+        target = f"{project(lane['repository'])}/{lane['holder']}"
+        line = f"cd ~/repo/{shlex.quote(lane['checkout'])} && {shlex.join(['speckit-flow', 'next', lane['run_id'], '--holder', lane['holder']])}"
+    elif facts_["candidates"]:
+        chosen = answers["maintenance:pass"]["value"] if "maintenance:pass" in answers else facts_["candidates"][0]["target"]
+        candidate = next(candidate for candidate in facts_["candidates"] if candidate["target"] == chosen)
+        target, line = candidate["target"], candidate["line"]
+    else:
+        return None
+    return {"key": "maintenance", "repository": "", "checkout": "", "run_id": facts_["resume"], "state": "maintenance", "kind": "send",
+            "chat": target, "command": shlex.join(["openmath-status", "say", "--if-idle", "--json", target, line])}
+
+
+def decide(run: Path) -> None:
     observed = read(run / "facts.json")
     answers: dict[str, Record] = {**read(run / "carried.json"), **(read(run / "answers.json") if (run / "answers.json").is_file() else {})}
-    maintenance = read(run / "maintenance.json") if (run / "maintenance.json").is_file() else {}
+    maintenance = maintenance_need(observed, answers)
     active_repair = any(lane["workflow"] == MAINTENANCE and lane["state"] in {"paused", "running", "review_pending", "review_running", "review_issued"} for lane in observed["lanes"])
-    maintenance_free = maintenance_result == "none" and not active_repair
+    maintenance_free = maintenance is None and not active_repair
     needs: list[Need] = []
     routed = routed_before(run)
     for order, lane in enumerate(observed["lanes"]):
@@ -546,13 +612,16 @@ def decide(run: Path, maintenance_result: str) -> None:
         need = repository_need(name, repository, answers, observed["lanes"], run, order)
         if need:
             needs.append(need)
-    reserved = {str(maintenance["chat"])} if maintenance.get("chat") else set()
+    reserved = {str(maintenance["chat"])} if maintenance else set()
     decided = assign(needs, observed, reserved, served_ago(run))
+    if maintenance:
+        decided = {"maintenance": maintenance, **decided}
+        (run / "maintenance.json").write_text(json.dumps({"chat": maintenance["chat"]}))
     commands = [{"id": key, "command": need["command"]} for key, need in decided.items() if need.get("command")]
     work = [{"id": key, "work": need["work"]} for key, need in decided.items() if need["kind"] == "work"]
     recover = [key for key, need in decided.items() if need["kind"] == "recover"]
     plan = {"decisions": decided, "commands": commands, "work": work, "recover": recover,
-            "used": sorted({f"{project(need['repository'])}/{need['chat']}" for need in decided.values() if need.get("chat") and need["kind"] in {"send", "recover", "start"}})}
+            "used": sorted(reserved | {f"{project(need['repository'])}/{need['chat']}" for key, need in decided.items() if key != "maintenance" and need.get("chat") and need["kind"] in {"send", "recover", "start"}})}
     (run / "plan.json").write_text(json.dumps(plan, indent=1))
     script = ["set -u", f"cd {shlex.quote(str(Path.cwd()))}", f"mkdir -p {shlex.quote(str(run / 'receipts'))}"]
     for row in commands:
@@ -591,14 +660,260 @@ def check_receipts(run: Path) -> None:
     print(json.dumps({"executed": sent, "failed": failed, "work": len(plan["work"])}))
 
 
+ACHIEVED = ["changed-source", "relevant-check", "exact-obstacle", "status-only", "none"]
+OBSTACLES = ["construction", "premise", "review", "tool", "job", "pause", "capacity"]
+JOBS = ["pending", "failed", "succeeded"]
+CONTINUE = "Execute the pending stage using these sources now. Make the actual source change and check its consumer. Advance or record the precise external obstacle with speckit-flow block. Do not stop at status."
+CONFINED = "Work on the assigned source now using only installed inputs. No fetch, build, export or advance into a check. Leave the complete native checks pending. Preserve actual edits and record the first unmet prerequisite."
+DELIVERY = "Complete only the identified native delivery of the already reviewed artifact. Run its required ordinary focused artifact check and normal bounded commit/push checks using installed inputs, publish through the existing repository path and verify the exact published artifact. No new artifact, review, dependency download, build, export or full local suite. If any required operation does not fit or lacks an input, preserve the candidate and record the precise obstacle; do not bypass a check. Stop at the end of this delivery."
+RETEST = "Verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup."
+
+
+def stop_archived() -> None:
+    agents = json.loads(subprocess.check_output(["openmath-status", "vm", "agents", "--json"], text=True))
+    stopped = []
+    for agent in agents:
+        if agent["archived"]:
+            subprocess.run(["openmath-status", "stop", agent["chat"]], check=True)
+            stopped.append(agent["chat"])
+    print(json.dumps({"stopped": stopped}))
+
+
+def steps_of(run: Path) -> Record:
+    return read(run / "state.json")["step_results"]
+
+
+def unchanged(item: Record) -> bool:
+    prior = item["prior"]
+    return bool(prior) and prior["updated"] == item["updated"] and prior["holder"] == item["holder"] and not prior.get("delivery") \
+        and item["state"] == "blocked" and set(prior.get("corrections", [])) == {note["path"] for note in item["corrections"]} \
+        and not item["pending"] and bool(prior.get("wait")) and prior["wait"]["kind"] not in {"writer", "uncertain"}
+
+
+def hold_questions(item: Record, available: int) -> list[Question]:
+    run = item["run_id"]
+    subject = f"{item['repository']} {item['checkout']} {run} ({item['state']}, step {item['step']}, holder {item['holder']})"
+    asked: list[Question] = []
+
+    def ask(name: str, kind: str, text: str, options: list[str] | None = None, when: dict[str, JsonValue] | None = None) -> None:
+        question: Question = {"id": f"{run}:{name}", "subject": subject, "type": kind, "ask": text}
+        if options:
+            question["options"] = options
+        if when:
+            question["when"] = when
+        asked.append(question)
+
+    ask("return", "locator", "Give the locator of the holder's latest return: the chat turn or the native run record.")
+    ask("achieved", "enum", "What did that return achieve?", ACHIEVED)
+    ask("obstacle", "enum", "What is the exact obstacle?", OBSTACLES, {"question": f"{run}:achieved", "value": "exact-obstacle"})
+    ask("source", "text", "Name the artifact you read and what you observed in it.")
+    ask("consumer", "text", "Name the immediate operation that consumes that artifact.")
+    ask("next", "text", "Name the exact source and declaration that the holder works on next, or the correction and the distinction to test.")
+    ask("owner", "text", "Name who must act on the obstacle: the planner, the source authority, the review consumer, the installation owner or the holder.",
+        when={"question": f"{run}:obstacle", "in": ["construction", "premise", "review", "tool", "job", "pause", "capacity"]})
+    ask("writes", "text", "List the repository paths that the immediate operation writes, separated by commas.")
+    ask("fits", "bool", f"Do the bytes that the immediate operation alone requires fit in the {available} available bytes?")
+    ask("required", "text", "Give the bytes that the immediate operation alone requires, as an integer.", when={"question": f"{run}:fits", "value": False})
+    if item.get("job"):
+        ask("job", "enum", f"What is the outcome of job {item['job']} in the holder's latest records?", JOBS)
+    if item["state"] == "blocked":
+        ask("available", "bool", "Is the prerequisite that the block names available now, by the evidence of its owner?")
+    if item["state"] == "blocked" and item["maintenance"]:
+        ask("prepare", "locator", "Give the absolute path of the shared-environment owner's provider-trash-RUN-preparation.json for this run, or none.")
+        ask("proof", "locator", "Give the absolute path of the shared-environment owner's provider check .stdout for this run.", when={"question": f"{run}:available", "value": True})
+        ask("observation", "text", "Quote the successful observation exactly as the provider check prints it.", when={"question": f"{run}:available", "value": True})
+    if item["prior"] and item["prior"].get("delivery"):
+        ask("effect", "text", "Compare the previous intervention with its consumer: what changed, or did not change, after it?")
+    if item["pending"] or (item["prior"] or {}).get("wait", {}).get("kind") == "uncertain":
+        ask("reconciliation", "text", "Reconcile the earlier interrupted or uncertain dispatch from the provider log.")
+    return asked
+
+
+def holds(run: Path) -> None:
+    inspection = steps_of(run)["inspect-holds"]["output"]["data"]
+    available = inspection["resources"]["disk"]["available_bytes"]
+    questions = [question for item in inspection["holds"] if not unchanged(item) for question in hold_questions(item, available)]
+    (run / "recover-questions.json").write_text(json.dumps(questions, indent=1))
+    print(json.dumps({"ask": "yes" if questions else "no", "asked": len(questions), "questionnaire": render(questions) or "- none"}))
+
+
+def history(run: Path, run_id: str) -> str:
+    earlier = sorted((path for path in run.parent.glob(f"*/attachments/{run_id}.md") if path.parent.parent != run), key=lambda path: path.stat().st_mtime_ns, reverse=True)
+    if not earlier:
+        return ""
+    text = earlier[0].read_text()
+    return "\n# History (superseded)\n\n" + text.replace("# Current action", "## Superseded action", 1)
+
+
+def compose(run: Path) -> None:
+    steps = steps_of(run)
+    inspection = steps["inspect-holds"]["output"]["data"]
+    resources = inspection["resources"]
+    questions = read(run / "recover-questions.json")
+    answers: dict[str, Record] = read(run / "recover-answers.json") if (run / "recover-answers.json").is_file() else {}
+    errors = validate(questions, answers)
+    if errors:
+        raise SystemExit("\n".join(errors))
+    observed = read(run / "facts.json")
+    limited = observed["limited"]
+    agents = set(resources["agents"])
+    full = len(agents) >= 30 or observed["capacity"] == "full"
+    attachments = run / "attachments"
+    attachments.mkdir(exist_ok=True)
+    rows: dict[str, JsonValue] = {}
+    sent: dict[tuple[str, str], list[set[str]]] = {}
+    retest = False
+    for item in inspection["holds"]:
+        run_id = item["run_id"]
+        if unchanged(item):
+            rows[run_id] = "unchanged"
+            continue
+
+        def answer(name: str, run_id: str = run_id) -> JsonValue:
+            return answers[f"{run_id}:{name}"]["value"] if f"{run_id}:{name}" in answers else None
+
+        achieved, obstacle = answer("achieved"), answer("obstacle")
+        cause = "partial" if achieved in {"changed-source", "relevant-check"} else obstacle if achieved == "exact-obstacle" else "status"
+        writes = sorted({path.strip() for path in str(answer("writes")).split(",") if path.strip()})
+        row: Record = {"return": str(answer("return")), "source": str(answer("source")), "consumer": str(answer("consumer")),
+                       "cause": cause, "owner": str(answer("owner") or item["holder"]), "corrections": [note["path"] for note in item["corrections"]],
+                       "writes": writes}
+        for name in ("effect", "reconciliation"):
+            if answer(name):
+                row[name] = str(answer(name))
+        evidence = answers[f"{run_id}:return"]["evidence"]
+
+        def wait(kind: str, operation: str, proof: str, run_id: str = run_id, row: Record = row, **extra: JsonValue) -> None:
+            rows[run_id] = {**row, "wait": {"kind": kind, "operation": operation, "evidence": proof, **extra}}
+
+        chat = f"{project(item['repository'])}/{item['holder']}"
+        next_step = str(answer("next"))
+        actions = {
+            "partial": f"Continue from {row['source']}: work on {next_step} and check it at {row['consumer']}.",
+            "status": f"Work on {next_step} now and check it at {row['consumer']}.",
+            "premise": f"Correction from {row['owner']}: {row['source']}. Test this distinction in the actual target: {next_step}.",
+            "construction": f"Have the planner register {next_step} under constructions in premises.json with module, source, type and consumer, then start statement-construction for it.",
+            "review": f"Give the review receipt {row['source']} to its native consumer {row['consumer']}.",
+            "job": f"Job {item.get('job')} succeeded: {row['source']}. Recheck {row['consumer']} at its exact pin and record speckit-flow unblock only with its successful evidence.",
+        }
+        row["action"] = actions.get(str(cause), f"Route the {cause} obstacle of {row['consumer']} to {row['owner']}.")
+        if cause == "pause":
+            wait("pause", row["consumer"], evidence)
+            continue
+        if cause == "job" and answer("job") != "succeeded":
+            wait("dependency", row["consumer"], f"job {item.get('job')} {answer('job')}: {evidence}")
+            continue
+        if cause == "tool":
+            prepare = str(answer("prepare") or "none")
+            if item["maintenance"] and prepare != "none":
+                rows[run_id] = {**row, "send": True, "prepare_file": prepare, "action": f"Install only the shared-environment owner's managed trash for {run_id}."}
+                continue
+            wait("dependency", row["consumer"], f"installation owner {row['owner']}: {evidence}")
+            continue
+        if item["state"] == "blocked" and cause != "job" and not answer("available"):
+            wait("dependency", row["consumer"], f"{row['owner']} has not made the prerequisite available: {answers[f'{run_id}:available']['evidence']}")
+            continue
+        if answer("fits") is False:
+            required = int(str(answer("required")))
+            if required <= resources["disk"]["available_bytes"]:
+                raise SystemExit(f"{run_id}:required fits the available bytes; answer fits true")
+            wait("space", row["consumer"], evidence, required_bytes=required)
+            continue
+        if limited:
+            wait("quota", row["consumer"], "a provider usage meter is at 100 percent")
+            continue
+        if chat not in agents and full:
+            wait("agents", row["consumer"], f"{len(agents)} agents run on the VM and {chat} has none")
+            continue
+        if cause == "capacity":
+            raise SystemExit(f"{run_id}:obstacle is capacity, but the operation fits and usage and agent capacity remain")
+        block = (item["repository"], item["checkout"])
+        if any(set(writes) & peer for peer in sent.get(block, [])):
+            wait("writer", row["consumer"], f"a send in {item['checkout']} this cycle writes {writes}")
+            continue
+        action = row["action"]
+        if action == (item["prior"] or {}).get("last_sent") and item["since_delivery"] != "unchanged":
+            wait("dependency", row["consumer"], f"unchanged obstacle after the same remedy; escalate to the coordinator: {evidence}")
+            continue
+        if item["state"] == "blocked":
+            row["resolution"] = str(answer("observation") or answers[f"{run_id}:available"]["evidence"])
+        if item["maintenance"]:
+            if retest:
+                wait("dependency", row["consumer"], "one maintenance retest per cycle across the VM")
+                continue
+            retest = True
+            row["evidence_file"] = str(answer("proof"))
+        body = f"# Current action\n\n{action}\n\nRun {run_id} in {item['checkout']} at step {item['step']}. Source: {row['source']}. Consumer: {row['consumer']}. Corrections: {', '.join(row['corrections']) or 'none'}.\n"
+        path = attachments / f"{run_id}.md"
+        path.write_text(body + history(run, run_id))
+        rows[run_id] = {**row, "send": True, "action": action, "attachment_file": str(path)}
+        sent.setdefault(block, []).append(set(writes))
+    (run / "returns.json").write_text(json.dumps(rows, indent=1))
+    print(json.dumps({"sends": sum(1 for row in rows.values() if isinstance(row, dict) and row.get("send")), "rows": len(rows)}))
+
+
+def dispatch(run: Path) -> None:
+    steps = steps_of(run)
+    approved = steps["check-dispatch"]["output"]["data"]
+    holds_ = {item["run_id"]: item for item in steps["inspect-holds"]["output"]["data"]["holds"]}
+    receipts: dict[str, Record] = {}
+    delivered = False
+    for run_id, chat in approved["targets"].items():
+        row, item = approved["rows"][run_id], holds_[run_id]
+        name = project(item["repository"])
+        if run_id in approved["preparations"]:
+            line = approved["preparations"][run_id]["command"]
+            readback = None
+        else:
+            remote = f"{item['checkout']}/.specify/workflows/runs/{run_id}/recovery.md"
+            subprocess.run(["openmath-status", "files", "put", name, row["attachment_file"], remote, "--replace"], check=True)
+            with tempfile.TemporaryDirectory() as scratch:
+                copy = Path(scratch) / "recovery.md"
+                subprocess.run(["openmath-status", "files", "get", name, remote, "--output", str(copy)], check=True)
+                readback = hashlib.sha256(copy.read_bytes()).hexdigest()
+            if readback != row["attachment"]:
+                receipts[run_id] = {"wait": {"kind": "uncertain", "operation": "recovery.md readback", "evidence": f"readback {readback} differs from {row['attachment']}"}}
+                continue
+            final = RETEST if item["maintenance"] else CONTINUE
+            pull = "git -C ~/ai pull -q --ff-only && "
+            line = f"{pull}cd ~/repo/{shlex.quote(item['checkout'])} && speckit-flow next {run_id} && cat .specify/workflows/runs/{run_id}/recovery.md && printf '%s\\n' {shlex.quote(final)}"
+        result = subprocess.run(["openmath-status", "say", "--if-idle", "--json", chat, line], check=False, capture_output=True, text=True)
+        if result.returncode == 3:
+            receipts[run_id] = {"wait": {"kind": "writer", "operation": "send", "evidence": f"{chat} became busy before delivery"}}
+            continue
+        if result.returncode != 0:
+            receipts[run_id] = {"wait": {"kind": "uncertain", "operation": "send", "evidence": result.stderr.strip() or f"exit {result.returncode}"}}
+            continue
+        receipt = json.loads(result.stdout)
+        if receipt["outcome"] != "delivered":
+            receipts[run_id] = {"wait": {"kind": "uncertain", "operation": "send", "evidence": f"{receipt['outcome']} as {receipt.get('message_id')}"}}
+            continue
+        if readback:
+            receipt["attachment_sha256"] = readback
+        receipts[run_id] = receipt
+        delivered = True
+    (run / "receipts.json").write_text(json.dumps(receipts, indent=1))
+    print(json.dumps({"decision": "intervened" if delivered else "waiting", "targets": len(approved["targets"])}))
+
+
 def main(argv: list[str]) -> None:
-    operation, run = argv[0], Path(argv[1])
-    if operation == "collect":
+    operation = argv[0]
+    if operation == "stop":
+        stop_archived()
+        return
+    run = Path(argv[1])
+    if operation == "holds":
+        holds(run)
+    elif operation == "compose":
+        compose(run)
+    elif operation == "dispatch":
+        dispatch(run)
+    elif operation == "collect":
         collect(run)
     elif operation == "answers":
         check_answers(run)
     elif operation == "decide":
-        decide(run, argv[2])
+        decide(run)
     elif operation == "receipts":
         check_receipts(run)
     else:
