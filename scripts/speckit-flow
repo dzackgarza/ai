@@ -12,11 +12,13 @@ import hashlib
 import importlib.util
 import json
 import os
+import posixpath
 import re
 import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -1278,7 +1280,71 @@ def refused_start(refusals: list[dict], work_unit: str, binding: dict, accepted:
     return None
 
 
-def feature_action(repository: str, issue: dict, lanes: dict, bindings: dict) -> dict | Stop:
+REPOSITORY_ORDER = re.compile(r"(?im)^\s*Use the \[[^]\n]*repository-wide[^]\n]*\]\(([^)#\s]+)")
+ORDER_ROW = re.compile(r"(?m)^\|[^|\n]*\|\s*\[[^]\n]*\]\(([^)#\s]+)\)\s*\|([^|\n]*)\|\s*$")
+TASK_SPAN = re.compile(r"T([0-9]+)(?:\s*[–-]\s*T?([0-9]+))?")
+AUTHORITY = re.compile(r"(?m)^Authority:\s*\[#([0-9]+)\]\((https://github\.com/[^)\s]+/issues/[0-9]+)\)")
+
+
+def shown(repo: Path, path: str) -> bytes | None:
+    result = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{path}"], capture_output=True)
+    return None if result.returncode else result.stdout
+
+
+def repository_order(repo: Path, feature: str, task_list: bytes, review) -> list[tuple[str, str, bool]] | Stop | None:
+    link = REPOSITORY_ORDER.search(task_list.decode())
+    if not link:
+        return None
+    source = posixpath.normpath(posixpath.join(feature, link[1]))
+    text = shown(repo, source)
+    if text is None:
+        return stop(f"{feature}/tasks.md names the repository-wide order {source}, which is absent at HEAD")
+    order = []
+    for row in ORDER_ROW.finditer(text.decode()):
+        owner = posixpath.dirname(posixpath.normpath(posixpath.join(posixpath.dirname(source), row[1])))
+        listed = shown(repo, f"{owner}/tasks.md") if owner.startswith("specs/") else None
+        if listed is None:
+            return stop(f"{source} orders the tasks of {owner}, which has no tasks.md at HEAD")
+        boxes = review.task_states(listed)
+        for span in TASK_SPAN.finditer(row[2]):
+            for number in range(int(span[1]), int(span[2] or span[1]) + 1):
+                task = f"T{number:0{len(span[1])}d}"
+                if task not in boxes:
+                    return stop(f"{source} orders {task} of {owner}, and {owner}/tasks.md has no {task}")
+                order.append((owner, task, boxes[task]))
+    if not order:
+        return stop(f"{source} has no row of the repository-wide execution order")
+    return order
+
+
+def ready_tasks(repo: Path, feature: str) -> list[str] | Stop:
+    loader = importlib.util.spec_from_file_location("git_stage", DEFINITIONS / "git-stage.py")
+    stage = importlib.util.module_from_spec(loader)
+    sys.modules["git_stage"] = stage
+    loader.loader.exec_module(stage)
+    here = Path.cwd()
+    os.chdir(repo)
+    try:
+        documents = stage.task_documents("HEAD", f"{feature}/tasks.md")
+    except ValueError as error:
+        return stop(str(error))
+    finally:
+        os.chdir(here)
+    with tempfile.TemporaryDirectory() as temporary:
+        result = subprocess.run(
+            ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python", str(DEFINITIONS / "task_graph.py")],
+            input=json.dumps({"target": f"{feature}/tasks.md", "documents": documents, "output": f"{temporary}/dependencies.dot"}),
+            capture_output=True, text=True,
+        )
+    if result.returncode:
+        return stop(f"{feature}/tasks.md at HEAD: {result.stderr.strip().splitlines()[-1]}")
+    graph = json.loads(result.stdout)
+    if not graph["ready"]:
+        return stop(f"{feature}/tasks.md at HEAD has no ready unit: " + "; ".join(graph["waiting"]))
+    return [unit["tasks"][0] for unit in graph["ready"]]
+
+
+def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes, list[str], str | None] | Stop:
     url = issue["html_url"]
     repo = mirror(repository)
     found = subprocess.run(
@@ -1293,11 +1359,30 @@ def feature_action(repository: str, issue: dict, lanes: dict, bindings: dict) ->
         return stop(f"{len(features)} spec.md files at the head of {repository} have an Authority line for {url}: {features}")
     feature = features[0]
     task_list = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/tasks.md"])
-    if re.search(rb"(?im)^#+ .*execution order", task_list):
-        return stop(f"{feature}/tasks.md states its order in an Execution order section, not in list order")
+    review = research_review()
+    ordered = repository_order(repo, feature, task_list, review)
+    if isinstance(ordered, Stop):
+        return ordered
+    if not ordered:
+        return issue, repo, feature, task_list, list(review.task_states(task_list)), None
+    outstanding = [(owner, task) for owner, task, done in ordered if not done]
+    if not outstanding:
+        return stop(f"the repository-wide order of {feature} has no unchecked task")
+    owner, selected = outstanding[0]
+    authority = AUTHORITY.search((shown(repo, f"{owner}/spec.md") or b"").decode())
+    if not authority:
+        return stop(f"{owner}/spec.md at the head of {repository} has no Authority line, and {owner} owns {selected}, the first unchecked task of the repository-wide order")
+    owning = {"number": int(authority[1]), "html_url": authority[2]}
+    order = [task for listed, task, _ in ordered if listed == owner]
+    return owning, repo, owner, shown(repo, f"{owner}/tasks.md"), order, selected
+
+
+def feature_action(
+    repository: str, issue: dict, repo: Path, feature: str, task_list: bytes,
+    order: list[str], selected: str | None, lanes: dict, bindings: dict,
+) -> dict | Stop:
     review = research_review()
     boxes = review.task_states(task_list)
-    order = list(boxes)
     runs = {record["run_id"]: record for records in bindings.values() for record in records if record["feature"] == feature}
     entries = [(checkout, entry) for checkout, listed in lanes.items() for entry in listed if entry["feature"] == feature]
     open_runs = [(checkout, entry) for checkout, entry in entries if entry["status"] != "refused"]
@@ -1323,7 +1408,12 @@ def feature_action(repository: str, issue: dict, lanes: dict, bindings: dict) ->
     pending = [task for task, done in boxes.items() if not done]
     if not pending:
         return stop(f"{feature}/tasks.md at the head of {repository} has no unchecked task")
-    task = pending[0]
+    task = selected or pending[0]
+    if not selected and b"<!-- itree-task-document:v1:start -->" in task_list:
+        ready = ready_tasks(repo, feature)
+        if isinstance(ready, Stop):
+            return ready
+        task = ready[0]
     plan_text = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/plan.md"], text=True)
     prose_workflows = sorted(workflow for workflow in PROSE_WORKFLOWS if f"`{workflow}` workflow" in plan_text)
     if len(prose_workflows) > 1:
@@ -1405,11 +1495,15 @@ def readiness(repository: str, project: dict) -> dict:
         return {"state": "no_index", "reason": f"the snapshot has no lanes or no bindings of {repository}"}
     listed = subprocess.run(["itree", "next", repository, "--json"], capture_output=True, text=True)
     if listed.returncode:
-        return {"state": "tree_error", "reason": listed.stderr.strip()}
+        return {"state": "tree_error", "reason": "\n".join(part for part in (listed.stderr.strip(), listed.stdout.strip()) if part)}
     issue = json.loads(listed.stdout)
     if not issue:
         return {"state": "not_ready", "reason": "itree next names no open work unit"}
-    action = feature_action(repository, issue, project["lanes"], project["bindings"])
+    owned = owning_feature(repository, issue)
+    if isinstance(owned, Stop):
+        return {"state": "not_ready", "issue": issue["html_url"], **owned.fields}
+    issue = owned[0]
+    action = feature_action(repository, *owned, project["lanes"], project["bindings"])
     if isinstance(action, Stop):
         return {"state": "not_ready", "issue": issue["html_url"], **action.fields}
     return {"state": "ready", "issue": issue["html_url"], **action}
@@ -2033,7 +2127,14 @@ def main() -> None:
                         and ((write.get("output") or {}).get("data") or {}).get("commit") is None
                         and "skipped" not in ((write.get("output") or {}).get("data") or {})
                     )
-                    if not unpublished and not (
+                    unselected = (
+                        {predecessor["workflow_id"], args.workflow} <= PROSE_WORKFLOWS
+                        and predecessor["workflow_id"] != args.workflow
+                        and predecessor["status"] == "paused"
+                        and predecessor.get("current_step_id") == "intake"
+                        and set(recorded.get("step_results") or {}) <= {"intake"}
+                    )
+                    if not unpublished and not unselected and not (
                         predecessor["workflow_id"] == args.workflow
                         and predecessor["status"] == "failed"
                         and predecessor.get("current_step_id") in EXHAUSTION_STEPS

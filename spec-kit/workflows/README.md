@@ -976,10 +976,10 @@ with the reason for any other entry. Each field has one source:
 
 | Field | Source |
 | --- | --- |
-| Unit | `itree next OWNER/REPO --json` |
-| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue |
+| Unit | `itree next OWNER/REPO --json`; when it exits nonzero, its diagnostic is the `tree_error` reason |
+| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
 | Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
-| Task | The first unchecked task of the feature's `tasks.md` at the head, in list order; a task list with a heading that contains `execution order`, in any case, has no list order |
+| Task | The first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of the first ready unit, as `speckit-flow assign` computes it; otherwise the first unchecked task of the feature's `tasks.md` at the head, in list order |
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
@@ -1513,7 +1513,10 @@ and TikZ” selects `source-transfer`. “Develop a monograph on the assigned
 subject for this reader” selects `mathematical-monograph`. Both use the same
 mathematical skills and policies where applicable. A delegated independent
 reader stays in the author's existing run. Existing runs retain their frozen
-graphs, including the former `writing` transfer route.
+graphs, including the former `writing` transfer route. A prose run that is
+still paused at its intake gate, with no step result other than `intake`, has
+done no work: when intake names another prose workflow, start that workflow
+with `--supersede RUN_ID` and the same work unit.
 
 Start with `speckit-flow start --workflow WORKFLOW WORK_UNIT`. The normal
 `next`, `advance`, `block`, `unblock`, `resume` and `list` commands apply.
