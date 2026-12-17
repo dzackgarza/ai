@@ -598,9 +598,9 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
         timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     fi
 
-[doc("Exercise the native scoped installation boundary in a disposable checkout.")]
-test-install-delivered-source:
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
+[doc("Exercise the native scoped installation boundary in a disposable checkout, or one exact case.")]
+test-install-delivered-source case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py" {{ case }}
 
 [doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
 test-publication-config-boundary:

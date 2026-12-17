@@ -214,7 +214,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             tools.mkdir()
             systemctl_calls = top / "systemctl.calls"
             (tools / "systemctl").write_text(
-                f'#!/bin/sh\nif [ "$*" = "--user show openmath-cycle.service -p ExecStartPre --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStartPre={ path=" + str(primary / SOURCE) + " ; argv[]=fixture ; }")}\n  exit 0\nfi\nif [ "$*" = "--user show repository-issue-cycle.service -p ExecStart --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStart={ path=/usr/bin/flock ; argv[]=flock ; argv[]=" + str(primary / "scripts/repository-issue-cycle-reap") + " ; }")}\n  exit 0\nfi\nprintf "%s\\n" "$*" >> {shlex.quote(str(systemctl_calls))}\n'
+                f'#!/bin/sh\nif [ "$*" = "--user show openmath-cycle.service -p ExecStartPre --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStartPre={ path=" + str(primary / SOURCE) + " ; argv[]=fixture ; }")}\n  exit 0\nfi\nif [ "$*" = "--user show repository-issue-cycle.service -p ExecStart --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStart={ path=/usr/bin/flock ; argv[]=flock ; argv[]=" + str(primary / "scripts/repository-issue-cycle-reap") + " ; }")}\n  exit 0\nfi\nprintf "%s\\n" "$*" >> {shlex.quote(str(systemctl_calls))}\nif [ "$*" = "--user is-enabled repository-issue-cycle.timer" ]; then exit 1; fi\n'
             )
             (tools / "systemctl").chmod(0o755)
             real_just = shutil.which("just")
@@ -225,7 +225,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             (tools / "just").chmod(0o755)
             spec = candidate / ".specify"
             spec.mkdir()
-            if migration_receipt or clean_primary:
+            if migration_receipt:
                 receipt = spec / "workflows/runs/1012aa27/assert-migrated-receipt.json"
                 receipt.parent.mkdir(parents=True)
                 receipt.write_text(
@@ -381,7 +381,9 @@ steps:
                 )
             if clean_primary:
                 self.assertEqual(
-                    finished.returncode, 0, finished.stdout + finished.stderr
+                    finished.returncode,
+                    0,
+                    state["step_results"]["install-delivered"]["output"]["stderr"],
                 )
                 self.assertEqual(state["status"], "completed", state["step_results"])
                 self.assertEqual(
@@ -390,11 +392,29 @@ steps:
                         "--user status",
                         "--user is-enabled repository-issue-cycle.timer",
                         "--user daemon-reload",
+                        "--user enable --now home-clean.timer",
+                        "--user enable --now worker-scratch-clean.timer",
                         "--user enable --now tmux-autosave.timer",
                         "--user enable --now openmath-cycle.timer",
-                        "--user enable --now repository-issue-cycle.timer",
+                        *(
+                            ["--user enable --now repository-issue-cycle.timer"]
+                            if migration_receipt
+                            else []
+                        ),
                     ],
                 )
+                withheld = (
+                    "Withholding repository-issue-cycle.timer enablement without "
+                    "assert-migrated receipt: "
+                    f"{primary}/.specify/workflows/runs/1012aa27/assert-migrated-receipt.json"
+                )
+                install_stderr = state["step_results"]["install-delivered"]["output"][
+                    "stderr"
+                ]
+                if migration_receipt:
+                    self.assertNotIn(withheld, install_stderr)
+                else:
+                    self.assertIn(withheld, install_stderr)
                 self.assertEqual(
                     bootstrap_calls.read_text().splitlines(),
                     [
@@ -520,6 +540,11 @@ steps:
         self.replay(portable(BASE), False, missing_authority=True)
 
     def test_authorized_clean_primary_install(self):
+        self.replay(BASE, True, clean_primary=True, migration_receipt=True)
+
+    def test_clean_primary_install_without_migration_receipt_withholds_only_the_repository_timer(
+        self,
+    ):
         self.replay(BASE, True, clean_primary=True)
 
     def test_repository_timer_scoped_install_with_migration_receipt(self):
