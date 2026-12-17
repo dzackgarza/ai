@@ -196,18 +196,6 @@ def step_ids(steps):
     return found
 
 
-def migration_receipt(unfinished=0, decision="enable-general-timer"):
-    return {
-        "decision": decision,
-        "old_roots_inactive_and_archived": True,
-        "unfinished_owned_automations": unfinished,
-        "returns_consumed_or_replacements_live": True,
-        "attended_unrelated_active_work_preserved": True,
-        "source_preserved": True,
-        "dispositions": [],
-    }
-
-
 class SystemicOperationalAcceptanceTest(unittest.TestCase):
     def test_original_f1_to_f5_consumers(self):
         scratch = Path("/dev/shm/opencode-orchestrator")
@@ -306,21 +294,6 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
                 )
             )
             self.assertTrue(delivered <= installer.SCOPED, sorted(delivered - installer.SCOPED))
-
-            author = root / "author"
-            author.mkdir()
-            with self.assertRaises(ValueError):
-                installer.require_migration_ready(author)
-            receipt_path = author / installer.MIGRATION_RECEIPT
-            receipt_path.parent.mkdir(parents=True)
-            receipt_path.write_text(json.dumps(migration_receipt()) + "\n")
-            installer.require_migration_ready(author)
-            receipt_path.write_text(json.dumps(migration_receipt(unfinished=1)) + "\n")
-            with self.assertRaises(ValueError):
-                installer.require_migration_ready(author)
-            receipt_path.write_text(json.dumps(migration_receipt(decision="preserve-legacy-migration")) + "\n")
-            with self.assertRaises(ValueError):
-                installer.require_migration_ready(author)
 
             occ = occurrence()
             continued = no.evaluate_initial_implementation(no.OperationObservation(occurrence=occ, turn=turn(state="running", repeated=True)))

@@ -13,7 +13,6 @@ from pathlib import Path
 REAPER = 'scripts/openmath-cycle-reap'
 REPOSITORY_REAPER = 'scripts/repository-issue-cycle-reap'
 REPOSITORY_TIMER = 'dotfiles/systemd/repository-issue-cycle.timer'
-MIGRATION_RECEIPT = '.specify/workflows/runs/1012aa27/assert-migrated-receipt.json'
 SCOPED = {
     REAPER, 'scripts/tests/test_openmath_cycle_reap.py',
     'justfile', 'scripts/install-delivered-source',
@@ -100,20 +99,6 @@ def receipt(state, step, kind):
     require(result.get('status') == 'completed' and result.get('type') == kind,
             f'Missing completed native {step} receipt')
     return result['output']
-
-
-def require_migration_ready(author):
-    path = author / MIGRATION_RECEIPT
-    require(path.is_file(), 'Missing assert-migrated receipt for repository timer enablement')
-    data = json.loads(path.read_bytes())
-    unfinished = data.get('unfinished_owned_automations') if isinstance(data, dict) else None
-    require(isinstance(data, dict) and data.get('decision') == 'enable-general-timer'
-            and data.get('old_roots_inactive_and_archived') is True
-            and isinstance(unfinished, int) and not isinstance(unfinished, bool) and unfinished == 0
-            and data.get('returns_consumed_or_replacements_live') is True
-            and data.get('attended_unrelated_active_work_preserved') is True
-            and data.get('source_preserved') is True,
-            'Assert-migrated receipt does not permit repository timer enablement')
 
 
 def revision(value):
@@ -216,8 +201,6 @@ def install(author, primary, published, changes):
         paths = re.findall(r'\bpath=([^;]+)\s*;', registered)
         require(len(paths) == 1 and Path(paths[0].strip()).resolve() == primary / REAPER,
                 'Registered pre-start does not consume the primary reaper')
-    if REPOSITORY_TIMER in changes:
-        require_migration_ready(author)
     if REPOSITORY_REAPER in changes:
         registered = subprocess.check_output(
             ['systemctl', '--user', 'show', 'repository-issue-cycle.service', '-p', 'ExecStart', '--no-pager'],

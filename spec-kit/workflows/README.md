@@ -1395,7 +1395,7 @@ Never reopen a delivered task, or resume an owner-paused project.
 The research driver runs [openmath-orchestrator.yml](openmath-orchestrator.yml).
 The model chooses no branch. `collect` reads each lane's plain fields; the
 `answer` gate asks only the typed questions that need reading or judgment
-(bool, enum, locator, text, each with an evidence locator); `decide`
+(bool, enum, locator, text, each with an evidence locator); `select-lane`
 ([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
 all in one pass, one send per chat, with runs in one checkout held back only
