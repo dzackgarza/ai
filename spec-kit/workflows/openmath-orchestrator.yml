@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.1.0
+  version: 6.1.1
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
     compute every lane's and every held run's action deterministically and take all actions of the cycle
     together.
@@ -60,7 +60,7 @@ steps:
     type: gate
     verdict_input: answer_result
     message: |-
-      Answer each question below from what you read. You choose no action: the decide step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
+      Answer each question below from what you read. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
 
       Write answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`. VALUE is true or false for bool, one listed option for enum, and a nonempty string for locator and text. The evidence locator names what you read: a file path with its line, a comment URL, or a chat turn. Leave out a question whose condition does not hold. When check-answers reports an error, correct answers.json and run `speckit-flow resume {{ context.run_id }}`.
 
@@ -78,7 +78,7 @@ steps:
     env:
       RUN: '{{ context.run_id }}'
     run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" answers ".specify/workflows/runs/$RUN"
-- id: decide
+- id: select-lane
   type: shell
   strict: true
   output_format: json
@@ -87,19 +87,19 @@ steps:
   run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" decide ".specify/workflows/runs/$RUN"
 - id: lane-actions
   type: if
-  condition: '{{ steps.decide.output.data.acts == ''yes'' }}'
+  condition: '{{ steps.select-lane.output.data.acts == ''yes'' }}'
   then:
   - id: act
     type: gate
     verdict_input: act_result
     message: |-
-      The decide step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.
+      The select-lane step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.
 
-      {{ steps.decide.output.data.listing }}
+      {{ steps.select-lane.output.data.listing }}
 
       Do each work item below on this host and record its result in work.json of this cycle's run directory, keyed by item ID, as `{"outcome": "done" or "obstacle", "evidence": "LOCATOR"}`:
 
-      {{ steps.decide.output.data.tasks }}
+      {{ steps.select-lane.output.data.tasks }}
 
       acted: actions.sh ran and work.json records every work item.
     options:
