@@ -53,6 +53,10 @@ class AllocateTest(unittest.TestCase):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for name in (
             "research-review.py",
+            "git-stage.py",
+            "task_graph.py",
+            "pyproject.toml",
+            "uv.lock",
             "research-task.yml",
             "research-plan.yml",
             "writing.yml",
@@ -156,11 +160,12 @@ class AllocateTest(unittest.TestCase):
         )
         return checkout
 
-    def sage(self):
+    def sage(self, tasks=FIXTURES / "allocate/tasks.md"):
         files = {
             f"{SAGE_FEATURE}/{name}": (FIXTURES / "allocate" / name).read_text()
-            for name in ("spec.md", "plan.md", "tasks.md")
+            for name in ("spec.md", "plan.md")
         }
+        files[f"{SAGE_FEATURE}/tasks.md"] = tasks.read_text()
         files["AGENTS.md"] = (FIXTURES / "allocate/AGENTS.md").read_text()
         files[".specify/memory/constitution.md"] = (
             FIXTURES / "allocate/constitution.md"
@@ -617,6 +622,22 @@ class AllocateTest(unittest.TestCase):
             self.allocations()[lean],
             {"state": "tree_error", "reason": forest.read_text().strip()},
         )
+
+    def test_an_itree_task_document_starts_its_first_ready_unit(self):
+        self.sage(FIXTURES / "allocate-order/sage-ready-tasks.md")
+        self.run_record(
+            self.checkout,
+            COMPLETED,
+            "completed",
+            "complete-task",
+            "T001",
+            "research-infrastructure",
+        )
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(entry["action"]["task"], "T003")
 
     def test_a_cycle_starts_a_feature_once(self):
         self.sage()
