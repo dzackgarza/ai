@@ -495,9 +495,8 @@ class AllocateTest(unittest.TestCase):
             + f"speckit-flow next {run_id} --holder chat-a",
         )
 
-    def test_owning_order_sources_select_the_existing_feature_holds(self):
+    def lean_categories(self):
         fixture = FIXTURES / "allocate-order"
-        self.snapshot.write_bytes((fixture / "openmath-lanes.json").read_bytes())
         lean = "dzackgarza/lean-categories"
         first = "specs/001-catalogue-inputs-for-the-cas"
         fifth = "specs/005-catalogue-foundation-and-release"
@@ -527,6 +526,52 @@ class AllocateTest(unittest.TestCase):
             )
         )
         self.answer("itree", ["next", lean, "--json"], selected)
+
+    def test_an_unheld_run_is_handed_in_the_repository_wide_order(self):
+        self.lean_categories()
+        lean = "dzackgarza/lean-categories"
+        first = "specs/001-catalogue-inputs-for-the-cas"
+
+        def unheld(run_id, task):
+            return {
+                "feature": first,
+                "run_id": run_id,
+                "state": "paused",
+                "status": "paused",
+                "step": "execute-task",
+                "tasks": task,
+                "updated": "2026-12-01T00:00:00+00:00",
+                "work_unit": f"{first}:{task}",
+                "workflow": "research-task",
+            }
+
+        lanes = {".": [unheld("49a00349", "T349"), unheld("64a00364", "T364")]}
+        self.snapshot.write_text(
+            json.dumps(
+                {
+                    lean: {
+                        "chats": [],
+                        "lanes": lanes,
+                        "bindings": {},
+                        "reclaim": None,
+                        "disk": None,
+                    }
+                }
+            )
+        )
+        self.allocate()
+        entry = self.allocations()[lean]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(
+            entry["action"], {"kind": "hand", "run_id": "64a00364", "checkout": "."}
+        )
+
+    def test_owning_order_sources_select_the_existing_feature_holds(self):
+        fixture = FIXTURES / "allocate-order"
+        self.snapshot.write_bytes((fixture / "openmath-lanes.json").read_bytes())
+        self.lean_categories()
+        lean = "dzackgarza/lean-categories"
+        first = "specs/001-catalogue-inputs-for-the-cas"
         leaf = "dzackgarza/lean-cas-dsl-leaf-contracts"
         feature = "specs/001-released-contract-v2"
         approved, origin = self.repository(
