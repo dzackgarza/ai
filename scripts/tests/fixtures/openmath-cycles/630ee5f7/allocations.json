@@ -1,0 +1,204 @@
+{
+ "dzackgarza/sage-indefinite-port": {
+  "state": "no_index",
+  "reason": "the snapshot has no lanes or no bindings of dzackgarza/sage-indefinite-port"
+ },
+ "dzackgarza/new-qual-site": {
+  "state": "not_ready",
+  "issue": "https://github.com/dzackgarza/new-qual-site/issues/200",
+  "reason": "an open run holds specs/200-reader-facing-editorial",
+  "held_by": [
+   {
+    "checkout": ".",
+    "run_id": "2c77c43e",
+    "work_unit": "specs/200-reader-facing-editorial:T006",
+    "state": "blocked",
+    "holder": "hi-ektv",
+    "block": "Position 8 is blocked at the new prose-runner boundary: writing run 49628bf9 has no authoring work but source-transfer reassignment fails with \"A general workflow successor requires exhaustion of the same native graph.\" No card edit or publication was made. Fetched main 7f91d6e9f04fb1d197d02e4383b2e6fd47e75897 and card blob 18432b1772764f078141a4c0a108453c6415a873 remain the baseline. Resolve the owner-supported retirement/transition of 49628bf9 to source-transfer; do not submit T006. Evidence: .specify/workflows/runs/49628bf9/work.md and .specify/workflows/refused.json."
+   },
+   {
+    "checkout": ".",
+    "run_id": "369f4aca",
+    "work_unit": "specs/200-reader-facing-editorial:T003:corpus/collections/SRC-ALGEBRA-COMP-FALL-2003/P-ALGCOMP03-01.md",
+    "state": "blocked",
+    "holder": "chat-4d5f78f346",
+    "block": "One NOT-9 item cannot be closed inside this lane: 24 raw square-bracket subgroup-index pairs ([G:A], [A:A\\cap B], [G:B], [B:A\\cap B], [G:A\\cap B], [G:N], [G:H]) remain in mathematics, 2 in the protected statement and 22 in the solution. NOT-9 requires 'the house macro at every delimiter that carries mathematical structure' and lists \\bqty/\\Bqty in the house API, but vocabularies/macros.json (341 entries) defines \\qty and has no \\bqty or \\Bqty key; the bracket-emitting macros it does define (\\invert, \\localize, \\thevector, \\kx, \\kxnz) are semantically unrelated, so none can stand in without changing the rendered notation. Supplying the missing macro requires the pandoc preamble: the local .pandoc/styles/dzg-macros.sty is a 21-line stub with zero \\newcommand definitions, macros.json is generated and may not be hand-edited, and the owner's ruling forbids a new global template or formatter change under this answer. Everything else from the independent reading was applied and re-verified on blob c7473ad1c73c300d65e9c0a4fb7fddc96133392e: the two boxed one-line conclusions are now inline (PR-75); the two index chains and the coset map are now aligned blocks, giving four aligned displays (STYLE-02, PR-77); the raw set braces became \\theset (NOT-9); and the comparison's 4/4 inlining count was corrected to 5/3 (D1). Mathematics unchanged and verified. The independent reader itself directs that, where the macro owner is outside authorization, a blocker be recorded rather than alignment claimed."
+   },
+   {
+    "checkout": ".",
+    "run_id": "47fb4afd",
+    "work_unit": "specs/200-reader-facing-editorial:T008",
+    "state": "stalled",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "49628bf9",
+    "work_unit": "specs/200-reader-facing-editorial:T006:corpus/collections/SRC-ART-ALG-2003-2009-PRELIMS/preliminary-exam-in-algebra-june-11-2008-9-a-m-noon-pp-3-6/P-G4Q25.md",
+    "state": "blocked",
+    "holder": "hi-ektv",
+    "block": "The updated workflow requires source-transfer for this existing-source repair, but this writing graph cannot select it and the runner refuses reassignment without exhaustion of the same graph. Exact failed command and runner output are in work.md. Owner-supported retirement or a runner transition from work-free run 49628bf9 is required; no card edit was made."
+   },
+   {
+    "checkout": ".",
+    "run_id": "58af42a8",
+    "work_unit": "specs/200-reader-facing-editorial:T007",
+    "state": "paused",
+    "holder": "chat-4d5f78f346"
+   },
+   {
+    "checkout": ".",
+    "run_id": "7042b59e",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-G13.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "72819f3f",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-G08.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "829b7ea2",
+    "work_unit": "specs/200-reader-facing-editorial:T001",
+    "state": "blocked",
+    "holder": "chat-3727902290",
+    "block": "Publication completed: commit 55286eed5a16f568177f6967e1d2940d16323f9d on parent 0b6e2829, one path tools/qualc/emit.py, blob 4826fb8069f6 identical to the reviewed file. Hosted consumer did NOT complete: workflow run 49303647821 fails at qc-ci/qc step 23 'Run QC tier' (exit 1, annotation .github:49), so the development workflow's build and deploy jobs are skipped and no site exists for this revision. That failure predates this commit by one: 20bade2dec deployed green, 0b6e2829 and 55286eed both fail qc with identical annotations, and no test pins the changed sentence, so the correction is not the cause. Failure detail unavailable here (job log 403 admin, artifacts 401). Corrected aggregate independently confirmed on the local built catalog: 12 old vs 11 corrected, 504 exam sittings, 12,425 problems, zero exam sources missing an institution row. First unmet prerequisite: the QC tier must pass again, which requires the owner of 0b6e2829 to repair whatever its diagnostic is; until then no deploy of this revision can be observed and complete-render acceptance stays pending."
+   },
+   {
+    "checkout": ".",
+    "run_id": "86598919",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-G10.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "8f9c7a4b",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-H06.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "9bfc9717",
+    "work_unit": "specs/200-reader-facing-editorial:T005",
+    "state": "blocked",
+    "holder": "chat-3727902290",
+    "block": "The prescribed stuck restart cannot be allocated: cycle 09abaeaa allocator exited 1 with new-qual-site is not_ready because an open run holds specs/200-reader-facing-editorial. No task-start line was sent. Existing #200 recovery run f085e881 owns feature-hold reconciliation; resume this task only from an actual allocator line for T005 or a supported native not_ready route."
+   },
+   {
+    "checkout": ".",
+    "run_id": "a9dcac5c",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-G11.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "c28990cb",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-H07.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "c475e480",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-H05.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "d7bc6ce6",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-G09.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   },
+   {
+    "checkout": ".",
+    "run_id": "dabf2415",
+    "work_unit": "specs/200-reader-facing-editorial:T008:corpus/collections/SRC-AZOFF-PROBLEMS-BY-TOPIC/P-AZOFF-G12.md",
+    "state": "paused",
+    "holder": "chat-bb557e308d"
+   }
+  ]
+ },
+ "dzackgarza/lean-cas-dsl-leaf-contracts": {
+  "state": "not_ready",
+  "issue": "https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1",
+  "reason": "an open run holds specs/001-released-contract-v2",
+  "held_by": [
+   {
+    "checkout": ".scratch/plan",
+    "run_id": "e5bbd6a5",
+    "work_unit": "specs/001-released-contract-v2:T005",
+    "state": "review_issued",
+    "holder": "chat-d1e41a5076",
+    "block": "e5bbd6a5 in .scratch/plan is a partial snapshot of the run whose canonical directory is work/planner-t005-575c1e8/.specify/workflows/runs/e5bbd6a5 (status completed; verify-plan-publication verified=true remote_revision=363ba47a). Restored the frozen workflow.yml, request.md, original-request.md and work.md from reviews/7080237732184caa9a3a18ef0a820858 (digests equal request.json files), so the definition now loads. advance received cannot consume the accepted receipt here: research-review.py consume runs git from the project root .scratch/plan, a subdirectory of ~/repo, so its cwd-relative pathspecs resolve under .scratch/plan/specs/... and return {\"verdict\":\"repair\",\"findings\":[\"Reviewed path changed: specs/001-released-contract-v2/plan.md\"]} (from ~/repo the entry equals the reviewed blob 791fcf8...). The receipt was already consumed in the canonical run directory; advancing this copy would record a false repair."
+   }
+  ]
+ },
+ "dzackgarza/sage-extensions": {
+  "state": "no_index",
+  "reason": "the snapshot has no lanes or no bindings of dzackgarza/sage-extensions"
+ },
+ "dzackgarza/sage": {
+  "state": "not_ready",
+  "issue": "https://github.com/dzackgarza/sage/issues/23",
+  "reason": "an open run holds specs/023-research-image-consumer-revisions",
+  "held_by": [
+   {
+    "checkout": ".scratch/sage-23-execution",
+    "run_id": "850a0fdf",
+    "work_unit": "specs/023-research-image-consumer-revisions:T001,T002,T003",
+    "state": "blocked",
+    "holder": "chat-41ddaf2b98",
+    "block": "T003 repair committed (bccc248f4bd: one workflow-resolved MATHLIB_REVISION for the OCI label and both Dockerfiles Lean layers; script validates instead of resolving master; focused validation check recorded). Acceptance now needs the published image: label = /opt/lean-image.json = shared project HEAD = consumer manifest on a real build after this commit. T002 needs the discriminating fixture exercised against an image whose shipped checkout carries sage_extensions.timing. Neither is obtainable here: no unpacked copy of the cited image sha256:a47c58a2… (local tree lacks /opt/lean-image.json, /opt/mathlib, timing.py), the local unpack 6301b4e4 predates timing.py, raw job logs and artifacts return HTTP 401, gh is unauthenticated, the connector has no Actions logs or dispatch, and the owner excludes the 12 GB fetch from the edit loop. A publish run after bccc248f4bd unblocks both."
+   }
+  ]
+ },
+ "dzackgarza/research": {
+  "state": "not_ready",
+  "issue": "https://github.com/dzackgarza/research/issues/797",
+  "reason": "an open run holds specs/797-coble-relative-moduli",
+  "held_by": [
+   {
+    "checkout": ".scratch/wt666",
+    "run_id": "05306e39",
+    "work_unit": "specs/797-coble-relative-moduli:T002:statement",
+    "state": "blocked",
+    "holder": "chat-614b09d3e2",
+    "block": "Native verification external obstacle: both ~/.cache/sage-image/image.json and ~/.cache/sage-image/image.partial.json are absent, so required manifest sha256:a47c58a276f2090d035fad832cb661e074e3c3aa031a2d9fd7870f02faef7d67 is unavailable locally and no pull has been started. Separately, ordinaryYonedaAmalgamation and restriction lemmas are now source-only at 36f698c721aba98983569c6d95f177455962bbf31dabf9ec086f7e64fa85b090, but compatible ordinary-family extraction and the local-IsIso proof for the globalToBaseChange lift remain unproved; flatProjectiveFamilyIsomPresheaf_isSheafFor, IsPrestack and the original T002 proposition have not been delivered. No native check, export or T002 completion is claimed."
+   },
+   {
+    "checkout": ".scratch/wt666",
+    "run_id": "d78df40b",
+    "work_unit": "specs/797-coble-relative-moduli:T003:statement",
+    "state": "blocked",
+    "holder": "chat-988f74f8c8",
+    "block": "The consumer check lake env lean LeanCategories/CobleResearch/RelativeModuli.lean (job jmxqmdszt, log .tmp/relative-moduli/elaboration-1.log) exits 1 before elaboration because installed /opt/mathlib is a7bad5ae42e320dcf36ebf887120108d5239c727, but the owner manifest requires f32678fb6cd34a4a6cd8eb0f89cab6197b079716. The shared package guard in ~/openmath-env/sage-image.py rejects the revision mismatch. Restore that exact installed input and matching metadata, then rerun the module check. No source diagnosis or comparisons completion is established."
+   },
+   {
+    "checkout": ".scratch/wt666",
+    "run_id": "d83af3d9",
+    "work_unit": "specs/797-coble-relative-moduli:T001:statement",
+    "state": "blocked",
+    "holder": "chat-6edd8ae1fe",
+    "block": "The local native check cannot execute its required sandbox: all attempted kernel launches fail at bwrap with \"No permissions to create a new namespace\" in this VM (statement-check.log; run state records Lean paranoid exit 1). The frozen 196,500,548-byte export remains SHA-256 1a63d04d50fed60bb11551a7568c5c68f1962d111751ec6faced4778ddeaba9e from source 1d895c0e03ca3a4bee2541a694530650a4a721eb and was accepted by the supported external paranoid replay (research#797 comment 7653420631; result SHA-256 52b015eb47577d26f6457c20a2aa7ce8f52118d0ca2634db8f6291831f62a858), but the native consumer has not accepted that replay. This is a sandbox/consumer failure, not source-fidelity acceptance or a proof of boundedness."
+   }
+  ]
+ },
+ "dzackgarza/lean-categories": {
+  "state": "not_ready",
+  "issue": "https://github.com/dzackgarza/lean-categories/issues/264",
+  "reason": "no run of specs/010-public-api-functorial-transport records a domain"
+ },
+ "dzackgarza/lattice-database": {
+  "state": "no_index",
+  "reason": "the snapshot has no lanes or no bindings of dzackgarza/lattice-database"
+ }
+}

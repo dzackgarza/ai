@@ -1393,10 +1393,14 @@ Never reopen a delivered task, or resume an owner-paused project.
 ## OpenMath orchestration
 
 The research driver runs [openmath-orchestrator.yml](openmath-orchestrator.yml).
-Each pass of its loop names the state of one lane and performs the one action
-that the state has in the graph: start a review run, resume an idle author,
-repair a failed engine step, record an unsettled proposition for the feature's
-planning authority, or start a ready task. The driver reads lane state from the
+The model chooses no branch. `collect` reads each lane's plain fields; the
+`answer` gate asks only the typed questions that need reading or judgment
+(bool, enum, locator, text, each with an evidence locator); `decide`
+([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
+command lines from those answers; `act` runs them all in one pass, one send
+per chat, with runs in one checkout held back only when they write the same
+files. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this
+decision procedure; `just check-orchestrator-model` runs TLC on it. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
 `~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and
 reclaim report in one call. `speckit-flow allocate` then computes, once per
