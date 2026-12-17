@@ -77,6 +77,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         migration_receipt=False,
         scope_regression_file=None,
         expected_install_error=None,
+        after_publication=None,
     ):
         with tempfile.TemporaryDirectory(
             prefix="ai-install-delivered-", dir="/dev/shm"
@@ -309,6 +310,17 @@ steps:
   strict: true
   run: if just --show install >/dev/null 2>&1; then just install; fi
 """)
+            if after_publication is not None:
+                graph.write_text(
+                    graph.read_text().replace(
+                        "- id: install-delivered\n",
+                        "- id: after-publication\n"
+                        "  type: shell\n"
+                        "  strict: true\n"
+                        f"  run: {after_publication}\n"
+                        "- id: install-delivered\n",
+                    )
+                )
             if missing_authority:
                 graph.write_text(
                     graph.read_text().replace(
@@ -379,6 +391,19 @@ steps:
                     install_stderr.startswith(expected_install_error),
                     install_stderr,
                 )
+            if clean_primary and not success:
+                self.assertIsNotNone(expected_install_error)
+                self.assertNotEqual(finished.returncode, 0)
+                self.assertEqual(state["status"], "failed", state["step_results"])
+                self.assertFalse(
+                    systemctl_calls.exists(),
+                    systemctl_calls.read_text() if systemctl_calls.exists() else "",
+                )
+                self.assertFalse(
+                    bootstrap_calls.exists(),
+                    bootstrap_calls.read_text() if bootstrap_calls.exists() else "",
+                )
+                return
             if clean_primary:
                 self.assertEqual(
                     finished.returncode,
@@ -547,6 +572,34 @@ steps:
         self,
     ):
         self.replay(BASE, True, clean_primary=True)
+
+    def test_clean_primary_install_after_a_later_publication(self):
+        self.replay(
+            BASE,
+            True,
+            clean_primary=True,
+            after_publication="git commit -q --allow-empty -m later-publication && git push -q origin HEAD:refs/heads/main",
+        )
+
+    def test_clean_primary_install_refuses_a_head_without_the_publication(self):
+        self.replay(
+            BASE,
+            False,
+            clean_primary=True,
+            after_publication="git reset -q --hard HEAD^",
+            expected_install_error="Installation refused: Author HEAD does not contain the native publication",
+        )
+
+    def test_clean_primary_install_refuses_a_dirty_checkout_after_a_later_publication(
+        self,
+    ):
+        self.replay(
+            BASE,
+            False,
+            clean_primary=True,
+            after_publication="git commit -q --allow-empty -m later-publication && printf stray > stray.txt",
+            expected_install_error="Installation refused: Unrecognized native scope cannot perform full installation from dirty or isolated checkout",
+        )
 
     def test_repository_timer_scoped_install_without_migration_receipt(self):
         self.replay(
