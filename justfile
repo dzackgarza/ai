@@ -689,6 +689,38 @@ check-allocator-model:
     done
     exit $status
 
+[doc("Model-check the orchestration decision procedure with TLC: Decision and Orchestrator pass; each other config is a witness that the 5.15.0 rules break a property.")]
+check-orchestrator-model:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
+    if [ ! -f "$jar" ]; then
+        mkdir -p "$(dirname "$jar")"
+        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+    fi
+    echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
+    cd "{{ justfile_directory() }}/spec-kit/workflows/openmath-cycle"
+    meta=$(mktemp -d)
+    trap 'trash "$meta"' EXIT
+    status=0
+    for row in Decision:0 OldDecision:12 Orchestrator:0 FixedPriority:13 PerCheckout:12; do
+        IFS=: read -r cfg expected <<< "$row"
+        code=0
+        started=$SECONDS
+        java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
+            -metadir "$meta/$cfg" -config "$cfg.cfg" Orchestrator.tla > "$meta/$cfg.txt" 2>&1 || code=$?
+        echo "$cfg: exit $code, expected $expected, $((SECONDS - started))s"
+        if [ "$code" != "$expected" ]; then
+            cat "$meta/$cfg.txt"
+            status=1
+        fi
+    done
+    exit $status
+
+[doc("Run one Python test file, or one case of it, within 60 seconds.")]
+test-file file case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ file }}" {{ case }}
+
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}

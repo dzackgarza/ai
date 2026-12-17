@@ -1558,7 +1558,7 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
 
 def retired_graph(state: dict, inputs: dict) -> bool:
     return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
-        state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in inputs
+        state["workflow_id"] == "openmath-orchestrator" and "answer_result" not in inputs
     )
 
 
@@ -2415,7 +2415,7 @@ def main() -> None:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
         if retired_mathematical_task(state):
             raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
-        if state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in run_inputs(args.run_id):
+        if state["workflow_id"] == "openmath-orchestrator" and "answer_result" not in run_inputs(args.run_id):
             raise SystemExit("This cycle uses an earlier graph; preserve it and start its successor with --supersede.")
         if args.command == "block" and state["workflow_id"] == "openmath-orchestrator":
             raise SystemExit("A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, and advance the cycle.")

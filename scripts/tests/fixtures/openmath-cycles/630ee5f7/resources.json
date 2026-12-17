@@ -1,0 +1,37 @@
+{
+ "meter": {
+  "captured_at": "2026-12-17T18:02:22.258461+00:00",
+  "team": "o-83ee936b-2fce-4b8e-8fe3-47a0d304034f",
+  "rows": [
+   {
+    "identifier": "OpenMath (5h)",
+    "pct_used": 4.4166690916,
+    "reset_at": "2026-12-17T21:56:33Z",
+    "limit_usd": 500.0
+   },
+   {
+    "identifier": "OpenMath (7d)",
+    "pct_used": 32.1375411148,
+    "reset_at": "2026-12-24T06:55:48Z",
+    "limit_usd": 500.0
+   }
+  ]
+ },
+ "disk": {
+  "available_bytes": 51320205312,
+  "total_bytes": 265400401920,
+  "used_bytes": 211915935744
+ },
+ "agents": [
+  "new-qual-site/chat-3727902290",
+  "new-qual-site/chat-4d5f78f346",
+  "cli-scratch-nested-bwrap/chat-855bced821",
+  "lean-cas-dsl-leaf-contracts/chat-aca252ded2",
+  "lean-cas-dsl-leaf-contracts/chat-d1e41a5076",
+  "research/chat-614b09d3e2",
+  "research/chat-6edd8ae1fe",
+  "research/chat-988f74f8c8",
+  "lean-categories/chat-704c0dbcae",
+  "lean-categories/chat-f6033f1aad"
+ ]
+}
