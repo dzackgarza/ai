@@ -432,7 +432,7 @@ systemctl --user enable --now openmath-cycle.timer
 systemctl --user enable --now repository-issue-cycle.timer
 ```
 
-First enablement requires the valid authoring-checkout receipt; a missing or invalid receipt withholds only that enablement, named with the receipt path on stderr, and the installation continues to exit zero (ai#166). The already-enabled full-delivery repetition requires no migration receipt or new migration decision, but repeats complete readback, linking and idempotent registration. In both cases, finish with separate enabled evidence:
+First enablement requires the valid authoring-checkout receipt; a missing or invalid receipt withholds only that enablement, named with the receipt path on stderr, and the installation continues to exit zero (ai#166). The already-enabled full-delivery repetition requires no migration receipt or new migration decision, but repeats complete readback, linking and idempotent registration. After a valid-receipt first enablement and after a repetition, finish with separate enabled evidence:
 
 ```bash
 test "$(systemctl --user is-enabled repository-issue-cycle.timer)" = enabled

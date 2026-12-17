@@ -448,18 +448,21 @@ install:
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.timer" "{{ home }}/.config/systemd/user/repository-issue-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
         migration_receipt="{{ justfile_directory() }}/.specify/workflows/runs/1012aa27/assert-migrated-receipt.json"
+        enable_repository_timer=true
         if systemctl --user is-enabled repository-issue-cycle.timer >/dev/null 2>&1; then
             :
         elif ! jq -e '.decision == "enable-general-timer" and .old_roots_inactive_and_archived == true and .unfinished_owned_automations == 0 and .returns_consumed_or_replacements_live == true and .attended_unrelated_active_work_preserved == true and .source_preserved == true' "$migration_receipt" >/dev/null 2>&1; then
-            echo "Refusing repository-issue-cycle.timer enablement without assert-migrated receipt: $migration_receipt" >&2
-            exit 1
+            echo "Withholding repository-issue-cycle.timer enablement without assert-migrated receipt: $migration_receipt" >&2
+            enable_repository_timer=false
         fi
         systemctl --user daemon-reload
         systemctl --user enable --now home-clean.timer
         systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
         systemctl --user enable --now openmath-cycle.timer
-        systemctl --user enable --now repository-issue-cycle.timer
+        if [ "$enable_repository_timer" = true ]; then
+            systemctl --user enable --now repository-issue-cycle.timer
+        fi
     fi
     mkdir -p "{{ home }}/.cc-safety-net/rules"
     for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
