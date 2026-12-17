@@ -529,7 +529,14 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             {"later-remote.txt": "current main does not contain the source\n"},
             "Move current main without the legacy source",
         )
+        push_attempts = self.workspace.parent / "legacy-negative-push-attempts"
+        hook = self.workspace / ".git/hooks/pre-push"
+        hook.write_text(
+            f"#!/bin/sh\nprintf 'ordinary push attempted\\n' >> '{push_attempts}'\n"
+        )
+        hook.chmod(0o755)
         self.assert_resume_refused(run, local_candidate, changed_remote)
+        self.assertFalse(push_attempts.exists())
 
     def changed_local_candidate(self, apply_fix: bool) -> tuple[Path, str, str]:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
