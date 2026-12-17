@@ -77,6 +77,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         migration_receipt=False,
         scope_regression_file=None,
         expected_install_error=None,
+        advance_after_audit=False,
     ):
         with tempfile.TemporaryDirectory(
             prefix="ai-install-delivered-", dir="/dev/shm"
@@ -304,6 +305,19 @@ steps:
   strict: true
   output_format: json
   run: git push origin HEAD:refs/heads/main >&2 && printf '{"published":"%s"}\\n' "$(git rev-parse HEAD)"
+- id: advance-after-publication
+  type: shell
+  strict: true
+  output_format: json
+  run: |
+    advanced=0
+    if [ "${ADVANCE_AFTER_AUDIT:-0}" = 1 ]; then
+      printf 'later accepted history\n' > later.txt
+      git add later.txt
+      git commit -qm 'Advance after accepted publication'
+      advanced=1
+    fi
+    printf '{"advanced":%s}\n' "$advanced"
 - id: install-delivered
   type: shell
   strict: true
@@ -325,6 +339,7 @@ steps:
                 "SPECIFY_INIT_DIR": str(candidate),
                 "SPECKIT_WORKFLOW_RUN_ID": RUN,
                 "REPO": str(primary),
+                "ADVANCE_AFTER_AUDIT": "1" if advance_after_audit else "0",
             }
             for name in (
                 "GIT_INDEX_FILE",
@@ -483,6 +498,11 @@ steps:
                     (primary / regression).read_bytes(),
                     (candidate / regression).read_bytes(),
                 )
+                if scope_regression_file is not None:
+                    self.assertEqual(
+                        (primary / scope_regression_file).read_bytes(),
+                        (candidate / scope_regression_file).read_bytes(),
+                    )
                 if self_delivery:
                     self.assertEqual(
                         (primary / "justfile").read_bytes(),
@@ -535,6 +555,16 @@ steps:
             scope_path="spec-kit/workflows/git-stage.py",
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
+        )
+
+    def test_scoped_conflict_resolution_installs_after_publication_advances(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="spec-kit/workflows/git-stage.py",
+            scope_text="accepted conflict support\n",
+            scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
+            advance_after_audit=True,
         )
 
     def test_missing_native_authority_refuses(self):
