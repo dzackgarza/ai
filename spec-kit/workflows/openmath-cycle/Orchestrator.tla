@@ -50,7 +50,7 @@ Route(f) == IF f.routed THEN "wait_dependency" ELSE "work"
 Review(a) == IF a.reviewer = "new" THEN "new" ELSE "send"
 
 Decide(f, a) ==
-    CASE f.workflow = "maintenance" /\ f.state \in {"unsettled", "retired_workflow", "exhausted", "failed"} -> Planning(a)
+    CASE f.workflow = "maintenance" /\ f.state \in {"unsettled", "retired_workflow", "exhausted", "failed"} -> Route(f)
       [] f.workflow = "maintenance" ->
             IF f.state = "blocked" /\ f.presence = "idle" /\ f.maintenanceFree /\ ~f.refused
             THEN "recover" ELSE "wait_maintenance"
