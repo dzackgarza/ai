@@ -593,9 +593,9 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ "{{ case }}" == "OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor" ]]; then
-        uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+        uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     else
-        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     fi
 
 [doc("Exercise the native scoped installation boundary in a disposable checkout.")]

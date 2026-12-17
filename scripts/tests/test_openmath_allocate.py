@@ -590,6 +590,34 @@ class AllocateTest(unittest.TestCase):
             },
         )
 
+    def test_an_itree_diagnostic_on_stdout_is_the_tree_error_reason(self):
+        forest = FIXTURES / "allocate-tree/itree-next-forest.txt"
+        stub = self.home / "bin/itree"
+        stub.write_text(
+            "#!/usr/bin/env python3\nimport sys\n"
+            f"sys.stdout.write(open({str(forest)!r}).read())\nsys.exit(2)\n"
+        )
+        stub.chmod(0o755)
+        lean = "dzackgarza/lean-categories"
+        self.snapshot.write_text(
+            json.dumps(
+                {
+                    lean: {
+                        "chats": [],
+                        "lanes": {},
+                        "bindings": {},
+                        "reclaim": None,
+                        "disk": None,
+                    }
+                }
+            )
+        )
+        self.allocate()
+        self.assertEqual(
+            self.allocations()[lean],
+            {"state": "tree_error", "reason": forest.read_text().strip()},
+        )
+
     def test_a_cycle_starts_a_feature_once(self):
         self.sage()
         self.run_record(

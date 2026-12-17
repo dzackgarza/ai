@@ -164,16 +164,47 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 )
                 self.assertEqual((run / "workflow.yml").read_bytes(), original)
 
-    def commission(self, identity, workflow, env=None):
+    def test_a_writing_run_at_intake_passes_to_the_workflow_its_intake_names(self):
+        identity = "transfer a supplied manuscript"
+        investigation = self.commission(identity, "writing")
+        result, state = self.flow("start", "--workflow", "writing", identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        predecessor = state["run_id"]
+        result, state = self.flow(
+            "advance", predecessor, state["occurrence_id"], "reject"
+        )
+        self.assertEqual(
+            (state["status"], state["current_step_id"]), ("paused", "intake")
+        )
+        self.commission(identity, "source-transfer", investigation=investigation)
+        result, successor = self.flow(
+            "start",
+            "--workflow",
+            "source-transfer",
+            "--supersede",
+            predecessor,
+            identity,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            (successor["workflow_id"], successor["supersedes"]),
+            ("source-transfer", predecessor),
+        )
+        result, recovered = self.flow("next", predecessor)
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+
+    def commission(self, identity, workflow, env=None, investigation=None):
         issue = (
             identity
             if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity)
             else "dzackgarza/fixture#1"
         )
-        result, investigation = self.flow(
-            "start", "--workflow", "systemic-investigation", identity, env=env
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        if investigation is None:
+            result, started = self.flow(
+                "start", "--workflow", "systemic-investigation", identity, env=env
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            investigation = started["run_id"]
         remote = subprocess.run(
             ["git", "remote", "get-url", "origin"],
             cwd=self.workspace,
@@ -205,7 +236,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         else:
             delivery = {"kind": "existing-workflow-delivery", "workflow": workflow}
         sealed = fixture_commission(
-            investigation_run=investigation["run_id"],
+            investigation_run=investigation,
             issue=issue,
             workflow=workflow,
             checkout=self.workspace.resolve(),
@@ -218,12 +249,12 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             },
             delivery=delivery,
         )
-        directory = self.workspace / ".specify/workflows/runs" / investigation["run_id"]
+        directory = self.workspace / ".specify/workflows/runs" / investigation
         (directory / "commission.json").write_text(
             json.dumps(sealed, sort_keys=True) + "\n"
         )
         (directory / "invalidation.json").unlink(missing_ok=True)
-        return investigation["run_id"]
+        return investigation
 
     def flow(self, *args, env=None):
         merged = {**os.environ, **(env or {})}
