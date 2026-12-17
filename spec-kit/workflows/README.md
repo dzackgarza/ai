@@ -708,6 +708,12 @@ another repository through the routing task of
 [Native Git checkpoints](#native-git-checkpoints), never by a wait in prose.
 For `owner-sdd`, compare every required capability with the declared itree
 prerequisites. The graph check can only see edges the planner recorded.
+The converse holds too: each declared prerequisite names the capability that
+the consumer uses from its provider, from the consumer's own text and
+acceptance. A prerequisite whose provider supplies nothing that the consumer
+uses is a holding finding; the correction deletes the edge. The format already
+refuses a prerequisite that is not a task, so an edge between two real tasks
+that the work does not need can only be found here.
 
 For a frozen feature run that predates plan review, retain its identity
 and obtain this review before the next task generation or implementation
