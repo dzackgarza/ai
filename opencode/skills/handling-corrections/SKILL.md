@@ -32,7 +32,9 @@ specification or check that let the behaviour through, with an executable check 
 the owning specification calls for one, and repair the instance with it. A note in
 session memory, an instruction to one thread, or a ban on the offending wording is not
 the fix. When the owner says a constraint was never theirs, remove it from the artifact
-and fix what let it in; its provenance is not a question to put to the owner.
+and fix what let it in; its provenance is not a question to put to the owner. Do not
+commission a look-back audit for other constraints the owner "really" meant: no agent
+holds the owner's full discussion history.
 
 ## Corrections are forward edits
 

@@ -409,6 +409,20 @@ Use `itree` for governed closure and placement; tree validity is not issue valid
 
 For research issues, apply the mandatory Research preservation rule in `AGENTS.global.md` at every disposition and handoff. Read the full discussion and integrate its substantive mathematical findings at the maintained source owners before closing, transferring, retiring or handing off the issue. Inspect the actual published source, not merely a closure checklist, commit count, comment, or reference to the discussion. Existing source can be reused when it already contains the mathematics; recover missing content rather than creating a duplicate report. Completion requires the original objective as well as preservation; a failed proof attempt or a transfer cannot discharge an assigned proof. This obligation applies even when the issue predates the templates or omits the requirement.
 
+Coherence is a judgment, not a proxy. An issue is incoherent when its own text does
+not hold together as work: claims that contradict each other or the source, a refuted
+premise, or meta-discussion of the issue's own process that leads to no result. Age, length, label count or number of goals is not the test. Repair an
+incoherent issue in place: its body states the valid need coherently, and the text
+that made it incoherent is replaced, since that text actively misleads. Keep every
+correct requirement and all its detail. Never shorten an issue or cut it down to a
+single objective with a single check for the sake of length: its readers are agents
+with large context, and the measure is whether the text is correct and coherent.
+
+An open issue in an archived repository is not irrelevant by default. Triage each one:
+forward-port (still relevant: name the successor repository and link its equivalent
+issue, or file one there) or obviated (name the repository, issue or design that
+replaced it). Archival changes where the work lives, not whether it is needed.
+
 A replacement runner may make a defect of the retired runner moot, but it does
 not answer a study of the quality of the reviews that agents produce. A report
 whose alleged failure never occurred and which has no other intended outcome

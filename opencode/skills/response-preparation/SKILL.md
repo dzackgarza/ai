@@ -72,3 +72,9 @@ Only what the user needs and cannot already see:
 - errors or surprises the user should know about;
 - divergences between what was asked and what was done;
 - remaining mandatory work in the overall task.
+
+A report to the owner names each problem in words, never by an issue number alone. It
+carries real changes landed or in progress and the completion status, stated first. It
+never carries commit, branch, working-tree or check-run status. Remaining required work goes to
+its owner, an agent unless no agent can act, and is named as remaining with that owner; the
+report does not narrate the process behind it.
