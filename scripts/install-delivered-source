@@ -59,6 +59,7 @@ SCOPED = {
     REPOSITORY_REAPER, 'scripts/tests/test_repository_issue_cycle_reap.py',
     'dotfiles/systemd/repository-issue-cycle.service', REPOSITORY_TIMER,
     'scripts/tests/test_repository_issue_cycle.py',
+    'spec-kit/workflows/openmath-cycle.py',
     'spec-kit/workflows/openmath-orchestrator.yml', 'spec-kit/workflows/coordinate-workstream.yml',
     'dotfiles/systemd/openmath-cycle.service',
     'scripts/tests/test_openmath_orchestrator.py', 'scripts/tests/test_openmath_allocate.py',
