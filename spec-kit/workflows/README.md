@@ -310,6 +310,15 @@ OpenMath cycle sends the idle holder of a `review_issued` lane
 a refusal hands the run to its holder and, after two handovers, the lane is
 `stalled` and goes to recovery.
 
+A cycle that cannot deliver a recovery action (the upload, its readback or
+the send fails) records an `uncertain` wait and retries in the next cycle.
+When the same operation fails again, the cycle files the cause as one open
+issue in dzackgarza/ai, found again by the digest in its title, and the
+wait carries that issue's URL as `filed`; `check-returns` refuses a
+repeated uncertain wait without it. Each stalled item therefore ends a cycle
+delivered to a live holder, deferred behind an older lane of that holder, or
+waiting on a routed and filed cause.
+
 For an assignment requiring a run under [Mandatory scope](#mandatory-scope-and-initialization),
 start or recover it before doing the assigned work. Read the returned gate or use
 `next`. Perform each complete
