@@ -6,6 +6,11 @@ and interrupts the turn of every such session that is still busy.
 
 With the wake operation it first fast-forwards the ai checkout the cycle reads its workflow graphs
 from, then measures the fleet and starts a cycle session only when the measurement is actionable.
+When the session ends, the wake posts its result to the cycle results issue on GitHub: the ai
+revision, the measured allocations, how the session ended, and every orchestrator run whose status
+changed, with its step outcomes, allocations, decisions and receipts. A wake that runs no session
+posts only when its measured allocations differ from the last ones it posted. The run records stay
+on the host; the issue is where they can be read from anywhere.
 """
 
 import argparse
@@ -13,7 +18,10 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import TypedDict, cast
 
@@ -25,6 +33,13 @@ AI_CHECKOUT = Path("/home/dzack/ai")
 LANES_SCRIPT = Path("/home/dzack/ai/scripts/openmath-lanes")
 SPECKIT_FLOW = Path("/home/dzack/ai/scripts/speckit-flow")
 STATE_DIR = Path("/home/dzack/.local/state/openmath-orchestrator/preflight")
+GITHUB_API = "https://api.github.com"
+RESULTS_REPOSITORY = "dzackgarza/openmath-status"
+RESULTS_ISSUE = 49
+CYCLE_WORKFLOW = "openmath-orchestrator"
+COMMENT_LIMIT = 60000
+FIELD_LIMIT = 400
+FIRST_PUBLICATION_WINDOW = 3 * 3600
 PROMPT = (
     "Run the next OpenMath orchestration cycle from current repository state. "
     "Work and run CLI commands from /home/dzack/gitclones/openmath-status. "
@@ -51,6 +66,249 @@ class PreflightReport:
     snapshot: str
     allocations: str
     ai_sync: str
+    published: str = ""
+
+
+@dataclass(frozen=True)
+class Publication:
+    """Where a wake posts its result: one comment per wake on one GitHub issue."""
+
+    repository: str
+    issue: int
+    api: str = GITHUB_API
+    token: str = ""
+
+
+def github_token(publication: Publication) -> str:
+    if publication.token:
+        return publication.token
+    return run_command(["gh", "auth", "token"], cwd=Path.home(), timeout=60).strip()
+
+
+def post_comment(publication: Publication, body: str) -> str:
+    """Create an issue comment (POST /repos/{owner}/{repo}/issues/{issue_number}/comments)."""
+    request = urllib.request.Request(
+        f"{publication.api}/repos/{publication.repository}/issues/{publication.issue}/comments",
+        data=json.dumps({"body": body}).encode(),
+        method="POST",
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {github_token(publication)}",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "openmath-cycle-reap",
+        },
+    )
+    with urllib.request.urlopen(request, timeout=60) as response:
+        if response.status != 201:
+            raise RuntimeError(f"comment creation answered {response.status}")
+        return str(json.loads(response.read())["html_url"])
+
+
+def clip(text: object, limit: int = FIELD_LIMIT) -> str:
+    flat = " ".join(str(text).split()).replace("|", "\\|")
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def read_json(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def holders(allocation: Allocation | dict) -> str:
+    held = allocation.get("held_by") or []
+    return ", ".join(
+        str(entry.get("run_id") or entry) if isinstance(entry, dict) else str(entry)
+        for entry in held
+    )
+
+
+def allocation_table(allocations: object) -> list[str]:
+    if not isinstance(allocations, dict) or not allocations:
+        return ["No allocations were recorded."]
+    rows = ["| repository | state | held by | reason |", "| --- | --- | --- | --- |"]
+    for repository, allocation in sorted(allocations.items()):
+        entry = allocation if isinstance(allocation, dict) else {}
+        rows.append(
+            f"| {repository} | {clip(entry.get('state', ''))} | {clip(holders(entry))} "
+            f"| {clip(entry.get('reason') or entry.get('feature') or '')} |"
+        )
+    return rows
+
+
+def decision_detail(need: dict) -> str:
+    wait = need.get("wait")
+    if isinstance(wait, dict):
+        return f"{wait.get('kind', '')}: {wait.get('evidence', '')}"
+    for field in ("work", "line", "command"):
+        if need.get(field):
+            return str(need[field])
+    return ""
+
+
+def run_section(directory: Path, state: dict) -> list[str]:
+    run_id = state.get("run_id", directory.name)
+    updated = datetime.fromtimestamp(
+        (directory / "state.json").stat().st_mtime, UTC
+    ).isoformat(timespec="seconds")
+    lines = [
+        f"### Cycle run `{run_id}`: {state.get('status', 'unknown')}",
+        "",
+        f"Last change {updated}.",
+    ]
+    steps = state.get("step_results") or {}
+    if steps:
+        lines.append(
+            "Steps: "
+            + ", ".join(
+                f"`{step}` {result.get('status', '?') if isinstance(result, dict) else '?'}"
+                for step, result in steps.items()
+            )
+            + "."
+        )
+    current = state.get("current_step_id")
+    if state.get("status") not in {"completed"} and current:
+        failed = steps.get(current) if isinstance(steps, dict) else None
+        output = failed.get("output") if isinstance(failed, dict) else None
+        detail = ""
+        if isinstance(output, dict):
+            detail = str(output.get("stderr") or output.get("error") or "")
+        lines.append(
+            f"Stopped at `{current}`"
+            + (f": {clip(detail[-1500:], 1500)}" if detail else ".")
+        )
+    lines += [
+        "",
+        "Allocations:",
+        "",
+        *allocation_table(read_json(directory / "allocations.json")),
+    ]
+    plan = read_json(directory / "plan.json")
+    decisions = plan.get("decisions") if isinstance(plan, dict) else None
+    lines += ["", "Decisions:", ""]
+    if isinstance(decisions, dict) and decisions:
+        lines += [
+            "| lane | repository | run | lane state | decision | detail |",
+            "| --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, need in decisions.items():
+            entry = need if isinstance(need, dict) else {}
+            lines.append(
+                f"| {clip(key, 120)} | {clip(entry.get('repository', ''))} | {clip(entry.get('run_id') or '')} "
+                f"| {clip(entry.get('state', ''))} | {clip(entry.get('kind', ''))} | {clip(decision_detail(entry))} |"
+            )
+    else:
+        lines.append("No decisions were recorded.")
+    work = read_json(directory / "work.json")
+    if isinstance(work, dict) and work:
+        lines += ["", "Work results:", ""]
+        for key, result in work.items():
+            lines.append(f"- `{clip(key, 120)}`: {clip(result)}")
+    receipts = read_json(directory / "receipts.json")
+    if isinstance(receipts, dict) and receipts:
+        lines += ["", "Dispatch receipts:", ""]
+        for key, receipt in receipts.items():
+            entry = receipt if isinstance(receipt, dict) else {}
+            wait = entry.get("wait")
+            outcome = (
+                f"waits ({wait.get('kind')}): {wait.get('evidence')}"
+                if isinstance(wait, dict)
+                else entry.get("outcome", receipt)
+            )
+            lines.append(f"- `{clip(key, 120)}`: {clip(outcome)}")
+    return lines
+
+
+def changed_runs(
+    checkout: Path, published: dict[str, str], first: bool
+) -> list[tuple[Path, dict, str]]:
+    """Orchestrator runs whose status or step differs from what the issue last showed."""
+    changed = []
+    now = datetime.now(UTC).timestamp()
+    for path in sorted((checkout / ".specify/workflows/runs").glob("*/state.json")):
+        state = read_json(path)
+        if not isinstance(state, dict) or state.get("workflow_id") != CYCLE_WORKFLOW:
+            continue
+        mark = f"{state.get('status')}@{state.get('current_step_id')}"
+        if published.get(path.parent.name) == mark:
+            continue
+        if first and now - path.stat().st_mtime > FIRST_PUBLICATION_WINDOW:
+            published[path.parent.name] = mark
+            continue
+        changed.append((path.parent, state, mark))
+    return sorted(changed, key=lambda item: (item[0] / "state.json").stat().st_mtime)
+
+
+def publish(
+    publication: Publication,
+    state_dir: Path,
+    checkout: Path,
+    ai_sync: str,
+    allocations: dict[str, Allocation],
+    actionable: bool,
+    session: str,
+) -> str:
+    """Post this wake's result. Returns the comment URL, "unchanged", or the failure."""
+    record_path = state_dir / "published.json"
+    record = read_json(record_path)
+    first = not isinstance(record, dict)
+    record = record if isinstance(record, dict) else {}
+    runs: dict[str, str] = dict(record.get("runs") or {})
+    measured = json.dumps(
+        {
+            name: [entry.get("state"), holders(entry)]
+            for name, entry in sorted(allocations.items())
+        },
+        sort_keys=True,
+    )
+    changed = changed_runs(checkout, runs, first)
+    if not actionable and not changed and record.get("allocations") == measured:
+        record["runs"] = runs
+        record_path.write_text(json.dumps(record, indent=1), encoding="utf-8")
+        return "unchanged"
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    lines = [
+        f"## Wake {now}",
+        "",
+        f"ai checkout: {ai_sync}.",
+        f"Session: {session}.",
+        "",
+        "Measured allocations:",
+        "",
+        *allocation_table(allocations),
+        "",
+    ]
+    if changed:
+        for directory, state, _ in changed:
+            lines += run_section(directory, state) + [""]
+    else:
+        lines.append("No orchestrator run changed status since the last result.")
+    body = "\n".join(lines)
+    if len(body) > COMMENT_LIMIT:
+        body = (
+            body[: COMMENT_LIMIT - 80]
+            + "\n\n(The result is cut here at the comment size limit.)"
+        )
+    try:
+        url = post_comment(publication, body)
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        urllib.error.URLError,
+    ) as error:
+        print(f"cycle result not published: {error}", file=sys.stderr)
+        return f"failed: {error}"
+    for directory, _, mark in changed:
+        runs[directory.name] = mark
+    record_path.write_text(
+        json.dumps({"allocations": measured, "runs": runs, "last": url}, indent=1),
+        encoding="utf-8",
+    )
+    return url
 
 
 def api_request(*request: str) -> str:
@@ -248,12 +506,26 @@ def wake(
     speckit_flow_path: Path,
     state_dir: Path,
     ai_checkout: Path,
+    publication: Publication | None = None,
 ) -> PreflightReport:
     ai_sync = sync_ai(ai_checkout)
     snapshot, allocations, snapshot_path, allocations_path = preflight(
         checkout, lanes_script, speckit_flow_path, state_dir
     )
     if not preflight_actionable(snapshot, allocations):
+        published = (
+            publish(
+                publication,
+                state_dir,
+                checkout,
+                ai_sync,
+                allocations,
+                False,
+                "none started: nothing is actionable",
+            )
+            if publication
+            else ""
+        )
         return PreflightReport(
             actionable=False,
             created_session=False,
@@ -261,22 +533,37 @@ def wake(
             snapshot=str(snapshot_path),
             allocations=str(allocations_path),
             ai_sync=ai_sync,
+            published=published,
         )
-    run_command(
-        [
-            OPENCODE,
-            "run",
-            "--agent",
-            "orchestrator",
-            "--model",
-            MODEL,
-            "--archived",
-            "--title",
-            TITLE,
-            PROMPT,
-        ],
-        cwd=checkout,
-        timeout=None,
+    session = "ended"
+    try:
+        run_command(
+            [
+                OPENCODE,
+                "run",
+                "--agent",
+                "orchestrator",
+                "--model",
+                MODEL,
+                "--archived",
+                "--title",
+                TITLE,
+                PROMPT,
+            ],
+            cwd=checkout,
+            timeout=None,
+        )
+    except (RuntimeError, OSError) as error:
+        session = f"failed: {clip(error, 1500)}"
+        if publication:
+            publish(
+                publication, state_dir, checkout, ai_sync, allocations, True, session
+            )
+        raise
+    published = (
+        publish(publication, state_dir, checkout, ai_sync, allocations, True, session)
+        if publication
+        else ""
     )
     return PreflightReport(
         actionable=True,
@@ -285,6 +572,7 @@ def wake(
         snapshot=str(snapshot_path),
         allocations=str(allocations_path),
         ai_sync=ai_sync,
+        published=published,
     )
 
 
@@ -299,6 +587,9 @@ def main() -> None:
         parser.add_argument("--speckit-flow", default=str(SPECKIT_FLOW))
         parser.add_argument("--state-dir", default=str(STATE_DIR))
         parser.add_argument("--ai-checkout", default=str(AI_CHECKOUT))
+        parser.add_argument("--results-repository", default=RESULTS_REPOSITORY)
+        parser.add_argument("--results-issue", type=int, default=RESULTS_ISSUE)
+        parser.add_argument("--github-api", default=GITHUB_API)
         args = parser.parse_args()
         report = wake(
             Path(args.checkout),
@@ -306,6 +597,7 @@ def main() -> None:
             Path(args.speckit_flow),
             Path(args.state_dir),
             Path(args.ai_checkout),
+            Publication(args.results_repository, args.results_issue, args.github_api),
         )
         print(
             json.dumps(
@@ -316,6 +608,7 @@ def main() -> None:
                     "snapshot": report.snapshot,
                     "allocations": report.allocations,
                     "ai_sync": report.ai_sync,
+                    "published": report.published,
                 }
             )
         )

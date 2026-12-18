@@ -1,17 +1,25 @@
 import json
+import os
 import runpy
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Self
 
 SCRIPT = Path(__file__).resolve().parents[1] / "openmath-cycle-reap"
 
 
 def git(*argv: str, cwd: Path) -> str:
     return subprocess.run(
-        ["git", "-c", "core.hooksPath=/dev/null", *argv], cwd=cwd, check=True, capture_output=True, text=True
+        ["git", "-c", "core.hooksPath=/dev/null", *argv],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
 
 
@@ -30,6 +38,111 @@ def ai_checkouts(root: Path) -> tuple[Path, Path]:
     git("config", "user.email", "fixture@example.invalid", cwd=clone)
     git("config", "user.name", "fixture", cwd=clone)
     return origin, clone
+
+
+class IssueCommentsServer:
+    """GitHub REST API with fixed data: create an issue comment, as the published OpenAPI description defines it.
+
+    POST /repos/{owner}/{repo}/issues/{issue_number}/comments takes a JSON object whose required
+    `body` is a string, answers 201 with an issue-comment object, 404 for an unknown issue, 401
+    without a bearer token, and 422 for a request body that is not valid. `failures` answers that
+    many requests with 503 first.
+    """
+
+    def __init__(self, repository: str, issue: int, failures: int = 0) -> None:
+        self.comments: list[dict] = []
+        self.failures = failures
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args: object) -> None:
+                return
+
+            def answer(self, status: int, payload: dict) -> None:
+                data = json.dumps(payload).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length)
+                if self.path != f"/repos/{repository}/issues/{issue}/comments":
+                    self.answer(
+                        404,
+                        {
+                            "message": "Not Found",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "404",
+                        },
+                    )
+                    return
+                if not (self.headers.get("Authorization") or "").startswith("Bearer "):
+                    self.answer(
+                        401,
+                        {
+                            "message": "Requires authentication",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "401",
+                        },
+                    )
+                    return
+                if owner.failures:
+                    owner.failures -= 1
+                    self.answer(
+                        503,
+                        {
+                            "message": "Service Unavailable",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "503",
+                        },
+                    )
+                    return
+                try:
+                    request = json.loads(raw)
+                except ValueError:
+                    request = None
+                if not isinstance(request, dict) or not isinstance(
+                    request.get("body"), str
+                ):
+                    self.answer(
+                        422,
+                        {
+                            "message": "Validation Failed",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "422",
+                        },
+                    )
+                    return
+                number = 4000 + len(owner.comments)
+                comment = {
+                    "id": number,
+                    "node_id": f"IC_fixture{number}",
+                    "url": f"https://api.github.com/repos/{repository}/issues/comments/{number}",
+                    "html_url": f"https://github.com/{repository}/issues/{issue}#issuecomment-{number}",
+                    "body": request["body"],
+                    "user": {"login": "dzackgarza", "id": 1, "type": "User"},
+                    "created_at": "2026-12-18T08:00:00Z",
+                    "updated_at": "2026-12-18T08:00:00Z",
+                    "issue_url": f"https://api.github.com/repos/{repository}/issues/{issue}",
+                    "author_association": "OWNER",
+                }
+                owner.comments.append(comment)
+                self.answer(201, comment)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self) -> Self:
+        self.thread.start()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.server.shutdown()
+        self.server.server_close()
 
 
 class OpenMathCycleReapTest(unittest.TestCase):
@@ -310,6 +423,194 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         self.assertEqual(
             runpy.run_path(str(SCRIPT))["AI_CHECKOUT"], Path("/home/dzack/ai")
         )
+
+    def test_each_wake_posts_its_result_where_it_can_be_read_off_the_host(self):
+        """The cycle's allocations and step outcomes reach GitHub without anyone on the host.
+
+        A wake that runs a session posts one comment: the ai revision, the measured allocations,
+        how the session ended, and each orchestrator run whose status changed, with its steps,
+        allocations, decisions and receipts. A run already shown is not shown again. A failed post
+        leaves the runs unshown, so the next wake carries them. A wake with nothing actionable
+        posts only when its allocations differ from the last posted ones.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue, failures=1) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            runs = checkout / ".specify/workflows/runs"
+            runs.mkdir(parents=True)
+            old = runs / "0ld00000"
+            old.mkdir()
+            (old / "state.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "0ld00000",
+                        "workflow_id": "openmath-orchestrator",
+                        "status": "completed",
+                        "step_results": {},
+                    }
+                )
+            )
+            os.utime(old / "state.json", (1, 1))
+            other = runs / "07he0000"
+            other.mkdir()
+            (other / "state.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "07he0000",
+                        "workflow_id": "review",
+                        "status": "failed",
+                        "step_results": {},
+                    }
+                )
+            )
+            snapshot_file = root / "snapshot.json"
+            snapshot_file.write_text(
+                json.dumps(
+                    {
+                        "dzackgarza/lean-cas-dsl-leaf-contracts": {
+                            "lanes": {".": [{"run_id": "d709e669", "state": "paused"}]}
+                        }
+                    }
+                )
+            )
+            allocations = {
+                "dzackgarza/lean-cas-dsl-leaf-contracts": {
+                    "state": "held",
+                    "reason": "an open run holds specs/001-leaf",
+                    "held_by": [{"run_id": "d709e669"}],
+                },
+                "dzackgarza/lean-categories": {
+                    "state": "not_ready",
+                    "reason": "itree next names #264",
+                },
+            }
+            allocations_file = root / "allocations.json"
+            allocations_file.write_text(json.dumps(allocations))
+            lanes = root / "openmath-lanes"
+            lanes.write_text(
+                f"#!{sys.executable} -IS\nprint(open({str(snapshot_file)!r}).read())\n"
+            )
+            lanes.chmod(0o755)
+            flow = root / "speckit-flow"
+            flow.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                f"target.write_text(open({str(allocations_file)!r}).read())\n"
+            )
+            flow.chmod(0o755)
+            cycle = {
+                "run_id": "c4c1e000",
+                "workflow_id": "openmath-orchestrator",
+                "status": "completed",
+                "current_step_id": "cycle-action-evidence",
+                "step_results": {
+                    "collect": {"type": "shell", "status": "completed", "output": {}},
+                    "dispatch": {"type": "shell", "status": "completed", "output": {}},
+                },
+            }
+            plan = {
+                "decisions": {
+                    "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669": {
+                        "repository": "dzackgarza/lean-cas-dsl-leaf-contracts",
+                        "run_id": "d709e669",
+                        "state": "paused",
+                        "kind": "send",
+                        "line": "speckit-flow next d709e669 --holder chat-a",
+                    },
+                    "repository:dzackgarza/lean-categories": {
+                        "repository": "dzackgarza/lean-categories",
+                        "run_id": "",
+                        "state": "not_ready",
+                        "kind": "wait",
+                        "wait": {"kind": "planning", "evidence": "#264 | first"},
+                    },
+                }
+            }
+            receipts = {"d709e669": {"outcome": "delivered", "message_id": "m1"}}
+            opencode = root / "opencode"
+            opencode.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import json\n"
+                "from pathlib import Path\n"
+                f"run = Path({str(runs / 'c4c1e000')!r})\n"
+                "run.mkdir(exist_ok=True)\n"
+                f"(run / 'state.json').write_text(json.dumps({cycle!r}))\n"
+                f"(run / 'allocations.json').write_text(json.dumps({allocations!r}))\n"
+                f"(run / 'plan.json').write_text(json.dumps({plan!r}))\n"
+                f"(run / 'receipts.json').write_text(json.dumps({receipts!r}))\n"
+            )
+            opencode.chmod(0o755)
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+
+            failed = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertTrue(failed.published.startswith("failed: "), failed.published)
+            self.assertEqual(github.comments, [])
+
+            first = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(len(github.comments), 1)
+            self.assertEqual(first.published, github.comments[0]["html_url"])
+            body = github.comments[0]["body"]
+            for shown in (
+                "Session: ended.",
+                "| dzackgarza/lean-cas-dsl-leaf-contracts | held | d709e669 | an open run holds specs/001-leaf |",
+                "### Cycle run `c4c1e000`: completed",
+                "`collect` completed, `dispatch` completed",
+                "| send | speckit-flow next d709e669 --holder chat-a |",
+                "| wait | planning: #264 \\| first |",
+                "- `d709e669`: delivered",
+            ):
+                self.assertIn(shown, body)
+            self.assertNotIn("0ld00000", body)
+            self.assertNotIn("07he0000", body)
+
+            namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(len(github.comments), 2)
+            self.assertNotIn("c4c1e000", github.comments[1]["body"])
+            self.assertIn(
+                "No orchestrator run changed status", github.comments[1]["body"]
+            )
+
+            snapshot_file.write_text(
+                json.dumps(
+                    {"dzackgarza/lean-cas-dsl-leaf-contracts": {"lanes": {".": []}}}
+                )
+            )
+            quiet = {
+                "dzackgarza/lean-categories": {
+                    "state": "not_ready",
+                    "reason": "itree next names #264",
+                }
+            }
+            allocations_file.write_text(json.dumps(quiet))
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertFalse(report.actionable)
+            self.assertEqual(len(github.comments), 3)
+            self.assertIn("Session: none started", github.comments[2]["body"])
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertEqual((report.published, len(github.comments)), ("unchanged", 3))
+
+        script = runpy.run_path(str(SCRIPT))
+        self.assertEqual(script["RESULTS_REPOSITORY"], repository)
+        self.assertGreater(script["RESULTS_ISSUE"], 0)
 
     def test_mutation_response_contract(self):
         cycles = [
