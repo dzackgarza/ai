@@ -9,7 +9,6 @@ import shlex
 import subprocess
 import sys
 import tempfile
-import time
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -36,7 +35,6 @@ class Operation(StrEnum):
     ASSIGN = "assign"
     ADMIT = "admit-unit"
     VALIDATE = "validate-tasks"
-    PREPARE = "prepare-focused"
     COMMIT = "commit"
     PUSH = "push"
 
@@ -94,10 +92,6 @@ def units(text: str) -> list[dict]:
             members[-1].append(box[2])
         elif found and line.startswith("Paths:") and not found[-1]["paths"]:
             found[-1]["paths"] = [path.strip() for path in line.removeprefix("Paths:").split(",") if path.strip()]
-        elif found and line.startswith("Focused preparation:"):
-            if "preparation" in found[-1]:
-                raise ValueError("Declare one focused preparation recipe per planned unit.")
-            found[-1]["preparation"] = line.removeprefix("Focused preparation:").strip()
     for unit, boxes in zip(found, members):
         if boxes != unit["tasks"] or not unit["paths"]:
             raise ValueError(f"Check paths and task membership in unit {unit['unit']} {unit['tasks']}, found {boxes}")
@@ -419,46 +413,6 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
     print(json.dumps(record))
 
 
-def prepare_focused() -> int:
-    run = os.environ.get("SPECKIT_PREPARE_RUN", "")
-    if not re.fullmatch(r"[a-f0-9-]+", run):
-        raise ValueError("Request focused preparation from the native execute gate.")
-    directory = RUNS / run
-    state = json.loads((directory / "state.json").read_text())
-    if (
-        state["run_id"] != run or state["workflow_id"] != "owner-sdd"
-        or state["status"] != "running"
-        or "prepare-focused" not in state["current_step_id"].split(":")
-    ):
-        raise ValueError("Focused preparation belongs to the running native prepare-focused step.")
-    binding_path = directory / "binding.json"
-    if not binding_path.is_file():
-        raise ValueError("Bind the planned unit before requesting focused preparation.")
-    binding = json.loads(binding_path.read_text())
-    tasks = f"{binding['feature']}/tasks.md"
-    planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
-    unit = next((u for u in planned if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]), None)
-    if unit is None or not unit.get("preparation"):
-        raise ValueError("The bound unit has no committed focused preparation declaration.")
-    command = shlex.split(unit["preparation"])
-    if len(command) < 2 or command[0] != "just" or command[1].startswith("-") or "=" in command[1]:
-        raise ValueError("Focused preparation must name a planned just recipe and its arguments.")
-    start = time.monotonic()
-    result = subprocess.run(
-        ["timeout", "--kill-after=5s", "300s", *command],
-        capture_output=True, text=True, errors="replace",
-    )
-    evidence = {
-        "unit": binding["unit"], "tasks": binding["tasks"], "command": command,
-        "elapsed_seconds": time.monotonic() - start,
-        "exit_code": result.returncode, "stdout": result.stdout, "stderr": result.stderr,
-    }
-    with (directory / "focused-preparation.jsonl").open("a") as log:
-        log.write(json.dumps(evidence) + "\n")
-    print(json.dumps(evidence))
-    return result.returncode
-
-
 def tick(text: str, tasks: set[str], mark: str) -> str:
     lines = text.split("\n")
     for index, line in enumerate(lines):
@@ -701,8 +655,6 @@ if __name__ == "__main__":
                 admit_unit(sys.argv[2], sys.argv[3], sys.argv[4])
             case Operation.VALIDATE:
                 print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
-            case Operation.PREPARE:
-                sys.exit(prepare_focused())
             case Operation.COMMIT | Operation.PUSH:
                 execute(operation)
             case _:

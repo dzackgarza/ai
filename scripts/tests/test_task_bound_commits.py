@@ -104,24 +104,6 @@ class TaskBoundCommitTest(unittest.TestCase):
         (self.workspace / "specs/001-fixture/tasks.md").write_text(TASKS)
         (self.workspace / "specs/002-suffixed").mkdir(parents=True)
         (self.workspace / "specs/002-suffixed/tasks.md").write_text(SUFFIXED_TASKS)
-        preparation = self.workspace / "specs/003-preparation"
-        preparation.mkdir(parents=True)
-        (preparation / "tasks.md").write_text(task_document(3, [
-            ("T001", " ", "source.c\nFocused preparation: just _prepare-focused", [],
-             "Use just test-focused", "Pass within its original 60-second bound"),
-            ("T002", " ", "other.c\nFocused preparation: just _prepare-other", [],
-             "Prepare the other target", "Read other-prepared"),
-        ]))
-        (self.workspace / "justfile").write_text(
-            'set shell := ["bash", "-euo", "pipefail", "-c"]\n'
-            "_prepare-focused:\n    make built\n"
-            "_prepare-other:\n    touch other-prepared\n"
-            "test-focused:\n    timeout 60s ./built | tee -a assertions\n"
-        )
-        (self.workspace / "Makefile").write_text("built: source.c\n\tcc source.c -o built\n")
-        (self.workspace / "source.c").write_text(
-            '#include <stdio.h>\nint main(void) { puts("focused assertion ran"); }\n'
-        )
         returned = self.workspace / "specs/004-returned"
         returned.mkdir()
         (returned / "tasks.md").write_text(SUFFIXED_TASKS.replace("issues/2", "issues/4").replace("[#2]", "[#4]").replace("- [ ]", "- [x]"))
@@ -139,7 +121,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             ("T003", " ", "recording/**", ["dzackgarza/fixture#8:T001"],
              "Record live operations", "A receipt survives restart"),
         ]))
-        self.git("add", "specs", "justfile", "Makefile", "source.c")
+        self.git("add", "specs")
         self.git("commit", "-q", "-m", "Plan the fixture feature")
         self.git("push", "-q", "origin", "main")
         hooks = self.workspace / ".git/hooks"
@@ -215,88 +197,6 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertEqual(started.returncode, 0, started.stderr + started.stdout)
         return self.workspace / ".specify/workflows/runs" / json.loads(started.stdout)["run_id"]
-
-    def test_focused_preparation_returns_to_the_bound_unit_before_commit(self):
-        run = self.native_run("specs/003-preparation")
-        result, state = self.flow("next", run.name)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        run_id = state["run_id"]
-        run = self.workspace / ".specify/workflows/runs" / run_id
-        result, binding = self.flow("bind", run_id)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(binding["tasks"], ["T001"])
-        planned = self.git("rev-parse", "HEAD")
-        bound = (run / "binding.json").read_bytes()
-        source = self.workspace / "source.c"
-        original = source.read_text()
-        built = self.workspace / "built"
-        assertions = self.workspace / "assertions"
-
-        def focused():
-            return subprocess.run(
-                ["just", "test-focused"], cwd=self.workspace, env=self.env,
-                capture_output=True, text=True, timeout=65,
-            )
-
-        def prepare():
-            nonlocal state
-            result, state = self.flow(
-                "advance", run_id, state["occurrence_id"], "prepare_focused"
-            )
-            return result
-
-        def check_uncommitted():
-            self.assertEqual((run / "binding.json").read_bytes(), bound)
-            self.assertEqual(self.git("rev-parse", "HEAD"), planned)
-            self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), planned)
-            self.assertFalse((self.workspace / "other-prepared").exists())
-
-        self.assertFalse(built.exists())
-        result = prepare()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        check_uncommitted()
-        self.assertTrue(built.is_file())
-        self.assertFalse(assertions.exists())
-        first = focused()
-        self.assertEqual(first.returncode, 0, first.stderr)
-        self.assertEqual(first.stdout.strip(), "focused assertion ran")
-
-        before = built.stat().st_mtime_ns
-        result = prepare()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(built.stat().st_mtime_ns, before)
-        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        check_uncommitted()
-
-        source.write_text("this does not compile\n")
-        result = prepare()
-        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
-        self.assertEqual(state["current_step_id"], "prepare-focused")
-        check_uncommitted()
-        self.assertEqual(assertions.read_text(), "focused assertion ran\n")
-
-        source.write_text(original.replace("focused assertion ran", "updated focused assertion ran"))
-        result, state = self.flow("resume", run_id)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        check_uncommitted()
-        self.assertEqual(assertions.read_text(), "focused assertion ran\n")
-        last = focused()
-        self.assertEqual(last.returncode, 0, last.stderr)
-        self.assertEqual(last.stdout.strip(), "updated focused assertion ran")
-        attempts = [
-            json.loads(line)
-            for line in (run / "focused-preparation.jsonl").read_text().splitlines()
-        ]
-        self.assertEqual(len(attempts), 4)
-        self.assertEqual([entry["exit_code"] == 0 for entry in attempts], [True, True, False, True])
-        for entry in attempts:
-            self.assertEqual(entry["command"], ["just", "_prepare-focused"])
-            self.assertGreaterEqual(entry["elapsed_seconds"], 0)
-        self.assertIn("up to date", attempts[1]["stdout"] + attempts[1]["stderr"])
-        self.assertIn("error:", attempts[2]["stderr"])
 
     def test_bind_respects_cross_feature_prerequisites(self):
         result, state = self.flow("start", "specs/009-service")
