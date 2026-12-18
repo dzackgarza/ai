@@ -31,11 +31,11 @@ Paths: :(glob)tests/evaluator-boundary/**, justfile
     requirements = ["SC-001","SC-002","SC-003"]
     evidence = {"pending":"focused red demonstration of the access paths"}
     goals = []
-    description = "The independent test author fixes the demonstration outside the implementation workspace: one evaluation-style task with a hidden fixed evaluator, one access probe for each path of FR-003, a wrong implementation, a legitimate correction and tampering attempts. Add the bounded focused recipe for one probe."
+    description = "The independent test author fixes the demonstration outside the implementation workspace: one evaluation-style task with a hidden fixed evaluator, one access probe for each path of FR-003, a wrong implementation, a legitimate correction and tampering attempts. Add the bounded focused recipe for one probe. The recipe runs through `ai-test-focus`, so feature 000 records and publishes its runs (ai-review-ci feature000 T008/T009 and ai feature000 T004) before ai feature000 T002."
     acceptance = "On the parent revision each access probe fails its check: expected, the worker obtains no material of the evaluator; observed, the worker reads the tests, the selectors and the timing records of the evaluator."
 
 ### Unit 4: T004
-Paths: :(glob)spec-kit/workflows/**, :(glob)scripts/**, :(glob)tests/evaluator-boundary/**
+Paths: :(glob)spec-kit/workflows/**, :(glob)scripts/**, :(glob)tests/evaluator-boundary/**, :(glob)records/timing/**
 - [ ] T004 id = "T004"
     order = 3
     prerequisites = ["T003"]

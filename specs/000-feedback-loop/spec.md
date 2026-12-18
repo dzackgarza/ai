@@ -11,7 +11,7 @@ repository's `justfile` and test files.
 This is the one specification of how a change to this repository is exercised
 while it is being made, and the only one that states timing.
 
-## Current state (measured at 9b1a011)
+## Current state (measured at 9b1a011; FR-005 and FR-006 notes read at ai b586cbd and ai-review-ci f26b379)
 
 Focused recipes (public unless marked), one per tested area:
 
@@ -89,13 +89,18 @@ matter; a workflow run on that commit fails.
   workflow, and `test` covers only the skill CLI tests and
   `test_rate_limit_fallback.py` among the test files.*
 - **FR-005**: Each focused run MUST keep a durable log and timing record
-  (Logging, Timing history). *Current state: met only for `test-skill-cli`,
-  through `ai-test-focus`, whose logs are kept under the Git common
-  directory; the other recipes print to the terminal only.*
+  (Logging, Timing history). *Current state: not met. `test-skill-cli`,
+  through `ai-test-focus`, keeps a pending whole-run log and JUnit report
+  under the Git common directory, with no separate setup or fixture
+  observations and no published history; the other recipes print to the
+  terminal only and are not recorded. Owners: ai-review-ci feature000 T008
+  for the focused record, then AI T002 after ai-review-ci feature000 T010.*
 - **FR-006**: Timing history MUST ship with the repository (Timing history).
-  *Current state: not met. The conflict between this default and the
-  central implementation, which keeps history out of Git, is
-  [#84](https://github.com/dzackgarza/ai/issues/84).*
+  *Current state: not met. The shared contract is stated below and in the
+  runbook *Timing history*; the central implementation still keeps history
+  out of Git until its receiving tasks land (ai-review-ci feature000 T009
+  corrects its README and publication;
+  [#84](https://github.com/dzackgarza/ai/issues/84)).*
 
 ## Success Criteria
 
@@ -146,6 +151,55 @@ pytest-only coverage, a Git common directory alone, nor an expiring CI artifact 
   context to compare two real runs, including a failed or interrupted run and
   nested setup/construction. Missing measurements MUST remain missing, rather
   than being synthesized as zero or inferred from a parent timer.
+
+### Storage, retention, coverage and owners
+
+This is the one shared timing rule. The runbook *Timing history* default states it in brief and links here.
+
+- **Storage.** Finalized records are tracked JSONL files under `records/timing/` in the repository whose work
+  they measure. Before publication they wait in the existing pending stores: the Git common directory (the
+  `ai-test-focus` logs and the hook record `<git-common-dir>/ai-review-ci/timing/hooks.jsonl`) or the run
+  workspace (the caller's ignored worktree stores, such as `.ai-review-ci/python/pytest-history/` and
+  `.ai-review-ci/sage/pytest-history/`, and a CI job's workspace). Pending stores are not history; they enter `records/timing/` at the next authorized publication.
+  ai-review-ci feature000 T008 connects the focused and hook records, and T002 finalizes pending records into
+  per-run files. In a repository whose workflow owns its Git checkpoints (`speckit.nativeGit`), the
+  publication is the native checkpoint, which stages the finalized records of its evidence cut with the
+  submitted paths (AI T004); in any other repository it is the existing authorized workflow publication that
+  ai-review-ci feature000 T009 wires. CI artifacts only transfer records to that publication.
+- **Retention.** Published records are ordinary repository history: no expiry, pruning or rewriting.
+  Artifact expiry, an ignored directory or a Git common directory is not the retention policy.
+- **Coverage.** Every test, build step, setup, fixture, construction and nested computation that a feedback
+  run exercises, each as its own observation, in every profile (pytest, Lean/Lake, Cargo/libtest, shell and
+  other native runners) through that profile's native tool.
+- **Profile with no recorder.** It records nothing; no parent or synthetic timing stands in for it. Its
+  current-state row states "not recorded" and names the owner that adds the recorder. The owners are
+  ai-review-ci feature000 tasks: T003 Python, bun-python and Sage pytest; T004 Bun and Playwright; T005 the
+  Rust profile's focused, full-suite and CI work (after Cargo001 T005, whose producer it consumes); T006 Lean;
+  T007 docs-and-configs, qc-tooling and shared preparation/build paths; T008 hook and focused records; T012
+  the prepared native-libtest focused route, with Cargo001 T001–T004; T010 the complete matrix of every
+  remaining profile. In this repository, AI T002 integrates the `justfile`, `scripts/` and `opencode/`
+  recipes after QC T010. A focused recipe that runs through `ai-test-focus` is recorded by QC T008 and
+  published through QC T009 and AI T004 before AI T002; the [feature024](../024-evaluator-workspace-boundary/tasks.md)
+  demonstration recipe (its T003) runs that way, so its T004 and T006 qualify real records before AI T002.
+- **Restricted implementer view.** The implementer and evaluator views of this history are owned by
+  [feature024 T002](../024-evaluator-workspace-boundary/tasks.md): two views of this one history, with no
+  second history and no removed evidence. This rule does not decide either view.
+- **Implementers.** ai-review-ci [feature000][qc-tasks] T001–T012 build the shared recorder, reader and
+  publication against this rule (table below). Its README text "Keep timing history out of Git" (ai-review-ci
+  `f26b379`, README *Pytest timing history*) is the pre-contract implementation state, which QC T009 replaces.
+
+Terms: a *pending* record is an observation not yet published; the *evidence cut* is the finite set of
+finalized records that one authorized publication carries; a later observation, including one made by that
+publication's own hooks, stays pending for the next cut. *Unfinished* is an operation with no observed terminal;
+it has no duration.
+
+Rationale and prior art: established timing histories keep plain result files with machine and environment
+context beside the code and compare two revisions with a reader, with no service. [asv](https://asv.readthedocs.io/en/stable/using.html)
+stores results "as JSON files in the directory `results/$MACHINE`" and compares two revisions with
+`asv compare`; [pytest-benchmark](https://pytest-benchmark.readthedocs.io/en/latest/usage.html) saves runs as
+`STORAGE-PATH/counter_NAME.json` under the default `file://./.benchmarks` and compares them with
+`--benchmark-compare`. In both, files reach version control only when the user commits them; here the
+existing authorized publication commits them, because recorders never commit (FR-008).
 
 ### Actual measurement boundary
 

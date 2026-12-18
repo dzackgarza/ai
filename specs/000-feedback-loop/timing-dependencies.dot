@@ -4,6 +4,9 @@ digraph FeedbackTiming {
   "ai000:T001";
   "ai000:T002";
   "ai000:T003";
+  "ai000:T004" [label="AI T004: native checkpoint publishes finalized records"];
+  "ai024:T004";
+  "ai024:T006";
   "cas001:T056";
   "cas001:T160";
   "cas001:T168";
@@ -130,4 +133,17 @@ digraph FeedbackTiming {
   "contract001:T036" -> "contract001:T003" [label="reuse complete adoption"];
   "contract002:T007" -> "contract001:T003" [label="complete core binding"];
   "leaves089:T001" -> "leaves000:T001" [label="first compatible port"];
+  "ai000:T001" -> "ai000:T004";
+  "qc000:T002" -> "ai000:T004" [label="released record finalization"];
+  "ai000:T004" -> "ai000:T002";
+  "ai000:T004" -> "leaves089:T001" [label="native checkpoint publication"];
+  "ai000:T004" -> "leaves000:T001" [label="native checkpoint publication"];
+  "ai000:T004" -> "formal010:T014" [label="native checkpoint publication"];
+  "ai000:T004" -> "contract001:T036" [label="native checkpoint publication"];
+  "ai000:T004" -> "cas001:T160" [label="native checkpoint publication"];
+  "qc000:T008" -> "ai024:T004" [label="focused record"];
+  "qc000:T009" -> "ai024:T004" [label="released core publication"];
+  "ai000:T004" -> "ai024:T004" [label="native checkpoint publication"];
+  "ai024:T004" -> "ai024:T006";
+  "ai024:T006" -> "cas001:T160" [label="evaluator boundary before first core check"];
 }

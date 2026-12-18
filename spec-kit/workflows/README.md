@@ -2271,7 +2271,42 @@ A Spec Kit constitution should normally include:
   feedback loop runs, from day one -- setup, fixtures, construction, nested work. Keep the
   records durably and ship them with the repo. Include enough run, revision, environment,
   and input context to compare measurements. Without these records a slow loop is found
-  only after it has wasted the time that they exist to save.
+  only after it has wasted the time that they exist to save. The shared contract, in full in
+  [ai feature000](../../specs/000-feedback-loop/spec.md) (FR-005 to FR-010 and *Storage,
+  retention, coverage and owners*):
+  - *Storage and retention.* Finalized records are tracked JSONL files under
+    `records/timing/` of the repository whose work they measure, kept as ordinary
+    repository history with no expiry or pruning. Until the next authorized workflow
+    publication they wait in the existing pending stores (the Git common directory,
+    including the `ai-test-focus` logs and hook `hooks.jsonl`, or the run workspace: ignored
+    worktree stores such as `.ai-review-ci/python/pytest-history/`, or a CI job's workspace); the
+    publication carries them at its evidence cut, and later observations wait for the next
+    cut; where the workflow owns its Git checkpoints, the native checkpoint stages the
+    finalized records of its cut. CI artifacts only transfer records. No recorder commits; no
+    archive service.
+  - *Coverage.* Each test, build step, setup, fixture, construction and nested computation
+    is its own observation, in every profile, through that profile's native tool. A parent
+    interval never stands in for a child. A profile with no recorder records nothing, and
+    its current-state row says "not recorded" and names the owner that adds one (per profile,
+    in feature000 *Storage, retention, coverage and owners*).
+  - *Context and results.* Source revision and dirty state, tool and environment versions,
+    run, parent and child identities, each child's relevant operation and input identity,
+    and selected environment names with presence and value fingerprints (unset distinct
+    from empty; raw values never persisted, including in diagnostics). Each interval states
+    its observed endpoints; native result, interruption and observation loss stay
+    distinct. A missing measurement stays missing: no invented end, duration or success.
+  - *Callers.* Recording observes each focused or CI caller's own command, launch errors,
+    output, result, bound and cancellation without changing them, adds no performance
+    threshold, and keeps capture of descendants that outlive the caller pending until
+    their real terminals.
+  - *Reader.* The existing positional reader, ai-review-ci
+    `tool-artifacts/scripts/pytest_history.py records/timing/ [SUBSTRING ...]`, must show
+    local pending runs together with published history, without a rerun, manual archive or
+    forced publication.
+  - *Owners.* ai feature000 names the implementers of the shared recorder, reader and
+    publication, the owner of each profile's recorder and the owner of the restricted
+    implementer view. An implementation document that keeps timing history out of Git
+    describes pre-contract state, not this rule.
 - **Timing triage.** For any timing problem, measure first and keep a triage burndown table
   before optimizing anything: operation, cost per call, multiplicative factors, aggregate
   cost, priority, proposed remedy, remaining measured cost. Price work as cost per call times
