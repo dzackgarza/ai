@@ -131,6 +131,12 @@ test-native-unit-acceptance:
         exit 0
     fi
     feature=$(jq -er '.feature' "$binding")
+    if [[ "$feature" == "specs/000-feedback-loop" ]]; then
+        case "$tasks" in
+            T004) just _accept-000-t004 ;;
+        esac
+        exit 0
+    fi
     [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
     case "$tasks" in
         T001) just _accept-049-t001 ;;
@@ -143,6 +149,36 @@ test-native-unit-acceptance:
         T008) just _accept-049-t008 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
+
+[private]
+_accept-000-t004:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T004-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case cut-publishes-finalized-runs just test-native-timing-publication NativeTimingPublicationTest.test_cut_publishes_finalized_runs
+    run_case cut-includes-other-run-and-worktree-records just test-native-timing-publication NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records
+    run_case listed-paths-exclude-published-records just test-native-timing-publication NativeTimingPublicationTest.test_listed_paths_exclude_published_records
+    run_case post-cut-hook-records-stay-pending just test-native-timing-publication NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending
+    run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
+    run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
+    run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
+    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
+    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
+    run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
 
 [private]
 _accept-shared-host-repair:
