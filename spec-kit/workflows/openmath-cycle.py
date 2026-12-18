@@ -1258,7 +1258,11 @@ def stop_archived() -> None:
     stopped = []
     for agent in agents:
         if agent["archived"]:
-            subprocess.run(["openmath-status", "stop", agent["chat"]], check=True)
+            subprocess.run(
+                ["openmath-status", "stop", agent["chat"]],
+                check=True,
+                stdout=subprocess.PIPE,
+            )
             stopped.append(agent["chat"])
     print(json.dumps({"stopped": stopped}))
 
@@ -1729,7 +1733,6 @@ def dispatch(run: Path) -> None:
             line = approved["preparations"][run_id]["command"]
             readback = None
         else:
-            # The files API takes a path beneath the repository; "." spells the project root.
             remote = str(
                 PurePosixPath(
                     item["checkout"], ".specify/workflows/runs", run_id, "recovery.md"
