@@ -201,15 +201,23 @@ def run_section(directory: Path, state: dict) -> list[str]:
     plan = read_json(directory / "plan.json")
     decisions = plan.get("decisions") if isinstance(plan, dict) else None
     lines += ["", "Decisions:", ""]
+    observed = read_json(directory / "facts.json")
+    lanes = {
+        str(lane.get("key")): lane
+        for lane in (observed.get("lanes") or [] if isinstance(observed, dict) else [])
+        if isinstance(lane, dict)
+    }
     if isinstance(decisions, dict) and decisions:
         lines += [
-            "| lane | repository | run | lane state | decision | detail |",
-            "| --- | --- | --- | --- | --- | --- |",
+            "| lane | repository | run | work unit | step | lane state | decision | detail |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
         for key, need in decisions.items():
             entry = need if isinstance(need, dict) else {}
+            lane = lanes.get(key, {})
             lines.append(
                 f"| {clip(key, 120)} | {clip(entry.get('repository', ''))} | {clip(entry.get('run_id') or '')} "
+                f"| {clip(lane.get('work_unit') or '', 160)} | {clip(lane.get('step') or '', 120)} "
                 f"| {clip(entry.get('state', ''))} | {clip(entry.get('kind', ''))} | {clip(decision_detail(entry))} |"
             )
     else:
@@ -239,6 +247,22 @@ def run_section(directory: Path, state: dict) -> list[str]:
             lines.append(
                 f"- `{clip(key, 120)}`: exit {code}"
                 + (f": {clip_tail(shown, 600)}" if shown else "")
+            )
+    returns = read_json(directory / "returns.json")
+    if isinstance(returns, dict) and returns:
+        lines += ["", "Recovery actions:", ""]
+        for key, row in returns.items():
+            if not isinstance(row, dict):
+                lines.append(f"- `{clip(key, 120)}`: {clip(row)}")
+                continue
+            wait = row.get("wait")
+            shown = (
+                f"waits ({wait.get('kind')}): {clip(wait.get('evidence'), 400)}"
+                if isinstance(wait, dict)
+                else f"sends: {clip(row.get('action'), 800)}"
+            )
+            lines.append(
+                f"- `{clip(key, 120)}`: cause {clip(row.get('cause'))}; {shown}"
             )
     receipts = read_json(directory / "receipts.json")
     if isinstance(receipts, dict) and receipts:
