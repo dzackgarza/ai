@@ -633,6 +633,172 @@ class SystemicInvestigationTest(unittest.TestCase):
                 (implementation_dir / "state.json").read_bytes(), state_bytes
             )
 
+    def test_refrozen_causal_request_gets_a_new_review_run(self):
+        with tempfile.TemporaryDirectory(prefix="systemic-rereview-") as directory:
+            home = Path(directory)
+            shared = home / "ai"
+            workspace = home / "work"
+            subprocess.run(["git", "init", "-q", str(shared)], check=True)
+            for source in (
+                "spec-kit/workflows/research-review.py",
+                "spec-kit/workflows/review-policies/registry.json",
+            ):
+                subprocess.run(
+                    [
+                        "git",
+                        "-C",
+                        str(shared),
+                        "hash-object",
+                        "-w",
+                        str(REPOSITORY / source),
+                    ],
+                    check=True,
+                    capture_output=True,
+                )
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main", str(workspace)], check=True
+            )
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "SPECIFY_INIT_DIR": str(workspace),
+                "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
+                "UV_CACHE_DIR": subprocess.check_output(
+                    ["uv", "cache", "dir"], text=True
+                ).strip(),
+                "UV_PYTHON_INSTALL_DIR": os.environ.get(
+                    "UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")
+                ),
+            }
+            env.pop("GIT_INDEX_FILE", None)
+            (workspace / ".specify").mkdir()
+            (workspace / ".specify/integration.json").write_text(
+                json.dumps(
+                    {
+                        "version": "1.4.4",
+                        "integration_state_schema": 1,
+                        "installed_integrations": ["claude"],
+                        "integration_settings": {
+                            "claude": {"script": "sh", "invoke_separator": "-"}
+                        },
+                        "integration": "claude",
+                        "default_integration": "claude",
+                    }
+                )
+            )
+            (workspace / ".git/info/exclude").write_text(".specify/\n")
+
+            def flow(*args):
+                result = subprocess.run(
+                    ["speckit-flow", *args],
+                    cwd=workspace,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)
+
+            investigation = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#172"
+            )["run_id"]
+            run_dir = workspace / ".specify/workflows/runs" / investigation
+            (run_dir / "observation.json").write_text(
+                si.PredicateUnsettled(
+                    reason="different-claim-or-owner"
+                ).model_dump_json()
+            )
+            request_dir = (run_dir / "causal-request").resolve()
+
+            def freeze(conclusion):
+                record = si.CausalRecord(
+                    premises=("A completed review run exists for the request",),
+                    live_explanations=(conclusion,),
+                    predictions=("A new digest predicts a new review run",),
+                    observations=("start returned the completed run",),
+                    eliminations=(
+                        "A missing request file is contradicted by request.json",
+                    ),
+                    claim=si.NarrativeCausalClaim(
+                        kind="narrative",
+                        premise="start matches identity",
+                        conclusion=conclusion,
+                    ),
+                    owner=si.OtherStructuralOwner(
+                        kind="workflow",
+                        locator=si.EvidenceLocator("scripts/speckit-flow start"),
+                    ),
+                    evidence=(si.EvidenceLocator("dzackgarza/ai#172"),),
+                )
+                (run_dir / "causal-record.json").write_text(record.model_dump_json())
+                prepared = subprocess.run(
+                    [
+                        sys.executable,
+                        str(ADAPTER),
+                        "prepare-review",
+                        str(run_dir),
+                        str(request_dir),
+                    ],
+                    cwd=workspace,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertEqual(prepared.returncode, 0, prepared.stderr)
+                return json.loads(prepared.stdout)["request_sha256"]
+
+            def review():
+                return flow(
+                    "start",
+                    "--workflow",
+                    "review",
+                    "--request",
+                    str(request_dir),
+                    f"review:{request_dir}",
+                )
+
+            first_digest = freeze("The work-unit identity alone selects the review run")
+            first = review()
+            self.assertEqual(first["current_step_id"], "reconstruct", first)
+            (request_dir / "reconstruction.md").write_text("Fixture reconstruction.\n")
+            judged = flow("advance", first["run_id"], first["occurrence_id"], "written")
+            (request_dir / "findings.json").write_text(
+                json.dumps(
+                    {
+                        "policies": [
+                            {
+                                "policy": policy["id"],
+                                "result": "fail",
+                                "evidence": ["causal-record.json"],
+                                "finding": "Fixture finding",
+                            }
+                            for policy in json.loads(
+                                (request_dir / "policies.json").read_text()
+                            )
+                        ]
+                    }
+                )
+            )
+            completed = flow(
+                "advance", judged["run_id"], judged["occurrence_id"], "judged"
+            )
+            self.assertEqual(completed["status"], "completed", completed)
+            receipt = json.loads((request_dir / "receipt.json").read_text())
+            self.assertEqual(json.loads(receipt["payload"])["verdict"], "repair")
+            self.assertEqual(
+                json.loads(receipt["payload"])["request_sha256"], first_digest
+            )
+
+            self.assertEqual(review()["run_id"], first["run_id"])
+
+            second_digest = freeze("The review start ignores the frozen request digest")
+            self.assertNotEqual(second_digest, first_digest)
+            second = review()
+            self.assertNotEqual(second["run_id"], first["run_id"])
+            self.assertEqual(second["current_step_id"], "reconstruct", second)
+            self.assertEqual(review()["run_id"], second["run_id"])
+
 
 if __name__ == "__main__":
     unittest.main()
