@@ -2294,7 +2294,8 @@ A Spec Kit constitution should normally include:
     worktree stores such as `.ai-review-ci/python/pytest-history/`, or a CI job's workspace); the
     publication carries them at its evidence cut, and later observations wait for the next
     cut; where the workflow owns its Git checkpoints, the native checkpoint stages the
-    finalized records of its cut. CI artifacts only transfer records. No recorder commits; no
+    finalized records of its cut ([ai feature000](../../specs/000-feedback-loop/tasks.md) T004
+    adds this to *Native Git checkpoints*). CI artifacts only transfer records. No recorder commits; no
     archive service.
   - *Coverage.* Each test, build step, setup, fixture, construction and nested computation
     is its own observation, in every profile, through that profile's native tool. A parent

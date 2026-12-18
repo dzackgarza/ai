@@ -99,7 +99,7 @@ matter; a workflow run on that commit fails.
   *Current state: not met. The shared contract is stated below and in the
   runbook *Timing history*; the central implementation still keeps history
   out of Git until its receiving tasks land (ai-review-ci feature000 T009
-  corrects its README and publication;
+  corrects its README and publication, and AI T004 publishes in each repository with `speckit.nativeGit`;
   [#84](https://github.com/dzackgarza/ai/issues/84)).*
 
 ## Success Criteria
@@ -179,13 +179,14 @@ This is the one shared timing rule. The runbook *Timing history* default states 
   the prepared native-libtest focused route, with Cargo001 T001–T004; T010 the complete matrix of every
   remaining profile. In this repository, AI T002 integrates the `justfile`, `scripts/` and `opencode/`
   recipes after QC T010. A focused recipe that runs through `ai-test-focus` is recorded by QC T008 and
-  published through QC T009 and AI T004 before AI T002; the [feature024](../024-evaluator-workspace-boundary/tasks.md)
+  published through AI T004, this repository's native checkpoint, before AI T002; the [feature024](../024-evaluator-workspace-boundary/tasks.md)
   demonstration recipe (its T003) runs that way, so its T004 and T006 qualify real records before AI T002.
 - **Restricted implementer view.** The implementer and evaluator views of this history are owned by
   [feature024 T002](../024-evaluator-workspace-boundary/tasks.md): two views of this one history, with no
   second history and no removed evidence. This rule does not decide either view.
 - **Implementers.** ai-review-ci [feature000][qc-tasks] T001–T012 build the shared recorder, reader and
-  publication against this rule (table below). Its README text "Keep timing history out of Git" (ai-review-ci
+  publication against this rule (table below); in a repository with `speckit.nativeGit` the publication is
+  AI T004, and QC T009 hands that tuple to the core adopters. Its README text "Keep timing history out of Git" (ai-review-ci
   `f26b379`, README *Pytest timing history*) is the pre-contract implementation state, which QC T009 replaces.
 
 Terms: a *pending* record is an observation not yet published; the *evidence cut* is the finite set of
