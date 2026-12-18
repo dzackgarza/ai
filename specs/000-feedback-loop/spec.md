@@ -242,8 +242,8 @@ threshold.
 
 These receiving tasks complete independent feedback engineering and may proceed alongside core development under
 their actual producer prerequisites. The existing [#16](https://github.com/dzackgarza/cas-dsl/issues/16)
-feedback obligation is front-loaded with the first real slice. The shared contract (AI T001) and QC T009 provide
-the complete recorder/publication mechanism for the actual Lean/Lake and Python/Sage/libgap paths before the
+feedback obligation is front-loaded with the first real slice. The shared contract (AI T001), AI T004 (the
+publication of a repository with `speckit.nativeGit`) and QC T009 provide the complete recorder/publication mechanism for the actual Lean/Lake and Python/Sage/libgap paths before the
 first core feedback invocation. Contract001 T036 adopts it using the existing compatible T022 baseline before
 its own first check and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001, formal010 T014
 and CAS160 own initial local adoption; formal T001 uses T014; T013 uses the early T015 resident producer and completed CAS T179 current-consumer operation after the frozen T168 baseline, genuine T009 source edit and independently fixed C11 source qualified by CAS T180. Contract001 T003 and leaves000 T001 retain their later full
@@ -255,7 +255,8 @@ integrations remain due without making unselected adapters prerequisites of [T17
 | Owner | Receiving tasks | Consumed result |
 | --- | --- | --- |
 | `ai`, this feature | T001 | Complete shared history contract and exact existing owner boundary |
-| `ai-review-ci`, [feature000][qc-tasks] | T001/T002/T003/T006/T008 → T009 | Complete shared publication and current-core profile capability before first core feedback |
+| `ai`, this feature | T004, after T001 and published QC T002 | Native checkpoint publication of finalized records in every repository with `speckit.nativeGit` |
+| `ai-review-ci`, [feature000][qc-tasks] | T001/T002/T003/T006/T008 and AI T004 → T009 | Complete shared publication and current-core profile capability before first core feedback |
 | `ai-review-ci`, [feature000][qc-tasks] | Complete T011, after T002 | Publish native descendant lifecycle and input identity before Lean001 source bootstrap; Cargo001 reuses it after CAS T172 |
 | `ai-review-ci` and `cargo`, [feature000][qc-tasks] T012 plus Cargo001 T001–T004 | One complete cross-owner qualification after published QC T002/T011 and CAS T172, with separate implementers | Install required live ingress, native hooks and producer sources before first affected invocation; complete every task only after its full acceptance and the complete joint native matrix |
 | `ai-review-ci`, [feature000][qc-tasks] | All T001–T012 | Every remaining native profile and complete original caller matrix |

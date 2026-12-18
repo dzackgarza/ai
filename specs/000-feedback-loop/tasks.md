@@ -23,7 +23,7 @@ Paths: spec-kit/workflows/README.md, specs/000-feedback-loop/spec.md
 
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
-- [ ] T001 id = "T001"
+- [x] T001 id = "T001"
     order = 0
     prerequisites = []
     requirements = []

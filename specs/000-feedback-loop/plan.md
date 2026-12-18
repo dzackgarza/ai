@@ -10,7 +10,8 @@
 
 The separate `ai` worker first publishes T001's complete shared contract. A separate `ai-review-ci` worker
 implements its existing feature000 tasks. QC T009 publishes the complete shared record/publication mechanism and
-the actual Lean/Lake and Python/Sage/libgap core-path acceptance after QC T001/T002/T003/T006/T008. Contract001
+the actual Lean/Lake and Python/Sage/libgap core-path acceptance after QC T001/T002/T003/T006/T008 and AI T004,
+the native checkpoint publication of every repository with `speckit.nativeGit`. Contract001
 T036 adopts that exact tuple on its existing compatible T022 baseline before its own preparation/build/check,
 then precedes contract001 T001/T002 and contract002 T001/T007. Contract001 T003 reuses it after core002 T007.
 Leaves089 T001, formal010 T014 and CAS160 own initial local adoption before their first preparation/build/check;
@@ -89,7 +90,8 @@ data.
 | Milestone | Task | Complete result |
 | --- | --- | --- |
 | Shared producer contract | T001 | Existing default, source/input context, coverage and repository publication agree; exact QC receiving tasks are ready |
-| First-core shared capability | Separate QC T009, after T001 and QC T001/T002/T003/T006/T008 | Exact shared recorder/publication release and complete current core-profile evidence, before first core feedback |
+| Native-Git publication | T004, after T001 and published QC T002 | The native checkpoint stages the finalized records of its evidence cut |
+| First-core shared capability | Separate QC T009, after T001, AI T004 and QC T001/T002/T003/T006/T008 | Exact shared recorder/publication release and complete current core-profile evidence, before first core feedback |
 | Shared implementation consumption | T002, after QC T010 | All actual ai feedback recipes use the published shared implementation and preserve native behavior |
 | Repository-carried evidence | T003 | A fresh checkout can compare real complete and interrupted nested runs; operator guidance and caller task handoff agree |
 

@@ -10,3 +10,4 @@ holds no loop open.
 | D6 | LOW | Links are pinned inconsistently: `[leaves-tasks]` points at `main`, `[qc-tasks]` at `55445eb` while ai-review-ci main is `f26b379`. Task IDs and prerequisites agree at both. | Repin to one checked revision per repository. |
 | D8 | LOW | `checklists/requirements.md` L5 and L24-28 still describe a design-source route with older design revisions. | Update or remove those lines. |
 | D9 | MEDIUM | FR-001 to FR-004 and SC-001 to SC-003 have no tasks; outside the ai#84 slice. | Decompose them into tasks at ai#84 or a new owning issue. |
+| R1 | LOW | T008 lists only T001, while its QC T010 release follows AI T004 through QC T009; the order is the same either way. | Add `"T004"` to T008's prerequisites at the next planning change of this task list. |

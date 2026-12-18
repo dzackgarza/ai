@@ -78,7 +78,8 @@ This is not an existing complete publication route.
 
 AI T001 publishes the complete contract. Separate QC T009 supplies the shared
 recorder/publication interface with full acceptance for the selected Lean/Lake,
-Python/Sage and GAP/libgap paths after T001/T002/T003/T006/T008. Actual core consumers
+Python/Sage and GAP/libgap paths after T001/T002/T003/T006/T008 and AI T004, the
+native checkpoint publication of a repository with `speckit.nativeGit`. Actual core consumers
 require that exact release before their first feedback invocation, including
 preparation, build, fixture construction, primitive/map continuations and nested
 service work. Producer acceptance uses existing independent native fixture callers,
