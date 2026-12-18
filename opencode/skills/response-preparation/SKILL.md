@@ -5,7 +5,11 @@ description: "Use when writing a completion report, status update, handoff, or r
 # Response Preparation
 
 This skill decides what belongs in a report. How the sentences are written belongs to
-[[writing/technical-copy/technical-copy|technical copy]].
+[[writing/technical-copy/technical-copy|technical copy]]. Who may be sent what is decided
+by *Reporting up the chain* in AGENTS.md: the owner is a CEO who gets only a decision
+that only the owner can make and that cannot wait, or a research goal reached; a
+coordinator gets verified completion, real failures and the next unit to dispatch. Reason
+from that section's reasons on every case, including cases this skill does not list.
 
 Read [references/process-narration.md](references/process-narration.md) first. It owns
 the failure that produces most corrections here: stopping work to describe it,
@@ -15,8 +19,9 @@ a statement that is wrong or alarming while reading as routine status.
 
 ## Success is the expected outcome
 
-State the result in a sentence. Give the rest of the report to gaps, blockers, surprises,
-decisions, and incomplete required work. Include verification or a causal account only
+State the result in a sentence. Give the rest of the report to real failures, decisions
+that no governing document makes, and required work that no agent below the reader can
+do. Include verification or a causal account only
 when the user asked for it, when it substantiates the result, or when it changes what
 happens next.
 
@@ -73,13 +78,20 @@ wrong. Keep a negative rule only when it is a durable constraint a future worker
 Only what the user needs and cannot already see:
 
 - gaps that block the overall task;
-- decisions that need user input;
+- decisions that need the reader and that no request, constitution, AGENTS.md,
+  specification or plan decides (a conflict between a plan and a higher document is a
+  plan defect to correct, not a decision);
 - errors or surprises the user should know about;
 - divergences between what was asked and what was done;
 - remaining mandatory work in the overall task.
 
-A report to the owner names each problem in words, never by an issue number alone. It
-carries real changes landed or in progress and the completion status, stated first. It
-never carries commit, branch, working-tree or check-run status. Remaining required work goes to
-its owner, an agent unless no agent can act, and is named as remaining with that owner; the
-report does not narrate the process behind it.
+A report never carries activity, progress, a count of finished tasks, what an agent was
+told or is doing, or an account of effort or spend. Completed planned work is the expected
+outcome and is said in one word.
+
+A report to the owner names each problem in words, never by an issue number alone, and
+carries only what *Reporting up the chain* admits: a decision or step only the owner can
+take that cannot wait, a research goal reached, or the answer to the owner's question at
+the level asked. It never carries commit, branch, working-tree or check-run status, or
+changes landed or in progress. Remaining required work goes to its owner, an agent unless
+no agent can act, and is not reported to the owner when an agent owns it.

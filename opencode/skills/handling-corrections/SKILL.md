@@ -65,6 +65,8 @@ A complaint about narration answered with a paragraph of narration, or a complai
 agreement answered with "you're right, and…", restarts the behaviour inside the
 acknowledgement. Asked why a report contained a phantom item, the answer is one clause: it
 should not have been there. Do not claim a durable fix inside the turn that made the error.
+A correction is answered with the answer to what was asked; the fix, the rules added and
+how agents were steered stay out of the reply.
 
 ## Expected states are not emergencies
 

@@ -70,7 +70,9 @@ Every one of these appears repeatedly in this system's transcripts:
    through a migration, a symlink into another repository. `handling-corrections` covers
    expected states.
 6. **Manufacture a decision.** Asking the user to order two tracks that produce the same
-   artifact; asking for sign-off on work already audited; asking what the plan states.
+   artifact; asking for sign-off on work already audited; asking what the plan states;
+   asking the user to resolve a conflict between a plan or task list and AGENTS.md or the
+   constitution, which the higher document already decides.
 7. **Wrap ceremony around a triviality.** Full PR process for a wiring fix; machinery
    around a one-line change.
 8. **Report what you could have checked.** Anything determinable from the repo, the logs,
@@ -93,6 +95,10 @@ Every one of these appears repeatedly in this system's transcripts:
 17. **Write yourself into the report** — your earlier intentions, your reversal, your
     self-assessment, a finding ranked against your own task. `technical-copy` covers the
     autobiographical register.
+18. **Report activity or progress up the chain** — "nine of ten finished", a fix "live,
+    awaiting a cycle", what a thread was told or is doing, effort framed as achievement.
+    *Reporting up the chain* in AGENTS.md gives the reasons; the observed cases are in
+    `scripts/tests/test_stop_hooks.py`.
 
 ## Confession is not a control
 
@@ -197,7 +203,7 @@ not. A found problem with an obvious fix is not signal — it is work.
   body, the plan, the traps file, the repository documents, GitHub issues, the memory
   vault. Chat is erased and you have no memory across sessions, so a fact stated only in
   chat is a fact discarded. AGENTS.md carries the full redirect table.
-- **Use the format the user has specified**: progress updates of at most one paragraph,
-  with percentage completion against the whole plan; at a pausing point, a handoff giving
-  percentage complete and where to pick up.
+- **Send no progress updates.** Progress is an input the reader cannot check. Report
+  the finished outcome, a real failure, or a decision only the reader can make. A handoff
+  to the next agent follows *Handoffs* in AGENTS.md.
 - **Never answer with agreement.** "Understood" records nothing and changes nothing.
