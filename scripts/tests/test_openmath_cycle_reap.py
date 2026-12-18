@@ -431,13 +431,15 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         how the session ended, and each orchestrator run whose status changed, with its steps,
         allocations, decisions and receipts. A run already shown is not shown again. A failed post
         leaves the runs unshown, so the next wake carries them. A wake with nothing actionable
-        posts only when its allocations differ from the last posted ones.
+        posts only when its allocations differ from the last posted ones. Before starting its
+        session, a wake posts every run that ended unshown, such as one left by a session before
+        this version of the wake, so it appears without waiting for another cycle.
         """
         os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
-            IssueCommentsServer(repository, issue, failures=1) as github,
+            IssueCommentsServer(repository, issue, failures=2) as github,
         ):
             root = Path(directory)
             checkout = root / "openmath-status"
@@ -456,6 +458,25 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 )
             )
             os.utime(old / "state.json", (1, 1))
+            prior = runs / "pr10r000"
+            prior.mkdir()
+            (prior / "state.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "pr10r000",
+                        "workflow_id": "openmath-orchestrator",
+                        "status": "failed",
+                        "current_step_id": "dispatch",
+                        "step_results": {
+                            "dispatch": {
+                                "type": "shell",
+                                "status": "failed",
+                                "output": {"stderr": "upload not confirmed"},
+                            }
+                        },
+                    }
+                )
+            )
             other = runs / "07he0000"
             other.mkdir()
             (other / "state.json").write_text(
@@ -539,9 +560,11 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"#!{sys.executable} -IS\n"
                 "import json\n"
                 "from pathlib import Path\n"
-                f"run = Path({str(runs / 'c4c1e000')!r})\n"
-                "run.mkdir(exist_ok=True)\n"
-                f"(run / 'state.json').write_text(json.dumps({cycle!r}))\n"
+                f"runs = Path({str(runs)!r})\n"
+                "run_id = f'c4c1e00{len(list(runs.glob(\"c4c1e*\")))}'\n"
+                "run = runs / run_id\n"
+                "run.mkdir()\n"
+                f"(run / 'state.json').write_text(json.dumps({{**{cycle!r}, 'run_id': run_id}}))\n"
                 f"(run / 'allocations.json').write_text(json.dumps({allocations!r}))\n"
                 f"(run / 'plan.json').write_text(json.dumps({plan!r}))\n"
                 f"(run / 'receipts.json').write_text(json.dumps({receipts!r}))\n"
@@ -562,28 +585,34 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertEqual(github.comments, [])
 
             first = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
-            self.assertEqual(len(github.comments), 1)
-            self.assertEqual(first.published, github.comments[0]["html_url"])
-            body = github.comments[0]["body"]
+            self.assertEqual(len(github.comments), 2)
+            self.assertEqual(first.published, github.comments[1]["html_url"])
+            carried = github.comments[0]["body"]
+            for shown in (
+                "Session: starting; these runs ended before it.",
+                "### Cycle run `pr10r000`: failed",
+                "Stopped at `dispatch`: upload not confirmed",
+                "### Cycle run `c4c1e000`: completed",
+            ):
+                self.assertIn(shown, carried)
+            body = github.comments[1]["body"]
             for shown in (
                 "Session: ended.",
                 "| dzackgarza/lean-cas-dsl-leaf-contracts | held | d709e669 | an open run holds specs/001-leaf |",
-                "### Cycle run `c4c1e000`: completed",
+                "### Cycle run `c4c1e001`: completed",
                 "`collect` completed, `dispatch` completed",
                 "| send | speckit-flow next d709e669 --holder chat-a |",
                 "| wait | planning: #264 \\| first |",
                 "- `d709e669`: delivered",
             ):
                 self.assertIn(shown, body)
-            self.assertNotIn("0ld00000", body)
-            self.assertNotIn("07he0000", body)
+            for hidden in ("0ld00000", "07he0000", "pr10r000", "c4c1e000"):
+                self.assertNotIn(hidden, body)
 
             namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
-            self.assertEqual(len(github.comments), 2)
-            self.assertNotIn("c4c1e000", github.comments[1]["body"])
-            self.assertIn(
-                "No orchestrator run changed status", github.comments[1]["body"]
-            )
+            self.assertEqual(len(github.comments), 3)
+            self.assertIn("### Cycle run `c4c1e002`", github.comments[2]["body"])
+            self.assertNotIn("c4c1e001", github.comments[2]["body"])
 
             snapshot_file.write_text(
                 json.dumps(
@@ -601,12 +630,12 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertFalse(report.actionable)
-            self.assertEqual(len(github.comments), 3)
-            self.assertIn("Session: none started", github.comments[2]["body"])
+            self.assertEqual(len(github.comments), 4)
+            self.assertIn("Session: none started", github.comments[3]["body"])
             report = namespace["wake"](
                 checkout, lanes, flow, state_dir, ai, publication
             )
-            self.assertEqual((report.published, len(github.comments)), ("unchanged", 3))
+            self.assertEqual((report.published, len(github.comments)), ("unchanged", 4))
 
         script = runpy.run_path(str(SCRIPT))
         self.assertEqual(script["RESULTS_REPOSITORY"], repository)

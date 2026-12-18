@@ -249,8 +249,13 @@ def publish(
     allocations: dict[str, Allocation],
     actionable: bool,
     session: str,
+    only_runs: bool = False,
 ) -> str:
-    """Post this wake's result. Returns the comment URL, "unchanged", or the failure."""
+    """Post this wake's result. Returns the comment URL, "unchanged", or the failure.
+
+    With only_runs, posts only when some orchestrator run changed status without being shown,
+    such as a run a session left before this wake, or one whose post failed.
+    """
     record_path = state_dir / "published.json"
     record = read_json(record_path)
     first = not isinstance(record, dict)
@@ -264,6 +269,8 @@ def publish(
         sort_keys=True,
     )
     changed = changed_runs(checkout, runs, first)
+    if only_runs and not changed:
+        return "unchanged"
     if not actionable and not changed and record.get("allocations") == measured:
         record["runs"] = runs
         record_path.write_text(json.dumps(record, indent=1), encoding="utf-8")
@@ -534,6 +541,17 @@ def wake(
             allocations=str(allocations_path),
             ai_sync=ai_sync,
             published=published,
+        )
+    if publication:
+        publish(
+            publication,
+            state_dir,
+            checkout,
+            ai_sync,
+            allocations,
+            True,
+            "starting; these runs ended before it",
+            only_runs=True,
         )
     session = "ended"
     try:
