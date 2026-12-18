@@ -276,6 +276,17 @@ The later Rust path uses the same `ai-test-focus` owner under the [prepared nati
 The mutually exclusive report-only mode uses the same runner/file/case arguments with `--check-libtest-report <captured-native-report> --native-status <actual-status>`; it rejects execution-only inputs and performs no preparation, launch or history ingestion. Existing private Rust/CI owners retain their own execution policy and register the same live native source before invocation, then use this pure check for designated single-case acceptance. Public execution also attaches before invocation. Complete QC T012 includes actual native case execution time separately from suite duration/dispatch and real owned setup/nested observations through the same T002 reader from its first exercise. Dispatch is not body entry; missing terminals have no invented duration, and validation cannot backfill missing measurements. A real latched fixture exposes dispatch and completed setup/nested observations before terminal; native case duration is checked afterward, with native outcomes distinct from recording failure. T012 and Cargo001 T001–T004 form one complete cross-owner qualification unit with separate implementers. The required shared live ingress, Cargo test-support hooks and native producer sources are installed before their first affected invocation, including C01; no constituent task is complete before its full acceptance and the whole joint matrix pass. Preserve the centrally source-qualified complete valid native feature/CI coverage, without caller opt-out or failure fallback. Cargo T005 release supplies QC T005.
 
 The coordinator dispatches a separate implementer in each owner repository; an ai task does not authorize QC or leaf implementation.
+Each core adopter's receiving task MUST list, in its own `prerequisites`, a local routing task for AI T004 and, outside
+ai-review-ci, one for the QC T009 tuple, so that the receiving task is not ready before its first core feedback
+invocation can record and publish. A routing task names its provider's owning issue URL
+([ai#84](https://github.com/dzackgarza/ai/issues/84), [ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573))
+in its unit heading or description, is listed by its bare local ID, and is accepted on the provider's delivered result
+on its owner's main; ai-review-ci T014 in QC T009's prerequisites is the finished example. AI T006 requests the
+amendment by a comment on each receiving feature's owning issue (lean-cas-dsl-leaves#11 and #10, lean-categories#264,
+lean-cas-dsl-leaf-contracts#1, cas-dsl#2), naming the receiving task list's sentence that keeps cross-repository
+prerequisites in prose, which the amendment replaces; each owner's separately allocated planner lands it through that
+owner's planning route, and the ai implementer edits no other repository's task list. AI T006 is accepted on those
+owner revisions.
 T003 independently qualifies and publishes the complete AI/QC interface and history tuple, then hands it to the receiving implementers.
 Leaves000 T003 and Contract001 T035 complete their actual integrations using that published tuple; CAS T056 consumes both completed results.
 The entire timing slice requires those real implementations and evidence; neither a link nor T003 alone closes it or unrelated FR-001–FR-004.
