@@ -546,6 +546,91 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         self.assertEqual(plan["decisions"]["1a658aad"]["wait"]["kind"], "planning")
 
+    def test_an_agent_owned_prerequisite_starts_its_owner_and_later_cycles_follow_uptake(
+        self,
+    ):
+        feature = "specs/010-source-owner"
+        identity = "prerequisite:source-authority:" + feature
+        first, second = "chat-c58301bdbe", "chat-704c0dbcae"
+        operation = "Complete T006, T007 and T011 of feature 010 with independent source acceptance"
+        answers = {
+            "14bb1eab:resolved": False,
+            "14bb1eab:owner": "source-authority",
+            "14bb1eab:operation": operation,
+        }
+
+        def fleet(*helpers):
+            data = not_ready()
+            blocked = {
+                "block": "The source owner must complete T006, T007 and T011.",
+                "feature": feature,
+                "handed": 0,
+                "run_id": "14bb1eab",
+                "state": "blocked",
+                "status": "paused",
+                "step": "execute-task",
+                "tasks": "T001",
+                "updated": "2026-12-17T08:00:00+00:00",
+                "work_unit": feature + ":T001",
+                "workflow": "research-task",
+            }
+            data["openmath-lanes.json"][REPOSITORY]["lanes"] = {
+                ".": [blocked, *helpers]
+            }
+            data["allocations.json"][REPOSITORY] = {
+                "state": "not_ready",
+                "issue": ISSUE_URL,
+                "reason": "an open run holds " + feature,
+                "held_by": [{"run_id": "14bb1eab"}],
+            }
+            return data
+
+        state, plan = self.decide("cycle:prerequisite-1", fleet(), answers)
+        lane = plan["decisions"]["14bb1eab"]
+        self.assertEqual(lane.get("kind"), "wait", lane)
+        self.assertEqual(lane["wait"]["kind"], "prerequisite", lane)
+        self.assertEqual(plan["work"], [], plan["work"])
+        started = plan["decisions"][f"{REPOSITORY}:{identity}"]
+        self.assertEqual((started["kind"], started["chat"]), ("send", first), started)
+        self.assertIn(
+            f"speckit-flow start --workflow systemic-investigation --holder {first} {identity}",
+            started["command"],
+        )
+        self.assertIn(operation, started["command"])
+        self.act(state)
+        self.assertEqual([call for call in self.calls() if call["op"] == "gh"], [])
+        self.assertEqual(
+            [call["target"] for call in self.calls() if call["op"] == "say"],
+            ["lean-categories/" + first],
+        )
+
+        helper = {
+            "handed": 0,
+            "holder": first,
+            "run_id": "7a7a7a7a",
+            "state": "paused",
+            "status": "paused",
+            "step": "intake",
+            "updated": "2026-12-18T09:00:00+00:00",
+            "work_unit": identity,
+            "workflow": "systemic-investigation",
+        }
+        _, plan = self.decide("cycle:prerequisite-2", fleet(helper), answers)
+        lane = plan["decisions"]["14bb1eab"]
+        self.assertEqual(lane["wait"]["kind"], "prerequisite", lane)
+        self.assertIn("7a7a7a7a", lane["wait"]["evidence"])
+        self.assertNotIn(f"{REPOSITORY}:{identity}", plan["decisions"])
+        taken = plan["decisions"]["7a7a7a7a"]
+        self.assertEqual((taken["kind"], taken["chat"]), ("send", first), taken)
+        self.assertIn("speckit-flow next 7a7a7a7a --holder " + first, taken["command"])
+
+        _, plan = self.decide("cycle:prerequisite-3", fleet(), answers)
+        again = plan["decisions"][f"{REPOSITORY}:{identity}"]
+        self.assertEqual((again["kind"], again["chat"]), ("send", second), again)
+        self.assertEqual(again["attempt"], 2, again)
+        self.assertIn(identity, again["command"])
+        self.assertIn(first, again["line"])
+
     def remediation(self, outcome):
         answers = {
             REPOSITORY + ":remediation": outcome,
