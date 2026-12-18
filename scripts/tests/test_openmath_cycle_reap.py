@@ -804,6 +804,63 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             )
             self.assertEqual(runpy.run_path(str(SCRIPT))["SESSION_LIMIT"], 60 * 60)
 
+    def test_a_wake_whose_measurement_fails_posts_the_failure_once(self):
+        """A wake that cannot measure the fleet still posts why, so a failing cycle is not silent.
+
+        The failure is posted once; later wakes that fail the same way post nothing new, and the
+        next wake that measures posts again.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes = root / "openmath-lanes"
+            lanes.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import sys\n"
+                "sys.exit('openmath-lanes: the chat list request failed')\n"
+            )
+            lanes.chmod(0o755)
+            flow = root / "speckit-flow"
+            flow.write_text(f"#!{sys.executable} -IS\nraise SystemExit(1)\n")
+            flow.chmod(0o755)
+            namespace = runpy.run_path(str(SCRIPT))
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "chat list request failed"):
+                    namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(len(github.comments), 1)
+            body = github.comments[0]["body"]
+            self.assertIn("Session: none started: the measurement failed:", body)
+            self.assertIn("openmath-lanes: the chat list request failed", body)
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"dzackgarza/sage": {"lanes": {".": []}}}))
+            lanes.write_text(
+                f"#!{sys.executable} -IS\nprint(open({str(snapshot)!r}).read())\n"
+            )
+            flow.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import json, sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready', 'reason': 'no ready unit'}}))\n"
+            )
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertFalse(report.actionable)
+            self.assertEqual(len(github.comments), 2)
+            self.assertIn("no ready unit", github.comments[1]["body"])
+
     def test_mutation_response_contract(self):
         cycles = [
             {"id": name, "title": "OpenMath cycle", "time": {"busy": 2, "idle": 1}}

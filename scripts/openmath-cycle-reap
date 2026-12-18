@@ -9,7 +9,8 @@ from, then measures the fleet and starts a cycle session only when the measureme
 When the session ends, the wake posts its result to the cycle results issue on GitHub: the ai
 revision, the measured allocations, how the session ended, and every orchestrator run whose status
 changed, with its step outcomes, allocations, decisions and receipts. A session that runs past the
-fleet's 60-minute turn limit is stopped, so its result still posts. A wake that runs no session
+fleet's 60-minute turn limit is stopped, so its result still posts. A wake that cannot measure the
+fleet posts why, once for each distinct failure. A wake that runs no session
 posts only when its measured allocations differ from the last ones it posted. The run records stay
 on the host; the issue is where they can be read from anywhere.
 """
@@ -334,6 +335,8 @@ def publish(
     changed = changed_runs(checkout, runs, first)
     if only_runs and not changed:
         return "unchanged"
+    if allocations == {}:
+        measured = json.dumps({"failed": session})
     if not actionable and not changed and record.get("allocations") == measured:
         record["runs"] = runs
         record_path.write_text(json.dumps(record, indent=1), encoding="utf-8")
@@ -610,9 +613,22 @@ def wake(
     publication: Publication | None = None,
 ) -> PreflightReport:
     ai_sync = sync_ai(ai_checkout)
-    snapshot, allocations, snapshot_path, allocations_path = preflight(
-        checkout, lanes_script, speckit_flow_path, state_dir
-    )
+    try:
+        snapshot, allocations, snapshot_path, allocations_path = preflight(
+            checkout, lanes_script, speckit_flow_path, state_dir
+        )
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+        if publication:
+            publish(
+                publication,
+                state_dir,
+                checkout,
+                ai_sync,
+                {},
+                False,
+                f"none started: the measurement failed: {clip(error, 1500)}",
+            )
+        raise RuntimeError(f"the measurement failed: {error}") from error
     if not preflight_actionable(snapshot, allocations):
         published = (
             publish(
