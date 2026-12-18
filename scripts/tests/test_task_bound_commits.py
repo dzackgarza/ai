@@ -207,6 +207,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             'set shell := ["bash", "-euo", "pipefail", "-c"]\n'
             "_prepare-focused:\n    make built\n"
             "_prepare-other:\n    touch other-prepared\n"
+            "_prepare-test:\n    make built\n"
             "test-focused:\n    timeout 60s ./built | tee -a assertions\n"
         )
         (self.workspace / "Makefile").write_text(
@@ -2003,6 +2004,75 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
             self.git("rev-parse", "HEAD"),
+        )
+
+    def test_bug_route_prepares_focused_tests_before_its_red_proof(self):
+        self.commission(
+            "dzackgarza/fixture#1",
+            route={
+                "kind": "start",
+                "workflow": "owner-sdd",
+                "work_unit": "dzackgarza/fixture#1",
+                "feature": None,
+                "tasks": [],
+            },
+            investigation_identity="fixture red preparation",
+        )
+        result, state = self.flow("start", "fixture red preparation")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "bug"
+        )
+        self.assertIn("reproduce", state["gate"]["step_id"].split(":"), state)
+        planned = self.git("rev-parse", "HEAD")
+        self.assertFalse((self.workspace / "built").exists())
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "prepare_focused"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("reproduce", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        attempt = json.loads((run / "focused-preparation.jsonl").read_text())
+        self.assertEqual(
+            (attempt["command"], attempt["exit_code"]), (["just", "_prepare-test"], 0)
+        )
+        focused = subprocess.run(
+            ["just", "test-focused"],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=65,
+        )
+        self.assertEqual(focused.returncode, 0, focused.stderr)
+        self.assertEqual(focused.stdout.strip(), "focused assertion ran")
+        (self.workspace / "regression.txt").write_text("red\n")
+        self.git("add", "regression.txt")
+        (run / "commit-message.txt").write_text("Reproduce the fixture defect\n")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "red_verified"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            self.git("show", "-s", "--format=%s", "HEAD"),
+            "Reproduce the fixture defect",
+        )
+
+    def test_route_without_task_list_prepares_its_focused_tests(self):
+        state = self.to_execute("fixture source preparation", ("source",))
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        planned = self.git("rev-parse", "HEAD")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "prepare_focused"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertTrue((self.workspace / "built").is_file())
+        attempt = json.loads((run / "focused-preparation.jsonl").read_text())
+        self.assertEqual(
+            (attempt["command"], attempt["exit_code"]), (["just", "_prepare-test"], 0)
         )
 
     def test_workflow_design_commits_the_research_that_its_next_step_reads(self):
