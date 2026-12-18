@@ -1568,6 +1568,43 @@ def occurrence(gate: dict) -> str:
     )
 
 
+RECEIPT_OUTCOMES = ("received", "reviewed")
+
+
+def receipt_advance(run_id: str, state: dict) -> argparse.Namespace:
+    """The advance that a review gate's message prescribes once its review issued receipt.json.
+
+    The gate takes no judgment: the consumer step after it reads and checks the verdict.
+    """
+    gate = state.get("gate") or {}
+    step = (gate.get("step_id") or "").split(":")[-1]
+    if state["status"] != "paused" or not step.startswith("await-") or not step.endswith("-review"):
+        raise SystemExit(
+            f"Run {run_id} is {state['status']} at {state.get('current_step_id')}; receive takes a run paused at its review gate."
+        )
+    outcomes = [option for option in gate.get("options") or [] if option in RECEIPT_OUTCOMES]
+    if len(outcomes) != 1:
+        raise SystemExit(f"The gate {gate['step_id']} of run {run_id} has no single receipt outcome among {gate.get('options')}.")
+    prepare = "prepare-" + step.removeprefix("await-")
+    results = json.loads((run_directory(run_id) / "state.json").read_text())["step_results"]
+    prepared = [
+        Path(result["output"]["data"]["directory"]) for key, result in results.items()
+        if key.split(":")[-1] == prepare and result["status"] == "completed"
+    ]
+    if not prepared:
+        raise SystemExit(f"Run {run_id} has no completed {prepare} step for its gate {gate['step_id']}.")
+    directory = max(prepared, key=lambda path: (path / "request.json").stat().st_mtime if (path / "request.json").is_file() else 0)
+    if not (directory / "receipt.json").is_file():
+        raise SystemExit(
+            f"{directory}/receipt.json does not exist: the review of {directory} has not issued its receipt. "
+            f"Start it with speckit-flow start --workflow review --request {directory} review:{directory}"
+        )
+    return argparse.Namespace(
+        command="advance", run_id=run_id, occurrence_id=occurrence(gate), result=outcomes[0],
+        plan_revision=None, authority=None, allocation=None, decomposition=None, paths=None, message=None,
+    )
+
+
 def run_directory(run_id: str) -> Path:
     return Path(".specify/workflows/runs").resolve() / run_id
 
@@ -1803,6 +1840,11 @@ def main() -> None:
     )
     inspect.add_argument("run_id")
     inspect.add_argument("--holder", default="", help="Chat or agent that now works on this run; the lane index reports it.")
+    received = commands.add_parser(
+        "receive",
+        help="Advance a run paused at its review gate with the gate's receipt outcome, once its frozen review directory holds receipt.json.",
+    )
+    received.add_argument("run_id")
     advance = commands.add_parser(
         "advance",
         help="Record the completed current occurrence and stop at the next stage.",
@@ -2353,6 +2395,8 @@ def main() -> None:
         if args.command == "next":
             output(describe(state, include_context=True, holder=args.holder))
             return
+        if args.command == "receive":
+            args = receipt_advance(args.run_id, state)
         if args.command == "resume":
             require_native_main(f"speckit-flow resume {args.run_id}", lambda: run_native_main_applies(args.run_id))
         if args.command in {"advance", "resume"} and state["workflow_id"] in IMPLEMENTATION_WORKFLOWS:

@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal, TypedDict
 
 AGENT_CEILING = 30
@@ -765,6 +765,13 @@ def lane_need(
             return send("holder", resume(holder))
         return review_start()
     if state in {"paused", "review_issued", "stalled"}:
+        if state == "review_issued" and presence == "idle":
+            receive = shlex.join(["speckit-flow", "receive", run])
+            hand = shlex.join(["speckit-flow", "next", run, "--holder", holder])
+            return send(
+                "holder",
+                f"{PULL} && cd ~/repo/{shlex.quote(checkout)} && {{ {receive} || {hand}; }}",
+            )
         if presence == "idle":
             if workflow in RESEARCH or state == "stalled":
                 return {**need, "kind": "recover", "pick": "holder", "chat": holder}
@@ -1662,7 +1669,12 @@ def dispatch(run: Path) -> None:
             line = approved["preparations"][run_id]["command"]
             readback = None
         else:
-            remote = f"{item['checkout']}/.specify/workflows/runs/{run_id}/recovery.md"
+            # The files API takes a path beneath the repository; "." spells the project root.
+            remote = str(
+                PurePosixPath(
+                    item["checkout"], ".specify/workflows/runs", run_id, "recovery.md"
+                )
+            )
             upload = subprocess.run(
                 [
                     "openmath-status",

@@ -295,8 +295,20 @@ speckit-flow start --workflow openmath-orchestrator CYCLE_ID
 speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
 speckit-flow next RUN_ID
 speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
+speckit-flow receive RUN_ID
 speckit-flow list
 ```
+
+`receive` takes a run paused at an `await-*-review` gate. That gate's message
+prescribes its result: `received` (or `reviewed`) once the review run wrote
+`receipt.json` into the frozen review directory, and the consumer step after
+the gate reads and checks the verdict. `receive` finds that directory from
+the gate's completed `prepare-*-review` step and advances the gate with that
+result. It refuses, naming the directory, while `receipt.json` is absent. An
+OpenMath cycle sends the idle holder of a `review_issued` lane
+`speckit-flow receive RUN_ID || speckit-flow next RUN_ID --holder CHAT`, so
+a refusal hands the run to its holder and, after two handovers, the lane is
+`stalled` and goes to recovery.
 
 For an assignment requiring a run under [Mandatory scope](#mandatory-scope-and-initialization),
 start or recover it before doing the assigned work. Read the returned gate or use

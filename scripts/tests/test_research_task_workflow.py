@@ -672,6 +672,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                             "prepare-" + phase + "-review"
                         ]["output"]["data"]["directory"]
                     )
+                    unissued = command(runner, "receive", state["run_id"], ok=False)
+                    self.assertNotEqual(unissued.returncode, 0, unissued.stdout)
+                    self.assertIn("receipt.json does not exist", unissued.stderr)
                     fixture_review(
                         review,
                         verdict,
@@ -679,7 +682,13 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                         if phase == "plan" and verdict == "accepted"
                         else None,
                     )
-                    return advance(state, "received")
+                    received = json.loads(
+                        command(runner, "receive", state["run_id"]).stdout
+                    )
+                    self.assertNotEqual(
+                        received["current_step_id"], "await-" + phase + "-review"
+                    )
+                    return received
 
                 state = submit_phase(state, "design")
                 if publication_kind == "planning-repair":
