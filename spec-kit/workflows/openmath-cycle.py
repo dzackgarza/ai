@@ -765,6 +765,13 @@ def lane_need(
             return send("holder", resume(holder))
         return review_start()
     if state in {"paused", "review_issued", "stalled"}:
+        if state == "review_issued" and presence == "idle":
+            receive = shlex.join(["speckit-flow", "receive", run])
+            hand = shlex.join(["speckit-flow", "next", run, "--holder", holder])
+            return send(
+                "holder",
+                f"{PULL} && cd ~/repo/{shlex.quote(checkout)} && {{ {receive} || {hand}; }}",
+            )
         if presence == "idle":
             if workflow in RESEARCH or state == "stalled":
                 return {**need, "kind": "recover", "pick": "holder", "chat": holder}

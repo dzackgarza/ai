@@ -363,7 +363,14 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "retires it or names its successor",
         ):
             self.assertIn(fragment, maintenance["work"])
-        self.assertEqual(plan["decisions"]["e5bbd6a5"]["kind"], "recover")
+        issued = plan["decisions"]["e5bbd6a5"]
+        self.assertEqual(issued["state"], "review_issued", issued)
+        self.assertEqual(issued["kind"], "send", issued)
+        self.assertIn(
+            "{ speckit-flow receive e5bbd6a5 || speckit-flow next e5bbd6a5 --holder ",
+            issued["command"],
+        )
+        self.assertNotIn("e5bbd6a5", plan["recover"])
         self.assertEqual(plan["decisions"]["850a0fdf"]["kind"], "recover")
         state = self.act(
             state,

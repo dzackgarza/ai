@@ -66,7 +66,8 @@ Decide(f, a) ==
       [] f.state \in {"review_pending", "review_failed"} ->
             IF f.presence = "idle" THEN "send" ELSE Review(a)
       [] f.state \in {"paused", "review_issued", "stalled"} /\ f.presence = "idle" ->
-            IF f.workflow = "research" \/ f.state = "stalled" THEN "recover" ELSE "send"
+            IF f.state = "review_issued" /\ ~OldRules THEN "send"
+            ELSE IF f.workflow = "research" \/ f.state = "stalled" THEN "recover" ELSE "send"
       [] f.state \in {"paused", "review_issued", "stalled"} /\ f.workflow = "review" -> Review(a)
       [] f.state \in {"paused", "review_issued", "stalled"} /\ f.presence = "absent" ->
             IF OldRules THEN "none"
