@@ -632,6 +632,14 @@ steps:
             scope_text="accepted requirement\n",
         )
 
+    def test_openmath_cycle_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="spec-kit/workflows/openmath-cycle.py",
+            scope_text="accepted OpenMath orchestration\n",
+        )
+
     def test_repository_timer_scoped_install_without_migration_receipt(self):
         self.replay(
             portable(BASE),
