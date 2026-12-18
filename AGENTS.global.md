@@ -40,7 +40,7 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
 - **Force every repo into this shape.** Align its justfile visibility, Git hooks and Spec Kit workflow, and enroll it (`git config speckit.nativeGit true`), until work that did not follow a Spec Kit task cannot land. See the `justfile` skill.
 
 - **Branch** only when concurrent tasks edit interacting files and concurrency beats merge/re-verification cost (sequential work on `main` is almost always cheaper).
-- **PR** only when direct push is impossible (some cloud setups) or for occasional heavy CI. If repo settings block `main`, change them or ask me — don't switch to PRs.
+- **PR** in my repositories only when direct push is impossible (some cloud setups) or for occasional heavy CI. Never against an upstream repository (see No upstream PRs in Hard rules). If repo settings block `main`, change them or ask me — don't switch to PRs.
 - **Hook directives:** Edit `/home/dzack/ai/hooks/pre-commit.md` and `hooks/pre-push.md`, never the hook scripts.
 - **GitHub issue corrections:** Comment naming what was wrong. If editing the body, use `~~strikethrough~~` beside the correction rather than rewriting history; prune only text that would actively mislead.
 
@@ -328,7 +328,7 @@ Editing `AGENTS`, prompt, skill, directive, or policy text follows the [prose wo
 - Deletions go through `trash <path>` (`cc-safety-net` blocks `rm`, `find -delete`); stop and tell me if `trash` is missing.
 - Secrets live in `~/.envrc` via direnv; reference by variable, never inline.
 - `bun`/`uv` manage packages; `uvx`/`bunx` run one-off tools (`cc-safety-net` blocks `npm`, `pip`, `pip3`).
-- Changes to a vendored library go to a fork, or ask me.
+- **No upstream PRs.** A change that a third-party dependency or vendored library needs goes into a `dzackgarza` fork of it, or is absorbed into my repository. Pick the one that fits; this is not a question for me. Never open a pull request against an upstream or third-party repository, and never offer one as an option in a plan, an escalation or a decision put to me.
 - Edit JSON/YAML with `jq`, `yq`, or a script, never by hand.
 - A search miss shows absence only in the searched slice — name the slice.
 - Written docs here are mostly agent-written; my transcript messages are truth whenever docs disagree.
