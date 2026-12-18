@@ -251,7 +251,7 @@ feedback obligation is front-loaded with the first real slice. The shared contra
 publication of a repository with `speckit.nativeGit`) and QC T009 provide the complete recorder/publication mechanism for the actual Lean/Lake and Python/Sage/libgap paths before the
 first core feedback invocation. Contract001 T036 adopts it using the existing compatible T022 baseline before
 its own first check and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001, formal010 T014
-and CAS160 own initial local adoption; formal T001 uses T014; T013 uses the early T015 resident producer and completed CAS T179 current-consumer operation after the frozen T168 baseline, genuine T009 source edit and independently fixed C11 source qualified by CAS T180. Contract001 T003 and leaves000 T001 retain their later full
+and CAS160 own initial local adoption; formal T001 has no recording prerequisite ([lean-categories 849c451](https://github.com/dzackgarza/lean-categories/blob/849c45170331c6b10e51c5e58a447dede08eacbb/specs/010-public-api-functorial-transport/tasks.md)), and its checks made after T014 lands record through it; T013 uses the early T015 resident producer and completed CAS T179 current-consumer operation after the frozen T168 baseline, genuine T009 source edit and independently fixed C11 source qualified by CAS T180. Contract001 T003 and leaves000 T001 retain their later full
 harness/adapter acceptance. The first-run coverage includes all exercised preparation, builds, fixtures,
 construction, returned-map continuations and nested service/engine work. The existing out-of-Git hook timer is
 not this capability. QC T010 retains the complete all-profile matrix; AI T002–T003 and the full downstream

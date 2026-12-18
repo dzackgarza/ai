@@ -102,7 +102,6 @@ digraph FeedbackTiming {
   "qc000:T009" -> "leaves000:T001";
   "qc000:T009" -> "formal010:T014" [label="released core recorder"];
   "qc000:T009" -> "cas001:T160";
-  "formal010:T014" -> "formal010:T001" [label="local adoption before first mathematical check"];
   "formal010:T014" -> "formal010:T015" [label="local adoption before resident producer"];
   "formal010:T015" -> "formal010:T013" [label="complete early resident producer"];
   "cas001:T168" -> "formal010:T009" [label="frozen initial baseline before new public edit"];

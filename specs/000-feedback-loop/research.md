@@ -165,7 +165,7 @@ already exists. The rows identify each earliest local adoption and its subsequen
 
 | Receiving task | Required task-entry obligation |
 | --- | --- |
-| [lean-categories feature010 T014][formal-tasks] | Consume QC T009 and complete local recording/reader/publication adoption at the existing real Lean caller before its own first preparation/build/check; mathematical T001 consumes that release for its actual first source-bound check. T015 separately produces the early resident capability. Completed CAS T180 independently fixes and qualifies the C11 source after T168/T009; T179 then supplies the initialized current operation; the later T013 qualification consumes it before final CAS T171. |
+| [lean-categories feature010 T014][formal-tasks] | Consume QC T009 and complete local recording/reader/publication adoption at the existing real Lean caller before its own first preparation/build/check; mathematical T001 has no recording prerequisite (lean-categories 849c451, CAS core prerequisite rule); its checks made after T014 lands record through it. T015 separately produces the early resident capability. Completed CAS T180 independently fixes and qualifies the C11 source after T168/T009; T179 then supplies the initialized current operation; the later T013 qualification consumes it before final CAS T171. |
 | [cas-dsl feature001 T160][cas-tasks] | Own the first native Lean test-file delegation and local recorder/context/reader/publication adoption before its initial preparation/build/check. Establish the compatible Lean/Mathlib tuple and exercise actual public finite interfaces. T171 retains the complete current-consumer demonstration. |
 | [lean-cas-dsl-leaf-contracts feature001 T036][contract-tasks] | A separately allocated contract implementer adopts published AI T001/QC T009 using the already compatible T022 baseline. Run its own first setup/build/check through the released outer-command interface; integrate the actual existing harness, hooks, CI, reader and finite-cut durable publication before T001/T002 and core002 T001/T007. |
 | [lean-cas-dsl-leaf-contracts feature001 T001/T002][contract-tasks] | Source recovery/reconciliation consumes the actual T036 local adoption, not only an external tuple. Preserve each original task's full evidence and acceptance; the finite prerequisite does not complete unrelated full-domain work. |
@@ -194,7 +194,7 @@ issue link completes implementation.
 [issue]: https://github.com/dzackgarza/ai/issues/84
 
 [contract-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/blob/main/specs/001-released-contract-v2/tasks.md
-[formal-tasks]: https://github.com/dzackgarza/lean-categories/blob/6f1f63dd0114287dd933871ff403c3d5da673ffa/specs/010-public-api-functorial-transport/tasks.md
+[formal-tasks]: https://github.com/dzackgarza/lean-categories/blob/849c45170331c6b10e51c5e58a447dede08eacbb/specs/010-public-api-functorial-transport/tasks.md
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md
 [leaf-feedback-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/main/specs/000-feedback-loop/tasks.md
 
