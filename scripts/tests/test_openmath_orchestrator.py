@@ -817,7 +817,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
 
-    def test_an_upload_the_service_does_not_confirm_sends_nothing_and_the_cycle_ends(self):
+    def test_an_upload_the_service_does_not_confirm_sends_nothing_and_the_cycle_ends(
+        self,
+    ):
         state, held = self.held_recovery("cycle:upload-refused")
         refusal = "The service did not confirm 1233 bytes at recovery.md."
         (self.fake / "refuse-put").write_text(refusal)
@@ -856,7 +858,8 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         created = [
             call
             for call in self.calls()
-            if call["op"] == "gh" and call["args"][:2] == ["api", "repos/dzackgarza/ai/issues"]
+            if call["op"] == "gh"
+            and call["args"][:2] == ["api", "repos/dzackgarza/ai/issues"]
         ]
         self.assertEqual(len(created), 1, created)
         self.assertIn(refusal, created[0]["args"][5])
