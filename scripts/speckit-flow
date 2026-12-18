@@ -2124,6 +2124,8 @@ def main() -> None:
             elif args.workflow == "review":
                 if set(binding) != {"request"} or not (Path(args.request) / "request.json").is_file():
                     raise SystemExit("Bind a review with --request REVIEW_DIRECTORY, the directory that holds request.json.")
+                digest = hashlib.sha256((Path(args.request) / "request.json").read_bytes()).hexdigest()
+                identity = f"{identity}@{digest}"
             elif binding:
                 raise SystemExit("Feature/task binding options belong to the research planning/execution and decomposition workflows.")
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
@@ -2344,13 +2346,6 @@ def main() -> None:
                 if r["workflow_id"] == args.workflow
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
             ]
-            if args.workflow == "review":
-                frozen = hashlib.sha256((Path(args.request) / "request.json").read_bytes()).hexdigest()
-                matches = [
-                    r for r in matches
-                    if r["status"] != "completed"
-                    or run_state(r["run_id"]).step_results["issue-verdict"].output["data"]["request_sha256"] == frozen
-                ]
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
             ]
