@@ -65,6 +65,41 @@ is introduced.
 
 The official [pytest hook API](https://docs.pytest.org/en/stable/reference/reference.html) exposes the setup, call and teardown reports; its fixture hooks expose fixture boundaries. The existing QC plugin uses that runner-owned reporting surface. [Bun's reporters](https://bun.sh/docs/test/reporters) expose native JUnit results and test start/end events, with documented limits; the shared profile must retain actual reported context and add required observations at the existing execution boundary. Neither source justifies inventing unobserved child durations. [GitHub's artifact retention policy](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) confirms that hosted artifacts expire. They can transfer records, while the owner's explicit repository-carried history requirement determines durable publication. These primary interfaces were inspected on 2026-12-12; the future implementer must bind each caller's actual pinned version.
 
+## Native-Git publication of timing records
+
+Decision (run 6c605cca *Product design*, design review 3 accepted): in a repository whose workflow owns its Git
+checkpoints (`speckit.nativeGit`), the native checkpoint commit carries every finalized pending record in the
+clone's pending stores at its evidence cut, whichever run, worktree or hook produced it, beside the submitted paths
+and `tasks.md`. The agent lists only its own paths; observations made by that commit's own hooks stay pending for
+the next checkpoint; a trivial commit (`SPECKIT_TRIVIAL=1`) is not a checkpoint and carries none. If finalization
+fails, the commit step fails, the pending records stay in place, and `speckit-flow resume` retries the step. AI
+T004 implements this in `git-stage.py` and amends the runbook *Native Git checkpoints* rule that the commit holds
+exactly the listed files and `tasks.md`.
+
+Grounds: US4 requires publication "without another test run or an additional archive action"; FR-008 enters
+records into normal authorized publication at the recorded evidence cut with no recorder commit; the runbook says
+"The workflow, not the worker, owns the commit and push"; AGENTS.global.md puts commits and pushes behind the
+workflow and its hooks. The checkpoint is therefore the existing publication act, and nobody performs a separate
+"publish timing" task.
+
+Precedent: timing tools write ordinary files and whoever owns the commit includes them.
+[pytest-split](https://github.com/jerry-git/pytest-split/blob/19abca7cc357247632cf033e0f38314339a63fb3/README.md)
+(lines 36–52) writes `.test_durations`, which the user commits;
+[pytest-benchmark](https://github.com/ionelmc/pytest-benchmark/blob/97c52d8e0de0ac4f307e35716f723bf0376d63d2/docs/usage.rst)
+(lines 123–167) autosaves per-run JSON under its storage path and is silent on version control, which is left to
+the user (inferred from that silence);
+[asv](https://github.com/airspeed-velocity/asv/blob/1f9db13755820bf3d7b7fbfc0f76f7fe0af4aa68/docs/source/using.rst)
+(lines 317–330, 354–382) keeps per-machine JSON results that the user stores and publishes by an explicit act.
+Where a workflow owns the commit, it includes generated files by pattern:
+[semantic-release/git `assets`](https://github.com/semantic-release/git/blob/02bb3f2af7dfa87448c29a79489781c067141d24/README.md)
+("Files to include in the release commit"). No hook adds files to a commit: the native step refuses a file that a
+commit hook adds, as the pre-commit convention does.
+
+Rejected: the agent listing record files in `commit-paths.txt` (an added error-prone step in every unit of every
+enrolled repository, and a forgotten listing leaves history pending against FR-006); a separate records commit after each checkpoint (doubled commits and gate runs with no
+need); a commit hook that adds records (refused by the native step); Git notes or a separate branch (contradicts
+FR-006/FR-008, tracked files under `records/timing/`).
+
 ## Priority and complete owner result
 
 Independent feedback engineering is front-loaded with the first real slice under

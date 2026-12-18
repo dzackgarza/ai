@@ -90,7 +90,7 @@ data.
 | Milestone | Task | Complete result |
 | --- | --- | --- |
 | Shared producer contract | T001 | Existing default, source/input context, coverage and repository publication agree; exact QC receiving tasks are ready |
-| Native-Git publication | T004, after T001 and published QC T002 | The native checkpoint stages the finalized records of its evidence cut |
+| Native-Git publication | T004, after T001 and published QC T002 | The native checkpoint stages every finalized pending record of its evidence cut ([research](research.md#native-git-publication-of-timing-records)) |
 | First-core shared capability | Separate QC T009, after T001, AI T004 and QC T001/T002/T003/T006/T008 | Exact shared recorder/publication release and complete current core-profile evidence, before first core feedback |
 | Shared implementation consumption | T002, after QC T010 | All actual ai feedback recipes use the published shared implementation and preserve native behavior |
 | Repository-carried evidence | T003 | A fresh checkout can compare real complete and interrupted nested runs; operator guidance and caller task handoff agree |

@@ -163,8 +163,12 @@ This is the one shared timing rule. The runbook *Timing history* default states 
   `.ai-review-ci/sage/pytest-history/`, and a CI job's workspace). Pending stores are not history; they enter `records/timing/` at the next authorized publication.
   ai-review-ci feature000 T008 connects the focused and hook records, and T002 finalizes pending records into
   per-run files. In a repository whose workflow owns its Git checkpoints (`speckit.nativeGit`), the
-  publication is the native checkpoint, which stages the finalized records of its evidence cut with the
-  submitted paths (AI T004); in any other repository it is the existing authorized workflow publication that
+  publication is the native checkpoint, which stages every finalized pending record of the clone's pending
+  stores at its evidence cut, whichever run, worktree or hook produced it, with the submitted paths (AI T004; the
+  agent lists only its own paths, and the checkpoint's own hook observations wait for the next cut). The
+  checkpoint is the existing publication act that US4 and FR-008 require, and the workflow owns it; the decision,
+  its precedents and the rejected alternatives are in [research *Native-Git publication of timing
+  records*](research.md#native-git-publication-of-timing-records); in any other repository it is the existing authorized workflow publication that
   ai-review-ci feature000 T009 wires. CI artifacts only transfer records to that publication.
 - **Retention.** Published records are ordinary repository history: no expiry, pruning or rewriting.
   Artifact expiry, an ignored directory or a Git common directory is not the retention policy.
@@ -199,8 +203,9 @@ context beside the code and compare two revisions with a reader, with no service
 stores results "as JSON files in the directory `results/$MACHINE`" and compares two revisions with
 `asv compare`; [pytest-benchmark](https://pytest-benchmark.readthedocs.io/en/latest/usage.html) saves runs as
 `STORAGE-PATH/counter_NAME.json` under the default `file://./.benchmarks` and compares them with
-`--benchmark-compare`. In both, files reach version control only when the user commits them; here the
-existing authorized publication commits them, because recorders never commit (FR-008).
+`--benchmark-compare`. Neither tool commits its files: asv leaves storage to the user, and pytest-benchmark's
+usage documentation is silent on version control (so keeping the files is, by inference, the user's own commit);
+here the existing authorized publication commits them, because recorders never commit (FR-008).
 
 ### Actual measurement boundary
 

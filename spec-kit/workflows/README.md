@@ -2306,8 +2306,9 @@ A Spec Kit constitution should normally include:
     including the `ai-test-focus` logs and hook `hooks.jsonl`, or the run workspace: ignored
     worktree stores such as `.ai-review-ci/python/pytest-history/`, or a CI job's workspace); the
     publication carries them at its evidence cut, and later observations wait for the next
-    cut; where the workflow owns its Git checkpoints, the native checkpoint stages the
-    finalized records of its cut ([ai feature000 *Storage*](../../specs/000-feedback-loop/spec.md#storage-retention-coverage-and-owners)).
+    cut; where the workflow owns its Git checkpoints, the native checkpoint stages every
+    finalized pending record of its cut, whichever run or worktree produced it, and the agent
+    lists only its own paths (AI T004 amends *Native Git checkpoints* to match) ([ai feature000 *Storage*](../../specs/000-feedback-loop/spec.md#storage-retention-coverage-and-owners)).
     CI artifacts only transfer records. No recorder commits; no
     archive service.
   - *Coverage.* Each test, build step, setup, fixture, construction and nested computation
