@@ -885,6 +885,121 @@ class SystemicInvestigationTest(unittest.TestCase):
             investigation = json.loads(started.stdout)
             self.assertEqual(investigation["workflow_id"], "systemic-investigation")
             self.assertNotEqual(investigation["run_id"], implementation_id)
+    def test_start_after_a_completed_investigation_creates_a_new_investigation(self):
+        with tempfile.TemporaryDirectory(prefix="systemic-completed-") as directory:
+            workspace = Path(directory) / "work"
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main", str(workspace)], check=True
+            )
+            env = {
+                **os.environ,
+                "SPECIFY_INIT_DIR": str(workspace),
+                "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
+            }
+            for name in (
+                "GIT_INDEX_FILE",
+                "SPECKIT_GIT_RUN",
+                "SPECKIT_GIT_STEP",
+                "SPECKIT_COMMIT_MESSAGE_FILE",
+            ):
+                env.pop(name, None)
+            (workspace / ".specify").mkdir()
+            (workspace / ".specify/integration.json").write_text(
+                json.dumps(
+                    {
+                        "version": "1.4.4",
+                        "integration_state_schema": 1,
+                        "installed_integrations": ["claude"],
+                        "integration_settings": {
+                            "claude": {"script": "sh", "invoke_separator": "-"}
+                        },
+                        "integration": "claude",
+                        "default_integration": "claude",
+                    }
+                )
+            )
+            (workspace / ".git/info/exclude").write_text(".specify/\n")
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(workspace),
+                    "remote",
+                    "add",
+                    "origin",
+                    "https://github.com/dzackgarza/ai.git",
+                ],
+                check=True,
+            )
+            runs = workspace / ".specify/workflows/runs"
+
+            def flow(*args):
+                result = subprocess.run(
+                    ["speckit-flow", *args],
+                    cwd=workspace,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)
+
+            first = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
+            first_dir = runs / first["run_id"]
+            (first_dir / "intake.json").write_text(
+                json.dumps(
+                    {
+                        "behavior": "Fixture behavior",
+                        "symptom": "Fixture symptom",
+                        "operation": ["fixture operation"],
+                        "environment": "Fixture environment",
+                        "starting_revision": "0" * 40,
+                        "ownership": "fixture owner",
+                        "evidence": ["fixture evidence"],
+                        "reproduction": {
+                            "kind": "reproduced",
+                            "locator": "fixture reproduction",
+                        },
+                    }
+                )
+            )
+            state = flow("advance", first["run_id"], first["occurrence_id"], "recorded")
+            (first_dir / "claim.json").write_text(
+                json.dumps(
+                    {
+                        "kind": "narrative",
+                        "premise": "Fixture premise",
+                        "conclusion": "Fixture conclusion",
+                    }
+                )
+            )
+            (first_dir / "owner.json").write_text(
+                json.dumps({"kind": "workflow", "locator": "fixture owner"})
+            )
+            state = flow(
+                "advance", first["run_id"], state["occurrence_id"], "diagnosis-only"
+            )
+            state = flow("advance", first["run_id"], state["occurrence_id"], "delivered")
+            self.assertEqual(state["status"], "completed", state)
+            completed = len(list(runs.glob("*/state.json")))
+
+            second = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
+            self.assertNotEqual(second["run_id"], first["run_id"])
+            self.assertEqual(second["workflow_id"], "systemic-investigation")
+            self.assertEqual(second["current_step_id"], "intake")
+            self.assertEqual(len(list(runs.glob("*/state.json"))), completed + 1)
+
+            repeated = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+            )
+            self.assertEqual(repeated["run_id"], second["run_id"])
+            self.assertEqual(len(list(runs.glob("*/state.json"))), completed + 1)
+
     def test_causal_review_reconstruct_gate_names_a_file_of_the_request(self):
         with tempfile.TemporaryDirectory(prefix="systemic-reconstruct-") as directory:
             home = Path(directory)
