@@ -110,6 +110,19 @@ def clip(text: object, limit: int = FIELD_LIMIT) -> str:
     return flat if len(flat) <= limit else flat[: limit - 1] + "…"
 
 
+def clip_tail(text: object, limit: int = 1500) -> str:
+    """The end of a long diagnostic, where a traceback names its error."""
+    flat = " ".join(str(text).split()).replace("|", "\\|")
+    return flat if len(flat) <= limit else "…" + flat[-(limit - 1) :]
+
+
+def read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
 def read_json(path: Path) -> object:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -206,6 +219,27 @@ def run_section(directory: Path, state: dict) -> list[str]:
         lines += ["", "Work results:", ""]
         for key, result in work.items():
             lines.append(f"- `{clip(key, 120)}`: {clip(result)}")
+    commands = plan.get("commands") if isinstance(plan, dict) else None
+    if isinstance(commands, list) and commands:
+        lines += ["", "Command results:", ""]
+        for row in commands:
+            key = str(row.get("id", "")) if isinstance(row, dict) else str(row)
+            stem = (
+                directory
+                / "receipts"
+                / (key.replace("/", "_").replace(":", "_") + ".json")
+            )
+            code = read_text(stem.with_name(stem.name + ".exit")).strip()
+            if not code:
+                lines.append(f"- `{clip(key, 120)}`: no exit status recorded")
+                continue
+            error = read_text(stem.with_name(stem.name + ".err")).strip()
+            output = read_text(stem.with_name(stem.name + ".out")).strip()
+            shown = error if code != "0" and error else output
+            lines.append(
+                f"- `{clip(key, 120)}`: exit {code}"
+                + (f": {clip_tail(shown, 600)}" if shown else "")
+            )
     receipts = read_json(directory / "receipts.json")
     if isinstance(receipts, dict) and receipts:
         lines += ["", "Dispatch receipts:", ""]
@@ -213,11 +247,11 @@ def run_section(directory: Path, state: dict) -> list[str]:
             entry = receipt if isinstance(receipt, dict) else {}
             wait = entry.get("wait")
             outcome = (
-                f"waits ({wait.get('kind')}): {wait.get('evidence')}"
+                f"waits ({wait.get('kind')}): {clip_tail(wait.get('evidence'), 1200)}"
                 if isinstance(wait, dict)
-                else entry.get("outcome", receipt)
+                else clip(entry.get("outcome", receipt))
             )
-            lines.append(f"- `{clip(key, 120)}`: {clip(outcome)}")
+            lines.append(f"- `{clip(key, 120)}`: {outcome}")
     return lines
 
 

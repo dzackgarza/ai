@@ -554,7 +554,24 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     },
                 }
             }
-            receipts = {"d709e669": {"outcome": "delivered", "message_id": "m1"}}
+            receipts = {
+                "d709e669": {"outcome": "delivered", "message_id": "m1"},
+                "8967458e": {
+                    "wait": {
+                        "kind": "uncertain",
+                        "evidence": "Traceback (most recent call last): "
+                        + "frame " * 300
+                        + "ValueError: chat chat-x is archived",
+                    }
+                },
+            }
+            plan["commands"] = [
+                {
+                    "id": "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669",
+                    "command": "say",
+                },
+                {"id": "repository:dzackgarza/lean-categories", "command": "comment"},
+            ]
             opencode = root / "opencode"
             opencode.write_text(
                 f"#!{sys.executable} -IS\n"
@@ -568,6 +585,10 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"(run / 'allocations.json').write_text(json.dumps({allocations!r}))\n"
                 f"(run / 'plan.json').write_text(json.dumps({plan!r}))\n"
                 f"(run / 'receipts.json').write_text(json.dumps({receipts!r}))\n"
+                "(run / 'receipts').mkdir()\n"
+                "stem = run / 'receipts' / 'dzackgarza_lean-cas-dsl-leaf-contracts_d709e669.json'\n"
+                "stem.with_name(stem.name + '.exit').write_text('0\\n')\n"
+                "stem.with_name(stem.name + '.out').write_text('{\"outcome\": \"delivered\"}')\n"
             )
             opencode.chmod(0o755)
             namespace = runpy.run_path(str(SCRIPT))
@@ -604,6 +625,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "| send | speckit-flow next d709e669 --holder chat-a |",
                 "| wait | planning: #264 \\| first |",
                 "- `d709e669`: delivered",
+                "ValueError: chat chat-x is archived",
+                '- `dzackgarza/lean-cas-dsl-leaf-contracts:d709e669`: exit 0: {"outcome": "delivered"}',
+                "- `repository:dzackgarza/lean-categories`: no exit status recorded",
             ):
                 self.assertIn(shown, body)
             for hidden in ("0ld00000", "07he0000", "pr10r000", "c4c1e000"):
