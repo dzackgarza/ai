@@ -284,8 +284,10 @@ in its unit heading or description, is listed by its bare local ID, and is accep
 on its owner's main; ai-review-ci T014 in QC T009's prerequisites is the finished example. AI T006 requests the
 amendment by a comment on each receiving feature's owning issue (lean-cas-dsl-leaves#11 and #10, lean-categories#264,
 lean-cas-dsl-leaf-contracts#1, cas-dsl#2), naming the receiving task list's sentence that keeps cross-repository
-prerequisites in prose, which the amendment replaces; each owner's separately allocated planner lands it through that
-owner's planning route, and the ai implementer edits no other repository's task list. AI T006 is accepted on those
+prerequisites in prose, which the amendment changes for these two providers (any other prerequisite kept in prose stays
+with that owner's own planning), and hands the five comment locations to the coordinator, which dispatches each
+owner's planner; that planner lands the amendment through that owner's planning route, and the ai implementer edits no
+other repository's task list. AI T006 is accepted on those
 owner revisions.
 T003 independently qualifies and publishes the complete AI/QC interface and history tuple, then hands it to the receiving implementers.
 Leaves000 T003 and Contract001 T035 complete their actual integrations using that published tuple; CAS T056 consumes both completed results.

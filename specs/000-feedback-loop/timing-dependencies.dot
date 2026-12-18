@@ -6,7 +6,7 @@ digraph FeedbackTiming {
   "ai000:T003";
   "ai000:T004" [label="AI T004: native checkpoint publishes finalized records"];
   "ai000:T005" [label="AI T005: routes QC T001-T002"];
-  "ai000:T006" [label="AI T006: amends QC T009 and core adopters"];
+  "ai000:T006" [label="AI T006: requests the amendment of QC T009 and core adopters"];
   "ai000:T007" [label="AI T007: routes QC T008-T009"];
   "ai000:T008" [label="AI T008: routes QC T010"];
   "ai024:T004";
@@ -149,12 +149,10 @@ digraph FeedbackTiming {
   "ai000:T004" -> "contract001:T036" [label="native checkpoint publication"];
   "ai000:T004" -> "cas001:T160" [label="native checkpoint publication"];
   "ai000:T004" -> "ai000:T007";
-  "ai000:T006" -> "ai000:T007";
   "qc000:T008" -> "ai000:T007" [label="focused record"];
   "ai000:T007" -> "ai024:T004";
   "qc000:T009" -> "ai000:T007" [label="released core publication"];
   "ai000:T001" -> "ai000:T006";
-  "ai000:T006" -> "qc000:T009" [label="amended receiving task"];
   "ai000:T004" -> "ai024:T004" [label="native checkpoint publication"];
   "ai000:T004" -> "qc000:T009" [label="native checkpoint publication in the adopter tuple"];
   "ai024:T004" -> "ai024:T006";

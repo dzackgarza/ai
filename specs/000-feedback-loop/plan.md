@@ -14,7 +14,7 @@
 
 The separate `ai` worker publishes T001's complete shared contract, makes the native checkpoint the publication
 of every repository with `speckit.nativeGit` (T004), routes the receiving QC work to its separate implementer
-(T005, T007, T008) and amends the receiving tasks of QC T009 and the adopters (T006). T002–T003 consume and independently qualify
+(T005, T007, T008) and requests the amendment of the receiving tasks of QC T009 and the adopters (T006). T002–T003 consume and independently qualify
 the complete tuple and hand it to the separately allocated leaves000 T003 and [contract feature001 T035][contract-tasks]
 implementers. The ai worker never performs QC, leaf, contract or native source-owner edits.
 

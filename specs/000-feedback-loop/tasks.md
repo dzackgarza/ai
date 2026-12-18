@@ -46,7 +46,7 @@ Paths: (none in this repository)
 ### Unit 3: T006
 Paths: (none in this repository)
 
-**Acceptance**: On each receiving owner's main, QC T009 and each core adopter task list in their prerequisites a local routing task for AI T004 (and, outside ai-review-ci, for the QC T009 tuple), titled with the owning issue URL; those owner revisions are this task's evidence.
+**Acceptance**: On each receiving owner's main, QC T009 and each core adopter task list in their prerequisites a local routing task for AI T004 (and, outside ai-review-ci, for the QC T009 tuple), naming the owning issue URL in its unit heading or description; those owner revisions are this task's evidence.
 
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
@@ -56,7 +56,7 @@ Paths: (none in this repository)
     requirements = []
     evidence = {"pending":"Owner revisions of the amended receiving tasks."}
     goals = []
-    description = "[US4] At each receiving owner, through that owner's planning route, add one local routing task per provider and list each in the prerequisites of the receiving task: [ai-review-ci feature000 T009][qc-tasks], [lean-cas-dsl-leaves feature089 T001 and feature000 T001](https://github.com/dzackgarza/lean-cas-dsl-leaves), [lean-categories feature010 T014](https://github.com/dzackgarza/lean-categories), [lean-cas-dsl-leaf-contracts feature001 T036](https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts) and [cas-dsl feature001 T160](https://github.com/dzackgarza/cas-dsl). The routing tasks name this feature's T004 as the publication of a repository with `speckit.nativeGit` and, outside ai-review-ci, the QC T009 tuple; each is titled with its owning issue URL ([ai#84](https://github.com/dzackgarza/ai/issues/84) for AI T004, [ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573) for QC T009), so that no receiving task is ready before its first core feedback invocation can record and publish. QC T009 publishes AI T004 in the tuple it hands to the adopters. Accepted on the delivered result: each owner's main shows the routing task in the receiving task's prerequisites, and those revisions are this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance."
+    description = "[US4] At each receiving owner, through that owner's planning route, add one local routing task per provider and list each in the prerequisites of the receiving task: [ai-review-ci feature000 T009][qc-tasks], [lean-cas-dsl-leaves feature089 T001 and feature000 T001](https://github.com/dzackgarza/lean-cas-dsl-leaves), [lean-categories feature010 T014](https://github.com/dzackgarza/lean-categories), [lean-cas-dsl-leaf-contracts feature001 T036](https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts) and [cas-dsl feature001 T160](https://github.com/dzackgarza/cas-dsl). The routing tasks name this feature's T004 as the publication of a repository with `speckit.nativeGit` and, outside ai-review-ci, the QC T009 tuple; each names its owning issue URL ([ai#84](https://github.com/dzackgarza/ai/issues/84) for AI T004, [ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573) for QC T009) in its unit heading or description, so that no receiving task is ready before its first core feedback invocation can record and publish. QC T009 publishes AI T004 in the tuple it hands to the adopters. The ai implementer requests each amendment by a comment on the receiving feature's owning issue and hands the comment locations to the coordinator, which dispatches each owner's planner. Accepted on the delivered result: each owner's main shows the routing task in the receiving task's prerequisites, and those revisions are this task's evidence. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance."
     acceptance = "The complete requirement in the description and the stated acceptance of its unit."
 
 ### Unit 4: T004
@@ -84,7 +84,7 @@ Paths: (none in this repository)
 
 - [ ] T007 id = "T007"
     order = 4
-    prerequisites = ["T001", "T004", "T006"]
+    prerequisites = ["T001", "T004"]
     requirements = []
     evidence = {"pending":"Published ai-review-ci feature000 T008/T009 release revision."}
     goals = []
@@ -100,7 +100,7 @@ Paths: (none in this repository)
 
 - [ ] T008 id = "T008"
     order = 5
-    prerequisites = ["T001", "T004", "T006"]
+    prerequisites = ["T001", "T004"]
     requirements = []
     evidence = {"pending":"Published ai-review-ci feature000 T010 release revision."}
     goals = []
