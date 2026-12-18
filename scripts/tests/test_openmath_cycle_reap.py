@@ -559,6 +559,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "8967458e": {
                     "wait": {
                         "kind": "uncertain",
+                        "operation": "recovery.md upload",
                         "evidence": "Traceback (most recent call last): "
                         + "frame " * 300
                         + "ValueError: chat chat-x is archived",
@@ -625,6 +626,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "| send | speckit-flow next d709e669 --holder chat-a |",
                 "| wait | planning: #264 \\| first |",
                 "- `d709e669`: delivered",
+                "- `8967458e`: waits (uncertain, at recovery.md upload): …",
                 "ValueError: chat chat-x is archived",
                 '- `dzackgarza/lean-cas-dsl-leaf-contracts:d709e669`: exit 0: {"outcome": "delivered"}',
                 "- `repository:dzackgarza/lean-categories`: no exit status recorded",

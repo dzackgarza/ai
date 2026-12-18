@@ -247,7 +247,9 @@ def run_section(directory: Path, state: dict) -> list[str]:
             entry = receipt if isinstance(receipt, dict) else {}
             wait = entry.get("wait")
             outcome = (
-                f"waits ({wait.get('kind')}): {clip_tail(wait.get('evidence'), 1200)}"
+                f"waits ({wait.get('kind')}"
+                + (f", at {wait['operation']}" if wait.get("operation") else "")
+                + f"): {clip_tail(wait.get('evidence'), 1200)}"
                 if isinstance(wait, dict)
                 else clip(entry.get("outcome", receipt))
             )
