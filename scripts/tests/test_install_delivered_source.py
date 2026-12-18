@@ -616,6 +616,22 @@ steps:
             expected_install_error="Installation refused: Unrecognized native scope cannot perform full installation from dirty or isolated checkout",
         )
 
+    def test_spec_049_debt_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="specs/049-systemic-issue-investigation/debt.md",
+            scope_text="accepted debt row\n",
+        )
+
+    def test_spec_049_spec_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="specs/049-systemic-issue-investigation/spec.md",
+            scope_text="accepted requirement\n",
+        )
+
     def test_repository_timer_scoped_install_without_migration_receipt(self):
         self.replay(
             portable(BASE),

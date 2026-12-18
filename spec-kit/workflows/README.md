@@ -50,7 +50,7 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 ### Native Git checkpoints
 
-New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph` and `decompose` runs in `dzackgarza/chat-on-steroids` (or a repository
+New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`, `decompose` and `workflow-design` runs in `dzackgarza/chat-on-steroids` (or a repository
 explicitly configured with `git config speckit.nativeGit true`) own their Git
 commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
@@ -67,6 +67,9 @@ change stays as it was. A conflict, or a local change to a path that the merge
 changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
 `main` contains the published commit.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
+A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
+`plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
+Its `implement` stage edits workflow definitions, which keep their own commit rule.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
 `just install` when the repository defines an `install` recipe. The agent does not ask
@@ -437,10 +440,13 @@ delivery verification. The `incomplete` step of
 
 ## Systemic investigation and repair commissions
 
-Run `speckit-flow start --workflow systemic-investigation OWNER/REPO#ISSUE` when a
-reported defect has no established cause or owner. One investigation may coexist
-with one implementation owner for the same issue. Repeated start reuses the
-existing investigation. The `intake` stage binds the issue. The
+Run `speckit-flow start --workflow systemic-investigation WORK_UNIT` when a
+reported defect has no established cause or owner. WORK_UNIT is the issue
+(`OWNER/REPO#ISSUE`), or the work unit that a commission refusal names, such as
+`qc-compliance-dataset` or `design:specs/FEATURE:INTERVENTION`. One investigation may
+coexist with one implementation owner for the same work unit. Repeated start reuses
+the existing investigation. The `intake` stage binds the issue; for a work unit that
+is not an issue, the commission names the existing issue that records the work. The
 `isolate-root-cause` stage writes typed incident, configuration, claim and owner
 records from raw evidence. Author labels such as decisive and confidence text are
 not predicate inputs.

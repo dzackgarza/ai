@@ -497,6 +497,7 @@ def active_stage(operation: str) -> tuple[str, str]:
             "source-transfer",
             "mathematical-monograph",
             "decompose",
+            "workflow-design",
         }
         or state.get("status") != "running"
         or step not in current.split(":")

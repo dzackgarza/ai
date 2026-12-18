@@ -830,13 +830,18 @@ def prepare_review_command(run_dir: Path, request_dir: Path) -> None:
         json.dumps(record.model_dump(mode="json"), sort_keys=True, indent=2) + "\n"
     ).encode()
     record_path.write_bytes(record_bytes)
+    original_bytes = (run_dir / "request.md").read_bytes()
+    (request_dir / "original-request.md").write_bytes(original_bytes)
     request = CausalRequestRecord(
         run_id=RunId(run_dir.name),
         phase="causal",
         binding=CausalRequestBinding(domain="software"),
         workflow_id="systemic-investigation",
         directory=str(request_dir.resolve()),
-        files={"causal-record.json": Sha256(hashlib.sha256(record_bytes).hexdigest())},
+        files={
+            "causal-record.json": Sha256(hashlib.sha256(record_bytes).hexdigest()),
+            "original-request.md": Sha256(hashlib.sha256(original_bytes).hexdigest()),
+        },
         claim=record.claim,
         owner=record.owner,
         evidence=record.evidence,
