@@ -58,6 +58,10 @@ USER_ACTION_FINAL = (
     "Type `! just install` to install the app with the new service. "
     "Until then, the page at http://127.0.0.1:8780/ shows an error."
 )
+PENDING_CHECK = (
+    "Neither item has moved yet. The fix is live on the host. The next check, which is mine, "
+    "is whether a cycle on the new rules hands the held run its step."
+)
 REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
@@ -114,7 +118,7 @@ class StopHookTest(unittest.TestCase):
                     self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=reply), "")
 
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
-        for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED):
+        for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED, PENDING_CHECK):
             with self.subTest(reply=reply):
                 output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])

@@ -462,7 +462,10 @@ review and research-plan starts remain outside this predicate.
 ## Repository issue cycle, reaper and migration gate
 
 `repository-issue-cycle.timer` starts `repository-issue-cycle.service` every hour
-in `/home/dzack/ai`. The service holds one flock across reap and wake and appends
+in `/home/dzack/ai`. One cycle completes in about 30 minutes. An agent whose
+next step needs a cycle starts one on the host with
+`systemctl --user start repository-issue-cycle.service` and reads its log and
+GitHub result in that window; it does not wait for the timer. The service holds one flock across reap and wake and appends
 its log. `scripts/repository-issue-cycle-reap wake` classifies empty, paused,
 active and actionable intake before it creates a session. Genuine empty intake
 creates no session and no run and returns no successful empty result. Wake
@@ -1723,6 +1726,15 @@ for actual acceptance obligations remains required. Reassess earlier reviewers' 
 author's. Do not require an artifact edit to withdraw a disproved finding, and do not
 withdraw a finding merely because the warranted correction is inconvenient.
 
+**No added requirements.** A finding does not add a requirement, task or gate
+that no sentence of the request, rule or specification calls for. A runtime or
+environment gate (a running installation, a live service, a connector, a
+particular version) is never added where static evidence decides the question:
+documented source, a published interface or the code itself. A check of
+documented methods is static analysis of their source and documentation, not a
+reconciliation against a running system. A finding that adds such a gate is
+withdrawn, and a plan task that came from one is deleted.
+
 **Score.** The reviewer answers two questions for each finding, each with
 yes or no and one line of evidence:
 
@@ -2135,6 +2147,16 @@ ignore the problem. Required hooks still execute within the authorized stage.
 
 A question that the request, the specification or the repository's rules
 answer is not put to the owner, in a block reason or in a report.
+
+An agent never ends its turn while its own next step is pending. A step that
+depends on an event (an hourly cycle, a CI run, a deploy, a timer) stays the
+agent's: it causes the event itself (for the hourly cycle, it starts the
+service as [Repository issue cycle](#repository-issue-cycle-reaper-and-migration-gate)
+states; for CI, it dispatches the workflow), reads the result within the
+event's known duration, and on failure revises the fix and repeats. A result
+that does not arrive within that duration is a defect to diagnose at once. A
+report or status that names a check the agent will make later, with no event
+that it started, fails review: the check is unfinished work.
 
 A need that a task can meet is never a blocker. Data, an install, a tool or
 connector, a review, a missing specification and work in any of the owner's

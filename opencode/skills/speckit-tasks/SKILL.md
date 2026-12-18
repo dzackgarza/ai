@@ -182,6 +182,11 @@ specification, work in another repository) is a task that addresses it. Work in
 another repository is a local task that files or links the receiving feature in that
 repository's issue tree and is accepted on that feature's delivered result. A version
 difference between sources is a reconciliation task, not a condition on using them.
+Acceptance uses the evidence that decides the question: where documented source, a
+published interface or the code decides it, a task adds no runtime, live-install,
+service or version gate, and no task exists only to run such a gate. Acceptance that
+depends on an event (a CI run, a scheduled cycle, a deploy) makes causing the event part
+of the task and bounds the check by the event's known duration.
 Never write a task as something that waits for, or cannot proceed without, something
 the plan could address. See the runbook,
 [Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints).

@@ -1,5 +1,6 @@
 {
   "snippets": [
+    " after the next ",
     " and untracked ",
     " are uncommitted ",
     " blocked by ",
@@ -36,11 +37,15 @@
     " i'd rather you ",
     " if you want ",
     " is blocked ",
+    " is mine to ",
     " is not complete ",
     " is uncommitted ",
     " is untracked ",
     " local only ",
     " next action ",
+    " next check ",
+    " next cycle ",
+    " next hourly ",
     " next step ",
     " not a tested ",
     " not appeared yet ",
@@ -59,6 +64,7 @@
     " not verified ",
     " not yet done ",
     " not yet repaired ",
+    " once the next ",
     " only partially ",
     " partially completed ",
     " remain untracked ",
@@ -85,8 +91,10 @@
     " want me to ",
     " was not run ",
     " what remains ",
+    " when the next ",
     " which i did not ",
+    " which is mine ",
     " your call "
   ],
-  "prompt": "Your message names work that is not done. Naming it does not finish it. Do it now.\n\nWhen it is done, write your last message so that I can act on it without scrolling up: the outcome, and anything only I can do, with the exact command and why I need it. Do not point to earlier messages.\n\n<examples>\n<example>\nYour message: \"The README links to the inventory. The inventory remains local and untracked.\"\nOpen work: a file you made is not in Git. Commit it and push it.\n</example>\n<example>\nYour message: \"The fix is in. I did not run the tests.\"\nOpen work: run the tests.\n</example>\n<example>\nYour message: \"The parser is done. Next step: update the callers. Want me to continue?\"\nOpen work: update the callers. I already asked for that.\n</example>\n<example>\nYour message: \"Two of five files are migrated. Remaining work: the other three.\"\nOpen work: migrate the other three.\n</example>\n</examples>"
+  "prompt": "Your message names work that is not done. Naming it does not finish it. Do it now.\n\nWhen it is done, write your last message so that I can act on it without scrolling up: the outcome, and anything only I can do, with the exact command and why I need it. Do not point to earlier messages.\n\n<examples>\n<example>\nYour message: \"The README links to the inventory. The inventory remains local and untracked.\"\nOpen work: a file you made is not in Git. Commit it and push it.\n</example>\n<example>\nYour message: \"The fix is in. I did not run the tests.\"\nOpen work: run the tests.\n</example>\n<example>\nYour message: \"The parser is done. Next step: update the callers. Want me to continue?\"\nOpen work: update the callers. I already asked for that.\n</example>\n<example>\nYour message: \"Two of five files are migrated. Remaining work: the other three.\"\nOpen work: migrate the other three.\n</example>\n<example>\nYour message: \"The fix is live. The next check, which is mine, is whether the next hourly cycle picks the run up.\"\nOpen work: start the cycle now, read its result within the cycle's duration, and fix and repeat if the run did not move.\n</example>\n</examples>"
 }

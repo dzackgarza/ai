@@ -26,6 +26,11 @@ If safe in-scope work remains on the assigned request, do it. A progress report 
 substitute for that work. This does not authorize newly discovered work outside the
 request.
 
+A check that you will make later is in-scope work. If it depends on an event (a
+scheduled cycle, a CI run, a deploy), cause the event, read the result within its known
+duration, and fix and repeat on failure before you report. A report that names your own
+pending check, with no event that you started, is not finished.
+
 ## Keep in-scope obligations visible
 
 Name unfinished work that remains part of the active request. Do not relabel it as
