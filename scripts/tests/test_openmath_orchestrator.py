@@ -45,6 +45,7 @@ elif args == ["vm", "resources", "--json"]:
     print(json.dumps({"disk": resources["disk"]}))
 elif args[:1] == ["stop"]:
     record({"op": "stop", "chat": args[1]})
+    print("Stop: https://os.openmathmodel.org/app/t/o-83ee936b-2fce-4b8e-8fe3-47a0d304034f/p-9fcb4ed7f4b64e008de2ee29a7197bf4/chat-62d10a01d5")
 elif args[:3] == ["say", "--if-idle", "--json"]:
     record({"op": "say", "target": args[3], "text": args[4]})
     count = sum(1 for _ in (fake / "calls.jsonl").open())
