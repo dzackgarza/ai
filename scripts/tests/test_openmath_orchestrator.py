@@ -671,16 +671,18 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         followed = json.loads(self.command(self.runner, "next", first["run_id"]).stdout)
         self.assertEqual(followed["run_id"], second["run_id"], followed)
 
-    def held_recovery(self, identity, updated=None):
+    def held_recovery(
+        self, identity, updated=None, checkout=".scratch/wt248-native-recovery"
+    ):
         data = not_ready()
-        lane = data["openmath-lanes.json"][REPOSITORY]["lanes"][
-            ".scratch/wt248-native-recovery"
-        ][0]
+        lanes = data["openmath-lanes.json"][REPOSITORY]["lanes"]
+        lanes[checkout] = lanes.pop(".scratch/wt248-native-recovery")
+        lane = lanes[checkout][0]
         if updated:
             lane["updated"] = updated
         hold = {key: lane[key] for key in ("run_id", "state", "holder", "work_unit")}
         data["allocations.json"][REPOSITORY].update(
-            held_by=[dict(hold, checkout=".scratch/wt248-native-recovery")]
+            held_by=[dict(hold, checkout=checkout)]
         )
         state, plan = self.decide(identity, data)
         self.assertEqual(plan["recover"], [lane["run_id"]], plan)
@@ -706,6 +708,19 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             self.read(state, "recover-questions.json"),
             "recover-answers.json",
             answers,
+        )
+
+    def test_a_project_root_recovery_uploads_to_the_repository_spelling_of_its_path(
+        self,
+    ):
+        state, held = self.held_recovery("cycle:root-1", checkout=".")
+        state = self.recover(state, held)
+        self.assertEqual(state["status"], "completed", state)
+        (put,) = [call for call in self.calls() if call["op"] == "put"]
+        self.assertEqual(
+            put["args"][2],
+            f".specify/workflows/runs/{held['run_id']}/recovery.md",
+            put,
         )
 
     def deliver_first(self):
