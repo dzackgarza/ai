@@ -1179,6 +1179,28 @@ class TaskBoundCommitTest(unittest.TestCase):
             "Spec-Kit-Tasks: T001, T002", self.git("show", "-s", "--format=%B", "HEAD")
         )
 
+    def test_task_scoped_commission_binds_returned_unit(self):
+        feature = "specs/004-returned"
+        run = self.native_run(feature, task_ids="T000")
+        path = self.workspace / feature / "tasks.md"
+        addition = task_document(
+            2, [("T001", " ", "first/**", ["T000"], "Write file", "Read file")]
+        ).split("### Unit 1: T001", 1)[1]
+        path.write_text(
+            path.read_text().split("<!-- itree-task-document:v1:end")[0]
+            + "### Unit 3: T001"
+            + addition.replace("order = 0", "order = 2")
+        )
+        self.commission_for_feature(feature, tasks=("T000b",))
+        refused, _ = self.flow("bind", run.name)
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertIn("no matching valid commission", refused.stderr)
+        self.commission_for_feature(feature, tasks=("T000",))
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T001"])
+        self.assertIn("returned", unit)
+
     def test_bind_after_consumed_decomposition(self):
         runs = self.workspace / ".specify/workflows/runs"
         fixture = Path(__file__).parent / "fixtures/consumed-decomposition"

@@ -1217,9 +1217,11 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         )
     scope = supplied_tasks if recover_scope else assigned
     ready = graph["ready"]
+    returned_to_scope = False
     if scope:
         selected = set(scope.split(","))
         if returned and not (selected & unchecked(git("show", f"{base}:{path}"))):
+            returned_to_scope = True
             ready = [unit for unit in ready if unit == planned[-1]]
         else:
             ready = [unit for unit in ready if set(unit["tasks"]) <= selected]
@@ -1231,7 +1233,7 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
             workflow=workflow_now,
             identity=identity_now,
             feature=str(path.parent),
-            tasks=tuple(unit["tasks"]),
+            tasks=early_tasks if returned_to_scope else tuple(unit["tasks"]),
             run_id=run,
             attempted=f"speckit-flow bind {run}",
         )
