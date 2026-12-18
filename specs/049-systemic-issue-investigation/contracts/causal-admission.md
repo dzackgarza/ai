@@ -26,7 +26,7 @@ A frozen causal review request contains the actual observations, discriminating 
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-The request directory and `request.json` bytes are hashed in the prepared result. The receipt is valid only from a completed distinct `review` run for that directory. The causal phase accepts only `accepted` or `repair`; the result binds the request digest and evidence locators. A nested `type: workflow` call is not an accepted substitute. The review user cannot own a repair commission. Missing, adverse or contradicted assessment returns to `isolate-root-cause`.
+The request directory and `request.json` bytes are hashed in the prepared result. The receipt is valid only from a completed distinct `review` run for that directory. After an adverse assessment the investigation re-freezes the same directory; the same start command then starts a new review run, because a completed review run is reused only for the request digest that it judged. The causal phase accepts only `accepted` or `repair`; the result binds the request digest and evidence locators. A nested `type: workflow` call is not an accepted substitute. The review user cannot own a repair commission. Missing, adverse or contradicted assessment returns to `isolate-root-cause`.
 
 ## Commission artifact and validation
 

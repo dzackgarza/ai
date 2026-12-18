@@ -328,7 +328,10 @@ criteria, and evidence before retiring the old tracker.
 
 Every `.yml` file in this directory is a shared workflow; its file stem is the
 identifier that `--workflow` accepts. `start` reuses an existing run of the
-selected workflow for the same identity, including a completed run. One
+selected workflow for the same identity, including a completed run. A
+completed `review` run is reused only while `request.json` in its request
+directory has the digest that the run judged; after a re-freeze with a new
+digest the same command starts a new review run. One
 identity can have a run in each workflow. GitHub issue URL and shorthand
 normalize to the same key. A new run
 requires a genuinely new authorized work unit or revision (use its distinct
