@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -690,6 +691,118 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         script = runpy.run_path(str(SCRIPT))
         self.assertEqual(script["RESULTS_REPOSITORY"], repository)
         self.assertGreater(script["RESULTS_ISSUE"], 0)
+
+    def test_a_session_past_the_turn_limit_is_stopped_and_its_result_posted(self):
+        """A cycle session ends within the turn limit, so its result posts and the next cycle can start.
+
+        The wake waits for its session, and while it waits the timer starts no other wake, so
+        nothing else ends a session that keeps running. Past SESSION_LIMIT the wake stops the
+        session's process group, interrupts every busy cycle session through the OpenCode API,
+        posts the result with how the session ended, and fails.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            snapshot_file = root / "snapshot.json"
+            snapshot_file.write_text(
+                json.dumps(
+                    {
+                        "dzackgarza/sage": {
+                            "chats": [
+                                {"chat": "chat-a", "state": "idle", "queued": []}
+                            ],
+                            "lanes": {".": [{"run_id": "abc12345", "state": "paused"}]},
+                            "bindings": {".": []},
+                        }
+                    }
+                )
+            )
+            allocations_file = root / "allocations.json"
+            allocations_file.write_text(
+                json.dumps(
+                    {
+                        "dzackgarza/sage": {
+                            "state": "ready",
+                            "feature": "specs/001-fixture",
+                        }
+                    }
+                )
+            )
+            lanes = root / "openmath-lanes"
+            lanes.write_text(
+                f"#!{sys.executable} -IS\nprint(open({str(snapshot_file)!r}).read())\n"
+            )
+            lanes.chmod(0o755)
+            flow = root / "speckit-flow"
+            flow.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                f"target.write_text(open({str(allocations_file)!r}).read())\n"
+            )
+            flow.chmod(0o755)
+            busy = {
+                "id": "busy",
+                "title": "OpenMath cycle",
+                "time": {"busy": 2, "idle": 1},
+            }
+            responses = {
+                "GET /api/experimental/automation": {"data": []},
+                "GET /api/session": {"data": [busy]},
+                "POST /api/session/busy/interrupt": {"data": {}},
+            }
+            (root / "responses.json").write_text(json.dumps(responses))
+            opencode = root / "opencode"
+            opencode.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import json, os, subprocess, sys, time\n"
+                "from pathlib import Path\n"
+                f"root = Path({str(root)!r})\n"
+                "if sys.argv[1] == 'run':\n"
+                "    child = subprocess.Popen(['sleep', '60'])\n"
+                "    (root / 'session.pids').write_text(f'{os.getpid()} {child.pid}')\n"
+                "    time.sleep(60)\n"
+                "else:\n"
+                "    request = ' '.join(sys.argv[2:])\n"
+                "    with (root / 'calls').open('a') as calls:\n"
+                "        calls.write(request + '\\n')\n"
+                "    print(json.dumps(json.loads((root / 'responses.json').read_text())[request]))\n"
+            )
+            opencode.chmod(0o755)
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["SESSION_LIMIT"] = 2
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            started = time.monotonic()
+            with self.assertRaisesRegex(RuntimeError, "past the 2-second turn limit"):
+                namespace["wake"](
+                    checkout, lanes, flow, root / "preflight", ai, publication
+                )
+            self.assertLess(time.monotonic() - started, 30)
+            for pid in (root / "session.pids").read_text().split():
+                status = Path(f"/proc/{pid}/status")
+                running = status.exists() and "State:\tZ" not in status.read_text()
+                self.assertFalse(running, f"session process {pid} still runs")
+            self.assertIn(
+                "POST /api/session/busy/interrupt",
+                (root / "calls").read_text().splitlines(),
+            )
+            self.assertEqual(len(github.comments), 1)
+            self.assertIn(
+                "Session: failed: ran past the 2-second turn limit",
+                github.comments[0]["body"],
+            )
+            self.assertEqual(runpy.run_path(str(SCRIPT))["SESSION_LIMIT"], 60 * 60)
 
     def test_mutation_response_contract(self):
         cycles = [

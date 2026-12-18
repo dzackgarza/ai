@@ -8,7 +8,8 @@ With the wake operation it first fast-forwards the ai checkout the cycle reads i
 from, then measures the fleet and starts a cycle session only when the measurement is actionable.
 When the session ends, the wake posts its result to the cycle results issue on GitHub: the ai
 revision, the measured allocations, how the session ended, and every orchestrator run whose status
-changed, with its step outcomes, allocations, decisions and receipts. A wake that runs no session
+changed, with its step outcomes, allocations, decisions and receipts. A session that runs past the
+fleet's 60-minute turn limit is stopped, so its result still posts. A wake that runs no session
 posts only when its measured allocations differ from the last ones it posted. The run records stay
 on the host; the issue is where they can be read from anywhere.
 """
@@ -16,6 +17,7 @@ on the host; the issue is where they can be read from anywhere.
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
 import urllib.error
@@ -40,6 +42,7 @@ CYCLE_WORKFLOW = "openmath-orchestrator"
 COMMENT_LIMIT = 60000
 FIELD_LIMIT = 400
 FIRST_PUBLICATION_WINDOW = 3 * 3600
+SESSION_LIMIT = 60 * 60
 PROMPT = (
     "Run the next OpenMath orchestration cycle from current repository state. "
     "Work and run CLI commands from /home/dzack/gitclones/openmath-status. "
@@ -417,6 +420,37 @@ def run_command(argv: list[str], cwd: Path, timeout: int | None = 300) -> str:
     return process.stdout
 
 
+def run_session(argv: list[str], cwd: Path, limit: int) -> None:
+    """Run the cycle session; past the limit, stop its process group and every busy cycle session.
+
+    The wake waits here, and while it waits the timer starts no other wake, so nothing else
+    ends a session that keeps running. The limit is the fleet's turn limit: a turn past 60
+    minutes is interrupted (docs/orchestration/standing-rules-from-the-user.md in openmath-status).
+    """
+    process = subprocess.Popen(
+        argv,
+        cwd=cwd,
+        env=clean_env(),
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        _, stderr = process.communicate(timeout=limit)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        reap()
+        raise RuntimeError(
+            f"ran past the {limit}-second turn limit and was stopped"
+        ) from None
+    if process.returncode != 0:
+        raise RuntimeError(
+            f"{argv[0]} failed with exit {process.returncode}: {stderr.strip()}"
+        )
+
+
 def git_in(
     ai_checkout: Path, *argv: str, timeout: int = 120
 ) -> subprocess.CompletedProcess[str]:
@@ -615,7 +649,7 @@ def wake(
         )
     session = "ended"
     try:
-        run_command(
+        run_session(
             [
                 OPENCODE,
                 "run",
@@ -629,7 +663,7 @@ def wake(
                 PROMPT,
             ],
             cwd=checkout,
-            timeout=None,
+            limit=SESSION_LIMIT,
         )
     except (RuntimeError, OSError) as error:
         session = f"failed: {clip(error, 1500)}"
@@ -691,6 +725,11 @@ def main() -> None:
             )
         )
         return
+    reap()
+
+
+def reap() -> None:
+    """Delete what cycle sessions left scheduled and interrupt every cycle session still busy."""
     sessions: dict[str, dict] = {}
     for automation in api("GET", "/api/experimental/automation")["data"]:
         if automation["status"] == "done":
