@@ -213,6 +213,7 @@ steps:
     - id: git-push-reproduce
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -358,6 +359,7 @@ steps:
           - id: git-push-specify
             type: shell
             strict: true
+            timeout: 3600
             output_format: json
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -415,6 +417,7 @@ steps:
           - id: git-push-revise-spec
             type: shell
             strict: true
+            timeout: 3600
             output_format: json
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -455,6 +458,7 @@ steps:
           - id: git-push-plan-repair
             type: shell
             strict: true
+            timeout: 3600
             output_format: json
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -578,6 +582,7 @@ steps:
     - id: git-push-plan
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -618,6 +623,7 @@ steps:
     - id: git-push-checklist
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -671,6 +677,7 @@ steps:
     - id: git-push-tasks
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -758,6 +765,7 @@ steps:
         - id: git-push-repair-artifacts
           type: shell
           strict: true
+          timeout: 3600
           output_format: json
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -918,6 +926,7 @@ steps:
         - id: git-push-execute
           type: shell
           strict: true
+          timeout: 3600
           output_format: json
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -1054,6 +1063,7 @@ steps:
         - id: git-push-audit-contribution
           type: shell
           strict: true
+          timeout: 3600
           output_format: json
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'

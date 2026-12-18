@@ -131,6 +131,7 @@ steps:
     - id: git-push-write
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -187,6 +188,7 @@ steps:
       - id: git-push-independent-review
         type: shell
         strict: true
+        timeout: 3600
         output_format: json
         env:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'

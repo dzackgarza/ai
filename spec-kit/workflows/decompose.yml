@@ -136,6 +136,7 @@ steps:
     - id: git-push-write-tasks
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'

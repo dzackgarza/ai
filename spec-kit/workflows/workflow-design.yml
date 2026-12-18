@@ -109,6 +109,7 @@ steps:
   - id: git-push-observe
     type: shell
     strict: true
+    timeout: 3600
     output_format: json
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -162,6 +163,7 @@ steps:
   - id: git-push-diagnose
     type: shell
     strict: true
+    timeout: 3600
     output_format: json
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -221,6 +223,7 @@ steps:
   - id: git-push-plan
     type: shell
     strict: true
+    timeout: 3600
     output_format: json
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
@@ -395,6 +398,7 @@ steps:
     - id: git-push-evaluate
       type: shell
       strict: true
+      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
