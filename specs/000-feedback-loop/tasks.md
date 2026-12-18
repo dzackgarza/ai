@@ -39,7 +39,7 @@ Paths: (none in this repository)
 
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
-- [ ] T005 id = "T005"
+- [x] T005 id = "T005"
     order = 1
     prerequisites = ["T001"]
     requirements = []
