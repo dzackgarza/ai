@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.1.1
+  version: 6.2.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
     compute every lane's and every held run's action deterministically and take all actions of the cycle
     together.
@@ -491,6 +491,7 @@ steps:
       rows = approved["rows"]
       targets = approved["targets"]
       seen = set(steps["inspect-holds"]["output"]["data"]["receipts"])
+      priors = {item["run_id"]: (item["prior"] or {}).get("wait") or {} for item in steps["inspect-holds"]["output"]["data"]["holds"]}
       receipts = json.loads((root / "receipts.json").read_text())
       if receipts.keys() != targets.keys():
           raise SystemExit("Reconcile every approved target and only those targets")
@@ -503,6 +504,9 @@ steps:
               if ("message_id" in receipt or wait["kind"] not in {"uncertain", "pause", "dependency", "agents", "quota", "writer", "space"}
                       or not all(wait[k].strip() for k in ("operation", "evidence"))):
                   raise SystemExit("Identify the changed condition for " + run)
+              prior = priors.get(run, {})
+              if wait["kind"] == "uncertain" and prior.get("kind") == "uncertain" and prior.get("operation") == wait["operation"] and not str(wait.get("filed", "")).startswith("https://"):
+                  raise SystemExit("Route the repeated " + wait["operation"] + " failure of " + run + " to a filed cause")
               row["wait"] = wait
               if wait["kind"] != "uncertain":
                   row.pop("evidence_digest", None)

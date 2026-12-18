@@ -1653,6 +1653,66 @@ def compose(run: Path) -> None:
     )
 
 
+CYCLE_ISSUES = "dzackgarza/ai"
+
+
+def routed_failure(item: Record, wait: Record) -> Record:
+    """File a dispatch failure that repeats the previous cycle's, so it ends routed rather than retried unseen."""
+    prior = (item.get("prior") or {}).get("wait") or {}
+    if (
+        wait["kind"] != "uncertain"
+        or prior.get("kind") != "uncertain"
+        or prior.get("operation") != wait["operation"]
+    ):
+        return wait
+    lines = [line for line in str(wait["evidence"]).splitlines() if line.strip()]
+    cause = lines[-1].strip() if lines else wait["operation"]
+    digest = hashlib.sha256(f"{wait['operation']}\n{cause}".encode()).hexdigest()[:12]
+    found = subprocess.run(
+        [
+            "gh",
+            "api",
+            "-X",
+            "GET",
+            "search/issues",
+            "-f",
+            f"q=repo:{CYCLE_ISSUES} is:issue is:open in:title {digest}",
+            "--jq",
+            ".items[0].html_url // empty",
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    url = found.stdout.strip() if found.returncode == 0 else ""
+    if not url:
+        title = f"OpenMath cycle: {wait['operation']} fails in two consecutive cycles ({digest})"
+        body = (
+            f"The OpenMath cycle could not deliver the recovery action of run {item['run_id']} "
+            f"({item['repository']}, checkout {item['checkout']}, step {item['step']}) in two consecutive cycles. "
+            f"Operation: {wait['operation']}.\n\nLast evidence:\n\n```\n{str(wait['evidence'])[-3000:]}\n```\n\n"
+            "Every cycle retries the dispatch; this issue is the routed cause until the operation succeeds."
+        )
+        created = subprocess.run(
+            [
+                "gh",
+                "api",
+                f"repos/{CYCLE_ISSUES}/issues",
+                "-f",
+                f"title={title}",
+                "-f",
+                f"body={body}",
+                "--jq",
+                ".html_url",
+            ],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        url = created.stdout.strip() if created.returncode == 0 else ""
+    return {**wait, "filed": url} if url else wait
+
+
 def dispatch(run: Path) -> None:
     steps = steps_of(run)
     approved = steps["check-dispatch"]["output"]["data"]
@@ -1764,6 +1824,9 @@ def dispatch(run: Path) -> None:
             receipt["attachment_sha256"] = readback
         receipts[run_id] = receipt
         delivered = True
+    for run_id, receipt in receipts.items():
+        if "wait" in receipt:
+            receipt["wait"] = routed_failure(holds_[run_id], receipt["wait"])
     (run / "receipts.json").write_text(json.dumps(receipts, indent=1))
     print(
         json.dumps(

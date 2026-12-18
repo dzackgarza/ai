@@ -68,8 +68,16 @@ else:
 FAKE_GH = """#!/usr/bin/env python3
 import json, os, sys
 from pathlib import Path
-with (Path(os.environ["OPENMATH_FAKE"]) / "calls.jsonl").open("a") as calls:
-    calls.write(json.dumps({"op": "gh", "args": sys.argv[1:]}) + "\\n")
+fake = Path(os.environ["OPENMATH_FAKE"])
+args = sys.argv[1:]
+with (fake / "calls.jsonl").open("a") as calls:
+    calls.write(json.dumps({"op": "gh", "args": args}) + "\\n")
+filed = fake / "filed-issue"
+if args[:2] == ["api", "repos/dzackgarza/ai/issues"]:
+    filed.write_text("https://github.com/dzackgarza/ai/issues/900")
+    print(filed.read_text())
+elif args[:4] == ["api", "-X", "GET", "search/issues"] and filed.exists():
+    print(filed.read_text())
 """
 
 
@@ -820,6 +828,37 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(wait["kind"], "uncertain", wait)
         self.assertIn(refusal, wait["evidence"])
         self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
+
+    def test_a_dispatch_failure_that_repeats_ends_the_cycle_routed_to_one_filed_issue(
+        self,
+    ):
+        refusal = "The service did not confirm 1233 bytes at recovery.md."
+        (self.fake / "refuse-put").write_text(refusal)
+        state, held = self.held_recovery("cycle:refused-1")
+        state = self.recover(state, held)
+        first = self.read(state, "state.json")["step_results"]["check-returns"][
+            "output"
+        ]["data"][held["run_id"]]["wait"]
+        self.assertNotIn("filed", first)
+        self.assertEqual([call for call in self.calls() if call["op"] == "gh"], [])
+        for cycle in ("cycle:refused-2", "cycle:refused-3"):
+            state, held = self.held_recovery(cycle)
+            state = self.recover(state, held, reconciliation="upload refused")
+            self.assertEqual(state["status"], "completed", state)
+            wait = self.read(state, "state.json")["step_results"]["check-returns"][
+                "output"
+            ]["data"][held["run_id"]]["wait"]
+            self.assertEqual(wait["kind"], "uncertain", wait)
+            self.assertEqual(
+                wait["filed"], "https://github.com/dzackgarza/ai/issues/900", wait
+            )
+        created = [
+            call
+            for call in self.calls()
+            if call["op"] == "gh" and call["args"][:2] == ["api", "repos/dzackgarza/ai/issues"]
+        ]
+        self.assertEqual(len(created), 1, created)
+        self.assertIn(refusal, created[0]["args"][5])
 
 
 if __name__ == "__main__":
