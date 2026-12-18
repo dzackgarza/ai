@@ -12,7 +12,7 @@ inputs:
   work_unit:
     type: string
     required: true
-    prompt: Normalized issue identity, set by speckit-flow start --workflow systemic-investigation ISSUE
+    prompt: Normalized work unit, set by speckit-flow start --workflow systemic-investigation WORK_UNIT
   intake_result:
     type: string
     default: ''
@@ -36,7 +36,7 @@ steps:
   type: gate
   verdict_input: intake_result
   message: |-
-    Bind the issue {{ inputs.work_unit }} before any causal claim. Write intake.json in this run's directory with the
+    Bind the work unit {{ inputs.work_unit }} before any causal claim. Write intake.json in this run's directory with the
     requested behavior, the actual symptom, the original operation, the environment, the starting Git revision, the
     ownership locator and the primary evidence locators. For a reported defect, reproduce it through the real affected
     boundary and record a reproduced locator, or record the decisive reason that a new failing regression is not
@@ -161,7 +161,7 @@ steps:
         at {{ steps.prepare-causal-review.output.data.directory }} with request digest
         {{ steps.prepare-causal-review.output.data.request_sha256 }}. Give it this command and nothing else:
         speckit-flow start --workflow review --request {{ steps.prepare-causal-review.output.data.directory }}
-        "review:{{ steps.prepare-causal-review.output.data.directory }}" . Do not state the task, your reasoning or
+        "review:{{ steps.prepare-causal-review.output.data.directory }}". Do not state the task, your reasoning or
         your conclusions to it. Its run writes its verdict and receipt into that directory. The assessor judges the
         premises, discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose
         reviewed only when receipt.json exists for that exact request digest.
