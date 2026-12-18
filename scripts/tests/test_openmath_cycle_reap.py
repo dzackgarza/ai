@@ -566,6 +566,26 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     }
                 },
             }
+            observed = {
+                "lanes": [
+                    {
+                        "key": "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669",
+                        "work_unit": "specs/001-leaf:T005",
+                        "step": "plan-review:await-plan-review",
+                    }
+                ]
+            }
+            returns = {
+                "e5bbd6a5": {
+                    "cause": "review",
+                    "send": True,
+                    "action": "Give the review receipt receipt.json to its native consumer review-plan.",
+                },
+                "899be072": {
+                    "cause": "tool",
+                    "wait": {"kind": "dependency", "evidence": "installation owner"},
+                },
+            }
             plan["commands"] = [
                 {
                     "id": "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669",
@@ -586,6 +606,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"(run / 'allocations.json').write_text(json.dumps({allocations!r}))\n"
                 f"(run / 'plan.json').write_text(json.dumps({plan!r}))\n"
                 f"(run / 'receipts.json').write_text(json.dumps({receipts!r}))\n"
+                f"(run / 'facts.json').write_text(json.dumps({observed!r}))\n"
+                f"(run / 'returns.json').write_text(json.dumps({returns!r}))\n"
                 "(run / 'receipts').mkdir()\n"
                 "stem = run / 'receipts' / 'dzackgarza_lean-cas-dsl-leaf-contracts_d709e669.json'\n"
                 "stem.with_name(stem.name + '.exit').write_text('0\\n')\n"
@@ -623,7 +645,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "| dzackgarza/lean-cas-dsl-leaf-contracts | held | d709e669 | an open run holds specs/001-leaf |",
                 "### Cycle run `c4c1e001`: completed",
                 "`collect` completed, `dispatch` completed",
-                "| send | speckit-flow next d709e669 --holder chat-a |",
+                "| d709e669 | specs/001-leaf:T005 | plan-review:await-plan-review | paused | send | speckit-flow next d709e669 --holder chat-a |",
+                "- `e5bbd6a5`: cause review; sends: Give the review receipt receipt.json to its native consumer review-plan.",
+                "- `899be072`: cause tool; waits (dependency): installation owner",
                 "| wait | planning: #264 \\| first |",
                 "- `d709e669`: delivered",
                 "- `8967458e`: waits (uncertain, at recovery.md upload): …",
