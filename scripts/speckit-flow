@@ -2354,6 +2354,8 @@ def main() -> None:
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
             ]
+            if args.workflow == INVESTIGATION_WORKFLOW:
+                matches = unfinished
             if unfinished:
                 matches = unfinished
                 continuing = [
