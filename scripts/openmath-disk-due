@@ -1,45 +1,145 @@
 #!/usr/bin/env python3
-"""Print the disk-repair start line that each Open Math project is due, from one openmath-lanes snapshot.
+"""Select at most one maintenance command for the shared VM.
 
-Argument: the JSON file that `openmath-lanes` printed in this cycle.
-Output: one `uv run openmath-status say PROJECT/CHAT 'LINE'` command per project that has an
-idle chat and a lane index, no disk-repair run in progress, and no disk measurement from the
-last 24 hours. A disk-repair run that stopped is superseded in its own checkout.
+Daily measurement, owner-specific inventory, and resumption of the original
+repair are distinct. Only the orchestrator sends the selected command.
 """
 
 import json
+import shlex
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-IN_PROGRESS = {"paused", "review_pending", "review_running", "review_issued"}
-STOPPED = {"blocked", "stalled", "failed", "exhausted", "retired_workflow"}
+ACTIVE = {"paused", "review_pending", "review_running", "review_issued", "running"}
 
 
-def main() -> None:
-    snapshot = json.loads(Path(sys.argv[1]).read_text())
-    now = datetime.now(UTC)
-    stamp = now.strftime("%Y%m%dT%H%M")
+def entries(record):
+    return [(checkout, entry) for checkout, lanes in (record["lanes"] or {}).items() for entry in lanes]
+
+
+def idle(record, holder=None):
+    held = {entry.get("holder") for _, entry in entries(record)}
+    return [chat["chat"] for chat in record["chats"]
+            if chat["state"] == "idle" and not chat.get("queued")
+            and (chat["chat"] == holder if holder else chat["chat"] not in held)]
+
+
+def command(project, checkout, chat, args):
+    line = f"git -C ~/ai pull -q --ff-only && cd ~/repo/{shlex.quote(checkout)} && {shlex.join(['speckit-flow', *args])}"
+    return shlex.join(["uv", "run", "openmath-status", "say", f"{project.split('/', 1)[1]}/{chat}", line])
+
+
+def available(record):
+    # Do not give maintenance a checkout with an existing lane/writer.
+    return next((checkout for checkout, lanes in (record["lanes"] or {}).items() if not lanes), None)
+
+
+def start(project, record, work_unit):
+    chats = idle(record)
+    checkout = available(record)
+    if chats and checkout is not None:
+        return command(project, checkout, chats[0], ["start", "--workflow", "disk-repair", "--holder", chats[0], work_unit])
+    return None
+
+
+def inspected_at(report):
+    return datetime.fromisoformat(report.get("inspected_at") or report["time"])
+
+
+def covers(report, path, uid):
+    # Only the responsible UID's complete observation of this path may
+    # supersede another observer's stale or inaccessible record.
+    if uid is None or report.get("uid") != uid or "unreadable_paths" not in report:
+        return False
+    unreadable = report["unreadable_paths"]
+    if report.get("unreadable", 0) != len(unreadable):
+        return False
+    location = Path(path)
+    return (any(location.is_relative_to(root) for root in report.get("roots", []))
+            and not any(location.is_relative_to(item["path"]) or Path(item["path"]).is_relative_to(location)
+                        for item in unreadable))
+
+
+def select(snapshot, now):
+    repairs = [(project, checkout, entry) for project, record in snapshot.items()
+               for checkout, entry in entries(record) if entry["workflow"] == "disk-repair"]
+    active = [(p, c, e) for p, c, e in repairs if e["state"] in ACTIVE]
+    if active:
+        if len(active) == 1:
+            project, checkout, entry = active[0]
+            holder = entry.get("holder")
+            if entry["state"] == "paused" and holder and not entry.get("block") and idle(snapshot[project], holder):
+                return command(project, checkout, holder, ["next", entry["run_id"], "--holder", holder])
+        return None
+
+    reports = [(project, record["disk"]) for project, record in snapshot.items() if record.get("disk")]
+    samples = [(project, report) for project, report in reports if report.get("kind") != "inventory" and report.get("time")]
+    newest = max(samples, key=lambda item: datetime.fromisoformat(item[1]["time"]), default=None)
+    if newest:
+        project, sample = newest
+        original = next((entry for p, _, entry in repairs if p == project and ":inspect:" not in entry["work_unit"]), None)
+        epoch = sample.get("sample_id") or (original and original["work_unit"]) or sample["time"]
+        incident = sample.get("incident_id") or (original and original["run_id"])
+        observations = [report for _, report in reports if report is sample or report.get("sample_id") == epoch]
+        floors = [report["floor"] for report in observations if report.get("floor")]
+        floor = max(floors, key=lambda f: f.get("time", ""), default=None)
+        # An inventory of candidates is not proof of disposability. It selects
+        # the writable owner to inspect, never authorizes retirement.
+        copies = {}
+        unseen = False
+        for report in sorted(observations, key=inspected_at):
+            inspected = inspected_at(report)
+            unreadable = report.get("unreadable_paths", [])
+            unseen |= report.get("unreadable", 0) > len(unreadable)
+            newer = [other for other in observations if inspected_at(other) > inspected]
+            unseen |= any(not any(covers(other, item["path"], item.get("uid")) for other in newer)
+                          for item in unreadable)
+            for store in report.get("copies", []):
+                seen = datetime.fromisoformat(report["reconciled_at"]) if report.get("uid") == store.get("uid") and report.get("reconciled_at") else inspected
+                if any(inspected_at(other) > seen and covers(other, store["path"], store.get("uid")) for other in newer):
+                    continue
+                identity = (store["device"], store["inode"]) if "device" in store and "inode" in store else store["path"]
+                copies[identity] = store
+        unmet = floor["met"] == "no" if floor else sample.get("due") == "yes"
+        if incident and (unmet or copies or unseen):
+            inspected = {report.get("uid") for report in observations if report.get("uid") is not None}
+            ranked = []
+            for name, record in snapshot.items():
+                report = record.get("disk") or {}
+                uid = report.get("uid")
+                if name == project or (uid is not None and uid in inspected) or report.get("sample_id") == epoch:
+                    continue
+                if any(p == name for p, _, _ in repairs):
+                    continue
+                # Count only the largest candidate, never sum ancestor and
+                # descendant directory sizes as separate reclaimable space.
+                size = max((store["bytes"] for store in copies.values() if uid is not None and store.get("uid") == uid), default=0)
+                if size or unseen or unmet:
+                    ranked.append((size, name, record))
+            for _, name, record in sorted(ranked, key=lambda item: -item[0]):
+                selected = start(name, record, f"{epoch}:inspect:{incident}:{sample['time']}")
+                if selected:
+                    return selected
+            return None
+        if now - datetime.fromisoformat(sample["time"]) < timedelta(hours=24):
+            return None
+    # An unresolved original is not superseded by an aged measurement.
+    if repairs:
+        return None
+    work = f"vm-disk:{now.strftime('%Y%m%dT%H%M')}"
     for project, record in snapshot.items():
-        idle = [chat["chat"] for chat in record["chats"] if chat["state"] == "idle"]
-        lanes = record["lanes"]
-        if not idle or lanes is None:
-            continue
-        repairs = [(checkout, entry) for checkout, entries in lanes.items() for entry in entries if entry["workflow"] == "disk-repair"]
-        if any(entry["state"] in IN_PROGRESS for _, entry in repairs):
-            continue
-        disk = record["disk"]
-        if disk is not None and now - datetime.fromisoformat(disk["time"]) < timedelta(hours=24):
-            continue
-        checkout = next(iter(lanes), ".")
-        supersede = ""
-        stopped = [(checkout, entry) for checkout, entry in repairs if entry["state"] in STOPPED]
-        if stopped:
-            checkout, entry = max(stopped, key=lambda pair: pair[1]["updated"])
-            supersede = f" --supersede {entry['run_id']}"
-        chat = idle[0]
-        line = f"git -C ~/ai pull -q --ff-only && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
-        print(f"uv run openmath-status say {project.split('/')[1]}/{chat} '{line}'")
+        selected = start(project, record, work)
+        if selected:
+            return selected
+    return None
+
+
+def main():
+    snapshot = json.loads(Path(sys.argv[1]).read_text())
+    selected = select(snapshot, datetime.now(UTC))
+    if selected:
+        print(selected)
 
 
 if __name__ == "__main__":

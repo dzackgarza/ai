@@ -131,7 +131,20 @@ run land the provider, then bind again. A review can return work by inserting
 one unchecked unit before the end marker. Bind it before editing.
 
 The agent stages its changes and its
-task checkboxes and lists its files in `commit-paths.txt`. The commit holds
+task checkboxes and lists its files in `commit-paths.txt`. Alternatively,
+the ordinary native CLI accepts explicit checkpoint inputs at a bound task
+boundary: `speckit-flow advance RUN_ID OCCURRENCE RESULT --path FILE --message MESSAGE`
+(repeat `--path` for each changed file). On a failed commit,
+`speckit-flow resume RUN_ID --path FILE --message MESSAGE` stages the
+corrected explicit file selection. Both forms use the same native Git
+checkpoint and acceptance; a failed push takes the ordinary resume without
+new checkpoint inputs. Restricted launchers can provide trusted
+`SPECKIT_EDITABLE_ROOTS` as a JSON list of repository-relative writable
+directories for these explicit file inputs. Task scope does not control
+filesystem permissions. The native result exposes the existing
+`bound_unit` and, for a failed shell step, its recorded `failure_output`
+including stdout, stderr and exit code.
+The commit holds
 exactly the listed files and `tasks.md`, taken from the index; every other
 staged entry stays staged. The commit refuses a listed file that only units
 not yet landed declare. It lands a file that no unit declares with a
@@ -148,6 +161,14 @@ step again. Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
+
+A trusted restricted-worker launcher can set `SPECKIT_IMPLEMENTATION_ONLY=1`.
+The native commands then permit read-only status, binding at the implementation
+gate, explicit task-completion checkpoints, and the corresponding failed
+commit/push retries. The worker cannot advance planning, review, or delivery
+gates. Those remain with their designated actors. Host-tool recovery belongs
+to the driver; diagnostics remain unfiltered. The environment setting is
+separate from the editable-directory capability.
 
 A worker does not change the acceptance of a unit and does not divide a
 unit. A unit that does not land after a large effort goes to
@@ -382,6 +403,40 @@ The feature owns the scope, dated findings and decision. Keep the original
 request private. The decision ID names the precise gate, branch or check
 in the shared definition. A design receipt covers delivery of the change.
 Operational acceptance stays with the original assignment.
+
+At paused `observe` and `plan`, the explicit checkpoint options commit the
+current evidence before its native guard runs:
+
+```sh
+speckit-flow advance RUN_ID OCCURRENCE recorded --path specs/FEATURE/research.md --message MESSAGE
+speckit-flow advance RUN_ID OCCURRENCE change --path specs/FEATURE/plan.md --message MESSAGE
+```
+
+The `plan` gate also accepts `reuse` with its `plan.md` checkpoint. Supply
+exactly one repository-relative path: `research.md` at `observe`, or
+`plan.md` at `plan`, in the feature named by `work_unit`. The message must
+be nonempty. Absolute paths, parent-directory components, directories and
+multiple paths are refused before the native state changes. A current
+document already committed at `HEAD` is a no-op. Each other staged entry
+and all worktree files keep their existing bytes. The temporary-index
+commit runs the ordinary pre-commit hook and carries `Spec-Kit-Run` with
+`Spec-Kit-Step: git-commit-observe` or `git-commit-plan`. It has no task
+binding, task checkbox or `Spec-Kit-Tasks` trailer, and does not change the
+frozen `workflow.yml`.
+
+The checkpoint is local only. It does not fetch, merge or push, and does not
+change remote `main`; publication remains with the owning coordinator.
+After the native `observations` or `proposal` guard fails, correct that same
+document and retry through the existing failed step:
+
+```sh
+speckit-flow resume RUN_ID --path specs/FEATURE/research.md --message MESSAGE
+speckit-flow resume RUN_ID --path specs/FEATURE/plan.md --message MESSAGE
+```
+
+The resume form is valid only at the matching failed guard. Its local commit
+runs before the guard resumes. The command returns the one native run
+object, including native failure output when the guard fails again.
 
 ## Coordination
 
@@ -1837,6 +1892,29 @@ inputs there; no separate evidence registry is needed. Review the actual diff to
 which results a change invalidates. A new commit, chat turn, checkbox, unrelated prose,
 or formatter change does not by itself require a rerun. A changed shared dependency can
 invalidate several cases; rerun those affected cases and required final acceptance.
+
+For a unit with a cold focused target, planning includes a line in its
+existing task-list section, after `Paths:` and before the task checkboxes:
+
+```text
+Focused preparation: just _prepare-service-test recording
+```
+
+The declared recipe prepares only the target of the already planned public
+selector (for example `just test-recording`); use native dependency/build
+freshness checks so valid prepared inputs are reused. The declaration is
+part of the committed plan, not an implementation decision. Bind the unit,
+then advance its `execute` gate with `prepare_focused` when preparation is
+necessary. The native step runs only the declared recipe and pauses at
+`execute` again with the original binding, before any commit or push.
+No new test or acceptance selection is made. The recipe has a separate
+300-second native preparation budget, not part of the focused selector's
+process bound. The run's `focused-preparation.jsonl` retains each preparation
+command, elapsed time, output and exit status. If it fails, inspect the
+preparation evidence and use `speckit-flow resume RUN_ID` after correcting
+the failure. Neither preparation nor its failure is a focused test run or
+red assertion. Continue with the unchanged public focused selector and its
+original red/post-fix limits and milestone acceptance.
 
 Preparation runs only when its real inputs change. Use development binaries and native
 incremental builds for local proof; verify installed/release artifacts at the required

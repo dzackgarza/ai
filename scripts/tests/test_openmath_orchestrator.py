@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -32,8 +33,16 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "SPECIFY_INIT_DIR": str(self.workspace),
         }
         self.command("git", "init", "-q", "-b", "main")
+        shutil.copy2(source / "scripts/openmath-disk-due", shared / "scripts")
+        (home / "roster.json").write_text("{}")
+        reader = shared / "scripts/openmath-lanes"
+        reader.write_text("#!/bin/sh\ncat \"$HOME/roster.json\"\n")
+        reader.chmod(0o755)
 
     def command(self, *args, ok=True):
+        # Use the already prepared test environment, not a fresh uv cache in the fixture HOME.
+        if args[0] == self.runner:
+            args = (sys.executable, *args)
         result = subprocess.run(list(map(str, args)), cwd=self.workspace, env=self.env, capture_output=True, text=True, timeout=60)
         if ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -46,6 +55,47 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         started = json.loads(self.command(self.runner, "start", "--workflow", "openmath-orchestrator", identity).stdout)
         self.assertEqual(started["current_step_id"], "agents", started)
         return self.advance(started, "none")
+
+    def test_disk_gate_consumes_full_snapshot_and_original_holder(self):
+        from datetime import UTC, datetime, timedelta
+        home = Path(self.env["HOME"])
+        roster = home / "roster.json"
+        now = datetime.now(UTC).isoformat()
+        work = "vm-disk:20261212T1218"
+        original = {"run_id": "899be072", "workflow": "disk-repair", "work_unit": work,
+                    "state": "blocked", "holder": "c-owner", "step": "correct", "block": "missing trash"}
+        chat = lambda name, state="idle", queued=(): {"chat": name, "state": state, "queued": list(queued)}
+        roots = ["/workspace/nucleus/work/projects", "/workspace/nucleus/work/home"]
+        snapshot = {
+            "o/original": {"chats": [chat("c-owner")], "lanes": {"assigned": [original]}, "disk": {
+                "time": now, "sample_id": work, "incident_id": "899be072", "uid": 1001,
+                "due": "yes", "used_percent": 91.1, "roots": roots, "unreadable": 1,
+                "unreadable_paths": [{"path": roots[0] + "/other/store", "uid": 1002}],
+                "copies": [{"path": roots[0] + "/other/store", "uid": 1002, "bytes": 100000}]}},
+            "o/other": {"chats": [chat("c-queued", queued=["m"]), chat("c-busy", "busy"), chat("c-other")],
+                        "lanes": {".": []}, "disk": {"uid": 1002,
+                            "time": (datetime.now(UTC) - timedelta(days=2)).isoformat(), "due": "no"}},
+        }
+        def select(identity):
+            roster.write_text(json.dumps(snapshot))
+            cycle = self.advance(self.cycle(identity), "low_disk")
+            self.assertEqual(cycle["current_step_id"], "disk-repair", cycle)
+            directory = self.workspace / ".specify/workflows/runs" / cycle["run_id"]
+            self.assertEqual(json.loads((directory / "openmath-lanes.json").read_text()), snapshot)
+            state = json.loads((directory / "state.json").read_text())
+            return state["step_results"]["select-disk-repair"]["output"]["data"]
+        first = select("cycle:disk-inspect")
+        self.assertEqual(first["holder"], "other/c-other")
+        self.assertIn(work + ":inspect:899be072:", first["command"])
+        snapshot["o/other"]["disk"].update(time=now, sample_id=work, kind="inventory", inspected_at=now)
+        blocked = select("cycle:disk-still-blocked")
+        self.assertEqual(blocked["command"], "")
+        # Only the original owner can clear the native block using exact prerequisite evidence.
+        original.update(state="paused")
+        del original["block"]
+        resumed = select("cycle:disk-resume")
+        self.assertEqual(resumed["holder"], "original/c-owner")
+        self.assertIn("cd ~/repo/assigned && speckit-flow next 899be072 --holder c-owner", resumed["command"])
 
     def test_snapshot_includes_connected_projects_without_chats(self):
         source = Path(__file__).resolve().parents[1] / "openmath-lanes"
@@ -110,6 +160,8 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertIn("select-lane", full["current_step_id"], full)
         refused = self.command(self.runner, "block", full["run_id"], full["occurrence_id"], "One lane failed.", ok=False)
         self.assertIn("A cycle has no blocker of its own", refused.stderr + refused.stdout)
+        directory = self.workspace / ".specify/workflows/runs" / full["run_id"]
+        (directory / "allocations.json").write_text("{}")
         full = self.advance(full, "none_due")
         self.assertEqual(full["status"], "completed", full)
 

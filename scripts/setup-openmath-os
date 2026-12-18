@@ -35,6 +35,12 @@ if ! command -v just >/dev/null; then
     uv tool install 'rust-just==1.46.0'
 fi
 
+uv tool install 'trash-cli==0.23.11.10'
+if [[ "$(command -v trash)" != "$HOME/.local/bin/trash" || "$(trash --version)" != 0.23.11.10 ]]; then
+    printf 'Managed trash-cli==0.23.11.10 is not available at %s/.local/bin/trash\n' "$HOME" >&2
+    exit 1
+fi
+
 if ! command -v gh >/dev/null; then
     python3 - "$HOME/.local/bin/gh" <<'PYTHON'
 from pathlib import Path
@@ -73,6 +79,15 @@ sync_repo agent-memory "$HOME/gitclones/agent-memory"
 sync_repo taste-skill "$HOME/gitclones/taste-skill"
 sync_repo itree "$HOME/gitclones/itree"
 sync_repo sage "$HOME/gitclones/sage" develop docker
+
+# The canonical launcher, not setup, verifies the approved release. A legacy
+# launcher that reports a per-home image stamp is not a successful setup.
+python3 "$HOME/gitclones/sage/docker/sage-image.py" info | python3 -c '
+import json, sys
+record = json.load(sys.stdin)
+if not record.get("shared_release") or not record.get("rootfs"):
+    sys.exit("The canonical Sage launcher did not verify an approved shared release")
+'
 
 skills="$HOME/.local/share/openmath-os/skills"
 mkdir -p "$skills" "$HOME/.config/skill"
@@ -125,4 +140,3 @@ for skill in speckit-plan speckit-converge frontier-simplify frontier-simplify-a
     test -r "$(skill-cli get "$skill")"
 done
 printf 'OpenMath OS commands installed in %s. Read %s/AGENTS.global.md.\n' "$HOME/.local/bin" "$ai"
-python3 "$HOME/gitclones/sage/docker/sage-image.py" info >/dev/null

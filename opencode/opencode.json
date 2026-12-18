@@ -580,6 +580,9 @@
         "deepseek/deepseek-v4.1-flash-1017:tee": {
           "status": "deprecated"
         },
+        "deepseek/deepseek-v4.1-flash-1214": {
+          "status": "deprecated"
+        },
         "deepseek/deepseek-v4.1-flash-fast": {
           "status": "deprecated"
         },
@@ -1537,6 +1540,12 @@
         "openai/gpt-6.2-sol-pro": {
           "status": "deprecated"
         },
+        "openai/gpt-6.3-astra": {
+          "status": "deprecated"
+        },
+        "openai/gpt-6.3-astra-fast": {
+          "status": "deprecated"
+        },
         "openai/gpt-audio": {
           "status": "deprecated"
         },
@@ -2098,6 +2107,9 @@
         "upstage/solar-mini-4-5": {
           "status": "deprecated"
         },
+        "upstage/solar-mini-4-5-free": {
+          "status": "deprecated"
+        },
         "upstage/solar-mini4": {
           "status": "deprecated"
         },
@@ -2278,6 +2290,9 @@
         "z-ai/glm-5.3-prime": {
           "status": "deprecated"
         },
+        "z-ai/glm-5.3:free": {
+          "status": "deprecated"
+        },
         "z-ai/glm-5.4": {
           "status": "deprecated"
         },
@@ -2360,6 +2375,9 @@
           "status": "deprecated"
         },
         "~z-ai/glm-latest": {
+          "status": "deprecated"
+        },
+        "~z-ai/glm-latest:free": {
           "status": "deprecated"
         }
       }
@@ -3101,6 +3119,9 @@
         "seaglass-alpha-free": {
           "name": "[40] Seaglass Alpha"
         },
+        "muse-ember-1.1-free": {
+          "name": "[54] Muse Ember 1.1"
+        },
         "amazon-ergo-1.0": {
           "status": "deprecated"
         },
@@ -3189,6 +3210,9 @@
           "status": "deprecated"
         },
         "deepseek-v4.1-flash": {
+          "status": "deprecated"
+        },
+        "deepseek-v4.1-flash-fast": {
           "status": "deprecated"
         },
         "deepseek-v4.1-flash-ultra-fast": {
@@ -3365,6 +3389,9 @@
         "gpt-6.2-sol": {
           "status": "deprecated"
         },
+        "gpt-6.3-astra": {
+          "status": "deprecated"
+        },
         "gpt-image-2.5-sunburst": {
           "status": "deprecated"
         },
@@ -3517,9 +3544,6 @@
         },
         "muse-ember-1.0": {
           "status": "deprecated"
-        },
-        "muse-ember-1.1-free": {
-          "name": "[54] Muse Ember 1.1"
         },
         "muse-spark-1.2": {
           "status": "deprecated"
@@ -3703,6 +3727,9 @@
       "models": {
         "openrouter/free": {
           "name": "[16] OpenRouter Free router"
+        },
+        "meta/muse-ember-1.1:free": {
+          "name": "[54] Muse Ember 1.1"
         },
         "01-ai/yi-1.5-34b-chat": {
           "status": "deprecated"
@@ -4241,6 +4268,9 @@
         "deepseek/deepseek-v4.1-flash-1017:tee": {
           "status": "deprecated"
         },
+        "deepseek/deepseek-v4.1-flash-1214": {
+          "status": "deprecated"
+        },
         "dots-studio/dots-3-note-preview:free": {
           "status": "deprecated"
         },
@@ -4729,9 +4759,6 @@
         },
         "meta/muse-ember": {
           "status": "deprecated"
-        },
-        "meta/muse-ember-1.1:free": {
-          "name": "[54] Muse Ember 1.1"
         },
         "meta/muse-glimmer-30b": {
           "status": "deprecated"
@@ -5399,6 +5426,9 @@
         "openai/gpt-6.2-sol-pro": {
           "status": "deprecated"
         },
+        "openai/gpt-6.3-astra": {
+          "status": "deprecated"
+        },
         "openai/gpt-audio": {
           "status": "deprecated"
         },
@@ -6044,9 +6074,6 @@
         "tencent/hy-mt2-7b": {
           "status": "deprecated"
         },
-        "tencent/hy3": {
-          "status": "deprecated"
-        },
         "tencent/hy3-preview": {
           "status": "deprecated"
         },
@@ -6315,6 +6342,9 @@
           "status": "deprecated"
         },
         "z-ai/glm-5.3-prime": {
+          "status": "deprecated"
+        },
+        "z-ai/glm-5.3:free": {
           "status": "deprecated"
         },
         "z-ai/glm-5.4": {

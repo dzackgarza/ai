@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: disk-repair
   name: Disk repair of a worker
-  version: 4.3.0
+  version: 4.4.0
   description: Measure the shared VM once. Reclaim only owned disposable data and preserve the working
     research environment.
 requires:
@@ -31,6 +31,9 @@ steps:
   type: shell
   timeout: 1800
   output_format: json
+  env:
+    WORK_UNIT: '{{ inputs.work_unit }}'
+    RUN_ID: '{{ context.run_id }}'
   run: python3 "$HOME/ai/spec-kit/workflows/disk.py" measure 1073741824 80
 - id: repair-if-due
   type: if
@@ -75,8 +78,10 @@ steps:
   - id: attribute
     type: gate
     verdict_input: attribute_result
-    message: Read the measure result in ~/repo/.specify/workflows/disk.json. The two roots describe the
-      whole VM. Use its existing stores, copies and uid directly. Names such as texlive inside versioned
+    message: Read the measure result in ~/repo/.specify/workflows/disk.json. The two roots describe the whole VM. Use the sample identity, observer uid,
+      store identities, unreadable paths and ownership. An inspection continuation
+      retains the original sample time and scans only for owner attribution; do not
+      start another daily measurement. Names such as texlive inside versioned
       sources do not establish duplication. Inspect the writer, actual content, owner and active consumers
       of each candidate before taking action. Use stores.md only for proposed removals and for unresolved
       space pressure, with the responsible uid, source and size. Refer to measure for the rest. A shared

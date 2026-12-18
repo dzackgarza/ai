@@ -92,6 +92,70 @@ class DiskRepairTest(unittest.TestCase):
         )
         self.assertEqual(measured["due"], "yes", measured)
 
+    def test_floor_publishes_without_refreshing_the_shared_measurement_and_continuation_is_inventory_only(self):
+        epoch = "vm-disk:20261212T1218"
+        self.env.update(WORK_UNIT=epoch, RUN_ID="899be072")
+        measured = json.loads(self.command("python3", self.helper, "measure", 200_000, 0).stdout)
+        self.assertEqual(measured["sample_id"], epoch)
+        self.assertEqual(measured["incident_id"], "899be072")
+        self.assertEqual(measured["kind"], "capacity")
+        self.assertTrue(all({"device", "inode"} <= store.keys() for store in measured["stores"]))
+        self.assertIsInstance(measured["unreadable_paths"], list)
+        floor = json.loads(self.command("python3", self.helper, "floor", 0).stdout)
+        published = json.loads((self.workspace / ".specify/workflows/disk.json").read_text())
+        self.assertEqual(published["time"], measured["time"])
+        self.assertEqual(published["sample_id"], epoch)
+        self.assertEqual(published["floor"], floor)
+        self.env.update(WORK_UNIT=f"{epoch}:inspect:899be072:{measured['time']}", RUN_ID="continuation")
+        observed = json.loads(self.command("python3", self.helper, "measure", 200_000, 80).stdout)
+        self.assertEqual((observed["sample_id"], observed["incident_id"], observed["time"], observed["kind"]), (epoch, "899be072", measured["time"], "inventory"))
+        self.assertNotIn("used_percent", observed)
+        self.assertNotIn("free_gib", observed)
+        self.assertIn("inspected_at", observed)
+
+    def test_floor_reconciles_removed_and_replaced_owned_stores_in_the_same_epoch(self):
+        home = self.homes / "p-own"
+        removed = home / ".elan"
+        replaced = home / ".cache/sage-image"
+        for path in (removed, replaced):
+            path.mkdir(parents=True)
+            (path / "blob").write_bytes(b"x" * 50000)
+        self.env.update(WORK_UNIT="vm-disk:20261212T1218", RUN_ID="899be072")
+        measured = json.loads(self.command("python3", self.helper, "measure", 20000, 0).stdout)
+        prior = {copy["path"]: copy for copy in measured["copies"]}
+        removed.rename(home / "retired-elan")
+        replaced.rename(home / "retired-image")
+        replaced.mkdir()
+        (replaced / "blob").write_bytes(b"y" * 100000)
+        self.command("python3", self.helper, "floor", 70)
+        published = json.loads((self.workspace / ".specify/workflows/disk.json").read_text())
+        copies = {copy["path"]: copy for copy in published["copies"]}
+        self.assertEqual(published["sample_id"], measured["sample_id"])
+        self.assertEqual(published["time"], measured["time"])
+        self.assertNotIn(str(removed), copies)
+        self.assertNotEqual(copies[str(replaced)]["inode"], prior[str(replaced)]["inode"])
+        self.assertEqual(copies[str(replaced)]["inode"], replaced.stat().st_ino)
+        self.assertGreaterEqual(copies[str(replaced)]["bytes"], 100000)
+
+    def test_original_owner_can_refresh_legacy_inventory_without_losing_capacity_sample(self):
+        epoch = "vm-disk:20261212T1218"
+        self.env.update(WORK_UNIT=epoch, RUN_ID="899be072")
+        measured = json.loads(self.command("python3", self.helper, "measure", 200000, 0).stdout)
+        # 899be072 predates the epoch/observer schema. Its existing capacity
+        # report must survive a same-owner inventory-only continuation.
+        legacy = {key: value for key, value in measured.items() if key not in (
+            "kind", "sample_id", "incident_id", "inspected_at", "unreadable_paths", "home")}
+        path = self.workspace / ".specify/workflows/disk.json"
+        path.write_text(json.dumps(legacy))
+        self.env.update(WORK_UNIT=f"{epoch}:inspect:899be072:{measured['time']}")
+        observed = json.loads(self.command("python3", self.helper, "measure", 200000, 80).stdout)
+        self.assertEqual(observed["kind"], "capacity")
+        self.assertEqual((observed["sample_id"], observed["incident_id"]), (epoch, "899be072"))
+        for key in ("time", "free_gib", "used_gib", "used_percent", "due"):
+            self.assertEqual(observed[key], measured[key])
+        self.assertIn("unreadable_paths", observed)
+        self.assertEqual(json.loads(path.read_text()), observed)
+
     def walk(self, target):
         definition = self.helper.parent / "disk-repair.yml"
         definition.write_text(definition.read_text().replace("floor 70", f"floor {target}").replace("1073741824 80", "1073741824 0"))

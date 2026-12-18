@@ -77,41 +77,34 @@ curl -s -H "Authorization: Bearer $OPENMATH_OS_API_KEY" \
 ## Key delivery to the background service
 
 The shared background server (`opencode serve --service`) reads provider
-keys from its startup environment, not from each attached client. If the
-server is started without the key, the provider rejects calls even when the
-client's shell has a valid key. A restart from a direnv-enabled shell was
-only a temporary remedy: another client can start the next server without it.
+keys from its startup environment, not from attached clients. If started
+without the authorized key in `~/.envrc`, it rejects provider calls even
+when a later client has the key. Starting it from an authorized direnv
+shell has restored authentication temporarily; it does not solve later
+automatic starts. Do not terminate an active shared service.
 
-**Required installation and startup contract.** The existing OpenCode
-configuration installation (`just install`, specifically its
-`_link-opencode-home` recipe) must synchronize `OPENMATH_OS_API_KEY` from the
-authorized home direnv environment into OpenCode's native private
-`~/.config/opencode/service.json` environment map. OpenCode's native
-auto-start uses that map regardless of the initiating client's environment
-([2.5.1 service configuration](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/services/service-config.ts),
-[launcher](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/client/src/service-contender.ts)).
-Keep `~/.envrc` as the authoritative secret source. Update only that
-environment entry in the Git-ignored, mode-0600 native file, atomically;
-preserve unrelated fields, including the service password. Do not put the
-key in command arguments, logs, tracked configuration or the timer. The
-native setter takes a literal argument and stops the running service, so
-the installer updates the native file without invoking that setter.
+**Durable repair remains blocked.** Native owner-sdd run `3ca1955b` has
+a real failing automatic-start/provider-boundary regression
+(`just test-opencode-service-credentials`, commit `345945b6`).
+OpenCode 2.5.1's
+[service config](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/services/service-config.ts)
+and [launcher](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/client/src/service-contender.ts)
+support only a literal persistent environment map or inherited client
+environment. The native setter accepts a literal argument and stops the
+service. The proposed private native environment cache in commit
+`22149f25` is **not authorized**: independent specification review
+`spec-review-1.md` (finding H1) establishes its conflict with
+`AGENTS.global.md`'s requirement that secrets live in `~/.envrc` via direnv.
+Do not implement that candidate absent explicit owner authorization.
+A compliant upstream startup environment-source mechanism would also
+resolve that conflict. The earlier disabled headless systemd service is
+not the native auto-started service.
 
-If the home direnv file exists, evaluate it with the caller's provider
-variable unset; fail without changing the native config if authorization
-or evaluation fails. An authorized file with no key removes only the
-managed environment entry. An installation with no home direnv file does
-not provision the key or require an OpenMath account. Refresh the existing
-configuration after changing the key; the change applies at the next
-natural service start. Do not restart an active service to apply it.
-
-**Acceptance.** The existing `just test-opencode-service-credentials`
-regression must pass unchanged: an ordinary OpenCode client with no
-credential in its environment auto-starts its service and completes an
-authenticated HTTP provider call, preserving unrelated service settings.
-On rack, deployment is not verified until the actual shared daemon
-starts afresh with the authorized key and the unchanged
-`openmath-cycle.timer` / flock-guarded `openmath-cycle.service` makes
-authenticated calls and completes its original native cycle. Preserve
-active work if a fresh start cannot safely occur. Do not add a driver
-or alter the timer or production command.
+**Acceptance remains unchanged.** The real automatic-start regression
+must pass unchanged. On rack, a fresh native shared-daemon startup must
+inherit the authorized key, and the unchanged `openmath-cycle.timer`
+and flock-guarded `openmath-cycle.service` must make authenticated
+provider calls and complete their actual native cycle. Neither a
+credential-presence check nor the isolated regression is sufficient.
+Preserve active work, use no additional driver, change no timer or
+production command, and disclose no credentials.

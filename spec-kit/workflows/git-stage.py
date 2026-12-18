@@ -9,6 +9,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -35,6 +36,9 @@ class Operation(StrEnum):
     ASSIGN = "assign"
     ADMIT = "admit-unit"
     VALIDATE = "validate-tasks"
+    PREPARE = "prepare-focused"
+    STAGE_UNIT = "stage-unit"
+    STAGE_DOCUMENT = "stage-document"
     COMMIT = "commit"
     PUSH = "push"
 
@@ -70,9 +74,27 @@ def active_stage(operation: str) -> tuple[str, str]:
         raise ValueError("Use the current native Spec Kit workflow stage, not raw git or a trivial declaration.")
     state = json.loads((RUNS / run / "state.json").read_text())
     current = state.get("current_step_id", "")
-    if state.get("run_id") != run or state.get("workflow_id") not in {"owner-sdd", "writing", "source-transfer", "mathematical-monograph", "decompose"} or state.get("status") != "running" or step not in current.split(":"):
-        raise ValueError(f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}.")
-    return run, current
+    if state.get("workflow_id") == "workflow-design":
+        checkpoints = {
+            "git-commit-observe": ("observe", "observations"),
+            "git-commit-plan": ("plan", "proposal"),
+        }
+        gate, guard = checkpoints.get(step, ("", ""))
+        parts = current.split(":")
+        authorized = step in checkpoints and state.get("run_id") == run and (
+            (state.get("status") == "paused" and gate in parts)
+            or (state.get("status") == "failed" and guard in parts)
+        )
+        if authorized:
+            return run, step
+    elif (
+        state.get("run_id") == run
+        and state.get("workflow_id") in {"owner-sdd", "writing", "source-transfer", "mathematical-monograph", "decompose"}
+        and state.get("status") == "running"
+        and step in current.split(":")
+    ):
+        return run, current
+    raise ValueError(f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}.")
 
 
 def units(text: str) -> list[dict]:
@@ -92,6 +114,10 @@ def units(text: str) -> list[dict]:
             members[-1].append(box[2])
         elif found and line.startswith("Paths:") and not found[-1]["paths"]:
             found[-1]["paths"] = [path.strip() for path in line.removeprefix("Paths:").split(",") if path.strip()]
+        elif found and line.startswith("Focused preparation:"):
+            if "preparation" in found[-1]:
+                raise ValueError("Declare one focused preparation recipe per planned unit.")
+            found[-1]["preparation"] = line.removeprefix("Focused preparation:").strip()
     for unit, boxes in zip(found, members):
         if boxes != unit["tasks"] or not unit["paths"]:
             raise ValueError(f"Check paths and task membership in unit {unit['unit']} {unit['tasks']}, found {boxes}")
@@ -365,6 +391,12 @@ def replaced_by_decomposition(state: dict, binding: dict, feature: str, planned:
 
 def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> None:
     state = json.loads((RUNS / run / "state.json").read_text())
+    if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1" and not (
+        state["workflow_id"] == "owner-sdd" and state["status"] == "paused"
+        and "execute" in (state["current_step_id"] or "").split(":")
+        and supplied is None and supplied_tasks is None
+    ):
+        raise ValueError("This implementation worker may bind only at its implementation gate.")
     binding = RUNS / run / "binding.json"
     previous = json.loads(binding.read_text()) if binding.exists() else None
     assigned = state["inputs"].get("task_ids", "")
@@ -413,6 +445,46 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
     print(json.dumps(record))
 
 
+def prepare_focused() -> int:
+    run = os.environ.get("SPECKIT_PREPARE_RUN", "")
+    if not re.fullmatch(r"[a-f0-9-]+", run):
+        raise ValueError("Request focused preparation from the native execute gate.")
+    directory = RUNS / run
+    state = json.loads((directory / "state.json").read_text())
+    if (
+        state["run_id"] != run or state["workflow_id"] != "owner-sdd"
+        or state["status"] != "running"
+        or "prepare-focused" not in state["current_step_id"].split(":")
+    ):
+        raise ValueError("Focused preparation belongs to the running native prepare-focused step.")
+    binding_path = directory / "binding.json"
+    if not binding_path.is_file():
+        raise ValueError("Bind the planned unit before requesting focused preparation.")
+    binding = json.loads(binding_path.read_text())
+    tasks = f"{binding['feature']}/tasks.md"
+    planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
+    unit = next((u for u in planned if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]), None)
+    if unit is None or not unit.get("preparation"):
+        raise ValueError("The bound unit has no committed focused preparation declaration.")
+    command = shlex.split(unit["preparation"])
+    if len(command) < 2 or command[0] != "just" or command[1].startswith("-") or "=" in command[1]:
+        raise ValueError("Focused preparation must name a planned just recipe and its arguments.")
+    start = time.monotonic()
+    result = subprocess.run(
+        ["timeout", "--kill-after=5s", "300s", *command],
+        capture_output=True, text=True, errors="replace",
+    )
+    evidence = {
+        "unit": binding["unit"], "tasks": binding["tasks"], "command": command,
+        "elapsed_seconds": time.monotonic() - start,
+        "exit_code": result.returncode, "stdout": result.stdout, "stderr": result.stderr,
+    }
+    with (directory / "focused-preparation.jsonl").open("a") as log:
+        log.write(json.dumps(evidence) + "\n")
+    print(json.dumps(evidence))
+    return result.returncode
+
+
 def tick(text: str, tasks: set[str], mark: str) -> str:
     lines = text.split("\n")
     for index, line in enumerate(lines):
@@ -420,6 +492,98 @@ def tick(text: str, tasks: set[str], mark: str) -> str:
         if box and box[2] in tasks:
             lines[index] = f"- [{mark}]" + line[5:]
     return "\n".join(lines)
+
+
+def design_document(state: dict, gate: str) -> Path:
+    prefix, feature, intervention = state["inputs"]["work_unit"].split(":", 2)
+    if prefix != "design" or not intervention.strip() or not feature.startswith("specs/") or ".." in Path(feature).parts:
+        raise ValueError("Use design:specs/FEATURE:INTERVENTION for the workflow-design document.")
+    filename = {"observe": "research.md", "plan": "plan.md"}.get(gate)
+    if filename is None:
+        raise ValueError("Workflow-design checkpoints belong to observe or plan.")
+    return Path(feature) / filename
+
+
+def stage_document(run: str, message: str, paths: list[str]) -> None:
+    if not re.fullmatch(r"[a-f0-9-]+", run):
+        raise ValueError("Use an actual native workflow run ID.")
+    directory = RUNS / run
+    state = json.loads((directory / "state.json").read_text())
+    current = (state.get("current_step_id") or "").split(":")
+    checkpoints = {
+        "observe": ("observations", "research.md"),
+        "plan": ("proposal", "plan.md"),
+    }
+    selected = [
+        gate for gate, (guard, _) in checkpoints.items()
+        if (state.get("status") == "paused" and gate in current)
+        or (state.get("status") == "failed" and guard in current)
+    ]
+    if state.get("run_id") != run or state.get("workflow_id") != "workflow-design" or len(selected) != 1:
+        raise ValueError("Document checkpoints belong to paused observe/plan or failed observations/proposal.")
+    gate = selected[0]
+    document = design_document(state, gate)
+    if len(paths) != 1 or not message.strip():
+        raise ValueError("Supply exactly one document path and a nonempty commit message.")
+    name = paths[0]
+    path = Path(name)
+    if path.is_absolute() or ".." in path.parts or "\n" in name or path != document or path.is_dir():
+        raise ValueError(f"Specify only the current repository-relative document: {document}")
+    root = Path.cwd().resolve()
+    configured = os.environ.get("SPECKIT_EDITABLE_ROOTS")
+    roots = [root / entry for entry in json.loads(configured)] if configured else None
+    candidate = root / document
+    if candidate.resolve() != candidate or roots is not None and not any(
+        candidate.is_relative_to(allowed) for allowed in roots
+    ):
+        raise ValueError(f"Document is outside the authorized repository or editable directories: {document}")
+    subprocess.run(["git", "--literal-pathspecs", "add", "--", str(document)], check=True)
+    (directory / "commit-paths.txt").write_text(str(document) + "\n")
+    (directory / "commit-message.txt").write_text(message + "\n")
+
+
+def stage_unit(run: str, message: str, paths: list[str]) -> None:
+    if not re.fullmatch(r"[a-f0-9-]+", run):
+        raise ValueError("Use an actual native workflow run ID.")
+    directory = RUNS / run
+    state = json.loads((directory / "state.json").read_text())
+    step = state["current_step_id"].split(":")
+    if state["workflow_id"] != "owner-sdd" or not (
+        (state["status"] == "paused" and "execute" in step)
+        or (state["status"] == "failed" and "git-commit-execute" in step)
+    ):
+        raise ValueError("Checkpoint inputs belong to a bound implementation or failed commit step.")
+    binding = json.loads((directory / "binding.json").read_text())
+    tasks = Path(binding["feature"]) / "tasks.md"
+    paths = list(dict.fromkeys(paths))
+    if not message.strip() or not paths:
+        raise ValueError("Supply changed file paths and a commit message.")
+    root = Path.cwd().resolve()
+    configured = os.environ.get("SPECKIT_EDITABLE_ROOTS")
+    roots = [root / path for path in json.loads(configured)] if configured else None
+    for name in paths:
+        path = Path(name)
+        if (
+            path.is_absolute() or ".." in path.parts or ".git" in path.parts
+            or "\n" in name or path == tasks or path.is_dir()
+        ):
+            raise ValueError(f"Specify an individual repository-relative changed file: {name}")
+        if roots is not None and (
+            (root / path).resolve() != root / path
+            or not any((root / path).is_relative_to(allowed) for allowed in roots)
+        ):
+            raise ValueError(f"Path is outside the worker's editable directories: {name}")
+    text = tasks.read_text()
+    checked = set(binding["tasks"])
+    original = tick(text, checked, " ")
+    returned = returned_unit(git("show", f"HEAD:{tasks}"), original.strip())
+    if returned.get("returned") != binding.get("returned"):
+        raise ValueError(f"{tasks} has changed outside the bound unit.")
+    subprocess.run(["git", "--literal-pathspecs", "add", "--", *paths], check=True)
+    tasks.write_text(tick(original, checked, "x"))
+    subprocess.run(["git", "--literal-pathspecs", "add", "-f", "--", str(tasks)], check=True)
+    (directory / "commit-paths.txt").write_text("\n".join(paths) + "\n")
+    (directory / "commit-message.txt").write_text(message + "\n")
 
 
 def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
@@ -514,6 +678,29 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     return {**result, "unit": binding["unit"], "tasks": binding["tasks"]}
 
 
+def commit_document(run: str, step: str, state: dict) -> dict:
+    gate = {"git-commit-observe": "observe", "git-commit-plan": "plan"}.get(step)
+    document = str(design_document(state, gate or ""))
+    directory = RUNS / run
+    listing = directory / "commit-paths.txt"
+    message_path = directory / "commit-message.txt"
+    if not listing.is_file() or not message_path.is_file():
+        raise ValueError("Supply the current document and its commit message through the native CLI.")
+    paths = listing.read_text().splitlines()
+    message = message_path.read_text().strip()
+    if paths != [document] or not message:
+        raise ValueError(f"The workflow-design checkpoint contains only {document}.")
+    changed = git("diff", "--cached", "--name-only", "--no-renames", "--", document)
+    if not changed:
+        result = {"commit": None}
+    else:
+        body = message + f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
+        result = commit_paths(body, [document])
+    message_path.unlink()
+    listing.unlink()
+    return result
+
+
 def merge_incoming(url: str) -> None:
     git("fetch", url, "refs/heads/main")
     head = git("rev-parse", "HEAD")
@@ -588,6 +775,9 @@ def execute(operation: str) -> None:
     if operation == "commit":
         message_path = RUNS / run / "commit-message.txt"
         state = json.loads((RUNS / run / "state.json").read_text())
+        if state["workflow_id"] == "workflow-design":
+            print(json.dumps(commit_document(run, step, state)))
+            return
         if "git-commit-execute" in step.split(":") and state["step_results"].get("intake", {}).get("output", {}).get("choice") in TASK_ROUTES:
             message = message_path.read_text().strip() if message_path.is_file() else ""
             if not message:
@@ -655,6 +845,12 @@ if __name__ == "__main__":
                 admit_unit(sys.argv[2], sys.argv[3], sys.argv[4])
             case Operation.VALIDATE:
                 print(json.dumps(validate_plan(os.environ["SPECKIT_GIT_RUN"], "HEAD" if destination() else "worktree")))
+            case Operation.PREPARE:
+                sys.exit(prepare_focused())
+            case Operation.STAGE_UNIT:
+                stage_unit(sys.argv[2], sys.argv[3], sys.argv[4:])
+            case Operation.STAGE_DOCUMENT:
+                stage_document(sys.argv[2], sys.argv[3], sys.argv[4:])
             case Operation.COMMIT | Operation.PUSH:
                 execute(operation)
             case _:

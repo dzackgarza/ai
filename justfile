@@ -86,9 +86,10 @@ _test-skill-cli:
 test-commit: check-plan-task-dirs
     @ai-review-ci local-check --scope staged
 
-[doc("Rebuild the OpenCode config and check outgoing syntax without rerunning the vault tests.")]
+[doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
 [private]
-test-push: build-config
+test-push:
+    @"{{ opencode_dir }}/.venv/bin/python" -B "{{ justfile_directory() }}/opencode/scripts/build_config.py" --check
     @ai-review-ci local-check --scope push
 
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
@@ -101,6 +102,13 @@ test-ci: build check-plan-task-dirs test
 install:
     #!/usr/bin/env bash
     set -euo pipefail
+
+    if python3 "{{ justfile_directory() }}/scripts/install-delivered-source" "{{ repo }}"; then
+        exit 0
+    else
+        result=$?
+        [[ "$result" == 3 ]] || exit "$result"
+    fi
 
     echo "Verifying repository targets..."
     for target in "{{ agents_md }}" "{{ skills_dir }}" \
@@ -277,9 +285,17 @@ setup-openmath-os:
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
     python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
 
+[doc("Exercise the native scoped installation boundary in a disposable checkout.")]
+test-install-delivered-source:
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
+
+[doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
+test-publication-config-boundary:
+    @PYTHONDONTWRITEBYTECODE=1 ai-test-focus --runner pytest --python "{{ opencode_dir }}/.venv/bin/python" --file "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
+
 [doc("Exercise native task-bound commits or one exact case.")]
-test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+test-task-bound-commits case="" seconds="60":
+    @timeout --signal=TERM --kill-after=5s "{{seconds}}s" python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:

@@ -75,6 +75,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             **os.environ,
             "GIT_SSH_COMMAND": str(transport),
             "SPECIFY_INIT_DIR": str(self.workspace),
+            "UV_OFFLINE": "1",
             "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -104,6 +105,24 @@ class TaskBoundCommitTest(unittest.TestCase):
         (self.workspace / "specs/001-fixture/tasks.md").write_text(TASKS)
         (self.workspace / "specs/002-suffixed").mkdir(parents=True)
         (self.workspace / "specs/002-suffixed/tasks.md").write_text(SUFFIXED_TASKS)
+        preparation = self.workspace / "specs/003-preparation"
+        preparation.mkdir(parents=True)
+        (preparation / "tasks.md").write_text(task_document(3, [
+            ("T001", " ", "source.c\nFocused preparation: just _prepare-focused", [],
+             "Use just test-focused", "Pass within its original 60-second bound"),
+            ("T002", " ", "other.c\nFocused preparation: just _prepare-other", [],
+             "Prepare the other target", "Read other-prepared"),
+        ]))
+        (self.workspace / "justfile").write_text(
+            'set shell := ["bash", "-euo", "pipefail", "-c"]\n'
+            "_prepare-focused:\n    make built\n"
+            "_prepare-other:\n    touch other-prepared\n"
+            "test-focused:\n    timeout 60s ./built | tee -a assertions\n"
+        )
+        (self.workspace / "Makefile").write_text("built: source.c\n\tcc source.c -o built\n")
+        (self.workspace / "source.c").write_text(
+            '#include <stdio.h>\nint main(void) { puts("focused assertion ran"); }\n'
+        )
         returned = self.workspace / "specs/004-returned"
         returned.mkdir()
         (returned / "tasks.md").write_text(SUFFIXED_TASKS.replace("issues/2", "issues/4").replace("[#2]", "[#4]").replace("- [ ]", "- [x]"))
@@ -121,7 +140,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             ("T003", " ", "recording/**", ["dzackgarza/fixture#8:T001"],
              "Record live operations", "A receipt survives restart"),
         ]))
-        self.git("add", "specs")
+        self.git("add", "specs", "justfile", "Makefile", "source.c")
         self.git("commit", "-q", "-m", "Plan the fixture feature")
         self.git("push", "-q", "origin", "main")
         hooks = self.workspace / ".git/hooks"
@@ -197,6 +216,88 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertEqual(started.returncode, 0, started.stderr + started.stdout)
         return self.workspace / ".specify/workflows/runs" / json.loads(started.stdout)["run_id"]
+
+    def test_focused_preparation_returns_to_the_bound_unit_before_commit(self):
+        run = self.native_run("specs/003-preparation")
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, binding = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(binding["tasks"], ["T001"])
+        planned = self.git("rev-parse", "HEAD")
+        bound = (run / "binding.json").read_bytes()
+        source = self.workspace / "source.c"
+        original = source.read_text()
+        built = self.workspace / "built"
+        assertions = self.workspace / "assertions"
+
+        def focused():
+            return subprocess.run(
+                ["just", "test-focused"], cwd=self.workspace, env=self.env,
+                capture_output=True, text=True, timeout=65,
+            )
+
+        def prepare():
+            nonlocal state
+            result, state = self.flow(
+                "advance", run_id, state["occurrence_id"], "prepare_focused"
+            )
+            return result
+
+        def check_uncommitted():
+            self.assertEqual((run / "binding.json").read_bytes(), bound)
+            self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+            self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), planned)
+            self.assertFalse((self.workspace / "other-prepared").exists())
+
+        self.assertFalse(built.exists())
+        result = prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        check_uncommitted()
+        self.assertTrue(built.is_file())
+        self.assertFalse(assertions.exists())
+        first = focused()
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(first.stdout.strip(), "focused assertion ran")
+
+        before = built.stat().st_mtime_ns
+        result = prepare()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(built.stat().st_mtime_ns, before)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        check_uncommitted()
+
+        source.write_text("this does not compile\n")
+        result = prepare()
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        self.assertEqual(state["current_step_id"], "prepare-focused")
+        check_uncommitted()
+        self.assertEqual(assertions.read_text(), "focused assertion ran\n")
+
+        source.write_text(original.replace("focused assertion ran", "updated focused assertion ran"))
+        result, state = self.flow("resume", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        check_uncommitted()
+        self.assertEqual(assertions.read_text(), "focused assertion ran\n")
+        last = focused()
+        self.assertEqual(last.returncode, 0, last.stderr)
+        self.assertEqual(last.stdout.strip(), "updated focused assertion ran")
+        attempts = [
+            json.loads(line)
+            for line in (run / "focused-preparation.jsonl").read_text().splitlines()
+        ]
+        self.assertEqual(len(attempts), 4)
+        self.assertEqual([entry["exit_code"] == 0 for entry in attempts], [True, True, False, True])
+        for entry in attempts:
+            self.assertEqual(entry["command"], ["just", "_prepare-focused"])
+            self.assertGreaterEqual(entry["elapsed_seconds"], 0)
+        self.assertIn("up to date", attempts[1]["stdout"] + attempts[1]["stderr"])
+        self.assertIn("error:", attempts[2]["stderr"])
 
     def test_bind_respects_cross_feature_prerequisites(self):
         result, state = self.flow("start", "specs/009-service")
@@ -448,6 +549,64 @@ class TaskBoundCommitTest(unittest.TestCase):
         repeated, _ = self.flow("bind", run_id)
         self.assertEqual(repeated.returncode, 1, repeated.stderr)
         self.assertEqual(json.loads(binding.read_text()), replacement)
+
+    def test_explicit_checkpoint_inputs_and_native_failure_output(self):
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, _ = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        planned = self.git("rev-parse", "HEAD")
+        (self.workspace / "other.txt").write_text("another staged file\n")
+        self.git("add", "other.txt")
+        (self.workspace / "first").mkdir()
+        candidate = self.workspace / "first/a.txt"
+        candidate.write_text("broken\n")
+        hook = self.workspace / ".git/hooks/pre-commit"
+        hook.write_text(
+            f"#!/bin/sh\npython3 '{HELPER}' guard-commit || exit $?\n"
+            "if git show :first/a.txt | grep -qx fixed; then exit 0; fi\n"
+            "printf 'first/a.txt:1: error: rejected\\n' >&2\n"
+            "printf '    explanatory continuation\\nRead systematic-debugging\\n' >&2\n"
+            "exit 17\n"
+        )
+        self.env["SPECKIT_EDITABLE_ROOTS"] = '["first"]'
+        result, _ = self.flow("advance", run_id, state["occurrence_id"], "task_done",
+                              "--path", "other.txt", "--message", "Invalid path")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+        self.assertEqual(json.loads((run / "state.json").read_text())["status"], "paused")
+        result, failed = self.flow(
+            "advance", run_id, state["occurrence_id"], "task_done",
+            "--path", "first/a.txt", "--message", "T001 Write first/a.txt"
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIsNotNone(failed, result.stderr)
+        self.assertEqual(failed["current_step_id"], "git-commit-execute")
+        native = json.loads((run / "state.json").read_text())["step_results"]["git-commit-execute"]["output"]
+        self.assertEqual(failed["failure_output"], native)
+        self.assertIn("explanatory continuation", native["stderr"])
+        self.assertIn("Read systematic-debugging", native["stderr"])
+        _, again = self.flow("next", run_id)
+        self.assertEqual(again["failure_output"], native)
+        self.assertEqual(again["bound_unit"]["tasks"], ["T001"])
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), planned)
+        result, retry = self.flow("resume", run_id, "--path", "first/a.txt", "--message", "T001 Write first/a.txt")
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(retry["failure_output"], json.loads((run / "state.json").read_text())["step_results"]["git-commit-execute"]["output"])
+        candidate.write_text("fixed\n")
+        result, landed = self.flow("resume", run_id, "--path", "first/a.txt", "--message", "T001 Write first/a.txt")
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        revision = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(revision, planned)
+        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), revision)
+        self.assertEqual(sorted(self.git("show", "--format=", "--name-only", revision).splitlines()),
+                         ["first/a.txt", "specs/001-fixture/tasks.md"])
+        self.assertIn("Spec-Kit-Tasks: T001", self.git("show", "-s", "--format=%B", revision))
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+        self.assertFalse((run / "binding.json").exists())
 
     def test_two_units_land_as_two_bound_commits(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)
@@ -735,6 +894,180 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
             self.git("rev-parse", "HEAD"),
         )
+
+    def test_workflow_design_checkpoints_preserve_foreign_index(self):
+        feature = "specs/005-design-checkpoints"
+        documents = self.workspace / feature
+        documents.mkdir(parents=True)
+        research = documents / "research.md"
+        plan = documents / "plan.md"
+        objective = documents / "spec.md"
+        research.write_text("")
+        plan.write_text("")
+        objective.write_text("# Objective\n\nPreserve native evidence and foreign index entries.\n")
+        constitution = self.workspace / ".specify/memory/constitution.md"
+        constitution.parent.mkdir(parents=True)
+        constitution.write_text("# Fixture constitution\n\n## Core Principles\nPreserve native ownership.\n")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", feature)
+        self.git("commit", "-qm", "Prepare the workflow-design fixture")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+
+        foreign = self.workspace / "foreign.txt"
+        foreign.write_text("foreign staged bytes\n")
+        self.git("add", "foreign.txt")
+        foreign.write_text("foreign worktree bytes\n")
+
+        def git_bytes(*args):
+            return subprocess.check_output(
+                ["git", *args], cwd=self.workspace, env=self.env
+            )
+
+        foreign_blob = git_bytes("show", ":foreign.txt")
+        foreign_entry = self.git("ls-files", "--stage", "--", "foreign.txt")
+        base = self.git("rev-parse", "HEAD")
+        result, state = self.flow(
+            "start", "--workflow", "workflow-design",
+            f"design:{feature}:evidence-checkpoints",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        frozen = (run / "workflow.yml").read_bytes()
+        (run / "request.md").write_text("Record and plan the F12 evidence checkpoint correction.\n")
+
+        def work_context(current, outcome, body):
+            (run / "work.md").write_text(
+                f"Occurrence: {current['occurrence_id']}\nOutcome: {outcome}\n{body}\n"
+            )
+
+        work_context(state, "framed", "Frame the F12 native evidence correction.")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "framed"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("observe", state["gate"]["step_id"].split(":"), state)
+
+        research_name = f"{feature}/research.md"
+        plan_name = f"{feature}/plan.md"
+        refusals = [
+            ("wrong document", ["--path", f"{feature}/spec.md", "--message", "Wrong document"]),
+            ("multiple", [
+                "--path", research_name, "--path", plan_name,
+                "--message", "Multiple documents",
+            ]),
+        ]
+        for name, arguments in refusals:
+            with self.subTest(refusal=name):
+                native_state = (run / "state.json").read_bytes()
+                result, _ = self.flow(
+                    "advance", state["run_id"], state["occurrence_id"], "recorded", *arguments
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.git("rev-parse", "HEAD"), base)
+                self.assertEqual((run / "state.json").read_bytes(), native_state)
+                self.assertEqual(git_bytes("show", ":foreign.txt"), foreign_blob)
+
+        work_context(state, "recorded", "Check the native observations guard.")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "recorded",
+            "--path", research_name, "--message", "Record F12 observations",
+        )
+        self.assertIsNotNone(state, result.stderr)
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        self.assertIn("observations", state["current_step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), base)
+        self.assertEqual(git_bytes("show", ":foreign.txt"), foreign_blob)
+
+        research.write_text(
+            "# Observations\n\nFinding F12: the explicit checkpoint preserves foreign index entries.\n"
+        )
+        native_state = (run / "state.json").read_bytes()
+        rejection = subprocess.run(
+            [
+                "python3", str(HELPER), "stage-document", state["run_id"],
+                "Record F12 observations", research_name,
+            ],
+            cwd=self.workspace,
+            env={**self.env, "SPECKIT_EDITABLE_ROOTS": '["foreign-root"]'},
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertNotEqual(rejection.returncode, 0)
+        self.assertEqual(self.git("rev-parse", "HEAD"), base)
+        self.assertEqual((run / "state.json").read_bytes(), native_state)
+        self.assertEqual(git_bytes("show", ":foreign.txt"), foreign_blob)
+        result, state = self.flow(
+            "resume", state["run_id"],
+            "--path", research_name, "--message", "Record F12 observations",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("diagnose", state["gate"]["step_id"].split(":"), state)
+        observed = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("show", "-s", "--format=%P", observed), base)
+        self.assertEqual(self.git("diff", "--name-only", "--no-renames", base, observed), research_name)
+        self.assertEqual(git_bytes("show", f"{observed}:{research_name}"), research.read_bytes())
+        observation_message = self.git("show", "-s", "--format=%B", observed)
+        self.assertIn(f"Spec-Kit-Run: {state['run_id']}", observation_message)
+        self.assertIn("Spec-Kit-Step: git-commit-observe", observation_message)
+        self.assertNotIn("Spec-Kit-Tasks:", observation_message)
+        self.assertEqual(git_bytes("show", ":foreign.txt"), foreign_blob)
+
+        work_context(
+            state, "compared",
+            "Finding: F12\nCompare the native evidence guard with the explicit checkpoint.",
+        )
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "compared"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("plan", state["gate"]["step_id"].split(":"), state)
+        work_context(
+            state, "change",
+            "Finding: F12\nWorkflow: owner-sdd\nDecision: git-commit-execute\n"
+            "Commit one current design document without consuming foreign staged files.",
+        )
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "change",
+            "--path", plan_name, "--message", "Plan the F12 evidence checkpoint",
+        )
+        self.assertIsNotNone(state, result.stderr)
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        self.assertIn("proposal", state["current_step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), observed)
+        self.assertEqual(git_bytes("show", ":foreign.txt"), foreign_blob)
+
+        plan.write_text(
+            "# Plan\n\nFinding F12: commit only the current document through a temporary index.\n"
+        )
+        result, state = self.flow(
+            "resume", state["run_id"],
+            "--path", plan_name, "--message", "Plan the F12 evidence checkpoint",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("implement", state["gate"]["step_id"].split(":"), state)
+        planned = self.git("rev-parse", "HEAD")
+        self.assertEqual(self.git("show", "-s", "--format=%P", planned), observed)
+        self.assertEqual(self.git("diff", "--name-only", "--no-renames", observed, planned), plan_name)
+        self.assertEqual(git_bytes("show", f"{planned}:{plan_name}"), plan.read_bytes())
+        self.assertEqual(self.git("rev-list", "--count", f"{base}..{planned}"), "2")
+        plan_message = self.git("show", "-s", "--format=%B", planned)
+        self.assertIn(f"Spec-Kit-Run: {state['run_id']}", plan_message)
+        self.assertIn("Spec-Kit-Step: git-commit-plan", plan_message)
+        self.assertNotIn("Spec-Kit-Tasks:", plan_message)
+
+        self.assertEqual((run / "workflow.yml").read_bytes(), frozen)
+        self.assertEqual(self.git("--git-dir", str(self.hosted), "rev-parse", "main"), base)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "foreign.txt")
+        self.assertEqual(git_bytes("show", ":foreign.txt"), foreign_blob)
+        self.assertEqual(self.git("ls-files", "--stage", "--", "foreign.txt"), foreign_entry)
+        self.assertEqual(foreign.read_bytes(), b"foreign worktree bytes\n")
+        for content in (research.read_text(), plan.read_text(), (run / "work.md").read_text()):
+            self.assertRegex(content, r"(?<!\w)F12(?!\w)")
+        self.assertFalse((run / "binding.json").exists())
+        self.assertFalse((run / "commit-paths.txt").exists())
+        self.assertFalse((run / "commit-message.txt").exists())
 
 
 if __name__ == "__main__":

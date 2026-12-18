@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["pydantic>=2"]
+# dependencies = ["pydantic>=2", "pyyaml>=6"]
 # ///
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -1018,6 +1019,13 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
     if include_context and "work" not in context["missing"]:
         context["current_work"] = Path(context["work"]).read_text()
     state["resume_context"] = context
+    unit = run_directory(run_id) / "binding.json"
+    if unit.is_file():
+        state["bound_unit"] = json.loads(unit.read_text())
+    if state["status"] == "failed":
+        failed = json.loads((run_directory(run_id) / "state.json").read_text())["step_results"].get(state["current_step_id"], {})
+        if failed.get("type") == "shell" and isinstance(failed.get("output"), dict):
+            state["failure_output"] = failed["output"]
     block_reason = inputs.get("block_reason", "")
     state["execution_state"] = (
         ("ready" if gate else "engine_paused")
@@ -1062,6 +1070,46 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
             )
 
     return state
+
+
+def supervise_self_deployment(args: argparse.Namespace) -> None:
+    if (
+        sys.platform != "linux"
+        or args.command not in {"advance", "resume"}
+        or not os.environ.get("CLF_EXEC_SPAWN")
+        or not re.fullmatch(r"[a-f0-9-]+", args.run_id)
+        or not run_directory(args.run_id).is_dir()
+    ):
+        return
+    remote = subprocess.run(
+        ["git", "remote", "get-url", "--push", "origin"], capture_output=True, text=True,
+    ).stdout.strip()
+    if remote not in {
+        "git@github.com:dzackgarza/chat-on-steroids.git",
+        "https://github.com/dzackgarza/chat-on-steroids.git",
+        "ssh://git@github.com/dzackgarza/chat-on-steroids.git",
+    }:
+        return
+    directory = Path(tempfile.mkdtemp(prefix="delivery-", dir=run_directory(args.run_id)))
+    stdout, stderr = directory / "stdout", directory / "stderr"
+    command = [
+        "systemd-run", "--user", "--wait", "--collect", "--quiet", "--expand-environment=no",
+        "--property=Type=exec", f"--working-directory={Path.cwd()}",
+        f"--property=StandardOutput=append:{stdout}", f"--property=StandardError=append:{stderr}",
+        f"--setenv=PATH={os.environ['PATH']}", f"--setenv=SPECIFY_INIT_DIR={Path.cwd()}",
+        "--setenv=SPECKIT_SELF_DEPLOY=1",
+    ]
+    if os.environ.get("SSH_AUTH_SOCK"):
+        command.append(f"--setenv=SSH_AUTH_SOCK={os.environ['SSH_AUTH_SOCK']}")
+    result = subprocess.run([*command, sys.executable, str(Path(__file__).resolve()), *sys.argv[1:]])
+    for file, stream in ((stdout, sys.stdout), (stderr, sys.stderr)):
+        if file.is_file():
+            stream.write(file.read_text(errors="replace"))
+    if result.returncode == 0:
+        for file in (stdout, stderr):
+            file.unlink(missing_ok=True)
+        directory.rmdir()
+    raise SystemExit(result.returncode)
 
 
 def main() -> None:
@@ -1164,6 +1212,10 @@ def main() -> None:
         help="Resume a failed or interrupted native engine step without submitting a stage verdict.",
     )
     recover.add_argument("run_id")
+    for checkpoint in (advance, recover):
+        checkpoint.add_argument("--path", dest="paths", action="append", metavar="FILE",
+                                help="Stage this explicit changed file for the native task checkpoint (repeatable).")
+        checkpoint.add_argument("--message", help="Commit message for explicit checkpoint paths.")
     for name, help_text in (
         ("statement-inputs", "Validate the native statement workflow's mathematical assignment."),
         ("proof-inputs", "Validate a completed statement output before native proof work."),
@@ -1191,6 +1243,8 @@ def main() -> None:
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
     if args.command not in {"lanes", "reclaim", "allocate"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
+
+    supervise_self_deployment(args)
 
     if args.command == "allocate":
         if (args.repository is None) != (args.holder is None):
@@ -1550,6 +1604,21 @@ def main() -> None:
         if args.command == "next":
             output(describe(state, include_context=True, holder=args.holder))
             return
+        if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1":
+            step = (state["current_step_id"] or "").split(":")
+            commit = "git-commit-execute" in step
+            push = "git-push-execute" in step
+            paths = getattr(args, "paths", None)
+            message = getattr(args, "message", None)
+            allowed = state["workflow_id"] == "owner-sdd" and (
+                (args.command == "advance" and state["status"] == "paused"
+                 and "execute" in step and args.result in {"task_done", "executed"}
+                 and paths and message)
+                or (args.command == "resume" and state["status"] == "failed"
+                    and ((commit and paths and message) or (push and not paths and not message)))
+            )
+            if not allowed:
+                raise SystemExit("This implementation worker may submit its task or retry its commit/push only. Report other gates or host-tool failures to the driver.")
         if state["workflow_id"] in RETIRED:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
         if retired_mathematical_task(state):
@@ -1698,6 +1767,46 @@ def main() -> None:
             raise SystemExit(
                 "Only a failed or interrupted engine step may be resumed without a stage verdict."
             )
+        if getattr(args, "paths", None) is not None or getattr(args, "message", None) is not None:
+            if not args.paths or not args.message:
+                raise SystemExit("Use --path FILE (repeatable) together with --message.")
+            design = state["workflow_id"] == "workflow-design"
+            current_parts = (state["current_step_id"] or "").split(":")
+            if design and args.command == "advance":
+                outcomes = {"observe": {"recorded"}, "plan": {"change", "reuse"}}
+                gate = next((name for name in outcomes if name in current_parts), "")
+                if args.result not in outcomes.get(gate, set()):
+                    raise SystemExit("Document checkpoints require recorded at observe or change/reuse at plan.")
+            elif not design and args.command == "advance" and args.result not in {"task_done", "executed"}:
+                raise SystemExit("Checkpoint paths require a task completion verdict.")
+            operation = "stage-document" if design else "stage-unit"
+            prepared = subprocess.run(
+                ["python3", str(DEFINITIONS / "git-stage.py"), operation, args.run_id,
+                 args.message, *args.paths]
+            )
+            if prepared.returncode:
+                raise SystemExit(prepared.returncode)
+            if design:
+                aliases = {
+                    "git-commit-observe": ("observe", "observations"),
+                    "git-commit-plan": ("plan", "proposal"),
+                }
+                alias = next(
+                    (name for name, (gate, guard) in aliases.items() if gate in current_parts or guard in current_parts),
+                    "",
+                )
+                if not alias:
+                    raise SystemExit("Document checkpoints belong to observe/plan or observations/proposal.")
+                completed = subprocess.run(
+                    ["python3", str(DEFINITIONS / "git-stage.py"), "commit"],
+                    env={**os.environ, "SPECKIT_GIT_RUN": args.run_id, "SPECKIT_GIT_STEP": alias},
+                    capture_output=True, text=True,
+                )
+                sys.stderr.write(completed.stderr)
+                if completed.returncode:
+                    sys.stderr.write(completed.stdout)
+                    raise SystemExit(completed.returncode)
+                json.loads(completed.stdout)
         options = [
             part
             for name, value in inputs.items()
