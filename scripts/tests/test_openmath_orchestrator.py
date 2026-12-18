@@ -51,6 +51,8 @@ elif args[:3] == ["say", "--if-idle", "--json"]:
     print(json.dumps({"chat": ref(args[3]), "outcome": "delivered", "message_id": f"oc_{count}"}))
 elif args[:2] == ["files", "put"]:
     record({"op": "put", "args": args[2:]})
+    if (fake / "refuse-put").exists():
+        sys.exit((fake / "refuse-put").read_text())
     shutil.copy2(args[3], fake / "put.md")
 elif args[:2] == ["files", "get"]:
     text = (fake / "put.md").read_text() + ((fake / "corrupt").read_text() if (fake / "corrupt").exists() else "")
@@ -782,6 +784,19 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             steps["check-returns"]["output"]["data"][held["run_id"]]["wait"]["kind"],
             "uncertain",
         )
+        self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
+
+    def test_an_upload_the_service_does_not_confirm_sends_nothing_and_the_cycle_ends(self):
+        state, held = self.held_recovery("cycle:upload-refused")
+        refusal = "The service did not confirm 1233 bytes at recovery.md."
+        (self.fake / "refuse-put").write_text(refusal)
+        state = self.recover(state, held)
+        self.assertEqual(state["status"], "completed", state)
+        steps = self.read(state, "state.json")["step_results"]
+        self.assertEqual(steps["dispatch"]["output"]["data"]["decision"], "waiting")
+        wait = steps["check-returns"]["output"]["data"][held["run_id"]]["wait"]
+        self.assertEqual(wait["kind"], "uncertain", wait)
+        self.assertIn(refusal, wait["evidence"])
         self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
 
 
