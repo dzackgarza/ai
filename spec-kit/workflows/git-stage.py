@@ -247,7 +247,7 @@ def commission_matches(
     assignment = commission.get("assignment") or {}
     if feature and assignment.get("feature") and assignment["feature"] != feature:
         return False
-    if tasks and assignment.get("tasks") and tuple(assignment["tasks"]) != tuple(tasks):
+    if tasks and assignment.get("tasks") and not set(tasks) <= set(assignment["tasks"]):
         return False
     delivery = commission.get("delivery") or {}
     remote = destination()

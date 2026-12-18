@@ -1179,6 +1179,18 @@ class TaskBoundCommitTest(unittest.TestCase):
             "Spec-Kit-Tasks: T001, T002", self.git("show", "-s", "--format=%B", "HEAD")
         )
 
+    def test_task_scoped_commission_admits_each_unit_of_its_scope(self):
+        feature = "specs/001-fixture"
+        run = self.native_run(feature)
+        self.commission_for_feature(feature, tasks=("T002",))
+        refused, _ = self.flow("bind", run.name)
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertIn("no matching valid commission", refused.stderr)
+        self.commission_for_feature(feature, tasks=("T001", "T002"))
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T001"])
+
     def test_task_scoped_commission_binds_returned_unit(self):
         feature = "specs/004-returned"
         run = self.native_run(feature, task_ids="T000")

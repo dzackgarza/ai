@@ -491,7 +491,10 @@ source-transfer, mathematical-monograph develop-subject, research-task scout and
 execute-task, workflow-design implement, later implementation, convergence and
 delivery transitions, and the CLI holder, bind, prepare and advance boundaries.
 An uncommissioned issue takes the investigation route. Hourly, decompose,
-review and research-plan starts remain outside this predicate.
+review and research-plan starts remain outside this predicate. A commission
+whose assignment names tasks admits every unit whose tasks it names, so one
+commission covers each unit of its assignment in turn; an assignment without
+tasks admits any unit of its feature.
 
 ## Repository issue cycle, reaper and migration gate
 
