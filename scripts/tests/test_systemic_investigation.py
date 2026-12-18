@@ -243,6 +243,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                 ),
             )
             (run_dir / "causal-record.json").write_text(record.model_dump_json())
+            (run_dir / "request.md").write_text("Investigate the stalled assignment.\n")
             request_dir = run_dir / "causal-request"
             prepared = subprocess.run(
                 [
@@ -710,6 +711,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                     reason="different-claim-or-owner"
                 ).model_dump_json()
             )
+            (run_dir / "request.md").write_text("Investigate dzackgarza/ai#172.\n")
             request_dir = (run_dir / "causal-request").resolve()
 
             def freeze(conclusion):
