@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -798,6 +799,90 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertNotEqual(second["run_id"], first["run_id"])
             self.assertEqual(second["current_step_id"], "reconstruct", second)
             self.assertEqual(review()["run_id"], second["run_id"])
+
+    def test_investigation_starts_beside_an_implementation_run_on_a_non_issue_work_unit(self):
+        with tempfile.TemporaryDirectory(prefix="systemic-non-issue-") as directory:
+            workspace = Path(directory) / "work"
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main", str(workspace)], check=True
+            )
+            env = {
+                **os.environ,
+                "SPECIFY_INIT_DIR": str(workspace),
+                "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
+            }
+            for name in (
+                "GIT_INDEX_FILE",
+                "SPECKIT_GIT_RUN",
+                "SPECKIT_GIT_STEP",
+                "SPECKIT_COMMIT_MESSAGE_FILE",
+            ):
+                env.pop(name, None)
+            (workspace / ".specify").mkdir()
+            (workspace / ".specify/integration.json").write_text(
+                json.dumps(
+                    {
+                        "version": "1.4.4",
+                        "integration_state_schema": 1,
+                        "installed_integrations": ["claude"],
+                        "integration_settings": {
+                            "claude": {"script": "sh", "invoke_separator": "-"}
+                        },
+                        "integration": "claude",
+                        "default_integration": "claude",
+                    }
+                )
+            )
+            (workspace / ".git/info/exclude").write_text(".specify/\n")
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(workspace),
+                    "remote",
+                    "add",
+                    "origin",
+                    "https://github.com/dzackgarza/ai.git",
+                ],
+                check=True,
+            )
+
+            def run(*command):
+                return subprocess.run(
+                    command,
+                    cwd=workspace,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+
+            unguarded = run(
+                "specify",
+                "workflow",
+                "run",
+                str(REPOSITORY / "spec-kit/workflows/owner-sdd.yml"),
+                "--input",
+                "work_unit=qc-compliance-dataset",
+                "--json",
+            )
+            self.assertEqual(unguarded.returncode, 0, unguarded.stdout + unguarded.stderr)
+            implementation_id = json.loads(unguarded.stdout)["run_id"]
+
+            refused = run("speckit-flow", "start", "--workflow", "owner-sdd", "qc-compliance-dataset")
+            self.assertNotEqual(refused.returncode, 0)
+            route = re.search(r"Continue with (speckit-flow .+)\.$", refused.stderr.strip())
+            self.assertIsNotNone(route, refused.stderr)
+            self.assertEqual(
+                route[1],
+                "speckit-flow start --workflow systemic-investigation qc-compliance-dataset",
+            )
+
+            started = run(*route[1].split())
+            self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+            investigation = json.loads(started.stdout)
+            self.assertEqual(investigation["workflow_id"], "systemic-investigation")
+            self.assertNotEqual(investigation["run_id"], implementation_id)
 
 
 if __name__ == "__main__":
