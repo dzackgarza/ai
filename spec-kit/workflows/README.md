@@ -304,7 +304,9 @@ prescribes its result: `received` (or `reviewed`) once the review run wrote
 `receipt.json` into the frozen review directory, and the consumer step after
 the gate reads and checks the verdict. `receive` finds that directory from
 the gate's completed `prepare-*-review` step and advances the gate with that
-result. It refuses, naming the directory, while `receipt.json` is absent. An
+result. It refuses, naming the directory, while `receipt.json` is absent, and
+it refuses while another checkout of the lane index holds a state of the same
+run, so a stale copy never consumes a receipt twice. An
 OpenMath cycle sends the idle holder of a `review_issued` lane
 `speckit-flow receive RUN_ID || speckit-flow next RUN_ID --holder CHAT`, so
 a refusal hands the run to its holder and, after two handovers, the lane is

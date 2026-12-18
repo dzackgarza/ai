@@ -1571,6 +1571,20 @@ def occurrence(gate: dict) -> str:
 RECEIPT_OUTCOMES = ("received", "reviewed")
 
 
+def other_copies(run_id: str) -> list[str]:
+    """State files of the run in the other checkouts that the lane index lists."""
+    root = index_root()
+    index = root / ".specify/workflows/lanes.json"
+    checkouts = set(json.loads(index.read_text())) if index.is_file() else set()
+    here = run_directory(run_id) / "state.json"
+    return sorted(
+        f"{checkout} ({json.loads(copy.read_text())['status']})"
+        for checkout in checkouts | {"."}
+        if (copy := (root / checkout / ".specify/workflows/runs" / run_id / "state.json").resolve()).is_file()
+        and copy != here.resolve()
+    )
+
+
 def receipt_advance(run_id: str, state: dict) -> argparse.Namespace:
     """The advance that a review gate's message prescribes once its review issued receipt.json.
 
@@ -1582,6 +1596,9 @@ def receipt_advance(run_id: str, state: dict) -> argparse.Namespace:
         raise SystemExit(
             f"Run {run_id} is {state['status']} at {state.get('current_step_id')}; receive takes a run paused at its review gate."
         )
+    copies = other_copies(run_id)
+    if copies:
+        raise SystemExit(f"Run {run_id} also has state in {', '.join(copies)}; a run lives in one checkout, so reconcile the copies before receiving its review.")
     outcomes = [option for option in gate.get("options") or [] if option in RECEIPT_OUTCOMES]
     if len(outcomes) != 1:
         raise SystemExit(f"The gate {gate['step_id']} of run {run_id} has no single receipt outcome among {gate.get('options')}.")
