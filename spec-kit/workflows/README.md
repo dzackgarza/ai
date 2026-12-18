@@ -359,7 +359,9 @@ identifier that `--workflow` accepts. `start` reuses an existing run of the
 selected workflow for the same identity, including a completed run. A
 completed `review` run is reused only while `request.json` in its request
 directory has the digest that the run judged; after a re-freeze with a new
-digest the same command starts a new review run. One
+digest the same command starts a new review run. A completed or aborted
+`systemic-investigation` run is not reused: when every investigation of the
+identity is completed or aborted, the same command starts a new investigation. One
 identity can have a run in each workflow. GitHub issue URL and shorthand
 normalize to the same key. A new run
 requires a genuinely new authorized work unit or revision (use its distinct
@@ -470,7 +472,9 @@ reported defect has no established cause or owner. WORK_UNIT is the issue
 (`OWNER/REPO#ISSUE`), or the work unit that a commission refusal names, such as
 `qc-compliance-dataset` or `design:specs/FEATURE:INTERVENTION`. One investigation may
 coexist with one implementation owner for the same work unit. Repeated start reuses
-the existing investigation. The `intake` stage binds the issue; for a work unit that
+the existing unfinished investigation; after an investigation completes, the next start
+creates a new one, which seals its own commission for the later assignment. The
+`intake` stage binds the issue; for a work unit that
 is not an issue, the commission names the existing issue that records the work. The
 `isolate-root-cause` stage writes typed incident, configuration, claim and owner
 records from raw evidence. Author labels such as decisive and confidence text are
