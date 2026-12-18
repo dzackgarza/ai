@@ -1971,6 +1971,54 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("rev-parse", "HEAD"),
         )
 
+    def test_workflow_design_commits_the_research_that_its_next_step_reads(self):
+        identity = "design:specs/001-fixture:document-commit"
+        self.commission(
+            "dzackgarza/fixture#1",
+            workflow="workflow-design",
+            route={
+                "kind": "start",
+                "workflow": "workflow-design",
+                "work_unit": identity,
+                "feature": None,
+                "tasks": [],
+            },
+            investigation_identity=identity,
+        )
+        (self.workspace / ".specify/memory").mkdir()
+        (self.workspace / ".specify/memory/constitution.md").write_text(
+            "# Constitution\n\n## Core Principles\n\nFixture principle.\n"
+        )
+        result, state = self.flow("start", "--workflow", "workflow-design", identity)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        (run / "request.md").write_text("Fixture request\n")
+
+        def advance(state, outcome):
+            (run / "work.md").write_text(
+                f"Occurrence: {state['occurrence_id']}\nOutcome: {outcome}\n\nFixture evidence.\n"
+            )
+            return self.flow("advance", state["run_id"], state["occurrence_id"], outcome)
+
+        result, state = advance(state, "framed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(state["current_step_id"], "observe", state)
+        research = self.workspace / "specs/001-fixture/research.md"
+        research.write_text("# Research\n\nF1: fixture finding.\n")
+        self.git("add", "specs/001-fixture/research.md")
+        (run / "commit-message.txt").write_text("Record the fixture findings\n")
+        result, state = advance(state, "recorded")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(state["current_step_id"], "diagnose", state)
+        self.assertEqual(
+            self.git("show", "HEAD:specs/001-fixture/research.md") + "\n",
+            research.read_text(),
+        )
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            self.git("rev-parse", "HEAD"),
+        )
+
     def test_native_main_preflight_precedes_mutation(self):
         self.commission_for_feature("specs/002-suffixed")
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)
