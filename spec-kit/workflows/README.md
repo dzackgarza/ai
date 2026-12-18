@@ -50,7 +50,7 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 ### Native Git checkpoints
 
-New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph` and `decompose` runs in `dzackgarza/chat-on-steroids` (or a repository
+New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`, `decompose` and `workflow-design` runs in `dzackgarza/chat-on-steroids` (or a repository
 explicitly configured with `git config speckit.nativeGit true`) own their Git
 commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
@@ -67,6 +67,8 @@ change stays as it was. A conflict, or a local change to a path that the merge
 changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
 `main` contains the published commit.
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
+A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
+`plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
 `just install` when the repository defines an `install` recipe. The agent does not ask
