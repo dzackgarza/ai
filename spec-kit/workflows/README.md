@@ -439,8 +439,9 @@ delivery verification. The `incomplete` step of
 
 Run `speckit-flow start --workflow systemic-investigation OWNER/REPO#ISSUE` when a
 reported defect has no established cause or owner. One investigation may coexist
-with one implementation owner for the same issue. Repeated start reuses the
-existing investigation. The `intake` stage binds the issue. The
+with one implementation owner for the same work unit: an issue, or another stable
+identity such as `qc-compliance-dataset` or `design:specs/FEATURE:INTERVENTION`.
+Repeated start reuses the existing investigation. The `intake` stage binds the issue. The
 `isolate-root-cause` stage writes typed incident, configuration, claim and owner
 records from raw evidence. Author labels such as decisive and confidence text are
 not predicate inputs.
