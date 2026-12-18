@@ -883,6 +883,120 @@ class SystemicInvestigationTest(unittest.TestCase):
             investigation = json.loads(started.stdout)
             self.assertEqual(investigation["workflow_id"], "systemic-investigation")
             self.assertNotEqual(investigation["run_id"], implementation_id)
+    def test_causal_review_reconstruct_gate_names_a_file_of_the_request(self):
+        with tempfile.TemporaryDirectory(prefix="systemic-reconstruct-") as directory:
+            home = Path(directory)
+            shared = home / "ai"
+            workspace = home / "work"
+            subprocess.run(["git", "init", "-q", str(shared)], check=True)
+            for source in (
+                "spec-kit/workflows/research-review.py",
+                "spec-kit/workflows/review-policies/registry.json",
+            ):
+                subprocess.run(
+                    ["git", "-C", str(shared), "hash-object", "-w", str(REPOSITORY / source)],
+                    check=True,
+                    capture_output=True,
+                )
+            subprocess.run(
+                ["git", "init", "-q", "-b", "main", str(workspace)], check=True
+            )
+            env = {
+                **os.environ,
+                "HOME": str(home),
+                "SPECIFY_INIT_DIR": str(workspace),
+                "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
+                "UV_CACHE_DIR": subprocess.check_output(
+                    ["uv", "cache", "dir"], text=True
+                ).strip(),
+                "UV_PYTHON_INSTALL_DIR": os.environ.get(
+                    "UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")
+                ),
+            }
+            env.pop("GIT_INDEX_FILE", None)
+            (workspace / ".specify").mkdir()
+            (workspace / ".specify/integration.json").write_text(
+                json.dumps(
+                    {
+                        "version": "1.4.4",
+                        "integration_state_schema": 1,
+                        "installed_integrations": ["claude"],
+                        "integration_settings": {
+                            "claude": {"script": "sh", "invoke_separator": "-"}
+                        },
+                        "integration": "claude",
+                        "default_integration": "claude",
+                    }
+                )
+            )
+            (workspace / ".git/info/exclude").write_text(".specify/\n")
+
+            def flow(*args):
+                result = subprocess.run(
+                    ["speckit-flow", *args],
+                    cwd=workspace,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=60,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return json.loads(result.stdout)
+
+            investigation = flow(
+                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#174"
+            )["run_id"]
+            run_dir = workspace / ".specify/workflows/runs" / investigation
+            (run_dir / "request.md").write_text(
+                "The reconstruct gate names an input that the causal request lacks.\n"
+            )
+            (run_dir / "observation.json").write_text(
+                si.PredicateUnsettled(reason="different-claim-or-owner").model_dump_json()
+            )
+            (run_dir / "causal-record.json").write_text(
+                si.CausalRecord(
+                    premises=("The reconstruct gate names original-request.md",),
+                    live_explanations=("prepare-review writes no such file",),
+                    predictions=("The named file is absent from the request",),
+                    observations=("The reviewer reported the missing file",),
+                    eliminations=("A reviewer error is contradicted by the listing",),
+                    claim=si.NarrativeCausalClaim(
+                        kind="narrative",
+                        premise="prepare-review writes request.json and causal-record.json",
+                        conclusion="The gate names an absent input",
+                    ),
+                    owner=si.OtherStructuralOwner(
+                        kind="workflow",
+                        locator=si.EvidenceLocator("spec-kit/workflows/review.yml reconstruct"),
+                    ),
+                    evidence=(si.EvidenceLocator("dzackgarza/ai#174"),),
+                ).model_dump_json()
+            )
+            request_dir = (run_dir / "causal-request").resolve()
+            prepared = subprocess.run(
+                [sys.executable, str(ADAPTER), "prepare-review", str(run_dir), str(request_dir)],
+                cwd=workspace,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+
+            review = flow(
+                "start",
+                "--workflow",
+                "review",
+                "--request",
+                str(request_dir),
+                f"review:{request_dir}",
+            )
+            self.assertEqual(review["current_step_id"], "reconstruct", review)
+            named = re.search(r"Read (\S+) there", review["gate"]["message"])
+            self.assertIsNotNone(named, review["gate"]["message"])
+            self.assertTrue(
+                (request_dir / named[1]).is_file(),
+                f"{named[1]} is not in {sorted(path.name for path in request_dir.iterdir())}",
+            )
 
 
 if __name__ == "__main__":
