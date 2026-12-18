@@ -2224,56 +2224,33 @@ def main() -> None:
                     f"An existing native run owns {identity}: {ids}. {detail}"
                 )
 
-            issue_identity = (
-                identity
-                if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity)
-                else None
-            )
-            same_issue_active = (
-                [
-                    r
-                    for r in active_graphs
-                    if r["status"] not in {"completed", "aborted"}
-                    and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
-                ]
-                if issue_identity
-                else []
-            )
-            investigations = [
-                r
-                for r in same_issue_active
-                if r["workflow_id"] == INVESTIGATION_WORKFLOW
-            ]
-            implementations = [
-                r
-                for r in same_issue_active
-                if r["workflow_id"] in IMPLEMENTATION_WORKFLOWS
-            ]
             same_identity_active = [
                 r
                 for r in active_graphs
                 if r["status"] not in {"completed", "aborted"}
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
             ]
-            investigations_by_identity = [
+            investigations = [
                 r
                 for r in same_identity_active
                 if r["workflow_id"] == INVESTIGATION_WORKFLOW
             ]
-            tied_investigations = investigations + [
-                r for r in investigations_by_identity if r not in investigations
+            implementations = [
+                r
+                for r in same_identity_active
+                if r["workflow_id"] in IMPLEMENTATION_WORKFLOWS
             ]
-            if args.workflow == INVESTIGATION_WORKFLOW and issue_identity:
+            if args.workflow == INVESTIGATION_WORKFLOW:
                 unrelated = [
                     r
-                    for r in same_issue_active
+                    for r in same_identity_active
                     if r["workflow_id"]
                     not in IMPLEMENTATION_WORKFLOWS | {INVESTIGATION_WORKFLOW}
                 ]
                 if len(implementations) > 1:
                     refuse_active(
                         implementations,
-                        "Competing implementation owners already hold this issue; "
+                        "Competing implementation owners already hold this work unit; "
                         "reconcile them before starting its investigation.",
                     )
                 if unrelated:
@@ -2283,13 +2260,13 @@ def main() -> None:
                         "under another workflow.",
                     )
             elif args.workflow in IMPLEMENTATION_WORKFLOWS:
-                if len(tied_investigations) > 1:
+                if len(investigations) > 1:
                     refuse_active(
-                        tied_investigations,
-                        "Duplicate systemic investigations already hold this issue; "
+                        investigations,
+                        "Duplicate systemic investigations already hold this work unit; "
                         "reconcile them before implementation.",
                     )
-                competing = [r for r in other_active if r not in tied_investigations]
+                competing = [r for r in other_active if r not in investigations]
                 if competing:
                     refuse_active(
                         competing,
