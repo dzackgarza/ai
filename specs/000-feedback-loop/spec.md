@@ -164,8 +164,10 @@ This is the one shared timing rule. The runbook *Timing history* default states 
   ai-review-ci feature000 T008 connects the focused and hook records, and T002 finalizes pending records into
   per-run files. In a repository whose workflow owns its Git checkpoints (`speckit.nativeGit`), the
   publication is the native checkpoint, which stages every finalized pending record of the clone's pending
-  stores at its evidence cut, whichever run, worktree or hook produced it, with the submitted paths (AI T004; the
-  agent lists only its own paths, and the checkpoint's own hook observations wait for the next cut). The
+  stores at its evidence cut, whichever run, worktree or hook produced it, with the submitted paths, whether or not
+  the repository's ignore rules match them (AI T004; the
+  agent lists only its own paths, and the checkpoint's own hook observations wait for the next cut; a commit step
+  that makes no commit of its own publishes nothing). The
   checkpoint is the existing publication act that US4 and FR-008 require, and the workflow owns it; the decision,
   its precedents and the rejected alternatives are in [research *Native-Git publication of timing
   records*](research.md#native-git-publication-of-timing-records); in any other repository it is the existing authorized workflow publication that

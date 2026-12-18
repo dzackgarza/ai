@@ -76,6 +76,26 @@ fails, the commit step fails, the pending records stay in place, and `speckit-fl
 T004 implements this in `git-stage.py` and amends the runbook *Native Git checkpoints* rule that the commit holds
 exactly the listed files and `tasks.md`.
 
+Mechanism (run 492d2e1b *Product design*, design review 1 accepted): the native commit step runs the installed
+released CLI `ai-review-ci timing-publish <repository root>` (ai-review-ci `timing.publish`, which moves each finalized
+run of the cut into `records/timing/` and stages nothing) immediately before it builds the commit, then adds to the submitted paths
+every record file under `records/timing/` that `HEAD` does not track: each `*.jsonl` file there, excluding QC's
+dot-prefixed temporary names. It stages them with `git add -f`, because ignore rules must not drop history: ai's own
+`.gitignore` ignores `*.jsonl` (spec review 1 H1), and in Git an ignored file is neither listed as untracked nor added
+by a plain `git add`. A forced add needs no exception in each enrolled repository's ignore rules, and a tracked file
+is no longer subject to them. semantic-release/git does the same for its release commit:
+[`git add --force`](https://github.com/semantic-release/git/blob/02bb3f2af7dfa87448c29a79489781c067141d24/lib/git.js#L29),
+and its README (line 114) states that a file matching `assets` "will be included even if it also has a match in
+`.gitignore`". It never stages a deletion or an edit of a published record. Adding every new path, not only the files this call wrote, recovers files that an
+earlier failed attempt (a partial finalization failure or a failed commit gate) already moved out of the pending
+stores. This holds for every commit operation of the native step: task units, scoped checkpoints, split commit paths
+and the index fallback. A commit step that makes no commit of its own (a scoped checkpoint with no listing and no
+message, or an index fallback with nothing staged) publishes nothing, so no commit ever holds only records; those
+records wait for the next commit. Pushes and other steps publish nothing. Record files staged by a commit step that then fails stay staged, as the
+submitted paths do, and `speckit-flow resume` commits them. A missing `ai-review-ci` fails the step; no
+fallback skips publication. Paths under `records/timing/` are never undeclared and never refused by unit ownership.
+Measured: one call on an empty store takes 0.3–0.5 s.
+
 Grounds: US4 requires publication "without another test run or an additional archive action"; FR-008 enters
 records into normal authorized publication at the recorded evidence cut with no recorder commit; the runbook says
 "The workflow, not the worker, owns the commit and push"; AGENTS.global.md puts commits and pushes behind the

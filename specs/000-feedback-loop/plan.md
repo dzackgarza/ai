@@ -95,7 +95,7 @@ data.
 | Shared producer contract | T001 | Existing default, source/input context, coverage and repository publication agree; exact QC receiving tasks are ready |
 | QC Unit 1 routing | T005 | The ai-review-ci main revision at which QC feature000 Unit 1 (T001, T002) is recorded complete |
 | Adopter receiving tasks | T006 | Each receiving owner has a local routing task for AI T004 and (outside ai-review-ci) the QC T009 tuple in its prerequisites |
-| Native-Git publication | T004 | The native checkpoint stages every finalized pending record of its evidence cut ([research](research.md#native-git-publication-of-timing-records)) |
+| Native-Git publication | T004 | The native checkpoint commits every finalized pending record of its evidence cut, whether or not ignore rules match it ([research](research.md#native-git-publication-of-timing-records)) |
 | First-core shared capability | Separate QC T009, routed by T007 with QC T008 | Exact shared recorder/publication release and complete current core-profile evidence, before first core feedback |
 | Complete profile matrix | Separate QC T010, routed by T008 | The published all-profile release |
 | Shared implementation consumption | T002 | All actual ai feedback recipes use the published shared implementation and preserve native behavior |
