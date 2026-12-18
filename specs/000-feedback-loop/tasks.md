@@ -158,6 +158,21 @@ Paths: spec-kit/workflows/README.md, specs/000-feedback-loop/spec.md, specs/000-
     goals = []
     description = "[US4] Contribution audit 1 of run 6c605cca returned the native-Git publication of timing records, decided in its analysis repairs, to product design. Write that decision through the runbook *Product design* procedure (problem, precedent, alternatives including records listed as attributable paths, walkthrough, decision), obtain the independent product design review and then the independent specification review, and make the runbook *Timing history* and this feature's spec, plan and research state the reviewed decision with its rationale and prior art. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance."
     acceptance = "The complete requirement in the description and the stated acceptance of its unit."
+### Unit 10: T010
+Paths: specs/000-feedback-loop/spec.md, specs/000-feedback-loop/plan.md, specs/000-feedback-loop/debt.md
+
+**Acceptance**: The analysis-1 planning repair of run 4f97f54a (its repair-1.md, found consistent by its analysis-2.md) is on main in spec.md, plan.md and debt.md, and in the text of this task list's existing units.
+
+**Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication.
+
+- [x] T010 id = "T010"
+    order = 9
+    prerequisites = ["T005"]
+    requirements = []
+    evidence = {"pending":"Workflow-owned commits of the repaired spec.md, plan.md, debt.md and tasks.md unit text."}
+    goals = []
+    description = "[US4] Contribution audit 1 of run 4f97f54a returned the analysis-1 planning repair, which its repair checkpoint did not commit. Land that repair unchanged: spec.md, plan.md and debt.md at this unit's commit, and the repaired text of units T005, T006, T004 and T007 and the scope paragraph at the run's audit checkpoint, where the task list may change existing unit text. **Commit gate**: `just test-commit` (private), in addition to this task's stated acceptance."
+    acceptance = "The complete requirement in the description and the stated acceptance of its unit."
 <!-- itree-task-document:v1:end -->
 
 ## Dependency edges
