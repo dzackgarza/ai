@@ -1663,7 +1663,7 @@ def dispatch(run: Path) -> None:
             readback = None
         else:
             remote = f"{item['checkout']}/.specify/workflows/runs/{run_id}/recovery.md"
-            subprocess.run(
+            upload = subprocess.run(
                 [
                     "openmath-status",
                     "files",
@@ -1673,8 +1673,20 @@ def dispatch(run: Path) -> None:
                     remote,
                     "--replace",
                 ],
-                check=True,
+                check=False,
+                capture_output=True,
+                text=True,
             )
+            if upload.returncode != 0:
+                receipts[run_id] = {
+                    "wait": {
+                        "kind": "uncertain",
+                        "operation": "recovery.md upload",
+                        "evidence": upload.stderr.strip()
+                        or f"files put exited {upload.returncode}",
+                    }
+                }
+                continue
             with tempfile.TemporaryDirectory() as scratch:
                 copy = Path(scratch) / "recovery.md"
                 subprocess.run(
