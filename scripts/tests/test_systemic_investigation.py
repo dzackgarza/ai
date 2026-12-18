@@ -802,7 +802,9 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertEqual(second["current_step_id"], "reconstruct", second)
             self.assertEqual(review()["run_id"], second["run_id"])
 
-    def test_investigation_starts_beside_an_implementation_run_on_a_non_issue_work_unit(self):
+    def test_investigation_starts_beside_an_implementation_run_on_a_non_issue_work_unit(
+        self,
+    ):
         with tempfile.TemporaryDirectory(prefix="systemic-non-issue-") as directory:
             workspace = Path(directory) / "work"
             subprocess.run(
@@ -868,12 +870,22 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "work_unit=qc-compliance-dataset",
                 "--json",
             )
-            self.assertEqual(unguarded.returncode, 0, unguarded.stdout + unguarded.stderr)
+            self.assertEqual(
+                unguarded.returncode, 0, unguarded.stdout + unguarded.stderr
+            )
             implementation_id = json.loads(unguarded.stdout)["run_id"]
 
-            refused = run("speckit-flow", "start", "--workflow", "owner-sdd", "qc-compliance-dataset")
+            refused = run(
+                "speckit-flow",
+                "start",
+                "--workflow",
+                "owner-sdd",
+                "qc-compliance-dataset",
+            )
             self.assertNotEqual(refused.returncode, 0)
-            route = re.search(r"Continue with (speckit-flow .+)\.$", refused.stderr.strip())
+            route = re.search(
+                r"Continue with (speckit-flow .+)\.$", refused.stderr.strip()
+            )
             self.assertIsNotNone(route, refused.stderr)
             self.assertEqual(
                 route[1],
@@ -885,6 +897,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             investigation = json.loads(started.stdout)
             self.assertEqual(investigation["workflow_id"], "systemic-investigation")
             self.assertNotEqual(investigation["run_id"], implementation_id)
+
     def test_start_after_a_completed_investigation_creates_a_new_investigation(self):
         with tempfile.TemporaryDirectory(prefix="systemic-completed-") as directory:
             workspace = Path(directory) / "work"
@@ -982,7 +995,9 @@ class SystemicInvestigationTest(unittest.TestCase):
             state = flow(
                 "advance", first["run_id"], state["occurrence_id"], "diagnosis-only"
             )
-            state = flow("advance", first["run_id"], state["occurrence_id"], "delivered")
+            state = flow(
+                "advance", first["run_id"], state["occurrence_id"], "delivered"
+            )
             self.assertEqual(state["status"], "completed", state)
             completed = len(list(runs.glob("*/state.json")))
 
@@ -1011,7 +1026,14 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "spec-kit/workflows/review-policies/registry.json",
             ):
                 subprocess.run(
-                    ["git", "-C", str(shared), "hash-object", "-w", str(REPOSITORY / source)],
+                    [
+                        "git",
+                        "-C",
+                        str(shared),
+                        "hash-object",
+                        "-w",
+                        str(REPOSITORY / source),
+                    ],
                     check=True,
                     capture_output=True,
                 )
@@ -1068,7 +1090,9 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "The reconstruct gate names an input that the causal request lacks.\n"
             )
             (run_dir / "observation.json").write_text(
-                si.PredicateUnsettled(reason="different-claim-or-owner").model_dump_json()
+                si.PredicateUnsettled(
+                    reason="different-claim-or-owner"
+                ).model_dump_json()
             )
             (run_dir / "causal-record.json").write_text(
                 si.CausalRecord(
@@ -1084,14 +1108,22 @@ class SystemicInvestigationTest(unittest.TestCase):
                     ),
                     owner=si.OtherStructuralOwner(
                         kind="workflow",
-                        locator=si.EvidenceLocator("spec-kit/workflows/review.yml reconstruct"),
+                        locator=si.EvidenceLocator(
+                            "spec-kit/workflows/review.yml reconstruct"
+                        ),
                     ),
                     evidence=(si.EvidenceLocator("dzackgarza/ai#174"),),
                 ).model_dump_json()
             )
             request_dir = (run_dir / "causal-request").resolve()
             prepared = subprocess.run(
-                [sys.executable, str(ADAPTER), "prepare-review", str(run_dir), str(request_dir)],
+                [
+                    sys.executable,
+                    str(ADAPTER),
+                    "prepare-review",
+                    str(run_dir),
+                    str(request_dir),
+                ],
                 cwd=workspace,
                 capture_output=True,
                 text=True,

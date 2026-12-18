@@ -365,7 +365,7 @@ identity is completed or aborted, the same command starts a new investigation. O
 identity can have a run in each workflow. GitHub issue URL and shorthand
 normalize to the same key. A new run
 requires a genuinely new authorized work unit or revision (use its distinct
-stable identity). Do not create a new run just because a conversation
+stable identity), except as stated above for review and systemic-investigation runs. Do not create a new run just because a conversation
 ended. If multiple existing runs make identity ambiguous, inspect evidence
 and select the authoritative run ID explicitly.
 
@@ -472,7 +472,7 @@ reported defect has no established cause or owner. WORK_UNIT is the issue
 (`OWNER/REPO#ISSUE`), or the work unit that a commission refusal names, such as
 `qc-compliance-dataset` or `design:specs/FEATURE:INTERVENTION`. One investigation may
 coexist with one implementation owner for the same work unit. Repeated start reuses
-the existing unfinished investigation; after an investigation completes, the next start
+the existing unfinished investigation; after an investigation completes or is aborted, the next start
 creates a new one, which seals its own commission for the later assignment. The
 `intake` stage binds the issue; for a work unit that
 is not an issue, the commission names the existing issue that records the work. The
