@@ -69,6 +69,7 @@ changes, stops the step with Git's message. Then the push hooks run. The step ve
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
 `plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
+Its `implement` stage edits workflow definitions, which keep their own commit rule.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
 `just install` when the repository defines an `install` recipe. The agent does not ask
