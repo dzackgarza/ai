@@ -46,6 +46,7 @@ IMPLEMENTATION_WORKFLOWS = {
     "owner-sdd", "writing", "source-transfer", "mathematical-monograph",
     "research-task", "workflow-design",
 }
+DISCOVERY_PRUNES = {".git", ".specify", ".venv", "venv", "node_modules", "__pycache__"}
 GUARDED_STEPS = {
     "owner-sdd": {"execute", "converge", "audit-contribution", "deliver"},
     "writing": {"write", "compare", "independent-review", "deliver"},
@@ -1981,7 +1982,7 @@ def main() -> None:
         checkouts = set()
         for top in [root, *(Path(entry.removeprefix("worktree ")) for entry in listed if entry.startswith("worktree "))]:
             for directory, names, _ in os.walk(top):
-                names[:] = [name for name in names if name != ".git"]
+                names[:] = [name for name in names if name not in DISCOVERY_PRUNES]
                 if (Path(directory) / ".specify/workflows/runs").is_dir():
                     checkouts.add(directory)
         for directory in sorted(checkouts):
@@ -2031,7 +2032,7 @@ def main() -> None:
                 for row in shared_runs:
                     if not args.all and (row["status"] == "completed" or row["run_id"] in successors):
                         continue
-                    summary = describe(current(row["run_id"]))
+                    summary = describe(json.loads((run_directory(row["run_id"]) / "state.json").read_text()))
                     if row["run_id"] in successors:
                         summary["execution_state"] = "superseded"
                         summary["successor_run_id"] = successors[row["run_id"]]
