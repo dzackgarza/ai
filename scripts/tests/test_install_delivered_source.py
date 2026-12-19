@@ -79,6 +79,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         scope_regression_file=None,
         expected_install_error=None,
         after_publication=None,
+        before_publication=None,
         host=PRODUCTION_HOST,
     ):
         with tempfile.TemporaryDirectory(
@@ -325,6 +326,17 @@ steps:
                         "  strict: true\n"
                         f"  run: {after_publication}\n"
                         "- id: install-delivered\n",
+                    )
+                )
+            if before_publication is not None:
+                graph.write_text(
+                    graph.read_text().replace(
+                        "- id: git-push-audit-contribution\n",
+                        "- id: before-publication\n"
+                        "  type: shell\n"
+                        "  strict: true\n"
+                        f"  run: {before_publication}\n"
+                        "- id: git-push-audit-contribution\n",
                     )
                 )
             if missing_authority:
@@ -600,6 +612,13 @@ steps:
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
             after_publication="git commit -q --allow-empty -m later-publication",
+        )
+
+    def test_scoped_install_after_another_run_changed_the_same_file(self):
+        self.replay(
+            portable(BASE),
+            True,
+            before_publication=f"sed -i 's/OpenMath cycle/Concurrent run/' {SOURCE} && git commit -qm 'concurrent run' -- {SOURCE}",
         )
 
     def test_missing_native_authority_refuses(self):
