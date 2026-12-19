@@ -10,9 +10,12 @@ When the session ends, the wake posts its result to the cycle results issue on G
 revision, the measured allocations, how the session ended, and every orchestrator run whose status
 changed, with its step outcomes, allocations, decisions and receipts. A session that runs past the
 fleet's 60-minute turn limit is stopped, so its result still posts. A wake that cannot measure the
-fleet posts why, once for each distinct failure. A wake that runs no session
-posts only when its measured allocations differ from the last ones it posted. The run records stay
-on the host; the issue is where they can be read from anywhere.
+fleet posts why, once for each distinct failure; a measuring command that passes its bound is
+stopped, and the failure names the processes it left and the holder of any lock it waited for.
+A wake whose ai checkout holds uncommitted source runs none of it, posts the paths and fails.
+A wake that the provider meter shows cannot run starts no session and posts the meter's reset
+time. A wake that runs no session posts only when its result differs from the last one it posted.
+The run records stay on the host; the issue is where they can be read from anywhere.
 """
 
 import argparse
@@ -44,6 +47,9 @@ COMMENT_LIMIT = 60000
 FIELD_LIMIT = 400
 FIRST_PUBLICATION_WINDOW = 3 * 3600
 SESSION_LIMIT = 60 * 60
+COMMAND_LIMIT = 300
+METER = ["openmath-status", "meter"]
+SOURCE = ("scripts", "spec-kit/workflows", ":(exclude)scripts/tests")
 PROMPT = (
     "Run the next OpenMath orchestration cycle from current repository state. "
     "Work and run CLI commands from /home/dzack/gitclones/openmath-status. "
@@ -335,8 +341,8 @@ def publish(
     changed = changed_runs(checkout, runs, first)
     if only_runs and not changed:
         return "unchanged"
-    if allocations == {}:
-        measured = json.dumps({"failed": session})
+    if not actionable:
+        measured = json.dumps([measured, session])
     if not actionable and not changed and record.get("allocations") == measured:
         record["runs"] = runs
         record_path.write_text(json.dumps(record, indent=1), encoding="utf-8")
@@ -406,21 +412,58 @@ def clean_env() -> dict[str, str]:
     return env
 
 
-def run_command(argv: list[str], cwd: Path, timeout: int | None = 300) -> str:
-    process = subprocess.run(
+def waited_on(session: int) -> str:
+    """What a command still does at its bound: its processes, and the holder of each lock one of them waits for."""
+    commands: dict[int, str] = {}
+    members: list[int] = []
+    for entry in Path("/proc").iterdir():
+        stat = read_text(entry / "stat") if entry.name.isdigit() else ""
+        if not stat:
+            continue
+        pid = int(entry.name)
+        commands[pid] = clip(read_text(entry / "cmdline").replace("\0", " "))
+        if int(stat.rsplit(")", 1)[1].split()[3]) == session:
+            members.append(pid)
+    holders: dict[str, int] = {}
+    waits: list[str] = []
+    for line in read_text(Path("/proc/locks")).splitlines():
+        fields = line.split()
+        if fields[1] != "->":
+            holders[fields[0]] = int(fields[4])
+        elif int(fields[5]) in members:
+            holder = holders[fields[0]]
+            waits.append(
+                f"pid {fields[5]} waits for a lock that pid {holder} holds (`{commands.get(holder, '')}`)"
+            )
+    running = [f"pid {pid} `{commands[pid]}`" for pid in sorted(members)]
+    return "; ".join([*waits, "still running: " + ", ".join(running)])
+
+
+def run_command(argv: list[str], cwd: Path, timeout: int) -> str:
+    """Run a command to its end; at the bound, stop its process group and say what it waited on."""
+    process = subprocess.Popen(
         argv,
         cwd=cwd,
         env=clean_env(),
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=timeout,
-        check=False,
+        start_new_session=True,
     )
+    try:
+        stdout, stderr = process.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        waited = waited_on(process.pid)
+        os.killpg(process.pid, signal.SIGKILL)
+        process.communicate()
+        raise RuntimeError(
+            f"{' '.join(argv)} timed out after {timeout} seconds; {waited}"
+        ) from None
     if process.returncode != 0:
         raise RuntimeError(
-            f"{argv[0]} failed with exit {process.returncode}: {process.stderr.strip()}"
+            f"{argv[0]} failed with exit {process.returncode}: {stderr.strip()}"
         )
-    return process.stdout
+    return stdout
 
 
 def run_session(argv: list[str], cwd: Path, limit: int) -> None:
@@ -582,9 +625,10 @@ def preflight_actionable(
 def preflight(
     checkout: Path, lanes_script: Path, speckit_flow_path: Path, state_dir: Path
 ) -> tuple[dict[str, LaneProject], dict[str, Allocation], Path, Path]:
-    state_dir.mkdir(parents=True, exist_ok=True)
     snapshot_path = state_dir / "openmath-lanes.json"
-    snapshot_text = run_command([str(lanes_script)], cwd=checkout)
+    snapshot_text = run_command(
+        [str(lanes_script)], cwd=checkout, timeout=COMMAND_LIMIT
+    )
     snapshot_path.write_text(
         snapshot_text if snapshot_text.endswith("\n") else snapshot_text + "\n",
         encoding="utf-8",
@@ -593,6 +637,7 @@ def preflight(
     run_command(
         [str(speckit_flow_path), "allocate", "--lanes", str(snapshot_path)],
         cwd=checkout,
+        timeout=COMMAND_LIMIT,
     )
     allocations_path = state_dir / "allocations.json"
     snapshot = cast(
@@ -604,6 +649,24 @@ def preflight(
     return snapshot, allocations, snapshot_path, allocations_path
 
 
+def used_up(checkout: Path) -> str:
+    """The allowance that the provider meter shows used up, with its reset time; empty while the fleet can run."""
+    reading = json.loads(run_command(METER, cwd=checkout, timeout=COMMAND_LIMIT))
+    return "; ".join(
+        f"the {row['identifier']} allowance is used up; the meter gives its reset as {row['reset_at']}"
+        for row in reading["rows"]
+        if row["pct_used"] >= 100
+    )
+
+
+def uncommitted_source(ai_checkout: Path) -> list[str]:
+    """Tracked source of the cycle in the ai checkout that differs from HEAD."""
+    changed = git_in(
+        ai_checkout, "diff", "--name-only", "-z", "HEAD", "--", *SOURCE
+    ).stdout
+    return [name for name in changed.split("\0") if name]
+
+
 def wake(
     checkout: Path,
     lanes_script: Path,
@@ -612,12 +675,11 @@ def wake(
     ai_checkout: Path,
     publication: Publication | None = None,
 ) -> PreflightReport:
+    state_dir.mkdir(parents=True, exist_ok=True)
     ai_sync = sync_ai(ai_checkout)
-    try:
-        snapshot, allocations, snapshot_path, allocations_path = preflight(
-            checkout, lanes_script, speckit_flow_path, state_dir
-        )
-    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as error:
+    edited = uncommitted_source(ai_checkout)
+    if edited:
+        reason = f"the ai checkout holds uncommitted source: {', '.join(edited)}"
         if publication:
             publish(
                 publication,
@@ -626,10 +688,29 @@ def wake(
                 ai_sync,
                 {},
                 False,
-                f"none started: the measurement failed: {clip(error, 1500)}",
+                f"none started: {clip(reason, 1500)}",
             )
-        raise RuntimeError(f"the measurement failed: {error}") from error
-    if not preflight_actionable(snapshot, allocations):
+        raise RuntimeError(reason)
+    try:
+        snapshot, allocations, snapshot_path, allocations_path = preflight(
+            checkout, lanes_script, speckit_flow_path, state_dir
+        )
+        actionable = preflight_actionable(snapshot, allocations)
+        refusal = used_up(checkout) if actionable else ""
+    except (RuntimeError, OSError, ValueError, KeyError) as error:
+        reason = f"the measurement failed: {error}"
+        if publication:
+            publish(
+                publication,
+                state_dir,
+                checkout,
+                ai_sync,
+                {},
+                False,
+                f"none started: {clip(reason, 1500)}",
+            )
+        raise RuntimeError(reason) from error
+    if not actionable or refusal:
         published = (
             publish(
                 publication,
@@ -638,13 +719,13 @@ def wake(
                 ai_sync,
                 allocations,
                 False,
-                "none started: nothing is actionable",
+                f"none started: {refusal or 'nothing is actionable'}",
             )
             if publication
             else ""
         )
         return PreflightReport(
-            actionable=False,
+            actionable=actionable,
             created_session=False,
             created_native_run=False,
             snapshot=str(snapshot_path),

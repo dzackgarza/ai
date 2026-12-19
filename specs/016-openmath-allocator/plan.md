@@ -9,7 +9,7 @@
 - `spec-kit/workflows/research-plan.yml`, version 3.1.0 derived from 3.0.2 with its construction checks: the `publish-statement` gate asks for `proof.json`; the step `record-proof-assignment` follows `verify-statement-publication` (FR-012).
 - `spec-kit/workflows/openmath-orchestrator.yml`: the `start-task` gate names the research-plan successor among the lines that the allocator derives; version 5.7.1.
 - `scripts/openmath-lanes`: fetch `bindings` with `lanes`, `reclaim` and `disk`.
-- `spec-kit/workflows/allocator/Allocator.tla` with the configurations `Allocator`, `NoRefusalRecord`, `UnitHold`, `NoStartedMark`, `NoStatementGate` and `NoStatementSuccessor`, and the recipe `check-allocator-model`, copied from `just machine` of openmath-status (branch `preserved/openmath-journal-001`) with the pinned `tla2tools` 1.7.4 jar, one worker and a 512 MB heap (FR-011).
+- `spec-kit/workflows/allocator/Allocator.tla` with the configurations `Allocator`, `NoRefusalRecord`, `NoTaskHold`, `NoPrerequisites`, `NoStartedMark`, `NoStatementGate` and `NoStatementSuccessor`, and the recipe `check-allocator-model`, copied from `just machine` of openmath-status (branch `preserved/openmath-journal-001`) with the pinned `tla2tools` 1.7.4 jar, one worker and a 512 MB heap (FR-011).
 - `spec-kit/workflows/README.md`: FR-008.
 - `scripts/tests/test_openmath_allocate.py`, its fixtures in `scripts/tests/fixtures/allocate/` and `scripts/tests/fixtures/allocate-writing/`, and the recipe `test-openmath-allocate case=""`.
 

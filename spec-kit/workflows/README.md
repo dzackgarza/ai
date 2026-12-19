@@ -1081,22 +1081,21 @@ with the reason for any other entry. Each field has one source:
 | Field | Source |
 | --- | --- |
 | Unit | `itree next OWNER/REPO --json`; when it exits nonzero, its diagnostic is the `tree_error` reason |
-| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
-| Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
-| Task | The first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of the first ready unit, as `speckit-flow assign` computes it; otherwise the first unchecked task of the feature's `tasks.md` at the head, in list order |
+| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue; when no `spec.md` has that line, the unit is the issue itself, its open runs are the lane entries whose work unit is the issue, and its start is `speckit-flow start --workflow owner-sdd [--supersede RUN] --holder CHAT OWNER/REPO#N`. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
+| Readiness | The lane entries whose `feature` is the feature, refused starts excluded. An open run with a holder holds its own tasks (a prose run its artifact), not the feature; [Allocator.tla](allocator/Allocator.tla) models which are held and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
+| Task | The first candidate that no open run holds. The candidates: the first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of each ready unit, as `speckit-flow assign` computes them; otherwise each unchecked task of the feature's `tasks.md` at the head, in list order, whose `After` clause (`**After:** T001–T002.`) names no unchecked task |
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
 | Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
-| Domain | The one `domain` of the feature's runs in `bindings.json` |
+| Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
 | Allocation | `research-review.py authorize` of the fields above |
 
 The allocator refuses a field that has no source: the domain of a feature that
-has no run; the Lean project, statement module, proposition, solution module
-and budget of a mathematical domain; the feature, authority and plan revision
-of a unit whose feature has no `Authority:` line or whose issue has no planning
+has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
+and budget of a mathematical domain; the authority and plan revision of a feature whose issue has no planning
 acceptance; the order of a task list with an `execution order` heading; the
 artifacts of a task with no artifact range under a plan that names a prose
 workflow, or a plan naming more than one prose workflow for that allocation.
@@ -1564,17 +1563,19 @@ The wake (`scripts/openmath-cycle-reap wake`) decides before each session
 whether one starts, and posts the decision to the cycle results issue once for
 each distinct result:
 
-- It runs the cycle's source only as a revision holds it. When a tracked file
-  under `scripts/` or `spec-kit/workflows/` of the ai checkout (tests excepted)
-  differs from `HEAD` after the pull, the wake runs none of it, names the paths
-  and fails.
+- It starts nothing from source that differs from `HEAD` at its start. When a
+  tracked file under `scripts/` or `spec-kit/workflows/` of the ai checkout
+  (tests excepted) differs from `HEAD` after the pull, the wake runs none of
+  it, names the paths and fails. An edit made while a session runs is not
+  seen until the next wake; dzackgarza/ai#159 owns a deployed checkout.
 - A measuring command (the lane snapshot, the allocation, the meter) has a
   300-second bound. At the bound the wake stops the command's process group
   and fails; the posted failure names the processes that the command left
   running and, for each one that waited for a lock, the process that holds it.
 - With an actionable preflight it reads `openmath-status meter`. When a row
   reads 100 % or more, the wake starts no session, posts `none started` with
-  that row's reset time as the meter gives it, and ends successfully. Each wake
+  each such row and its reset time as the meter gives it (`None` when the
+  meter gives none), and ends successfully. Each wake
   reads the meter again, because the window can reset before the stated time.
   A provider refusal that the meter does not show still fails its session.
 

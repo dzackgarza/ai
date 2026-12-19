@@ -336,6 +336,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             opencode.chmod(0o755)
             namespace = runpy.run_path(str(SCRIPT))
             namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 5.7, "2026-12-25T01:31:11Z"
+            )
             snapshot_file.write_text(json.dumps(empty_snapshot))
             allocations_file.write_text(json.dumps(empty_allocations))
             _, ai = ai_checkouts(root)
@@ -677,6 +680,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             opencode.chmod(0o755)
             namespace = runpy.run_path(str(SCRIPT))
             namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 5.7, "2026-12-25T01:31:11Z"
+            )
             publication = namespace["Publication"](
                 repository, issue, github.url, "fixture-token"
             )
@@ -838,6 +844,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             opencode.chmod(0o755)
             namespace = runpy.run_path(str(SCRIPT))
             namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 5.7, "2026-12-25T01:31:11Z"
+            )
             namespace["wake"].__globals__["SESSION_LIMIT"] = 2
             publication = namespace["Publication"](
                 repository, issue, github.url, "fixture-token"
