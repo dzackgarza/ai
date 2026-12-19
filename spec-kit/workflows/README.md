@@ -1545,6 +1545,24 @@ session and no run. An operation-fit or operation failure goes to the environmen
 owner while independent lanes continue. No percentage of free disk gates ordinary
 writing.
 
+The wake (`scripts/openmath-cycle-reap wake`) decides before each session
+whether one starts, and posts the decision to the cycle results issue once for
+each distinct result:
+
+- It runs the cycle's source only as a revision holds it. When a tracked file
+  under `scripts/` or `spec-kit/workflows/` of the ai checkout (tests excepted)
+  differs from `HEAD` after the pull, the wake runs none of it, names the paths
+  and fails.
+- A measuring command (the lane snapshot, the allocation, the meter) has a
+  300-second bound. At the bound the wake stops the command's process group
+  and fails; the posted failure names the processes that the command left
+  running and, for each one that waited for a lock, the process that holds it.
+- With an actionable preflight it reads `openmath-status meter`. When a row
+  reads 100 % or more, the wake starts no session, posts `none started` with
+  that row's reset time as the meter gives it, and ends successfully. Each wake
+  reads the meter again, because the window can reset before the stated time.
+  A provider refusal that the meter does not show still fails its session.
+
 ### Lane index
 
 After a stop, and before a second writer starts in a checkout, follow
