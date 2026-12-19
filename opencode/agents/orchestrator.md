@@ -21,6 +21,9 @@ permissions:
     resource: "*"
     effect: deny
   - action: shell
+    resource: "bash .specify/workflows/runs/*/actions.sh"
+    effect: allow
+  - action: shell
     resource: "git status*"
     effect: allow
   - action: shell
