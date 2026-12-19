@@ -332,11 +332,11 @@ def find_matching_commission(
     feature: str | None,
     tasks: tuple,
     run_id: str | None,
-) -> tuple[dict | None, list[str]]:
+) -> tuple[dict | None, list[str], list[str]]:
     derived = derived_issue(identity, feature)
     tasks = commissioned_tasks(RUNS, run_id, tasks)
     if not RUNS.is_dir():
-        return None, []
+        return None, [], []
     states = []
     for path in sorted(RUNS.glob("*/state.json")):
         try:
@@ -344,7 +344,8 @@ def find_matching_commission(
         except (OSError, ValueError):
             continue
     superseded = {state.get("inputs", {}).get("supersedes") for state in states}
-    tied: list[str] = []
+    unsealed: list[str] = []
+    occupied: list[str] = []
     matching: dict | None = None
     for state in states:
         if (
@@ -365,7 +366,7 @@ def find_matching_commission(
             or route.get("work_unit") in keys
             or (run_id and route.get("run") == run_id)
         ):
-            tied.append(candidate)
+            (occupied if sealed else unsealed).append(candidate)
         if (
             matching is None
             and sealed is not None
@@ -381,9 +382,7 @@ def find_matching_commission(
             )
         ):
             matching = sealed
-    if len(tied) > 1:
-        return None, tied
-    return matching, tied
+    return matching, unsealed, occupied
 
 
 def require_commission(
@@ -395,7 +394,7 @@ def require_commission(
     run_id: str | None,
     attempted: str,
 ) -> dict:
-    sealed, tied = find_matching_commission(
+    sealed, unsealed, occupied = find_matching_commission(
         workflow=workflow,
         identity=identity,
         feature=feature,
@@ -404,11 +403,12 @@ def require_commission(
     )
     if sealed is None:
         derived = derived_issue(identity, feature)
-        route = (
-            f"speckit-flow next {tied[0]}"
-            if tied
-            else f"speckit-flow start --workflow systemic-investigation {derived or identity}"
-        )
+        if unsealed:
+            route = f"speckit-flow next {unsealed[0]}"
+        elif occupied:
+            route = f"speckit-flow start --workflow systemic-investigation {identity}"
+        else:
+            route = f"speckit-flow start --workflow systemic-investigation {derived or identity}"
         raise ValueError(
             f"Refused {attempted}: no matching valid commission admits {workflow} for {identity}. Continue with {route}."
         )

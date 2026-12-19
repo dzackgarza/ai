@@ -671,12 +671,12 @@ def commissioned_tasks(runs: Path, run_id: str | None, tasks: tuple) -> tuple:
     return tuple(dict.fromkeys(item for task in tasks for item in origin.get(task, (task,))))
 
 
-def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str]]:
+def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str], list[str]]:
     derived = derived_issue(identity, feature)
     runs_dir = Path(".specify/workflows/runs")
     tasks = commissioned_tasks(runs_dir, run_id, tasks)
     if not runs_dir.is_dir():
-        return None, []
+        return None, [], []
     states = []
     for path in sorted(runs_dir.glob("*/state.json")):
         try:
@@ -684,7 +684,8 @@ def find_matching_commission(*, workflow: str, identity: str, feature: str | Non
         except (OSError, ValueError):
             continue
     superseded = {state.get("inputs", {}).get("supersedes") for state in states}
-    tied: list[str] = []
+    unsealed: list[str] = []
+    occupied: list[str] = []
     matching: dict | None = None
     for state in states:
         if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") in {"completed", "aborted"} or state.get("run_id") in superseded:
@@ -696,19 +697,22 @@ def find_matching_commission(*, workflow: str, identity: str, feature: str | Non
         route = commission.get("route") or {}
         keys = {value for value in (identity, derived, feature) if value}
         if work_unit in keys or commission.get("issue") in keys or route.get("work_unit") in keys or (run_id and route.get("run") == run_id):
-            tied.append(run_id_value)
+            (occupied if sealed else unsealed).append(run_id_value)
         if matching is None and sealed is not None and commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived, investigation_work_unit=work_unit):
             matching = sealed
-    if len(tied) > 1:
-        return None, tied
-    return matching, tied
+    return matching, unsealed, occupied
 
 
 def require_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, attempted: str) -> dict:
-    sealed, tied = find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id)
+    sealed, unsealed, occupied = find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id)
     if sealed is None:
         derived = derived_issue(identity, feature)
-        route = f"speckit-flow next {tied[0]}" if tied else f"speckit-flow start --workflow systemic-investigation {derived or identity}"
+        if unsealed:
+            route = f"speckit-flow next {unsealed[0]}"
+        elif occupied:
+            route = f"speckit-flow start --workflow systemic-investigation {identity}"
+        else:
+            route = f"speckit-flow start --workflow systemic-investigation {derived or identity}"
         raise SystemExit(f"Refused {attempted}: no matching valid commission admits {workflow} for {identity}. Continue with {route}.")
     return sealed
 

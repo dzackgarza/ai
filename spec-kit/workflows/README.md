@@ -523,9 +523,9 @@ When each such investigation already holds a sealed commission for another
 assignment, the refusal names `speckit-flow start --workflow systemic-investigation
 WORK_UNIT` with the refused run's own work unit (`specs/FEATURE:TASKS[:PATH]`).
 A matching sealed commission admits the run while other investigations of its issue
-stay unfinished. One commission that names the issue and several tasks admits each
-run of those tasks in its workflow, so a group of sibling runs needs one
-investigation for each workflow. Hourly, decompose,
+stay unfinished. When the feature's `tasks.md` links the issue, one commission that names the issue
+and several tasks admits each run of those tasks in its workflow, so a group of
+sibling runs needs one investigation for each workflow. Hourly, decompose,
 review and research-plan starts remain outside this predicate. A commission
 whose assignment names tasks admits every unit whose tasks it names, so one
 commission covers each unit of its assignment in turn; an assignment without
