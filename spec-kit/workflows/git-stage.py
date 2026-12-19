@@ -350,13 +350,34 @@ def find_matching_commission(
     for state in states:
         if (
             state.get("workflow_id") != "systemic-investigation"
-            or state.get("status") in {"completed", "aborted"}
+            or state.get("status") == "aborted"
             or state.get("run_id") in superseded
         ):
             continue
         candidate = state["run_id"]
         work_unit = normalized_identity(state.get("inputs", {}).get("work_unit", ""))
         sealed = sealed_commission(RUNS / candidate)
+        if state.get("status") == "completed":
+            repair = next(
+                (item for item in states if item.get("run_id") == run_id), None
+            )
+            if (
+                sealed is None
+                or repair is None
+                or repair.get("status") in {"completed", "aborted"}
+                or run_id in superseded
+            ):
+                continue
+            admitted = any(
+                result.get("status") == "completed"
+                and ((result.get("output") or {}).get("data") or {}).get(
+                    "commission_sha256"
+                )
+                == sealed["sha256"]
+                for result in repair.get("step_results", {}).values()
+            )
+            if not admitted:
+                continue
         commission = sealed["commission"] if sealed else {}
         route = commission.get("route") or {}
         keys = {value for value in (identity, derived, feature) if value}
