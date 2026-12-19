@@ -34,6 +34,7 @@ tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
 tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
 tmux_systemd_dir := dotfiles_dir / "systemd"
+openmath_host := "racknerd-dd7c4e1"
 tmux_bin_dir := dotfiles_dir / "bin"
 
 
@@ -479,7 +480,9 @@ install:
     ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.service" "{{ home }}/.config/systemd/user/worker-scratch-clean.service"
     ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.timer" "{{ home }}/.config/systemd/user/worker-scratch-clean.timer"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
-    ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    if [ "$(hostname)" = "{{ openmath_host }}" ]; then
+        ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    fi
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.service" "{{ home }}/.config/systemd/user/repository-issue-cycle.service"
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.timer" "{{ home }}/.config/systemd/user/repository-issue-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
@@ -495,7 +498,9 @@ install:
         systemctl --user enable --now home-clean.timer
         systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
-        systemctl --user enable --now openmath-cycle.timer
+        if [ "$(hostname)" = "{{ openmath_host }}" ]; then
+            systemctl --user enable --now openmath-cycle.timer
+        fi
         if [ "$enable_repository_timer" = true ]; then
             systemctl --user enable --now repository-issue-cycle.timer
         fi
