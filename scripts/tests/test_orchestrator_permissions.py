@@ -191,6 +191,16 @@ class OrchestratorPermissionTest(unittest.TestCase):
                 "OPENCODE_DISABLE_MODELS_FETCH": "true",
                 "OPENCODE_DISABLE_TELEMETRY": "true",
             }
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            flow = bin_dir / "speckit-flow"
+            flow.write_text(
+                "#!/bin/sh\nprintf '%s\\n' \"$SPECIFY_INIT_DIR $*\" >> "
+                + str(root / "flow.calls")
+                + "\n"
+            )
+            flow.chmod(0o755)
+            env["PATH"] = str(bin_dir) + ":" + env["PATH"]
 
             def run_agent(agent, parent, child, title):
                 with plan_lock:
@@ -305,6 +315,7 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     "speckit-flow start --workflow owner-sdd dzackgarza/ai#141",
                     "speckit-flow next abc1234",
                     "speckit-flow resume abc1234",
+                    "speckit-flow advance abc1234",
                     "speckit-flow allocate --lanes lanes.json",
                     "speckit-flow reclaim",
                     "openmath-status status",
@@ -325,7 +336,6 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     "git push origin main",
                     "git add sentinel.txt",
                     "printf changed > sentinel.txt",
-                    "speckit-flow advance abc1234",
                     "speckit-flow bind",
                     "rm sentinel.txt",
                     "just install",
@@ -336,7 +346,7 @@ class OrchestratorPermissionTest(unittest.TestCase):
                 self.assertEqual(resolve(orchestrator, "subagent", "general"), "allow")
                 self.assertEqual(resolve(orchestrator, "read", str(sentinel)), "allow")
                 self.assertEqual(resolve(general, "question", "*"), "deny")
-                self.assertEqual(resolve(general, "subagent", "*"), "deny")
+                self.assertEqual(resolve(general, "subagent", "*"), "allow")
                 self.assertEqual(resolve(general, "edit", str(sentinel)), "allow")
                 self.assertEqual(
                     resolve(general, "write", str(project / "worker.txt")), "allow"
@@ -379,6 +389,29 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     )
                     time.sleep(0.1)
                 self.assertTrue(reachable, "fixture server did not start")
+
+                cycle_start = run_agent(
+                    "orchestrator",
+                    [
+                        (
+                            "shell",
+                            {
+                                "command": f"export SPECIFY_INIT_DIR={project}\n"
+                                "speckit-flow start --workflow openmath-orchestrator "
+                                '"openmath-cycle:$(date -u +%Y%m%dT%H%M%S%NZ)"'
+                            },
+                        )
+                    ],
+                    [],
+                    "cycle start attempt",
+                )
+                assert_completed(cycle_start, "shell")
+                recorded = (root / "flow.calls").read_text().strip()
+                prefix = (
+                    f"{project} start --workflow openmath-orchestrator openmath-cycle:"
+                )
+                self.assertTrue(recorded.startswith(prefix), recorded)
+                self.assertRegex(recorded.removeprefix(prefix), r"^\d{8}T\d{9}Z$")
 
                 refused = run_agent(
                     "orchestrator",
