@@ -63,6 +63,8 @@ SCOPED = {
     'spec-kit/workflows/openmath-orchestrator.yml', 'spec-kit/workflows/coordinate-workstream.yml',
     'dotfiles/systemd/openmath-cycle.service',
     'scripts/tests/test_openmath_orchestrator.py', 'scripts/tests/test_openmath_allocate.py',
+    'scripts/openmath-disk-due', 'scripts/tests/test_openmath_disk_due.py',
+    'specs/016-openmath-allocator/spec.md',
 }
 
 
