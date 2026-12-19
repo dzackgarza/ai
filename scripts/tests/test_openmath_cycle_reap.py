@@ -763,8 +763,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
 
         The wake waits for its session, and while it waits the timer starts no other wake, so
         nothing else ends a session that keeps running. Past SESSION_LIMIT the wake stops the
-        session's process group, interrupts every busy cycle session through the OpenCode API,
-        posts the result with how the session ended, and fails.
+        session's process group, interrupts the cycle session and every descendant through the
+        OpenCode API regardless of title or busy state, deletes their unfinished automations,
+        preserves unrelated sessions, posts the result with how the session ended, and fails.
         """
         os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
@@ -814,15 +815,51 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"target.write_text(open({str(allocations_file)!r}).read())\n"
             )
             flow.chmod(0o755)
-            busy = {
-                "id": "busy",
+            cycle = {
+                "id": "cycle",
                 "title": "OpenMath cycle",
+                "time": {"busy": 1, "idle": 2},
+            }
+            child = {
+                "id": "child",
+                "parentID": "cycle",
+                "title": "CLI executor",
+                "time": {"busy": 1, "idle": 2},
+            }
+            grandchild = {
+                "id": "grandchild",
+                "parentID": "child",
+                "title": "Research worker",
                 "time": {"busy": 2, "idle": 1},
             }
+            unrelated = {
+                "id": "unrelated",
+                "title": "OpenMath cycle discussion",
+                "time": {"busy": 2, "idle": 1},
+            }
+            automations = [
+                {
+                    "id": f"{owner}-automation",
+                    "name": f"{owner}-automation",
+                    "sessionID": owner,
+                    "status": "paused",
+                }
+                for owner in ("cycle", "child", "unrelated")
+            ]
             responses = {
-                "GET /api/experimental/automation": {"data": []},
-                "GET /api/session": {"data": [busy]},
-                "POST /api/session/busy/interrupt": {"data": {}},
+                "GET /api/experimental/automation": {"data": automations},
+                "GET /api/session/cycle": {"data": cycle},
+                "GET /api/session/child": {"data": child},
+                "GET /api/session/unrelated": {"data": unrelated},
+                "GET /api/session?parentID=cycle": {"data": [child]},
+                "GET /api/session?parentID=child": {"data": [grandchild]},
+                "GET /api/session?parentID=grandchild": {"data": []},
+                "GET /api/session": {"data": [cycle, child, grandchild, unrelated]},
+                "DELETE /api/experimental/automation/cycle-automation": {"data": {}},
+                "DELETE /api/experimental/automation/child-automation": {"data": {}},
+                "POST /api/session/cycle/interrupt": {"data": {}},
+                "POST /api/session/child/interrupt": {"data": {}},
+                "POST /api/session/grandchild/interrupt": {"data": {}},
             }
             (root / "responses.json").write_text(json.dumps(responses))
             opencode = root / "opencode"
@@ -862,9 +899,19 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 status = Path(f"/proc/{pid}/status")
                 running = status.exists() and "State:\tZ" not in status.read_text()
                 self.assertFalse(running, f"session process {pid} still runs")
-            self.assertIn(
-                "POST /api/session/busy/interrupt",
-                (root / "calls").read_text().splitlines(),
+            self.assertEqual(
+                [
+                    call
+                    for call in (root / "calls").read_text().splitlines()
+                    if not call.startswith("GET ")
+                ],
+                [
+                    "DELETE /api/experimental/automation/cycle-automation",
+                    "DELETE /api/experimental/automation/child-automation",
+                    "POST /api/session/cycle/interrupt",
+                    "POST /api/session/child/interrupt",
+                    "POST /api/session/grandchild/interrupt",
+                ],
             )
             self.assertEqual(len(github.comments), 1)
             self.assertIn(
