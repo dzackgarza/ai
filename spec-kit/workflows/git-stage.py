@@ -1888,6 +1888,53 @@ def guard_push(url: str, refs: Path) -> None:
     subprocess.run(["git", "merge-base", "--is-ancestor", old, new], check=True)
 
 
+def attached_repository(url: str) -> Path | None:
+    match = re.match(r"(.*/projects/p-[^/]+/repo)(?:/|$)", str(Path.cwd()))
+    if match is None:
+        return None
+    attached = Path(match[1])
+    named = {
+        remote_slug(git("-C", str(attached), "remote", "get-url", name))
+        for name in git("-C", str(attached), "remote").splitlines()
+    }
+    if remote_slug(url) not in named:
+        raise ValueError(
+            f"The Open Math project repository {attached} has no remote that names {remote_slug(url)}."
+        )
+    return attached
+
+
+def request_platform_push(
+    run: str, remote: str, url: str, revision: str, attached: Path
+) -> None:
+    hook = Path(git("rev-parse", "--git-path", "hooks/pre-push"))
+    if os.access(hook, os.X_OK):
+        subprocess.run(
+            [str(hook.resolve()), remote, url],
+            input=f"HEAD {revision} refs/heads/main {git('rev-parse', 'FETCH_HEAD')}\n",
+            text=True,
+            stdout=sys.stderr,
+            check=True,
+        )
+    steps = [
+        f"github_push {json.dumps({'branch': 'main', 'commit': revision})}",
+        f"speckit-flow resume {run}",
+    ]
+    if git("rev-parse", "--path-format=absolute", "--git-common-dir") != git(
+        "-C", str(attached), "rev-parse", "--path-format=absolute", "--git-common-dir"
+    ):
+        steps.insert(
+            0,
+            shlex.join(
+                ["git", "-C", str(attached), "fetch", str(Path.cwd()), revision]
+            ),
+        )
+    raise ValueError(
+        f"An Open Math project publishes through the platform. Remote main lacks {revision}. Do these in order; github_push is the platform's agent tool, the other lines are shell commands:\n"
+        + "\n".join(steps)
+    )
+
+
 def execute(operation: str) -> None:
     remote = destination()
     validating = operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") in {
@@ -2034,11 +2081,17 @@ def execute(operation: str) -> None:
         published = merge_incoming(url, run, step)
         if published is None:
             revision = git("rev-parse", "HEAD")
-            subprocess.run(
-                ["git", "push", remote, "HEAD:refs/heads/main"],
-                stdout=sys.stderr,
-                check=True,
-            )
+            attached = attached_repository(url)
+            if attached is None:
+                subprocess.run(
+                    ["git", "push", remote, "HEAD:refs/heads/main"],
+                    stdout=sys.stderr,
+                    check=True,
+                )
+            elif subprocess.run(
+                ["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"]
+            ).returncode:
+                request_platform_push(run, remote, url, revision, attached)
         else:
             revision = published
         git("fetch", url, "refs/heads/main")
