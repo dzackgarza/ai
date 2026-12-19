@@ -19,7 +19,7 @@ class PlatformPushTest(unittest.TestCase):
         self.attached = root / "projects/p-f1595a14bfb1401c85c6ee2525d7ac43/repo"
         transport = root / "transport"
         transport.write_text(
-            "#!/bin/sh\ncase \"$*\" in\n"
+            '#!/bin/sh\ncase "$*" in\n'
             "*git-receive-pack*) echo \"fatal: could not read Username for 'https://github.com': No such device or address\" >&2; exit 128;;\n"
             f"*) exec git-upload-pack '{self.hosted}';;\nesac\n"
         )
@@ -27,6 +27,7 @@ class PlatformPushTest(unittest.TestCase):
         self.hook_log = root / "pre-push.log"
         self.env = {
             **os.environ,
+            "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_SSH_COMMAND": str(transport),
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -35,7 +36,9 @@ class PlatformPushTest(unittest.TestCase):
         }
         for name in ("SPECKIT_TRIVIAL", "SPECKIT_GIT_RUN", "SPECKIT_GIT_STEP"):
             self.env.pop(name, None)
-        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(self.hosted)], check=True)
+        subprocess.run(
+            ["git", "init", "-q", "--bare", "-b", "main", str(self.hosted)], check=True
+        )
         seed = root / "seed"
         subprocess.run(["git", "init", "-q", "-b", "main", str(seed)], check=True)
         (seed / "README.md").write_text("fixture\n")
@@ -47,7 +50,12 @@ class PlatformPushTest(unittest.TestCase):
 
     def git(self, cwd, *args):
         return subprocess.run(
-            ["git", *args], cwd=cwd, env=self.env, capture_output=True, text=True, check=True
+            ["git", *args],
+            cwd=cwd,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            check=True,
         ).stdout.strip()
 
     def clone(self, path):
@@ -60,9 +68,9 @@ class PlatformPushTest(unittest.TestCase):
         self.git(path, "config", "core.hooksPath", ".git/hooks")
         hook = path / ".git/hooks/pre-push"
         hook.write_text(
-            "#!/bin/sh\nrefs=$(mktemp)\ncat > \"$refs\"\n"
+            '#!/bin/sh\nrefs=$(mktemp)\ncat > "$refs"\n'
             f"cat \"$refs\" >> '{self.hook_log}'\n"
-            f"exec python3 '{HELPER}' guard-push \"$2\" \"$refs\"\n"
+            f'exec python3 \'{HELPER}\' guard-push "$2" "$refs"\n'
         )
         hook.chmod(0o755)
 
@@ -99,7 +107,14 @@ class PlatformPushTest(unittest.TestCase):
         return self.git(self.hosted, "rev-parse", "main")
 
     def platform_push(self, commit):
-        self.git(self.attached, "push", "-q", str(self.hosted), f"{commit}:refs/heads/main")
+        self.git(
+            self.attached,
+            "push",
+            "-q",
+            "--no-verify",
+            str(self.hosted),
+            f"{commit}:refs/heads/main",
+        )
 
     def test_separate_clone_publishes_through_platform_push_after_read_back(self):
         clone = self.attached / ".workers/50"
@@ -120,7 +135,10 @@ class PlatformPushTest(unittest.TestCase):
         self.assertIn(resume, refused.stderr)
         self.assertLess(refused.stderr.index(fetch), refused.stderr.index(call))
         self.assertLess(refused.stderr.index(call), refused.stderr.index(resume))
-        self.assertEqual(self.hook_log.read_text().split(), ["HEAD", commit, "refs/heads/main", start])
+        self.assertEqual(
+            self.hook_log.read_text().split(),
+            ["HEAD", commit, "refs/heads/main", start],
+        )
 
         unpublished = self.push_step(clone)
         self.assertNotEqual(unpublished.returncode, 0)
