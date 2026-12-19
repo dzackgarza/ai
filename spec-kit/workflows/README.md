@@ -516,7 +516,16 @@ binding or checkpoint mutation: `owner-sdd` execute, the writing draft route,
 source-transfer, mathematical-monograph develop-subject, research-task scout and
 execute-task, workflow-design implement, later implementation, convergence and
 delivery transitions, and the CLI holder, bind, prepare and advance boundaries.
-An uncommissioned issue takes the investigation route. Hourly, decompose,
+An uncommissioned issue takes the investigation route. A refusal names one command.
+It is `speckit-flow next` of an investigation of the work unit, its issue or its
+feature that has not sealed a commission, or the start of the first investigation.
+When each such investigation already holds a sealed commission for another
+assignment, the refusal names `speckit-flow start --workflow systemic-investigation
+WORK_UNIT` with the refused run's own work unit (`specs/FEATURE:TASKS[:PATH]`).
+A matching sealed commission admits the run while other investigations of its issue
+stay unfinished. One commission that names the issue and several tasks admits each
+run of those tasks in its workflow, so a group of sibling runs needs one
+investigation for each workflow. Hourly, decompose,
 review and research-plan starts remain outside this predicate. A commission
 whose assignment names tasks admits every unit whose tasks it names, so one
 commission covers each unit of its assignment in turn; an assignment without
