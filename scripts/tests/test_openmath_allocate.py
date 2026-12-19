@@ -33,7 +33,7 @@ STATEMENT_INPUTS = {
     "proposition": "CobleResearch.OneNodeBoundary.boundedness",
 }
 COMPLETED, EXHAUSTED, HELD = "1c0e5a11", "2e7ba5ed", "3a9d41c2"
-PREFIX = "git -C ~/ai pull -q --ff-only && cd ~/repo/{} && "
+PREFIX = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{} && "
 FIRST_UNCOVERED = "corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARDENSEOPEN.md"
 
 

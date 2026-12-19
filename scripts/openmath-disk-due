@@ -38,7 +38,7 @@ def main() -> None:
             checkout, entry = max(stopped, key=lambda pair: pair[1]["updated"])
             supersede = f" --supersede {entry['run_id']}"
         chat = idle[0]
-        line = f"git -C ~/ai pull -q --ff-only && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
+        line = f"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
         print(f"uv run openmath-status say {project.split('/')[1]}/{chat} '{line}'")
 
 

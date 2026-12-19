@@ -1639,7 +1639,7 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
         ]
     entry["started"] = holder
     target.write_text(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
-    print(f"git -C ~/ai pull -q --ff-only && cd ~/repo/{shlex.quote(action['checkout'])} && {shlex.join(command)}")
+    print(f"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{shlex.quote(action['checkout'])} && {shlex.join(command)}")
 
 
 def retired_graph(state: dict, inputs: dict) -> bool:
