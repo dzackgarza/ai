@@ -738,6 +738,105 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(state["operation_contract"]["sha256"], contract["sha256"])
         self.assertIn(contract["sha256"], state["assignment"])
 
+    def test_feature_task_run_is_commissioned_beside_the_investigation_of_its_issue(
+        self,
+    ):
+        def strip_guards(steps):
+            kept = []
+            for step in steps:
+                if str(step.get("id", "")).startswith("guard-commission"):
+                    continue
+                for key in ("steps", "then", "else"):
+                    if isinstance(step.get(key), list):
+                        step[key] = strip_guards(step[key])
+                kept.append(step)
+            return kept
+
+        definition = yaml.safe_load(
+            (REPOSITORY / "spec-kit/workflows/writing.yml").read_text()
+        )
+        definition["steps"] = strip_guards(definition["steps"])
+        frozen_dir = self.workspace / "frozen-workflow"
+        frozen_dir.mkdir()
+        (frozen_dir / "git-stage.py").symlink_to(HELPER)
+        frozen = frozen_dir / "writing.yml"
+        frozen.write_text(yaml.safe_dump(definition))
+        issue = "dzackgarza/fixture#1"
+        feature = "specs/001-fixture"
+        unit = f"{feature}:T002:first/card.md"
+        issue_investigation, _ = self.commission(
+            issue,
+            workflow="source-transfer",
+            feature=feature,
+            tasks=("T001",),
+            route={"kind": "next", "run": "ac05f7f9"},
+        )
+        started = subprocess.run(
+            [
+                "specify",
+                "workflow",
+                "run",
+                str(frozen),
+                "--json",
+                "--input",
+                f"work_unit={unit}",
+                "--input",
+                "intake_result=draft",
+                "--input",
+                "read_skills_result=skills_read",
+            ],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        run_id = json.loads(started.stdout)["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, state = self.flow("next", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(state["gate"]["step_id"].split("/")[-1], "write", state)
+
+        refused, _ = self.flow("next", run_id, "--holder", "ses_newholder0000001")
+        self.assertNotEqual(refused.returncode, 0, refused.stdout)
+        self.assertFalse((run / "holder").exists())
+        route = re.search(r"Continue with (speckit-flow .+)\.$", refused.stderr.strip())
+        self.assertIsNotNone(route, refused.stderr)
+        named = subprocess.run(
+            shlex.split(route[1]),
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        self.assertEqual(named.returncode, 0, named.stdout + named.stderr)
+        investigation = json.loads(named.stdout)
+        self.assertEqual(investigation["workflow_id"], "systemic-investigation")
+        self.assertNotEqual(investigation["run_id"], issue_investigation, route[1])
+        self.assertEqual(investigation["work_unit"], unit)
+
+        commissioned, _ = self.commission(
+            issue,
+            workflow="writing",
+            feature=feature,
+            tasks=("T002",),
+            route={"kind": "next", "run": run_id},
+            investigation_identity=unit,
+        )
+        self.assertEqual(commissioned, investigation["run_id"])
+        result, handed = self.flow("next", run_id, "--holder", "ses_newholder0000001")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((run / "holder").read_text(), "ses_newholder0000001\n")
+        result, advanced = self.flow(
+            "advance", run_id, handed["occurrence_id"], "written"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            advanced["gate"]["step_id"].split("/")[-1], "compare", advanced
+        )
+
     def test_focused_preparation_returns_to_the_bound_unit_before_commit(self):
         run = self.native_run("specs/003-preparation")
         result, state = self.flow("next", run.name)
@@ -2102,7 +2201,9 @@ class TaskBoundCommitTest(unittest.TestCase):
             (run / "work.md").write_text(
                 f"Occurrence: {state['occurrence_id']}\nOutcome: {outcome}\n\nFixture evidence.\n"
             )
-            return self.flow("advance", state["run_id"], state["occurrence_id"], outcome)
+            return self.flow(
+                "advance", state["run_id"], state["occurrence_id"], outcome
+            )
 
         result, state = advance(state, "framed")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
