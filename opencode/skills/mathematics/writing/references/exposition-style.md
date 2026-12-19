@@ -108,52 +108,70 @@ increases the proof burden, and obscures which construction is actually
 being performed. Do not replace a global construction by its pointwise
 implementation.
 
-## Structural economy: types before machinery
+## Mathematical exposition: organize around the idea
 
-For advanced mathematical exposition, first identify the **single structural
-constraint** that determines the construction. State it in one sentence, with
-its type, before invoking formulas, adjunctions, examples, or comparisons.
-For a relative construction associated to `f:X -> Y`, first ask where its
-output lives. For instance, `L_{X/Y}` is an object of `QCoh(X)`; hence the
-transitivity morphism is `f^*L_Y -> L_X` in `QCoh(X)`. This typing decision
-precedes any fiber/cofiber calculation. Do not substitute a familiar
-adjoint-transposed map on `Y` and then try to recover the desired object.
+The first task of mathematical exposition is to discover the *organizing idea*
+that makes the answer natural. Do this before drafting. Do not substitute a
+catalogue of technically valid facts, a chronological reconstruction of
+calculations, or a defense of familiar formulas for the explanation of why the
+construction has its form.
 
-- **Keep the user's morphism fixed.** A map `L_X -> i_*L_D` on `X` and
-  its adjoint `i^*L_X -> L_D` on `D` are different morphisms in different
-  categories. Explain a change of problem before making it; never silently
-  replace the original map with one admitting a familiar theorem.
-- **Do not choose fiber versus cofiber by verbal association.** Both exist
-  for a morphism in a stable infinity-category and satisfy
-  `cofib(u) ≃ fib(u)[1]`. State the requested relative object and its
-  ambient category; then specify which construction and shift represent it.
-  Do not argue "fiber because kernel" when the choice of kernel is the
-  very point under discussion.
-- **Preserve the derived setting.** In a discussion already taking place
-  in stable infinity-categories, standard notation for tensor products,
-  global sections, and six operations ordinarily denotes derived
-  operations. Do not reintroduce underived sheaves, ordinary kernels,
-  triangulated cones, or degree-zero truncations without an explicit
-  mathematical reason. Do not claim that every arbitrary functor between
-  stable infinity-categories is exact: exactness is a property, not a
-  consequence of the ambient categories alone.
-- **Use the strongest short explanation.** Prefer "the relative cotangent
-  complex of `X -> Y` lives on `X`" to several paragraphs comparing
-  pushforwards, pullbacks, and adjunctions. Expand only to prove a
-  nontrivial claim or resolve a genuine ambiguity.
-- **Do not teach machinery already assumed.** If the user is discussing
-  homotopy fibers, stable categories, and derived functors fluently, do
-  not explain what a kernel or a fiber is instead of answering why a
-  particular construction is selected.
-- **Correct the first wrong premise, not its consequences.** When an
-  explanation becomes convoluted, locate the first unjustified change
-  of type, morphism, convention, or category. Retract that change and
-  give the direct construction. Do not accumulate compensating caveats.
+**Conceptual compression is the goal, not superficial brevity.** A well-chosen
+principle should eliminate unnecessary definitions, cases, and bookkeeping.
+Give the shortest complete argument at the reader's level, expanding only where
+a genuine mathematical inference requires proof. More words are justified by
+more mathematics, not by repetition or elementary scaffolding.
 
-These rules override the generic step-by-step templates below for research-level
-discussion: mathematical completeness does not require restating the problem,
-numbering elementary steps, or showing routine algebra that the audience
-already knows.
+**Explanatory order:**
+1. Identify the question actually being asked and the mathematical perspective
+   in which it was posed. Do not replace it with an easier adjacent question.
+2. Find the structural constraint or universal property that determines the
+   answer. State that idea first, preferably in one clear sentence.
+3. Give the construction or result in its natural ambient category. Use types
+   to rule out ill-formed alternatives before introducing technical machinery.
+4. Justify the nontrivial implication. Examples, local formulas, and special
+   cases are supporting evidence, not a substitute for the organizing idea.
+5. Stop when the question is answered. Do not append qualifications that do
+   not change the result or teach definitions the reader has already used.
+
+**Make constructions inevitable, not arbitrary.** Explain the purpose that
+forces the definition. Do not first choose a kernel, fiber, pushforward, or
+adjunction and then announce that the choice was correct because of its
+definition. In stable settings both fiber and cofiber exist; the *target
+object and its universal property*, not an association with elementary
+kernel/cokernel terminology, determine which expression is appropriate.
+
+**Preserve the reader's abstraction level.** In derived or stable
+infinity-categorical work, keep the established derived convention for
+standard operations. Do not retreat to ordinary sheaf kernels, elementary
+chain-complex bookkeeping, or triangulated-category rotation unless those
+actually resolve the question. Distinguish arbitrary functors from exact
+functors without derailing a discussion of standard exact operations.
+
+**Do not silently change the problem.** An adjoint-transposed morphism may
+live in a different category. Even when mathematically related, it is not
+the original map. State and justify any such transition. For example, a
+relative cotangent complex for `f:X -> Y` lives on `X`; this simple type
+constraint immediately orients the transitivity construction. The lesson is
+the method of identifying the governing type, not a rule about cotangent
+complexes specifically.
+
+**Repair explanations at the root.** When a response needs successive
+exceptions, framework changes, or qualifications, check whether its first
+organizing premise was wrong. Replace the premise and rewrite the explanation;
+do not preserve a flawed exposition by layering caveats onto it.
+
+**Research-level calibration.** A reader already using a concept does not
+need its elementary definition. Rigor means proving the nontrivial step,
+not expanding every algebraic manipulation, numbering every thought, or
+rephrasing the question. Prefer an elegant global construction and its
+universal property over manually reconstructed pointwise data.
+
+**Editorial acceptance test:** After drafting, ask: What is the single
+mathematical idea the reader should retain? Does each sentence advance that
+idea or justify a necessary step? Could a more natural abstraction make whole
+paragraphs unnecessary? If so, rewrite from that abstraction rather than
+merely shortening the existing prose.
 
 ## Core Principles
 
@@ -163,13 +181,13 @@ already knows.
 
    - No “clearly” or “obviously” without explicit reasoning
 
-   - All algebraic manipulations shown in full
+   - Show algebraic manipulations only when they carry a nontrivial inference
 
 2. **Structured Exposition**
 
    - Solutions follow a clear, logical progression
 
-   - Each major step is numbered or bulleted
+   - Number steps only when the argument benefits from explicit sequencing
 
    - Key transitions are explicitly noted
 
@@ -201,7 +219,7 @@ A problem statement must include:
 
    - Break down the solution into logical, numbered steps
 
-   - Each step should contain exactly one mathematical operation or concept
+   - Group steps by mathematical ideas, not by individual operations
 
    - Include the justification for each step in-line
 
@@ -330,7 +348,7 @@ A problem statement must include:
 
 | Pattern | Why Bad | Do Instead |
 | --- | --- | --- |
-| Skipping algebraic steps | Reader cannot verify; gaps hide errors | Show every expansion, factorization, simplification |
+| Skipping essential inferences | Reader cannot verify the argument | Prove the nontrivial transition; omit routine expansions |
 | Unstated domain restrictions | Solutions may be invalid outside domain | State domain at the beginning; check restrictions |
 | Inconsistent variable reuse | Confusion; “x” means two different things | Use distinct names; subscript if needed |
 | Missing verification | Errors go undetected | Always verify, at least for a test case |
