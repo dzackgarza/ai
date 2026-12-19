@@ -124,14 +124,18 @@ def blocked_lane(run_id, workflow, work_unit, **fields):
     }
 
 
-def held_fleet(*lanes):
+def held_fleet(*lanes, repository=REPOSITORY, issue=ISSUE_URL, checkout="."):
     data = not_ready()
-    data["openmath-lanes.json"][REPOSITORY]["lanes"] = {".": list(lanes)}
-    data["allocations.json"][REPOSITORY] = {
-        "state": "not_ready",
-        "issue": ISSUE_URL,
-        "reason": "an open run holds the feature",
-        "held_by": [{"run_id": lanes[0]["run_id"]}],
+    project = data["openmath-lanes.json"].pop(REPOSITORY)
+    project["lanes"] = {checkout: list(lanes)}
+    data["openmath-lanes.json"] = {repository: project}
+    data["allocations.json"] = {
+        repository: {
+            "state": "not_ready",
+            "issue": issue,
+            "reason": "an open run holds the feature",
+            "held_by": [{"run_id": lanes[0]["run_id"]}],
+        }
     }
     return data
 
@@ -425,6 +429,72 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         waiting = plan["decisions"]["88dc43e2"]
         self.assertEqual(waiting["wait"]["kind"], "prerequisite", waiting)
         self.assertEqual(plan["decisions"][retirement]["attempt"], 2)
+
+    def test_a_stuck_lane_gets_recovery_instead_of_crashing_selection(self):
+        lane = blocked_lane(
+            "b7ce3208",
+            "owner-sdd",
+            REPOSITORY + "#50",
+            holder=HOLDER,
+            state="stuck",
+            step="git-push-plan-repair",
+        )
+        _, plan = self.decide("cycle:stuck-recovery", held_fleet(lane))
+        self.assertEqual(plan["recover"], ["b7ce3208"], plan)
+
+    def test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat(self):
+        repository = "dzackgarza/lattice-database"
+        lane = blocked_lane(
+            "b7ce3208",
+            "owner-sdd",
+            repository + "#50",
+            holder=None,
+            status="failed",
+            block="",
+            state="stuck",
+            step="git-push-plan-repair",
+            updated="2026-12-19T06:15:20+00:00",
+        )
+        for repository_busy in (False, True):
+            with self.subTest(repository_busy=repository_busy):
+                data = held_fleet(
+                    lane,
+                    repository=repository,
+                    issue="https://github.com/dzackgarza/lattice-database/issues/50",
+                    checkout=".workers/50",
+                )
+                chats = data["openmath-lanes.json"][repository]["chats"]
+                if repository_busy:
+                    chats[1]["state"] = "busy"
+                state, plan = self.decide(
+                    f"cycle:stuck-holderless-{str(repository_busy).lower()}", data
+                )
+                decision = plan["decisions"][lane["run_id"]]
+                self.assertEqual(decision["kind"], "recover", decision)
+                self.assertEqual(decision["pick"], "idle", decision)
+                self.assertEqual(decision["chat"], chats[0]["chat"], decision)
+                self.assertEqual(plan["recover"], [lane["run_id"]], plan)
+                self.assertEqual(plan["commands"], [], plan["commands"])
+                if not repository_busy:
+                    continue
+                held = self.held(state)
+                self.assertEqual(held["holder"], decision["chat"], held)
+                self.assertTrue(held["bind_holder"], held)
+                state = self.recover(state, held)
+                self.assertEqual(state["status"], "completed", state)
+                steps = self.read(state, "state.json")["step_results"]
+                approved = steps["check-dispatch"]["output"]["data"]
+                target = "lattice-database/" + chats[0]["chat"]
+                self.assertEqual(approved["targets"], {lane["run_id"]: target})
+                self.assertEqual(
+                    approved["target_refs"][lane["run_id"]], chats[0]["ref"]
+                )
+                (sent,) = [call for call in self.calls() if call["op"] == "say"]
+                self.assertEqual(sent["target"], target, sent)
+                self.assertIn(
+                    f"cd ~/repo/.workers/50 && speckit-flow next {lane['run_id']} --holder {chats[0]['chat']} && cat",
+                    sent["text"],
+                )
 
     def test_every_idle_holder_gets_its_next_step_in_the_same_cycle(self):
         lanes = ("05306e39", "d78df40b", "d83af3d9")

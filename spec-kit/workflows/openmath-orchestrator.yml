@@ -160,6 +160,8 @@ steps:
         allocation = plan.get(repo, {})
         maintenance = lane["workflow"] == "disk-repair"
         hold = {name: lane[name] for name in ("run_id", "state", "holder", "work_unit", "checkout")}
+        hold["holder"] = decided["decisions"][key]["chat"]
+        hold["bind_holder"] = hold["holder"] != lane["holder"]
         if maintenance:
             hold["uid"] = (project.get("disk") or {}).get("uid")
         entry, = [row for row in project["lanes"][checkout] if row["run_id"] == hold["run_id"]]

@@ -688,11 +688,22 @@ def find_matching_commission(*, workflow: str, identity: str, feature: str | Non
     occupied: list[str] = []
     matching: dict | None = None
     for state in states:
-        if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") in {"completed", "aborted"} or state.get("run_id") in superseded:
+        if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") == "aborted" or state.get("run_id") in superseded:
             continue
         run_id_value = state["run_id"]
         work_unit = work_identity(state.get("inputs", {}).get("work_unit", ""))
         sealed = sealed_commission(runs_dir / run_id_value)
+        if state.get("status") == "completed":
+            repair = next((candidate for candidate in states if candidate.get("run_id") == run_id), None)
+            if sealed is None or repair is None or repair.get("status") in {"completed", "aborted"} or run_id in superseded:
+                continue
+            admitted = any(
+                result.get("status") == "completed"
+                and ((result.get("output") or {}).get("data") or {}).get("commission_sha256") == sealed["sha256"]
+                for result in repair.get("step_results", {}).values()
+            )
+            if not admitted:
+                continue
         commission = sealed["commission"] if sealed else {}
         route = commission.get("route") or {}
         keys = {value for value in (identity, derived, feature) if value}
@@ -1287,6 +1298,8 @@ def refused_start(refusals: list[dict], work_unit: str, binding: dict, accepted:
 REPOSITORY_ORDER = re.compile(r"(?im)^\s*Use the \[[^]\n]*repository-wide[^]\n]*\]\(([^)#\s]+)")
 ORDER_ROW = re.compile(r"(?m)^\|[^|\n]*\|\s*\[[^]\n]*\]\(([^)#\s]+)\)\s*\|([^|\n]*)\|\s*$")
 TASK_SPAN = re.compile(r"T([0-9]+)(?:\s*[–-]\s*T?([0-9]+))?")
+AFTER = re.compile(r"\*\*After(?::\*\*|\*\*:)\s*(.*?)(?=\*\*|$)", re.DOTALL)
+DOMAIN = re.compile(r"(?m)^Domain: `([^`]+)`$")
 AUTHORITY = re.compile(r"(?m)^Authority:\s*\[#([0-9]+)\]\((https://github\.com/[^)\s]+/issues/[0-9]+)\)")
 
 
@@ -1348,6 +1361,60 @@ def ready_tasks(repo: Path, feature: str) -> list[str] | Stop:
     return [unit["tasks"][0] for unit in graph["ready"]]
 
 
+def run_holds(open_runs: list[tuple[str, dict]]) -> tuple[list[tuple[str, dict]], list[dict]]:
+    now = datetime.now(UTC)
+    unheld = [
+        (checkout, entry) for checkout, entry in open_runs
+        if entry["state"] in {"paused", "review_issued"} and "holder" not in entry
+        and now - datetime.fromisoformat(entry["updated"]) > UNHELD_AFTER
+    ]
+    held = [
+        {"checkout": checkout, **{key: entry[key] for key in ("run_id", "work_unit", "state", "holder", "block") if entry.get(key)}}
+        for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld
+    ]
+    return unheld, held
+
+
+def unmet_after(task_list: bytes, boxes: dict[str, bool], task: str) -> set[str]:
+    text = task_list.decode()
+    block = re.search(
+        rf"(?ms)^[ \t]*- \[[ xX]\] {task}\b.*?(?=^[ \t]*- \[[ xX]\] T[0-9]+\b|\Z)",
+        text,
+    )
+    assert block, f"{task} is a task of the list that task_states read"
+    marker = AFTER.search(block[0])
+    if not marker:
+        return set()
+    required = {
+        f"T{number:0{len(span[1])}d}"
+        for span in TASK_SPAN.finditer(marker[1])
+        for number in range(int(span[1]), int(span[2] or span[1]) + 1)
+    }
+    if not required:
+        earlier = list(boxes)[:list(boxes).index(task)]
+        return {candidate for candidate in earlier if not boxes[candidate]}
+    return {candidate for candidate in required if candidate in boxes and not boxes[candidate]}
+
+
+def issue_action(issue: dict, lanes: dict) -> dict | Stop:
+    identity = work_identity(issue["html_url"])
+    entries = [
+        (checkout, entry) for checkout, listed in lanes.items() for entry in listed
+        if entry["status"] != "refused" and work_identity(entry["work_unit"]) == identity
+    ]
+    unheld, held = run_holds(entries)
+    if held:
+        return stop(f"an open run holds {identity}", held_by=held)
+    if unheld:
+        checkout, entry = unheld[0]
+        return {"action": {"kind": "hand", "run_id": entry["run_id"], "checkout": checkout}}
+    action = {"kind": "issue", "checkout": "."}
+    superseded = latest_ended(entries, lambda entry: entry["workflow"] == "owner-sdd")
+    if superseded:
+        action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
+    return {"action": action}
+
+
 def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes, list[str], str | None] | Stop:
     url = issue["html_url"]
     repo = mirror(repository)
@@ -1359,8 +1426,10 @@ def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes
         raise SystemExit(found.stderr)
     matches = [row.removeprefix("HEAD:").split(":", 1) for row in found.stdout.splitlines()]
     features = sorted({Path(path).parent.as_posix() for path, line in matches if line.startswith("Authority:")})
-    if len(features) != 1:
+    if len(features) > 1:
         return stop(f"{len(features)} spec.md files at the head of {repository} have an Authority line for {url}: {features}")
+    if not features:
+        return issue, repo, "", b"", [], None
     feature = features[0]
     task_list = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/tasks.md"])
     review = research_review()
@@ -1385,24 +1454,21 @@ def feature_action(
     repository: str, issue: dict, repo: Path, feature: str, task_list: bytes,
     order: list[str], selected: str | None, lanes: dict, bindings: dict,
 ) -> dict | Stop:
+    if not feature:
+        return issue_action(issue, lanes)
     review = research_review()
     boxes = review.task_states(task_list)
     runs = {record["run_id"]: record for records in bindings.values() for record in records if record["feature"] == feature}
     entries = [(checkout, entry) for checkout, listed in lanes.items() for entry in listed if entry["feature"] == feature]
     open_runs = [(checkout, entry) for checkout, entry in entries if entry["status"] != "refused"]
     refusals = [{"checkout": checkout, **entry} for checkout, entry in entries if entry["status"] == "refused"]
-    now = datetime.now(UTC)
-    unheld = [
-        (checkout, entry) for checkout, entry in open_runs
-        if entry["state"] in {"paused", "review_issued"} and "holder" not in entry
-        and now - datetime.fromisoformat(entry["updated"]) > UNHELD_AFTER
-    ]
-    held = [
-        {"checkout": checkout, **{key: entry[key] for key in ("run_id", "work_unit", "state", "holder", "block") if entry.get(key)}}
-        for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld
-    ]
-    if held:
-        return stop(f"an open run holds {feature}", held_by=held)
+    unheld, held = run_holds(open_runs)
+    active = [(checkout, entry) for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld]
+    held_tasks = {task for _, entry in active for task in entry["tasks"].split(",") if task}
+    held_artifacts = {
+        (entry["tasks"], match[3]) for _, entry in active
+        if entry["workflow"] in PROSE_WORKFLOWS and (match := FEATURE_UNIT.fullmatch(entry["work_unit"])) and match[3]
+    }
     if unheld:
         def position(entry: dict) -> int:
             first = entry["tasks"].split(",")[0]
@@ -1412,12 +1478,20 @@ def feature_action(
     pending = [task for task, done in boxes.items() if not done]
     if not pending:
         return stop(f"{feature}/tasks.md at the head of {repository} has no unchecked task")
-    task = selected or pending[0]
-    if not selected and b"<!-- itree-task-document:v1:start -->" in task_list:
+    if selected:
+        candidates = [selected]
+    elif b"<!-- itree-task-document:v1:start -->" in task_list:
         ready = ready_tasks(repo, feature)
         if isinstance(ready, Stop):
             return ready
-        task = ready[0]
+        candidates = ready
+    else:
+        candidates = [task for task in pending if not unmet_after(task_list, boxes, task)]
+    if not candidates:
+        return stop(f"{feature}/tasks.md at the head of {repository} has unchecked tasks and no candidate")
+    free = [task for task in candidates if task not in held_tasks]
+    if not free:
+        return stop(f"an open run holds {feature}:{candidates[0]}", held_by=held)
     plan_text = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/plan.md"], text=True)
     prose_workflows = sorted(workflow for workflow in PROSE_WORKFLOWS if f"`{workflow}` workflow" in plan_text)
     if len(prose_workflows) > 1:
@@ -1427,44 +1501,56 @@ def feature_action(
     extensions = EXTENSIONS.search(plan_text)
     if per_artifact and not extensions:
         return stop(f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow and names no public source extensions")
-    artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")) if extensions else ())
+    if per_artifact:
+        for task in free:
+            artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")) if extensions else ())
+            if isinstance(artifacts, Stop):
+                return artifacts
+            if not artifacts:
+                return stop(
+                    f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow, and {task} names no artifact range "
+                    "`from A through B inclusive at BASE`"
+                )
+            covered = {
+                record["artifact"] for record in runs.values()
+                if record["workflow"] in PROSE_WORKFLOWS and record["tasks"] == task and record["status"] == "completed"
+            }
+            uncovered = [path for path in artifacts if path not in covered]
+            if not uncovered:
+                return stop(f"each artifact of {task} of {feature} has a completed prose run, and {task} is not checked")
+            remaining = [path for path in uncovered if (task, path) not in held_artifacts]
+            if not remaining:
+                continue
+            action = {"kind": workflow, "checkout": ".", "task": task, "artifact": remaining[0]}
+            unit = f"{feature}:{task}:{remaining[0]}"
+            superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit and entry["workflow"] in PROSE_WORKFLOWS)
+            if superseded:
+                action.update(kind=superseded[1]["workflow"], checkout=superseded[0], supersede=superseded[1]["run_id"])
+            refused = refused_start(refusals, unit, start_binding(action["kind"], None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
+            return refused or {"feature": feature, "action": action}
+        return stop(f"an open run holds {feature}:{candidates[0]}", held_by=held)
+    task = free[0]
+    artifacts = artifact_range(repo, task_list, task, ())
     if isinstance(artifacts, Stop):
         return artifacts
-    if per_artifact and not artifacts:
-        return stop(
-            f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow, and {task} names no artifact range "
-            "`from A through B inclusive at BASE`"
-        )
-    if artifacts and not per_artifact:
-        return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
     if artifacts:
-        covered = {
-            record["artifact"] for record in runs.values()
-            if record["workflow"] in PROSE_WORKFLOWS and record["tasks"] == task and record["status"] == "completed"
-        }
-        remaining = [path for path in artifacts if path not in covered]
-        if not remaining:
-            return stop(f"each artifact of {task} of {feature} has a completed prose run, and {task} is not checked")
-        action = {"kind": workflow, "checkout": ".", "task": task, "artifact": remaining[0]}
-        unit = f"{feature}:{task}:{remaining[0]}"
-        superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit and entry["workflow"] in PROSE_WORKFLOWS)
-        if superseded:
-            action.update(kind=superseded[1]["workflow"], checkout=superseded[0], supersede=superseded[1]["run_id"])
-        refused = refused_start(refusals, unit, start_binding(action["kind"], None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
-        return refused or {"feature": feature, "action": action}
+        return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
+    accepted = acceptance(repository, issue)
+    if isinstance(accepted, Stop):
+        return accepted
     domains: dict[str, list[str]] = {}
     for run_id, record in sorted(runs.items()):
         if record["workflow"] not in PROSE_WORKFLOWS:
             domains.setdefault(record["domain"], []).append(run_id)
-    if not domains:
-        return stop(f"no run of {feature} records a domain")
-    if len(domains) != 1:
+    if len(domains) > 1:
         return stop(f"the runs of {feature} record {len(domains)} domains", domains=domains)
-    domain = next(iter(domains))
-    accepted = acceptance(repository, issue)
-    if isinstance(accepted, Stop):
-        return accepted
+    domain = next(iter(domains)) if domains else ""
     authority = accepted["html_url"]
+    if not domain:
+        recorded = DOMAIN.search(accepted["body"])
+        if not recorded:
+            return stop(f"{authority} has no line Domain: `D`")
+        domain = recorded[1]
     revision = REVIEWED.search(accepted["body"])
     if not revision:
         return stop(f"{authority} has no line Reviewed revision: `SHA`")
@@ -1533,10 +1619,17 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
     if entry["state"] != "ready":
         raise SystemExit(f"{repository} is {entry['state']}: {entry['reason']}")
     if "started" in entry:
-        raise SystemExit(f"This cycle gave {entry['feature']} of {repository} to {entry['started']}.")
+        unit = entry.get("feature") or work_identity(entry["issue"])
+        raise SystemExit(f"This cycle gave {unit} of {repository} to {entry['started']}.")
     action = entry["action"]
     if action["kind"] == "hand":
         command = ["speckit-flow", "next", action["run_id"], "--holder", holder]
+    elif action["kind"] == "issue":
+        command = [
+            "speckit-flow", "start", "--workflow", "owner-sdd",
+            *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            "--holder", holder, work_identity(entry["issue"]),
+        ]
     elif action["kind"] in PROSE_WORKFLOWS:
         command = [
             "speckit-flow", "start", "--workflow", action["kind"], *(["--supersede", action["supersede"]] if "supersede" in action else []),

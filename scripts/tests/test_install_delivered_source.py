@@ -118,8 +118,8 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 target = primary / path
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(path + "\n")
-            (primary / "opencode/skills").mkdir(parents=True)
-            (primary / "scripts/tests").mkdir(parents=True)
+            (primary / "opencode/skills").mkdir(parents=True, exist_ok=True)
+            (primary / "scripts/tests").mkdir(parents=True, exist_ok=True)
             (primary / (scope_regression_file or REAPER_TEST)).write_text(
                 "old regression\n"
             )
@@ -775,6 +775,30 @@ steps:
                 ("specs/016-openmath-allocator/spec.md", accepted),
             ),
             pulled_primary=True,
+        )
+
+    def test_openmath_disk_due_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="scripts/openmath-disk-due",
+            scope_text="accepted disk-repair dispatch\n",
+        )
+
+    def test_openmath_disk_due_regression_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="scripts/tests/test_openmath_disk_due.py",
+            scope_text="accepted disk-repair dispatch regression\n",
+        )
+
+    def test_openmath_allocator_spec_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="specs/016-openmath-allocator/spec.md",
+            scope_text="accepted allocator requirement\n",
         )
 
     def test_repository_timer_scoped_install_without_migration_receipt(self):
