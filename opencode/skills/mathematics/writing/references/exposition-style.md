@@ -45,6 +45,69 @@ aggregators for finding the rest.
 The anti-patterns recorded at the end of this file are the ones observed here that these
 sources do not name explicitly, usually because no human writer produces them.
 
+## Construct from the original categorical data
+
+When an object is already specified as a functor, natural transformation, action,
+or diagram, **apply established categorical constructions to that object**. Do
+not first expand it into elements and compatibility equations, then reassemble
+the same structure with an ad hoc definition. Elementwise descriptions are
+consequences to derive when needed, not the primary definition.
+
+For an ordinary group (G), a category (mathcal C), and an action
+(X:BG\to\mathcal C), use the single global chain
+
+```math
+BG \xrightarrow{X} \mathcal C
+   \xrightarrow{y} \operatorname{PSh}(\mathcal C),
+\qquad
+\operatorname{Act}_G(X)
+ := \int_{BG}(y\circ X).
+```
+
+Here (y) is Yoneda. The integral is the Grothendieck construction of
+the diagram of **set-valued presheaves**: it yields a groupoid-valued
+presheaf, whose value at (U) is the action groupoid of
+(\operatorname{Hom}_{\mathcal C}(U,X)) under (G). The underlying
+fibered category is obtained by unstraightening that presheaf over
+(\mathcal C). Do not conflate these two integrals or claim that the
+ambient category (\mathcal C) must be a groupoid: the **fibers** are
+groupoids, although the total category generally is not.
+
+For a group scheme, the group object is not generally a constant ordinary
+group. Perform the action-groupoid/bar construction internally in the
+appropriate presheaf category; apply stackification separately if a quotient
+**stack**, rather than a quotient prestack, is required. State the
+ambient category, variance, and types of the integral before asserting an
+equivalence. Never write a quotient as an unexplained input to a proposed
+definition of that quotient.
+
+The resulting exposition should satisfy all of these tests:
+
+- **No redundant definitions:** the original action already lives in (X);
+  Yoneda transports it, and the Grothendieck construction supplies the
+  action groupoid.
+- **Naturality by construction:** functoriality in equivariant maps and
+  compatibility with reindexing follow from the named constructions, rather
+  than from independently invented pointwise formulas.
+- **Universal properties first:** specify the functors and their domains and
+  codomains; derive object/morphism formulas only when they clarify a
+  particular claim or verify a universal property.
+- **Higher-categorical fidelity:** when passing to (\infty)-categories,
+  use the homotopy-coherent constructions with the correct target and
+  universe levels, rather than pretending strict elementwise formulas
+  automatically suffice.
+- **Separate stages:** distinguish the original (G)-object, its Yoneda
+  image, the groupoid-valued presheaf, its unstraightening, and any
+  subsequent stackification.
+
+**Failure pattern:** starting with (X:BG\to\mathcal C), defining a
+different action at every test object (U), manually enumerating objects,
+arrows, and composition, and then claiming the result is canonical. This
+recreates structure already supplied by functoriality and integration,
+increases the proof burden, and obscures which construction is actually
+being performed. Do not replace a global construction by its pointwise
+implementation.
+
 ## Core Principles
 
 1. **Precision Over Brevity**
