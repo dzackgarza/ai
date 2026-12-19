@@ -116,8 +116,8 @@ class OpenMathDiskDueTest(unittest.TestCase):
         self.assertEqual(
             printed,
             [
-                f"uv run openmath-status say never/c-never 'git -C ~/ai pull -q --ff-only && cd ~/repo/wt && speckit-flow start --workflow disk-repair --holder c-never vm-disk:{stamp}'",
-                f"uv run openmath-status say stopped/c-stopped 'git -C ~/ai pull -q --ff-only && cd ~/repo/wt2 && speckit-flow start --workflow disk-repair --holder c-stopped --supersede r3 vm-disk:{stamp}'",
+                f"uv run openmath-status say never/c-never 'git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/wt && speckit-flow start --workflow disk-repair --holder c-never vm-disk:{stamp}'",
+                f"uv run openmath-status say stopped/c-stopped 'git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/wt2 && speckit-flow start --workflow disk-repair --holder c-stopped --supersede r3 vm-disk:{stamp}'",
             ],
         )
 

@@ -13,7 +13,7 @@ AGENT_CEILING = 30
 FRESH = timedelta(hours=24)
 RESEARCH = {"research-plan", "research-task"}
 MAINTENANCE = "disk-repair"
-PULL = "git -C ~/ai pull -q --ff-only"
+PULL = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash"
 
 REMEDIATION = ["none", "diagnosis-completed", "repair-verified"]
 SERVED = {"send", "recover", "start"}
@@ -1006,7 +1006,7 @@ def maintenance_need(observed: Record, answers: dict[str, Record]) -> Need | Non
     if facts_["resume"]:
         lane = lanes[facts_["resume"]]
         target = f"{project(lane['repository'])}/{lane['holder']}"
-        line = f"cd ~/repo/{shlex.quote(lane['checkout'])} && {shlex.join(['speckit-flow', 'next', lane['run_id'], '--holder', lane['holder']])}"
+        line = f"{PULL} && cd ~/repo/{shlex.quote(lane['checkout'])} && {shlex.join(['speckit-flow', 'next', lane['run_id'], '--holder', lane['holder']])}"
     elif facts_["candidates"]:
         chosen = (
             answers["maintenance:pass"]["value"]
@@ -1805,8 +1805,7 @@ def dispatch(run: Path) -> None:
                 }
                 continue
             final = RETEST if item["maintenance"] else CONTINUE
-            pull = "git -C ~/ai pull -q --ff-only && "
-            line = f"{pull}cd ~/repo/{shlex.quote(item['checkout'])} && speckit-flow next {run_id} && cat .specify/workflows/runs/{run_id}/recovery.md && printf '%s\\n' {shlex.quote(final)}"
+            line = f"{PULL} && cd ~/repo/{shlex.quote(item['checkout'])} && speckit-flow next {run_id} && cat .specify/workflows/runs/{run_id}/recovery.md && printf '%s\\n' {shlex.quote(final)}"
         result = subprocess.run(
             ["openmath-status", "say", "--if-idle", "--json", chat, line],
             check=False,

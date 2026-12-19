@@ -12,6 +12,8 @@ The shared admission adapter applies to plain implementation-owning `start` with
 
 `NativeRoute` is `start` or `next`; recovery of an interrupted/failed engine step is `resume`. A delegated implementation occurrence also requires its current operation contract before any holder assignment. Detached native-main preflight occurs only when `destination()!=None` and the selected frozen graph contains actual native Git commit/push steps. It precedes start/next-holder/bind/failed-resume mutations.
 
+A completed investigation's sealed commission remains usable only at a later guard of an open repair run that already has a completed native guard receipt for the same sealed digest. All ordinary commission matching applies. A new start, a completed or aborted repair run, or a run without that earlier receipt receives no authorization from the historical artifact.
+
 ## Declared operation contract
 
 T002 validates and persists the initial operation contract before any create/holder/handed/binding/interruption mutation. Its fields include work type, run/occurrence, holder, checkout, required orientation, one owner surface, assigned paths, exact advance argv, expected result, log locator and existing bound. Insufficient input refuses delegation with no operation artifact or assignment. The valid assignment carries its locator/digest, and the Worker receipt preserves that identity. T002 also constructs any later corrective contract from the retained hook failure. T005 reads and validates the persisted record; it never creates or replaces it and treats a missing/invalid record as unknown ownership.
