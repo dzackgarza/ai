@@ -531,6 +531,136 @@ class TaskBoundCommitTest(unittest.TestCase):
             tasks = tuple(self.ready_tasks(feature))
         return self.commission(issue, workflow=workflow, feature=feature, tasks=tasks)
 
+    def test_completed_investigation_admits_only_its_commissioned_run(self):
+        feature = "specs/001-fixture"
+        issue = "dzackgarza/fixture#1"
+        frozen_dir = self.workspace / "commission-lifecycle"
+        frozen_dir.mkdir()
+        (frozen_dir / "git-stage.py").symlink_to(HELPER)
+
+        def guard(step):
+            return {
+                "id": step,
+                "type": "shell",
+                "strict": True,
+                "timeout": 60,
+                "output_format": "json",
+                "env": {
+                    "SPECKIT_GIT_RUN": "{{ context.run_id }}",
+                    "SPECKIT_GIT_STEP": step,
+                },
+                "run": 'python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission',
+            }
+
+        definition = {
+            "schema_version": "1.0",
+            "workflow": {
+                "id": "owner-sdd",
+                "name": "Commission completion lifecycle fixture",
+                "version": "1.0.0",
+            },
+            "inputs": {
+                "work_unit": {"type": "string", "required": True},
+                "execute_result": {"type": "string", "default": ""},
+                "converge_result": {"type": "string", "default": ""},
+            },
+            "steps": [
+                guard("guard-commission-execute"),
+                {
+                    "id": "execute",
+                    "type": "gate",
+                    "verdict_input": "execute_result",
+                    "message": "Advance the commissioned execution",
+                    "options": ["executed", "reject"],
+                    "on_reject": "retry",
+                },
+                guard("guard-commission-converge"),
+                {
+                    "id": "converge",
+                    "type": "gate",
+                    "verdict_input": "converge_result",
+                    "message": "Converge the commissioned execution",
+                    "options": ["converged", "reject"],
+                    "on_reject": "retry",
+                },
+            ],
+        }
+        frozen = frozen_dir / "owner-sdd.yml"
+        frozen.write_text(yaml.safe_dump(definition, sort_keys=False))
+        self.commission_for_feature(feature)
+        started = subprocess.run(
+            [
+                "specify",
+                "workflow",
+                "run",
+                str(frozen),
+                "--json",
+                "--input",
+                f"work_unit={feature}",
+            ],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        run_id = json.loads(started.stdout)["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, state = self.flow("next", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        native_state = json.loads((run / "state.json").read_text())
+        converge_guard = native_state["step_results"]["guard-commission-converge"]
+        self.assertEqual(converge_guard["status"], "completed", converge_guard)
+
+        investigation_id = self._investigation_ids[issue]
+        investigation = self.workspace / ".specify/workflows/runs" / investigation_id
+        sealed = json.loads((investigation / "commission.json").read_text())
+        self.assertEqual(
+            converge_guard["output"]["data"]["commission_sha256"],
+            sealed["sha256"],
+            converge_guard,
+        )
+        investigation_state_path = investigation / "state.json"
+        investigation_state = json.loads(investigation_state_path.read_text())
+        investigation_state["status"] = "completed"
+        investigation_state["inputs"]["verify_result"] = "verified"
+        investigation_state_path.write_text(json.dumps(investigation_state) + "\n")
+
+        delivered = subprocess.run(
+            ["python3", str(HELPER), "guard-commission"],
+            cwd=self.workspace,
+            env={
+                **self.env,
+                "SPECKIT_GIT_RUN": run_id,
+                "SPECKIT_GIT_STEP": "guard-commission-deliver",
+            },
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(delivered.returncode, 0, delivered.stdout + delivered.stderr)
+        self.assertEqual(
+            json.loads(delivered.stdout),
+            {
+                "commission_sha256": sealed["sha256"],
+                "workflow": "owner-sdd",
+            },
+        )
+
+        unrelated, _ = self.flow("start", issue)
+        self.assertNotEqual(unrelated.returncode, 0, unrelated.stdout)
+        started, fresh_investigation = self.flow(
+            "start", "--workflow", "systemic-investigation", issue
+        )
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        self.assertEqual(fresh_investigation["workflow_id"], "systemic-investigation")
+        self.assertNotEqual(fresh_investigation["run_id"], investigation_id)
+        self.assertEqual(fresh_investigation["work_unit"], issue)
+
     def test_uncommissioned_frozen_execute_guards_are_atomic(self):
         def strip_guards(steps):
             kept = []
