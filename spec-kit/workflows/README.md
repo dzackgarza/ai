@@ -566,7 +566,10 @@ enablement stays under that receipt gate.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside the OpenMath units in
-`~/.config/systemd/user`, reloads the user manager and enables the timers. The
+`~/.config/systemd/user`, reloads the user manager and enables the timers. It
+links and enables `openmath-cycle.timer` only on the production host of the
+OpenMath cycle (`openmath_host` in the justfile, `racknerd-dd7c4e1`); on any
+other host it links `openmath-cycle.service` alone. The
 scoped installer enrolls the delivered systemic, commission, permission,
 repository-cycle, reaper and OpenMath reconciliation paths. It installs only
 native attributable revisions with matching trees and reconciles primary work
