@@ -574,7 +574,11 @@ scoped installer enrolls the delivered systemic, commission, permission,
 repository-cycle, reaper and OpenMath reconciliation paths. It installs only
 native attributable revisions with matching trees and reconciles primary work
 under the existing safeguards. An unrecognized scope does not install from a
-dirty or isolated checkout.
+dirty or isolated checkout. For a path whose primary `HEAD` contains the
+publication with the path unmodified, it reports the path `verified` and writes
+nothing. For every other path it reconciles the run's own intervals in ancestry
+order; a commit of another run between two attributable commits splits the
+intervals and is not installed by this run (dzackgarza/ai#188).
 
 Run `3ca1955b` alone owns the service-spawn environment-source mechanism. This
 feature reports that dependency and makes no host-wide authenticated recovery
