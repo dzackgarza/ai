@@ -688,11 +688,22 @@ def find_matching_commission(*, workflow: str, identity: str, feature: str | Non
     occupied: list[str] = []
     matching: dict | None = None
     for state in states:
-        if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") in {"completed", "aborted"} or state.get("run_id") in superseded:
+        if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") == "aborted" or state.get("run_id") in superseded:
             continue
         run_id_value = state["run_id"]
         work_unit = work_identity(state.get("inputs", {}).get("work_unit", ""))
         sealed = sealed_commission(runs_dir / run_id_value)
+        if state.get("status") == "completed":
+            repair = next((candidate for candidate in states if candidate.get("run_id") == run_id), None)
+            if sealed is None or repair is None or repair.get("status") in {"completed", "aborted"} or run_id in superseded:
+                continue
+            admitted = any(
+                result.get("status") == "completed"
+                and ((result.get("output") or {}).get("data") or {}).get("commission_sha256") == sealed["sha256"]
+                for result in repair.get("step_results", {}).values()
+            )
+            if not admitted:
+                continue
         commission = sealed["commission"] if sealed else {}
         route = commission.get("route") or {}
         keys = {value for value in (identity, derived, feature) if value}
