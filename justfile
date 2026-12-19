@@ -148,6 +148,7 @@ test-native-unit-acceptance:
         T006) just _accept-049-t006 ;;
         T007) just _accept-049-t007 ;;
         T008) just _accept-049-t008 ;;
+        T010) just _accept-049-t010 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -387,6 +388,12 @@ _accept-049-t007:
     run_case refused-recorded just test-openmath-allocate AllocateTest.test_a_refused_start_is_recorded_in_the_lane_index
     run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
     run_case full-orchestrator just test-openmath-orchestrator
+    run_case stuck-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_stuck_lane_gets_recovery_instead_of_crashing_selection
+    run_case holderless-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat
+    run_case orchestrator-model just check-orchestrator-model
+
+[private]
+_accept-049-t010: _accept-049-t007
 
 [private]
 _accept-049-t008:
