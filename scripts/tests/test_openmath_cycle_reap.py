@@ -41,6 +41,66 @@ def ai_checkouts(root: Path) -> tuple[Path, Path]:
     return origin, clone
 
 
+def executable(path: Path, body: str) -> Path:
+    path.write_text(f"#!{sys.executable} -IS\n{body}")
+    path.chmod(0o755)
+    return path
+
+
+def meter(root: Path, week: float, reset_at: str) -> list[str]:
+    """The provider meter with one fixed reading, in the form `openmath-status meter` prints."""
+    reading = {
+        "captured_at": "2026-12-18T16:09:21.217187+00:00",
+        "team": "o-83ee936b-2fce-4b8e-8fe3-47a0d304034f",
+        "rows": [
+            {
+                "identifier": "OpenMath (5h)",
+                "pct_used": 0.0,
+                "reset_at": None,
+                "limit_usd": 500.0,
+            },
+            {
+                "identifier": "OpenMath (7d)",
+                "pct_used": week,
+                "reset_at": reset_at,
+                "limit_usd": 500.0,
+            },
+        ],
+    }
+    (root / "meter.json").write_text(json.dumps(reading))
+    return [
+        str(
+            executable(
+                root / "openmath-status-meter",
+                f"print(open({str(root / 'meter.json')!r}).read())\n",
+            )
+        )
+    ]
+
+
+def actionable_fleet(root: Path) -> tuple[Path, Path]:
+    """Stand-ins for openmath-lanes and speckit-flow allocate that report one paused lane and one ready repository."""
+    snapshot = {
+        "dzackgarza/sage": {
+            "chats": [{"chat": "chat-a", "state": "idle", "queued": []}],
+            "lanes": {".": [{"run_id": "abc12345", "state": "paused"}]},
+            "bindings": {".": []},
+        }
+    }
+    allocations = {
+        "dzackgarza/sage": {"state": "ready", "feature": "specs/001-fixture"}
+    }
+    lanes = executable(root / "openmath-lanes", f"print({json.dumps(snapshot)!r})\n")
+    flow = executable(
+        root / "speckit-flow",
+        "import sys\n"
+        "from pathlib import Path\n"
+        "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+        f"target.write_text({json.dumps(allocations)!r})\n",
+    )
+    return lanes, flow
+
+
 class IssueCommentsServer:
     """GitHub REST API with fixed data: create an issue comment, as the published OpenAPI description defines it.
 
@@ -859,6 +919,221 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             )
             self.assertFalse(report.actionable)
             self.assertEqual(len(github.comments), 2)
+            self.assertIn("no ready unit", github.comments[1]["body"])
+
+    def test_a_wake_that_the_meter_shows_cannot_run_starts_no_session(self):
+        """A wake while the provider allowance is used up says so and starts nothing.
+
+        The readings are those of rack on 2026-12-18: 100.09 % of the 7-day window at 16:09Z with
+        the reset time that the six provider refusals of 16:22Z to 17:33Z named, and 0.1 % at
+        17:52Z after the window restarted. With the first reading the wake posts `none started`
+        with the reset time, once, starts no session and returns; with the second it runs its
+        session.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes, flow = actionable_fleet(root)
+            sessions = root / "sessions"
+            opencode = executable(
+                root / "opencode",
+                f"import sys\nopen({str(sessions)!r}, 'a').write(sys.argv[1] + '\\n')\n",
+            )
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 98.2, "2026-12-25T06:05:17Z"
+            )
+            before = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertTrue(before.created_session, before)
+            self.assertEqual(sessions.read_text().splitlines(), ["run"])
+            self.assertEqual(len(github.comments), 1)
+
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 100.0906967956, "2026-12-25T06:05:17Z"
+            )
+            refused = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertEqual(
+                (refused.actionable, refused.created_session), (True, False), refused
+            )
+            self.assertEqual(sessions.read_text().splitlines(), ["run"])
+            self.assertEqual(len(github.comments), 2)
+            self.assertEqual(refused.published, github.comments[1]["html_url"])
+            self.assertIn(
+                "Session: none started: the OpenMath (7d) allowance is used up; "
+                "the meter gives its reset as 2026-12-25T06:05:17Z.",
+                github.comments[1]["body"],
+            )
+            again = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(
+                (again.created_session, again.published, len(github.comments)),
+                (False, "unchanged", 2),
+            )
+            self.assertEqual(sessions.read_text().splitlines(), ["run"])
+
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 0.1, "2026-12-25T17:47:08Z"
+            )
+            after = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertTrue(after.created_session, after)
+            self.assertEqual(sessions.read_text().splitlines(), ["run", "run"])
+            self.assertIn("Session: ended.", github.comments[2]["body"])
+
+    def test_a_preflight_command_past_its_bound_names_what_it_waited_on(self):
+        """A preflight command that passes its bound is stopped, and the posted failure names its wait.
+
+        The allocate stand-in waits for a lock that another process holds for longer than the
+        bound. The wake stops the command, fails, and posts the failure with the waiting
+        process and the holder of the lock.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes = executable(
+                root / "openmath-lanes",
+                'print(\'{"dzackgarza/sage": {"lanes": {".": []}}}\')\n',
+            )
+            lock = root / ".owner-sdd.lock"
+            flow = executable(
+                root / "speckit-flow",
+                "import fcntl, json, sys\n"
+                "from pathlib import Path\n"
+                f"handle = open({str(lock)!r}, 'a')\n"
+                "fcntl.flock(handle, fcntl.LOCK_EX)\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready'}}))\n",
+            )
+            holder = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    "import fcntl, sys, time\n"
+                    "handle = open(sys.argv[1], 'a')\n"
+                    "fcntl.flock(handle, fcntl.LOCK_EX)\n"
+                    "print('held', flush=True)\n"
+                    "time.sleep(6)\n",
+                    str(lock),
+                    "other-run-holding-the-lock",
+                ],
+                stdout=subprocess.PIPE,
+                text=True,
+            )
+            self.addCleanup(holder.wait)
+            self.addCleanup(holder.kill)
+            self.assertEqual(holder.stdout.readline(), "held\n")
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(root / "no-session")
+            namespace["wake"].__globals__["COMMAND_LIMIT"] = 2
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            with self.assertRaises(RuntimeError):
+                namespace["wake"](
+                    checkout, lanes, flow, root / "preflight", ai, publication
+                )
+            self.assertIsNone(holder.poll())
+            self.assertEqual(len(github.comments), 1)
+            body = github.comments[0]["body"]
+            self.assertIn("Session: none started: the measurement failed:", body)
+            self.assertIn(f"{flow} allocate --lanes", body)
+            self.assertIn("timed out after 2 seconds", body)
+            self.assertIn(
+                f"waits for a lock that pid {holder.pid} holds (`{sys.executable} -c ",
+                body,
+            )
+            self.assertIn("other-run-holding-the-lock", body)
+            self.assertEqual(runpy.run_path(str(SCRIPT))["COMMAND_LIMIT"], 300)
+
+    def test_a_wake_does_not_run_uncommitted_source(self):
+        """The wake runs the scripts of the ai checkout only as a revision holds them.
+
+        With an uncommitted edit of scripts/speckit-flow in the checkout, the wake runs neither
+        the lane snapshot nor the allocation, starts no session, posts the edited path and
+        fails. With the file as committed, it measures.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            origin, ai = ai_checkouts(root)
+            calls = root / "calls"
+            (origin / "scripts").mkdir()
+            committed_lanes = executable(
+                origin / "scripts/openmath-lanes",
+                f"open({str(calls)!r}, 'a').write('openmath-lanes\\n')\n"
+                'print(\'{"dzackgarza/sage": {"lanes": {".": []}}}\')\n',
+            ).read_text()
+            committed_flow = executable(
+                origin / "scripts/speckit-flow",
+                "import sys\n"
+                "from pathlib import Path\n"
+                f"open({str(calls)!r}, 'a').write('speckit-flow allocate\\n')\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                'target.write_text(\'{"dzackgarza/sage": {"state": "not_ready", "reason": "no ready unit"}}\')\n',
+            ).read_text()
+            git("add", "scripts", cwd=origin)
+            git("commit", "-q", "-m", "scripts", cwd=origin)
+            git("pull", "-q", "--ff-only", cwd=ai)
+            self.assertEqual(
+                (ai / "scripts/openmath-lanes").read_text(), committed_lanes
+            )
+            (ai / "scripts/speckit-flow").write_text(
+                committed_flow + "DISCOVERY_PRUNES = {'.git', '.specify'}\n"
+            )
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(root / "no-session")
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            state_dir = root / "preflight"
+            lanes, flow = ai / "scripts/openmath-lanes", ai / "scripts/speckit-flow"
+            with self.assertRaises(RuntimeError):
+                namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertFalse(
+                calls.exists(), calls.read_text() if calls.exists() else ""
+            )
+            self.assertEqual(len(github.comments), 1)
+            self.assertIn(
+                "Session: none started: the ai checkout holds uncommitted source: scripts/speckit-flow.",
+                github.comments[0]["body"],
+            )
+            (ai / "scripts/speckit-flow").write_text(committed_flow)
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertFalse(report.actionable, report)
+            self.assertEqual(
+                calls.read_text().splitlines(),
+                ["openmath-lanes", "speckit-flow allocate"],
+            )
             self.assertIn("no ready unit", github.comments[1]["body"])
 
     def test_mutation_response_contract(self):
