@@ -204,6 +204,17 @@ def reconcile(path, current, base, accepted):
     return Blob(content, mode)
 
 
+def intervals(author, name, commits):
+    found = []
+    for parent, commit in commits:
+        base, accepted = blob(author, parent, name), blob(author, commit, name)
+        if found and found[-1][1] == base:
+            found[-1] = (found[-1][0], accepted)
+        else:
+            found.append((base, accepted))
+    return found
+
+
 def install(author, primary, published, changes):
     if REAPER in changes:
         registered = subprocess.check_output(
@@ -221,23 +232,21 @@ def install(author, primary, published, changes):
         require(str(primary / REPOSITORY_REAPER) in registered,
                 'Registered repository service does not consume the primary reaper')
     require(clean(author, *changes), 'Attributable source differs from published author checkout')
+    contained = subprocess.run(
+        ['git', '-C', str(primary), 'merge-base', '--is-ancestor', published, 'HEAD'],
+        capture_output=True).returncode == 0
     planned = []
     for name, commits in sorted(changes.items()):
-        first = commits[0][0]
-        history = git(author, 'log', '--full-history', '--no-merges', '--format=%H',
-                      f'{first}..{published}', '--', name).decode().splitlines()
-        require(set(history) == {commit for _, commit in commits},
-                f'Intervening nonattributable source change: {name}')
-        base = blob(author, first, name)
-        previous = base
-        for parent, commit in commits:
-            require(blob(author, parent, name) == previous, f'Nonattributable source input: {name}')
-            previous = blob(author, commit, name)
-        accepted = blob(author, published, name)
-        require(accepted == previous, f'Nonattributable published source: {name}')
         path = primary / name
         current = read_target(path)
-        planned.append((path, current, reconcile(name, current, base, accepted)))
+        if contained and clean(primary, name):
+            require(current is not None, f'Source deletion is not scoped installation: {name}')
+            planned.append((path, current, current))
+            continue
+        target = current
+        for base, accepted in intervals(author, name, commits):
+            target = reconcile(name, target, base, accepted)
+        planned.append((path, current, target))
     require(all(read_target(path) == current for path, current, _ in planned),
             'Primary source changed during reconciliation')
     for path, current, target in planned:
