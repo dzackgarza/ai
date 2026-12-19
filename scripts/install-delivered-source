@@ -65,6 +65,20 @@ SCOPED = {
     'scripts/tests/test_openmath_orchestrator.py', 'scripts/tests/test_openmath_allocate.py',
     'scripts/openmath-disk-due', 'scripts/tests/test_openmath_disk_due.py',
     'specs/016-openmath-allocator/spec.md',
+    'spec-kit/workflows/openmath-cycle/Decision.cfg',
+    'spec-kit/workflows/openmath-cycle/Orchestrator.tla',
+    'spec-kit/workflows/openmath-cycle/Prerequisite.cfg',
+    'spec-kit/workflows/allocator/Allocator.cfg',
+    'spec-kit/workflows/allocator/Allocator.tla',
+    'spec-kit/workflows/allocator/NoPrerequisites.cfg',
+    'spec-kit/workflows/allocator/NoRefusalRecord.cfg',
+    'spec-kit/workflows/allocator/NoStartedMark.cfg',
+    'spec-kit/workflows/allocator/NoStatementGate.cfg',
+    'spec-kit/workflows/allocator/NoStatementSuccessor.cfg',
+    'spec-kit/workflows/allocator/NoTaskHold.cfg',
+    'spec-kit/workflows/allocator/UnitHold.cfg',
+    'specs/016-openmath-allocator/debt.md',
+    'specs/016-openmath-allocator/plan.md',
 }
 
 
@@ -242,7 +256,6 @@ def install(author, primary, published, changes):
         path = primary / name
         current = read_target(path)
         if contained and clean(primary, name):
-            require(current is not None, f'Source deletion is not scoped installation: {name}')
             planned.append((path, current, current))
             continue
         target = current
@@ -263,8 +276,11 @@ def install(author, primary, published, changes):
             'Scoped installation readback mismatch')
     print(f'Scoped native installation: {published}')
     for path, current, target in planned:
-        print(f'{path.relative_to(primary)} {hashlib.sha256(target.content).hexdigest()} '
-              f'{target.mode:o} {"installed" if current != target else "verified"}')
+        if target is None:
+            print(f'{path.relative_to(primary)} deleted verified')
+        else:
+            print(f'{path.relative_to(primary)} {hashlib.sha256(target.content).hexdigest()} '
+                  f'{target.mode:o} {"installed" if current != target else "verified"}')
 
 
 def main():
