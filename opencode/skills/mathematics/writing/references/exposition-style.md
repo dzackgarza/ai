@@ -108,70 +108,45 @@ increases the proof burden, and obscures which construction is actually
 being performed. Do not replace a global construction by its pointwise
 implementation.
 
-## Mathematical exposition: organize around the idea
+## Find the organizing mathematical idea before explaining
 
-The first task of mathematical exposition is to discover the *organizing idea*
-that makes the answer natural. Do this before drafting. Do not substitute a
-catalogue of technically valid facts, a chronological reconstruction of
-calculations, or a defense of familiar formulas for the explanation of why the
-construction has its form.
+A mathematically correct collection of observations is not necessarily an
+explanation. Before writing, identify the structural fact that makes the
+answer natural, and organize the response around that fact. Do not start from
+the first familiar formula and build an increasingly elaborate justification
+for why it might answer the question.
 
-**Conceptual compression is the goal, not superficial brevity.** A well-chosen
-principle should eliminate unnecessary definitions, cases, and bookkeeping.
-Give the shortest complete argument at the reader's level, expanding only where
-a genuine mathematical inference requires proof. More words are justified by
-more mathematics, not by repetition or elementary scaffolding.
+The failure to avoid: when asked why a relative construction has a particular
+form, selecting a kernel, fiber, cofiber, adjunction, or pushforward first and
+then explaining its elementary definition. This reverses the explanatory
+dependency. First determine what object is sought, where it lives, and what
+universal property characterizes it. Only then select the construction.
+For example, the relative cotangent complex for `f:X -> Y` lives on `X`.
+That one structural observation orients the construction more effectively
+than a comparison of multiple pushforward and pullback formulas. The general
+lesson is about **explanatory order**, not about this particular example.
 
-**Explanatory order:**
-1. Identify the question actually being asked and the mathematical perspective
-   in which it was posed. Do not replace it with an easier adjacent question.
-2. Find the structural constraint or universal property that determines the
-   answer. State that idea first, preferably in one clear sentence.
-3. Give the construction or result in its natural ambient category. Use types
-   to rule out ill-formed alternatives before introducing technical machinery.
-4. Justify the nontrivial implication. Examples, local formulas, and special
-   cases are supporting evidence, not a substitute for the organizing idea.
-5. Stop when the question is answered. Do not append qualifications that do
-   not change the result or teach definitions the reader has already used.
+**Conceptual economy:** prefer one decisive structural insight to a catalogue
+of valid but tangential technical facts. The goal is not merely shorter prose:
+it is fewer independent ideas for the reader to hold in mind, without losing
+any required justification. If a global construction or universal property
+makes several local calculations unnecessary, use it directly.
 
-**Make constructions inevitable, not arbitrary.** Explain the purpose that
-forces the definition. Do not first choose a kernel, fiber, pushforward, or
-adjunction and then announce that the choice was correct because of its
-definition. In stable settings both fiber and cofiber exist; the *target
-object and its universal property*, not an association with elementary
-kernel/cokernel terminology, determine which expression is appropriate.
+**Stay with the question and the reader's level.** Do not answer a neighboring
+question because its machinery is easier to explain. Do not define concepts
+the reader is already employing fluently. An explanation that teaches what
+a fiber is when the question is why a specific object should be modeled by
+one is not responsive.
 
-**Preserve the reader's abstraction level.** In derived or stable
-infinity-categorical work, keep the established derived convention for
-standard operations. Do not retreat to ordinary sheaf kernels, elementary
-chain-complex bookkeeping, or triangulated-category rotation unless those
-actually resolve the question. Distinguish arbitrary functors from exact
-functors without derailing a discussion of standard exact operations.
+**Recognize failed explanations early.** Repeated qualifications, shifts of
+ambient category, and replacement of the original morphism by a convenient
+adjoint often signal that the initial organizing idea was wrong. Reconsider
+that premise and reconstruct the answer instead of accumulating repairs.
 
-**Do not silently change the problem.** An adjoint-transposed morphism may
-live in a different category. Even when mathematically related, it is not
-the original map. State and justify any such transition. For example, a
-relative cotangent complex for `f:X -> Y` lives on `X`; this simple type
-constraint immediately orients the transitivity construction. The lesson is
-the method of identifying the governing type, not a rule about cotangent
-complexes specifically.
-
-**Repair explanations at the root.** When a response needs successive
-exceptions, framework changes, or qualifications, check whether its first
-organizing premise was wrong. Replace the premise and rewrite the explanation;
-do not preserve a flawed exposition by layering caveats onto it.
-
-**Research-level calibration.** A reader already using a concept does not
-need its elementary definition. Rigor means proving the nontrivial step,
-not expanding every algebraic manipulation, numbering every thought, or
-rephrasing the question. Prefer an elegant global construction and its
-universal property over manually reconstructed pointwise data.
-
-**Editorial acceptance test:** After drafting, ask: What is the single
-mathematical idea the reader should retain? Does each sentence advance that
-idea or justify a necessary step? Could a more natural abstraction make whole
-paragraphs unnecessary? If so, rewrite from that abstraction rather than
-merely shortening the existing prose.
+**Before finalizing:** identify the one mathematical insight that answers the
+question; verify that the formulas follow from it and that every added detail
+is necessary to establish the claim. If not, rewrite the explanation from
+the correct idea.
 
 ## Core Principles
 
@@ -181,13 +156,13 @@ merely shortening the existing prose.
 
    - No “clearly” or “obviously” without explicit reasoning
 
-   - Show algebraic manipulations only when they carry a nontrivial inference
+   - All algebraic manipulations shown in full
 
 2. **Structured Exposition**
 
    - Solutions follow a clear, logical progression
 
-   - Number steps only when the argument benefits from explicit sequencing
+   - Each major step is numbered or bulleted
 
    - Key transitions are explicitly noted
 
@@ -219,7 +194,7 @@ A problem statement must include:
 
    - Break down the solution into logical, numbered steps
 
-   - Group steps by mathematical ideas, not by individual operations
+   - Each step should contain exactly one mathematical operation or concept
 
    - Include the justification for each step in-line
 
@@ -348,7 +323,7 @@ A problem statement must include:
 
 | Pattern | Why Bad | Do Instead |
 | --- | --- | --- |
-| Skipping essential inferences | Reader cannot verify the argument | Prove the nontrivial transition; omit routine expansions |
+| Skipping algebraic steps | Reader cannot verify; gaps hide errors | Show every expansion, factorization, simplification |
 | Unstated domain restrictions | Solutions may be invalid outside domain | State domain at the beginning; check restrictions |
 | Inconsistent variable reuse | Confusion; “x” means two different things | Use distinct names; subscript if needed |
 | Missing verification | Errors go undetected | Always verify, at least for a test case |
