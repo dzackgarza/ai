@@ -374,7 +374,7 @@ class AllocateTest(unittest.TestCase):
             },
         )
 
-    def test_an_open_run_of_a_later_task_holds_the_feature(self):
+    def test_an_open_run_of_the_first_candidate_holds_the_only_start(self):
         self.sage()
         self.run_record(
             self.checkout,
@@ -389,7 +389,7 @@ class AllocateTest(unittest.TestCase):
             HELD,
             "paused",
             "execute-task",
-            "T003",
+            "T002",
             "research-infrastructure",
             holder="chat-b",
         )
@@ -397,14 +397,15 @@ class AllocateTest(unittest.TestCase):
         self.allocate()
         entry = self.allocations()[SAGE]
         self.assertEqual(
-            (entry["state"], entry["held_by"]),
+            (entry["state"], entry["reason"], entry["held_by"]),
             (
                 "not_ready",
+                f"an open run holds {SAGE_FEATURE}:T002",
                 [
                     {
                         "checkout": ".",
                         "run_id": HELD,
-                        "work_unit": f"{SAGE_FEATURE}:T003",
+                        "work_unit": f"{SAGE_FEATURE}:T002",
                         "state": "paused",
                         "holder": "chat-b",
                     }
@@ -735,13 +736,19 @@ class AllocateTest(unittest.TestCase):
         first = "specs/001-catalogue-inputs-for-the-cas"
         leaf = "dzackgarza/lean-cas-dsl-leaf-contracts"
         feature = "specs/001-released-contract-v2"
+        leaf_tasks = self.home / "leaf-tasks.md"
+        leaf_tasks.write_text(
+            "# Tasks: Released contract, protocol 2\n\n"
+            "## Execution order\n\n"
+            "- [ ] T005 Implement the typed manifest.\n"
+        )
         approved, origin = self.repository(
             leaf,
             "main",
             {
                 f"{feature}/spec.md": "Authority: [#1](https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1)\n",
                 f"{feature}/plan.md": "# Accepted plan\n",
-                f"{feature}/tasks.md": (fixture / "leaf-001-tasks.md").read_text(),
+                f"{feature}/tasks.md": leaf_tasks.read_text(),
             },
         )
         self.publish_origin(approved, origin)
@@ -764,7 +771,7 @@ class AllocateTest(unittest.TestCase):
             {
                 "state": "not_ready",
                 "issue": "https://github.com/dzackgarza/lean-categories/issues/248",
-                "reason": f"an open run holds {first}",
+                "reason": f"an open run holds {first}:T364",
                 "held_by": [
                     {
                         "checkout": ".scratch/wt248-native-recovery",
@@ -788,7 +795,7 @@ class AllocateTest(unittest.TestCase):
             {
                 "state": "not_ready",
                 "issue": "https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1",
-                "reason": f"an open run holds {feature}",
+                "reason": f"an open run holds {feature}:T005",
                 "held_by": [
                     {
                         "checkout": ".scratch/plan",
