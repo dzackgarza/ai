@@ -75,6 +75,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         clean_primary=False,
         scope_path=None,
         scope_text=None,
+        scope_paths=(),
         migration_receipt=False,
         scope_regression_file=None,
         expected_install_error=None,
@@ -112,6 +113,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             ]
             if scope_path is not None and scope_path not in base_paths:
                 base_paths.append(scope_path)
+            base_paths.extend(path for path, _ in scope_paths if path not in base_paths)
             for path in base_paths:
                 target = primary / path
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -175,11 +177,26 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                     scope_target = candidate / scope_path
                     scope_target.parent.mkdir(parents=True, exist_ok=True)
                     scope_target.write_text(scope_text)
+                for model_path, model_text in scope_paths:
+                    model_target = candidate / model_path
+                    model_target.parent.mkdir(parents=True, exist_ok=True)
+                    if model_text is None:
+                        model_target.unlink()
+                    else:
+                        model_target.write_text(model_text)
             if mixed:
                 (candidate / "dotfiles/systemd/openmath-cycle.service").write_text(
                     "unauthorized scope\n"
                 )
             self.command("git", "add", "--", regression, cwd=candidate)
+            if scope_paths:
+                self.command(
+                    "git",
+                    "add",
+                    "--",
+                    *(path for path, _ in scope_paths),
+                    cwd=candidate,
+                )
             if repeated:
                 (candidate / regression).write_text("final regression\n")
                 (primary / regression).write_text("final regression\n")
@@ -561,6 +578,20 @@ steps:
                 install_stdout = state["step_results"]["install-delivered"]["output"][
                     "stdout"
                 ]
+                for model_path, model_text in scope_paths:
+                    if model_text is None:
+                        self.assertFalse((primary / model_path).exists())
+                        self.assertRegex(
+                            install_stdout, rf"(?m)^{model_path} deleted verified$"
+                        )
+                    else:
+                        self.assertEqual(
+                            (primary / model_path).read_bytes(),
+                            (candidate / model_path).read_bytes(),
+                        )
+                        self.assertRegex(
+                            install_stdout, rf"(?m)^{model_path} \S+ \d+ verified$"
+                        )
                 for path in verified:
                     self.assertRegex(install_stdout, rf"(?m)^{path} \S+ \d+ verified$")
                 if self_delivery:
@@ -719,6 +750,31 @@ steps:
             True,
             scope_path="spec-kit/workflows/openmath-cycle.py",
             scope_text="accepted OpenMath orchestration\n",
+        )
+
+    def test_native_model_and_spec_scoped_install_after_pull(self):
+        accepted = "accepted native source\n"
+        self.replay(
+            portable(BASE),
+            True,
+            scope_paths=(
+                ("spec-kit/workflows/openmath-cycle/Decision.cfg", accepted),
+                ("spec-kit/workflows/openmath-cycle/Orchestrator.tla", accepted),
+                ("spec-kit/workflows/openmath-cycle/Prerequisite.cfg", accepted),
+                ("spec-kit/workflows/allocator/Allocator.cfg", accepted),
+                ("spec-kit/workflows/allocator/Allocator.tla", accepted),
+                ("spec-kit/workflows/allocator/NoPrerequisites.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoRefusalRecord.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoStartedMark.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoStatementGate.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoStatementSuccessor.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoTaskHold.cfg", accepted),
+                ("spec-kit/workflows/allocator/UnitHold.cfg", None),
+                ("specs/016-openmath-allocator/debt.md", accepted),
+                ("specs/016-openmath-allocator/plan.md", accepted),
+                ("specs/016-openmath-allocator/spec.md", accepted),
+            ),
+            pulled_primary=True,
         )
 
     def test_openmath_disk_due_scoped_install(self):
