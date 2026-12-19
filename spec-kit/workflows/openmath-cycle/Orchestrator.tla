@@ -67,6 +67,7 @@ Decide(f, a) ==
       [] f.workflow = "maintenance" -> "wait_maintenance"
       [] f.state = "review_running" -> "wait_review"
       [] f.presence = "busy" -> "wait_writer"
+      [] f.state = "stuck" -> "recover"
       [] f.state = "blocked" /\ f.refused ->
             IF a.pause THEN "wait_pause"
             ELSE IF a.resolved THEN "wait_allocation" ELSE Route(f)

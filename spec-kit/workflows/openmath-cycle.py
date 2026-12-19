@@ -684,6 +684,13 @@ def lane_need(
         return wait("review_running", f"review run open for {lane['request']}")
     if presence == "busy":
         return wait("active_writer", f"holder {holder} is busy")
+    if state == "stuck":
+        return {
+            **need,
+            "kind": "recover",
+            "pick": "holder" if presence == "idle" else "idle",
+            "chat": holder if presence == "idle" else "",
+        }
     if state == "blocked":
         if not run:
             if value(answers, key, "pause"):
@@ -1805,7 +1812,12 @@ def dispatch(run: Path) -> None:
                 }
                 continue
             final = RETEST if item["maintenance"] else CONTINUE
-            line = f"{PULL} && cd ~/repo/{shlex.quote(item['checkout'])} && speckit-flow next {run_id} && cat .specify/workflows/runs/{run_id}/recovery.md && printf '%s\\n' {shlex.quote(final)}"
+            bind = (
+                f" {shlex.join(['--holder', item['holder']])}"
+                if item["bind_holder"]
+                else ""
+            )
+            line = f"{PULL} && cd ~/repo/{shlex.quote(item['checkout'])} && speckit-flow next {run_id}{bind} && cat .specify/workflows/runs/{run_id}/recovery.md && printf '%s\\n' {shlex.quote(final)}"
         result = subprocess.run(
             ["openmath-status", "say", "--if-idle", "--json", chat, line],
             check=False,
