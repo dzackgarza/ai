@@ -643,7 +643,11 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertNotIn(f"{REPOSITORY}:{identity}", plan["decisions"])
         taken = plan["decisions"]["7a7a7a7a"]
         self.assertEqual((taken["kind"], taken["chat"]), ("send", first), taken)
-        self.assertIn("speckit-flow next 7a7a7a7a --holder " + first, taken["command"])
+        self.assertIn(
+            "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/."
+            " && speckit-flow next 7a7a7a7a --holder " + first,
+            taken["command"],
+        )
 
         _, plan = self.decide("cycle:prerequisite-3", fleet(), answers)
         again = plan["decisions"][f"{REPOSITORY}:{identity}"]
@@ -656,7 +660,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         feature = "specs/010-source-owner"
         identity = "prerequisite:source-authority:" + feature
         data = held_fleet(
-            blocked_lane("14bb1eab", "research-task", feature + ":T001", feature=feature)
+            blocked_lane(
+                "14bb1eab", "research-task", feature + ":T001", feature=feature
+            )
         )
         for chat in data["openmath-lanes.json"][REPOSITORY]["chats"]:
             chat["state"] = "busy"
@@ -670,7 +676,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         started = plan["decisions"][f"{REPOSITORY}:{identity}"]
         self.assertEqual((started["kind"], started["attempt"]), ("new", 1), started)
         self.assertTrue(
-            started["command"].startswith("openmath-status new lean-categories --text "),
+            started["command"].startswith(
+                "openmath-status new lean-categories --text "
+            ),
             started,
         )
         self.assertIn(
@@ -752,7 +760,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         retest = plan["decisions"]["5a5a5a5a"]
         self.assertEqual(retest["kind"], "send", retest)
         self.assertIn(
-            "speckit-flow next 5a5a5a5a --holder " + retest["chat"], retest["command"]
+            "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/."
+            " && speckit-flow next 5a5a5a5a --holder " + retest["chat"],
+            retest["command"],
         )
         self.assertIn("Recheck the original blocked operation", retest["command"])
 
@@ -849,6 +859,38 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         state, plan = self.decide("cycle:pause-after-action", not_ready())
         self.assertEqual(plan["decisions"]["b5b62390"]["kind"], "recover")
 
+    def test_a_paused_unblocked_disk_repair_lane_with_an_idle_holder_gets_its_resume_line_with_the_installer_prefix(
+        self,
+    ):
+        data = not_ready(measured=False)
+        data["openmath-lanes.json"][REPOSITORY]["lanes"] = {
+            "wt": [
+                {
+                    "run_id": "9c9c9c9c",
+                    "workflow": "disk-repair",
+                    "work_unit": "vm-disk:9c9c9c9c",
+                    "tasks": "",
+                    "status": "paused",
+                    "state": "paused",
+                    "step": "correct",
+                    "holder": HOLDER,
+                    "updated": "2026-12-17T08:00:00+00:00",
+                }
+            ]
+        }
+        state, plan = self.decide("cycle:disk-resume", data)
+        resume = plan["decisions"]["maintenance"]
+        self.assertEqual(resume["kind"], "send", resume)
+        self.assertEqual(resume["chat"], "lean-categories/" + HOLDER, resume)
+        self.assertIn(
+            "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/wt"
+            " && speckit-flow next 9c9c9c9c --holder " + HOLDER,
+            resume["command"],
+        )
+        self.assertEqual(
+            self.read(state, "maintenance.json"), {"chat": "lean-categories/" + HOLDER}
+        )
+
     def test_the_daily_disk_pass_goes_to_one_free_chat_and_archived_agents_stop(self):
         data = not_ready(measured=False)
         data["resources"]["agents"] = ["lean-categories/chat-gone"]
@@ -862,7 +904,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(stopped, ["lean-categories/chat-gone"])
         disk = plan["decisions"]["maintenance"]
         self.assertIn(
-            "speckit-flow start --workflow disk-repair --holder chat-c58301bdbe",
+            "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/.scratch/wt248-native-recovery && speckit-flow start --workflow disk-repair --holder chat-c58301bdbe",
             disk["command"],
         )
         self.assertEqual(
@@ -970,7 +1012,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             [call["target"] for call in sends], ["lean-categories/chat-704c0dbcae"]
         )
         self.assertIn(
-            f"speckit-flow next {held['run_id']} && cat .specify/workflows/runs/{held['run_id']}/recovery.md",
+            f"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/.scratch/wt248-native-recovery && speckit-flow next {held['run_id']} && cat .specify/workflows/runs/{held['run_id']}/recovery.md",
             sends[0]["text"],
         )
         return recorded
