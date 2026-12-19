@@ -66,6 +66,28 @@ another agent's staged or unstaged change to a path that the merge does not
 change stays as it was. A conflict, or a local change to a path that the merge
 changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
 `main` contains the published commit.
+
+An Open Math project keeps its GitHub credentials in the platform, and shell
+`git push` has none there. The push step recognizes such a project from its
+layout: the checkout is the attached repository `projects/p-<id>/repo` or lies
+inside it. The attached repository must have a remote that names the owned
+GitHub repository. There, when the owned `main` lacks the checkpoint commit
+after the fetch and merge, the step runs the repository's pre-push hook with
+the ref line of a shell push, then stops and prints what the holder does next,
+in order:
+
+```text
+git -C <attached repository> fetch <checkout> <commit>
+github_push {"branch": "main", "commit": "<commit>"}
+speckit-flow resume RUN_ID
+```
+
+The first line appears only when the checkout has its own object store (a
+separate clone such as `.workers/50`), because the platform pushes from the
+attached repository. The second line is a call of the platform's agent tool,
+not a shell command. On resume the step fetches the owned `main` and accepts
+only when it contains the commit.
+
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
 `plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
