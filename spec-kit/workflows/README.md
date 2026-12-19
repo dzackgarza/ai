@@ -523,7 +523,11 @@ When each such investigation already holds a sealed commission for another
 assignment, the refusal names `speckit-flow start --workflow systemic-investigation
 WORK_UNIT` with the refused run's own work unit (`specs/FEATURE:TASKS[:PATH]`).
 A matching sealed commission admits the run while other investigations of its issue
-stay unfinished. When the feature's `tasks.md` links the issue, one commission that names the issue
+stay unfinished. After an investigation completes, its sealed commission admits only
+an open repair run whose earlier completed guard result names the same commission
+digest; every other identity and delivery match condition still applies. It cannot
+admit a completed or aborted repair run or brand-new unrelated work, which follows
+the new-investigation route above. When the feature's `tasks.md` links the issue, one commission that names the issue
 and several tasks admits each run of those tasks in its workflow, so a group of
 sibling runs needs one investigation for each workflow. Hourly, decompose,
 review and research-plan starts remain outside this predicate. A commission
