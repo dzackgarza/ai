@@ -44,11 +44,13 @@ class Need(TypedDict, total=False):
     pick: Literal["holder", "idle", "chosen"]
     exclude: list[str]
     line: str
+    fresh: str
     model: str
     command: str
     work: str
     wait: Record
-    route: str
+    claim: Record
+    attempt: int
     updated: str | None
     writes: list[str]
     capacity: bool
@@ -125,6 +127,7 @@ def facts(run: Path) -> Record:
                         "state": entry["state"],
                         "step": entry.get("step"),
                         "work_unit": entry.get("work_unit"),
+                        "feature": entry.get("feature"),
                         "holder": holder,
                         "presence": presence,
                         "queued": chat["queued"] if chat else [],
@@ -146,46 +149,7 @@ def facts(run: Path) -> Record:
     }
 
 
-def carried_answers(run: Path, lanes: list[Record]) -> dict[str, Record]:
-    earlier = sorted(
-        (
-            path.parent
-            for path in run.parent.glob("*/facts.json")
-            if path.parent != run and (path.parent / "plan.json").is_file()
-        ),
-        key=lambda path: (path / "plan.json").stat().st_mtime_ns,
-        reverse=True,
-    )
-    if not earlier:
-        return {}
-    prior = earlier[0]
-    answered = {
-        **(read(prior / "carried.json") if (prior / "carried.json").is_file() else {}),
-        **(read(prior / "answers.json") if (prior / "answers.json").is_file() else {}),
-    }
-    before = {lane["key"]: lane for lane in read(prior / "facts.json")["lanes"]}
-    carried: dict[str, Record] = {}
-    for lane in lanes:
-        key = lane["key"]
-        named = answered.get(f"{key}:named")
-        same = before.get(key, {})
-        if (
-            named
-            and named["value"] is True
-            and same.get("updated") == lane["updated"]
-            and same.get("state") == lane["state"]
-        ):
-            carried[f"{key}:named"] = {
-                "value": True,
-                "evidence": f"cycle {prior.name}: {named['evidence']}",
-            }
-            carried[f"{key}:issue"] = answered[f"{key}:issue"]
-    return carried
-
-
-def lane_questions(
-    lane: Record, repository: Record, carried: dict[str, Record]
-) -> list[Question]:
+def lane_questions(lane: Record, repository: Record) -> list[Question]:
     key, state, presence, workflow = (
         lane["key"],
         lane["state"],
@@ -214,22 +178,6 @@ def lane_questions(
             question["when"] = when
         asked.append(question)
 
-    def planning(when: dict[str, JsonValue] | None = None) -> None:
-        if f"{key}:named" in carried:
-            return
-        ask(
-            "issue",
-            "locator",
-            "Give the URL of the owning GitHub issue of this run's task.",
-            when=when,
-        )
-        ask(
-            "named",
-            "bool",
-            "Does the owning issue have a comment that names this run ID?",
-            when=when,
-        )
-
     def reviewer() -> None:
         idle = [
             chat["chat"]
@@ -249,7 +197,7 @@ def lane_questions(
             when={"question": f"{key}:reviewer", "value": "new"},
         )
 
-    if workflow == MAINTENANCE:
+    if workflow == MAINTENANCE and state != "blocked":
         return asked
     if presence == "busy" or state == "review_running":
         return asked
@@ -259,8 +207,6 @@ def lane_questions(
             "bool",
             "Does the block record the owner's instruction to pause this run?",
         )
-        if workflow in RESEARCH and presence == "idle":
-            return asked
         ask(
             "resolved",
             "bool",
@@ -293,14 +239,6 @@ def lane_questions(
                 "bool",
                 "Is this run still the current work of its task, not superseded, retired or abandoned by its owning issue or tasks.md?",
             )
-            planning({"question": f"{key}:current", "value": False})
-        return asked
-    if state == "unsettled":
-        planning()
-    if state in {"retired_workflow", "exhausted"} and not (
-        repository["allocation"] == "ready" and not repository["started"]
-    ):
-        planning()
     return asked
 
 
@@ -464,25 +402,20 @@ def collect(run: Path) -> None:
     observed["maintenance"] = maintenance_facts(
         read(run / "openmath-lanes.json"), observed["lanes"]
     )
-    carried = carried_answers(run, observed["lanes"])
     questions: list[Question] = []
     for lane in observed["lanes"]:
-        questions += lane_questions(
-            lane, observed["repositories"][lane["repository"]], carried
-        )
+        questions += lane_questions(lane, observed["repositories"][lane["repository"]])
     questions += write_questions(observed["lanes"])
     for name, repository in observed["repositories"].items():
         questions += repository_questions(name, repository, observed["lanes"])
     questions += maintenance_questions(observed["maintenance"])
     (run / "facts.json").write_text(json.dumps(observed, indent=1))
     (run / "questions.json").write_text(json.dumps(questions, indent=1))
-    (run / "carried.json").write_text(json.dumps(carried, indent=1))
     print(
         json.dumps(
             {
                 "ask": "yes" if questions else "no",
                 "asked": len(questions),
-                "carried": len(carried),
                 "capacity": observed["capacity"],
                 "questionnaire": render(questions),
             }
@@ -566,45 +499,41 @@ def worker(checkout: str, *command: str) -> str:
     return f"{PULL} && cd ~/repo/{shlex.quote(checkout)} && {shlex.join(command)}"
 
 
-def comment(issue: str, body: str) -> str:
-    return shlex.join(["gh", "issue", "comment", issue, "--body", body])
-
-
 ROUTES = {
-    "environment": "the disk-repair owner: name the operation, its required and available bytes and the failure in the existing disk-repair run or the shared environment issue",
-    "planning": "the planning authority: comment on the owning issue of the run's task",
-    "installation": "the installation owner: comment on its existing installation issue, or open one in the repository that owns the tool",
-    "source-authority": "the source authority: comment on the owning issue with the primary source locator",
-    "review-consumer": "the original consumer of the review receipt: give the receipt to its native consuming run",
-    "upstream": "the upstream project: comment on its existing issue, or open one",
+    "environment": "the disk-repair owner or the owner of the shared worker environment",
+    "planning": "the planning authority of the task",
+    "installation": "the installation owner of the tool",
+    "source-authority": "the source authority of the task",
+    "review-consumer": "the original consumer of the review receipt",
+    "upstream": "the owner's fork of the upstream project, or the owner's repository that absorbs the change",
 }
 
 
-def routed_before(run: Path) -> dict[str, Record]:
+def receipt_file(run: Path, key: str) -> Path:
+    return run / "receipts" / (key.replace("/", "_").replace(":", "_") + ".json")
+
+
+def attempts_before(run: Path) -> dict[str, list[Record]]:
     history = sorted(
         (path for path in run.parent.glob("*/plan.json") if path.parent != run),
         key=lambda path: path.stat().st_mtime_ns,
         reverse=True,
     )
-    routed: dict[str, Record] = {}
+    attempts: dict[str, list[Record]] = {}
     for path in history:
-        done = (
-            read(path.parent / "work.json")
-            if (path.parent / "work.json").is_file()
-            else {}
-        )
         for key, decision in read(path)["decisions"].items():
-            result = done.get(key)
+            exit_file = Path(str(receipt_file(path.parent, key)) + ".exit")
             if (
-                decision.get("route")
-                and isinstance(result, dict)
-                and result.get("outcome") == "done"
+                decision.get("attempt")
+                and decision.get("command")
+                and exit_file.is_file()
+                and exit_file.read_text().strip() == "0"
             ):
-                routed.setdefault(
-                    key,
-                    {"updated": decision["updated"], "evidence": result["evidence"]},
+                attempts.setdefault(key, []).insert(
+                    0,
+                    {"cycle": path.parent.name, "chat": decision.get("chat")},
                 )
-    return routed
+    return attempts
 
 
 def lane_need(
@@ -613,7 +542,6 @@ def lane_need(
     repository: Record,
     cycle: str,
     maintenance_free: bool,
-    routed: dict[str, Record],
 ) -> Need:
     key, state, presence, workflow = (
         lane["key"],
@@ -632,13 +560,18 @@ def lane_need(
     }
 
     def route(owner: str, operation: str, subject: str, reading: str) -> Need:
-        prior = routed.get(key)
-        if prior and prior["updated"] == lane["updated"]:
-            return wait(
-                "dependency", f"routed in an earlier cycle: {prior['evidence']}"
-            )
-        work = f"Route the prerequisite of {subject} to {ROUTES[owner]}. Operation: {operation}. Reading: {reading}. Do not clear the block and send nothing to its holder. Record the locator of the routing comment, issue or run as evidence."
-        return {**need, "kind": "work", "work": work, "route": owner}
+        scope = lane["feature"] or lane["work_unit"]
+        return {
+            **need,
+            "kind": "wait",
+            "claim": {
+                "identity": f"prerequisite:{owner}:{scope}",
+                "owner": owner,
+                "operation": operation,
+                "subject": subject,
+                "reading": reading,
+            },
+        }
 
     def blocked_route() -> Need:
         subject = (
@@ -671,14 +604,24 @@ def lane_need(
     def resume(chat: str = "@CHAT@") -> str:
         return worker(checkout, "speckit-flow", "next", run, "--holder", chat)
 
-    def planning(reason: str) -> Need:
-        if value(answers, key, "named"):
-            return wait("planning", evidence(answers, key, "named"))
-        return {
-            **need,
-            "kind": "comment",
-            "command": comment(str(value(answers, key, "issue")), reason),
-        }
+    def planning(operation: str) -> Need:
+        return route(
+            "planning",
+            operation,
+            f"{state} run {run} ({workflow}) in {lane['repository']} {checkout}",
+            "captured lane state",
+        )
+
+    def retest() -> Need:
+        told = (
+            "The prerequisite that the block names is available: "
+            + evidence(answers, key, "resolved")
+            + ". Recheck the original blocked operation. Record speckit-flow unblock "
+            + run
+            + " only with its successful evidence."
+        )
+        line = resume() + " && printf '%s\\n' " + shlex.quote(told)
+        return send("holder" if presence == "idle" else "idle", line)
 
     def review_start() -> Need:
         chosen = value(answers, key, "reviewer")
@@ -724,8 +667,15 @@ def lane_need(
                 subject,
                 "captured lane state",
             )
-        if state == "blocked" and run and presence == "idle" and maintenance_free:
-            return {**need, "kind": "recover", "pick": "holder", "chat": holder}
+        if state == "blocked" and presence != "busy":
+            if value(answers, key, "pause"):
+                return wait("owner_pause", evidence(answers, key, "pause"))
+            if not value(answers, key, "resolved"):
+                return blocked_route()
+            if run and presence == "idle" and maintenance_free:
+                return {**need, "kind": "recover", "pick": "holder", "chat": holder}
+            if run and maintenance_free:
+                return retest()
         return wait(
             "maintenance",
             f"disk-repair {state} at {lane['step']} is owned by the maintenance owner",
@@ -746,20 +696,11 @@ def lane_need(
             return blocked_route()
         if value(answers, key, "pause"):
             return wait("owner_pause", evidence(answers, key, "pause"))
+        if not value(answers, key, "resolved"):
+            return blocked_route()
         if workflow in RESEARCH and presence == "idle":
             return {**need, "kind": "recover", "pick": "holder", "chat": holder}
-        if value(answers, key, "resolved"):
-            proof = evidence(answers, key, "resolved")
-            retest = (
-                "The prerequisite that the block names is available: "
-                + proof
-                + ". Recheck the original blocked operation. Record speckit-flow unblock "
-                + run
-                + " only with its successful evidence."
-            )
-            line = resume() + " && printf '%s\\n' " + shlex.quote(retest)
-            return send("holder" if presence == "idle" else "idle", line)
-        return blocked_route()
+        return retest()
     if state in {"review_pending", "review_failed"}:
         if presence == "idle":
             return send("holder", resume(holder))
@@ -790,8 +731,11 @@ def lane_need(
         if presence == "absent":
             if value(answers, key, "current"):
                 return send("idle", resume())
-            return planning(
-                f"Run {run} ({workflow}, {state}) in {lane['repository']} {checkout} is held by {holder}, which is no longer a chat of the project, and is not the current work of its task: {evidence(answers, key, 'current')}. The feature's planning authority supersedes or retires it."
+            return route(
+                "planning",
+                f"Run {run} is held by {holder}, which is no longer a chat of the project, and is not the current work of its task. The feature's planning authority supersedes or retires it.",
+                f"{state} run {run} ({workflow}) in {lane['repository']} {checkout}",
+                evidence(answers, key, "current"),
             )
         if lane["fresh"] and not repository["busy"]:
             return send("idle", resume())
@@ -972,12 +916,28 @@ def assign(
                 f"{peers[0]} in the same checkout writes {sorted(writes & dict(writing[block])[peers[0]])} this cycle",
             )
             continue
+        if need["kind"] != "new":
+            if need["pick"] in {"holder", "chosen"}:
+                candidates = [need["chat"]]
+            else:
+                candidates = [
+                    chat["chat"]
+                    for chat in chats
+                    if chat["state"] == "idle"
+                    and chat["chat"] not in need.get("exclude", [])
+                ]
+            free = [
+                chat for chat in candidates if f"{project(name)}/{chat}" not in used
+            ]
+            if not free and "fresh" in need:
+                need = {**need, "kind": "new", "line": need["fresh"]}
         if need["kind"] == "new":
             if room <= 0:
-                wait("agents", f"{len(agents)} agents run on the VM")
+                wait("agents", f"{len(agents)} agents run on the VM", need)
                 continue
             room -= 1
             writing.setdefault(block, []).append((need["key"], writes))
+            model = ["--model", need["model"]] if "model" in need else []
             decided[need["key"]] = {
                 **need,
                 "command": shlex.join(
@@ -985,24 +945,13 @@ def assign(
                         "openmath-status",
                         "new",
                         project(name),
-                        "--model",
-                        need["model"],
+                        *model,
                         "--text",
                         need["line"],
                     ]
                 ),
             }
             continue
-        if need["pick"] in {"holder", "chosen"}:
-            candidates = [need["chat"]]
-        else:
-            candidates = [
-                chat["chat"]
-                for chat in chats
-                if chat["state"] == "idle"
-                and chat["chat"] not in need.get("exclude", [])
-            ]
-        free = [chat for chat in candidates if f"{project(name)}/{chat}" not in used]
         if not free:
             hold(
                 "chat_used" if candidates else "no_chat",
@@ -1086,12 +1035,76 @@ def maintenance_need(observed: Record, answers: dict[str, Record]) -> Need | Non
     }
 
 
+def prerequisite_needs(
+    needs: list[Need], observed: Record, attempts: dict[str, list[Record]]
+) -> list[Need]:
+    claims: dict[tuple[str, str], list[Need]] = {}
+    for need in needs:
+        if "claim" in need:
+            claims.setdefault(
+                (need["repository"], str(need["claim"]["identity"])), []
+            ).append(need)
+    starts: list[Need] = []
+    for (name, identity), group in claims.items():
+        key = f"{name}:{identity}"
+        taken = next(
+            (
+                lane
+                for lane in observed["lanes"]
+                if lane["repository"] == name and lane["work_unit"] == identity
+            ),
+            None,
+        )
+        earlier = attempts.get(key, [])
+        last = earlier[-1] if earlier else None
+        if taken:
+            detail = f"prerequisite run {taken['key']} ({taken['workflow']}, {taken['state']}) of {identity} is open; its own lane serves it"
+        else:
+            detail = f"{identity} has no open run; decision {key} of this cycle dispatches it"
+            rows = [
+                f"Prerequisite of {need['claim']['subject']}. Operation: {need['claim']['operation']}. Reading: {need['claim']['reading']}."
+                for need in group
+            ]
+            owner = ROUTES[str(group[0]["claim"]["owner"])]
+            charge = f"Assignment {identity}, attempt {len(earlier) + 1}. Owner: {owner}. Make each prerequisite above available through the owner's workflow in the owner's repositories and verify it at the waiting operation. Do not clear a block and do not resume a waiting run: the cycle resumes each run when its prerequisite holds."
+            if earlier:
+                sent = "; ".join(
+                    f"cycle {attempt['cycle']} to {attempt['chat'] or 'a new chat'}"
+                    for attempt in earlier
+                )
+                charge += f" Earlier attempts ({sent}) left no open run and the prerequisite unavailable. Read what they returned and take a different remedy."
+            checkout = group[0]["checkout"]
+            start = ("speckit-flow", "start", "--workflow", "systemic-investigation")
+            told = " && " + shlex.join(["printf", "%s\\n", *rows, charge])
+            starts.append(
+                {
+                    "key": key,
+                    "repository": name,
+                    "checkout": checkout,
+                    "run_id": None,
+                    "state": "prerequisite",
+                    "kind": "send",
+                    "pick": "idle",
+                    "capacity": True,
+                    "attempt": len(earlier) + 1,
+                    "line": worker(checkout, *start, "--holder", "@CHAT@", identity)
+                    + told,
+                    "fresh": worker(checkout, *start, identity) + told,
+                    "exclude": [last["chat"]] if last and last["chat"] else [],
+                    "order": len(needs) + len(starts),
+                    "writes": [],
+                }
+            )
+        for need in group:
+            need["wait"] = {"kind": "prerequisite", "evidence": detail}
+    return starts
+
+
 def decide(run: Path) -> None:
     observed = read(run / "facts.json")
-    answers: dict[str, Record] = {
-        **read(run / "carried.json"),
-        **(read(run / "answers.json") if (run / "answers.json").is_file() else {}),
-    }
+    answers: dict[str, Record] = (
+        read(run / "answers.json") if (run / "answers.json").is_file() else {}
+    )
     maintenance = maintenance_need(observed, answers)
     active_repair = any(
         lane["workflow"] == MAINTENANCE
@@ -1101,7 +1114,6 @@ def decide(run: Path) -> None:
     )
     maintenance_free = maintenance is None and not active_repair
     needs: list[Need] = []
-    routed = routed_before(run)
     for order, lane in enumerate(observed["lanes"]):
         need = lane_need(
             lane,
@@ -1109,7 +1121,6 @@ def decide(run: Path) -> None:
             observed["repositories"][lane["repository"]],
             run.name,
             maintenance_free,
-            routed,
         )
         written = answers.get(f"{lane['key']}:writes")
         paths = (
@@ -1130,6 +1141,7 @@ def decide(run: Path) -> None:
         need = repository_need(name, repository, answers, observed["lanes"], run, order)
         if need:
             needs.append(need)
+    needs += prerequisite_needs(needs, observed, attempts_before(run))
     reserved = {str(maintenance["chat"])} if maintenance else set()
     decided = assign(needs, observed, reserved, served_ago(run))
     if maintenance:
@@ -1169,13 +1181,7 @@ def decide(run: Path) -> None:
         f"mkdir -p {shlex.quote(str(run / 'receipts'))}",
     ]
     for row in commands:
-        receipt = shlex.quote(
-            str(
-                run
-                / "receipts"
-                / (row["id"].replace("/", "_").replace(":", "_") + ".json")
-            )
-        )
+        receipt = shlex.quote(str(receipt_file(run, row["id"])))
         script.append(
             f'[ "$(cat {receipt}.exit 2>/dev/null)" = 0 ] || {{ ( {row["command"]} ) > {receipt}.out 2> {receipt}.err; printf \'%s\\n\' "$?" > {receipt}.exit; }}'
         )
@@ -1206,9 +1212,7 @@ def check_receipts(run: Path) -> None:
     sent = []
     failed = []
     for row in plan["commands"]:
-        receipt = (
-            run / "receipts" / (row["id"].replace("/", "_").replace(":", "_") + ".json")
-        )
+        receipt = receipt_file(run, row["id"])
         exit_file = Path(str(receipt) + ".exit")
         if not exit_file.is_file():
             errors.append(f"{row['id']} has no recorded exit status; run actions.sh")
@@ -1271,10 +1275,22 @@ def steps_of(run: Path) -> Record:
     return read(run / "state.json")["step_results"]
 
 
-def unchanged(item: Record) -> bool:
+def met(run: Path) -> set[str]:
+    answers: dict[str, Record] = (
+        read(run / "answers.json") if (run / "answers.json").is_file() else {}
+    )
+    return {
+        name.removesuffix(":resolved")
+        for name, answer in answers.items()
+        if name.endswith(":resolved") and answer["value"] is True
+    }
+
+
+def unchanged(item: Record, released: set[str]) -> bool:
     prior = item["prior"]
     return (
         bool(prior)
+        and item["run_id"] not in released
         and prior["updated"] == item["updated"]
         and prior["holder"] == item["holder"]
         and not prior.get("delivery")
@@ -1416,10 +1432,11 @@ def hold_questions(item: Record, available: int) -> list[Question]:
 def holds(run: Path) -> None:
     inspection = steps_of(run)["inspect-holds"]["output"]["data"]
     available = inspection["resources"]["disk"]["available_bytes"]
+    released = met(run)
     questions = [
         question
         for item in inspection["holds"]
-        if not unchanged(item)
+        if not unchanged(item, released)
         for question in hold_questions(item, available)
     ]
     (run / "recover-questions.json").write_text(json.dumps(questions, indent=1))
@@ -1474,9 +1491,10 @@ def compose(run: Path) -> None:
     rows: dict[str, JsonValue] = {}
     sent: dict[tuple[str, str], list[set[str]]] = {}
     retest = False
+    released = met(run)
     for item in inspection["holds"]:
         run_id = item["run_id"]
-        if unchanged(item):
+        if unchanged(item, released):
             rows[run_id] = "unchanged"
             continue
 

@@ -733,7 +733,7 @@ check-allocator-model:
     done
     exit $status
 
-[doc("Model-check the orchestration decision procedure with TLC: Decision and Orchestrator pass; each other config is a witness that the 5.15.0 rules break a property.")]
+[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator and Prerequisite pass; each other config is a witness that the 5.15.0 rules break a property.")]
 check-orchestrator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -747,7 +747,7 @@ check-orchestrator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12; do
+    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         started=$SECONDS

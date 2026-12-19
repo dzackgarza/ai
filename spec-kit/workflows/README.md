@@ -1529,6 +1529,21 @@ uncommitted or untracked file, and a HEAD on a remote branch. It writes
 `.specify/workflows/reclaim.json` beside the lane index: the time, the
 worktrees removed, each worktree kept with the reason, and the free bytes.
 
+A lane whose run is blocked or ended on a prerequisite that it cannot produce
+waits with kind `prerequisite`, and the cycle assigns the prerequisite to an
+agent. `select-lane` decides one `systemic-investigation` run per repository,
+owner and scope, with the work unit `prerequisite:OWNER:SCOPE` (SCOPE is the
+lane's feature, or its work unit when it has no feature). It sends the start
+to a free idle chat of the project, or to a new chat when none is free and
+the VM is under its agent ceiling. The printed text names each waiting run,
+its operation, the owner and the attempt number. A later cycle finds the open
+run by its work unit in the lane index and serves it as an ordinary lane.
+When the index lists no such run and the prerequisite is still unavailable,
+the cycle starts the next attempt in another chat and names the earlier
+attempts. When the driver answers that the prerequisite is available, the
+waiting run gets its resume line, or its holder is recovered and the hold path
+asks its questions again. The cycle writes no comment for a prerequisite.
+
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
