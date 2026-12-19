@@ -1100,8 +1100,7 @@ with the reason for any other entry. Each field has one source:
 The allocator refuses a field that has no source: the domain of a feature that
 has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
 and budget of a mathematical domain; the authority and plan revision of a feature whose issue has no planning
-acceptance; the order of a task list with an `execution order` heading; the
-artifacts of a task with no artifact range under a plan that names a prose
+acceptance; the artifacts of a task with no artifact range under a plan that names a prose
 workflow, or a plan naming more than one prose workflow for that allocation.
 
 The allocator uses the existing rack review authority to authenticate the
