@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -725,6 +726,97 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(again["attempt"], 2, again)
         self.assertIn(identity, again["command"])
         self.assertIn(first, again["line"])
+
+    def test_wait_decisions_do_not_emit_commands(self):
+        feature = "specs/010-source-owner"
+        identity = "prerequisite:environment:" + feature
+        prerequisite = f"{REPOSITORY}:{identity}"
+        repository = "repository:" + REPOSITORY
+        data = held_fleet(
+            blocked_lane(
+                "14bb1eab", "research-task", feature + ":T001", feature=feature
+            )
+        )
+        data["allocations.json"][REPOSITORY] = {
+            "state": "ready",
+            "issue": ISSUE_URL,
+            "action": "start",
+        }
+        data["resources"]["agents"] = [
+            f"chat-capacity-{index:02d}" for index in range(30)
+        ]
+        state, plan = self.decide("cycle:wait-command-filter-full", data)
+        waits = {
+            key: (decision["kind"], decision["wait"]["kind"])
+            for key, decision in plan["decisions"].items()
+        }
+        self.assertEqual(
+            waits,
+            {
+                "14bb1eab": ("wait", "prerequisite"),
+                repository: ("wait", "capacity"),
+                prerequisite: ("wait", "capacity"),
+            },
+            waits,
+        )
+        self.assertEqual(plan["commands"], [], plan["commands"])
+        actions = self.run_directory(state) / "actions.sh"
+        expected_actions = (
+            "\n".join(
+                [
+                    "set -u",
+                    "cd " + shlex.quote(str(Path.cwd())),
+                    "mkdir -p "
+                    + shlex.quote(str(self.run_directory(state) / "receipts")),
+                ]
+            )
+            + "\n"
+        )
+        self.assertEqual(actions.read_text(), expected_actions)
+        self.command("bash", actions)
+        self.assertEqual(self.calls(), [], self.calls())
+        self.assertEqual(
+            json.loads((self.fake / "allocations.json").read_text()),
+            data["allocations.json"],
+        )
+
+        data["resources"]["agents"] = []
+        free_state, free_plan = self.decide("cycle:wait-command-filter-free", data)
+        self.assertEqual(
+            {key: decision["kind"] for key, decision in free_plan["decisions"].items()},
+            {
+                "14bb1eab": "wait",
+                repository: "start",
+                prerequisite: "send",
+            },
+            free_plan["decisions"],
+        )
+        commands = {row["id"]: row["command"] for row in free_plan["commands"]}
+        self.assertEqual(set(commands), {repository, prerequisite})
+        start = free_plan["decisions"][repository]
+        snapshot = self.run_directory(free_state) / "openmath-lanes.json"
+        target = "lean-categories/" + start["chat"]
+        expected_start = (
+            'line="$(speckit-flow allocate --lanes '
+            + shlex.quote(str(snapshot))
+            + f" {REPOSITORY} --holder {start['chat']})"
+            + '" && openmath-status say --if-idle --json '
+            + target
+            + ' "$line"'
+        )
+        self.assertEqual(commands[repository], expected_start)
+        send = free_plan["decisions"][prerequisite]
+        expected_send = shlex.join(
+            [
+                "openmath-status",
+                "say",
+                "--if-idle",
+                "--json",
+                "lean-categories/" + send["chat"],
+                send["line"].replace("@CHAT@", send["chat"]),
+            ]
+        )
+        self.assertEqual(commands[prerequisite], expected_send)
 
     def test_a_prerequisite_with_no_free_idle_chat_starts_in_a_new_chat(self):
         feature = "specs/010-source-owner"
