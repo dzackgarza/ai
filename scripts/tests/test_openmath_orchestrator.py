@@ -426,6 +426,18 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(waiting["wait"]["kind"], "prerequisite", waiting)
         self.assertEqual(plan["decisions"][retirement]["attempt"], 2)
 
+    def test_a_stuck_lane_gets_recovery_instead_of_crashing_selection(self):
+        lane = blocked_lane(
+            "b7ce3208",
+            "owner-sdd",
+            REPOSITORY + "#50",
+            holder=HOLDER,
+            state="stuck",
+            step="git-push-plan-repair",
+        )
+        _, plan = self.decide("cycle:stuck-recovery", held_fleet(lane))
+        self.assertEqual(plan["recover"], ["b7ce3208"], plan)
+
     def test_every_idle_holder_gets_its_next_step_in_the_same_cycle(self):
         lanes = ("05306e39", "d78df40b", "d83af3d9")
         separate = {
@@ -656,7 +668,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         feature = "specs/010-source-owner"
         identity = "prerequisite:source-authority:" + feature
         data = held_fleet(
-            blocked_lane("14bb1eab", "research-task", feature + ":T001", feature=feature)
+            blocked_lane(
+                "14bb1eab", "research-task", feature + ":T001", feature=feature
+            )
         )
         for chat in data["openmath-lanes.json"][REPOSITORY]["chats"]:
             chat["state"] = "busy"
@@ -670,7 +684,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         started = plan["decisions"][f"{REPOSITORY}:{identity}"]
         self.assertEqual((started["kind"], started["attempt"]), ("new", 1), started)
         self.assertTrue(
-            started["command"].startswith("openmath-status new lean-categories --text "),
+            started["command"].startswith(
+                "openmath-status new lean-categories --text "
+            ),
             started,
         )
         self.assertIn(
