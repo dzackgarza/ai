@@ -765,9 +765,15 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "\n".join(
                 [
                     "set -u",
-                    "cd " + shlex.quote(str(Path.cwd())),
+                    "cd " + shlex.quote(str(self.workspace)),
                     "mkdir -p "
-                    + shlex.quote(str(self.run_directory(state) / "receipts")),
+                    + shlex.quote(
+                        str(
+                            (self.run_directory(state) / "receipts").relative_to(
+                                self.workspace
+                            )
+                        )
+                    ),
                 ]
             )
             + "\n"
@@ -798,7 +804,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         target = "lean-categories/" + start["chat"]
         expected_start = (
             'line="$(speckit-flow allocate --lanes '
-            + shlex.quote(str(snapshot))
+            + shlex.quote(str(snapshot.relative_to(self.workspace)))
             + f" {REPOSITORY} --holder {start['chat']})"
             + '" && openmath-status say --if-idle --json '
             + target

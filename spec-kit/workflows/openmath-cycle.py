@@ -1157,7 +1157,7 @@ def decide(run: Path) -> None:
     commands = [
         {"id": key, "command": need["command"]}
         for key, need in decided.items()
-        if need.get("command")
+        if need["kind"] in {"send", "recover", "start", "new"} and need.get("command")
     ]
     work = [
         {"id": key, "work": need["work"]}
