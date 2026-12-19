@@ -81,6 +81,9 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         after_publication=None,
         before_publication=None,
         host=PRODUCTION_HOST,
+        pulled_primary=False,
+        repeated=False,
+        verified=(),
     ):
         with tempfile.TemporaryDirectory(
             prefix="ai-install-delivered-", dir="/dev/shm"
@@ -177,9 +180,14 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                     "unauthorized scope\n"
                 )
             self.command("git", "add", "--", regression, cwd=candidate)
+            if repeated:
+                (candidate / regression).write_text("final regression\n")
+                (primary / regression).write_text("final regression\n")
+            if pulled_primary:
+                after_publication = 'git -C "$REPO" pull -q --ff-only "$(git remote get-url origin)" main'
             unit = primary / "dotfiles/systemd/openmath-cycle.service"
             timer = primary / "dotfiles/systemd/openmath-cycle.timer"
-            if not clean_primary:
+            if not clean_primary and not pulled_primary:
                 (primary / SOURCE).write_text(initial)
                 (primary / SOURCE).chmod(0o751)
                 unit.write_text("foreign unit bytes\n")
@@ -550,6 +558,11 @@ steps:
                         (primary / scope_regression_file).read_bytes(),
                         (candidate / scope_regression_file).read_bytes(),
                     )
+                install_stdout = state["step_results"]["install-delivered"]["output"][
+                    "stdout"
+                ]
+                for path in verified:
+                    self.assertRegex(install_stdout, rf"(?m)^{path} \S+ \d+ verified$")
                 if self_delivery:
                     self.assertEqual(
                         (primary / "justfile").read_bytes(),
@@ -560,6 +573,10 @@ steps:
                         implementation.read_bytes(),
                     )
                     self.assertEqual((primary / SOURCE).read_text(), initial)
+                elif pulled_primary:
+                    self.assertEqual(
+                        (primary / SOURCE).read_bytes(), (candidate / SOURCE).read_bytes()
+                    )
                 else:
                     self.assertEqual((primary / SOURCE).read_text(), portable(ACCEPTED))
             else:
@@ -620,6 +637,18 @@ steps:
             True,
             before_publication=f"sed -i 's/OpenMath cycle/Concurrent run/' {SOURCE} && git commit -qm 'concurrent run' -- {SOURCE}",
         )
+
+    def test_pulled_primary_verifies_after_another_run_rewrote_the_same_line(self):
+        self.replay(
+            portable(BASE),
+            True,
+            before_publication=f"sed -i 's/def api_request/def api_text/' {SOURCE} && git commit -qm 'concurrent run' -- {SOURCE}",
+            pulled_primary=True,
+            verified=(SOURCE, REAPER_TEST),
+        )
+
+    def test_repeated_install_of_two_commits_to_one_line_verifies(self):
+        self.replay(portable(BASE), True, repeated=True, verified=(REAPER_TEST,))
 
     def test_missing_native_authority_refuses(self):
         self.replay(portable(BASE), False, missing_authority=True)
