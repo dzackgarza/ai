@@ -880,24 +880,30 @@ def seal_command(run_dir: Path) -> None:
 
 def verify_command(run_dir: Path) -> None:
     record = DeliveryRecord.model_validate_json(_read_json(run_dir / "delivery.json"))
+    sealed = SealedCommission.model_validate_json(_read_json(run_dir / "commission.json"))
+    if canonical_commission_sha256(sealed.commission) != sealed.sha256:
+        raise ValueError("The commission seal does not match its contents")
+    delivery = sealed.commission.delivery
+    remote = delivery.remote if isinstance(delivery, NativeMainDelivery) else "origin"
+    git = ["git", "-C", str(sealed.commission.checkout.root)]
     subprocess.run(
-        ["git", "fetch", "origin", "refs/heads/main"],
+        [*git, "fetch", "--", remote, "refs/heads/main"],
         check=True,
         capture_output=True,
         text=True,
     )
     fetched = subprocess.check_output(
-        ["git", "rev-parse", "FETCH_HEAD"], text=True
+        [*git, "rev-parse", "FETCH_HEAD"], text=True
     ).strip()
     ancestor = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", record.tested_sha.root, "FETCH_HEAD"]
+        [*git, "merge-base", "--is-ancestor", record.tested_sha.root, fetched]
     )
     if ancestor.returncode != 0:
         raise ValueError("The tested revision is not on the fetched main ref")
     verification = DeliveryVerification(
         tested_sha=record.tested_sha,
         published_sha=record.published_sha,
-        remote="origin",
+        remote=remote,
         fetched_revision=GitRevision(fetched),
         tested_sha_is_ancestor=True,
         consumer_evidence=record.consumer_evidence,
