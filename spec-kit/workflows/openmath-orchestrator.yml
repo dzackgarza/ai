@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.2.0
+  version: 6.3.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
     compute every lane's and every held run's action deterministically and take all actions of the cycle
     together.
@@ -62,7 +62,9 @@ steps:
     message: |-
       Answer each question below from what you read. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
 
-      Write answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`. VALUE is true or false for bool, one listed option for enum, and a nonempty string for locator and text. The evidence locator names what you read: a file path with its line, a comment URL, or a chat turn. Leave out a question whose condition does not hold. When check-answers reports an error, correct answers.json and run `speckit-flow resume {{ context.run_id }}`.
+      Group the current questions.json by repository. In parallel, use local `general` subagents to read the evidence for disjoint groups and return keyed answers with locators. Include the disk question once when present. Give each reader this run's directory and precise scope. Never delegate a gate, dispatch, worker edit or research assignment. Check the readings against current facts. Use one local `general` writer for the file, preserving accepted entries when correcting a group.
+
+      Have that writer save answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`. VALUE is true or false for bool, one listed option for enum, and a nonempty string for locator and text. The evidence locator names what you read: a file path with its line, a comment URL, or a chat turn. Leave out a question whose condition does not hold. When check-answers reports an error, have that writer correct answers.json. You then run `speckit-flow resume {{ context.run_id }}`.
 
       {{ steps.collect.output.data.questionnaire }}
 
@@ -97,7 +99,7 @@ steps:
 
       {{ steps.select-lane.output.data.listing }}
 
-      Do each work item below on this host and record its result in work.json of this cycle's run directory, keyed by item ID, as `{"outcome": "done" or "obstacle", "evidence": "LOCATOR"}`:
+      Perform each host item below under its existing authority through bounded local `general` delegation. Check the result at the named operation. An unavailable capability leaves the item an obstacle. Never give a helper authority to dispatch, unblock a run or perform a research assignment. Have one local `general` writer record the checked results in work.json of this cycle's run directory, keyed by item ID, as `{"outcome": "done" or "obstacle", "evidence": "LOCATOR"}`:
 
       {{ steps.select-lane.output.data.tasks }}
 
@@ -234,7 +236,9 @@ steps:
 
         For the next source, name the exact first source and declaration, the next consuming declaration after a partial result, or for a wrong premise the owning issue correction, the primary source locator and the distinction to test in the actual target. For a missing definition name the fully qualified declaration with its module, source, Lean type and consuming expression. Missing definitions go to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Never clear a worker block. A completed download alone does not establish a usable toolchain. For a blocked maintenance run, only the shared environment owner's provider check, printed for this run and provider UID, establishes the prerequisite; host checks and inventory do not.
 
-        Write recover-answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/recover-answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`, with the types and conditions of answers.json. When compose reports an error, correct recover-answers.json and run `speckit-flow resume {{ context.run_id }}`.
+        Group recover-questions.json by repository. In parallel, use local `general` subagents for disjoint evidence readings only. Each returns keyed answers with locators. Check them against the exact held occurrence. Use one local `general` writer for the file and keep accepted entries when correcting a group.
+
+        Have that writer save recover-answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/recover-answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`, with the types and conditions of answers.json. When compose reports an error, have that writer correct recover-answers.json. You then run `speckit-flow resume {{ context.run_id }}`.
 
         {{ steps.ask-holds.output.data.questionnaire }}
 
