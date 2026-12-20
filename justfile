@@ -730,7 +730,11 @@ test-install-managed-trash case="":
 test-openmath-cycle-reap case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
-[doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
+[doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
+check-workflow-proofs: check-allocator-model check-orchestrator-model
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh"
+
+[doc("Model-check the allocator with TLC: Allocator and Independent pass; each other config is a witness that the property fails without its mechanism.")]
 check-allocator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -744,7 +748,7 @@ check-allocator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
+    for row in Allocator:0 Independent:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
@@ -757,7 +761,7 @@ check-allocator-model:
     done
     exit $status
 
-[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator and Prerequisite pass; each other config is a witness that the 5.15.0 rules break a property.")]
+[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator Prerequisite and Research pass; negative controls must fail.")]
 check-orchestrator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -771,7 +775,7 @@ check-orchestrator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
+    for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         started=$SECONDS

@@ -78,6 +78,11 @@ class MathAssignment(Contract):
         return value
 
 
+class ProofAssignment(Contract):
+    solution_module: LeanName
+    budget: Annotated[str, Field(pattern=r"^([1-9]|1[0-9]|20)$")]
+
+
 class StatementDefinition(MathAssignment):
     lean_project: Path
     statement_module: LeanName

@@ -416,7 +416,7 @@ class AllocateTest(unittest.TestCase):
         refused = self.allocate(SAGE, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
 
-    def test_a_held_task_leaves_a_task_that_does_not_wait_for_it_to_start(self):
+    def independent_tasks(self):
         tasks = self.home / "independent-tasks.md"
         tasks.write_text(
             (FIXTURES / "allocate/tasks.md")
@@ -432,6 +432,20 @@ class AllocateTest(unittest.TestCase):
             "T001",
             "research-infrastructure",
         )
+
+    def test_a_refused_start_leaves_an_independent_task_ready(self):
+        self.independent_tasks()
+        self.refuse_task_start("research-infrastructure")
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(entry["action"]["task"], "T003", entry)
+        words = shlex.split(self.allocate(SAGE, "--holder", "chat-a").stdout)
+        self.assertEqual(words[-1], f"{SAGE_FEATURE}:T003", words)
+
+    def test_a_held_task_leaves_a_task_that_does_not_wait_for_it_to_start(self):
+        self.independent_tasks()
         self.run_record(
             self.checkout,
             HELD,
@@ -922,7 +936,7 @@ class AllocateTest(unittest.TestCase):
             )
         )
 
-    def refuse_mathematical_start(self):
+    def refuse_task_start(self, domain):
         self.integrate(self.checkout)
         refused = self.command(
             self.runner,
@@ -936,7 +950,7 @@ class AllocateTest(unittest.TestCase):
             "--plan-revision",
             self.plan,
             "--domain",
-            "qual-corpus",
+            domain,
             "--authority",
             SAGE_AUTHORITY,
             "--allocation",
@@ -960,7 +974,7 @@ class AllocateTest(unittest.TestCase):
             "T001",
             "qual-corpus",
         )
-        reason = self.refuse_mathematical_start()
+        reason = self.refuse_task_start("qual-corpus")
         self.command(self.runner, "lanes", cwd=self.checkout)
         lanes = json.loads(
             (self.checkout / ".specify/workflows/lanes.json").read_text()
@@ -1028,6 +1042,20 @@ class AllocateTest(unittest.TestCase):
             ("not_ready", STATEMENT_CHECKOUT, f"{RESEARCH_FEATURE}:T001", reason),
             entry,
         )
+        runs = statement_checkout / ".specify/workflows/runs"
+        replacement = json.loads((runs / STATEMENT / "state.json").read_text())
+        replacement["run_id"] = COMPLETED
+        replacement["inputs"]["supersedes"] = STATEMENT
+        (runs / COMPLETED).mkdir()
+        (runs / COMPLETED / "state.json").write_text(json.dumps(replacement))
+        self.cycle = self.home / "replacement"
+        self.cycle.mkdir()
+        self.snapshot = self.cycle / "openmath-lanes.json"
+        self.publish(RESEARCH, checkout)
+        self.allocate()
+        entry = self.allocations()[RESEARCH]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(entry["action"]["statement_run"], COMPLETED, entry)
 
     def test_independent_work_continues_during_environment_failure(self):
         self.sage()
@@ -1039,7 +1067,7 @@ class AllocateTest(unittest.TestCase):
             "T001",
             "qual-corpus",
         )
-        reason = self.refuse_mathematical_start()
+        reason = self.refuse_task_start("qual-corpus")
         self.publish(SAGE, self.checkout)
         sage_snapshot = json.loads(self.snapshot.read_text())[SAGE]
         second = "dzackgarza/sage-extensions"
@@ -1254,6 +1282,48 @@ class AllocateTest(unittest.TestCase):
                 },
             },
         )
+
+    def test_a_producer_in_another_checkout_cannot_compete_for_the_same_proof(self):
+        checkout = self.research()
+        self.completed_statement_run(checkout, recorded=True)
+        directory = Path(".specify/workflows/runs")
+        original = checkout / STATEMENT_CHECKOUT / directory / STATEMENT / "state.json"
+        second = json.loads(original.read_text())
+        second["run_id"] = COMPLETED
+        copy = checkout / directory / COMPLETED
+        copy.mkdir(parents=True)
+        (copy / "state.json").write_text(json.dumps(second))
+        self.publish(RESEARCH, checkout)
+        self.allocate()
+        entry = self.allocations()[RESEARCH]
+        self.assertEqual(entry["state"], "not_ready", entry)
+        for producer in (STATEMENT, COMPLETED):
+            self.assertIn(producer, json.dumps(entry))
+
+    def test_the_receiver_rejects_changes_to_a_recorded_assignment(self):
+        checkout = self.research()
+        self.completed_statement_run(checkout, recorded=True)
+        producer = checkout / STATEMENT_CHECKOUT
+        self.integrate(producer)
+        self.publish(RESEARCH, checkout)
+        self.allocate()
+        line = self.allocate(RESEARCH, "--holder", "chat-a").stdout
+        command = shlex.split(line.removeprefix(PREFIX.format(STATEMENT_CHECKOUT)))
+        self.assertEqual(command[0], "speckit-flow")
+        for flag, value in (
+            ("--solution-module", SOLUTION_MODULE + "Other"),
+            ("--budget", "7"),
+        ):
+            with self.subTest(flag=flag):
+                args = command[1:]
+                args[args.index(flag) + 1] = value
+                refused = self.command(self.runner, *args, cwd=producer, ok=False)
+                self.assertNotEqual(refused.returncode, 0, refused)
+                self.assertIn("solution module and budget must equal", refused.stderr)
+                self.assertEqual(
+                    [p.name for p in (producer / ".specify/workflows/runs").iterdir()],
+                    [STATEMENT],
+                )
 
     def test_a_statement_run_without_its_proof_assignment_does_not_start_the_task(self):
         checkout = self.research()

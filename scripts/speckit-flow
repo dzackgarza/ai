@@ -22,6 +22,7 @@ import tempfile
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 from collections.abc import Callable, Iterator
 from typing import TypeVar
@@ -30,7 +31,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from lean_actions import (
     AcceptedStatementReview, CheckedProofResult, CheckedReduction, ComparatorInputs, Decomposition, GateChoice,
-    MathAssignment, NativeRun, PreparedReview, ProofBinding,
+    MathAssignment, NativeRun, PreparedReview, ProofAssignment, ProofBinding,
     ProofExport, PublicationResult, ReadyResult, ReviewedStatement, ShellOutput,
     StatementBinding, StatementDefinition, StatementReviewRecord, check_reduction, compare_proof,
 )
@@ -213,10 +214,34 @@ def reviewed_statement(state: NativeRun) -> ReviewedStatement:
     return ReviewedStatement(statement=statement, publication=review.publication)
 
 
-def statement_output(run_id: str, assignment: MathAssignment) -> ReviewedStatement:
+def proof_assignment(state: NativeRun) -> ProofAssignment:
+    if state.workflow_id != "research-plan" or state.inputs.get("domain") not in MATHEMATICAL_DOMAINS:
+        raise SystemExit("Only a mathematical statement producer assigns its proof.")
+    completed_shell(state, "verify-statement-publication", PublicationResult)
+    try:
+        return ProofAssignment.model_validate_json((run_directory(state.run_id) / "proof.json").read_text())
+    except (OSError, ValidationError) as error:
+        raise SystemExit(f"Invalid proof.json for {state.run_id}: {error}") from error
+
+
+def recorded_assignment(state: NativeRun) -> ProofAssignment:
+    try:
+        return completed_shell(state, "record-proof-assignment", ProofAssignment)
+    except (KeyError, ValidationError) as error:
+        raise SystemExit(f"The statement run {state.run_id} lacks a valid proof assignment.") from error
+
+
+def statement_output(run_id: str, assignment: MathAssignment, proof: ProofAssignment) -> ReviewedStatement:
     state = run_state(run_id)
     if state.workflow_id != "research-plan" or state.status != "completed":
         raise SystemExit("Mathematical proof requires a completed statement workflow.")
+    if state.run_id != run_id:
+        raise SystemExit("The statement run identifier changed.")
+    if any(json.loads(path.read_text())["inputs"].get("supersedes") == run_id
+           for path in run_directory(run_id).parent.glob("*/state.json")):
+        raise SystemExit("The statement run has been superseded.")
+    if recorded_assignment(state) != proof:
+        raise SystemExit("The solution module and budget must equal the completed statement run’s proof assignment.")
     source = statement_inputs(state)
     if (source.binding.feature_directory, source.binding.task_ids, source.binding.plan_revision, source.binding.domain) != (assignment.feature_directory, assignment.task_ids, assignment.plan_revision, assignment.domain):
         raise SystemExit("The completed statement workflow belongs to a different assigned task or approved revision.")
@@ -245,7 +270,9 @@ def proof_inputs(state: NativeRun) -> ProofBinding:
         if not ready.ready:
             raise SystemExit("The approved task allocation changed: " + ready.reason)
     assignment = MathAssignment.model_validate_json(json.dumps({key: inputs[key] for key in ASSIGNMENT_INPUTS}))
-    reviewed = statement_output(inputs["statement_run"], assignment)
+    reviewed = statement_output(inputs["statement_run"], assignment, ProofAssignment(
+        solution_module=inputs["solution_module"], budget=inputs["attempt_budget"],
+    ))
     statement = reviewed.statement
     result = ProofBinding(
         project=statement.project, statement_module=statement.statement_module,
@@ -411,6 +438,32 @@ def retired_mathematical_task(state: dict) -> bool:
         and run_inputs(state["run_id"]).get("domain") in MATHEMATICAL_DOMAINS
         and "statement_run" not in definition(state["run_id"]).get("inputs", {})
     )
+
+
+def legacy_statement(state: dict, inputs: dict) -> bool:
+    if state["workflow_id"] != "research-plan" or inputs.get("domain") not in MATHEMATICAL_DOMAINS:
+        return False
+    run_id = state["run_id"]
+    directory = run_directory(run_id)
+    if inputs.get("block_reason") or (directory / "block").exists() or state["status"] in {"running", "pending"}:
+        return False
+    if not (directory / "workflow.yml").is_file():
+        return False
+    try:
+        steps = definition(run_id)["steps"]
+    except (SystemExit, KeyError):
+        return False
+    route = next((step for step in steps if step.get("id") == "mathematical-statement-route"), {})
+    body = route.get("then", [])
+    if [step.get("id") for step in body] != [
+        "capture-mathematical-plan", "bind-lean-statement", "statement-fidelity",
+        "require-reviewed-statement", "publish-statement", "verify-statement-publication",
+    ]:
+        return False
+    return [step.get("id") for step in body[2].get("steps", [])] == [
+        "formalize-statement", "retain-statement-request", "check-lean-statement", "check-premises",
+        "prepare-statement-review", "await-statement-review", "review-statement",
+    ]
 
 
 def work_identity(value: str) -> str:
@@ -923,10 +976,10 @@ def unit_scope(inputs: dict) -> tuple[str, str]:
     )
 
 
-def start_binding(workflow: str, plan_revision: str | None, domain: str | None, authority: str | None, supersede: str | None) -> dict:
+def start_binding(workflow: str, plan_revision: str | None, domain: str | None, authority: str | None, supersede: str | None, statement_run: str | None = None) -> dict:
     return {
         "workflow": workflow, "plan_revision": plan_revision or "", "domain": domain or "",
-        "authority": authority or "", "supersede": supersede or "",
+        "authority": authority or "", "supersede": supersede or "", "statement_run": statement_run or "",
     }
 
 
@@ -946,7 +999,7 @@ def record_refusal(args: argparse.Namespace, reason: str) -> None:
     refused = json.loads(path.read_text()) if path.is_file() else {}
     refused[identity] = {
         "workflow": args.workflow, "feature": feature, "tasks": tasks,
-        "binding": start_binding(args.workflow, args.plan_revision, args.domain, args.authority, args.supersede),
+        "binding": start_binding(args.workflow, args.plan_revision, args.domain, args.authority, args.supersede, args.statement_run),
         "reason": reason, "time": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     path.write_text(json.dumps(refused, indent=1, sort_keys=True) + "\n")
@@ -1107,10 +1160,23 @@ def native_main_reclaim_reason(worktree: Path) -> str | None:
 def held(worktree: Path) -> str:
     if Path.cwd().is_relative_to(worktree):
         return "this command runs in it"
+    required, released = set(), set()
     for record in sorted(worktree.glob("**/.specify/workflows/runs/*/state.json")):
         state = json.loads(record.read_text())
         if state["status"] != "completed":
             return f"run {state['run_id']} is {state['status']}"
+        source = state.get("inputs", {})
+        if state.get("workflow_id") not in {"research-plan", "research-task"} or source.get("domain") not in MATHEMATICAL_DOMAINS:
+            continue
+        scope = (record.parent.parent, source["feature_directory"], source["task_ids"], source["domain"])
+        if state["workflow_id"] == "research-plan":
+            required.add((*scope, source["plan_revision"], state["run_id"]))
+            if source.get("supersedes"):
+                released.add((*scope, source["plan_revision"], source["supersedes"]))
+        elif state["workflow_id"] == "research-task" and source.get("statement_run"):
+            released.add((*scope, source["plan_revision"], source["statement_run"]))
+    if pending := required - released:
+        return f"statement {min(pending)[-1]} is retained for its proof"
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=worktree, text=True).strip():
         return "it has uncommitted or untracked files"
     governed = native_main_reclaim_reason(worktree)
@@ -1140,6 +1206,26 @@ def reclaim() -> dict:
     return report
 
 
+def research_binding(state: dict) -> dict:
+    inputs = state["inputs"]
+    record = {
+        "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": inputs["feature_directory"],
+        "tasks": inputs.get("task_ids", ""), "domain": inputs["domain"], "supersedes": inputs.get("supersedes", ""),
+        "plan_revision": inputs.get("plan_revision", ""), "status": state["status"],
+    }
+    if state["workflow_id"] == "research-plan" and inputs["domain"] in MATHEMATICAL_DOMAINS:
+        record.update({key: inputs.get(key, "") for key in ("work_unit", "lean_project", "statement_module", "proposition")})
+        record["authority"] = inputs.get("plan_authority", "")
+        if state["step_results"].get("record-proof-assignment", {}).get("status") == "completed":
+            try:
+                record.update(recorded_assignment(NativeRun.model_validate(state)).model_dump())
+            except (SystemExit, ValidationError) as error:
+                record["assignment_error"] = str(error)
+        elif state["status"] == "completed" and legacy_statement(state, inputs):
+            record["legacy_statement"] = True
+    return record
+
+
 def publish_lanes() -> None:
     root = index_root()
     common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root, text=True).strip())
@@ -1157,12 +1243,7 @@ def publish_lanes() -> None:
     for entry in runs:
         if entry["workflow"] == "review" and Path(entry["request"]).parts[-3] in retired:
             entry["state"] = "retired_workflow"
-    bindings = [
-        {
-            "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": state["inputs"]["feature_directory"],
-            "tasks": state["inputs"].get("task_ids", ""), "domain": state["inputs"]["domain"],
-            "plan_revision": state["inputs"].get("plan_revision", ""), "status": state["status"],
-        }
+    bindings = [research_binding(state)
         for state in states if state["workflow_id"] in {"research-task", "research-plan"} and state["inputs"].get("feature_directory")
     ]
     for state in states:
@@ -1170,7 +1251,7 @@ def publish_lanes() -> None:
         if state["workflow_id"] in PROSE_WORKFLOWS and match and match[3]:
             bindings.append({
                 "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": match[1], "tasks": match[2],
-                "artifact": match[3], "status": state["status"],
+                "artifact": match[3], "status": state["status"], "supersedes": state["inputs"].get("supersedes", ""),
             })
     refused = Path(".specify/workflows/refused.json")
     for identity, refusal in (json.loads(refused.read_text()) if refused.is_file() else {}).items():
@@ -1278,7 +1359,7 @@ def acceptance(repository: str, issue: dict) -> dict | Stop:
 
 def refused_start(refusals: list[dict], work_unit: str, binding: dict, accepted: Callable[[], dict | Stop]) -> Stop | None:
     for refusal in refusals:
-        if refusal["work_unit"] != work_unit or refusal["binding"] != binding:
+        if refusal["work_unit"] != work_unit or {"statement_run": "", **refusal["binding"]} != binding:
             continue
         comment = accepted()
         if isinstance(comment, Stop):
@@ -1446,6 +1527,79 @@ def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes
     return owning, repo, owner, shown(repo, f"{owner}/tasks.md"), order, selected
 
 
+def mathematical_action(
+    repository: str, issue: dict, feature: str, task: str, revision: str, domain: str, authority: str,
+    open_runs: list[tuple[str, dict]], refusals: list[dict], bindings: dict, accepted: dict,
+) -> dict | Stop:
+    unit = f"{feature}:{task}"
+    indexed = {}
+    for checkout, records in bindings.items():
+        replaced = {r["supersedes"] for r in records if r.get("supersedes")}
+        for row in records:
+            if (row["run_id"] not in replaced and row["feature"] == feature
+                    and row["tasks"] == task and row.get("domain") == domain):
+                indexed[checkout, row["run_id"]] = row
+    producers = [
+        {"checkout": checkout, **{k: v for k, v in r.items() if k != "supersedes" or v}}
+        for (checkout, _), r in indexed.items()
+        if r["workflow"] == "research-plan" and r["plan_revision"] == revision
+    ]
+
+    def unavailable(reason: str) -> Stop:
+        return stop(f"{unit} at {revision}: {reason}", statement_runs=producers)
+
+    completed = [r for r in producers if r["status"] == "completed"]
+    if len(completed) > 1:
+        return unavailable("ambiguous completed statement producers")
+    ended, previous = [], []
+    for checkout, entry in open_runs:
+        if task not in entry["tasks"].split(",") or entry["workflow"] not in {"research-task", "research-plan"}:
+            continue
+        row = indexed.get((checkout, entry["run_id"]))
+        if not row or row["workflow"] != entry["workflow"]:
+            return unavailable(f"cannot bind {entry['run_id']} in {checkout} to this ordered assignment")
+        if row["workflow"] == "research-plan":
+            if row["plan_revision"] == revision and entry["state"] == "retired_workflow":
+                ended.append((entry["updated"], dict(row, checkout=checkout)))
+            continue
+        unsettled = entry["state"] == "unsettled" and row["plan_revision"] != revision
+        retired = entry["state"] == "retired_workflow" and row["plan_revision"] == revision
+        if not (unsettled or retired):
+            return stop(f"{entry['run_id']} holds {unit} at {revision}", held_by=[dict(entry, checkout=checkout)])
+        previous.append((entry["updated"], checkout, row["run_id"]))
+    action = {"task": task, "plan_revision": revision, "domain": domain, "authority": authority}
+    if completed and not completed[0].get("legacy_statement"):
+        producer = completed[0]
+        try:
+            proof = ProofAssignment(solution_module=producer.get("solution_module"), budget=producer.get("budget"))
+        except ValidationError:
+            return unavailable(f"{producer['run_id']} has no valid proof assignment")
+        action.update(kind="start", checkout=producer["checkout"], statement_run=producer["run_id"], **proof.model_dump())
+        if previous:
+            if len({p[1] for p in previous} | {producer["checkout"]}) != 1:
+                return unavailable("proof predecessor and statement require different checkouts")
+            previous.sort(reverse=True)
+            if len(previous) > 1 and previous[0][0] == previous[1][0]:
+                return unavailable("ambiguous proof predecessors")
+            action["supersede"] = previous[0][2]
+        workflow = "research-task"
+    elif completed or ended:
+        ended.sort(key=lambda pair: pair[0], reverse=True)
+        if (completed and ended) or (len(ended) > 1 and ended[0][0] == ended[1][0]):
+            return unavailable("ambiguous statement predecessors")
+        producer = completed[0] if completed else ended[0][1]
+        required = ("checkout", "work_unit", "authority", "lean_project", "statement_module", "proposition")
+        if not all(producer.get(key) for key in required):
+            return unavailable(f"missing producer inputs for {producer['run_id']}")
+        action.update(kind="statement", supersede=producer["run_id"], **{k: producer[k] for k in required})
+        unit, workflow = producer["work_unit"], "research-plan"
+    else:
+        binding = start_binding("research-task", revision, domain, authority, None)
+        return refused_start(refusals, unit, binding, lambda: accepted) or unavailable("no eligible statement producer")
+    binding = start_binding(workflow, revision, domain, action["authority"], action.get("supersede"), action.get("statement_run"))
+    return refused_start(refusals, unit, binding, lambda: accepted) or {"feature": feature, "action": action}
+
+
 def feature_action(
     repository: str, issue: dict, repo: Path, feature: str, task_list: bytes,
     order: list[str], selected: str | None, lanes: dict, bindings: dict,
@@ -1460,11 +1614,16 @@ def feature_action(
     refusals = [{"checkout": checkout, **entry} for checkout, entry in entries if entry["status"] == "refused"]
     unheld, held = run_holds(open_runs)
     active = [(checkout, entry) for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld]
-    held_tasks = {task for _, entry in active for task in entry["tasks"].split(",") if task}
-    held_artifacts = {
-        (entry["tasks"], match[3]) for _, entry in active
-        if entry["workflow"] in PROSE_WORKFLOWS and (match := FEATURE_UNIT.fullmatch(entry["work_unit"])) and match[3]
-    }
+    held_tasks = set()
+    held_artifacts = set()
+    for _, entry in active:
+        if entry["state"] == "unsettled" and runs.get(entry["run_id"], {}).get("domain") in MATHEMATICAL_DOMAINS:
+            continue
+        match = FEATURE_UNIT.fullmatch(entry["work_unit"])
+        if entry["workflow"] in PROSE_WORKFLOWS and match and match[3]:
+            held_artifacts.add((entry["tasks"], match[3]))
+        else:
+            held_tasks.update(task for task in entry["tasks"].split(",") if task)
     if unheld:
         def position(entry: dict) -> int:
             first = entry["tasks"].split(",")[0]
@@ -1497,7 +1656,12 @@ def feature_action(
     extensions = EXTENSIONS.search(plan_text)
     if per_artifact and not extensions:
         return stop(f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow and names no public source extensions")
+    first_wait = None
     if per_artifact:
+        @cache
+        def planning_acceptance() -> dict | Stop:
+            return acceptance(repository, issue)
+
         for task in free:
             artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")) if extensions else ())
             if isinstance(artifacts, Stop):
@@ -1514,23 +1678,21 @@ def feature_action(
             uncovered = [path for path in artifacts if path not in covered]
             if not uncovered:
                 return stop(f"each artifact of {task} of {feature} has a completed prose run, and {task} is not checked")
-            remaining = [path for path in uncovered if (task, path) not in held_artifacts]
-            if not remaining:
-                continue
-            action = {"kind": workflow, "checkout": ".", "task": task, "artifact": remaining[0]}
-            unit = f"{feature}:{task}:{remaining[0]}"
-            superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit and entry["workflow"] in PROSE_WORKFLOWS)
-            if superseded:
-                action.update(kind=superseded[1]["workflow"], checkout=superseded[0], supersede=superseded[1]["run_id"])
-            refused = refused_start(refusals, unit, start_binding(action["kind"], None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
-            return refused or {"feature": feature, "action": action}
-        return stop(f"an open run holds {feature}:{candidates[0]}", held_by=held)
-    task = free[0]
-    artifacts = artifact_range(repo, task_list, task, ())
-    if isinstance(artifacts, Stop):
-        return artifacts
-    if artifacts:
-        return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
+            for artifact in uncovered:
+                if (task, artifact) in held_artifacts:
+                    continue
+                action = {"kind": workflow, "checkout": ".", "task": task, "artifact": artifact}
+                unit = f"{feature}:{task}:{artifact}"
+                superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit and entry["workflow"] in PROSE_WORKFLOWS)
+                if superseded:
+                    action.update(kind=superseded[1]["workflow"], checkout=superseded[0], supersede=superseded[1]["run_id"])
+                refused = refused_start(refusals, unit, start_binding(action["kind"], None, None, None, action.get("supersede")), planning_acceptance)
+                if not refused:
+                    return {"feature": feature, "action": action}
+                if "refused" not in refused.fields:
+                    return refused
+                first_wait = first_wait or refused
+        return first_wait or stop(f"an open run holds {feature}:{candidates[0]}", held_by=held)
     accepted = acceptance(repository, issue)
     if isinstance(accepted, Stop):
         return accepted
@@ -1550,22 +1712,32 @@ def feature_action(
     revision = REVIEWED.search(accepted["body"])
     if not revision:
         return stop(f"{authority} has no line Reviewed revision: `SHA`")
-    refusal = plan_refusal(review, repo, feature, task, revision[1])
-    if refusal:
-        return stop(f"plan check of {feature}:{task} at {revision[1]}: {refusal}")
-    action = {"kind": "start", "checkout": ".", "task": task, "plan_revision": revision[1], "domain": domain, "authority": authority}
-    superseded = latest_ended(open_runs, lambda entry: task in entry["tasks"].split(","))
-    if superseded:
-        action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
-    refused = refused_start(refusals, f"{feature}:{task}", start_binding("research-task", revision[1], domain, authority, action.get("supersede")), lambda: accepted)
-    if refused:
-        return refused
-    if domain in MATHEMATICAL_DOMAINS:
-        return stop(
-            f"{feature} has the mathematical domain {domain}; no artifact states its "
-            "--lean-project, --statement-module, --proposition, --solution-module and --budget"
-        )
-    return {"feature": feature, "action": action}
+    for task in free:
+        artifacts = artifact_range(repo, task_list, task, ())
+        if isinstance(artifacts, Stop):
+            return artifacts
+        if artifacts:
+            return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
+        refusal = plan_refusal(review, repo, feature, task, revision[1])
+        if refusal:
+            return stop(f"plan check of {feature}:{task} at {revision[1]}: {refusal}")
+        if domain in MATHEMATICAL_DOMAINS:
+            result = mathematical_action(
+                repository, issue, feature, task, revision[1], domain, authority, open_runs, refusals, bindings, accepted,
+            )
+            if not isinstance(result, Stop) or not {"refused", "statement_runs", "held_by"}.intersection(result.fields):
+                return result
+        else:
+            action = {"kind": "start", "checkout": ".", "task": task, "plan_revision": revision[1], "domain": domain, "authority": authority}
+            superseded = latest_ended(open_runs, lambda entry: entry["workflow"] == "research-task" and entry["tasks"] == task)
+            if superseded:
+                action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
+            result = refused_start(refusals, f"{feature}:{task}", start_binding("research-task", revision[1], domain, authority, action.get("supersede")), lambda: accepted)
+            if not result:
+                return {"feature": feature, "action": action}
+        first_wait = first_wait or result
+    assert first_wait is not None
+    return first_wait
 
 
 def latest_ended(open_runs: list[tuple[str, dict]], matches: Callable[[dict], bool]) -> tuple[str, dict] | None:
@@ -1634,15 +1806,24 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
         ]
     else:
         feature, task = entry["feature"], action["task"]
-        work_unit = f"{feature}:{task}"
+        planner = action["kind"] == "statement"
+        role, workflow = ("planner", "research-plan") if planner else ("task", "research-task")
+        work_unit = action["work_unit"] if planner else f"{feature}:{task}"
+        inputs = []
+        if planner:
+            inputs = ["--lean-project", action["lean_project"], "--statement-module", action["statement_module"],
+                      "--proposition", action["proposition"]]
+        elif action["domain"] in MATHEMATICAL_DOMAINS:
+            inputs = ["--statement-run", action["statement_run"], "--solution-module", action["solution_module"],
+                      "--budget", action["budget"]]
         allocation = subprocess.check_output([
-            sys.executable, str(DEFINITIONS / "research-review.py"), "authorize", repository, "task", work_unit,
+            sys.executable, str(DEFINITIONS / "research-review.py"), "authorize", repository, role, work_unit,
             feature, action["domain"], action["authority"], task, action["plan_revision"],
         ], text=True).strip()
         command = [
-            "speckit-flow", "start", "--workflow", "research-task", "--feature", feature, "--tasks", task,
+            "speckit-flow", "start", "--workflow", workflow, "--feature", feature, "--tasks", task,
             "--plan-revision", action["plan_revision"], "--domain", action["domain"], "--authority", action["authority"],
-            "--allocation", allocation, *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            "--allocation", allocation, *inputs, *(["--supersede", action["supersede"]] if "supersede" in action else []),
             "--holder", holder, work_unit,
         ]
     entry["started"] = holder
@@ -1651,7 +1832,7 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
 
 
 def retired_graph(state: dict, inputs: dict) -> bool:
-    return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
+    return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or legacy_statement(state, inputs) or (
         state["workflow_id"] == "openmath-orchestrator" and "answer_result" not in inputs
     )
 
@@ -1998,6 +2179,7 @@ def main() -> None:
                                 help="Stage this explicit changed file for the native task checkpoint (repeatable).")
         checkpoint.add_argument("--message", help="Commit message for explicit checkpoint paths.")
     for name, help_text in (
+        ("proof-assignment", "Validate the published statement producer's proof.json."),
         ("statement-inputs", "Validate the native statement workflow's mathematical assignment."),
         ("proof-inputs", "Validate a completed statement output before native proof work."),
         ("proof-config", "Prepare the native comparator configuration for the submitted proof."),
@@ -2103,9 +2285,9 @@ def main() -> None:
         except (SystemExit, subprocess.CalledProcessError, ValidationError, FileNotFoundError) as rejection:
             print(json.dumps({"checked": False, "reason": str(rejection)}))
         return
-    if args.command in {"statement-inputs", "proof-inputs", "proof-config", "proof-export", "statement-publication", "proof-publication"}:
+    if args.command in {"proof-assignment", "statement-inputs", "proof-inputs", "proof-config", "proof-export", "statement-publication", "proof-publication"}:
         actions = {
-            "statement-inputs": statement_inputs, "proof-inputs": proof_inputs,
+            "proof-assignment": proof_assignment, "statement-inputs": statement_inputs, "proof-inputs": proof_inputs,
             "proof-config": proof_config, "proof-export": proof_export,
             "statement-publication": statement_publication, "proof-publication": proof_publication,
         }
@@ -2171,8 +2353,10 @@ def main() -> None:
                     required.update({"statement_run", "solution_module", "attempt_budget"})
                     if not args.statement_run or not args.solution_module:
                         raise SystemExit("Mathematical proof requires --statement-run for a completed statement workflow and --solution-module.")
-                    if not args.budget or not re.fullmatch(r"[1-9]|1[0-9]|20", args.budget):
-                        raise SystemExit("Mathematical proof requires --budget, a whole number of checked candidates from 1 to 20.")
+                    try:
+                        proof = ProofAssignment(solution_module=args.solution_module, budget=args.budget)
+                    except ValidationError as error:
+                        raise SystemExit("Mathematical proof requires --solution-module and --budget from 1 to 20.") from error
                 if set(binding) != required or not args.authority.strip():
                     raise SystemExit("Bind the assigned task with --feature, --tasks, --plan-revision, --domain, --authority and --allocation.")
                 if not re.fullmatch(r"T[0-9]+(?:,T[0-9]+)*", args.tasks):
@@ -2186,11 +2370,10 @@ def main() -> None:
                     raise SystemExit("Use a repository-relative native feature directory.")
                 identity = f"{args.feature}:{args.tasks}"
                 if args.domain in MATHEMATICAL_DOMAINS:
-                    lean_name(args.solution_module)
                     statement_output(args.statement_run, MathAssignment.model_validate_json(json.dumps({
                         "work_unit": identity,
                         **{key: binding[key] for key in ASSIGNMENT_INPUTS if key != "work_unit"},
-                    })))
+                    })), proof)
             elif args.workflow == "owner-sdd" and binding:
                 if set(binding) != {"feature_directory", "task_ids"} or not re.fullmatch(r"specs/[^/:]+", args.feature or "") or not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks or ""):
                     raise SystemExit("Bind one planned owner-sdd unit with --feature and --tasks.")
@@ -2327,6 +2510,12 @@ def main() -> None:
                     raise SystemExit("Explicit reassignment requires a repaired research workflow or exhausted general graph.")
                 if args.workflow == "openmath-orchestrator" and work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                     raise SystemExit("Use the predecessor's original cycle identity.")
+                if predecessor["workflow_id"] == "research-plan" and run_inputs(args.supersede).get("domain") in MATHEMATICAL_DOMAINS:
+                    previous = run_inputs(args.supersede)
+                    if (args.workflow != "research-plan" or identity != previous["work_unit"]
+                            or any(previous.get(k) != v for k, v in binding.items() if k != "allocation")
+                            or not legacy_statement(predecessor, previous)):
+                        raise SystemExit("A statement successor requires the original retired producer and its unchanged assignment.")
                 if predecessor["workflow_id"] == "research-task":
                     previous = run_inputs(args.supersede)
                     if previous.get("domain") in MATHEMATICAL_DOMAINS:
@@ -2495,6 +2684,8 @@ def main() -> None:
                 )
             if matches:
                 existing = matches[0]["run_id"]
+                if legacy_statement(current(existing), run_inputs(existing)):
+                    raise SystemExit(f"Statement run {existing} is retired. Supersede it under its original assignment.")
                 if retired_mathematical_task(current(existing)):
                     raise SystemExit(f"Mathematical run {existing} is retired. Use --supersede with the same assignment and a completed statement workflow.")
                 if any(run_inputs(existing).get(k) != v for k, v in binding.items()):
@@ -2575,6 +2766,8 @@ def main() -> None:
                 raise SystemExit("This implementation worker may submit its task or retry its commit/push only. Report other gates or host-tool failures to the driver.")
         if state["workflow_id"] in RETIRED:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
+        if legacy_statement(state, run_inputs(args.run_id)):
+            raise SystemExit("This statement run lacks proof assignment. Use its authorized statement successor.")
         if retired_mathematical_task(state):
             raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
         if state["workflow_id"] == "openmath-orchestrator" and "answer_result" not in run_inputs(args.run_id):

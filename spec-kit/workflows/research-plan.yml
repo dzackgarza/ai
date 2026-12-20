@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.0.4
+  version: 3.1.0
   description: Mathematical statement and definition work releases an independently reviewed, native-checked
     and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
@@ -385,6 +385,10 @@ steps:
       the Lean source. The next native step recompiles committed source privately, compares its export
       with the reviewed proposition and verifies actual main reachability. The completed producer's reviewed
       exports will be the unchanged input to the separate proof/disproof workflow.
+      Write proof.json in .specify/workflows/runs/{{ context.run_id }}/ with exactly two strings,
+      solution_module (the Lean module in this project where the proof author will define theorem
+      result for P or Not P) and budget (the permitted number of submitted candidates, 1 through 20).
+      Preserve the original assignment. If validation fails, correct that file and resume this run.
     options:
     - submitted
     - reject
@@ -399,6 +403,14 @@ steps:
     run: 'set -eu
 
       "$HOME/ai/scripts/speckit-flow" statement-publication "$NATIVE_RUN_ID"'
+  - id: record-proof-assignment
+    type: shell
+    strict: true
+    timeout: 120
+    output_format: json
+    env:
+      NATIVE_RUN_ID: '{{ context.run_id }}'
+    run: '"$HOME/ai/scripts/speckit-flow" proof-assignment "$NATIVE_RUN_ID"'
   else:
   - id: capture-baseline
     type: shell

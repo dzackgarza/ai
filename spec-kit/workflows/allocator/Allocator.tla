@@ -43,20 +43,24 @@ Free(t) == TaskHold => run[t] \notin {"held", "unheld"} /\ stmt[t] # "open"
 Met(t) == Prerequisites => After[t] \subseteq checked
 Candidates == {i \in Pending : Free(Tasks[i]) /\ Met(Tasks[i])}
 
-NotReady == [Idle EXCEPT !.state = "not_ready"]
+Admitted(t) ==
+  /\ ~RecordRefusal \/ <<t, version>> \notin refusals
+  /\ ~StatementGate \/ (stmt[t] # "open" /\ (stmt[t] # "retired" \/ StatementSuccessor))
+
+Eligible == {i \in Candidates : Admitted(Tasks[i])}
+
+NotReady == [state |-> "not_ready", kind |-> "", task |-> "", started |-> FALSE]
 Ready(kind, t) == [state |-> "ready", kind |-> kind, task |-> t, started |-> FALSE]
+
+Selection ==
+  IF Unheld # {} THEN Ready("hand", Tasks[MinOf({Pos(t) : t \in Unheld})])
+  ELSE IF Eligible = {} THEN NotReady
+  ELSE LET t == Tasks[MinOf(Eligible)] IN
+       Ready(IF StatementGate /\ stmt[t] = "retired" THEN "statement" ELSE "start", t)
 
 Allocate ==
   /\ entry.state = "none"
-  /\ entry' =
-       IF Unheld # {} THEN Ready("hand", Tasks[MinOf({Pos(t) : t \in Unheld})])
-       ELSE IF Candidates = {} THEN NotReady
-       ELSE LET t == Tasks[MinOf(Candidates)] IN
-            IF StatementGate /\ stmt[t] = "retired" THEN
-              IF StatementSuccessor THEN Ready("statement", t) ELSE NotReady
-            ELSE IF StatementGate /\ stmt[t] = "open" THEN NotReady
-            ELSE IF RecordRefusal /\ <<t, version>> \in refusals THEN NotReady
-            ELSE Ready("start", t)
+  /\ entry' = Selection
   /\ UNCHANGED <<run, checked, version, refusals, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
 
 DriverRefuses(t) == t \in Refused /\ version = 0
@@ -140,4 +144,15 @@ NoResend == ~resent
 InOrder == ~outOfOrder
 StatementFirst == ~early
 AllDone == <>(checked = TaskSet)
+WorkRemains ==
+  \/ Unheld # {}
+  \/ \E i \in Pending :
+       LET t == Tasks[i] IN
+       /\ run[t] \notin {"held", "unheld"}
+       /\ After[t] \subseteq checked
+       /\ stmt[t] \in {"none", "retired", "recorded"}
+       /\ <<t, version>> \notin refusals
+
+NoIdleWithWork == [][Allocate /\ WorkRemains => entry'.state = "ready"]_vars
+NonstutteringStep == ENABLED <<Next>>_vars
 =============================================================================

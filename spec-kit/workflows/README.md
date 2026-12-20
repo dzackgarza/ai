@@ -1156,7 +1156,16 @@ goal information. A search result is input to statement work.
 The producer checks that the named declaration actually has type `Prop`, exports it,
 and runs native `lake check`. Its source-fidelity review includes the actual Lean
 source, expanded proposition, project inputs and native proof/refutation challenges.
-After review and publication, use its completed native run ID to start proof work:
+At publication the statement author supplies `proof.json` in the native run
+directory with the Lean `solution_module` and the approved `budget` as a string
+from `"1"` through `"20"`. The producer records them after publication.
+The allocator uses the unique current producer in its original checkout.
+The proof workflow checks both values against that record. A refusal applies
+only to its exact assignment. Other independent ready tasks retain their
+order. An older statement workflow missing this step needs a successor with
+the same approved inputs. Preserve any explicit block.
+
+The native proof binding has this form.
 
 ```sh
 speckit-flow start --workflow research-task --feature "$FEATURE" \
@@ -2466,3 +2475,26 @@ A Spec Kit constitution should normally include:
   calls, examples, fixtures, repetitions, and every other real multiplier. Go after small
   costs that compound badly and costs that are objectively huge on their own. Pick work from
   this table, not from micro-optimization hunches.
+
+
+## Formal checks of the shared workflows
+
+`just check-workflow-proofs` uses the installed Spec Kit parser, Lean 4.37,
+TLAPS 1.5 and the pinned TLC. Set `LEAN_BIN`, `TLAPM` or `SPECIFY_PYTHON`
+to select the corresponding executables. The check never calls a workflow.
+The [Lean loader](formal/Load.lean) reads every shared definition. The
+[transition rules and ranking proof](formal/Progress.lean) are the input
+to the [TLA+ exporter](formal/Emit.lean). Use `WORKFLOW_TLA_DIR` to retain
+the generated modules and configurations. For one complete state search
+use the module's matching `.cfg` with TLC. The `_Local.cfg` checks immediate
+enabledness at every instruction over the guard's finite observations,
+including branches absent from recorded runs.
+
+[Termination](formal/Control.lean) assumes that external waits and rejections
+eventually give way to control moves. The bound counts those moves. An
+explicit failure is terminal for that attempt. Shell results are external
+inputs. Neither their correctness nor the success of a research task follows
+from this proof. The [allocator proof](allocator/AllocatorProof.tla)
+separates enabledness from recurring offers of eligible work. The
+[scheduler](openmath-cycle/Orchestrator.tla) checks the finite fleet cases
+and the old-policy counterexamples.

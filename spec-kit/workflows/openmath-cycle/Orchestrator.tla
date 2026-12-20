@@ -1,5 +1,5 @@
 ---- MODULE Orchestrator ----
-EXTENDS Naturals, FiniteSets, Sequences
+EXTENDS Naturals, FiniteSets, Sequences, TLC
 
 CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet, HoldFactSet, HoldAnswerSet,
           N, Chats, Holder, Checkout, Writes, Priority, PerCheckout, OldRules
@@ -32,6 +32,24 @@ PrerequisiteFacts == {HeldPaused, BlockedUnmet, Ready}
 OneFact == {HeldPaused}
 
 FleetAnswers == {[pause |-> FALSE, resolved |-> FALSE, current |-> TRUE, reviewer |-> "new"]}
+
+ResearchGates == {<<"research-plan", "formalize-statement">>,
+                  <<"research-task", "solve-mathematical-task">>,
+                  <<"research-task", "execute-task">>,
+                  <<"statement-construction", "construct">>}
+
+ResearchFact(g) ==
+    [BlockedUnmet EXCEPT !.workflow = "research", !.presence = "idle", !.taken = TRUE]
+    @@ [gate |-> g, job |-> FALSE]
+
+ResearchFacts == {ResearchFact(CHOOSE g \in ResearchGates : TRUE), HeldPaused}
+
+ResearchAnswers == {a @@ [owner |-> "assigned-researcher"] : a \in FleetAnswers}
+
+OwnWork(f, a) ==
+    /\ f.state = "blocked" /\ f.presence = "idle" /\ ~f.refused
+    /\ "gate" \in DOMAIN f /\ f.gate \in ResearchGates /\ ~f.job
+    /\ ~a.pause /\ ~a.resolved /\ a.owner = "assigned-researcher"
 
 FleetHolder == <<1, 1, 2>>
 
@@ -76,6 +94,7 @@ Decide(f, a) ==
             ELSE IF a.resolved THEN "wait_allocation" ELSE Route(f)
       [] f.state = "blocked" ->
             IF a.pause THEN "wait_pause"
+            ELSE IF ~OldRules /\ OwnWork(f, a) THEN "recover"
             ELSE IF ~a.resolved THEN Route(f)
             ELSE IF f.workflow = "research" /\ f.presence = "idle" THEN "recover" ELSE "send"
       [] f.state \in {"review_pending", "review_failed"} ->
@@ -98,7 +117,13 @@ Decide(f, a) ==
             ELSE Route(f)
       [] OTHER -> "none"
 
-HoldFacts == [state : {"blocked", "stalled", "paused"}, maintenance : BOOLEAN, job : BOOLEAN,
+ResearchHolds == [state : {"blocked"}, maintenance : {FALSE}, job : {FALSE}, unchanged : {FALSE},
+                  limited : BOOLEAN, noAgent : BOOLEAN, conflict : BOOLEAN, repeated : BOOLEAN,
+                  retestTaken : {FALSE}, research : {TRUE}]
+
+ResearchHold(h) == "research" \in DOMAIN h /\ h.research
+
+HoldFacts == ResearchHolds \cup [state : {"blocked", "stalled", "paused"}, maintenance : BOOLEAN, job : BOOLEAN,
               unchanged : BOOLEAN, limited : BOOLEAN, noAgent : BOOLEAN, conflict : BOOLEAN,
               repeated : BOOLEAN, retestTaken : BOOLEAN]
 
@@ -110,8 +135,12 @@ HoldAnswers == [achieved : {"changed-source", "relevant-check", "exact-obstacle"
 OneHoldFact == {[state |-> "stalled", maintenance |-> FALSE, job |-> FALSE, unchanged |-> FALSE, limited |-> FALSE,
                  noAgent |-> FALSE, conflict |-> FALSE, repeated |-> FALSE, retestTaken |-> FALSE]}
 
+AvailableHold == {h \in ResearchHolds : ~h.limited /\ ~h.noAgent /\ ~h.conflict /\ ~h.repeated}
+
 OneHoldAnswer == {[achieved |-> "status-only", obstacle |-> "pause", job |-> "pending", available |-> FALSE,
                    prepare |-> FALSE, fits |-> TRUE, requiredFits |-> FALSE]}
+
+AvailableReply == {[a EXCEPT !.available = TRUE] : a \in OneHoldAnswer}
 
 HoldActions == {"send", "prepare", "unchanged", "reject", "wait_pause", "wait_dependency",
                 "wait_space", "wait_quota", "wait_agents", "wait_writer"}
@@ -126,6 +155,7 @@ DecideHold(h, a) ==
       [] Cause(a) = "pause" -> "wait_pause"
       [] Cause(a) = "job" /\ ~Released(h, a) -> "wait_dependency"
       [] Cause(a) = "tool" -> IF h.maintenance /\ a.prepare THEN "prepare" ELSE "wait_dependency"
+      [] ResearchHold(h) /\ Cause(a) \notin {"partial", "status"} -> "wait_dependency"
       [] h.state = "blocked" /\ ~Released(h, a) /\ ~a.available -> "wait_dependency"
       [] ~a.fits -> IF a.requiredFits THEN "reject" ELSE "wait_space"
       [] h.limited -> "wait_quota"
@@ -207,7 +237,7 @@ AtCeiling == [live |-> Chats, room |-> 0, limited |-> FALSE]
 Cycle ==
     \E due \in {{l \in Lanes : Due(l)}} :
     \E pairs \in {Assign(due, {}, {}, {}, {}, AtCeiling)} :
-    \E served \in {{p[1] : p \in pairs}} :
+    \E served \in {{p[1] : p \in {q \in pairs : ~OwnWork(fact[q[1]], answer[q[1]]) \/ DecideHold(hold, reply) = "send"}}} :
     \E used \in {{p[2] : p \in pairs}} :
        /\ phase' = [l \in Lanes |-> IF l \in served THEN "busy" ELSE phase[l]]
        /\ chatOf' = [l \in Lanes |-> IF l \in served THEN CHOOSE c \in used : <<l, c>> \in pairs ELSE chatOf[l]]
@@ -274,8 +304,34 @@ SendOnlyWhenAdmitted ==
         /\ reply.fits /\ ~hold.limited /\ ~hold.noAgent /\ ~hold.conflict /\ ~hold.repeated
         /\ Cause(reply) \notin {"pause", "tool", "capacity"}
         /\ (hold.state = "blocked" => reply.available \/ Released(hold, reply))
+        /\ (ResearchHold(hold) => reply.available /\ Cause(reply) \in {"partial", "status"})
+
+ResearchAdmitted ==
+    ResearchHold(hold) =>
+        (DecideHold(hold, reply) = "send" <=>
+            /\ reply.available /\ reply.fits /\ Cause(reply) \in {"partial", "status"}
+            /\ ~hold.limited /\ ~hold.noAgent /\ ~hold.conflict /\ ~hold.repeated)
 
 PauseKept == Cause(reply) = "pause" /\ ~hold.unchanged => DecideHold(hold, reply) = "wait_pause"
+
+ResearchRouting ==
+    \A g \in ResearchGates, a \in ResearchAnswers :
+        LET f == ResearchFact(g)
+        IN /\ Decide(f, a) = "recover"
+           /\ Decide(f, [a EXCEPT !.pause = TRUE]) = "wait_pause"
+           /\ Decide(f, [a EXCEPT !.owner = "source-authority"]) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.job = TRUE], a) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.gate = <<"research-plan", "prepare-statement-review">>], a) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.presence = "busy"], a) = "wait_writer"
+           /\ Decide([f EXCEPT !.presence = "absent"], a) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.refused = TRUE], a) = "wait_prerequisite"
+
+NoSilentDeadlock == ENABLED <<Next>>_vars
+
+ResearchReturnsToHolder ==
+    \A l \in Lanes :
+        (OwnWork(fact[l], answer[l]) /\ phase[l] = "due")
+            ~> (phase[l] = "busy" /\ chatOf[l] = Holder[l])
 
 EveryDueLaneServed == \A l \in Lanes : Due(l) ~> phase[l] = "busy"
 ====

@@ -1,0 +1,77 @@
+import json
+import runpy
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+FLOW = runpy.run_path(str(SCRIPTS / "speckit-flow"))
+sys.path.pop(0)
+
+
+class StatementHandoffTest(unittest.TestCase):
+    def setUp(self):
+        path = SCRIPTS / "tests/fixtures/allocate-statement/statement-state.json"
+        self.statement = json.loads(path.read_text())
+        self.statement["status"] = "completed"
+        self.inputs = self.statement["inputs"]
+
+    def test_unreadable_or_missing_assignment_is_not_a_legacy_producer(self):
+        producer = FLOW["research_binding"](self.statement)
+        self.assertNotIn("legacy_statement", producer)
+        self.assertNotIn("solution_module", producer)
+        for budget, module in [("0", "Solution"), ("21", "Solution"), ("6", "Bad..Name")]:
+            self.statement["step_results"]["record-proof-assignment"] = {
+                "type": "shell",
+                "status": "completed",
+                "output": {
+                    "exit_code": 0,
+                    "stdout": "",
+                    "stderr": "",
+                    "data": {"solution_module": module, "budget": budget},
+                },
+            }
+            invalid = FLOW["research_binding"](self.statement)
+            self.assertIn("assignment_error", invalid)
+            self.assertNotIn("solution_module", invalid)
+
+    def test_a_failed_successor_does_not_reactivate_its_predecessor(self):
+        producer = FLOW["research_binding"](self.statement)
+        producer.update(solution_module="Candidate.Solution", budget="6")
+        failed = dict(producer, run_id="aa43", supersedes=producer["run_id"], status="failed")
+        result = FLOW["mathematical_action"](
+            "dzackgarza/research", {}, producer["feature"], producer["tasks"],
+            producer["plan_revision"], producer["domain"], producer["authority"],
+            [], [], {".scratch": [producer, failed]}, {},
+        )
+        self.assertIsInstance(result, FLOW["Stop"])
+        self.assertEqual([v["run_id"] for v in result.fields["statement_runs"]], ["aa43"])
+
+    def test_only_the_same_completed_proof_releases_the_retention_hold(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        (root / "unrelated-work.md").write_text("preserve\n")
+        runs = root / ".specify/workflows/runs"
+        producer = runs / self.statement["run_id"]
+        producer.mkdir(parents=True)
+        (producer / "state.json").write_text(json.dumps(self.statement))
+        self.assertIn("retained for its proof", FLOW["held"](root))
+        consumer = runs / "fab7"
+        consumer.mkdir()
+        inputs = dict(self.inputs, statement_run=self.statement["run_id"])
+        proof = dict(run_id=consumer.name, workflow_id="research-task", status="completed", inputs=inputs)
+        for revision in ["0" * 40, self.inputs["plan_revision"]]:
+            inputs["plan_revision"] = revision
+            (consumer / "state.json").write_text(json.dumps(proof))
+            reason = FLOW["held"](root)
+            if revision != self.inputs["plan_revision"]:
+                self.assertIn("retained for its proof", reason)
+            else:
+                self.assertEqual(reason, "it has uncommitted or untracked files")
+
+
+if __name__ == "__main__":
+    unittest.main()
