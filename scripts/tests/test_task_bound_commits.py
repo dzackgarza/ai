@@ -1443,6 +1443,35 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(unit["tasks"], ["T001"])
         self.assertIn("returned", unit)
 
+    def test_blocked_exact_assignment_recovers_its_own_ready_unit(self):
+        feature = "specs/003-preparation"
+        identity = feature + ":T002"
+        run = self.native_run(feature, work_unit=identity, feature_directory=feature)
+        self.commission_for_feature(feature, tasks=("T001", "T002"))
+        result, first = self.flow("bind", run.name, "--feature", feature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(first["tasks"], ["T001"])
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, _ = self.flow(
+            "block", run.name, state["occurrence_id"], "Wrong ready unit bound"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scope = ("--feature", feature, "--tasks", "T002")
+        result, recovered = self.flow("bind", run.name, *scope)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(recovered["tasks"], ["T002"])
+        self.assertEqual(recovered["paths"], ["other.c"])
+        self.assertEqual(json.loads((run / "binding.json").read_text()), recovered)
+        result, admitted = self.flow("start", "--workflow", "owner-sdd", *scope, identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(admitted["run_id"], run.name)
+        self.assertEqual(admitted["binding"]["task_ids"], "T002")
+        self.assertEqual(admitted["bound_unit"], recovered)
+        self.assertEqual(admitted["occurrence_id"], state["occurrence_id"])
+        self.assertEqual(admitted["execution_state"], "blocked_dependency")
+        self.assertEqual(self.ready_tasks(feature), ["T001"])
+
     def test_bind_after_consumed_decomposition(self):
         runs = self.workspace / ".specify/workflows/runs"
         fixture = Path(__file__).parent / "fixtures/consumed-decomposition"

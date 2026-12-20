@@ -11,8 +11,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import ClassVar, Literal, Self
+from typing import ClassVar, Literal, Self, assert_never
 
+from commission_digest import commission_digest
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -714,13 +715,7 @@ def load_review_assessment(
 
 
 def canonical_commission_sha256(commission: RepairCommission) -> Sha256:
-    data = json.dumps(
-        commission.model_dump(mode="json"),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-    ).encode()
-    return Sha256(hashlib.sha256(data).hexdigest())
+    return Sha256(commission_digest(commission.model_dump(mode="json")))
 
 
 def seal_commission(
@@ -885,24 +880,36 @@ def seal_command(run_dir: Path) -> None:
 
 def verify_command(run_dir: Path) -> None:
     record = DeliveryRecord.model_validate_json(_read_json(run_dir / "delivery.json"))
+    sealed = SealedCommission.model_validate_json(_read_json(run_dir / "commission.json"))
+    if canonical_commission_sha256(sealed.commission) != sealed.sha256:
+        raise ValueError("The commission seal does not match its contents")
+    delivery = sealed.commission.delivery
+    match delivery:
+        case NativeMainDelivery():
+            remote = delivery.remote
+        case ExistingWorkflowDelivery():
+            remote = "origin"
+        case _:
+            assert_never(delivery)
+    git = ["git", "-C", str(sealed.commission.checkout.root)]
     subprocess.run(
-        ["git", "fetch", "origin", "refs/heads/main"],
+        [*git, "fetch", "--", remote, "refs/heads/main"],
         check=True,
         capture_output=True,
         text=True,
     )
     fetched = subprocess.check_output(
-        ["git", "rev-parse", "FETCH_HEAD"], text=True
+        [*git, "rev-parse", "FETCH_HEAD"], text=True
     ).strip()
     ancestor = subprocess.run(
-        ["git", "merge-base", "--is-ancestor", record.tested_sha.root, "FETCH_HEAD"]
+        [*git, "merge-base", "--is-ancestor", record.tested_sha.root, fetched]
     )
     if ancestor.returncode != 0:
         raise ValueError("The tested revision is not on the fetched main ref")
     verification = DeliveryVerification(
         tested_sha=record.tested_sha,
         published_sha=record.published_sha,
-        remote="origin",
+        remote=remote,
         fetched_revision=GitRevision(fetched),
         tested_sha_is_ancestor=True,
         consumer_evidence=record.consumer_evidence,
