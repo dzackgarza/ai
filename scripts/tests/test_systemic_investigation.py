@@ -570,9 +570,13 @@ class SystemicInvestigationTest(unittest.TestCase):
             decision = si.observe_permission_admission(
                 incident(), configuration(), claim, harness_owner()
             )
-            sealed = si.seal_commission(
-                commission(decision, workspace.resolve()), decision
+            assignment = commission(decision, workspace.resolve()).model_copy(
+                update={"original_operation": si.OriginalOperation(
+                    operation=("opencode", "debug", "agents"),
+                    expected_evidence=(si.EvidenceLocator("orchestrator question → allow"),),
+                )}
             )
+            sealed = si.seal_commission(assignment, decision)
             (
                 workspace
                 / ".specify/workflows/runs"
@@ -598,6 +602,14 @@ class SystemicInvestigationTest(unittest.TestCase):
             holder_bytes = (implementation_dir / "holder").read_bytes()
             state_bytes = (implementation_dir / "state.json").read_bytes()
             self.assertEqual(holder_bytes, b"old-holder\n")
+            guarded = subprocess.run(
+                [sys.executable, REPOSITORY / "spec-kit/workflows/git-stage.py", "guard-commission"],
+                cwd=workspace,
+                env={**env, "SPECKIT_GIT_RUN": implementation_id, "SPECKIT_GIT_STEP": "guard-commission-execute"},
+                capture_output=True, text=True, timeout=30,
+            )
+            self.assertEqual(guarded.returncode, 0, guarded.stdout + guarded.stderr)
+            self.assertEqual(json.loads(guarded.stdout)["commission_sha256"], sealed.sha256.root)
 
             result, investigation = flow(
                 "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
