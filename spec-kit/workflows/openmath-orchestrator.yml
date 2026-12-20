@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.4.0
+  version: 6.5.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
     compute every lane's and every held run's action deterministically and take all actions of the cycle
     together.
@@ -28,6 +28,9 @@ inputs:
     type: string
     default: ''
   act_result:
+    type: string
+    default: ''
+  host_result:
     type: string
     default: ''
 steps:
@@ -89,7 +92,7 @@ steps:
   run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" decide ".specify/workflows/runs/$RUN"
 - id: lane-actions
   type: if
-  condition: '{{ steps.select-lane.output.data.acts == ''yes'' }}'
+  condition: '{{ steps.select-lane.output.data.has_commands == ''yes'' }}'
   then:
   - id: act
     type: gate
@@ -99,11 +102,7 @@ steps:
 
       {{ steps.select-lane.output.data.listing }}
 
-      Perform each host item below under its existing authority through bounded local `general` delegation. Check the result at the named operation. An unavailable capability leaves the item an obstacle. Never give a helper authority to dispatch, unblock a run or perform a research assignment. Have one local `general` writer record the checked results in work.json of this cycle's run directory, keyed by item ID, as `{"outcome": "done" or "obstacle", "evidence": "LOCATOR"}`:
-
-      {{ steps.select-lane.output.data.tasks }}
-
-      acted: actions.sh ran and work.json records every work item.
+      acted: actions.sh has recorded the command receipts. Advance immediately so held runs can continue. The host-work gate owns all work.json entries.
     options:
     - acted
     - reject
@@ -114,7 +113,7 @@ steps:
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" receipts ".specify/workflows/runs/$RUN"
+    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" command-receipts ".specify/workflows/runs/$RUN"
 - id: inspect-holds
   type: shell
   strict: true
@@ -532,6 +531,32 @@ steps:
           raise SystemExit("The recovery decision must agree with actual deliveries")
       print(json.dumps(rows))
       PYTHON
+- id: host-operations
+  type: if
+  condition: '{{ steps.select-lane.output.data.has_work == ''yes'' }}'
+  then:
+  - id: host-work
+    type: gate
+    verdict_input: host_result
+    message: |-
+      The native dispatch steps are finished. Perform the following host operations under their existing authority. Give independent items to local `general` subagents in parallel. Check the named operation at its source. For GitHub evidence use the allowed `gh issue view` with comments or a bounded local reader. Never delegate dispatch, unblocking or research work.
+
+      {{ steps.select-lane.output.data.tasks }}
+
+      One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {"outcome": "done" or "obstacle", "evidence": "LOCATOR"}. An unavailable capability is an obstacle. Retain any valid results already written for this run.
+
+      recorded: every listed operation has a result and evidence.
+    options:
+    - recorded
+    - reject
+    on_reject: retry
+  - id: check-host-work
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      RUN: '{{ context.run_id }}'
+    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" receipts ".specify/workflows/runs/$RUN"
 - id: cycle-action-evidence
   type: shell
   strict: true

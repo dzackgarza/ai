@@ -1490,7 +1490,9 @@ when the corresponding directory is absent. `select-lane`
 ([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
 all in one pass, one send per chat, with runs in one checkout held back only
-when they write the same files. Held runs take the same form: `recover` asks
+when they write the same files. Command receipts release the recovery steps.
+The separate `host-work` gate follows recovery and requires a result with
+evidence for every host operation before the cycle can finish. Held runs take the same form: `recover` asks
 what the holder's return achieved, the obstacle, the next source and the files
 written; `compose` computes each send or wait and its recovery.md;
 `check-dispatch` checks them; `dispatch` sends them. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this

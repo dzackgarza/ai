@@ -425,13 +425,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         self.assertNotIn("e5bbd6a5", plan["recover"])
         self.assertEqual(plan["decisions"]["850a0fdf"]["kind"], "recover")
-        state = self.act(
-            state,
-            {
-                row["id"]: {"outcome": "done", "evidence": "fixture routing"}
-                for row in plan["work"]
-            },
-        )
+        state = self.act(state)
         sends = [call["target"] for call in self.calls() if call["op"] == "say"]
         self.assertEqual(len(sends), len(set(sends)), sends)
         executed = self.read(state, "state.json")["step_results"]["check-actions"][
@@ -762,6 +756,10 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual([w["id"] for w in plan["work"]], [f"{REPOSITORY}:{identity}"])
         self.assertIn("Publish review", plan["work"][0]["work"])
         self.assertIn(operation, plan["work"][0]["work"])
+        self.assertEqual(state["current_step_id"], "host-work")
+        result = {plan["work"][0]["id"]: {"outcome": "done", "evidence": "owner receipt"}}
+        (self.run_directory(state) / "work.json").write_text(json.dumps(result))
+        self.assertEqual(self.advance(state, "recorded")["status"], "completed")
 
     def test_full_fleet_reuses_live_agents_for_ready_and_prerequisite_work(self):
         feature = "specs/010-source-owner"
@@ -1043,12 +1041,15 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(
             waited["output"]["data"]["14bb1eab"]["wait"]["kind"], "dependency", waited
         )
+        data["allocations.json"][REPOSITORY]["state"] = "tree_error"
         state, _ = self.decide("cycle:research-met-again", data, met)
         self.assertEqual(state["current_step_id"], "recover", state)
         state = self.recover(state, self.held(state), available=True)
         (sent,) = [call for call in self.calls() if call["op"] == "say"]
         self.assertEqual(sent["target"], "lean-categories/" + HOLDER, sent)
         self.assertIn("speckit-flow next 14bb1eab", sent["text"])
+        self.assertEqual(state["current_step_id"], "host-work")
+        self.assertFalse((self.run_directory(state) / "work.json").exists())
 
     def held(self, state):
         (held,) = self.read(state, "state.json")["step_results"]["inspect-holds"][

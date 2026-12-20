@@ -162,7 +162,7 @@ At a new wake use the documented start command once. It supersedes the
 ended session's stale snapshot and collects current facts.
 
 The cycle owns its evidence files. Use bounded local `general` subagents
-for the writes requested at answer, act and recover. Give them the exact
+for the writes requested at answer, recover and host-work. Give them the exact
 current run directory and permitted output, and check the saved evidence.
 Their scope excludes selecting actions, advancing gates, contacting fleet
 chats or doing research assignments. Only the native cycle selects and

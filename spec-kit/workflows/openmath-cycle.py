@@ -1295,6 +1295,8 @@ def decide(run: Path) -> None:
                 "work": len(work),
                 "recover": len(recover),
                 "acts": "yes" if commands or work else "no",
+                "has_commands": "yes" if commands else "no",
+                "has_work": "yes" if work else "no",
                 "decisions": len(decided),
                 "listing": listing,
                 "tasks": tasks,
@@ -1303,7 +1305,7 @@ def decide(run: Path) -> None:
     )
 
 
-def check_receipts(run: Path) -> None:
+def check_receipts(run: Path, *, include_work: bool = True) -> None:
     plan = read(run / "plan.json")
     errors = []
     sent = []
@@ -1325,8 +1327,9 @@ def check_receipts(run: Path) -> None:
             )
             continue
         sent.append({"id": row["id"], "exit": int(status)})
-    done = read(run / "work.json") if plan["work"] else {}
-    for row in plan["work"]:
+    work = plan["work"] if include_work else []
+    done = read(run / "work.json") if work and (run / "work.json").is_file() else {}
+    for row in work:
         result = done.get(row["id"])
         if (
             not isinstance(result, dict)
@@ -1338,7 +1341,7 @@ def check_receipts(run: Path) -> None:
             )
     if errors:
         raise SystemExit("\n".join(errors))
-    print(json.dumps({"executed": sent, "failed": failed, "work": len(plan["work"])}))
+    print(json.dumps({"executed": sent, "failed": failed, "work": len(work)}))
 
 
 ACHIEVED = ["changed-source", "relevant-check", "exact-obstacle", "status-only", "none"]
@@ -2017,8 +2020,8 @@ def main(argv: list[str]) -> None:
         check_answers(run)
     elif operation == "decide":
         decide(run)
-    elif operation == "receipts":
-        check_receipts(run)
+    elif operation in {"command-receipts", "receipts"}:
+        check_receipts(run, include_work=operation == "receipts")
     else:
         raise SystemExit(f"Unknown operation {operation}")
 
