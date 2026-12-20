@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.6.0
+  version: 1.7.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -41,8 +41,32 @@ steps:
   type: shell
   strict: true
   output_format: json
-  run: |-
-    if [ "$(hostname)" = racknerd-dd7c4e1 ]; then python3 "$HOME/coordinator/scripts/commitment-watch" gate; else ssh -o BatchMode=yes rack 'python3 "$HOME/coordinator/scripts/commitment-watch" gate'; fi
+  env: &portfolio_owner
+    RUN: '{{ context.run_id }}'
+    UNIT: '{{ inputs.work_unit }}'
+  run: &reconcile |-
+    python3 - <<'PYTHON'
+    import json, os, subprocess
+    unit = os.environ["UNIT"]
+    watch = json.loads(subprocess.check_output(["sh", "-c", 'if [ "$(hostname)" = racknerd-dd7c4e1 ]; then python3 "$HOME/coordinator/scripts/commitment-watch" gate; else ssh -o BatchMode=yes rack \'python3 "$HOME/coordinator/scripts/commitment-watch" gate\'; fi'], text=True))
+    opened, history = watch["report"].split("Open commitments:\n")
+    current, records = history.split("Recorded drops:\n")
+    drops, stalled = records.split("Driverless commissions now:\n")
+    due = {line.strip().removeprefix(unit + " due ") for line in current.splitlines()
+           if line.strip().startswith(unit + " due ")}
+    missed = sorted(stamp for stamp in due if "  " + unit + " " + stamp in drops.splitlines())
+    idle = [line.split(" of ", 1)[0].strip() for line in stalled.splitlines()
+            if line.partition(" of ")[2].partition(" idle since ")[0] == unit]
+    watch["pending"] = bool(missed or idle)
+    if watch["pending"]:
+        assignment = dict(coordinator=os.environ["RUN"], workstream=unit, drops=missed, driverless=idle)
+        watch["recovery"] = assignment
+        watch["report"] += ("Recovery assigned to this coordinator: " + json.dumps(assignment) +
+            "\nReconcile each missed commitment and each named run through its designated driver. "
+            "Honor owner pauses and cancellations. Escalate a failed remedy at its owner. "
+            "Keep the original acceptance. Fulfilment requires a fresh clear watch for this assignment.\n")
+    print(json.dumps(watch))
+    PYTHON
 - id: ground
   type: gate
   verdict_input: ground_result
@@ -123,7 +147,7 @@ steps:
 - id: coordination
   type: do-while
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
-    or steps.check-fulfilled.output.data.established != true }}'
+    or steps.check-fulfilled.output.data.established != true or steps.portfolio-exit.output.data.pending == true }}'
   max_iterations: 100
   steps:
   - id: check-capacity
@@ -273,8 +297,8 @@ steps:
     type: shell
     strict: true
     output_format: json
-    run: |-
-      if [ "$(hostname)" = racknerd-dd7c4e1 ]; then python3 "$HOME/coordinator/scripts/commitment-watch" gate; else ssh -o BatchMode=yes rack 'python3 "$HOME/coordinator/scripts/commitment-watch" gate'; fi
+    env: *portfolio_owner
+    run: *reconcile
   - id: act
     type: gate
     verdict_input: act_result
@@ -477,10 +501,16 @@ steps:
           reason = "" if not failures else "Fulfilled was not established: " + "; ".join(failures) + ". Continue the work or record authoritative evidence, then verify again. "
           print(json.dumps({"established": not failures, "reason": reason, "evidence": [" ".join(fields[1:]) for fields in lines]}))
           PYTHON
+      - id: portfolio-exit
+        type: shell
+        strict: true
+        output_format: json
+        env: *portfolio_owner
+        run: *reconcile
 - id: not-fulfilled
   type: if
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
-    or steps.check-fulfilled.output.data.established != true }}'
+    or steps.check-fulfilled.output.data.established != true or steps.portfolio-exit.output.data.pending == true }}'
   then:
   - id: coordination-not-complete
     type: shell
