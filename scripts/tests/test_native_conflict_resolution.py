@@ -343,6 +343,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         (runtime / "scripts").mkdir()
         for name in (
             "speckit-flow",
+            "commission_digest.py",
             "lean_actions.py",
             "lean_statement.py",
             "systemic_investigation.py",
@@ -700,7 +701,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         )
         return run, changed_local, remote_candidate
 
-    def test_legacy_and_changed_revision_guards(self) -> None:
+    def test_legacy_same_revisions_resume_staged_resolution(self) -> None:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
             True
         )
@@ -710,18 +711,15 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             run, local_candidate, remote_candidate, RESOLVED_MACROS
         )
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_legacy_changed_local_publishes(self) -> None:
         run, changed_local, remote_candidate = self.changed_local_candidate(False)
         self.assert_merge_published(run, changed_local, remote_candidate, REMOTE_MACROS)
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_changed_local_retains_revision_refusal(self) -> None:
         run, changed_local, remote_candidate = self.changed_local_candidate(True)
         self.assert_resume_refused(run, changed_local, remote_candidate)
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_legacy_changed_remote_publishes(self) -> None:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
             False
         )
@@ -736,8 +734,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         )
         self.assert_merge_published(run, local_candidate, changed_remote, LOCAL_MACROS)
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_legacy_changed_remote_retains_revision_refusal(self) -> None:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
             True
         )

@@ -1228,7 +1228,11 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         and state["inputs"].get("block_reason")
         and not state["inputs"].get("execute_result")
     )
-    if supplied_tasks and not (recover_scope or recover_sibling) and supplied_tasks != assigned:
+    if (
+        supplied_tasks
+        and not (recover_scope or recover_sibling)
+        and supplied_tasks != assigned
+    ):
         raise ValueError("Use the exact task scope of the native assignment.")
     if recover_scope:
         path = Path(supplied) / "tasks.md"
@@ -1236,9 +1240,13 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         path = task_list(run, state, None if previous is not None else supplied)
     text = path.read_text().strip()
     planned = units(text)
-    if previous is not None and not recover_sibling and (
-        (supplied and Path(supplied) != path.parent)
-        or not replaced_by_decomposition(state, previous, str(path.parent), planned)
+    if (
+        previous is not None
+        and not recover_sibling
+        and (
+            (supplied and Path(supplied) != path.parent)
+            or not replaced_by_decomposition(state, previous, str(path.parent), planned)
+        )
     ):
         raise ValueError(
             f"A binding is open in {binding}. Commit its unit before the next binding."
@@ -1295,17 +1303,22 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         if (
             not issue
             or not prior
-            or previous != {**prior[0], "base_sha": previous["base_sha"], "feature": supplied}
+            or previous
+            != {**prior[0], "base_sha": previous["base_sha"], "feature": supplied}
             or prior[0] not in graph["ready"]
             or unit not in prior[1:]
             or unit["tasks"] != supplied_tasks.split(",")
             or text != git("show", f"{base}:{path}")
         ):
-            raise ValueError("Recovery requires the original first-ready sibling and exact ready unit.")
+            raise ValueError(
+                "Recovery requires the original first-ready sibling and exact ready unit."
+            )
         others = [row for row in assignment_runs() if row.directory != binding.parent]
         owner, reasons = assignment_owner(supplied, issue, unit, graph["ready"], others)
         if owner or reasons:
-            raise ValueError("Cannot recover this unit: " + "; ".join(reasons or [owner.name]))
+            raise ValueError(
+                "Cannot recover this unit: " + "; ".join(reasons or [owner.name])
+            )
         saved = binding.with_name("binding-before-recovery.json")
         if saved.exists() and json.loads(saved.read_text()) != previous:
             raise ValueError("The original binding differs from the recovery evidence.")
@@ -1313,9 +1326,15 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
             saved.write_bytes(binding.read_bytes())
         result = subprocess.run(
             [
-                "specify", "workflow", "resume", run, "--json",
-                "--input", f"feature_directory={supplied}",
-                "--input", f"task_ids={supplied_tasks}",
+                "specify",
+                "workflow",
+                "resume",
+                run,
+                "--json",
+                "--input",
+                f"feature_directory={supplied}",
+                "--input",
+                f"task_ids={supplied_tasks}",
             ],
             stdout=subprocess.PIPE,
             text=True,
@@ -1323,7 +1342,9 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         )
         resumed = json.loads(result.stdout)
         if resumed["status"] != "paused" or resumed["current_step_id"] != "execute":
-            raise ValueError("Scope recovery did not preserve the blocked execute gate.")
+            raise ValueError(
+                "Scope recovery did not preserve the blocked execute gate."
+            )
     binding.write_text(json.dumps(record) + "\n")
     print(json.dumps(record))
 
@@ -1770,21 +1791,66 @@ def resolved_tree(head: str, automatic_tree: str, conflicts: list[str]) -> str:
         index.unlink(missing_ok=True)
 
 
+def advance_to_merge(head: str, merged_target: str) -> None:
+    subprocess.run(
+        ["git", "read-tree", "-m", "-u", head, merged_target],
+        stdout=sys.stderr,
+        check=True,
+    )
+    git(
+        "update-ref",
+        "-m",
+        "speckit: merge remote main",
+        "refs/heads/main",
+        merged_target,
+        head,
+    )
+
+
 def merge_incoming(url: str, run: str, step: str) -> str | None:
     git("fetch", url, "refs/heads/main")
     head = git("rev-parse", "HEAD")
     target = git("rev-parse", "FETCH_HEAD")
     checkpoint = RUNS / run / "merge-conflict.json"
     previous = json.loads(checkpoint.read_text()) if checkpoint.exists() else None
+    refreshed = False
     if previous is not None and (
         previous.get("run") != run
         or previous.get("step") != step
         or previous.get("source") != head
-        or previous.get("remote") != target
     ):
         raise ValueError(
             "The local or remote revision differs from the recorded conflict occurrence."
         )
+    if previous is not None and previous.get("remote") != target:
+        if subprocess.run(
+            ["git", "merge-base", "--is-ancestor", previous["remote"], target]
+        ).returncode:
+            raise ValueError(
+                "The local or remote revision differs from the recorded conflict occurrence."
+            )
+        automatic_tree, conflicts, _output = automatic_merge(head, previous["remote"])
+        if (
+            previous.get("tree", automatic_tree) != automatic_tree
+            or previous["conflicts"] != conflicts
+        ):
+            raise ValueError(
+                "The conflicted tree or path set differs from the original failed occurrence."
+            )
+        merged_target = git(
+            "commit-tree",
+            resolved_tree(head, automatic_tree, conflicts),
+            "-p",
+            head,
+            "-p",
+            previous["remote"],
+            "-m",
+            "Merge remote main",
+        )
+        advance_to_merge(head, merged_target)
+        head = merged_target
+        previous = None
+        refreshed = True
     if (
         previous is None
         and subprocess.run(
@@ -1792,8 +1858,10 @@ def merge_incoming(url: str, run: str, step: str) -> str | None:
         ).returncode
         == 0
     ):
+        if refreshed:
+            checkpoint.unlink(missing_ok=True)
         return
-    legacy = previous or failed_conflict(run, step)
+    legacy = previous or (None if refreshed else failed_conflict(run, step))
     published_source = (
         previous is None
         and legacy is not None
@@ -1865,20 +1933,8 @@ def merge_incoming(url: str, run: str, step: str) -> str | None:
                 "Merge remote main",
             )
             accepted = True
-    subprocess.run(
-        ["git", "read-tree", "-m", "-u", head, merged_target],
-        stdout=sys.stderr,
-        check=True,
-    )
-    git(
-        "update-ref",
-        "-m",
-        "speckit: merge remote main",
-        "refs/heads/main",
-        merged_target,
-        head,
-    )
-    if accepted:
+    advance_to_merge(head, merged_target)
+    if accepted or refreshed:
         checkpoint.unlink(missing_ok=True)
 
 
