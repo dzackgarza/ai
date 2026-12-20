@@ -53,6 +53,16 @@ Extend the existing graph result with the first ready unit by issue and use the 
 
 In an isolated Git repository with a waiting consumer and a runnable provider, execute the returned command, follow the provider's native workflow and verify that the selected task lands in its own run on remote main. Query again and verify that the landed progress releases the consumer. If a new external block intervenes, record it on the same run, select other available work in the same wake and verify that the block and binding survive. Reuse the existing native workflow and Git fixture for this exercise.
 
+## Exact assignment recovery (FR-002, FR-013, FR-015)
+
+A new `owner-sdd` start for `specs/FEATURE:TASKS` carries that feature and ordered task scope into native admission. Use the existing readiness and ownership checks. A feature-wide assignment keeps its normal order.
+
+One exception to the open-binding refusal applies to a blocked `execute` in an existing paused `owner-sdd` run. Its native task input is empty, but its work unit specifies the exact feature and ordered tasks. The driver uses `speckit-flow bind RUN_ID --feature FEATURE --tasks TASKS`. Both arguments must agree with the work unit. Verify the saved binding against the first ready unit at its recorded base, as [Git verifies an expected old value](https://git-scm.com/docs/git-update-ref). It must be a different, still open sibling in that feature. Require the unchanged assigned unit to be ready in the committed plan, with valid commission and no competing owner for that unit. Refuse conflicting inputs or unrelated bindings before replacement.
+
+Retain the old binding as evidence. Use native resume inputs to record the scope while preserving the block and occurrence. Bind the selected unit with its current paths and base. Inspection and repeated scoped start must agree with the file and return the original run. A further bind cannot replace a correct unit. Reassignment or completion of the earlier unit would change another owner's work. A new run would lose review history.
+
+Exercise the real refusal and recovery with `just test-task-bound-commits TaskBoundCommitTest.test_blocked_exact_assignment_recovers_its_own_ready_unit`. Allow the recipe's 180 seconds for this case. The failing prefix used 55.385 seconds for native setup, selection, inspection, blocking and refused bind on rack. Success adds resume and scoped start. Verify the published and installed commands against run 223f1ebb. Compare the native inputs, binding and scoped admission with T010 and its declared paths. Confirm T009 remains unchecked, then resolve the binding block for the original author without advancing execution.
+
 ## Defaults
 
 - **Binding after [task decomposition](../../spec-kit/workflows/README.md#task-decomposition) (FR-002).** At the next execution gate, the previous binding has expired if the parent consumed a completed `decomposed` result for that exact parent, feature and ordered task list, and the feature has replaced the old unit. The ordinary `bind` command selects the first ready replacement with its own paths and the current base revision. This works even if the parent already resumed. A completed child alone cannot release a binding. All other open bindings remain in force.
