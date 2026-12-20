@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shlex
@@ -55,9 +56,14 @@ elif args[:2] == ["files", "put"]:
     record({"op": "put", "args": args[2:]})
     if (fake / "refuse-put").exists():
         sys.exit((fake / "refuse-put").read_text())
-    shutil.copy2(args[3], fake / "put.md")
+    path = Path(args[4])
+    if path.is_absolute() or ".." in path.parts or not path.parts:
+        sys.exit(f"{path} is not a path beneath the repository.")
+    destination = Path.home() / "repo" / path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(args[3], destination)
 elif args[:2] == ["files", "get"]:
-    text = (fake / "put.md").read_text() + ((fake / "corrupt").read_text() if (fake / "corrupt").exists() else "")
+    text = (Path.home() / "repo" / args[3]).read_text() + ((fake / "corrupt").read_text() if (fake / "corrupt").exists() else "")
     Path(args[args.index("--output") + 1]).write_text(text)
 elif args[:1] == ["new"]:
     record({"op": "new", "args": args[1:]})
@@ -1283,6 +1289,83 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "recover-answers.json",
             answers,
         )
+
+    def test_sibling_recovery_reaches_only_the_held_checkout(self):
+        run = "74dfdb7f"
+        checkout = "../work/planner-t005-575c1e8"
+        holder = "chat-aca252ded2"
+        name = "lean-cas-dsl-leaf-contracts"
+        target = f"{name}/{holder}"
+        attachment = self.workspace / "action.md"
+        attachment.write_text(f"# Current action\n\nRun {run} in {checkout} at intake.\n")
+        digest = hashlib.sha256(attachment.read_bytes()).hexdigest()
+        hold = dict(
+            repository="dzackgarza/" + name,
+            checkout=checkout,
+            run_id=run,
+            holder=holder,
+            maintenance=False,
+            bind_holder=False,
+        )
+        approved = dict(
+            targets={run: target},
+            rows={run: dict(attachment_file=str(attachment), attachment=digest)},
+            preparations={},
+        )
+        steps = {
+            "inspect-holds": {"output": {"data": {"holds": [hold]}}},
+            "check-dispatch": {"output": {"data": approved}},
+        }
+        (self.workspace / "state.json").write_text(json.dumps({"step_results": steps}))
+        (self.fake / "resources.json").write_text("{}")
+        (self.fake / "openmath-lanes.json").write_text("{}")
+        script = self.runner.parents[1] / "spec-kit/workflows/openmath-cycle.py"
+        result = self.command("python3", script, "dispatch", self.workspace)
+        receipt = json.loads((self.workspace / "receipts.json").read_text())[run]
+        self.assertEqual(json.loads(result.stdout)["decision"], "intervened", receipt)
+        self.assertEqual(receipt["attachment_sha256"], digest)
+        put, send = self.calls()
+        self.assertEqual(send["target"], target)
+        root = self.workspace.parent / "repo"
+        staged = root / put["args"][2]
+        self.assertTrue(staged.resolve().is_relative_to(root))
+        self.assertEqual(staged.read_bytes(), attachment.read_bytes())
+
+        self.command("git", "init", "-q", "-b", "main", root)
+        self.command("git", "-C", root, "-c", "user.name=Test", "-c", "user.email=test@example.org",
+                     "commit", "-qm", "fixture", "--allow-empty")
+        worktree = (root / checkout).resolve()
+        self.command("git", "-C", root, "worktree", "add", "--detach", worktree)
+        directory = worktree / ".specify/workflows/runs" / run
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(json.dumps({"run_id": run}))
+        (directory / "holder").write_text(holder)
+        receiver = self.workspace.parent / "bin/speckit-flow"
+        receiver.write_text('#!/bin/sh\nprintf "%s %s\\n" "$PWD" "$*"\n')
+        receiver.chmod(0o755)
+        command = send["text"].removeprefix(
+            "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && "
+        )
+        self.assertNotEqual(command, send["text"])
+        received = self.command("bash", "-c", command)
+        self.assertIn(f"{worktree} next {run}\n" + attachment.read_text(), received.stdout)
+        recovery = directory / "recovery.md"
+        self.assertEqual(recovery.read_bytes(), attachment.read_bytes())
+
+        staged.write_text("replacement")
+        refused = self.command("bash", "-c", command, ok=False)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertNotIn("replacement", refused.stdout)
+        self.assertEqual(recovery.read_bytes(), attachment.read_bytes())
+        staged.write_bytes(attachment.read_bytes())
+        self.command("git", "-C", root, "worktree", "move", worktree, self.workspace.parent / "moved")
+        directory.mkdir(parents=True)
+        (directory / "state.json").write_text(json.dumps({"run_id": run}))
+        (directory / "holder").write_text(holder)
+        refused = self.command("bash", "-c", command, ok=False)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertFalse(recovery.exists())
+        self.assertNotIn(attachment.read_text(), refused.stdout)
 
     def test_a_project_root_recovery_uploads_to_the_repository_spelling_of_its_path(
         self,
