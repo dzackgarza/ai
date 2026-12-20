@@ -4,6 +4,7 @@ import os
 import re
 import tempfile
 import subprocess
+import sys
 
 home = Path.home()
 state = home / ".local/state"
@@ -90,7 +91,8 @@ def clean(path, linked_only):
                              "!", "-uid", str(os.getuid()), "-o", "-path", "*/.git/worktrees/*",
                              "-o", "-name", ".git", "-type", "f",
                              "!", "-path", str(path / ".git"), ")", "-print", "-quit"], capture_output=True)
-    if recent.returncode or recent.stdout:
+    recent.check_returncode()
+    if recent.stdout:
         return False
     registration = None
     if marker.is_symlink():
@@ -98,15 +100,18 @@ def clean(path, linked_only):
     if marker.is_file():
         result = subprocess.run(["git", "-C", path, "rev-parse", "--path-format=absolute",
                                  "--git-common-dir", "--git-dir"], capture_output=True)
-        if result.returncode or len(result.stdout.splitlines()) != 2:
-            return False
+        result.check_returncode()
+        if len(result.stdout.splitlines()) != 2:
+            raise OSError(f"Invalid worktree registration for {path}")
         common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
         if (registration.resolve() != common.resolve() / "worktrees" / registration.name
                 or (registration / "locked").exists()
                 or Path((registration / "gitdir").read_text().strip()).resolve() != marker):
             return False
     busy = subprocess.run(["lsof", "-t", "+D", path], capture_output=True)
-    if busy.stdout or busy.stderr or busy.returncode != 1:
+    if busy.stderr or busy.returncode not in (0, 1):
+        raise OSError(f"Cannot inspect {path}: {os.fsdecode(busy.stderr)}")
+    if busy.stdout or busy.returncode == 0:
         return False
     if not os.path.samestat(path.stat(), original) or path.stat().st_mtime_ns != original.st_mtime_ns:
         return False
@@ -124,15 +129,22 @@ def clean(path, linked_only):
     return True
 
 count = 0
+failed = False
 for root, patterns in scopes.items():
-    if root.is_symlink() or str(root) in mounted:
-        continue
-    for pattern in patterns:
-        for path in root.glob(pattern):
-            try:
-                count += clean(path, pattern in ("*/*", "freebuff-scope-*") or root.name == ".worktrees")
-            except FileNotFoundError:
-                if path.exists():
-                    raise
-subprocess.run(["trash-empty", "--trash-dir", trash, "-f"], check=True)
+    try:
+        if root.is_symlink() or str(root) in mounted or not root.is_dir():
+            continue
+        for pattern in patterns:
+            for path in root.glob(pattern):
+                try:
+                    count += clean(path, pattern in ("*/*", "freebuff-scope-*") or root.name == ".worktrees")
+                except (OSError, subprocess.CalledProcessError) as error:
+                    print(f"{path}: {error}", file=sys.stderr)
+                    failed = True
+    except OSError as error:
+        print(f"{root}: {error}", file=sys.stderr)
+        failed = True
+if subprocess.run(["trash-empty", "--trash-dir", trash, "-f"]).returncode:
+    failed = True
 print(f"Removed {count} expired worker directories.")
+sys.exit(int(failed))
