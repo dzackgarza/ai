@@ -64,10 +64,6 @@ class OrchestratorPermissionTest(unittest.TestCase):
                 request = json.loads(
                     self.rfile.read(int(self.headers["Content-Length"]))
                 )
-                with Path(
-                    "/tmp/opencode/repair2/permission-provider-requests.jsonl"
-                ).open("a") as record:
-                    record.write(json.dumps(request) + "\n")
                 system = next(
                     message
                     for message in request["messages"]
