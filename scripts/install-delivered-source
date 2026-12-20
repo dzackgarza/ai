@@ -34,6 +34,7 @@ SCOPED = {
     'scripts/systemic_investigation.py', 'scripts/native_operations.py',
     'scripts/tests/test_systemic_investigation.py', 'scripts/tests/test_native_operations.py',
     'scripts/tests/test_task_bound_commits.py',
+    'specs/002-task-bound-commits/spec.md',
     'specs/049-systemic-issue-investigation/plan.md',
     'specs/049-systemic-issue-investigation/quickstart.md',
     'specs/049-systemic-issue-investigation/contracts/causal-admission.md',
