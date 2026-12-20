@@ -2667,8 +2667,9 @@ The generated [round model](openmath-cycle/OrderedSystem.tla) uses the
 same admission, service and resume predicates as the emitted Python.
 Its finite fault scenarios complement the general Lean proofs. The
 [allocator](allocator/AllocatorProof.tla) has separate TLAPS obligations.
-[Orchestrator.tla](openmath-cycle/Orchestrator.tla) preserves earlier
-decision and capacity counterexamples for regression only. The production
+[Orchestrator.tla](openmath-cycle/Orchestrator.tla) imports the generated
+round directly. Its configurations test local routing and the original
+failures of omission, starvation and multiple agents in one repository. The production
 policy has no age queue or shared numerical ceiling.
 
 The manifest checks the workflow documents, generated guards, order scan,

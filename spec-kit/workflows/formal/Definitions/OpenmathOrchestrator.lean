@@ -6,7 +6,7 @@ namespace OpenMath.Definitions.OpenmathOrchestrator
 def workflow : Workflow := {
   id := "openmath-orchestrator",
   name := "OpenMath orchestration cycle",
-  version := "7.0.0",
+  version := "7.0.1",
   description := "Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute every lane's and every held run's action deterministically and take all actions of the cycle together.",
   required := [
     ("", ["collect", "select-lane", "inspect-holds", "cycle-action-evidence"]),
@@ -129,10 +129,10 @@ def workflow : Workflow := {
         "    correction = json.loads(path.read_text())\n" ++
         "    if not correction.get(\"verified\"):\n" ++
         "        corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))\n" ++
-        "for key in decided[\"recover\"]:\n" ++
         "active = [d[\"repository\"] for d in decided[\"decisions\"].values() if d[\"kind\"] != \"wait\"]\n" ++
         "if len(active) != len(set(active)):\n" ++
         "    raise SystemExit(\"Multiple competing actions for one repository\")\n" ++
+        "for key in decided[\"recover\"]:\n" ++
         "    lane = lanes[key]\n" ++
         "    repo, checkout = lane[\"repository\"], lane[\"checkout\"]\n" ++
         "    project = fleet[repo]\n" ++

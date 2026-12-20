@@ -29,6 +29,19 @@ def pure_gate():
     return scope["account_cycle"]
 
 
+class SyntaxTest(unittest.TestCase):
+    def test_compiler_rejects_nested_program_syntax_before_publication(self):
+        import runpy
+        validate = runpy.run_path(str(WORKFLOWS / "formal/build.py"))["validate_programs"]
+        for text, exc in (
+            ("if true; then", SystemExit),
+            ("python3 - <<'PY'\nfor i in []:\npass\nPY", IndentationError),
+        ):
+            bad = {"id": "program", "type": "shell", "run": text}
+            with self.assertRaises(exc):
+                validate("fixture", [{"id": "outer", "type": "if", "then": [bad]}])
+
+
 class AccountingTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("unexpected external command")))

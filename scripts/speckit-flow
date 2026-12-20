@@ -46,7 +46,7 @@ WORKFLOW_DIGESTS = {
     "drive-agent": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
     "hourly-github-implementation": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
-    "openmath-orchestrator": "09f4ba4f16626e3221a43b36df3465da8d6ffbb11f9fd82aead78ba272bc9cc5",
+    "openmath-orchestrator": "e8a29f2ad36443dadb155dcd5df35f0a8f18d27560715615053c35d09ee6629c",
     "owner-sdd": "ddc336daa76f81b6bdeb72d7e06e4c8e09f2e30a5dcfdb50477c3ee85bd7a272",
     "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",

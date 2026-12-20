@@ -1,17 +1,11 @@
 ---- MODULE Orchestrator ----
-EXTENDS Naturals, FiniteSets, Sequences, TLC
+EXTENDS OrderedSystem
 
-(* Historical decision and shared-capacity counterexamples. The former
-   assignment scheduler below is retained only to replay those fixtures.
-   The active repository round is generated in OrderedSystem.tla and
-   certified by System.lean and Discharge.lean. *)
-
-CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet, HoldFactSet, HoldAnswerSet,
-          N, Chats, Holder, Checkout, Writes, Priority, PerCheckout, OldRules
-
-ASSUME Priority \in {"served", "fixed"} /\ PerCheckout \in BOOLEAN /\ OldRules \in BOOLEAN
-
-Lanes == 1..N
+(* Route and hold observations are inputs to a local decision.
+   The only fleet transition system here is the generated OrderedSystem. *)
+CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet,
+          HoldFactSet, HoldAnswerSet, OldRules
+ASSUME OldRules \in BOOLEAN
 
 Facts == [state : States, presence : Presences, workflow : Workflows,
           fresh : BOOLEAN, ready : BOOLEAN, maintenanceFree : BOOLEAN,
@@ -55,24 +49,6 @@ OwnWork(f, a) ==
     /\ f.state = "blocked" /\ f.presence = "idle" /\ ~f.refused
     /\ "gate" \in DOMAIN f /\ f.gate \in ResearchGates /\ ~f.job
     /\ ~a.pause /\ ~a.resolved /\ a.owner = "assigned-researcher"
-
-FleetHolder == <<1, 1, 2>>
-
-FleetCheckout == <<"a", "a", "a">>
-
-FleetWrites == <<{"f"}, {"g"}, {"f"}>>
-
-PairHolder == <<1, 1>>
-
-PairCheckout == <<"a", "a">>
-
-PairWrites == <<{"f"}, {"g"}>>
-
-OneHolder == <<1>>
-
-OneCheckout == <<"a">>
-
-OneWrites == <<{"f"}>>
 
 Actions == {"send", "recover", "new", "prerequisite", "start",
             "wait_pause", "wait_review", "wait_writer", "wait_maintenance",
@@ -171,136 +147,29 @@ DecideHold(h, a) ==
       [] h.maintenance /\ h.retestTaken -> "wait_dependency"
       [] OTHER -> "send"
 
-VARIABLES fact, answer, phase, chatOf, order, missed, hold, reply
+VARIABLES fact, answer, hold, reply
+readings == <<fact,answer,hold,reply>>
+allVars == <<readings,vars>>
 
-vars == <<fact, answer, phase, chatOf, order, missed, hold, reply>>
+DecisionSpec ==
+    /\ fact \in FactSet /\ answer \in AnswerSet
+    /\ hold \in HoldFactSet /\ reply \in HoldAnswerSet
+    /\ st = <<>> /\ done = FALSE
+    /\ [][UNCHANGED allVars]_allVars
 
-Pick(l) == IF fact[l].presence = "idle" /\ Decide(fact[l], answer[l]) # "prerequisite" THEN "holder" ELSE "idle"
+FleetSpec ==
+    /\ Init /\ fact = FALSE /\ answer = FALSE /\ hold = FALSE /\ reply = FALSE
+    /\ [][Next /\ UNCHANGED readings]_allVars /\ WF_vars(Round)
 
-Busy == {chatOf[l] : l \in {m \in Lanes : phase[m] = "busy"}}
-
-Due(l) == phase[l] = "due" /\ Decide(fact[l], answer[l]) \in {"send", "recover", "prerequisite", "start", "new"}
-
-Free(l, used) ==
-    IF Pick(l) = "holder" THEN {Holder[l]} \ (Busy \cup used) ELSE Chats \ (Busy \cup used)
-
-Key(l) == IF Priority = "served" THEN CHOOSE i \in 1..N : order[i] = l ELSE l
-
-First(S) == CHOOSE l \in S : \A m \in S : Key(l) <= Key(m)
-
-Overlap(l, S) == \E m \in S : Checkout[m] = Checkout[l] /\ Writes[m] \cap Writes[l] # {}
-
-Writers == {m \in Lanes : phase[m] = "busy"}
-
-Conflict(l, taken, sent) ==
-    \/ Overlap(l, Writers \cup taken)
-    \/ PerCheckout /\ \E m \in sent : Checkout[m] = Checkout[l]
-
-Least(S) == CHOOSE c \in S : \A d \in S : c <= d
-
-Claim(l) == IF Pick(l) = "holder" THEN {Holder[l]} ELSE {}
-
-Candidates(l, used) ==
-    LET action == Decide(fact[l], answer[l])
-        free == Free(l, used)
-    IN IF action = "new" \/ (action = "prerequisite" /\ free = {})
-       THEN {Cardinality(Chats) + l} ELSE free
-
-RECURSIVE Assign(_, _, _, _, _, _)
-Assign(S, used, taken, held, sent, budget) ==
-    IF S = {} \/ budget.limited THEN {}
-    ELSE LET l == First(S)
-             rest == S \ {l}
-             free == Candidates(l, used \cup held)
-             live == free \cap budget.live
-             pool == IF live # {} THEN live ELSE free
-             spare == pool \ UNION {Claim(m) : m \in rest}
-             chat == Least(IF spare # {} THEN spare ELSE pool)
-         IN IF free = {} \/ Conflict(l, taken, sent)
-            THEN Assign(rest, used, taken \cup {l}, held \cup Claim(l), sent, budget)
-            ELSE IF live = {} /\ Cardinality(used \ budget.live) >= budget.room
-            THEN Assign(rest, used, taken, held, sent, budget)
-            ELSE {<<l, chat>>} \cup Assign(rest, used \cup {chat}, taken \cup {l}, held, sent \cup {l}, budget)
-
-RECURSIVE Ordered(_)
-Ordered(S) == IF S = {} THEN <<>> ELSE <<First(S)>> \o Ordered(S \ {First(S)})
-
-Without(s, S) == SelectSeq(s, LAMBDA l : l \notin S)
-
-Init ==
-    /\ fact \in [Lanes -> FactSet]
-    /\ answer \in [Lanes -> AnswerSet]
-    /\ phase = [l \in Lanes |-> "due"]
-    /\ chatOf = [l \in Lanes |-> 0]
-    /\ order \in {s \in [Lanes -> Lanes] : \A i, j \in Lanes : i # j => s[i] # s[j]}
-    /\ missed = {}
-    /\ hold \in HoldFactSet
-    /\ reply \in HoldAnswerSet
-
-AtCeiling == [live |-> Chats, room |-> 0, limited |-> FALSE]
-
-Cycle ==
-    \E due \in {{l \in Lanes : Due(l)}} :
-    \E pairs \in {Assign(due, {}, {}, {}, {}, AtCeiling)} :
-    \E served \in {{p[1] : p \in {q \in pairs : ~OwnWork(fact[q[1]], answer[q[1]]) \/ DecideHold(hold, reply) = "send"}}} :
-    \E used \in {{p[2] : p \in pairs}} :
-       /\ phase' = [l \in Lanes |-> IF l \in served THEN "busy" ELSE phase[l]]
-       /\ chatOf' = [l \in Lanes |-> IF l \in served THEN CHOOSE c \in used : <<l, c>> \in pairs ELSE chatOf[l]]
-       /\ order' = IF Priority = "served" THEN Without(order, served) \o Ordered(served) ELSE order
-       /\ missed' = {l \in due \ served :
-                        LET older == {m \in due \ served : Key(m) < Key(l)}
-                            claimed == UNION {Claim(m) : m \in older}
-                        IN Free(l, used \cup claimed) # {} /\ ~Overlap(l, Writers \cup served \cup older)}
-       /\ UNCHANGED <<fact, answer, hold, reply>>
-
-Return(l) ==
-    /\ phase[l] = "busy"
-    /\ phase' = [phase EXCEPT ![l] = "due"]
-    /\ chatOf' = [chatOf EXCEPT ![l] = 0]
-    /\ UNCHANGED <<fact, answer, order, missed, hold, reply>>
-
-Next == Cycle \/ \E l \in Lanes : Return(l)
-
-Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ \A l \in Lanes : WF_vars(Return(l))
-
-DecisionSpec == Init /\ [][UNCHANGED vars]_vars
-
-NoDeadEnd == \A l \in Lanes : Decide(fact[l], answer[l]) \in Actions
-
-PrerequisitePursued ==
-    \A l \in Lanes : Decide(fact[l], answer[l]) = "wait_prerequisite" => fact[l].taken
-
-OneSendPerChat == \A l, m \in Lanes : l # m /\ phase[l] = "busy" /\ phase[m] = "busy" => chatOf[l] # chatOf[m]
-
-NoConflictingWriters ==
-    \A l, m \in Lanes : l # m /\ phase[l] = "busy" /\ phase[m] = "busy" /\ Checkout[l] = Checkout[m]
-        => Writes[l] \cap Writes[m] = {}
-
-SameCycle == missed = {}
-
-CapacitySafe ==
-    \A b \in [live : SUBSET Chats, room : 0..N, limited : BOOLEAN] :
-        LET due == {l \in Lanes : Due(l)}
-            pairs == Assign(due, {}, {}, {}, {}, b)
-            used == {p[2] : p \in pairs}
-        IN /\ Cardinality(used \ b.live) <= b.room
-           /\ Cardinality(used) = Cardinality(pairs)
-           /\ IF b.limited THEN pairs = {}
-              ELSE \A l \in due :
-                  LET older == {m \in due : Key(m) < Key(l)}
-                      prior == {p[2] : p \in {q \in pairs : q[1] \in older}}
-                      claimed == UNION {Claim(m) : m \in older}
-                      free == Candidates(l, prior \cup claimed)
-                      live == free \cap b.live
-                      later == UNION {Claim(m) : m \in due \ (older \cup {l})}
-                      spare == (IF live # {} THEN live ELSE free) \ later
-                      sent == {p[2] : p \in {q \in pairs : q[1] = l}}
-                  IN /\ sent \subseteq free
-                     /\ (live # {} => sent \subseteq live)
-                     /\ (spare # {} => sent \subseteq spare)
-                     /\ (sent # {} => ~Overlap(l, Writers \cup ({p[1] : p \in pairs} \ {l})))
-                     /\ (~Overlap(l, Writers \cup older) /\ free # {} /\
-                         (live # {} \/ Cardinality(prior \ b.live) < b.room) => sent # {})
+NoDeadEnd == Decide(fact, answer) \in Actions
+PrerequisitePursued == Decide(fact, answer) = "wait_prerequisite" => fact.taken
+ResumeRequiresInput ==
+    \A a,i,e,u \in BOOLEAN : CanResume(a,i,e,u) <=> a /\ i /\ ~e /\ ~u
+ReceiptRequiresService ==
+    \A a,s,h,d,m \in BOOLEAN : Delivery(a,s,h,d,m) <=> a /\ s /\ h /\ d /\ m
+HeadMatches ==
+    \A h,k \in {"", "T001","T002"}, b,q,l,p \in BOOLEAN :
+        Authorized(h,k,b,q,l,p) <=> h # "" /\ h = k /\ ~b /\ ~q /\ ~l /\ ~p
 
 HoldNoDeadEnd == DecideHold(hold, reply) \in HoldActions
 
@@ -320,8 +189,9 @@ ResearchAdmitted ==
 PauseKept == Cause(reply) = "pause" /\ ~hold.unchanged => DecideHold(hold, reply) = "wait_pause"
 
 ResearchRouting ==
-    \A g \in ResearchGates, a \in ResearchAnswers :
-        LET f == ResearchFact(g)
+    "gate" \in DOMAIN fact =>
+        LET f == fact
+            a == answer
         IN /\ Decide(f, a) = "recover"
            /\ Decide(f, [a EXCEPT !.pause = TRUE]) = "wait_pause"
            /\ Decide(f, [a EXCEPT !.owner = "source-authority"]) = "wait_prerequisite"
@@ -331,12 +201,4 @@ ResearchRouting ==
            /\ Decide([f EXCEPT !.presence = "absent"], a) = "wait_prerequisite"
            /\ Decide([f EXCEPT !.refused = TRUE], a) = "wait_prerequisite"
 
-NoSilentDeadlock == ENABLED <<Next>>_vars
-
-ResearchReturnsToHolder ==
-    \A l \in Lanes :
-        (OwnWork(fact[l], answer[l]) /\ phase[l] = "due")
-            ~> (phase[l] = "busy" /\ chatOf[l] = Holder[l])
-
-EveryDueLaneServed == \A l \in Lanes : Due(l) ~> phase[l] = "busy"
 ====

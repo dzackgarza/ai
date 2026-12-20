@@ -163,6 +163,27 @@ def sections(rows, native, policy):
     return {FLOW: flow, CYCLE: cycle, MODEL: tla}
 
 
+def validate_programs(name, steps):
+    """The native schema treats scripts as strings. Parse them without execution."""
+    for step in steps:
+        for branch in ("then", "else", "steps"):
+            validate_programs(name, step.get(branch, []))
+        if step.get("type") != "shell":
+            continue
+        src = step["run"]
+        label = f"{name}/{step['id']}"
+        result = subprocess.run(["bash", "--noprofile", "--norc", "-n"], input=src,
+                                env={"PATH": os.environ["PATH"]}, text=True,
+                                capture_output=True, timeout=10)
+        if result.returncode or result.stderr:
+            fail(f"Shell syntax in {label}: {result.stderr}")
+        for here in re.finditer(r"""(?m)^.*?\bpython(?:3)?\s+-\s+<<['"]?(\w+)['"]?[ \t]*\n""", src):
+            body, marker, tail = src[here.end():].partition("\n" + here[1])
+            if not marker or (tail and not tail.startswith("\n")):
+                fail(f"Invalid Python heredoc in {label}")
+            compile(body + "\n", label, "exec", dont_inherit=True)
+
+
 def render(row):
     import yaml
     class Native(yaml.SafeDumper):
@@ -182,6 +203,7 @@ def render(row):
             return {k: order(value[k], k) for k in names}
         return value
     doc = row["document"]
+    validate_programs(doc["workflow"]["id"], doc["steps"])
     output = yaml.dump(order(doc), Dumper=Native, allow_unicode=True, width=110, sort_keys=False)
     if yaml.safe_load(output) != doc:
         fail(f"YAML round trip failed for {doc['workflow']['id']}")
@@ -214,6 +236,7 @@ def generate(out):
         name = doc["workflow"]["id"]
         if not re.fullmatch(r"mr-[a-z][a-z0-9-]*", name):
             fail(f"Invalid extension ID {name}")
+        validate_programs(name, doc["steps"])
         rel = PACKAGE / (name[3:] + ".yml")
         source = REPO / "spec-kit" / rel
         data = source.read_bytes() if source.exists() else b""

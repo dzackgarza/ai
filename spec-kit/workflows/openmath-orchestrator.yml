@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 7.0.0
+  version: 7.0.1
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute
     every lane's and every held run's action deterministically and take all actions of the cycle together.
 requires:
@@ -153,10 +153,10 @@ steps:
         correction = json.loads(path.read_text())
         if not correction.get("verified"):
             corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))
-    for key in decided["recover"]:
     active = [d["repository"] for d in decided["decisions"].values() if d["kind"] != "wait"]
     if len(active) != len(set(active)):
         raise SystemExit("Multiple competing actions for one repository")
+    for key in decided["recover"]:
         lane = lanes[key]
         repo, checkout = lane["repository"], lane["checkout"]
         project = fleet[repo]
