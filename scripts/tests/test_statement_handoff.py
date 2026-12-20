@@ -1,4 +1,5 @@
 import json
+from contextlib import chdir
 import runpy
 import subprocess
 import sys
@@ -49,6 +50,35 @@ class StatementHandoffTest(unittest.TestCase):
         )
         self.assertIsInstance(result, FLOW["Stop"])
         self.assertEqual([v["run_id"] for v in result.fields["statement_runs"]], ["aa43"])
+
+    def test_invalid_child_cannot_become_an_unfinishable_parent_obligation(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.enterContext(chdir(root))
+        project = root / "lean-categories"
+        subprocess.run(["git", "init", "-q", str(project)], check=True)
+        subprocess.run(["git", "-C", str(project), "remote", "add", "origin",
+                        "https://github.com/dzackgarza/lean-categories"], check=True)
+        parent = self.statement["run_id"]
+        directory = Path(".specify/workflows/runs") / parent
+        directory.mkdir(parents=True)
+        self.statement["status"] = "paused"
+        self.inputs["lean_project"] = str(project)
+        self.statement["step_results"]["bind-lean-statement"]["output"]["data"]["project"] = str(project)
+        state = directory / "state.json"
+        state.write_text(json.dumps(self.statement))
+        bind = FLOW["construction_assignment"]
+        with self.assertRaisesRegex(SystemExit, "own module"):
+            bind(f"construction:{parent}:{self.inputs['statement_module']}:Aux.data")
+        unit = f"construction:{parent}:Aux:Aux.data"
+        with self.assertRaisesRegex(SystemExit, "Missing construction"):
+            bind(unit)
+        spec = dict(module="Aux", source="source", type="Type", consumer="application")
+        (directory / "premises.json").write_text(json.dumps({"constructions": {"Aux.data": spec}}))
+        self.assertEqual(bind(unit)["assignment"], spec)
+        self.inputs["block_reason"] = "An explicit owner pause"
+        state.write_text(json.dumps(self.statement))
+        with self.assertRaisesRegex(SystemExit, "live statement"):
+            bind(unit)
 
     def test_only_the_same_completed_proof_releases_the_retention_hold(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))

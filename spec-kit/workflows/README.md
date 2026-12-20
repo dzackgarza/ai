@@ -2491,7 +2491,12 @@ enabledness at every instruction over the guard's finite observations,
 including branches absent from recorded runs.
 
 [Termination](formal/Control.lean) assumes that external waits and rejections
-eventually give way to control moves. The bound counts those moves. An
+eventually give way to control moves. The bound counts those moves. The [mandatory step proof](formal/Obligations.lean)
+requires every successful path through a checked branch to visit its
+designated gates. The generator rejects a definition that permits a bypass.
+Child admission, binding and export use the same parent assignment check.
+A refused construction therefore cannot leave an unfinished child at its
+parent's publication boundary. An
 explicit failure is terminal for that attempt. Shell results are external
 inputs. Neither their correctness nor the success of a research task follows
 from this proof. The [allocator proof](allocator/AllocatorProof.tla)

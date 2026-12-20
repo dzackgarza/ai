@@ -181,6 +181,36 @@ def statement_inputs(state: NativeRun) -> StatementBinding:
     )
 
 
+def construction_assignment(unit: str) -> dict:
+    pieces = unit.split(":")
+    if len(pieces) != 4 or pieces[0] != "construction":
+        raise SystemExit("Expected construction:PARENT:Module:Declaration")
+    _, parent, module, name = pieces
+    lean_name(module)
+    lean_name(name)
+    state = run_state(parent)
+    binding = statement_inputs(state)
+    directory = run_directory(parent)
+    record = json.loads((directory / "state.json").read_text())
+    steps = record["current_step_id"].split(":")
+    if (state.run_id != parent or state.inputs.get("block_reason") or (directory / "block").is_file()
+        or not ((state.status == "paused" and "formalize-statement" in steps)
+                or (state.status == "failed" and "check-lean-statement" in steps))
+        or name == binding.proposition or module == binding.statement_module):
+        raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
+    if completed_shell(state, "bind-lean-statement", StatementBinding) != binding:
+        raise SystemExit("Parent assignment changed")
+    try:
+        assignment = json.loads((directory / "premises.json").read_text())["constructions"][name]
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise SystemExit(f"Missing construction assignment for {name} in {parent}") from error
+    if (not isinstance(assignment, dict) or assignment.get("module") != module or
+            any(not isinstance(assignment.get(k), str) or not assignment[k].strip() for k in ("source", "type", "consumer"))):
+        raise SystemExit("The statement planner must bind the module, source, Lean type and consuming expression")
+    return {"parent": parent, "module": module, "name": name, "target": binding.proposition,
+            "project": str(binding.project), "assignment": assignment}
+
+
 def reviewed_statement(state: NativeRun) -> ReviewedStatement:
     source = statement_inputs(state)
     if completed_shell(state, "bind-lean-statement", StatementBinding) != source:
@@ -2698,6 +2728,8 @@ def main() -> None:
                                 str(DEFINITIONS / "git-stage.py"), "admit-unit",
                                 derived_issue(work_identity(args.work_unit), args.feature) or work_identity(args.work_unit), args.feature, args.tasks],
                                check=True, env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"})
+            if args.workflow == "statement-construction":
+                construction_assignment(identity)
             state = native(
                 "run",
                 str(WORKFLOWS[args.workflow]),

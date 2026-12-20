@@ -25,7 +25,7 @@ PY
 cp ./*.lean "$scratch/"
 cd "$scratch"
 export LEAN_PATH="$scratch"
-for module in Guards Machine Load Progress Control; do
+for module in Guards Machine Load Progress Control Obligations; do
     "$lean" -DwarningAsError=true -o "$module.olean" "$module.lean"
 done
 "$lean" -DwarningAsError=true --run Emit.lean "$out" <source.json

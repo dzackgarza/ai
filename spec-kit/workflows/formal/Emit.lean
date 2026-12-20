@@ -1,4 +1,4 @@
-import Control
+import Obligations
 import Load
 
 open OpenMath
@@ -110,6 +110,7 @@ def main (args : List String) : IO Unit := do
   let [dest] := args | throw (IO.userError "expected output directory")
   let raw ← (← IO.getStdin).readToEnd
   let workflows ← IO.ofExcept (Lean.Json.parse raw >>= OpenMath.load)
+  IO.ofExcept (checkObligations workflows)
   IO.FS.createDirAll dest
   for (id,c) in workflows do
     let name := "W_" ++ id.replace "-" "_"

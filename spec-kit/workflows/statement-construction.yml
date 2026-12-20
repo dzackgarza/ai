@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: statement-construction
   name: Construct a definition for an assigned Lean statement
-  version: 1.1.1
+  version: 1.1.2
   description: Check and publish a prerequisite under the original statement authority.
 requires:
   speckit_version: '>=1.4.4'
@@ -37,25 +37,7 @@ steps:
     import json, os, runpy, subprocess, sys
     from pathlib import Path
     flow = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))
-    kind, parent, module, name = os.environ["UNIT"].split(":")
-    if kind != "construction":
-        raise SystemExit("Expected construction:PARENT:Module:Declaration")
-    flow["lean_name"](module)
-    flow["lean_name"](name)
-    state = flow["run_state"](parent)
-    binding = flow["statement_inputs"](state)
-    record = json.loads((flow["run_directory"](parent) / "state.json").read_text())
-    if (state.run_id != parent or state.inputs.get("block_reason")
-        or not ((state.status == "paused" and "formalize-statement" in record["current_step_id"].split(":"))
-                or (state.status == "failed" and "check-lean-statement" in record["current_step_id"].split(":")))
-        or name == binding.proposition or module == binding.statement_module):
-        raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
-    if flow["completed_shell"](state, "bind-lean-statement", flow["StatementBinding"]) != binding:
-        raise SystemExit("Parent assignment changed")
-    assignment = json.loads((flow["run_directory"](parent) / "premises.json").read_text())["constructions"][name]
-    if assignment["module"] != module or any(not isinstance(assignment[k], str) or not assignment[k].strip() for k in ("source", "type", "consumer")):
-        raise SystemExit("The statement planner must bind the module, source, Lean type and consuming expression")
-    print(json.dumps({"parent":parent, "module":module, "name":name, "target":binding.proposition, "project":str(binding.project), "assignment":assignment}))
+    print(json.dumps(flow["construction_assignment"](os.environ["UNIT"])))
     PYTHON
 - id: construct
   type: gate
@@ -88,31 +70,15 @@ steps:
     import json, os, runpy, subprocess, sys
     from pathlib import Path
     flow = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))
-    kind, parent, module, name = os.environ["UNIT"].split(":")
-    if kind != "construction":
-        raise SystemExit("Expected construction:PARENT:Module:Declaration")
-    flow["lean_name"](module)
-    flow["lean_name"](name)
-    state = flow["run_state"](parent)
-    binding = flow["statement_inputs"](state)
-    record = json.loads((flow["run_directory"](parent) / "state.json").read_text())
-    if (state.run_id != parent or state.inputs.get("block_reason")
-        or not ((state.status == "paused" and "formalize-statement" in record["current_step_id"].split(":"))
-                or (state.status == "failed" and "check-lean-statement" in record["current_step_id"].split(":")))
-        or name == binding.proposition or module == binding.statement_module):
-        raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
-    if flow["completed_shell"](state, "bind-lean-statement", flow["StatementBinding"]) != binding:
-        raise SystemExit("Parent assignment changed")
+    current = flow["construction_assignment"](os.environ["UNIT"])
     directory = flow["run_directory"](os.environ["CHILD"])
-    assignment = json.loads((flow["run_directory"](parent) / "premises.json").read_text())["constructions"][name]
-    if assignment["module"] != module or any(not isinstance(assignment[k], str) or not assignment[k].strip() for k in ("source", "type", "consumer")):
-        raise SystemExit("The statement planner must bind the module, source, Lean type and consuming expression")
     frozen = json.loads((directory / "state.json").read_text())["step_results"]["bind-parent"]["output"]["data"]
-    if frozen["assignment"] != assignment or frozen["target"] != binding.proposition:
+    project, module, name = Path(current["project"]), current["module"], current["name"]
+    if frozen != current:
         raise SystemExit("Construction assignment changed since binding")
     export = directory / "construction.ndjson"
-    revision = flow["export_lean_source"](binding.project, module, [name], directory / "source", export)
-    subprocess.run(["lake","check","--from-export",str(export),"--paranoid"], cwd=binding.project, stdout=sys.stderr, check=True)
-    published = flow["owner_publication"](binding.project, revision)
+    revision = flow["export_lean_source"](project, module, [name], directory / "source", export)
+    subprocess.run(["lake","check","--from-export",str(export),"--paranoid"], cwd=project, stdout=sys.stderr, check=True)
+    published = flow["owner_publication"](project, revision)
     print(published.model_dump_json())
     PYTHON
