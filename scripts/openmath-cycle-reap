@@ -18,6 +18,8 @@ time. A wake that runs no session posts only when its result differs from the la
 The run records stay on the host; the issue is where they can be read from anywhere.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -467,7 +469,7 @@ def run_command(argv: list[str], cwd: Path, timeout: int) -> str:
 
 
 def run_session(argv: list[str], cwd: Path, limit: int) -> None:
-    """Run the cycle session; past the limit, stop its process group and every busy cycle session.
+    """Run the cycle session; past the limit, stop its process group and every session of its tree.
 
     The wake waits here, and while it waits the timer starts no other wake, so nothing else
     ends a session that keeps running. The limit is the fleet's turn limit: a turn past 60
@@ -826,24 +828,24 @@ def main() -> None:
 
 
 def reap() -> None:
-    """Delete what cycle sessions left scheduled and interrupt every cycle session still busy."""
-    sessions: dict[str, dict] = {}
+    """Delete lineage automations and interrupt every session of each cycle tree."""
+    lineage = [
+        session["id"]
+        for session in api("GET", "/api/session")["data"]
+        if session.get("title") == TITLE
+    ]
+    for parent in lineage:
+        for child in api("GET", f"/api/session?parentID={parent}")["data"]:
+            if child["id"] not in lineage:
+                lineage.append(child["id"])
+    members = set(lineage)
     for automation in api("GET", "/api/experimental/automation")["data"]:
-        if automation["status"] == "done":
-            continue
-        session = sessions.setdefault(
-            automation["sessionID"],
-            api("GET", f"/api/session/{automation['sessionID']}")["data"],
-        )
-        if session.get("title") == TITLE:
+        if automation["status"] != "done" and automation["sessionID"] in members:
             api_request("DELETE", f"/api/experimental/automation/{automation['id']}")
             print("deleted", automation["id"], automation["name"])
-    for session in api("GET", "/api/session")["data"]:
-        if session.get("title") == TITLE and session["time"].get("busy", 0) > session[
-            "time"
-        ].get("idle", 0):
-            api("POST", f"/api/session/{session['id']}/interrupt")
-            print("interrupted", session["id"])
+    for session_id in lineage:
+        api("POST", f"/api/session/{session_id}/interrupt")
+        print("interrupted", session_id)
 
 
 if __name__ == "__main__":

@@ -240,8 +240,11 @@ class OpenMathCycleReapTest(unittest.TestCase):
                     "GET /api/experimental/automation": {"data": [automation]},
                     "GET /api/session/busy": {"data": busy},
                     "GET /api/session": {"data": [busy, idle, unrelated]},
+                    "GET /api/session?parentID=busy": {"data": []},
+                    "GET /api/session?parentID=idle": {"data": []},
                     "DELETE /api/experimental/automation/active": {"data": {}},
                     "POST /api/session/busy/interrupt": {"data": {}},
+                    "POST /api/session/idle/interrupt": {"data": {}},
                 }
                 if lookup == "automation owner":
                     responses["GET /api/experimental/automation"]["data"].insert(
@@ -280,6 +283,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     [
                         "DELETE /api/experimental/automation/active",
                         "POST /api/session/busy/interrupt",
+                        "POST /api/session/idle/interrupt",
                     ],
                 )
 
@@ -1202,16 +1206,16 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             for name, cycle in zip(("one", "two"), cycles)
         ]
         requests = {
+            "GET /api/session": (0, json.dumps({"data": cycles}), ""),
+            "GET /api/session?parentID=first": (0, '{"data":[]}', ""),
+            "GET /api/session?parentID=second": (0, '{"data":[]}', ""),
             "GET /api/experimental/automation": (
                 0,
                 json.dumps({"data": automations}),
                 "",
             ),
-            "GET /api/session/first": (0, json.dumps({"data": cycles[0]}), ""),
             "DELETE /api/experimental/automation/one": (0, "", ""),
-            "GET /api/session/second": (0, json.dumps({"data": cycles[1]}), ""),
             "DELETE /api/experimental/automation/two": (0, "", ""),
-            "GET /api/session": (0, json.dumps({"data": cycles}), ""),
             "POST /api/session/first/interrupt": (
                 0,
                 '{"data":{"interrupted":true}}',
@@ -1234,11 +1238,11 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 subprocess.CalledProcessError,
             ),
             (
-                ordered[2],
+                ordered[4],
                 (1, '{"_tag":"AutomationNotFoundError"}', "HTTP 404 Not Found\n"),
                 subprocess.CalledProcessError,
             ),
-            (ordered[5], (0, "", ""), json.JSONDecodeError),
+            (ordered[7], (0, "", ""), json.JSONDecodeError),
             (ordered[6], (0, "", ""), json.JSONDecodeError),
             (
                 ordered[6],

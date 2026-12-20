@@ -45,6 +45,9 @@ permissions:
     resource: "speckit-flow start*"
     effect: allow
   - action: shell
+    resource: "date -u +%Y%m%dT%H%M%S%NZ"
+    effect: allow
+  - action: shell
     resource: "speckit-flow next*"
     effect: allow
   - action: shell

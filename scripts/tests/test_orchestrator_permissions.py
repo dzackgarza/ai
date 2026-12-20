@@ -64,11 +64,20 @@ class OrchestratorPermissionTest(unittest.TestCase):
                 request = json.loads(
                     self.rfile.read(int(self.headers["Content-Length"]))
                 )
-                names = [
-                    tool.get("function", {}).get("name")
-                    for tool in request.get("tools") or []
-                ]
-                kind = "parent" if "subagent" in names else "child"
+                with Path(
+                    "/tmp/opencode/repair2/permission-provider-requests.jsonl"
+                ).open("a") as record:
+                    record.write(json.dumps(request) + "\n")
+                system = next(
+                    message
+                    for message in request["messages"]
+                    if message["role"] == "system"
+                )
+                kind = (
+                    "parent"
+                    if str(system["content"]).startswith("# Orchestrator")
+                    else "child"
+                )
                 with plan_lock:
                     counter[0] += 1
                     call_id = f"call_{counter[0]}"
@@ -411,7 +420,7 @@ class OrchestratorPermissionTest(unittest.TestCase):
                     f"{project} start --workflow openmath-orchestrator openmath-cycle:"
                 )
                 self.assertTrue(recorded.startswith(prefix), recorded)
-                self.assertRegex(recorded.removeprefix(prefix), r"^\d{8}T\d{9}Z$")
+                self.assertRegex(recorded.removeprefix(prefix), r"^\d{8}T\d{15}Z$")
 
                 refused = run_agent(
                     "orchestrator",
