@@ -1,6 +1,6 @@
 # Diagrams (`DIA-*`)
 
-When writing figures for the shared Pandoc toolchain, follow [Standalone TikZ figures](https://github.com/dzackgarza/pandoc-config/blob/main/AUTHORING_STYLE.md#standalone-tikz-figures).
+When writing figures for the shared Pandoc toolchain, follow [TikZ figure policy](https://github.com/dzackgarza/pandoc-config/blob/main/POLICY_INDEX.md#tikz-figures).
 
 
 ## `DIA-1`: Draw the square
