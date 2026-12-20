@@ -1,11 +1,13 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 
 class ReclaimTest(unittest.TestCase):
@@ -268,6 +270,10 @@ class ReclaimTest(unittest.TestCase):
             "unique work\n",
             result.stdout + result.stderr,
         )
+        self.assertEqual(
+            (self.workspace / ".specify/memory/constitution.md").read_text(),
+            "Follow the approved task order.\n",
+        )
 
     def test_reclaim_returns_blocks_of_an_independent_published_worktree(self):
         self.spec_kit(self.workspace)
@@ -276,17 +282,18 @@ class ReclaimTest(unittest.TestCase):
         self.git("add", "published.bin")
         self.git("commit", "-q", "-m", "Publish recoverable fixture")
         self.git("push", "-q", "-u", "origin", "main")
-        root = self.home / "gitclones/.worktrees"
+        root = self.home / "ai/.worktrees"
         delivered = root / "z-delivered"
         self.git("worktree", "add", "-q", "--detach", delivered)
         broken_repo = self.home / "broken-source"
         subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
         self.spec_kit(broken_repo)
-        broken = root / "a-broken"
+        broken = self.home / "gitclones/.worktrees/a-broken"
         subprocess.run(
             ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
             check=True,
         )
+        (broken / "preserved.txt").write_text("unique work\n")
         (broken_repo / ".git/packed-refs").mkdir()
         for tree in (delivered, broken):
             for path in (tree, *tree.rglob("*")):
@@ -308,12 +315,13 @@ class ReclaimTest(unittest.TestCase):
         )
         free_after = shutil.disk_usage(self.home).free
         measurement = f"recoverable blocks={reclaimed} free_before={free_before} free_after={free_after}"
-        self.assertEqual(
-            result.returncode, 1, result.stdout + result.stderr + measurement
-        )
-        self.assertFalse(
-            delivered.exists(), result.stdout + result.stderr + measurement
-        )
+        evidence = result.stdout + result.stderr + measurement
+        self.assertEqual(result.returncode, 1, evidence)
+        self.assertFalse(delivered.exists(), evidence)
+        trash = self.home / ".local/state/worker-scratch-clean/trash"
+        self.assertFalse((trash / "files/z-delivered/published.bin").exists(), evidence)
+        self.assertFalse((trash / "info/z-delivered.trashinfo").exists(), evidence)
+        self.assertEqual((broken / "preserved.txt").read_text(), "unique work\n")
         self.assertEqual(payload.read_bytes(), b"\x5a" * 131072)
         print(measurement, flush=True)
 
@@ -327,6 +335,21 @@ class ReclaimTest(unittest.TestCase):
         generated = repo / ".scratch/disposable"
         generated.mkdir(parents=True)
         (generated / "output").write_text("generated output\n")
+        (repo / "canonical.txt").write_text("canonical source\n")
+        broken_repo = self.home / "home-broken-source"
+        subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
+        self.spec_kit(broken_repo)
+        broken = self.home / "gitclones/.worktrees/a-broken"
+        subprocess.run(
+            ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
+            check=True,
+        )
+        (broken / "preserved.txt").write_text("unique work\n")
+        registration = broken_repo / ".git/worktrees/a-broken/gitdir"
+        self.addCleanup(os.chmod, registration, 0o600)
+        registration.chmod(0)
+        for path in (broken, *broken.rglob("*")):
+            os.utime(path, (1, 1))
         target = self.home / "blocked/checkout"
         target.mkdir(parents=True)
         (target / "preserved").write_text("unavailable work\n")
@@ -335,9 +358,57 @@ class ReclaimTest(unittest.TestCase):
         )
         self.addCleanup(os.chmod, target.parent, 0o700)
         os.chmod(target.parent, 0)
-        env = dict(self.env, TMPDIR=str(scratch), UV_CACHE_DIR=str(self.home / "uv"))
+        cache = self.home / "uv"
+        env = dict(self.env, TMPDIR=str(scratch), UV_CACHE_DIR=str(cache))
+        wheel = self.home / "probe_pkg-0.0.1-py3-none-any.whl"
+
+        def build_wheel(value):
+            with zipfile.ZipFile(wheel, "w") as archive:
+                archive.writestr("probe_pkg.py", f"VALUE = {value}\n")
+                archive.writestr(
+                    "probe_pkg-0.0.1.dist-info/METADATA",
+                    "Metadata-Version: 2.1\nName: probe-pkg\nVersion: 0.0.1\n",
+                )
+                archive.writestr(
+                    "probe_pkg-0.0.1.dist-info/WHEEL",
+                    "Wheel-Version: 1.0\nGenerator: fixture\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+                )
+                archive.writestr(
+                    "probe_pkg-0.0.1.dist-info/RECORD",
+                    "probe_pkg.py,,\nprobe_pkg-0.0.1.dist-info/METADATA,,\n"
+                    "probe_pkg-0.0.1.dist-info/WHEEL,,\nprobe_pkg-0.0.1.dist-info/RECORD,,\n",
+                )
+
+        for value in (41, 42):
+            build_wheel(value)
+            subprocess.run(
+                [
+                    "uv",
+                    "pip",
+                    "install",
+                    "--offline",
+                    "--target",
+                    self.home / f"target-{value}",
+                    wheel,
+                ],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        self.assertEqual(len(list(cache.glob("archive-v0/*/probe_pkg.py"))), 2)
+        process_trace = self.home / "home-clean.process"
         result = subprocess.run(
             [
+                "strace",
+                "-ff",
+                "-s",
+                "4096",
+                "-e",
+                "trace=execve,wait4,exit_group",
+                "-o",
+                process_trace,
                 "/usr/bin/python3",
                 Path(__file__).resolve().parents[1] / "home-clean",
             ],
@@ -346,10 +417,160 @@ class ReclaimTest(unittest.TestCase):
             text=True,
             timeout=60,
         )
+        trace = "".join(
+            f"{path.name}\n{path.read_text()}"
+            for path in sorted(self.home.glob("home-clean.process*"))
+        )
+        print(trace, flush=True)
         os.chmod(target.parent, 0o700)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertFalse(generated.exists(), result.stdout + result.stderr)
+        evidence = result.stdout + result.stderr + trace
+        self.assertEqual(result.returncode, 1, evidence)
+        completed = []
+        for path in sorted(self.home.glob("home-clean.process*")):
+            process = path.read_text()
+            execution = re.search(
+                r'execve\("[^"]*/trash-empty", '
+                r'\["trash-empty", "--trash-dir", "(?P<directory>[^"]+)", "-f"\], '
+                r"(?P<outcome>[^\n]*)",
+                process,
+            )
+            if execution is None:
+                continue
+            directory = Path(execution["directory"])
+            if directory.parent != self.home or not directory.name.startswith(
+                ".clean-"
+            ):
+                continue
+            succeeded = execution["outcome"].rstrip().endswith("= 0") or re.search(
+                r"<... execve resumed>\)\s*=\s*0", process
+            )
+            self.assertIsNotNone(succeeded, evidence)
+            self.assertIn("+++ exited with 0 +++", process, evidence)
+            completed.append(directory)
+        self.assertEqual(len(completed), 1, evidence)
+        self.assertFalse(generated.exists(), evidence)
         self.assertEqual((target / "preserved").read_text(), "unavailable work\n")
+        self.assertEqual((broken / "preserved.txt").read_text(), "unique work\n")
+        self.assertEqual((repo / "canonical.txt").read_text(), "canonical source\n")
+        self.assertEqual(
+            [
+                entry.read_text()
+                for entry in sorted(cache.glob("archive-v0/*/probe_pkg.py"))
+            ],
+            ["VALUE = 42\n"],
+        )
+        self.assertEqual(
+            (self.home / "target-42/probe_pkg.py").read_text(), "VALUE = 42\n"
+        )
+
+    def test_home_reclaims_only_eligible_home_trash_across_regrowth_and_failures(self):
+        scratch = self.home / "tmp"
+        scratch.mkdir()
+        repo = self.home / "gitclones/project"
+        subprocess.run(["git", "init", "-q", repo], check=True)
+        home_trash = self.home / ".local/share/Trash"
+        env = dict(self.env, TMPDIR=str(scratch))
+
+        def trash(path):
+            subprocess.run(
+                ["trash", "--", path],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            return home_trash / "files" / path.name
+
+        def generated(name, marker):
+            source = repo / ".scratch" / name
+            source.mkdir(parents=True)
+            (source / "payload.bin").write_bytes(marker * 131072)
+            return trash(source) / "payload.bin"
+
+        unpublished = self.home / "research/unpublished"
+        subprocess.run(["git", "init", "-q", "-b", "main", unpublished], check=True)
+        (unpublished / "work.txt").write_text("committed but unpublished\n")
+        self.git("add", "work.txt", cwd=unpublished)
+        self.git("commit", "-q", "-m", "unpublished research", cwd=unpublished)
+        trashed_unpublished = trash(unpublished)
+        unique = self.home / "research/unique.bin"
+        unique.parent.mkdir(exist_ok=True)
+        unique.write_text("unique research\n")
+        trashed_unique = trash(unique)
+        unknown = self.home / "misc/unknown.bin"
+        unknown.parent.mkdir()
+        unknown.write_text("unattributed\n")
+        trashed_unknown = trash(unknown)
+        active_payload = generated("active", b"\x41")
+        unmeasured = self.home / "misc/unmeasured.bin"
+        unmeasured.write_text("unreadable metadata\n")
+        trashed_unmeasured = trash(unmeasured)
+        unmeasured_info = home_trash / "info/unmeasured.bin.trashinfo"
+        self.addCleanup(os.chmod, unmeasured_info, 0o600)
+        os.chmod(unmeasured_info, 0)
+        first_payload = generated("disposable-first", b"\x42")
+        (repo / ".scratch").rmdir()
+        self.assertEqual(first_payload.stat().st_nlink, 1)
+        first_blocks = first_payload.stat().st_blocks * 512
+        self.assertGreaterEqual(first_blocks, 131072)
+        cleaner = Path(__file__).resolve().parents[1] / "home-clean"
+        free_before = shutil.disk_usage(self.home).free
+        with active_payload.open("rb") as active_reference:
+            first = subprocess.run(
+                ["/usr/bin/python3", cleaner],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            free_after_first = shutil.disk_usage(self.home).free
+            self.assertFalse(first_payload.exists(), first.stdout + first.stderr)
+            self.assertFalse(
+                (home_trash / "info/disposable-first.trashinfo").exists(),
+                first.stdout + first.stderr,
+            )
+            second_payload = generated("disposable-second", b"\x43")
+            stuck_payload = generated("stuck", b"\x44")
+            (repo / ".scratch").rmdir()
+            self.addCleanup(os.chmod, stuck_payload.parent, 0o700)
+            os.chmod(stuck_payload.parent, 0o500)
+            second_blocks = second_payload.stat().st_blocks * 512
+            self.assertEqual(second_payload.stat().st_nlink, 1)
+            self.assertGreaterEqual(second_blocks, 131072)
+            second = subprocess.run(
+                ["/usr/bin/python3", cleaner],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            free_after_second = shutil.disk_usage(self.home).free
+            evidence = first.stdout + first.stderr + second.stdout + second.stderr
+            self.assertFalse(second_payload.exists(), evidence)
+            self.assertFalse(
+                (home_trash / "info/disposable-second.trashinfo").exists(), evidence
+            )
+            self.assertEqual(active_reference.read(), b"\x41" * 131072)
+        self.assertEqual(first.returncode, 1, evidence)
+        self.assertEqual(second.returncode, 1, evidence)
+        os.chmod(stuck_payload.parent, 0o700)
+        self.assertEqual(stuck_payload.read_bytes(), b"\x44" * 131072)
+        self.assertEqual(active_payload.read_bytes(), b"\x41" * 131072)
+        self.assertEqual(
+            (trashed_unpublished / "work.txt").read_text(),
+            "committed but unpublished\n",
+        )
+        self.assertEqual(trashed_unique.read_text(), "unique research\n")
+        self.assertEqual(trashed_unknown.read_text(), "unattributed\n")
+        self.assertEqual(unmeasured_info.stat().st_mode & 0o777, 0)
+        self.assertEqual(trashed_unmeasured.read_text(), "unreadable metadata\n")
+        print(
+            f"home-Trash blocks={first_blocks + second_blocks} "
+            f"free_before={free_before} free_after_first={free_after_first} "
+            f"free_after_second={free_after_second}",
+            flush=True,
+        )
 
     def test_reclaim_removes_only_worktrees_that_are_clean_pushed_and_have_no_open_run(
         self,

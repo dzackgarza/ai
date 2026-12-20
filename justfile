@@ -599,8 +599,8 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
     fi
 
 [doc("Exercise the native scoped installation boundary in a disposable checkout.")]
-test-install-delivered-source:
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py"
+test-install-delivered-source case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py" {{ case }}
 
 [doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
 test-publication-config-boundary:
