@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.0.3
+  version: 3.0.4
   description: Mathematical statement and definition work releases an independently reviewed, native-checked
     and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
@@ -140,7 +140,10 @@ steps:
       verdict_input: formalize_statement_result
       message: |-
         Start by opening the assigned primary statement and the bound Lean project. Work on the first
-        missing definition or declaration now. Before delegating a construction, record it in this run's
+        missing definition or declaration now. Keep this gate open while working on your own definitions
+        or awaiting an assigned construction. A native block disables the child's binding and verification.
+        Use it only for a genuine external obstacle. Define local prerequisites in the statement module
+        yourself. Delegate only to a separate importable module. Before delegating, record it in this run's
         premises.json under constructions, keyed by fully qualified declaration. Give module, source locator
         (source), complete Lean type (type) and exact consuming expression (consumer). Use an empty object
         for constructions only when nothing was delegated. Preserve the assignments when recording premises.

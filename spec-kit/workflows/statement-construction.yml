@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: statement-construction
   name: Construct a definition for an assigned Lean statement
-  version: 1.1.0
+  version: 1.1.1
   description: Check and publish a prerequisite under the original statement authority.
 requires:
   speckit_version: '>=1.4.4'
@@ -66,6 +66,8 @@ steps:
     Source: {{ steps.bind-parent.output.data.assignment.source }}
     Required type: {{ steps.bind-parent.output.data.assignment.type }}
     Consuming expression: {{ steps.bind-parent.output.data.assignment.consumer }}
+
+    Keep working on an unfinished construction at this gate. Use the actual consumer and installed library to resolve elaboration failures. Reserve a block for a genuine external obstacle.
 
     Give each UltraMath member this assignment including the exact declaration, type, source and consumer before work begins. Require the member to read the whole board with ultramath_board({}), register its approach with ultramath_register and use only returned direction IDs. Inspect the resulting source and use it at that site. An example or a solved board entry alone earns no credit. Use the authorized lean-categories contribution path to check and publish the module on main. Resume the parent after native verification. Only the parent can pass statement fidelity.
   options:

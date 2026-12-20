@@ -1567,6 +1567,12 @@ uncommitted or untracked file, and a HEAD on a remote branch. It writes
 `.specify/workflows/reclaim.json` beside the lane index: the time, the
 worktrees removed, each worktree kept with the reason, and the free bytes.
 
+When the missing result is the idle holder's own assigned work, select
+`assigned-researcher` with the source and next operation. Recovery checks
+current authority and inputs again before returning that operation to its
+original holder. The block stays in place until the holder has evidence
+at the original consumer. A pending external input still needs its owner.
+
 A lane whose run is blocked or ended on a prerequisite that it cannot produce
 waits with kind `prerequisite`, and the cycle assigns the prerequisite to an
 agent. `select-lane` decides one `systemic-investigation` run per repository,

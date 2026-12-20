@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -56,6 +57,7 @@ class Need(TypedDict, total=False):
     writes: list[str]
     capacity: bool
     order: int
+    research_operation: str
     withdraw: list[str]
 
 
@@ -150,6 +152,21 @@ def facts(run: Path) -> Record:
     }
 
 
+def research_holder(lane: Record) -> bool:
+    return (
+        lane["state"] == "blocked"
+        and lane["presence"] == "idle"
+        and bool(lane["run_id"] and lane["holder"])
+        and not re.search(r"\bjob (j[a-z0-9]+)\b", lane.get("block") or "")
+        and (lane["workflow"], lane["step"]) in {
+            ("research-plan", "formalize-statement"),
+            ("research-task", "solve-mathematical-task"),
+            ("research-task", "execute-task"),
+            ("statement-construction", "construct"),
+        }
+    )
+
+
 def lane_questions(lane: Record, repository: Record) -> list[Question]:
     key, state, presence, workflow = (
         lane["key"],
@@ -217,8 +234,9 @@ def lane_questions(lane: Record, repository: Record) -> list[Question]:
         ask(
             "owner",
             "enum",
-            "Who must act to make the prerequisite available?",
-            list(ROUTES),
+            "Who must act? Choose assigned-researcher only if the missing result is the holder's own assigned work. Cite the assignment and the source showing an in-scope operation can proceed now. Missing authority, another owner's construction, publication, review, tool or job requires its actual owner."
+            if research_holder(lane) else "Who must act to make the prerequisite available?",
+            list(ROUTES) + (["assigned-researcher"] if research_holder(lane) else []),
             when={"question": f"{key}:resolved", "value": False},
         )
         ask(
@@ -258,7 +276,9 @@ def write_questions(lanes: list[Record]) -> list[Question]:
         {
             "id": f"{lane['key']}:writes",
             **(
-                {"when": {"question": f"{lane['key']}:resolved", "value": True}}
+                {"when": {"question": f"{lane['key']}:pause", "value": False}}
+                if research_holder(lane)
+                else {"when": {"question": f"{lane['key']}:resolved", "value": True}}
                 if lane["state"] == "blocked" and lane["presence"] != "busy"
                 else {}
             ),
@@ -747,6 +767,11 @@ def lane_need(
         if value(answers, key, "pause"):
             return wait("owner_pause", evidence(answers, key, "pause"))
         if not value(answers, key, "resolved"):
+            if research_holder(lane) and value(answers, key, "owner") == "assigned-researcher":
+                return {
+                    **need, "kind": "recover", "pick": "holder", "chat": holder,
+                    "research_operation": str(value(answers, key, "operation")),
+                }
             return blocked_route()
         if workflow in RESEARCH and presence == "idle":
             return {**need, "kind": "recover", "pick": "holder", "chat": holder}
@@ -1380,9 +1405,10 @@ def met(run: Path) -> set[str]:
         read(run / "answers.json") if (run / "answers.json").is_file() else {}
     )
     return {
-        name.removesuffix(":resolved")
+        name.rsplit(":", 1)[0]
         for name, answer in answers.items()
-        if name.endswith(":resolved") and answer["value"] is True
+        if (name.endswith(":resolved") and answer["value"] is True)
+        or (name.endswith(":owner") and answer["value"] == "assigned-researcher")
     }
 
 
@@ -1491,7 +1517,9 @@ def hold_questions(item: Record, available: int) -> list[Question]:
         ask(
             "available",
             "bool",
-            "Is the prerequisite that the block names available now, by the evidence of its owner?",
+            f"Do the current source, native assignment and holder's return confirm all inputs and authority for the holder's own next operation ({item['research_operation']})? Cite them. Answer false for any external dependency, changed assignment or delegated work."
+            if item.get("research_operation")
+            else "Is the prerequisite that the block names available now, by the evidence of its owner?",
         )
     if item["state"] == "blocked" and item["maintenance"]:
         ask(
@@ -1653,6 +1681,12 @@ def compose(run: Path) -> None:
             str(cause),
             f"Route the {cause} obstacle of {row['consumer']} to {row['owner']}.",
         )
+        if item.get("research_operation") and cause in {"partial", "status"}:
+            row["action"] = (
+                f"Continue your assigned work from {row['source']}. Use the existing source and library results for {next_step}. "
+                f"Check the full original operation at {row['consumer']}. Keep the same scope and attempt budget. "
+                "Only unblock with successful evidence at that operation. A helper alone cannot discharge the block."
+            )
         if cause == "pause":
             wait("pause", row["consumer"], evidence)
             continue
@@ -1678,6 +1712,9 @@ def compose(run: Path) -> None:
                 row["consumer"],
                 f"installation owner {row['owner']}: {evidence}",
             )
+            continue
+        if item.get("research_operation") and cause not in {"partial", "status"}:
+            wait("dependency", row["consumer"], f"Holder cannot perform this operation ({cause}): {evidence}")
             continue
         if item["state"] == "blocked" and cause != "job" and not answer("available"):
             wait(

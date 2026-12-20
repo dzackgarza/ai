@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-task
   name: Execute an assigned Spec Kit task round
-  version: 3.0.1
+  version: 3.0.2
   description: A mathematical task settles its fixed proposition within an attempt budget, or ends unsettled
     with a checked reduction or a diagnosis; other domains execute their assigned task.
 requires:
@@ -244,7 +244,9 @@ steps:
         steps.bind-lean-proof.output.data.project }}. P and its definitions do not change in this run.
         Work in module {{ steps.bind-lean-proof.output.data.solution_module }} with the Lean tools of
         the project; build that module locally and use its diagnostics until it compiles. One attempt
-        is one submitted candidate, not one edit. Commit the module and its owned dependencies, then choose.
+        is one submitted candidate, not one edit. An unfinished proof or a failed elaboration inside
+        your assignment is work at this gate. Continue from the diagnostic using the checked library
+        results and the source argument. Reserve a block for an unavailable external input. Commit the module and its owned dependencies, then choose.
         proved: theorem result has type {{ steps.bind-lean-proof.output.data.proposition }}. refuted:
         theorem result has type Not {{ steps.bind-lean-proof.output.data.proposition }}. decompose: the
         route needs statements that are not proved; write them as Prop declarations, prove a theorem of

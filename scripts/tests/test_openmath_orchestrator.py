@@ -1013,6 +1013,22 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             [("new", "lean-categories")],
         )
 
+    def test_an_unfinished_definition_returns_to_its_holder_without_a_proxy(self):
+        data = held_fleet(blocked_lane(
+            "14bb1eab", "research-plan", "specs/010-source:T003:statement", holder=HOLDER,
+            step="formalize-statement", block="The helper checks but its consumer fails.",
+        ))
+        answers = {"14bb1eab:owner": "assigned-researcher", "14bb1eab:operation": "use the helper in the definition"}
+        state, plan = self.decide("cycle:own-definition", data, answers)
+        self.assertEqual(plan["recover"], ["14bb1eab"])
+        self.assertFalse(any(":prerequisite:" in key for key in plan["decisions"]))
+        held = self.held(state)
+        self.assertEqual(held["holder"], HOLDER)
+        self.assertEqual(held["research_operation"], answers["14bb1eab:operation"])
+        state = self.recover(state, held, available=False)
+        self.assertFalse(any(c["op"] == "say" for c in self.calls()))
+        self.assertEqual(self.read(state, "returns.json")["14bb1eab"]["wait"]["kind"], "dependency")
+
     def test_a_blocked_research_run_with_an_idle_holder_reads_its_prerequisite_first(
         self,
     ):

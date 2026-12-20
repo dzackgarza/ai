@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.5.0
+  version: 6.6.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
     compute every lane's and every held run's action deterministically and take all actions of the cycle
     together.
@@ -163,6 +163,8 @@ steps:
         hold = {name: lane[name] for name in ("run_id", "state", "holder", "work_unit", "checkout")}
         hold["holder"] = decided["decisions"][key]["chat"]
         hold["bind_holder"] = hold["holder"] != lane["holder"]
+        if operation := decided["decisions"][key].get("research_operation"):
+            hold["research_operation"] = operation
         if maintenance:
             hold["uid"] = (project.get("disk") or {}).get("uid")
         entry, = [row for row in project["lanes"][checkout] if row["run_id"] == hold["run_id"]]
@@ -232,6 +234,8 @@ steps:
         Read the complete recover-questions.json for the held runs in inspect-holds of this cycle's state.json. The list below groups questions by the first word of subject when several groups exist. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
 
         Read the exact holder's latest return, its native occurrence and source with `openmath-status log` and `openmath-status files get`. Use the actual issue and approved task order. A delivery receipt establishes transport only: inspect-holds gives since_delivery, and unchanged means the native run did not move after the last delivery. An idle chat's last tool call without its result leaves that operation unresolved; inspect the original output path, run and job. A status read or repeated plan is a status-only return; acknowledgement, dispatch and swarm labels establish nothing. A changed source that compiled still needs its export, independent review and publication.
+
+        If research_operation is present, distinguish the holder's own unfinished assignment from a missing input. Check the live source and assignment again. Classify a concrete change or check by its result, and a report without either as status-only. A difficult proof within the assignment does not require a new source authority. Name the next consumer of the last checked result and the library result or source argument to reuse. Respect the boundary between defining a statement and proving it.
 
         For the next source, name the exact first source and declaration, the next consuming declaration after a partial result, or for a wrong premise the owning issue correction, the primary source locator and the distinction to test in the actual target. For a missing definition name the fully qualified declaration with its module, source, Lean type and consuming expression. Missing definitions go to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Never clear a worker block. A completed download alone does not establish a usable toolchain. For a blocked maintenance run, only the shared environment owner's provider check, printed for this run and provider UID, establishes the prerequisite; host checks and inventory do not.
 
