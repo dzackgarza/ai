@@ -111,6 +111,45 @@ def commission(admission, checkout, workflow="owner-sdd"):
 
 
 class SystemicInvestigationTest(unittest.TestCase):
+    def test_delivery_verifies_the_commissioned_checkout(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            caller, owner = root / "caller", root / "owner"
+            for repo in (caller, owner):
+                subprocess.run(["git", "init", "-q", "-b", "main", repo], check=True)
+                subprocess.run(
+                    ["git", "-C", repo, "config", "core.hooksPath", ".git/hooks"], check=True
+                )
+                subprocess.run(
+                    ["git", "-C", repo, "-c", "user.name=Fixture",
+                     "-c", "user.email=fixture@example.invalid", "commit",
+                     "-q", "--allow-empty", "-m", repo.name],
+                    check=True,
+                )
+                subprocess.run(
+                    ["git", "-C", repo, "remote", "add", "origin", repo], check=True
+                )
+            sha = subprocess.check_output(
+                ["git", "-C", owner, "rev-parse", "HEAD"], text=True
+            ).strip()
+            decision = si.observe_permission_admission(
+                incident(), configuration(),
+                si.PermissionAdmittedAction(agent="orchestrator", action="question"),
+                harness_owner(),
+            )
+            sealed = si.seal_commission(commission(decision, owner), decision)
+            (caller / "commission.json").write_text(sealed.model_dump_json())
+            (caller / "delivery.json").write_text(json.dumps({
+                "tested_sha": sha, "published_sha": sha,
+                "consumer_evidence": ["caller"], "original_operation_evidence": ["owner"],
+            }))
+            result = subprocess.run(
+                [sys.executable, ADAPTER, "verify", caller], cwd=caller,
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(result.stdout)["fetched_revision"], sha)
+
     def test_f1_and_f2_mechanical_admission(self):
         claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
         owner = harness_owner()
