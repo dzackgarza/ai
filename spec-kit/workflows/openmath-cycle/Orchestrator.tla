@@ -165,7 +165,6 @@ Least(S) == CHOOSE c \in S : \A d \in S : c <= d
 
 Claim(l) == IF Pick(l) = "holder" THEN {Holder[l]} ELSE {}
 
-\* A fresh chat is distinct from all project chats and costs one agent.
 Candidates(l, used) ==
     LET action == Decide(fact[l], answer[l])
         free == Free(l, used)
@@ -244,7 +243,6 @@ NoConflictingWriters ==
 
 SameCycle == missed = {}
 
-\* Exercise mixed live/stopped fleets as well as the full fleet in Cycle.
 CapacitySafe ==
     \A b \in [live : SUBSET Chats, room : 0..N, limited : BOOLEAN] :
         LET due == {l \in Lanes : Due(l)}

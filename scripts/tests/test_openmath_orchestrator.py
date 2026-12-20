@@ -762,6 +762,89 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         for key in (ready, owner):
             self.assertEqual(limited["decisions"][key]["wait"]["kind"], "quota")
 
+    def test_maintenance_only_reserves_room_for_a_stopped_chat(self):
+        script = self.runner.parents[1] / "spec-kit/workflows/openmath-cycle.py"
+        disk = "lean-categories/disk"
+        allocation = f"repository:{REPOSITORY}"
+        for count, live, limited, expected in (
+            (30, {"disk", "work"}, False, ["maintenance", allocation]),
+            (30, {"work"}, False, [allocation]),
+            (29, {"disk"}, False, ["maintenance", allocation]),
+            (29, set(), False, ["maintenance"]),
+            (29, {"disk", "work"}, True, []),
+        ):
+            with self.subTest(count=count, live=live, limited=limited):
+                run = Path(self.enterContext(tempfile.TemporaryDirectory(dir=self.workspace)))
+                facts = {
+                    "limited": limited,
+                    "agents": [f"lean-categories/{chat}" for chat in live]
+                    + [f"other/{i}" for i in range(count - len(live))],
+                    "lanes": [],
+                    "repositories": {
+                        REPOSITORY: {
+                            "allocation": "ready",
+                            "started": False,
+                            "chats": [
+                                {"chat": name, "state": "idle", "queued": []}
+                                for name in ("disk", "work")
+                            ],
+                        }
+                    },
+                    "maintenance": {
+                        "resume": None,
+                        "candidates": [{"target": disk, "line": "disk pass"}],
+                    },
+                }
+                (run / "facts.json").write_text(json.dumps(facts))
+                self.command("python3", script, "decide", run)
+                plan = json.loads((run / "plan.json").read_text())
+                self.assertEqual([row["id"] for row in plan["commands"]], expected)
+                self.assertEqual(len(plan["used"]), len(expected))
+                self.assertLessEqual(len(set(facts["agents"]) | set(plan["used"])), 30)
+                if allocation in expected:
+                    self.assertEqual(plan["decisions"][allocation]["chat"], "work")
+                for key in {"maintenance", allocation} - set(expected):
+                    self.assertEqual(plan["decisions"][key]["kind"], "wait")
+
+    def test_recovery_spends_the_last_slot_once_and_reuses_live_chats(self):
+        script = self.runner.parents[1] / "spec-kit/workflows/openmath-cycle.py"
+        for count, limited, expected in (
+            (29, False, {"cold1", "live"}),
+            (30, False, {"live"}),
+            (29, True, set()),
+        ):
+            with self.subTest(count=count, limited=limited):
+                run = Path(self.enterContext(tempfile.TemporaryDirectory(dir=self.workspace)))
+                holds = [
+                    dict(
+                        repository=REPOSITORY, checkout=".", holder=name, run_id=name,
+                        step="execute", state="paused", maintenance=False,
+                        prior=None, pending=False, corrections=[],
+                    )
+                    for name in ("cold1", "cold2", "live")
+                ]
+                resources = {
+                    "agents": ["lean-categories/live"]
+                    + [f"other/{i}" for i in range(count - 1)],
+                    "disk": {"available_bytes": 1000000},
+                }
+                data = {"holds": holds, "resources": resources}
+                steps = {"inspect-holds": {"output": {"data": data}}}
+                (run / "state.json").write_text(json.dumps({"step_results": steps}))
+                (run / "facts.json").write_text(json.dumps({"limited": limited}))
+                self.command("python3", script, "holds", run)
+                questions = json.loads((run / "recover-questions.json").read_text())
+                answers = {
+                    q["id"]: {"value": default_answer(q), "evidence": ISSUE_URL}
+                    for q in questions if "when" not in q
+                }
+                (run / "recover-answers.json").write_text(json.dumps(answers))
+                self.command("python3", script, "compose", run)
+                rows = json.loads((run / "returns.json").read_text())
+                self.assertEqual({k for k, v in rows.items() if v.get("send")}, expected)
+                for key in {"cold1", "cold2", "live"} - expected:
+                    self.assertEqual(rows[key]["wait"]["kind"], "quota" if limited else "agents")
+
     def test_wait_decisions_do_not_emit_commands(self):
         feature = "specs/010-source-owner"
         identity = "prerequisite:environment:" + feature

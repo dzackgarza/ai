@@ -1032,14 +1032,29 @@ def maintenance_need(observed: Record, answers: dict[str, Record]) -> Need | Non
         target, line = candidate["target"], candidate["line"]
     else:
         return None
-    return {
+    need: Need = {
         "key": "maintenance",
         "repository": "",
         "checkout": "",
         "run_id": facts_["resume"],
         "state": "maintenance",
-        "kind": "send",
+        "kind": "wait",
         "chat": target,
+    }
+    if observed["limited"]:
+        return {
+            **need,
+            "wait": {"kind": "quota", "evidence": "a provider usage meter is at 100 percent"},
+        }
+    agents = set(observed["agents"])
+    if target not in agents and len(agents) >= AGENT_CEILING:
+        return {
+            **need,
+            "wait": {"kind": "agents", "evidence": f"no place to activate {target}"},
+        }
+    return {
+        **need,
+        "kind": "send",
         "command": shlex.join(
             ["openmath-status", "say", "--if-idle", "--json", target, line]
         ),
@@ -1154,21 +1169,8 @@ def decide(run: Path) -> None:
             needs.append(need)
     needs += prerequisite_needs(needs, observed, attempts_before(run))
     reserved: set[str] = set()
-    if maintenance:
-        target = str(maintenance["chat"])
-        agents = set(observed["agents"])
-        if observed["limited"]:
-            maintenance.update(
-                kind="wait",
-                wait={"kind": "quota", "evidence": "a provider usage meter is at 100 percent"},
-            )
-        elif target not in agents and len(agents) >= AGENT_CEILING:
-            maintenance.update(
-                kind="wait",
-                wait={"kind": "agents", "evidence": f"no place to activate {target}"},
-            )
-        else:
-            reserved.add(target)
+    if maintenance and maintenance["kind"] == "send":
+        reserved.add(str(maintenance["chat"]))
     decided = assign(needs, observed, reserved, served_ago(run))
     if maintenance:
         decided = {"maintenance": maintenance, **decided}
