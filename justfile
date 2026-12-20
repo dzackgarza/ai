@@ -106,6 +106,13 @@ test-native-unit-acceptance:
     binding=".specify/workflows/runs/$SPECKIT_GIT_RUN/binding.json"
     tasks=$(sed -n 's/^Spec-Kit-Tasks: //p' "$message_file")
     if [[ -z "$tasks" && ! -f "$binding" ]]; then
+        state=".specify/workflows/runs/$SPECKIT_GIT_RUN/state.json"
+        if [[ -f "$state" ]]; then
+            owner=$(jq -r '.inputs.work_unit' "$state")
+            if [[ "$owner" == "dzackgarza/ai#128" ]]; then
+                just _accept-shared-host-repair
+            fi
+        fi
         exit 0
     fi
     [[ -n "$tasks" ]] || {
@@ -184,8 +191,19 @@ _accept-000-t004:
 
 [private]
 _accept-shared-host-repair:
-    @just test-reclaim
-    @just test-install-delivered-source
+    #!/usr/bin/env python3
+    import subprocess
+    import sys
+    import unittest
+    sys.path.insert(0, "scripts/tests")
+    from test_reclaim import ReclaimTest
+    from test_install_delivered_source import InstallDeliveredSourceTest
+
+    for recipe, suite in (("test-reclaim", ReclaimTest), ("test-install-delivered-source", InstallDeliveredSourceTest)):
+        for name in unittest.defaultTestLoader.getTestCaseNames(suite):
+            command = ["just", recipe, f"{suite.__name__}.{name}"]
+            print(*command, flush=True)
+            subprocess.run(command, check=True)
 
 [private]
 _accept-049-t001:
@@ -426,8 +444,7 @@ test-push:
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
 [private]
 test-ci: build check-plan-task-dirs test
-    @just --justfile {{ justfile() }} test-reclaim
-    @just --justfile {{ justfile() }} test-install-delivered-source
+    @just --justfile {{ justfile() }} _accept-shared-host-repair
     @python3 ~/ai-review-ci/scripts/ci-triage.py docs-and-configs --caller-check python-lint lint-python --caller-check typescript-lint lint-js --caller-check python-types mypy
 
 [doc("Install all symlinks and environment variables")]

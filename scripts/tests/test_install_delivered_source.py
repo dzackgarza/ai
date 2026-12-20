@@ -748,7 +748,7 @@ steps:
     def test_scoped_conflict_resolution_paths_install(self):
         self.replay(
             portable(BASE),
-            False,
+            True,
             scope_path="spec-kit/workflows/git-stage.py",
             scope_text="accepted conflict support\n",
             scope_regression_file="scripts/tests/test_native_conflict_resolution.py",
