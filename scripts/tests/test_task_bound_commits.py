@@ -1067,9 +1067,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, _ = self.flow("advance", run, state["occurrence_id"], "analyze")
         self.assertEqual(result.returncode, 0, result.stderr)
         result, binding = self.flow("bind", run)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(binding["tasks"], ["T004"])
-        self.assertEqual(binding["paths"], ["controls/**"])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("010-recording/tasks.md:T003", result.stderr)
+        self.assertFalse((self.workspace / ".specify/workflows/runs" / run / "binding.json").exists())
 
     def land(self, run, feature, task, verdict):
         path = self.workspace / feature / "tasks.md"
@@ -1082,18 +1082,10 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = self.flow("advance", run.name, state["occurrence_id"], verdict)
         self.assertEqual(result.returncode, 0, (result.stderr, state))
 
-    def test_assignment_finds_work_outside_the_waiting_feature(self):
+    def test_assignment_and_recovery_cannot_bypass_the_waiting_head(self):
         repository = "dzackgarza/fixture"
         self.github_fixture("assignment-waiting-feature")
         feature = "specs/003-preparation"
-
-        service = self.workspace / "specs/009-service/tasks.md"
-        service.write_text(service.read_text().replace("- [ ] T004", "- [x] T004"))
-        self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(service))
-        self.git("commit", "-qm", "Fixture starts with the control unit complete")
-        self.git("push", "-q", "origin", "main")
-        self.env.pop("SPECKIT_TRIVIAL")
 
         def native(run, *inputs):
             argv = [
@@ -1137,96 +1129,15 @@ class TaskBoundCommitTest(unittest.TestCase):
         original_source = self.git("show", ":source.c")
         result, assignment = self.flow("assign", repository)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(
-            (
-                assignment.get("issue"),
-                assignment.get("feature"),
-                assignment.get("tasks"),
-            ),
-            (f"{repository}#3", feature, ["T002"]),
-            assignment,
-        )
-        self.assertEqual((blocked / "binding.json").read_bytes(), original)
-        self.commission_for_feature(feature, tasks=("T002",))
-        result, started = self.flow(*shlex.split(assignment["command"])[1:])
-        self.assertEqual(result.returncode, 0, result.stderr)
-        sibling = self.workspace / ".specify/workflows/runs" / started["run_id"]
-        state = native(
-            sibling,
-            *[
-                arg
-                for k, v in {
-                    "intake_result": "analyze",
-                    "authorization_result": "implement",
-                    "product_ideation_result": "framed",
-                    "interaction_design_result": "proposed",
-                    "product_design_review_result": "accepted",
-                    "revise_spec_result": "retained",
-                    "specification_review_result": "aligned",
-                    "analyze_result": "consistent",
-                }.items()
-                for arg in ("--input", f"{k}={v}")
-            ],
-        )
-        result, unit = self.flow("bind", sibling.name)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(unit["tasks"], ["T002"])
-        other = self.workspace / "other.c"
-        other.write_text("int receipt(void) { return 42; }\n")
-        plan = self.workspace / feature / "tasks.md"
-        plan.write_text(plan.read_text().replace("- [ ] T002", "- [x] T002"))
-        self.git("add", str(other), str(plan))
-        (sibling / "commit-message.txt").write_text(
-            "Publish independent receipt target\n"
-        )
-        (sibling / "commit-paths.txt").write_text("other.c\n")
-        result, state = self.flow(
-            "advance", sibling.name, occurrence(state), "executed"
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        sha = self.git("rev-parse", "HEAD")
-        self.assertEqual(
-            self.git("ls-remote", "origin", "refs/heads/main").split()[0], sha
-        )
-        self.assertIn(
-            "Spec-Kit-Tasks: T002", self.git("show", "-s", "--format=%B", sha)
-        )
+        self.assertIsNone(assignment["command"], assignment)
+        self.assertIn(f"{repository}#3", assignment["skipped"])
         self.assertEqual((blocked / "binding.json").read_bytes(), original)
         self.assertEqual(self.git("show", ":source.c"), original_source)
         self.assertTrue(source.read_text().endswith("\n\n"))
-        self.assertEqual(
-            self.git("--git-dir", str(self.hosted), "show", f"{sha}:other.c"),
-            other.read_text().strip(),
-        )
-        _, finishing = self.flow("assign", repository)
-        self.assertEqual(
-            (finishing["run_id"], finishing["tasks"]), (sibling.name, ["T002"])
-        )
-        completed = native(
-            sibling,
-            "--input",
-            "converge_result=converged",
-            "--input",
-            "audit_contribution_result=aligned",
-            "--input",
-            "deliver_result=delivered",
-        )
-        self.assertEqual(completed["status"], "completed", completed)
-        _, exhausted = self.flow("assign", repository)
-
-        self.assertEqual(
-            exhausted["command"],
-            shlex.join(
-                [
-                    "speckit-flow",
-                    "start",
-                    "--workflow",
-                    "systemic-investigation",
-                    f"{repository}#20",
-                ]
-            ),
-            exhausted,
-        )
+        self.commission_for_feature(feature, tasks=("T002",))
+        refused, _ = self.flow("start", "--feature", feature, "--tasks", "T002", f"{feature}:T002")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertEqual((blocked / "binding.json").read_bytes(), original)
         state = native(blocked)
         result, _ = self.flow(
             "unblock", blocked.name, occurrence(state), "Compiler fixture restored"
@@ -1245,8 +1156,8 @@ class TaskBoundCommitTest(unittest.TestCase):
             "010-recording/tasks.md:T003", (run / "dependencies.dot").read_text()
         )
         result, unit = self.flow("bind", run.name)
-        self.assertEqual(unit["tasks"], ["T004"], result.stderr)
-        self.land(run, service, "T004", "task_done")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("010-recording/tasks.md:T003", result.stderr)
         other = self.native_run(recorder)
         result, unit = self.flow("bind", other.name)
         self.assertEqual(unit["tasks"], ["T003"], result.stderr)
@@ -1443,34 +1354,22 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(unit["tasks"], ["T001"])
         self.assertIn("returned", unit)
 
-    def test_blocked_exact_assignment_recovers_its_own_ready_unit(self):
+    def test_blocked_exact_assignment_cannot_rebind_to_a_later_unit(self):
         feature = "specs/003-preparation"
-        identity = feature + ":T002"
-        run = self.native_run(feature, work_unit=identity, feature_directory=feature)
-        self.commission_for_feature(feature, tasks=("T001", "T002"))
+        run = self.native_run(feature)
         result, first = self.flow("bind", run.name, "--feature", feature)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(first["tasks"], ["T001"])
+        original = (run / "binding.json").read_bytes()
         result, state = self.flow("next", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
-        result, _ = self.flow(
-            "block", run.name, state["occurrence_id"], "Wrong ready unit bound"
-        )
+        result, _ = self.flow("block", run.name, state["occurrence_id"], "Cannot deliver T001")
         self.assertEqual(result.returncode, 0, result.stderr)
-        scope = ("--feature", feature, "--tasks", "T002")
-        result, recovered = self.flow("bind", run.name, *scope)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(recovered["tasks"], ["T002"])
-        self.assertEqual(recovered["paths"], ["other.c"])
-        self.assertEqual(json.loads((run / "binding.json").read_text()), recovered)
-        result, admitted = self.flow("start", "--workflow", "owner-sdd", *scope, identity)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(admitted["run_id"], run.name)
-        self.assertEqual(admitted["binding"]["task_ids"], "T002")
-        self.assertEqual(admitted["bound_unit"], recovered)
-        self.assertEqual(admitted["occurrence_id"], state["occurrence_id"])
-        self.assertEqual(admitted["execution_state"], "blocked_dependency")
-        self.assertEqual(self.ready_tasks(feature), ["T001"])
+        self.commission_for_feature(feature, tasks=("T001", "T002"))
+        result, _ = self.flow("bind", run.name, "--feature", feature, "--tasks", "T002")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual((run / "binding.json").read_bytes(), original)
+        self.assertFalse((run / "binding-before-recovery.json").exists())
 
     def test_bind_after_consumed_decomposition(self):
         runs = self.workspace / ".specify/workflows/runs"

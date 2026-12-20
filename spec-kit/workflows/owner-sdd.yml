@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.6.1
+  version: 7.6.2
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -845,21 +845,24 @@ steps:
           failed against its acceptance or its commit checks) is too large. Do not divide it yourself. Write too-large-TASKS.md
           in the run directory, where TASKS is the task IDs of the unit joined by commas: the unit and its acceptance
           word for word, each approach that you tried, the path of each failure log, and the exact step at which
-          the work stops. Unstage the unit''s paths, leave the partial work in the working tree, and select task_too_large.
-          For bug, repair the root cause only after the recorded red proof, then rerun the unchanged regression;
-          if intake established a prior repair, verify it instead. For research, carry out the framed investigation/proof/computation.
-          For design-source, finish and verify only the reviewed, authorized design/specification artifact; never
-          implement it. For source, edit the governing source or specifically requested artifact directly; use relevant
-          spec skills only for the requested artifacts, with no invented feature artifacts or unauthorized product
-          implementation. For diagnose, reproduce and diagnose only; do not repair or make unauthorized changes.
-          Whenever an observed defect requires a correction, its real failing regression is its own unit, committed
-          before the fix (except direct instruction/policy source edits as provided by governing rules). Persist
-          the evidence of the unit before you advance. Decide every open question yourself, with your best judgement,
-          from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. On
-          a return from contribution alignment, correct each actual outstanding violation at its owner, preserve
-          original requirements, and reverify the corrected result. Do not substitute a policy amendment, waiver,
-          new audit document or reduced acceptance for remediation. For implementation/convergence work, execute
-          the global before_implement hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
+          the work stops. Unstage the unit''s paths and keep the work in the working tree. Before selecting task_too_large,
+          verify the retained binding, the report and the exact first assigned task in the committed and checked-out
+          FEATURE_DIRECTORY/tasks.md. If either copy is missing or differs from the binding, restore the authorized
+          task list through its owner and recheck the same unit before leaving execute. For bug, repair the root
+          cause only after the recorded red proof, then rerun the unchanged regression; if intake established a
+          prior repair, verify it instead. For research, carry out the framed investigation/proof/computation. For
+          design-source, finish and verify only the reviewed, authorized design/specification artifact; never implement
+          it. For source, edit the governing source or specifically requested artifact directly; use relevant spec
+          skills only for the requested artifacts, with no invented feature artifacts or unauthorized product implementation.
+          For diagnose, reproduce and diagnose only; do not repair or make unauthorized changes. Whenever an observed
+          defect requires a correction, its real failing regression is its own unit, committed before the fix (except
+          direct instruction/policy source edits as provided by governing rules). Persist the evidence of the unit
+          before you advance. Decide every open question yourself, with your best judgement, from evidence and existing
+          contracts. Use speckit-flow block only for an unmet external dependency. On a return from contribution
+          alignment, correct each actual outstanding violation at its owner, preserve original requirements, and
+          reverify the corrected result. Do not substitute a policy amendment, waiver, new audit document or reduced
+          acceptance for remediation. For implementation/convergence work, execute the global before_implement hook
+          from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
           at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when
           no local extension is registered; reuse an already executed result for unchanged relevant inputs. Other
           mandatory project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared
@@ -940,10 +943,11 @@ steps:
           verdict_input: await_decomposition_result
           message: 'Work unit: {{ inputs.work_unit }}. The unit reported in too-large-TASKS.md is too large, and
             implementation does not continue until a completed decomposition run exists for it. You attempted the
-            unit, so you do not plan its decomposition. Start the decomposition workflow for this run with speckit-flow
-            start --workflow decompose --parent RUN_ID --feature FEATURE_DIRECTORY --tasks TASKS decompose (RUN_ID
-            is this run''s run_id) and follow its gates to completion; it delegates the planning and its review
-            to fresh agents (runbook, Task decomposition). Do not implement, commit or edit the task list meanwhile.
+            unit, so you do not plan its decomposition. Use the same checkout, bound feature directory and task
+            IDs from this run''s binding. Start the decomposition workflow for this run with speckit-flow start
+            --workflow decompose --parent RUN_ID --feature FEATURE_DIRECTORY --tasks TASKS decompose (RUN_ID is
+            this run''s run_id) and follow its gates to completion; it delegates the planning and its review to
+            fresh agents (runbook, Task decomposition). Do not implement, commit or edit the task list meanwhile.
             When that run has completed, advance this gate with --decomposition DECOMPOSITION_RUN_ID and the result
             of that run: decomposed when its reviewed subtasks replaced the unit in the task list, and implementation
             continues with the first of them; planning_flaw when its reviewed finding is that the acceptance of

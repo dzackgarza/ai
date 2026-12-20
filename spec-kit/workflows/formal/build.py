@@ -38,7 +38,7 @@ def fail(message):
 
 
 def sources():
-    paths = [*ROOT.glob("*.lean"), *SOURCES.glob("*.lean"), *EXTENSIONS.glob("*.lean"), ROOT / "lean-toolchain", ROOT / "build.py"]
+    paths = [*ROOT.glob("*.lean"), *SOURCES.glob("*.lean"), *EXTENSIONS.glob("*.lean"), ROOT / "lean-toolchain", ROOT / "build.py", ROOT / "check.sh", ROOT / "ordered-model.sh"]
     return {p.relative_to(ROOT).as_posix(): digest(p.read_bytes()) for p in sorted(paths)}
 
 
@@ -52,6 +52,9 @@ def validate_manifest():
     installed = {p.relative_to(REPO).as_posix(): digest(p.read_bytes()) for p in installations()}
     if manifest["installed"] != installed:
         fail("Installed or extension workflow differs from verified catalog.")
+    for relative, expected in (manifest["generated"] | manifest["adapters"]).items():
+        if digest((REPO / relative).read_bytes()) != expected:
+            fail(f"Generated artifact differs in {relative}")
     for relative, expected in manifest["sections"].items():
         p = REPO / relative
         if digest(current_section(p).encode()) != expected:
@@ -82,12 +85,13 @@ def compile_sources(scratch, replay):
         p.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / key, p)
     core = ("Guards", "Machine", "Author", "Progress", "Control", "Joins", "Obligations",
-            "FlowProof", "Execution", "Management", "Fleet", "Rotation", "Refinement", "Load",
-            "Completion", "Extension", "Expressions", "Replay", "ExtensionChecks", "Fan", "Lower",
-            "Upstream", "Emit")
-    if set(core) | {"Regression"} != {p.stem for p in ROOT.glob("*.lean")}:
+            "FlowProof", "Execution", "Management", "Fleet", "Refinement", "Load",
+            "Completion", "Evidence", "Ordered", "Supervision", "Recovery", "System", "SystemModel", "Discharge", "Cycle", "Extension", "Expressions", "Replay", "ExtensionChecks", "Fan", "Lower",
+            "Upstream")
+    linked = ("Handoffs", "Assurance", "Emit")
+    if set(core + linked) | {"Regression"} != {p.stem for p in ROOT.glob("*.lean")}:
         fail("Unregistered Lean proof module in formal/")
-    for name in (*core, *(f"Definitions/{m}" for m in mods), *(f"Extensions/{m}" for m in extensions)):
+    for name in (*core, *(f"Definitions/{m}" for m in mods), *(f"Extensions/{m}" for m in extensions), *linked):
         run("-o", name + ".olean", name + ".lean", stdout=sys.stderr)
     script = scratch / "Main.lean"
     args = ",\n".join(f'  ("{m}", OpenMath.Definitions.{m}.workflow)' for m in mods)
@@ -139,7 +143,7 @@ def pyset(items):
     return "{" + ", ".join(json.dumps(x) for x in sorted(items)) + "}"
 
 
-def sections(rows, native, ages):
+def sections(rows, native, policy):
     by_id = {w["document"]["workflow"]["id"]: w for w in rows}
     prose = pyset(k for k, w in by_id.items() if w["prose"])
     research = pyset(k for k, w in by_id.items() if w["research"])
@@ -154,7 +158,7 @@ def sections(rows, native, ages):
             + "GUARDED_STEPS = {\n" + guarded + "}\n" + f"EXHAUSTION_STEPS = {exhaust}\n")
     pairs = "".join(f'    ("{k}", "{step}"),\n' for k,step in routes)
     cycle = f"RESEARCH = {research}\nRESEARCH_GATES = " + ("{\n" + pairs + "}\n" if pairs else "set()\n")
-    cycle += "\n\n" + ages
+    cycle += "\n\n" + policy.strip() + "\n\n\n"
     tla = "ResearchGates == {" + ",\n                  ".join(f'<<"{k}", "{step}">>' for k,step in routes) + "}\n\n"
     return {FLOW: flow, CYCLE: cycle, MODEL: tla}
 
@@ -223,11 +227,22 @@ def generate(out):
     extra = installations() - installed.keys()
     if extra:
         fail("Unregistered workflow installation " + ", ".join(str(x) for x in extra))
-    pieces = sections(rows, native, (out / "ages.py").read_text())
-    files = {**native, **installed}
+    pieces = sections(rows, native, (out / "policy.py").read_text())
+    outputs = {
+        NATIVE / "ordered_head.py": (out / "ordered_head.py").read_bytes(),
+        MODEL.parent / "OrderedSystem.tla": (out / "OrderedSystem.tla").read_bytes(),
+        ROOT / "Assurance.md": (out / "Assurance.md").read_bytes(),
+    }
+    files = {**native, **installed, **outputs}
     for path, s in pieces.items():
         files[path] = path.read_text().replace(current_section(path), s, 1).encode()
-    manifest = dict(sources=sources(), installed={p.relative_to(REPO).as_posix(): digest(data) for p, data in installed.items()},
+    checked = [CYCLE, FLOW, NATIVE / "task_graph.py", NATIVE / "git-stage.py",
+               NATIVE / "research-review.py", REPO / "scripts/openmath-cycle-reap", REPO / "scripts/openmath-lanes",
+               NATIVE / "allocator/Allocator.tla", NATIVE / "allocator/AllocatorProof.tla"]
+    manifest = dict(sources=sources(),
+                    adapters={p.relative_to(REPO).as_posix(): digest(files[p] if p in files else p.read_bytes())
+                              for p in checked},
+                    generated={p.relative_to(REPO).as_posix(): digest(data) for p, data in outputs.items()}, installed={p.relative_to(REPO).as_posix(): digest(data) for p, data in installed.items()},
                     native={p.name: digest(data) for p, data in native.items()},
                     sections={p.relative_to(REPO).as_posix(): digest(s.encode()) for p, s in pieces.items()})
     files[MANIFEST] = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()

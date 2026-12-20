@@ -1,3 +1,4 @@
+import Cycle
 import Author
 
 namespace OpenMath.Definitions.OpenmathOrchestrator
@@ -5,7 +6,7 @@ namespace OpenMath.Definitions.OpenmathOrchestrator
 def workflow : Workflow := {
   id := "openmath-orchestrator",
   name := "OpenMath orchestration cycle",
-  version := "6.6.0",
+  version := "7.0.0",
   description := "Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute every lane's and every held run's action deterministically and take all actions of the cycle together.",
   required := [
     ("", ["collect", "select-lane", "inspect-holds", "cycle-action-evidence"]),
@@ -129,6 +130,9 @@ def workflow : Workflow := {
         "    if not correction.get(\"verified\"):\n" ++
         "        corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))\n" ++
         "for key in decided[\"recover\"]:\n" ++
+        "active = [d[\"repository\"] for d in decided[\"decisions\"].values() if d[\"kind\"] != \"wait\"]\n" ++
+        "if len(active) != len(set(active)):\n" ++
+        "    raise SystemExit(\"Multiple competing actions for one repository\")\n" ++
         "    lane = lanes[key]\n" ++
         "    repo, checkout = lane[\"repository\"], lane[\"checkout\"]\n" ++
         "    project = fleet[repo]\n" ++
@@ -149,13 +153,6 @@ def workflow : Workflow := {
         "    notes = [note for note in corrections.get(run, []) if note[\"repository\"] == repo and note[\"checkout\"] == checkout and note[\"work_unit\"] == entry[\"work_unit\"]]\n" ++
         "    records = history.get(run, [])\n" ++
         "    prior = records[0] if records else None\n" ++
-        "    waits = 0\n" ++
-        "    for row in records:\n" ++
-        "        if (row.get(\"delivery\") or row.get(\"wait\", {}).get(\"kind\") != \"writer\"\n" ++
-        "                or any(row.get(key) != entry[key] for key in (\"work_unit\", \"holder\", \"step\", \"updated\"))\n" ++
-        "                or row[\"repository\"] != repo or row[\"checkout\"] != checkout):\n" ++
-        "            break\n" ++
-        "        waits += 1\n" ++
         "    if prior and (prior[\"repository\"], prior[\"checkout\"], prior[\"work_unit\"]) != (repo, checkout, entry[\"work_unit\"]):\n" ++
         "        raise SystemExit(\"Changed assignment for \" + run)\n" ++
         "    delivered = (prior or {}).get(\"delivered_state\")\n" ++
@@ -165,7 +162,7 @@ def workflow : Workflow := {
         "        \"unchanged\" if (delivered[\"step\"], delivered[\"updated\"]) == (entry[\"step\"], entry[\"updated\"]) else \"changed\")\n" ++
         "    holds.append(dict(hold, repository=repo, issue=None if maintenance else allocation.get(\"issue\"), step=entry[\"step\"], updated=entry[\"updated\"],\n" ++
         "                      prior=prior, delivered_state=delivered, since_delivery=since,\n" ++
-        "                      corrections=notes, writer_waits=waits, maintenance=maintenance,\n" ++
+        "                      corrections=notes, maintenance=maintenance,\n" ++
         "                      pending=pending.get(run), attempted=[r[\"evidence_digest\"] for r in records if r.get(\"evidence_digest\")],\n" ++
         "                      attempted_preparations=[r[\"preparation_digest\"] for r in records\n" ++
         "                          if r.get(\"preparation_digest\") and (r.get(\"delivery\") or r.get(\"wait\", {}).get(\"kind\") == \"uncertain\")],\n" ++
@@ -179,7 +176,6 @@ def workflow : Workflow := {
         "    agents = json.loads((root / \"agents.json\").read_text())\n" ++
         "    disk = json.loads((root / \"resources.json\").read_text())[\"disk\"]\n" ++
         "    resources = dict(meter=meter, disk=disk, agents=[agent[\"chat\"] for agent in agents])\n" ++
-        "    holds.sort(key=lambda h: (-h[\"writer_waits\"], h[\"state\"] == \"blocked\"))\n" ++
         "print(json.dumps({\"due\": \"yes\" if holds else \"no\", \"holds\": holds, \"resources\": resources, \"receipts\": sorted(receipts)}))\n" ++
         "PYTHON"
     },
@@ -233,8 +229,6 @@ def workflow : Workflow := {
           "inspection = state[\"step_results\"][\"inspect-holds\"][\"output\"][\"data\"]\n" ++
           "holds = inspection[\"holds\"]\n" ++
           "resources = inspection[\"resources\"]\n" ++
-          "agents = set(resources[\"agents\"])\n" ++
-          "full = len(agents) >= 30 or state[\"step_results\"][\"collect\"][\"output\"][\"data\"][\"capacity\"] == \"full\"\n" ++
           "limited = any(row[\"pct_used\"] >= 100 for row in resources[\"meter\"][\"rows\"])\n" ++
           "targets = {}\n" ++
           "target_refs = {}\n" ++
@@ -242,7 +236,7 @@ def workflow : Workflow := {
           "maintenance = None\n" ++
           "preparations = {}\n" ++
           "rows = json.loads((root / \"returns.json\").read_text())\n" ++
-          "if set(rows) != {item[\"run_id\"] for item in holds}:\n" ++
+          "if len(rows) != len(holds) or set(rows) != {item[\"run_id\"] for item in holds}:\n" ++
           "    raise SystemExit(\"Account for each inspected assignment exactly once\")\n" ++
           "sent = {}\n" ++
           "for item in holds:\n" ++
@@ -279,12 +273,12 @@ def workflow : Workflow := {
           "        writes = row.get(\"writes\")\n" ++
           "        if not isinstance(writes, list) or not writes or not all(isinstance(path, str) and path.strip() for path in writes):\n" ++
           "            raise SystemExit(\"Name the files that the sent operation writes for \" + run)\n" ++
-          "        if any(set(writes) & peer_writes for _, peer_writes in sent.get(key, [])):\n" ++
-          "            raise SystemExit(\"Two sends in one checkout write the same files for \" + run)\n" ++
+          "        if any(repository == item[\"repository\"] for repository, _ in sent):\n" ++
+          "            raise SystemExit(\"A repository already has a selected agent for \" + run)\n" ++
           "        if \"wait\" in row or row[\"cause\"] in {\"pause\", \"capacity\"}:\n" ++
           "            raise SystemExit(\"Conflicting or ineligible dispatch for \" + run)\n" ++
           "        preparing = bool(row.get(\"prepare_file\"))\n" ++
-          "        if row[\"action\"] == \"unchanged\" or row[\"action\"] == row.get(\"last_sent\") and item[\"since_delivery\"] != \"unchanged\":\n" ++
+          "        if row[\"action\"] == \"unchanged\" or row[\"action\"] == row.get(\"last_sent\"):\n" ++
           "            raise SystemExit(\"Repeated intervention for \" + run)\n" ++
           "        if preparing:\n" ++
           "            if attachment_file:\n" ++
@@ -305,8 +299,8 @@ def workflow : Workflow := {
           "        if item[\"state\"] == \"blocked\" and not preparing and not row.get(\"resolution\", \"\").strip():\n" ++
           "            raise SystemExit(\"Missing prerequisite evidence for \" + run)\n" ++
           "        chat = item[\"repository\"].split(\"/\", 1)[1] + \"/\" + item[\"holder\"]\n" ++
-          "        if limited or (chat not in agents and (full or len(agents) >= 30)):\n" ++
-          "            raise SystemExit(\"No agent or usage capacity for \" + run)\n" ++
+          "        if limited:\n" ++
+          "            raise SystemExit(\"No measured usage capacity for \" + run)\n" ++
           "        if chat in targets.values():\n" ++
           "            raise SystemExit(\"Holder already selected for \" + run)\n" ++
           "        if preparing:\n" ++
@@ -414,7 +408,6 @@ def workflow : Workflow := {
           "        holder, = [entry for entry in fleet[item[\"repository\"]][\"chats\"] if entry[\"chat\"] == item[\"holder\"]]\n" ++
           "        target_refs[run] = holder[\"ref\"]\n" ++
           "        targets[run] = chat\n" ++
-          "        agents.add(chat)\n" ++
           "        sent.setdefault(key, []).append((item, set(writes)))\n" ++
           "    row.update({k: item[k] for k in (\"repository\", \"checkout\", \"work_unit\", \"holder\", \"updated\", \"step\")})\n" ++
           "for item in holds:\n" ++
@@ -423,21 +416,12 @@ def workflow : Workflow := {
           "        continue\n" ++
           "    wait = rows[run].get(\"wait\", {})\n" ++
           "    kind = wait.get(\"kind\")\n" ++
-          "    if kind not in {\"pause\", \"dependency\", \"writer\", \"uncertain\", \"space\", \"agents\", \"quota\"} or not all(wait.get(k, \"\").strip() for k in (\"operation\", \"evidence\")):\n" ++
+          "    if kind not in {\"pause\", \"dependency\", \"uncertain\", \"space\", \"quota\"} or not all(wait.get(k, \"\").strip() for k in (\"operation\", \"evidence\")):\n" ++
           "        raise SystemExit(\"Missing delivery or immediate obstacle for \" + run)\n" ++
           "    if kind == \"space\" and wait.get(\"required_bytes\", 0) <= resources[\"disk\"][\"available_bytes\"]:\n" ++
           "        raise SystemExit(\"The current operation fits on disk for \" + run)\n" ++
-          "    if kind == \"quota\" and not limited or kind == \"agents\" and not full and len(agents) < 30:\n" ++
+          "    if kind == \"quota\" and not limited:\n" ++
           "        raise SystemExit(\"Capacity remains for \" + run)\n" ++
-          "    if kind == \"writer\":\n" ++
-          "        writes = set(rows[run].get(\"writes\") or [])\n" ++
-          "        peers = [peer for peer, peer_writes in sent.get((item[\"repository\"], item[\"checkout\"]), []) if writes & peer_writes]\n" ++
-          "        if not peers:\n" ++
-          "            raise SystemExit(\"A writer wait needs a send in the same checkout that writes one of the same files for \" + run)\n" ++
-          "        if any(item[\"writer_waits\"] > peer[\"writer_waits\"] for peer in peers):\n" ++
-          "            raise SystemExit(\"Resolve the longer writer wait before dispatch for \" + run)\n" ++
-          "    if kind == \"agents\" and item[\"repository\"].split(\"/\", 1)[1] + \"/\" + item[\"holder\"] in agents:\n" ++
-          "        raise SystemExit(\"Holder already has an agent for \" + run)\n" ++
           "print(json.dumps(dict(rows=rows, targets=targets, target_refs=target_refs, maintenance=maintenance, preparations=preparations)))\n" ++
           "PYTHON"
       },
@@ -478,7 +462,7 @@ def workflow : Workflow := {
           "            raise SystemExit(\"Identify the changed condition for \" + run)\n" ++
           "        prior = priors.get(run, {})\n" ++
           "        if wait[\"kind\"] == \"uncertain\" and prior.get(\"kind\") == \"uncertain\" and prior.get(\"operation\") == wait[\"operation\"] and not str(wait.get(\"filed\", \"\")).startswith(\"https://\"):\n" ++
-          "            raise SystemExit(\"Route the repeated \" + wait[\"operation\"] + \" failure of \" + run + \" to a filed cause\")\n" ++
+          "            wait[\"escalate\"] = \"engineering\"\n" ++
           "        row[\"wait\"] = wait\n" ++
           "        if wait[\"kind\"] != \"uncertain\":\n" ++
           "            row.pop(\"evidence_digest\", None)\n" ++
@@ -508,7 +492,7 @@ def workflow : Workflow := {
             "\n" ++
             "{{ steps.select-lane.output.data.tasks }}\n" ++
             "\n" ++
-            "One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {\"outcome\": \"done\" or \"obstacle\", \"evidence\": \"LOCATOR\"}. An unavailable capability is an obstacle. Retain any valid results already written for this run.\n" ++
+            "One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {\"outcome\": \"done\" or \"obstacle\", \"evidence\": \"LOCATOR\"}. When a command receipt is unresolved, include the exact provider_result requested for that cycle, key, command and chat. A missing or ambiguous result is an obstacle. An unavailable capability is an obstacle. Retain any valid results already written for this run.\n" ++
             "\n" ++
             "recorded: every listed operation has a result and evidence.")
       },
@@ -534,17 +518,18 @@ def workflow : Workflow := {
         "    entry = steps.get(step_id) or {}\n" ++
         "    return (entry.get(\"output\") or {}).get(\"data\") or {} if entry.get(\"status\") == \"completed\" else {}\n" ++
         "plan = json.loads((root / \"plan.json\").read_text())\n" ++
-        "actions = [row[\"id\"] for row in data(\"check-actions\").get(\"executed\", []) if row[\"exit\"] == 0]\n" ++
-        "actions += [\"agents\"] if data(\"agents\").get(\"stopped\") else []\n" ++
-        "actions += [\"dispatch\"] if data(\"dispatch\").get(\"decision\") == \"intervened\" else []\n" ++
+        Cycle.python ++
+        "facts = json.loads((root / \"facts.json\").read_text())\n" ++
         "work = json.loads((root / \"work.json\").read_text()) if (root / \"work.json\").is_file() else {}\n" ++
-        "actions += [key for key, result in work.items() if result.get(\"outcome\") == \"done\"]\n" ++
-        "recorded = [key for key, decision in plan[\"decisions\"].items() if decision[\"kind\"] == \"wait\"]\n" ++
-        "rows = data(\"check-returns\")\n" ++
-        "recovery_evidenced = any(isinstance(row, dict) and (\"delivery\" in row or \"wait\" in row) for row in rows.values())\n" ++
-        "if not actions and not recorded and not recovery_evidenced:\n" ++
-        "    raise SystemExit(\"Cycle recorded no concrete native action and no evidenced pause; settled alone cannot complete\")\n" ++
-        "print(json.dumps({\"actions\": actions, \"recorded\": recorded, \"evidenced_pause\": bool(recorded) or recovery_evidenced}))\n" ++
+        "account = account_cycle(plan, facts, data(\"check-actions\"), work, data(\"check-returns\"))\n" ++
+        "target = root / \"continuations.json\"\n" ++
+        "temporary = target.with_suffix(\".tmp\")\n" ++
+        "temporary.write_text(json.dumps(account, sort_keys=True))\n" ++
+        "temporary.replace(target)\n" ++
+        "print(json.dumps({\"actions\": [k for k,r in account.items() if r[\"outcome\"] in {\"delivered\",\"performed\"}],\n" ++
+        "                  \"recorded\": [k for k,r in account.items() if r[\"outcome\"] in {\"paused\",\"obstacle\",\"unresolved\"}],\n" ++
+        "                  \"evidenced_pause\": any(r[\"outcome\"] == \"paused\" for r in account.values()),\n" ++
+        "                  \"continuations\": sorted(account)}))\n" ++
         "PYTHON"
     }
   ]

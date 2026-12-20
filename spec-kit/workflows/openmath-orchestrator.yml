@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.6.0
+  version: 7.0.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute
     every lane's and every held run's action deterministically and take all actions of the cycle together.
 requires:
@@ -154,6 +154,9 @@ steps:
         if not correction.get("verified"):
             corrections.setdefault(path.stem, []).append(dict(correction, path=str(path)))
     for key in decided["recover"]:
+    active = [d["repository"] for d in decided["decisions"].values() if d["kind"] != "wait"]
+    if len(active) != len(set(active)):
+        raise SystemExit("Multiple competing actions for one repository")
         lane = lanes[key]
         repo, checkout = lane["repository"], lane["checkout"]
         project = fleet[repo]
@@ -174,13 +177,6 @@ steps:
         notes = [note for note in corrections.get(run, []) if note["repository"] == repo and note["checkout"] == checkout and note["work_unit"] == entry["work_unit"]]
         records = history.get(run, [])
         prior = records[0] if records else None
-        waits = 0
-        for row in records:
-            if (row.get("delivery") or row.get("wait", {}).get("kind") != "writer"
-                    or any(row.get(key) != entry[key] for key in ("work_unit", "holder", "step", "updated"))
-                    or row["repository"] != repo or row["checkout"] != checkout):
-                break
-            waits += 1
         if prior and (prior["repository"], prior["checkout"], prior["work_unit"]) != (repo, checkout, entry["work_unit"]):
             raise SystemExit("Changed assignment for " + run)
         delivered = (prior or {}).get("delivered_state")
@@ -190,7 +186,7 @@ steps:
             "unchanged" if (delivered["step"], delivered["updated"]) == (entry["step"], entry["updated"]) else "changed")
         holds.append(dict(hold, repository=repo, issue=None if maintenance else allocation.get("issue"), step=entry["step"], updated=entry["updated"],
                           prior=prior, delivered_state=delivered, since_delivery=since,
-                          corrections=notes, writer_waits=waits, maintenance=maintenance,
+                          corrections=notes, maintenance=maintenance,
                           pending=pending.get(run), attempted=[r["evidence_digest"] for r in records if r.get("evidence_digest")],
                           attempted_preparations=[r["preparation_digest"] for r in records
                               if r.get("preparation_digest") and (r.get("delivery") or r.get("wait", {}).get("kind") == "uncertain")],
@@ -204,7 +200,6 @@ steps:
         agents = json.loads((root / "agents.json").read_text())
         disk = json.loads((root / "resources.json").read_text())["disk"]
         resources = dict(meter=meter, disk=disk, agents=[agent["chat"] for agent in agents])
-        holds.sort(key=lambda h: (-h["writer_waits"], h["state"] == "blocked"))
     print(json.dumps({"due": "yes" if holds else "no", "holds": holds, "resources": resources, "receipts": sorted(receipts)}))
     PYTHON
 - id: stalled-assignments
@@ -268,8 +263,6 @@ steps:
       inspection = state["step_results"]["inspect-holds"]["output"]["data"]
       holds = inspection["holds"]
       resources = inspection["resources"]
-      agents = set(resources["agents"])
-      full = len(agents) >= 30 or state["step_results"]["collect"]["output"]["data"]["capacity"] == "full"
       limited = any(row["pct_used"] >= 100 for row in resources["meter"]["rows"])
       targets = {}
       target_refs = {}
@@ -277,7 +270,7 @@ steps:
       maintenance = None
       preparations = {}
       rows = json.loads((root / "returns.json").read_text())
-      if set(rows) != {item["run_id"] for item in holds}:
+      if len(rows) != len(holds) or set(rows) != {item["run_id"] for item in holds}:
           raise SystemExit("Account for each inspected assignment exactly once")
       sent = {}
       for item in holds:
@@ -314,12 +307,12 @@ steps:
               writes = row.get("writes")
               if not isinstance(writes, list) or not writes or not all(isinstance(path, str) and path.strip() for path in writes):
                   raise SystemExit("Name the files that the sent operation writes for " + run)
-              if any(set(writes) & peer_writes for _, peer_writes in sent.get(key, [])):
-                  raise SystemExit("Two sends in one checkout write the same files for " + run)
+              if any(repository == item["repository"] for repository, _ in sent):
+                  raise SystemExit("A repository already has a selected agent for " + run)
               if "wait" in row or row["cause"] in {"pause", "capacity"}:
                   raise SystemExit("Conflicting or ineligible dispatch for " + run)
               preparing = bool(row.get("prepare_file"))
-              if row["action"] == "unchanged" or row["action"] == row.get("last_sent") and item["since_delivery"] != "unchanged":
+              if row["action"] == "unchanged" or row["action"] == row.get("last_sent"):
                   raise SystemExit("Repeated intervention for " + run)
               if preparing:
                   if attachment_file:
@@ -340,8 +333,8 @@ steps:
               if item["state"] == "blocked" and not preparing and not row.get("resolution", "").strip():
                   raise SystemExit("Missing prerequisite evidence for " + run)
               chat = item["repository"].split("/", 1)[1] + "/" + item["holder"]
-              if limited or (chat not in agents and (full or len(agents) >= 30)):
-                  raise SystemExit("No agent or usage capacity for " + run)
+              if limited:
+                  raise SystemExit("No measured usage capacity for " + run)
               if chat in targets.values():
                   raise SystemExit("Holder already selected for " + run)
               if preparing:
@@ -449,7 +442,6 @@ steps:
               holder, = [entry for entry in fleet[item["repository"]]["chats"] if entry["chat"] == item["holder"]]
               target_refs[run] = holder["ref"]
               targets[run] = chat
-              agents.add(chat)
               sent.setdefault(key, []).append((item, set(writes)))
           row.update({k: item[k] for k in ("repository", "checkout", "work_unit", "holder", "updated", "step")})
       for item in holds:
@@ -458,21 +450,12 @@ steps:
               continue
           wait = rows[run].get("wait", {})
           kind = wait.get("kind")
-          if kind not in {"pause", "dependency", "writer", "uncertain", "space", "agents", "quota"} or not all(wait.get(k, "").strip() for k in ("operation", "evidence")):
+          if kind not in {"pause", "dependency", "uncertain", "space", "quota"} or not all(wait.get(k, "").strip() for k in ("operation", "evidence")):
               raise SystemExit("Missing delivery or immediate obstacle for " + run)
           if kind == "space" and wait.get("required_bytes", 0) <= resources["disk"]["available_bytes"]:
               raise SystemExit("The current operation fits on disk for " + run)
-          if kind == "quota" and not limited or kind == "agents" and not full and len(agents) < 30:
+          if kind == "quota" and not limited:
               raise SystemExit("Capacity remains for " + run)
-          if kind == "writer":
-              writes = set(rows[run].get("writes") or [])
-              peers = [peer for peer, peer_writes in sent.get((item["repository"], item["checkout"]), []) if writes & peer_writes]
-              if not peers:
-                  raise SystemExit("A writer wait needs a send in the same checkout that writes one of the same files for " + run)
-              if any(item["writer_waits"] > peer["writer_waits"] for peer in peers):
-                  raise SystemExit("Resolve the longer writer wait before dispatch for " + run)
-          if kind == "agents" and item["repository"].split("/", 1)[1] + "/" + item["holder"] in agents:
-              raise SystemExit("Holder already has an agent for " + run)
       print(json.dumps(dict(rows=rows, targets=targets, target_refs=target_refs, maintenance=maintenance, preparations=preparations)))
       PYTHON
   - id: dispatch
@@ -514,7 +497,7 @@ steps:
                   raise SystemExit("Identify the changed condition for " + run)
               prior = priors.get(run, {})
               if wait["kind"] == "uncertain" and prior.get("kind") == "uncertain" and prior.get("operation") == wait["operation"] and not str(wait.get("filed", "")).startswith("https://"):
-                  raise SystemExit("Route the repeated " + wait["operation"] + " failure of " + run + " to a filed cause")
+                  wait["escalate"] = "engineering"
               row["wait"] = wait
               if wait["kind"] != "uncertain":
                   row.pop("evidence_digest", None)
@@ -546,7 +529,7 @@ steps:
 
       {{ steps.select-lane.output.data.tasks }}
 
-      One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {"outcome": "done" or "obstacle", "evidence": "LOCATOR"}. An unavailable capability is an obstacle. Retain any valid results already written for this run.
+      One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {"outcome": "done" or "obstacle", "evidence": "LOCATOR"}. When a command receipt is unresolved, include the exact provider_result requested for that cycle, key, command and chat. A missing or ambiguous result is an obstacle. An unavailable capability is an obstacle. Retain any valid results already written for this run.
 
       recorded: every listed operation has a result and evidence.
     options:
@@ -576,15 +559,82 @@ steps:
         entry = steps.get(step_id) or {}
         return (entry.get("output") or {}).get("data") or {} if entry.get("status") == "completed" else {}
     plan = json.loads((root / "plan.json").read_text())
-    actions = [row["id"] for row in data("check-actions").get("executed", []) if row["exit"] == 0]
-    actions += ["agents"] if data("agents").get("stopped") else []
-    actions += ["dispatch"] if data("dispatch").get("decision") == "intervened" else []
+    allowed = {
+        "send": ["delivered", "unresolved"],
+        "start": ["delivered", "unresolved"],
+        "new": ["delivered", "unresolved"],
+        "recover": ["delivered", "paused"],
+        "work": ["performed", "obstacle"],
+        "wait": ["paused"],
+    }
+    def account_cycle(plan, facts, checked, work, returns):
+        def require(ok, detail):
+            if not ok:
+                raise SystemExit(detail)
+        decisions = plan["decisions"]
+        lanes = {lane["key"]: lane for lane in facts["lanes"]}
+        require(len(lanes) == len(facts["lanes"]), "Ambiguous obligation")
+        assigned = {d["repository"] for d in decisions.values()}
+        for name, repo in facts["repositories"].items():
+            if repo.get("issue") or repo.get("repair") or repo.get("head") or repo["allocation"] != "not_ready":
+                require(name in assigned, "Unaccounted repository " + name)
+        active = [d["repository"] for d in decisions.values() if d["kind"] != "wait"]
+        require(len(active) == len(set(active)), "Multiple active decisions for one repository")
+        require(lanes.keys() <= decisions.keys(), "A run has no current disposition")
+        require(bool(decisions), "No governed work or evidenced pause")
+        actions = checked.get("executed", []) + checked.get("failed", [])
+        results = {row["id"]: row for row in actions}
+        require(len(results) == len(actions), "Conflicting command outcomes")
+        require(results.keys() == {k for k,d in decisions.items() if d["kind"] in {"new", "send", "start"}}, "Command coverage")
+        require(work.keys() == {k for k,d in decisions.items() if d["kind"] == "work"}, "Host operation coverage")
+        recoveries = [lanes[k]["run_id"] for k,d in decisions.items() if d["kind"] == "recover"]
+        require(len(returns) == len(recoveries) and returns.keys() == set(recoveries), "Recovery coverage")
+        messages = set()
+        account = {}
+        for key, decision in decisions.items():
+            repo, kind = decision["repository"], decision["kind"]
+            lane = lanes.get(key, decision)
+            owner = decision.get("chat") or lane.get("holder") or "openmath-cycle.timer"
+            unit = lane.get("work_unit") or key
+            require(repo in facts["repositories"] and key == decision["key"] and repo == lane["repository"], "Changed decision " + key)
+            if kind == "wait":
+                outcome, proof = "paused", decision["wait"]
+                require(proof.get("kind") and proof.get("evidence"), "Unexplained wait " + key)
+            elif kind == "work":
+                proof = work[key]
+                require(proof["outcome"] in {"done", "obstacle"} and proof["evidence"].strip(), "Invalid host result " + key)
+                outcome = "performed" if proof["outcome"] == "done" else "obstacle"
+            elif kind == "recover":
+                proof = returns[lane["run_id"]]
+                require(all(proof[k] == lane[k] for k in ("repository","checkout","work_unit","step","updated"))
+                        and proof["holder"] == owner, "Stale recovery " + key)
+                require(bool(proof.get("delivery")) != bool(proof.get("wait")), "Ambiguous recovery " + key)
+                if proof.get("wait"):
+                    require(all(proof["wait"].get(k, "").strip() for k in ("operation","evidence")), "Missing recovery evidence " + key)
+                outcome = "delivered" if proof.get("delivery") else "paused"
+            else:
+                proof = results[key]
+                outcome = "delivered" if proof.get("message_id") else "unresolved"
+                require((outcome == "delivered" and proof["exit"] == 0 and not proof.get("outcome"))
+                        or (outcome == "unresolved" and proof.get("outcome") in {"skipped","unconfirmed"}), "Invalid command return " + key)
+            require(outcome in allowed[kind] and owner.strip() and unit.strip(), "Unbound return " + key)
+            if outcome == "delivered":
+                message = proof.get("message_id") or proof.get("delivery")
+                require(message.strip() and message not in messages, "Reused delivery " + key)
+                messages.add(message)
+            account[key] = dict(step=lane.get("step"), updated=lane.get("updated"), repository=repo, work_unit=unit, run_id=lane.get("run_id"), owner=owner,
+                                action=kind, outcome=outcome, evidence=proof,
+                                resume="openmath-cycle.timer", check="reconcile original native work and consumer")
+        return account
+    facts = json.loads((root / "facts.json").read_text())
     work = json.loads((root / "work.json").read_text()) if (root / "work.json").is_file() else {}
-    actions += [key for key, result in work.items() if result.get("outcome") == "done"]
-    recorded = [key for key, decision in plan["decisions"].items() if decision["kind"] == "wait"]
-    rows = data("check-returns")
-    recovery_evidenced = any(isinstance(row, dict) and ("delivery" in row or "wait" in row) for row in rows.values())
-    if not actions and not recorded and not recovery_evidenced:
-        raise SystemExit("Cycle recorded no concrete native action and no evidenced pause; settled alone cannot complete")
-    print(json.dumps({"actions": actions, "recorded": recorded, "evidenced_pause": bool(recorded) or recovery_evidenced}))
+    account = account_cycle(plan, facts, data("check-actions"), work, data("check-returns"))
+    target = root / "continuations.json"
+    temporary = target.with_suffix(".tmp")
+    temporary.write_text(json.dumps(account, sort_keys=True))
+    temporary.replace(target)
+    print(json.dumps({"actions": [k for k,r in account.items() if r["outcome"] in {"delivered","performed"}],
+                      "recorded": [k for k,r in account.items() if r["outcome"] in {"paused","obstacle","unresolved"}],
+                      "evidenced_pause": any(r["outcome"] == "paused" for r in account.values()),
+                      "continuations": sorted(account)}))
     PYTHON

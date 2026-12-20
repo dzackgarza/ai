@@ -5,7 +5,9 @@ import FlowProof
 import Refinement
 import Completion
 import Fleet
-import Rotation
+import Assurance
+import SystemModel
+import Discharge
 import Fan
 import Lower
 import ExtensionChecks
@@ -134,7 +136,7 @@ private def joinedProof (graphs : List (String × Code)) (links : List Join) (na
   let imports := namespaces.map fun m => "import Definitions." ++ m
   let workflows := String.intercalate ", " (namespaces.map fun m => "Definitions." ++ m ++ ".workflow")
   return String.intercalate "\n" (imports ++ [
-    "import Fleet", "import Auxiliary", "open OpenMath", "namespace NativeWorkflows",
+    "import Fleet", "import System", "import Auxiliary", "open OpenMath", "namespace NativeWorkflows",
     "set_option maxRecDepth 16384", "set_option maxHeartbeats 15000000",
     "def links : List Join := Workflow.dependencies ([" ++ workflows ++ "] ++ Auxiliary.workflows)", "def level : String → Nat"] ++ levels ++ [
     "  | _ => 0",
@@ -155,7 +157,7 @@ private def joinedProof (graphs : List (String × Code)) (links : List Join) (na
     "    (valid : ∀ n, Fleet.Interleaved (r n) (r (n+1)) (w n)) (fair : Fleet.Fair r w)",
     "    (a e : String) (ha : Management.supplied a) (he : Management.supplied e) :",
     "    ∃ n, Fleet.Finished (r n) := Fleet.live acyclic finite initial bound valid fair a e ha he",
-    "theorem noStarvation {ι : Type} {birth : ι → Nat}",
+    "theorem conditionalSessionProgress {ι : Type} {birth : ι → Nat}",
     "    {r : Nat → Fleet.Family ι} {w : Nat → Fleet.Waits ι}",
     "    (system : Fleet.OpenSystem links birth r w) (a e : String)",
     "    (ha : Management.supplied a) (he : Management.supplied e) (i : ι) :",
@@ -163,11 +165,10 @@ private def joinedProof (graphs : List (String × Code)) (links : List Join) (na
     "  Fleet.no_starvation acyclic system a e ha he i",
     "end NativeWorkflows", ""])
 
-deriving instance DecidableEq for OpenMath.Code
 
 private def certificate (ns : String) (w : Workflow) (completion : String) (extra : Bool) : String :=
   String.intercalate "\n" [
-    (if extra then "import Auxiliary" else "import Definitions." ++ ns), "import FlowProof", "import Obligations", "import Refinement", "import Completion",
+    (if extra then "import Auxiliary" else "import Definitions." ++ ns), "import FlowProof", "import Obligations", "import Refinement", "import Completion", "import Discharge",
     "open OpenMath " ++ (if extra then "Auxiliary." else "OpenMath.Definitions.") ++ ns,
     "namespace NativeWorkflows." ++ ns,
     "set_option maxRecDepth 16384", "set_option maxHeartbeats 15000000",
@@ -179,6 +180,13 @@ private def certificate (ns : String) (w : Workflow) (completion : String) (extr
     "theorem initial (env : Env) : Refinement.Valid workflow.code.atoms.eraseDups",
     "    ⟨[.run workflow.code], env⟩ := Refinement.start_valid _ env tested",
     completion,
+    "theorem certifiedClosure {s t : Ordered.State} {q : Ordered.Request} {r : Ordered.Receipt}",
+    "    (step : System.applyRequest [workflow] s q = some t) (close : q.op = .close r) :",
+    "    r.definition.code = workflow.code ∧ Evidence.Accepted r.subject r.evidence ∧ s.head = some q.item :=",
+    "  System.single_closure step close",
+    "theorem discharge {c : Discharge.Cycle} {t : Ordered.State}",
+    "    (step : Discharge.step [workflow] c = some t) : Discharge.Certified workflow c t :=",
+    "  Discharge.single step",
     "end NativeWorkflows." ++ ns, ""]
 
 private def entry (w : Workflow) : Lean.Json :=
@@ -237,7 +245,10 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
   IO.FS.createDirAll dest
   IO.FS.writeFile (dest ++ "/Auxiliary.lean") (auxiliary ext others)
   IO.FS.writeFile (dest ++ "/NativeWorkflows.lean") proof
-  IO.FS.writeFile (dest ++ "/ages.py") Rotation.python
+  IO.FS.writeFile (dest ++ "/policy.py") (Recovery.python ++ Supervision.python)
+  IO.FS.writeFile (dest ++ "/ordered_head.py") ("# Generated from formal/Ordered.lean by just generate-workflows." ++ Ordered.python.trimAsciiEnd.toString ++ "\n")
+  IO.FS.writeFile (dest ++ "/OrderedSystem.tla") System.tla
+  IO.FS.writeFile (dest ++ "/Assurance.md") Assurance.markdown
   IO.FS.writeFile (dest ++ "/catalog.json") (Lean.toJson (native.map entry)).compress
   IO.FS.writeFile (dest ++ "/extension.json") (Lean.toJson (ext.map fun (_,p) => p.document)).compress
   IO.println s!"{links.length} cross-workflow dependencies"

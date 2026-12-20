@@ -835,11 +835,10 @@ def admit_unit(issue: str, feature: str, tasks: str) -> None:
     if first is None or first["feature"] != feature:
         raise ValueError(f"{issue} has no ready plan at {feature}")
     ready = graph["ready"][f"{feature}/tasks.md"]
-    selected = [unit for unit in ready if unit["tasks"] == tasks.split(",")]
-    if len(selected) != 1:
-        raise ValueError(f"{feature}:{tasks} is not one committed ready unit")
+    if len(ready) != 1 or ready[0]["tasks"] != tasks.split(","):
+        raise ValueError(f"{feature}:{tasks} is not the first unfinished committed unit")
     owner, reason = assignment_owner(
-        feature, issue, selected[0], ready, assignment_runs()
+        feature, issue, ready[0], ready, assignment_runs()
     )
     if reason or owner is not None:
         raise ValueError(
@@ -906,6 +905,7 @@ def _assign_commission(issue: str) -> tuple[dict | None, str | None]:
 def assign(repository: str, busy: set[str]) -> dict:
     from itree.cli import GithubApi, build_dag, get_repo_root
     from itree.readiness import ready_work_units
+    from task_graph import issue_head
 
     repo, root = get_repo_root(repository)
     dag = build_dag(repo)
@@ -914,14 +914,19 @@ def assign(repository: str, busy: set[str]) -> dict:
     graph = assignment_graph(revision)
     runs = assignment_runs()
     skipped = {}
-    deferred = None
-    for node in ready_work_units(dag.materialize_root(root), dag):
-        if (
-            node.issue.repository_slug.casefold() != repo.slug.casefold()
-            or node.issue.number in pending
-        ):
-            continue
+    # Commit to the first local issue before inspecting availability.
+    # Blocked, busy, unplanned and closing issues still own their place.
+    tree = dag.materialize_root(root)
+    expected = issue_head(tree, repo.slug)
+    first = next((node for node in ready_work_units(tree, dag)
+                  if node.issue.repository_slug.casefold() == repo.slug.casefold()), None)
+    if expected and (first is None or first.issue.html_url != expected):
+        return {"command": None, "base_sha": revision, "skipped": {expected: ["First unfinished issue is blocked"]}}
+    if first is not None:
+        node = first
         issue = f"{repo.slug.casefold()}#{node.issue.number}"
+        if node.issue.number in pending:
+            return {"command": None, "base_sha": revision, "skipped": {issue: ["Closing PR pending"]}}
         feature = graph["feature_by_issue"].get(issue)
         if not feature:
             sealed, tied = _assign_commission(issue)
@@ -931,17 +936,15 @@ def assign(repository: str, busy: set[str]) -> dict:
                 if route.get("kind") == "next":
                     command = shlex.join(["speckit-flow", "next", route["run"]])
                     assignment = commission.get("assignment") or {}
-                    if deferred is None:
-                        deferred = {
-                            "issue": issue,
-                            "feature": assignment.get("feature"),
-                            "tasks": list(assignment.get("tasks") or []),
-                            "base_sha": revision,
-                            "skipped": skipped,
-                            "run_id": route["run"],
-                            "command": command,
-                        }
-                    continue
+                    return {
+                        "issue": issue,
+                        "feature": assignment.get("feature"),
+                        "tasks": list(assignment.get("tasks") or []),
+                        "base_sha": revision,
+                        "skipped": skipped,
+                        "run_id": route["run"],
+                        "command": command,
+                    }
                 command_parts = [
                     "speckit-flow",
                     "start",
@@ -955,17 +958,15 @@ def assign(repository: str, busy: set[str]) -> dict:
                 if route.get("tasks"):
                     command_parts += ["--tasks", ",".join(route["tasks"])]
                 command_parts.append(route.get("work_unit", issue))
-                if deferred is None:
-                    deferred = {
-                        "issue": issue,
-                        "feature": route.get("feature"),
-                        "tasks": list(route.get("tasks") or []),
-                        "base_sha": revision,
-                        "skipped": skipped,
-                        "run_id": None,
-                        "command": shlex.join(command_parts),
-                    }
-                continue
+                return {
+                    "issue": issue,
+                    "feature": route.get("feature"),
+                    "tasks": list(route.get("tasks") or []),
+                    "base_sha": revision,
+                    "skipped": skipped,
+                    "run_id": None,
+                    "command": shlex.join(command_parts),
+                }
             command = (
                 shlex.join(["speckit-flow", "next", tied])
                 if tied
@@ -979,18 +980,16 @@ def assign(repository: str, busy: set[str]) -> dict:
                     ]
                 )
             )
-            if deferred is None:
-                deferred = {
-                    "issue": issue,
-                    "base_sha": revision,
-                    "skipped": skipped,
-                    "run_id": tied,
-                    "command": command,
-                }
-            continue
+            return {
+                "issue": issue,
+                "base_sha": revision,
+                "skipped": skipped,
+                "run_id": tied,
+                "command": command,
+            }
         if feature in busy:
             skipped[issue] = [f"{feature} unavailable"]
-            continue
+            return {"command": None, "base_sha": revision, "skipped": skipped}
         ready = graph["ready"][f"{feature}/tasks.md"]
         owners = feature_owners(feature, issue, runs)
         pending_tasks = unchecked(git("show", f"{revision}:{feature}/tasks.md"))
@@ -1023,8 +1022,8 @@ def assign(repository: str, busy: set[str]) -> dict:
                 }
         if not ready:
             skipped[issue] = graph["waiting"].get(issue) or ["No unfinished unit"]
-            continue
-        for unit in ready:
+            return {"command": None, "base_sha": revision, "skipped": skipped}
+        for unit in ready[:1]:
             tasks = ",".join(unit["tasks"])
             if f"{feature}:{tasks}" in busy:
                 skipped.setdefault(issue, []).append(f"{feature}:{tasks} unavailable")
@@ -1059,11 +1058,7 @@ def assign(repository: str, busy: set[str]) -> dict:
                 "run_id": owner.name if owner else None,
                 "command": command,
             }
-    return (
-        deferred
-        if deferred is not None
-        else {"command": None, "base_sha": revision, "skipped": skipped}
-    )
+    return {"command": None, "base_sha": revision, "skipped": skipped}
 
 
 def validate_plan(run: str, revision: str) -> dict:
@@ -1215,22 +1210,9 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         and state["inputs"].get("block_reason")
         and supplied
     )
-    recover_sibling = bool(
-        supplied_tasks
-        and supplied
-        and previous
-        and not assigned
-        and workflow_now == "owner-sdd"
-        and identity_now == f"{supplied}:{supplied_tasks}"
-        and feature_now == previous["feature"] == supplied
-        and state["status"] == "paused"
-        and state["current_step_id"] == "execute"
-        and state["inputs"].get("block_reason")
-        and not state["inputs"].get("execute_result")
-    )
     if (
         supplied_tasks
-        and not (recover_scope or recover_sibling)
+        and not recover_scope
         and supplied_tasks != assigned
     ):
         raise ValueError("Use the exact task scope of the native assignment.")
@@ -1242,7 +1224,6 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
     planned = units(text)
     if (
         previous is not None
-        and not recover_sibling
         and (
             (supplied and Path(supplied) != path.parent)
             or not replaced_by_decomposition(state, previous, str(path.parent), planned)
@@ -1258,8 +1239,11 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         raise ValueError(
             "\n".join(graph["waiting"]) or f"{path} has no unfinished unit."
         )
-    scope = supplied_tasks if recover_scope or recover_sibling else assigned
-    ready = graph["ready"]
+    scope = supplied_tasks if recover_scope else assigned
+    exact = re.fullmatch(r"specs/[^/:]+:(T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*)", identity_now)
+    if exact and not scope:
+        scope = exact[1]
+    ready = graph["ready"][:1]
     returned_to_scope = False
     if scope:
         selected = set(scope.split(","))
@@ -1297,54 +1281,6 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
             f"Complete the ready unit {unit['unit']} before adding another unit."
         )
     record = {**unit, **returned, "base_sha": base, "feature": str(path.parent)}
-    if recover_sibling:
-        prior = task_graph(run, str(path), previous["base_sha"])["ready"]
-        issue = derived_issue(identity_now, supplied)
-        if (
-            not issue
-            or not prior
-            or previous
-            != {**prior[0], "base_sha": previous["base_sha"], "feature": supplied}
-            or prior[0] not in graph["ready"]
-            or unit not in prior[1:]
-            or unit["tasks"] != supplied_tasks.split(",")
-            or text != git("show", f"{base}:{path}")
-        ):
-            raise ValueError(
-                "Recovery requires the original first-ready sibling and exact ready unit."
-            )
-        others = [row for row in assignment_runs() if row.directory != binding.parent]
-        owner, reasons = assignment_owner(supplied, issue, unit, graph["ready"], others)
-        if owner or reasons:
-            raise ValueError(
-                "Cannot recover this unit: " + "; ".join(reasons or [owner.name])
-            )
-        saved = binding.with_name("binding-before-recovery.json")
-        if saved.exists() and json.loads(saved.read_text()) != previous:
-            raise ValueError("The original binding differs from the recovery evidence.")
-        if not saved.exists():
-            saved.write_bytes(binding.read_bytes())
-        result = subprocess.run(
-            [
-                "specify",
-                "workflow",
-                "resume",
-                run,
-                "--json",
-                "--input",
-                f"feature_directory={supplied}",
-                "--input",
-                f"task_ids={supplied_tasks}",
-            ],
-            stdout=subprocess.PIPE,
-            text=True,
-            check=True,
-        )
-        resumed = json.loads(result.stdout)
-        if resumed["status"] != "paused" or resumed["current_step_id"] != "execute":
-            raise ValueError(
-                "Scope recovery did not preserve the blocked execute gate."
-            )
     binding.write_text(json.dumps(record) + "\n")
     print(json.dumps(record))
 

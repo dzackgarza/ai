@@ -1,6 +1,11 @@
 ---- MODULE Orchestrator ----
 EXTENDS Naturals, FiniteSets, Sequences, TLC
 
+(* Historical decision and shared-capacity counterexamples. The former
+   assignment scheduler below is retained only to replay those fixtures.
+   The active repository round is generated in OrderedSystem.tla and
+   certified by System.lean and Discharge.lean. *)
+
 CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet, HoldFactSet, HoldAnswerSet,
           N, Chats, Holder, Checkout, Writes, Priority, PerCheckout, OldRules
 

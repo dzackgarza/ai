@@ -1,5 +1,6 @@
 import Author
 import Management
+import Evidence
 import Expressions
 
 namespace OpenMath
@@ -120,7 +121,7 @@ private def snapshot (s : Session) : Json :=
     ("remainingWeight", toJson (weight c.stack))]
 
 def replayRequest (workflows : List Workflow) (j : Json) : Except String Json := do
-  onlyFields j ["workflow", "version", "runId", "authority", "inputs", "events"]
+  onlyFields j ["workflow", "version", "runId", "authority", "inputs", "events", "seal"]
   let workflow ← textField j "workflow"
   let version ← textField j "version"
   let [w] := workflows.filter (·.id == workflow) | throw s!"unknown or ambiguous workflow {workflow}"
@@ -139,14 +140,19 @@ def replayRequest (workflows : List Workflow) (j : Json) : Except String Json :=
     let some updated := submit s q | throw s!"request refused at revision {s.revision}, step {s.ticket.step}"
     s := updated
     states := states.push (snapshot s)
-  return Json.mkObj [("workflow", toJson workflow), ("version", toJson version),
+  let verified ← match (← j.getObj?).get? "seal" with
+    | none => pure []
+    | some proof => do pure [("seal", ← Evidence.checkSessionJSON s proof)]
+  return Json.mkObj (verified ++ [("workflow", toJson workflow), ("version", toJson version),
     ("runId", toJson runId), ("workUnit", toJson key.workUnit), ("authority", toJson authority),
-    ("states", .arr states)]
+    ("states", .arr states)])
 
 def replayMain (workflows : List Workflow) (args : List String) : IO Unit := do
   unless args.isEmpty do throw (IO.userError "expected a JSON trace on standard input")
   let raw ← (← IO.getStdin).readToEnd
-  let result ← IO.ofExcept (Json.parse raw >>= replayRequest workflows)
+  let input ← IO.ofExcept (Json.parse raw)
+  let result ← IO.ofExcept (if (input.getObjVal? "workflow").isOk then
+    replayRequest workflows input else Evidence.checkJSON input)
   IO.println result.compress
 
 end OpenMath

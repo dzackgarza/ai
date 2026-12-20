@@ -22,6 +22,7 @@ def expect (ok : Bool) (events : String) : IO Unit := do
   unless result.isOk == ok do throw (IO.userError s!"unexpected trace result for {events}")
 
 def main : IO Unit := do
+  IO.ofExcept Evidence.regressions
   IO.ofExcept ex.validate
   bad {ex with inputs := []}
   let unfinishable := {ex with steps := [.halt "stop" "blocked"]}

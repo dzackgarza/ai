@@ -287,11 +287,12 @@ existing GitHub authorization there; the project-home hosts file of
 
 For a repository-wide software assignment, run `speckit-flow assign OWNER/REPO`
 in the checkout. It reads live itree order, committed prerequisites and native
-runs. Within each feature it considers all graph-ready units. An external
-block on a bound or explicitly assigned unit leaves other independent units
-eligible. A feature-wide planning block, active writer, competing owner or
-dirty path conflict is not bypassed. Pass `--busy specs/FEATURE` or
-`--busy specs/FEATURE:TASK_IDS` for an owner pause or occupied scope.
+runs. The order in the repository issue tree, its feature inventory and the
+committed task list determines a single first unfinished unit. Dependency
+edges must agree with that order. A block, pending review, unresolved
+delivery or absent holder stays attached to that unit. A later issue,
+feature, task, artifact or checkout cannot replace it. Use `--busy` to
+identify an occupied assignment. Different repositories proceed independently.
 
 Follow the returned native start or resume command. New planned assignments
 use `speckit-flow start --feature DIR --tasks IDS OWNER/REPO#ISSUE`: the native
@@ -1498,14 +1499,15 @@ previous cycle or an earlier aggregate. A single answers file remains valid
 when the corresponding directory is absent. `select-lane`
 ([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
-all in one pass, one send per chat, with runs in one checkout held back only
-when they write the same files. Command receipts release the recovery steps.
+with at most one action per repository. All other open occurrences retain
+their identity and disposition. Command receipts release the recovery steps.
 The separate `host-work` gate follows recovery and requires a result with
 evidence for every host operation before the cycle can finish. Held runs take the same form: `recover` asks
 what the holder's return achieved, the obstacle, the next source and the files
 written; `compose` computes each send or wait and its recovery.md;
-`check-dispatch` checks them; `dispatch` sends them. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this
-decision procedure; `just check-orchestrator-model` runs TLC on it. The driver reads lane state from the
+`check-dispatch` checks them; `dispatch` sends them. [OrderedSystem.tla](openmath-cycle/OrderedSystem.tla)
+checks simultaneous decisions and fault traces. The full proof command
+includes that model. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
 `~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and
 reclaim report in one call. `speckit-flow allocate` then computes, once per
@@ -1538,46 +1540,25 @@ whether they express the intended mathematics.
 The cycle's first stage, `agents`, stops the agents of archived chats
 (`openmath-status vm agents`, then `openmath-status stop`).
 
-In the assignment pass, provider quota stops all sends. The cycle reserves
-at most 30 live agents on the VM. An eligible idle chat already running an
-agent uses no additional place, even at the ceiling. A stopped chat or a
-new chat costs one place. Match by project and chat together. Serve the
-oldest eligible work first, preferring a holder on equal age. The
-[priority rule](formal/Rotation.lean) counts consecutive prior plans in
-which the lane was present without an offer. Absence or allocation resets
-the count. A new lane starts at zero. Chat assignments and new-session
-commands count as offers. Evidence of delivery and mathematical progress
-remains separate.
+The first unfinished assignment is the only root of execution. Follow its
+uniquely bound child when a handoff delegates the current operation. A fork,
+cycle, missing parent, stale approval or unresolved holder requires repair of
+the same assignment. A current provider quota reading governs new sends.
+Reuse an eligible idle holder. There is no global ordering between projects.
 
-The old rule gave a new lane the age of the entire history. With one slot,
-a new lane each round could defer an existing lane forever. Under the new
-rule each lane that ties or outranks a persistent waiter must have been
-present at the start of that wait. After one offer it falls behind. Lean
-proves recurring offers for a continuously present lane when each round
-is finite and opportunities recur. An opportunity means the lane can get
-an offer or an equal or older competitor gets one. This leaves quota,
-exclusive writers and the feasibility of a specific target explicit.
+Before an effect, recompute the decision, re-read the allocation and native
+occurrence, and compare the provider identity, occupancy and queue. A
+refusal has no executable payload. Only an identified delivery to the
+authorized destination counts as service. Resolve an uncertain command
+against the exact request and provider log before resending. An idle holder,
+a successful process exit and an unacknowledged message each leave the
+original acceptance conditions open.
 
-Among equivalent
-idle chats, prefer one with a live agent and then one that leaves a later
-holder or selected reviewer available. Preserve each fixed target, prior
-reservation, exclusion, writer conflict and one send per chat. An unavailable
-target yields a wait with no executable action. A prerequisite decision
-identifies the producer to check. Only a delivery receipt and subsequent
-change at the consumer establish uptake.
-
-As in [GitHub Actions runner selection](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#routing-precedence-for-self-hosted-runners),
-an eligible online idle worker can accept work immediately. Choosing a
-stopped chat first could spend the only slot needed by another assignment.
-
-Compare the native and checked model decisions on the same mixed fleets.
-With a stopped chat listed first, a live idle chat second and a later
-cold-only request, both must select the live chat and spend the one
-remaining slot on the later request. At zero room only the live chat
-can be served. Under exhausted quota both wait. Compare targets, sends,
-waits and places used. On an isolated replay of cycle `7fdf550f` with its
-prior history, the same plan must emit both ready starts and all eligible
-prerequisite sends without activating another agent.
+The native `cycle-action-evidence` gate associates every decision with its
+own checked outcome. It writes `continuations.json` inside the cycle run.
+The next observation reads repeated failures by repository, run, unit,
+step and update time. Persistent failure of the same occurrence routes to
+the engineering owner. A changed occurrence requires a fresh decision.
 
 The [disk workflow](disk-repair.yml) measures both VM roots in one pass.
 `openmath-disk-due` lists candidate owners. Each project's `disk.json` is a
@@ -1598,42 +1579,25 @@ current authority and inputs again before returning that operation to its
 original holder. The block stays in place until the holder has evidence
 at the original consumer. A pending external input still needs its owner.
 
-A lane whose run is blocked or ended on a prerequisite that it cannot produce
-waits with kind `prerequisite`, and the cycle assigns the prerequisite to an
-agent. `select-lane` decides one `systemic-investigation` run per repository,
-owner and scope, with the work unit `prerequisite:OWNER:SCOPE` (SCOPE is the
-lane's feature, or its work unit when it has no feature). It sends the start
-to a free idle chat of the project, or to a new chat when none is free and
-the VM is under its agent ceiling. The printed text names each waiting run,
-its operation, the owner and the attempt number. A later cycle finds the open
-run by its work unit in the lane index and serves it as an ordinary lane.
-If a generated investigation would return to an owner already in its chain,
-the cycle retains the original assignment and the waiting operations. A
-blocked owner gets one host work item at that scope, with the original
-readings and exact operations. Existing authorization still governs each
-operation. Only evidence that the prerequisite holds permits a retest.
-Busy and explicitly paused owners retain their existing protections.
-When the index lists no such run and the prerequisite is still unavailable,
-the cycle starts the next attempt in another chat and names the earlier
-attempts. When the driver answers that the prerequisite is available, the
-waiting run gets its resume line, or its holder is recovered and the hold path
-asks its questions again. The cycle writes no comment for a prerequisite.
+A real missing input belongs to the current operation. A producer must
+supply that input and retain the original consumer. The holder can take
+one authorized prerequisite operation under the same assignment. A
+different holder requires reconciliation and fencing. Do not launch a
+second investigation for an existing producer, or delegate back into its
+own dependency chain. The repair must reach the original consumer. An
+execution guard alone never adds a mathematical dependency.
 
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
 the cycle continues with the other lanes.
 
-A completed cycle is a scheduling pause, not completion of any open task. An
-orchestration run of an earlier graph is retired; start its successor with
-`--supersede`.
-
-The cycle reconciles filtered lane states through their existing review, author,
-engine, recovery, successor, decomposition, tree and prerequisite owners. A pass
-records a concrete action before a successful pause. Empty preflight creates no
-session and no run. An operation-fit or operation failure goes to the environment
-owner while independent lanes continue. No percentage of free disk gates ordinary
-writing.
+A completed cycle records a scheduling boundary. Research closure requires
+the original consumer and acceptance evidence. An earlier frozen graph
+keeps its identity and evidence through an authorized successor. A
+per-repository observation failure produces a repair disposition for that
+repository. Loss of the entire authoritative inventory precludes a claim
+of fleet completion. Empty preflight creates no session.
 
 The wake (`scripts/openmath-cycle-reap wake`) decides before each session
 whether one starts, and posts the decision to the cycle results issue once for
@@ -1648,12 +1612,13 @@ each distinct result:
   300-second bound. At the bound the wake stops the command's process group
   and fails; the posted failure names the processes that the command left
   running and, for each one that waited for a lock, the process that holds it.
-- With an actionable preflight it reads `openmath-status meter`. When a row
-  reads 100 % or more, the wake starts no session, posts `none started` with
-  each such row and its reset time as the meter gives it (`None` when the
-  meter gives none), and ends successfully. Each wake
-  reads the meter again, because the window can reset before the stated time.
-  A provider refusal that the meter does not show still fails its session.
+- Only the installed driver inside the production service may activate a
+  wake. Startup checks the release manifest. The service lock covers
+  cleanup, and a fresh census must confirm quiescence before a new wake.
+  The preflight journal retains interrupted attempts.
+- With actionable work, the driver reads the provider meter. An exhausted
+  allowance requires a future reset. A stale, absent or ambiguous response
+  produces a measurement failure. Each wake measures again.
 
 ### Lane index
 
@@ -2495,6 +2460,22 @@ A Spec Kit constitution should normally include:
 
 ## Authoring workflows
 
+The [assurance register](formal/Assurance.md) links each of the 99
+historical requirements to its checked theorem and assumptions. Its
+source is [Assurance.lean](formal/Assurance.lean). Use the following
+locations when changing behavior.
+
+| Change | Authoritative source | Required check |
+| --- | --- | --- |
+| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version and required paths. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
+| Repository, milestone, feature, task, correction, amendment | [Ordered.lean](formal/Ordered.lean) | Preserve the accepted prefix, all original duties, dependency order and exclusive assignment. |
+| Producer, original consumer, recovery and effect eligibility | [Recovery.lean](formal/Recovery.lean) | Recheck the occurrence and authorization at the effect. Prove chain descent and return to the consumer. |
+| Delivery, consumption, review, revision and publication | [Evidence.lean](formal/Evidence.lean) | Supply the exact authenticated journal, subject and issuer sequence. |
+| Resource, wake, service authority or escalation | [Supervision.lean](formal/Supervision.lean) | Preserve the original gate, accountable owner and bounded operation. |
+| Combined decisions, final acceptance and cycle accounting | [System.lean](formal/System.lean), [Discharge.lean](formal/Discharge.lean), [Cycle.lean](formal/Cycle.lean) | Project to the same managed run, exhaust producers, verify the original consumer and account for each decision. |
+| Finite integration model | [SystemModel.lean](formal/SystemModel.lean) | The positive case must pass and each mutation must yield its intended counterexample. |
+
+
 Author the workflow once in Lean. The compiler emits the native Spec Kit
 definitions, launcher registry, definition digests, gate classifications,
 research recovery routes, proof obligations and TLA+ modules. Spec Kit
@@ -2595,6 +2576,12 @@ failures, retries and terminal diagnostics. A shared shell success supplies
 any nested `data`. Child returns and batch results are external receipts at
 the parent boundary.
 
+An optional `seal` in the replay input carries `expected` and `certificate`.
+The decoder checks these against the terminal ticket of the replayed
+session. An envelope containing only those two fields checks the evidence
+protocol in isolation and always reports `sealed=false`. See
+`Evidence.exampleJSON` for the typed serialization. These are offline checks.
+
 ## Formal checks of the shared workflows
 
 `just check-workflow-proofs` uses the installed Spec Kit parser, Lean 4.37,
@@ -2666,9 +2653,27 @@ and an enabled control step. A finite family admits only finitely many
 advancing steps between admissions. External inputs, availability of a
 writer, other processes and delivery of reviews remain separate obligations.
 
-An explicit failure is terminal for that attempt. Shell results are external
-inputs. Neither their correctness nor the success of a research task follows
-from this proof. The [allocator proof](allocator/AllocatorProof.tla)
-separates enabledness from recurring offers of eligible work. The
-[scheduler](openmath-cycle/Orchestrator.tla) checks the finite fleet cases
-and the old-policy counterexamples.
+An explicit failure ends an attempt. The outstanding duty persists.
+[Ordered.progress](formal/Ordered.lean) bounds the number of accepted
+protocol transitions by the initial rank plus four times the remaining
+refusal budget, assuming a legal response whenever work remains and a finite
+budget of new refusals. [System.all_repositories](formal/System.lean)
+requires no priority assumption. Each simultaneously enabled repository gets
+its own action in that round. The four-step supervision bound requires four
+adequate local responses. An unavailable provider, a nonreturning checker
+and the truth of the underlying research remain external obligations.
+
+The generated [round model](openmath-cycle/OrderedSystem.tla) uses the
+same admission, service and resume predicates as the emitted Python.
+Its finite fault scenarios complement the general Lean proofs. The
+[allocator](allocator/AllocatorProof.tla) has separate TLAPS obligations.
+[Orchestrator.tla](openmath-cycle/Orchestrator.tla) preserves earlier
+decision and capacity counterexamples for regression only. The production
+policy has no age queue or shared numerical ceiling.
+
+The manifest checks the workflow documents, generated guards, order scan,
+adapter sources and proofs together. The release gate detects drift. It
+does not certify every Python operation or authenticate the external
+events. The integrated `Discharge.step` theorem applies to a run supplied
+with those observations. Native actions use the emitted projections and
+their own provider checks.
