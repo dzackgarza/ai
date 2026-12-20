@@ -42,7 +42,7 @@ ResearchFact(g) ==
     [BlockedUnmet EXCEPT !.workflow = "research", !.presence = "idle", !.taken = TRUE]
     @@ [gate |-> g, job |-> FALSE]
 
-ResearchFacts == {ResearchFact(CHOOSE g \in ResearchGates : TRUE), HeldPaused}
+ResearchFacts == {ResearchFact(g) : g \in ResearchGates} \cup {HeldPaused}
 
 ResearchAnswers == {a @@ [owner |-> "assigned-researcher"] : a \in FleetAnswers}
 

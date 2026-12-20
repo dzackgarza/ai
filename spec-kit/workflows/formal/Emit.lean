@@ -1,3 +1,4 @@
+import Joins
 import Obligations
 import Load
 
@@ -106,12 +107,48 @@ private def moduleText (name : String) (c : Code) : String :=
     "BoundarySpec == Boundary /\\ [][Next]_vars",
     "====", ""]
 
+private def joinedProof (graphs : List (String × Code)) (links : List Join) : Except String String := do
+  let names := graphs.map Prod.fst
+  for (owner, site, target) in links do
+    let some graph := graphs.lookup owner | throw s!"missing parent {owner}"
+    unless site ∈ graph.ids && target ∈ names do throw s!"invalid call {owner}/{site} -> {target}"
+  let mut remaining := names
+  let mut order := []
+  for _ in names do
+    if remaining.isEmpty then break
+    let (leaves, rest) := remaining.partition fun w =>
+      !(links.any fun (p,_,c) => p == w && remaining.contains c)
+    if leaves.isEmpty then throw s!"cyclic workflow waits among {remaining}"
+    order := order ++ leaves
+    remaining := rest
+  let levels := order.zipIdx.map fun (w,i) => s!"  | {repr w} => {i}"
+  return String.intercalate "\n" ([
+    "import Joins", "open OpenMath", "namespace NativeWorkflows",
+    s!"def links : List Join := {repr links}", "def level : String → Nat"] ++ levels ++ [
+    "  | _ => 0",
+    "theorem acyclic : WellFounded (Depends links) :=",
+    "  waits_wellFounded (level := level) (by decide)",
+    "theorem progress {ι : Type} (workflow : ι → String) (states : ι → State) (waits : ι → ι → Prop)",
+    "    (bound : ∀ i j, waits i j → Depends links (workflow j) (workflow i) ∧ (states j).stack ≠ [])",
+    "    (unfinished : ∃ i, (states i).stack ≠ []) : ∃ i, CanAdvance states waits i :=",
+    "  tree_progress acyclic workflow states waits bound unfinished",
+    "end NativeWorkflows", ""])
+
 def main (args : List String) : IO Unit := do
-  let [dest] := args | throw (IO.userError "expected output directory")
+  let [dest, owners] := args | throw (IO.userError "expected output directory and commission owners")
   let raw ← (← IO.getStdin).readToEnd
-  let workflows ← IO.ofExcept (Lean.Json.parse raw >>= OpenMath.load)
+  let docs ← IO.ofExcept (Lean.Json.parse raw)
+  let workflows ← IO.ofExcept (OpenMath.load docs)
+  let owners ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile owners) >>= Lean.fromJson? (α := List String))
+  let calls ← IO.ofExcept (gateCalls docs)
+  let links := calls ++ [("research-task", "await-plan", "research-plan"),
+    ("research-task", "bind-lean-proof", "research-plan")] ++
+    owners.map (fun w => ("systemic-investigation", "verify-enforcement", w))
   IO.ofExcept (checkObligations workflows)
   IO.FS.createDirAll dest
+  let proof ← IO.ofExcept (joinedProof workflows links)
+  IO.FS.writeFile (dest ++ "/NativeWorkflows.lean") proof
+  IO.println s!"{links.length} cross-workflow dependencies"
   for (id,c) in workflows do
     let name := "W_" ++ id.replace "-" "_"
     let path := dest ++ "/" ++ name

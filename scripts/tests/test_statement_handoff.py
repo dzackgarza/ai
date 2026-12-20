@@ -80,6 +80,22 @@ class StatementHandoffTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "live statement"):
             bind(unit)
 
+    def test_failed_self_reference_is_neither_work_nor_a_completed_assignment(self):
+        parent = self.statement["run_id"]
+        parents = {parent: self.statement}
+        rejected = FLOW["rejected_self_reference"]
+        unit = f"construction:{parent}:{self.inputs['statement_module']}:Aux.data"
+        failed = {"type": "shell", "status": "failed"}
+        child = dict(workflow_id="statement-construction", inputs={"work_unit": unit},
+                     status="failed", current_step_id="bind-parent", step_results={"bind-parent": failed})
+        self.assertTrue(rejected(child, parents))
+        self.assertFalse(rejected(child, {}))
+        self.assertFalse(rejected(dict(child, inputs={"work_unit": f"construction:{parent}:Aux:Aux.data"}), parents))
+        self.assertFalse(rejected(dict(child, status="completed"), parents))
+        self.assertFalse(rejected(dict(child, current_step_id="verify-construction"), parents))
+        self.assertFalse(rejected(dict(child, step_results={"bind-parent": failed, "construct": {}}), parents))
+        self.assertEqual(child["status"], "failed")
+
     def test_only_the_same_completed_proof_releases_the_retention_hold(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         subprocess.run(["git", "init", "-q", str(root)], check=True)

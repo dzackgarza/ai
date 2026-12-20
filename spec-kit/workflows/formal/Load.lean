@@ -96,3 +96,24 @@ def load (data : Json) : Except String (List (String × Code)) := do
   return all
 
 end OpenMath
+
+namespace OpenMath
+
+def gateCalls (data : Lean.Json) : Except String (List (String × String × String)) := do
+  let mut calls := []
+  for doc in (← data.getArr?) do
+    let workflow ← field (← doc.getObjVal? "workflow") "id"
+    let nodes ← inventory (doc.compress.length + 1) (← children doc "steps")
+    for (id, node) in nodes do
+      if (← field node "type") != "gate" then continue
+      let words := ((← field node "message").splitToList Char.isWhitespace).filter (!·.isEmpty)
+      let mut count := 0
+      for suffix in (String.intercalate " " words).splitOn "speckit-flow start --workflow " |>.drop 1 do
+        let target := (suffix.takeWhile (fun c => c.isAlphanum || c == '-')).toString
+        calls := (workflow, id, target) :: calls
+        count := count + 1
+      unless count == (words.filter (· == "--workflow")).length do
+        throw s!"unrecognized child launch at {workflow}/{id}"
+  return calls.reverse
+
+end OpenMath

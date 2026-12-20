@@ -181,6 +181,33 @@ def statement_inputs(state: NativeRun) -> StatementBinding:
     )
 
 
+def separate_construction(binding: StatementBinding, module: str, name: str) -> bool:
+    return module != binding.statement_module and name != binding.proposition
+
+
+def rejected_self_reference(child: dict, parents: dict[str, dict]) -> bool:
+    """Before admission was checked at start, even an impossible request created a run.
+    Keep the failed receipt. It never bound a child and earns no publication credit.
+    """
+    if (child["workflow_id"] != "statement-construction" or child["status"] != "failed"
+            or child.get("current_step_id") != "bind-parent" or set(child["step_results"]) != {"bind-parent"}):
+        return False
+    step = child["step_results"]["bind-parent"]
+    if step.get("type") != "shell" or step.get("status") != "failed":
+        return False
+    match = re.fullmatch(r"construction:([a-f0-9-]+):([^:]+):([^:]+)", child["inputs"]["work_unit"])
+    if not match:
+        return False
+    parent = parents.get(match[1])
+    if not parent or parent["workflow_id"] != "research-plan":
+        return False
+    try:
+        binding = completed_shell(NativeRun.model_validate(parent), "bind-lean-statement", StatementBinding)
+    except (KeyError, ValidationError, SystemExit):
+        return False
+    return parent["run_id"] == match[1] and not separate_construction(binding, match[2], match[3])
+
+
 def construction_assignment(unit: str) -> dict:
     pieces = unit.split(":")
     if len(pieces) != 4 or pieces[0] != "construction":
@@ -196,7 +223,7 @@ def construction_assignment(unit: str) -> dict:
     if (state.run_id != parent or state.inputs.get("block_reason") or (directory / "block").is_file()
         or not ((state.status == "paused" and "formalize-statement" in steps)
                 or (state.status == "failed" and "check-lean-statement" in steps))
-        or name == binding.proposition or module == binding.statement_module):
+        or not separate_construction(binding, module, name)):
         raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
     if completed_shell(state, "bind-lean-statement", StatementBinding) != binding:
         raise SystemExit("Parent assignment changed")
@@ -1265,9 +1292,11 @@ def publish_lanes() -> None:
         Path(state["inputs"]["request"]).resolve(): "failed" if state["status"] == "failed" else "running"
         for state in states if state["workflow_id"] == "review" and state["status"] != "completed"
     }
+    parents = {s["run_id"]: s for s in states if s["workflow_id"] == "research-plan"}
     runs = [
         lane(state, reviews) for state in states
         if state["status"] != "completed" and state["run_id"] not in superseded and state["workflow_id"] in WORKFLOWS
+        and not rejected_self_reference(state, parents)
     ]
     retired = {entry["run_id"] for entry in runs if entry["state"] == "retired_workflow"}
     for entry in runs:

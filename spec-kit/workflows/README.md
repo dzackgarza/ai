@@ -2490,14 +2490,30 @@ use the module's matching `.cfg` with TLC. The `_Local.cfg` checks immediate
 enabledness at every instruction over the guard's finite observations,
 including branches absent from recorded runs.
 
-[Termination](formal/Control.lean) assumes that external waits and rejections
-eventually give way to control moves. The bound counts those moves. The [mandatory step proof](formal/Obligations.lean)
+[Termination](formal/Control.lean) allows stuttering and uses the generated
+TLA+ fairness conditions. Release is weakly fair and Advance is strongly
+fair. Without the latter, Lean proves that a run can alternate suspension
+and release forever without completing a single step. The bound counts
+advancing control moves.
+The [mandatory step proof](formal/Obligations.lean)
 requires every successful path through a checked branch to visit its
 designated gates. The generator rejects a definition that permits a bypass.
 Child admission, binding and export use the same parent assignment check.
-A refused construction therefore cannot leave an unfinished child at its
-parent's publication boundary. An
-explicit failure is terminal for that attempt. Shell results are external
+Earlier requests that failed at binding because they refer back to their own
+statement remain failed receipts. They receive no publication credit. Every
+assigned name must still have a verified, consumed construction.
+
+The [composition proof](formal/Joins.lean) orders child launches in native
+gate messages, the research plan and proof bindings, and delivery by the
+implementation workflows accepted by the commission check. The generator
+writes a Lean certificate in `NativeWorkflows.lean` alongside the TLA+
+modules. For any number of instances whose internal waits follow these
+edges, an unfinished family has an unfinished member with no child wait
+and an enabled control step. A finite family admits only finitely many
+advancing steps between admissions. External inputs, availability of a
+writer, other processes and delivery of reviews remain separate obligations.
+
+An explicit failure is terminal for that attempt. Shell results are external
 inputs. Neither their correctness nor the success of a research task follows
 from this proof. The [allocator proof](allocator/AllocatorProof.tla)
 separates enabledness from recurring offers of eligible work. The

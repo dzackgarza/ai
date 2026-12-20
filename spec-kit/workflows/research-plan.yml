@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.1.0
+  version: 3.1.1
   description: Mathematical statement and definition work releases an independently reviewed, native-checked
     and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
@@ -221,12 +221,14 @@ steps:
       run: |-
         set -eu
         "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE" --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"
-        python3 - <<'PYTHON'
-        import json, os, subprocess
+        PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
+        import json, os, runpy, subprocess
         from pathlib import Path
         parent = os.environ["NATIVE_RUN_ID"]
         project = Path(os.environ["LEAN_PROJECT"])
         runs = Path(".specify/workflows/runs")
+        rejected = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))["rejected_self_reference"]
+        parents = {parent: json.loads((runs / parent / "state.json").read_text())}
         assigned = json.loads((runs / parent / "premises.json").read_text())["constructions"]
         if not isinstance(assigned, dict):
             raise SystemExit("Expected the constructions keyed by declaration")
@@ -234,6 +236,8 @@ steps:
         for path in runs.glob("*/state.json"):
             child = json.loads(path.read_text())
             if child["workflow_id"] != "statement-construction" or not child["inputs"]["work_unit"].startswith("construction:" + parent + ":"):
+                continue
+            if rejected(child, parents):
                 continue
             if child["status"] != "completed":
                 raise SystemExit("Finish the assigned construction " + child["run_id"])

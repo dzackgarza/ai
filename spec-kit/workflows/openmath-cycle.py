@@ -14,6 +14,12 @@ from typing import Literal, TypedDict
 AGENT_CEILING = 30
 FRESH = timedelta(hours=24)
 RESEARCH = {"research-plan", "research-task"}
+RESEARCH_GATES = {
+    ("research-plan", "formalize-statement"),
+    ("research-task", "solve-mathematical-task"),
+    ("research-task", "execute-task"),
+    ("statement-construction", "construct"),
+}
 MAINTENANCE = "disk-repair"
 PULL = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash"
 
@@ -158,12 +164,7 @@ def research_holder(lane: Record) -> bool:
         and lane["presence"] == "idle"
         and bool(lane["run_id"] and lane["holder"])
         and not re.search(r"\bjob (j[a-z0-9]+)\b", lane.get("block") or "")
-        and (lane["workflow"], lane["step"]) in {
-            ("research-plan", "formalize-statement"),
-            ("research-task", "solve-mathematical-task"),
-            ("research-task", "execute-task"),
-            ("statement-construction", "construct"),
-        }
+        and (lane["workflow"], lane["step"]) in RESEARCH_GATES
     )
 
 
