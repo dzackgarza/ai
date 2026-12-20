@@ -1100,7 +1100,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
     def test_not_ready_without_a_hold_starts_one_remediation(self):
         line = self.remediation("none")
-        self.assertIn("--workflow owner-sdd --holder", line["command"])
+        self.assertIn("--workflow owner-sdd --commission-first --holder", line["command"])
         self.assertIn(
             "lean-categories#30:not-ready-allocation-remediation", line["command"]
         )

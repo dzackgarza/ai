@@ -616,9 +616,11 @@ class SystemicInvestigationTest(unittest.TestCase):
                 check=True,
             )
             result, investigation = flow(
-                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+                "start", "--workflow", "owner-sdd", "--commission-first",
+                "--holder", "allocated-owner", "dzackgarza/ai#141",
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(investigation["workflow_id"], "systemic-investigation")
             claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
             decision = si.observe_permission_admission(
                 incident(), configuration(), claim, harness_owner()
@@ -643,11 +645,13 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "start",
                 "--workflow",
                 "owner-sdd",
+                "--commission-first",
                 "--holder",
                 "old-holder",
                 "dzackgarza/ai#141",
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(implementation["workflow_id"], "owner-sdd")
             implementation_id = implementation["run_id"]
             implementation_dir = (
                 workspace / ".specify/workflows/runs" / implementation_id

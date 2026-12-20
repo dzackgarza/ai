@@ -1624,6 +1624,7 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
         command = [
             "speckit-flow", "start", "--workflow", "owner-sdd",
             *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            *([] if "supersede" in action else ["--commission-first"]),
             "--holder", holder, work_identity(entry["issue"]),
         ]
     elif action["kind"] in PROSE_WORKFLOWS:
@@ -1920,6 +1921,8 @@ def main() -> None:
     start.add_argument("--budget", help="Proof phase: the number of submitted candidates that the run may check before it ends unsettled.")
     start.add_argument("--request", help="Review: the frozen review directory that an author's run prepared in this checkout.")
     start.add_argument("--holder", default="", help="Chat or agent that works on this run; the lane index reports it.")
+    start.add_argument("--commission-first", action="store_true",
+                       help="For an allocated owner unit, enter its investigation when no commission admits a fresh start.")
     start.add_argument("work_unit")
     listing = commands.add_parser(
         "list", help="List the open runs of every shared workflow in the current project."
@@ -2233,6 +2236,22 @@ def main() -> None:
                 raise SystemExit("Feature/task binding options belong to the research planning/execution and decomposition workflows.")
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
             active_graphs = [r for r in shared_runs if r["run_id"] not in successors]
+            if args.commission_first:
+                if args.workflow != "owner-sdd" or binding or args.supersede or not args.holder:
+                    raise SystemExit("--commission-first requires a fresh owner-sdd allocation with a holder.")
+                admitted, _, _ = find_matching_commission(
+                    workflow=args.workflow, identity=identity, feature=None, tasks=(), run_id=None
+                )
+                occupied = any(
+                    row["status"] not in {"completed", "aborted"}
+                    and (not admitted or row["workflow_id"] != INVESTIGATION_WORKFLOW)
+                    and work_identity(run_inputs(row["run_id"])["work_unit"]) == identity
+                    for row in active_graphs
+                )
+                if occupied:
+                    raise SystemExit("An open run now owns this allocation. Use its current lane and holder.")
+                if admitted is None:
+                    args.workflow = INVESTIGATION_WORKFLOW
             if args.workflow == "research-task":
                 entries = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"]).split(b"\0")
                 for raw in entries:

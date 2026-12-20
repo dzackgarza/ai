@@ -870,9 +870,9 @@ def repository_need(
     if outcome == "repair-verified":
         prior = str(value(answers, name, "remediation-run"))
         retained = f"Retained completion evidence: .specify/workflows/runs/{prior}/delivery.json. The original cycle and reason remain the original allocation record."
-        line = f"{PULL} && cd ~/repo && {shlex.join(['speckit-flow', 'start', '--workflow', 'owner-sdd', '--holder', '@CHAT@', assignment + ':' + prior])} && printf '%s\\n' {shlex.quote(intake)} {shlex.quote(retained)}"
+        line = f"{PULL} && cd ~/repo && {shlex.join(['speckit-flow', 'start', '--workflow', 'owner-sdd', '--commission-first', '--holder', '@CHAT@', assignment + ':' + prior])} && printf '%s\\n' {shlex.quote(intake)} {shlex.quote(retained)}"
     else:
-        line = f"{PULL} && cd ~/repo && {shlex.join(['speckit-flow', 'start', '--workflow', 'owner-sdd', '--holder', '@CHAT@', assignment])} && printf '%s\\n' {shlex.quote(intake)}"
+        line = f"{PULL} && cd ~/repo && {shlex.join(['speckit-flow', 'start', '--workflow', 'owner-sdd', '--commission-first', '--holder', '@CHAT@', assignment])} && printf '%s\\n' {shlex.quote(intake)}"
     return {
         **need,
         "kind": "send",

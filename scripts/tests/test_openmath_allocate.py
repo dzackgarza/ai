@@ -494,7 +494,7 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(
             line.strip(),
             PREFIX.format(".")
-            + "speckit-flow start --workflow owner-sdd --holder chat-a 'dzackgarza/sage-extensions#288'",
+            + "speckit-flow start --workflow owner-sdd --commission-first --holder chat-a 'dzackgarza/sage-extensions#288'",
         )
         self.assertEqual(self.allocations()[repository]["started"], "chat-a")
 
