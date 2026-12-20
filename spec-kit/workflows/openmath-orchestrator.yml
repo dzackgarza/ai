@@ -3,9 +3,8 @@ workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
   version: 6.6.0
-  description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
-    compute every lane's and every held run's action deterministically and take all actions of the cycle
-    together.
+  description: Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute
+    every lane's and every held run's action deterministically and take all actions of the cycle together.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -226,10 +225,6 @@ steps:
     - id: recover
       type: gate
       verdict_input: recover_result
-      options:
-      - answered
-      - reject
-      on_reject: retry
       message: |-
         Read the complete recover-questions.json for the held runs in inspect-holds of this cycle's state.json. The list below groups questions by the first word of subject when several groups exist. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
 
@@ -246,6 +241,10 @@ steps:
         {{ steps.ask-holds.output.data.questionnaire }}
 
         answered: recover-answers.d covers every applicable question exactly once.
+      options:
+      - answered
+      - reject
+      on_reject: retry
   - id: compose
     type: shell
     strict: true

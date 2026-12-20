@@ -607,6 +607,7 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
+    python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
@@ -730,6 +731,21 @@ test-install-managed-trash case="":
 test-openmath-cycle-reap case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
+[doc("Compile the Lean catalogue, prove its obligations, and regenerate the shared native definitions and dispatch declarations.")]
+generate-workflows:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" generate
+
+[doc("Check an offline JSON workflow trace on stdin with the Lean transition kernel.")]
+replay-workflow:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" replay
+
+[doc("Check all authored definitions, Lean certificates, native parser round trips and generated files.")]
+check-workflow-definitions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
+    "$parser" "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" check
+
 [doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
 check-workflow-proofs: check-allocator-model check-orchestrator-model
     @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh"
@@ -744,7 +760,7 @@ check-allocator-model:
         curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
     fi
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
-    cd "{{ repo }}/spec-kit/workflows/allocator"
+    cd "{{ justfile_directory() }}/spec-kit/workflows/allocator"
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0

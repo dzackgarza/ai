@@ -1,6 +1,6 @@
 # Shared autonomous Spec Kit workflows
 
-Shared native Spec Kit graphs own authorized work. `source-transfer.yml`,
+The [Lean definitions](#authoring-workflows) generate the shared native Spec Kit graphs that own authorized work. `source-transfer.yml`,
 `mathematical-monograph.yml` and `writing.yml` select distinct prose assignments; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
@@ -2477,18 +2477,150 @@ A Spec Kit constitution should normally include:
   this table, not from micro-optimization hunches.
 
 
+## Authoring workflows
+
+Author the workflow once in Lean. The compiler emits the native Spec Kit
+definitions, launcher registry, definition digests, gate classifications,
+research recovery routes, proof obligations and TLA+ modules. Spec Kit
+continues to store each admitted run and its frozen definition. Regeneration
+changes future admissions. It leaves existing runs and their evidence alone.
+
+For a shared workflow, add a module under [Definitions](formal/Definitions).
+Use an UpperCamelCase filename and the matching namespace. For example,
+`Definitions/Inspect.lean` can contain the following complete definition.
+
+```lean
+import Author
+
+namespace OpenMath.Definitions.Inspect
+
+def workflow : Workflow := {
+  id := "inspect"
+  name := "Inspect one artifact"
+  version := "1.0.0"
+  description := "Record the inspection of a specified artifact."
+  inputs := [.required "work_unit", .required "artifact", .optional "inspection_result"]
+  required := [("", ["inspect-artifact"])]
+  steps := [
+    .gate "inspect-artifact" {
+      verdict := "inspection_result"
+      first := "inspected"
+      brief := .text "Inspect {{ inputs.artifact }} against {{ inputs.work_unit }} and record the findings."
+    }
+  ]
+}
+
+end OpenMath.Definitions.Inspect
+```
+
+The build discovers modules automatically. New public inputs become
+`--param NAME=VALUE` bindings at admission. The launcher reserves lifecycle,
+verdict and specialist assignment inputs. It rejects unknown keys, duplicate
+bindings, missing required values and invalid enum choices. A resumed run
+retains the original bindings.
+
+Use [Review](formal/Definitions/Review.lean) for a shell result followed by
+a gate and [OpenmathOrchestrator](formal/Definitions/OpenmathOrchestrator.lean)
+for conditional obligations. Write guards once with `condition!`. Give each
+gate a dedicated verdict input. Mark required steps at entry with the empty
+route name or on the true arm with the conditional's ID. Represent child
+starts by `Brief.start`, additional waits by `requiresRun` and a commission
+by `commission`. Keep the gate's `guarded` and `recovery` flags with its
+definition. These declarations determine the edges used in the wait proof.
+
+For a mathematical research extension, add a module to
+[Extensions](formal/Extensions) with a definition named `program` of type
+`Extension.Program`. [Exploration](formal/Extensions/Exploration.lean)
+shows a parallel launch and join. [Dispatch](formal/Extensions/Dispatch.lean)
+shows routing by a switch. Declare child targets and input bindings at each
+call. Give each parallel launch a positive capacity and a matching join
+in the same block. The compiler updates the package, its checked-in
+installation and the corresponding native workflow together. Existing
+extension YAML keeps its formatting when all parsed values agree. The
+[upstream importer](formal/Upstream.lean) reads the GitHub template directly
+from its installed file.
+
+Run `just generate-workflows` at the repository root. Commit the definitions,
+generated YAML, [manifest](formal/manifest.json) and affected generated
+sections together. `just check-workflow-definitions` rebuilds and checks
+them without modifying the checkout. Installation checks the complete
+manifest. Both launch paths check the selected definition's digest before
+admission. A change to the compiler, rules or generated sections requires
+regeneration. Use the Lean version in [lean-toolchain](formal/lean-toolchain)
+and the Python environment of the installed Spec Kit fork. Set `LEAN_BIN`
+to the Lean executable when a local wrapper shadows elan.
+
+## Offline replay
+
+`just replay-workflow` reads a JSON trace on standard input. It prints the
+initial state and every accepted revision. It performs no external actions.
+The following example uses the first gate of the shared session workflow.
+
+```json
+{
+  "workflow": "drive-agent",
+  "version": "1.2.4",
+  "runId": "example",
+  "authority": "fixture",
+  "inputs": {"work_unit": "inspect"},
+  "events": [
+    {"actor": "a", "revision": 0, "action": "claim"},
+    {"actor": "a", "revision": 1, "action": "block", "step": "ground", "reason": "busy"},
+    {"actor": "a", "revision": 2, "action": "unblock", "step": "ground", "evidence": "released"},
+    {"actor": "a", "revision": 3, "action": "choose", "step": "ground", "value": "grounded"}
+  ]
+}
+```
+
+The [decoder](formal/Replay.lean) accepts claims, handoffs, releases of
+ownership, blocks, resolutions, gate choices, rejections, shell successes,
+failures, retries and terminal diagnostics. A shared shell success supplies
+`data`. An extension success supplies the native `output` object, including
+any nested `data`. Child returns and batch results are external receipts at
+the parent boundary.
+
 ## Formal checks of the shared workflows
 
 `just check-workflow-proofs` uses the installed Spec Kit parser, Lean 4.37,
 TLAPS 1.5 and the pinned TLC. Set `LEAN_BIN`, `TLAPM` or `SPECIFY_PYTHON`
 to select the corresponding executables. The check never calls a workflow.
-The [Lean loader](formal/Load.lean) reads every shared definition. The
+The [Lean loader](formal/Load.lean) decodes the generated shared graphs and compares them with the authored control programs. The
 [transition rules and ranking proof](formal/Progress.lean) are the input
 to the [TLA+ exporter](formal/Emit.lean). Use `WORKFLOW_TLA_DIR` to retain
 the generated modules and configurations. For one complete state search
 use the module's matching `.cfg` with TLC. The `_Local.cfg` checks immediate
 enabledness at every instruction over the guard's finite observations,
 including branches absent from recorded runs.
+
+The [execution proof](formal/Execution.lean) equates advancing receipts with
+legal transitions. The [management proof](formal/Management.lean) preserves
+the run binding and ownership rules through histories. It excludes duplicate
+commits, stale tickets, unauthorized writers, changes after termination and
+advancement through an unresolved block. The [fleet proof](formal/Fleet.lean)
+gives a child-free run with a rank-decreasing sequence of at most three
+requests, assuming an available actor, the holder's cooperation and resolution
+evidence. For a fixed finite family it proves eventual termination under
+fair service. It allows changing child waits and administrative stuttering.
+
+[Scope](formal/FlowProof.lean) checks producers and template reads. It proves
+last-writer provenance for nonempty observed outputs. Optional branches
+can leave a field absent. [Completion](formal/Completion.lean) checks a
+successful control path for each program under explicit input and result
+choices. A program with only aborting paths fails this check. The extension
+[interface checks](formal/ExtensionChecks.lean) cover child arguments,
+template references and joins. [Parallel execution](formal/Fan.lean)
+proves bounded occupancy, distinct positions, terminal results for every
+input in order and eventual joining under fair service of a finite batch.
+A terminal child may have failed.
+
+[Guard compilation](formal/Expressions.lean) proves evaluation against
+typed observations, including the default on a first iteration.
+[Refinement](formal/Refinement.lean) relates concrete and finite transitions
+and traces in both directions, including enabledness and fairness. The
+proof applies to the typed transition rules before TLA+ serialization.
+The parser comparison and TLC separately exercise the emitted documents.
+The native interpreter, external command behavior and truth of submitted
+evidence remain outside the Lean kernel.
 
 [Termination](formal/Control.lean) allows stuttering and uses the generated
 TLA+ fairness conditions. Release is weakly fair and Advance is strongly

@@ -1,0 +1,76 @@
+import ExtensionChecks
+import Lower
+import Extensions.Execute
+import Definitions.Review
+import Definitions.DriveAgent
+import FlowProof
+import Obligations
+import Replay
+import Completion
+open OpenMath
+def ex := Definitions.Review.workflow
+def bad (w : Workflow) : IO Unit := do
+  if let .ok _ := w.validate then throw (IO.userError "bad source accepted")
+def expect (ok : Bool) (events : String) : IO Unit := do
+  let workflow := Definitions.DriveAgent.workflow
+  let trace ← IO.ofExcept (Lean.Json.parse events)
+  let request := Lean.Json.mkObj [
+    ("workflow", .str workflow.id), ("version", .str workflow.version),
+    ("runId", .str "test"), ("authority", .str "fixture"),
+    ("inputs", Lean.Json.mkObj [("work_unit", .str "fixture")]), ("events", trace)]
+  let result := replayRequest [workflow] request
+  unless result.isOk == ok do throw (IO.userError s!"unexpected trace result for {events}")
+
+def main : IO Unit := do
+  IO.ofExcept ex.validate
+  bad {ex with inputs := []}
+  let unfinishable := {ex with steps := [.halt "stop" "blocked"]}
+  if (Completion.find? unfinishable).isSome then throw (IO.userError "abort certified as success")
+  let generic := {ex with id := "alternate", inputs := ex.inputs ++ [Input.choice "mode" ["x","y"]]}
+  IO.ofExcept generic.validate
+  unless generic.parameters == ["request","mode"] do throw (IO.userError "incorrect public parameters")
+  bad {ex with steps := ex.steps ++ ex.steps}
+  bad {ex with steps := [.loop "a" (condition! "{{ inputs.request == 'abc' }}") 0 [.halt "b" "unreachable"]]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "reject", brief := .text "go"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .text "speckit-flow start --workflow review"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .start "here " "review" " now"}]}
+  bad {ex with steps := [.shell "s" {run := "echo test", env := [("A","a"), ("A","b")]}]}
+  bad {ex with steps := [.branch "b" ⟨"{{ inputs.request == 'abc' }}", .eq "inputs.request" "xyz"⟩ [.halt "d" "halt"] []]}
+  bad {ex with steps := [.halt "d" "quote'bad"]}
+  let before := {ex with steps := [.branch "b" (condition! "{{ steps.bind-review.output.data.flag == true }}")
+    [.halt "d" "halt"] []] ++ ex.steps}
+  if let .ok _ := checkWorkflowFlow before then throw (IO.userError "forward reference was accepted")
+  let bypass := {ex with required := [("", ["issue-verdict"])], steps := [
+    .branch "conditional" (condition! "{{ inputs.request == 'abc' }}") ex.steps []]}
+  if bypass.mandates then throw (IO.userError "optional verdict was accepted")
+  let blocked := r#"[{"actor":"a","action":"claim","revision":0},
+    {"actor":"a","action":"block","revision":1,"step":"ground","reason":"busy"},"#
+  expect true (blocked ++ r#"{"actor":"a","revision":2,"action":"unblock","step":"ground","evidence":"released"},
+    {"actor":"a","revision":3,"action":"choose","step":"ground","value":"grounded"}]"#)
+  for event in [
+    r#"{"actor":"a","revision":2,"action":"choose","step":"ground","value":"grounded"}"#,
+    r#"{"actor":"a","revision":1,"action":"unblock","step":"ground","evidence":"released"}"#,
+    r#"{"actor":"b","revision":2,"action":"unblock","step":"ground","evidence":"released"}"#,
+    r#"{"actor":"a","revision":2,"action":"unblock","step":"ground","evidence":""}"#,
+    r#"{"actor":"a","revision":2,"action":"retry","step":"ground"}"#] do
+    expect false (blocked ++ event ++ "]")
+
+  let p := Extensions.Execute.program
+  let invalid := fun (nodes : List Extension.Node) => Extension.checkPrograms [{p with steps := nodes, outputs := []}]
+  let spawn := Extension.Node.fanOut "jobs" (.literal ["item"]) 1 (.call "child" "missing" [])
+  for nodes in [[spawn], [.fanIn "join" ["jobs"],spawn], [spawn,.fanIn "join" ["jobs"]],
+      [.call "missing" p.id []]] do
+    if (invalid nodes).isOk then throw (IO.userError "invalid child interface or join accepted")
+  let w ← IO.ofExcept p.lower
+  let j ← IO.ofExcept (Lean.Json.parse r#"{
+    "workflow":"mr-execute","version":"0.1.1","runId":"r","authority":"fixture",
+    "inputs":{"campaign_dir":"fixture"},"events":[
+      {"actor":"a","revision":0,"action":"claim"},
+      {"actor":"a","revision":1,"action":"success","step":"bind","output":{}},
+      {"actor":"a","revision":2,"action":"success","step":"primary","output":{}},
+      {"actor":"a","revision":3,"action":"success","step":"primary-inspect","output":{"data":{"valid":false,"retryable":true}}}
+    ]}"#)
+  let result ← IO.ofExcept (replayRequest [w] j)
+  let states ← IO.ofExcept ((result.getObjVal? "states") >>= Lean.Json.getArr?)
+  unless (states.back?.bind fun last => (last.getObjVal? "step").toOption) == some (.str "retry") do
+    throw (IO.userError "retryable failed return did not enter the repair arm")

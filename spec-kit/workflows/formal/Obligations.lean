@@ -1,4 +1,5 @@
 import Control
+import Author
 
 namespace OpenMath
 
@@ -121,25 +122,19 @@ def Code.whenTrue (target : String) : Code → Option Code
   | .loop _ _ _ a => a.whenTrue target
   | _ => none
 
-def checkObligations (graphs : List (String × Code)) : Except String Unit := do
-  let require := fun (name route : String) (ids : List String) => do
-    let some root := graphs.lookup name | throw s!"missing workflow {name}"
-    let some scope := (if route.isEmpty then some root else root.whenTrue route)
-      | throw s!"missing branch {name}/{route}"
-    for k in ids do
-      unless k ∈ scope.ids && scope.requires k do
-        throw s!"{name}/{route} can skip {k}"
-  require "research-plan" "mathematical-statement-route"
-    ["bind-lean-statement", "formalize-statement", "check-lean-statement", "check-premises",
-     "await-statement-review", "review-statement", "verify-statement-publication", "record-proof-assignment"]
-  require "research-task" "mathematical-task-route"
-    ["read-mathematical-task", "bind-lean-proof", "guard-commission-scout", "check-scout",
-     "check-falsification", "solve-mathematical-task", "verify-proof-publication",
-     "complete-mathematical-task", "verify-mathematical-completion"]
-  require "statement-construction" "" ["bind-parent", "construct", "verify-construction"]
-  require "openmath-orchestrator" "" ["collect", "select-lane", "inspect-holds", "cycle-action-evidence"]
-  require "openmath-orchestrator" "lane-actions" ["act", "check-actions"]
-  require "openmath-orchestrator" "stalled-assignments" ["compose", "check-dispatch", "dispatch", "check-returns"]
-  require "openmath-orchestrator" "host-operations" ["host-work", "check-host-work"]
+def Workflow.mandates (w : Workflow) : Bool :=
+  w.required.all fun (route, ids) =>
+    let scope := if route.isEmpty then some w.code else w.code.whenTrue route
+    scope.any fun body => ids.all fun k => body.ids.contains k && body.requires k
+
+theorem Workflow.required_on_entry {w : Workflow} (ok : w.mandates)
+    (route : String) (ids : List String) (request : (route, ids) ∈ w.required)
+    (body : Code) (found : (if route.isEmpty then some w.code else w.code.whenTrue route) = some body)
+    (k : String) (needed : k ∈ ids) (env : Env) (rest : List Frame) :
+    Pending k ⟨.run body :: rest, env⟩ := by
+  have inScope := List.all_eq_true.mp ok (route, ids) request
+  simp only [found, Option.any] at inScope
+  have req := List.all_eq_true.mp inScope k needed
+  simp [Pending, Frame.requires, (Bool.and_eq_true_iff.mp req).2]
 
 end OpenMath

@@ -1,6 +1,14 @@
 import Joins
 import Obligations
 import Load
+import FlowProof
+import Refinement
+import Completion
+import Fleet
+import Fan
+import Lower
+import ExtensionChecks
+import Upstream
 
 open OpenMath
 
@@ -55,7 +63,7 @@ private def condition (f : Frame) :=
 
 private def ruleText (atoms : Atoms) (f : Frame) (r : Rule) : String :=
   let keys := (atoms.map Prod.fst).eraseDups
-  let write := fun k v => if keys.contains k then "env' = " ++ update k v else "UNCHANGED env"
+  let write := fun k v => if keys.contains k then "env' = " ++ update k (Refinement.literal atoms k v) else "UNCHANGED env"
   let test := fun (g : Guard) (v : Bool) => (if v then "" else "~") ++ "(" ++ g.tla "env" ++ ") /\\ "
   let action := match r.1 with
     | .silent => "UNCHANGED env"
@@ -107,7 +115,7 @@ private def moduleText (name : String) (c : Code) : String :=
     "BoundarySpec == Boundary /\\ [][Next]_vars",
     "====", ""]
 
-private def joinedProof (graphs : List (String × Code)) (links : List Join) : Except String String := do
+private def joinedProof (graphs : List (String × Code)) (links : List Join) (namespaces : List String) : Except String String := do
   let names := graphs.map Prod.fst
   for (owner, site, target) in links do
     let some graph := graphs.lookup owner | throw s!"missing parent {owner}"
@@ -122,9 +130,12 @@ private def joinedProof (graphs : List (String × Code)) (links : List Join) : E
     order := order ++ leaves
     remaining := rest
   let levels := order.zipIdx.map fun (w,i) => s!"  | {repr w} => {i}"
-  return String.intercalate "\n" ([
-    "import Joins", "open OpenMath", "namespace NativeWorkflows",
-    s!"def links : List Join := {repr links}", "def level : String → Nat"] ++ levels ++ [
+  let imports := namespaces.map fun m => "import Definitions." ++ m
+  let workflows := String.intercalate ", " (namespaces.map fun m => "Definitions." ++ m ++ ".workflow")
+  return String.intercalate "\n" (imports ++ [
+    "import Fleet", "import Auxiliary", "open OpenMath", "namespace NativeWorkflows",
+    "set_option maxRecDepth 16384", "set_option maxHeartbeats 15000000",
+    "def links : List Join := Workflow.dependencies ([" ++ workflows ++ "] ++ Auxiliary.workflows)", "def level : String → Nat"] ++ levels ++ [
     "  | _ => 0",
     "theorem acyclic : WellFounded (Depends links) :=",
     "  waits_wellFounded (level := level) (by decide)",
@@ -132,27 +143,104 @@ private def joinedProof (graphs : List (String × Code)) (links : List Join) : E
     "    (bound : ∀ i j, waits i j → Depends links (workflow j) (workflow i) ∧ (states j).stack ≠ [])",
     "    (unfinished : ∃ i, (states i).stack ≠ []) : ∃ i, CanAdvance states waits i :=",
     "  tree_progress acyclic workflow states waits bound unfinished",
+    "theorem managed {ι : Type} {s : Fleet.Family ι} {w : Fleet.Waits ι}",
+    "    (stable : ∀ i, Management.Stable (s i)) (bound : Fleet.Bound links s w)",
+    "    (unfinished : ¬ Fleet.Finished s) (a e : String)",
+    "    (ha : Management.supplied a) (he : Management.supplied e) : ∃ i, Fleet.Ready s w i :=",
+    "  Fleet.enabled acyclic stable bound unfinished a e ha he",
+    "theorem live {ι : Type} {indices : List ι} (finite : ∀ i, i ∈ indices)",
+    "    {r : Nat → Fleet.Family ι} {w : Nat → Fleet.Waits ι}",
+    "    (initial : ∀ i, Management.Stable (r 0 i)) (bound : ∀ n, Fleet.Bound links (r n) (w n))",
+    "    (valid : ∀ n, Fleet.Interleaved (r n) (r (n+1)) (w n)) (fair : Fleet.Fair r w)",
+    "    (a e : String) (ha : Management.supplied a) (he : Management.supplied e) :",
+    "    ∃ n, Fleet.Finished (r n) := Fleet.live acyclic finite initial bound valid fair a e ha he",
     "end NativeWorkflows", ""])
 
-def main (args : List String) : IO Unit := do
-  let [dest, owners] := args | throw (IO.userError "expected output directory and commission owners")
-  let raw ← (← IO.getStdin).readToEnd
-  let docs ← IO.ofExcept (Lean.Json.parse raw)
-  let workflows ← IO.ofExcept (OpenMath.load docs)
-  let owners ← IO.ofExcept (Lean.Json.parse (← IO.FS.readFile owners) >>= Lean.fromJson? (α := List String))
-  let calls ← IO.ofExcept (gateCalls docs)
-  let links := calls ++ [("research-task", "await-plan", "research-plan"),
-    ("research-task", "bind-lean-proof", "research-plan")] ++
-    owners.map (fun w => ("systemic-investigation", "verify-enforcement", w))
-  IO.ofExcept (checkObligations workflows)
+deriving instance DecidableEq for OpenMath.Code
+
+private def certificate (ns : String) (w : Workflow) (completion : String) (extra : Bool) : String :=
+  String.intercalate "\n" [
+    (if extra then "import Auxiliary" else "import Definitions." ++ ns), "import FlowProof", "import Obligations", "import Refinement", "import Completion",
+    "open OpenMath " ++ (if extra then "Auxiliary." else "OpenMath.Definitions.") ++ ns,
+    "namespace NativeWorkflows." ++ ns,
+    "set_option maxRecDepth 16384", "set_option maxHeartbeats 15000000",
+    (if extra then "" else s!"def templates : Flow.Reads := {repr w.reads}\ntheorem inScope : Flow.checked workflow.code templates := by decide +kernel"),
+    "theorem mandatory : workflow.mandates := by decide +kernel",
+    "theorem tested : ∀ p ∈ workflow.code.atoms, p.2 ≠ \"\" := by",
+    "  have h : workflow.code.atoms.all (fun p => decide (p.2 ≠ \"\")) := by decide +kernel",
+    "  exact fun p hp => of_decide_eq_true (List.all_eq_true.mp h p hp)",
+    "theorem initial (env : Env) : Refinement.Valid workflow.code.atoms.eraseDups",
+    "    ⟨[.run workflow.code], env⟩ := Refinement.start_valid _ env tested",
+    completion,
+    "end NativeWorkflows." ++ ns, ""]
+
+private def entry (w : Workflow) : Lean.Json :=
+  Lean.Json.mkObj [
+    ("document", w.document), ("parameters", Lean.toJson w.parameters),
+    ("inputOrder", Lean.toJson (w.inputs.map Input.key)),
+    ("research", Lean.toJson w.research), ("prose", Lean.toJson w.prose),
+    ("guarded", Lean.toJson w.guarded), ("recovery", Lean.toJson w.recovery),
+    ("exhaustion", Lean.toJson w.exhaustion), ("steps", Lean.toJson w.code.ids),
+    ("cost", Lean.toJson w.code.cost)]
+
+deriving instance Repr for Condition, Input, Brief, Gate, Shell, Instruction, Workflow
+
+private def auxiliary (ext : List (String × Extension.Program)) (ws : List (String × Workflow)) : String :=
+  let imports := ext.map fun (m,_) => "import Extensions." ++ m
+  let programs := String.intercalate ", " (ext.map fun (m,_) => "Extensions." ++ m ++ ".program")
+  let checks := ext.flatMap fun (m,_) =>
+    ["theorem capacity" ++ m ++ " : ∀ cap ∈ Extensions." ++ m ++ ".program.capacities, Fan.Correct cap := by",
+     "  have h : Extensions." ++ m ++ ".program.capacities.all (fun n => decide (0 < n)) := by decide +kernel",
+     "  exact fun _ hm => Fan.correct (of_decide_eq_true (List.all_eq_true.mp h _ hm))"]
+  let declarations := ws.map fun (m,w) =>
+    "def " ++ m ++ ".workflow : Workflow :=\n  " ++ (reprStr w).replace "\n" "\n  "
+  let names := String.intercalate ", " (ws.map fun (m,_) => m ++ ".workflow")
+  String.intercalate "\n" (imports ++ [
+    "import Lower", "import Fan", "import ExtensionChecks", "open OpenMath", "namespace Auxiliary",
+    "set_option maxRecDepth 32768", "set_option maxHeartbeats 75000000",
+    "def programs : List Extension.Program := [" ++ programs ++ "]",
+    "theorem typed : Extension.callsValid programs = true := by decide +kernel",
+    "theorem paired : (programs.all (fun p => Extension.balanced p.nodes)) = true := by decide +kernel"] ++ checks ++ declarations ++ [
+    "def workflows : List Workflow := [" ++ names ++ "]", "end Auxiliary", ""])
+
+def lowerOthers (ext : List (String × Extension.Program)) (vendor : Lean.Json) :
+    Except String (List (String × Workflow)) := do
+  let ps := ext.map Prod.snd
+  Extension.checkPrograms ps
+  let lowered ← ext.mapM fun (m,p) => do pure ("Mr" ++ m, ← p.lower)
+  return ("UpstreamSpeckit", ← upstream vendor) :: lowered
+
+def compileWorkflows (shared : List (String × Workflow)) (ext : List (String × Extension.Program))
+    (others : List (String × Workflow)) (dest : String) : IO Unit := do
+  let sources := shared ++ others
+  let workflows := sources.map Prod.snd
+  let graphs := workflows.map fun w => (w.id, w.code)
+  unless (graphs.map Prod.fst).Nodup && (sources.map Prod.fst).Nodup do
+    throw (IO.userError "workflow identifier collision")
+  for (_,w) in shared do
+    IO.ofExcept w.validate
+    IO.ofExcept (checkWorkflowFlow w)
+    unless w.mandates do throw (IO.userError s!"{w.id} permits a mandatory step to be skipped")
+  let native := shared.map Prod.snd
+  let decoded ← IO.ofExcept (OpenMath.load (Lean.toJson (native.map Workflow.document)))
+  unless decide (native.map (fun w => (w.id, w.code)) = decoded) do
+    throw (IO.userError "native graph differs from authored control flow")
+  let links := Workflow.dependencies workflows
+  let proof ← IO.ofExcept (joinedProof graphs links (shared.map Prod.fst))
   IO.FS.createDirAll dest
-  let proof ← IO.ofExcept (joinedProof workflows links)
+  IO.FS.writeFile (dest ++ "/Auxiliary.lean") (auxiliary ext others)
   IO.FS.writeFile (dest ++ "/NativeWorkflows.lean") proof
+  IO.FS.writeFile (dest ++ "/catalog.json") (Lean.toJson (native.map entry)).compress
+  IO.FS.writeFile (dest ++ "/extension.json") (Lean.toJson (ext.map fun (_,p) => p.document)).compress
   IO.println s!"{links.length} cross-workflow dependencies"
-  for (id,c) in workflows do
-    let name := "W_" ++ id.replace "-" "_"
+  for (ns,w) in sources do
+    let c := w.code
+    let completion ← IO.ofExcept (Completion.certificate w)
+    let extra := others.any (fun (m,_) => m == ns)
+    IO.FS.writeFile (dest ++ "/Certificate" ++ ns ++ ".lean") (certificate ns w completion extra)
+    let name := "W_" ++ w.id.replace "-" "_"
     let path := dest ++ "/" ++ name
     IO.FS.writeFile (path ++ ".tla") (moduleText name c)
     IO.FS.writeFile (path ++ ".cfg") "SPECIFICATION Spec\nINVARIANTS NoDeadlock Progress\nPROPERTY Terminates\n"
     IO.FS.writeFile (path ++ "_Local.cfg") "SPECIFICATION BoundarySpec\nINVARIANT Progress\nCONSTRAINT AtEntry\n"
-    IO.println s!"{id} {c.ids.length} steps, {c.cost} control moves at most"
+    IO.println s!"{w.id} {c.ids.length} steps, {c.cost} control moves at most"

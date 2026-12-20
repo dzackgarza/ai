@@ -29,8 +29,8 @@ steps:
   timeout: 600
   output_format: json
   env:
-    UNIT: '{{ inputs.work_unit }}'
     CHILD: '{{ context.run_id }}'
+    UNIT: '{{ inputs.work_unit }}'
   run: |-
     set -eu
     PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
@@ -62,8 +62,8 @@ steps:
   timeout: 600
   output_format: json
   env:
-    UNIT: '{{ inputs.work_unit }}'
     CHILD: '{{ context.run_id }}'
+    UNIT: '{{ inputs.work_unit }}'
   run: |-
     set -eu
     PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'

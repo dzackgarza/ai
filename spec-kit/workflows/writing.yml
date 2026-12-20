@@ -3,8 +3,8 @@ workflow:
   id: writing
   name: New prose or findings-only review
   version: 2.0.0
-  description: Author other new prose or inspect an existing text; source transformation and mathematical
-    monograph development have separate workflows.
+  description: Author other new prose or inspect an existing text; source transformation and mathematical monograph
+    development have separate workflows.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -47,12 +47,11 @@ steps:
   type: gate
   verdict_input: intake_result
   message: 'Work unit: {{ inputs.work_unit }}. Before any work, follow Prose intake in $HOME/ai/spec-kit/workflows/README.md#prose-intake,
-    including the private verbatim request, starting revision and any exhausted predecessor. Apply `WRITE001`
-    and `WRITE003` in the `writing` skill. Use draft for other new prose and review for inspection whose
-    only deliverable is findings. An assignment to transform supplied writing uses source-transfer; an
-    assignment to develop a mathematical subject into a monograph uses mathematical-monograph. A reviewer
-    commissioned by an existing run remains in that run. Revisions within this authoring assignment stay
-    here.'
+    including the private verbatim request, starting revision and any exhausted predecessor. Apply `WRITE001` and
+    `WRITE003` in the `writing` skill. Use draft for other new prose and review for inspection whose only deliverable
+    is findings. An assignment to transform supplied writing uses source-transfer; an assignment to develop a mathematical
+    subject into a monograph uses mathematical-monograph. A reviewer commissioned by an existing run remains in
+    that run. Revisions within this authoring assignment stay here.'
   options:
   - draft
   - review
@@ -61,15 +60,14 @@ steps:
 - id: read-skills
   type: gate
   verdict_input: read_skills_result
-  message: 'Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using
-    `skill-cli get NAME` to locate them. Read the repository''s contribution rules and local skills for
-    this text. A skill complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002`
-    in `writing`; select its audience and purpose specialist. Read `writing`. For mathematical text read
-    `mathematical-writing-policy` and the appropriate mathematical authoring skill. For scholarly prose
-    read `research-writing` and the leaf it selects for the actual assignment; creation of a formal paper
-    uses `research-paper-writer`. When reviewing a transfer, also read `source-fidelity` and its worked
-    cases. For cited mathematics or formal counterparts, read the Literature Links procedure in the runbook
-    within the assigned source-access boundary.'
+  message: 'Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using `skill-cli
+    get NAME` to locate them. Read the repository''s contribution rules and local skills for this text. A skill
+    complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002` in `writing`; select
+    its audience and purpose specialist. Read `writing`. For mathematical text read `mathematical-writing-policy`
+    and the appropriate mathematical authoring skill. For scholarly prose read `research-writing` and the leaf it
+    selects for the actual assignment; creation of a formal paper uses `research-paper-writer`. When reviewing a
+    transfer, also read `source-fidelity` and its worked cases. For cited mathematics or formal counterparts, read
+    the Literature Links procedure in the runbook within the assigned source-access boundary.'
   options:
   - skills_read
   - reject
@@ -81,20 +79,14 @@ steps:
   - id: read-source
     type: gate
     verdict_input: read_source_result
-    message: 'Work unit: {{ inputs.work_unit }}. Read the entire text under review. For a review of a
-      transfer, read the original source and apply `SOURCE011`, `SOURCE014` and `SOURCE015` of `source-fidelity`.
-      Do not edit the text under review.'
+    message: 'Work unit: {{ inputs.work_unit }}. Read the entire text under review. For a review of a transfer,
+      read the original source and apply `SOURCE011`, `SOURCE014` and `SOURCE015` of `source-fidelity`. Do not edit
+      the text under review.'
     options:
     - source_read
     - reject
     on_reject: retry
-- id: writing-loop
-  type: do-while
-  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice
-    != ''aligned'' and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice
-    != ''delivered'' }}'
-  max_iterations: 10
-  steps:
+- steps:
   - id: guard-commission-write
     type: shell
     strict: true
@@ -107,11 +99,11 @@ steps:
   - id: write
     type: gate
     verdict_input: write_result
-    message: 'Work unit: {{ inputs.work_unit }}. Do the assigned writing under the skills read. On draft,
-      write the new prose for the assigned reader and use. On review, write findings only, each with its
-      location, cited rule and evidence; do not edit the reviewed text or its annotations. Apply the Literature
-      Links procedure to mathematical citations and correspondences within the assignment. On a return,
-      correct the recorded findings in your deliverable while preserving the assignment.'
+    message: 'Work unit: {{ inputs.work_unit }}. Do the assigned writing under the skills read. On draft, write
+      the new prose for the assigned reader and use. On review, write findings only, each with its location, cited
+      rule and evidence; do not edit the reviewed text or its annotations. Apply the Literature Links procedure
+      to mathematical citations and correspondences within the assignment. On a return, correct the recorded findings
+      in your deliverable while preserving the assignment.'
     options:
     - written
     - reject
@@ -140,12 +132,11 @@ steps:
   - id: compare
     type: gate
     verdict_input: compare_result
-    message: 'Work unit: {{ inputs.work_unit }}. Read the whole deliverable against the assignment and
-      its reader''s use, then the applicable writing policies. Check the mathematics written or changed:
-      statements, proofs, corrections and citations under `CITE-4` of `mathematical-writing-policy`; check
-      assigned correspondences under Literature Links. On review, verify each finding against the reviewed
-      text and its cited rule, using `SOURCE014` for a transfer. Return tasks_appended for any gap and
-      converged only when none remains.'
+    message: 'Work unit: {{ inputs.work_unit }}. Read the whole deliverable against the assignment and its reader''s
+      use, then the applicable writing policies. Check the mathematics written or changed: statements, proofs, corrections
+      and citations under `CITE-4` of `mathematical-writing-policy`; check assigned correspondences under Literature
+      Links. On review, verify each finding against the reviewed text and its cited rule, using `SOURCE014` for
+      a transfer. Return tasks_appended for any gap and converged only when none remains.'
     options:
     - converged
     - tasks_appended
@@ -158,14 +149,13 @@ steps:
     - id: independent-review
       type: gate
       verdict_input: independent_review_result
-      message: 'Work unit: {{ inputs.work_unit }}. Follow Prose independent review, Reviewer invocation
-        and Review findings in $HOME/ai/spec-kit/workflows/README.md. Use the fixed Reviewer prompt with
-        this repository, run ID and workflow name, followed only by evidence paths. Record the actual
-        completed conclusion without restating the acceptance standard. Apply `SOURCE014` of `source-fidelity`
-        when reviewing a transfer, including on the findings-only route, before reusing evidence or selecting
-        findings_applied. Missing, incomplete, invalidated or stale review cannot pass. Only a correction
-        that exactly applies findings from a valid complete review and adds nothing takes findings_applied
-        without another review.'
+      message: 'Work unit: {{ inputs.work_unit }}. Follow Prose independent review, Reviewer invocation and Review
+        findings in $HOME/ai/spec-kit/workflows/README.md. Use the fixed Reviewer prompt with this repository, run
+        ID and workflow name, followed only by evidence paths. Record the actual completed conclusion without restating
+        the acceptance standard. Apply `SOURCE014` of `source-fidelity` when reviewing a transfer, including on
+        the findings-only route, before reusing evidence or selecting findings_applied. Missing, incomplete, invalidated
+        or stale review cannot pass. Only a correction that exactly applies findings from a valid complete review
+        and adds nothing takes findings_applied without another review.'
       options:
       - aligned
       - findings_applied
@@ -196,30 +186,35 @@ steps:
         run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: deliver-if-aligned
     type: if
-    condition: '{{ steps.compare.output.choice == ''converged'' and (steps.independent-review.output.choice
-      == ''aligned'' or steps.independent-review.output.choice == ''findings_applied'') }}'
+    condition: '{{ steps.compare.output.choice == ''converged'' and (steps.independent-review.output.choice == ''aligned''
+      or steps.independent-review.output.choice == ''findings_applied'') }}'
     then:
     - id: deliver
       type: gate
       verdict_input: deliver_result
-      message: 'Work unit: {{ inputs.work_unit }}. Apply `WRITE003` in `writing` and Prose delivery in
-        $HOME/ai/spec-kit/workflows/README.md#prose-delivery. Deliver only the candidate covered by valid
-        independent review. Return tasks_appended for a remaining textual obligation or a change outside
-        findings_applied; repair unchanged publication failures at this stage. Return delivered only after
-        verifying the requested artifact and its publication. On review, deliver findings only; leave
-        the reviewed text and its annotations unchanged.'
+      message: 'Work unit: {{ inputs.work_unit }}. Apply `WRITE003` in `writing` and Prose delivery in $HOME/ai/spec-kit/workflows/README.md#prose-delivery.
+        Deliver only the candidate covered by valid independent review. Return tasks_appended for a remaining textual
+        obligation or a change outside findings_applied; repair unchanged publication failures at this stage. Return
+        delivered only after verifying the requested artifact and its publication. On review, deliver findings only;
+        leave the reviewed text and its annotations unchanged.'
       options:
       - delivered
       - tasks_appended
       - reject
       on_reject: retry
+  id: writing-loop
+  type: do-while
+  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice != ''aligned''
+    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered''
+    }}'
+  max_iterations: 10
 - id: writing-not-complete
   type: if
-  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice
-    != ''aligned'' and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice
-    != ''delivered'' }}'
+  condition: '{{ steps.compare.output.choice != ''converged'' or (steps.independent-review.output.choice != ''aligned''
+    and steps.independent-review.output.choice != ''findings_applied'') or steps.deliver.output.choice != ''delivered''
+    }}'
   then:
   - id: writing-not-complete-failure
     type: shell
-    run: printf '%s\n' 'Writing, comparison, independent review and delivery did not converge; work is
-      not complete' >&2; exit 1
+    run: printf '%s\n' 'Writing, comparison, independent review and delivery did not converge; work is not complete'
+      >&2; exit 1
