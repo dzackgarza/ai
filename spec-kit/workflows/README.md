@@ -1479,7 +1479,14 @@ Never reopen a delivered task, or resume an owner-paused project.
 The research driver runs [openmath-orchestrator.yml](openmath-orchestrator.yml).
 The model chooses no branch. `collect` reads each lane's plain fields; the
 `answer` gate asks only the typed questions that need reading or judgment
-(bool, enum, locator, text, each with an evidence locator); `select-lane`
+(bool, enum, locator, text, each with an evidence locator). The complete
+questions live in `questions.json` and `recover-questions.json`. A multi-project
+gate shows counts by group. Local readers may work concurrently, with one
+file per group in the current run's `answers.d` or `recover-answers.d`.
+The native step merges the files and checks every applicable question before
+using the answers. It rejects overlapping IDs and never fills gaps from a
+previous cycle or an earlier aggregate. A single answers file remains valid
+when the corresponding directory is absent. `select-lane`
 ([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
 all in one pass, one send per chat, with runs in one checkout held back only
@@ -1567,6 +1574,12 @@ to a free idle chat of the project, or to a new chat when none is free and
 the VM is under its agent ceiling. The printed text names each waiting run,
 its operation, the owner and the attempt number. A later cycle finds the open
 run by its work unit in the lane index and serves it as an ordinary lane.
+If a generated investigation would return to an owner already in its chain,
+the cycle retains the original assignment and the waiting operations. A
+blocked owner gets one host work item at that scope, with the original
+readings and exact operations. Existing authorization still governs each
+operation. Only evidence that the prerequisite holds permits a retest.
+Busy and explicitly paused owners retain their existing protections.
 When the index lists no such run and the prerequisite is still unavailable,
 the cycle starts the next attempt in another chat and names the earlier
 attempts. When the driver answers that the prerequisite is available, the

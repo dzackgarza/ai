@@ -286,8 +286,23 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 continue
             value = answers.get(question["id"], default_answer(question))
             chosen[question["id"]] = {"value": value, "evidence": "fixture reading"}
-        (self.run_directory(state) / name).write_text(json.dumps(chosen))
-        return self.advance(state, "answered")
+        target = self.run_directory(state) / name
+        groups = {}
+        for question in questions:
+            key = question["id"]
+            if key in chosen:
+                group = question["subject"].split()[0].replace("/", "_")
+                groups.setdefault(group, {})[key] = chosen[key]
+        if len(groups) > 1:
+            directory = target.with_suffix(".d")
+            directory.mkdir()
+            for group, batch in groups.items():
+                (directory / f"{group}.json").write_text(json.dumps(batch))
+        else:
+            target.write_text(json.dumps(chosen))
+        result = self.advance(state, "answered")
+        self.assertEqual(json.loads(target.read_text()), chosen)
+        return result
 
     def decide(self, identity, data, answers=None):
         state = self.collect(identity, data)
