@@ -257,6 +257,11 @@ def write_questions(lanes: list[Record]) -> list[Question]:
     return [
         {
             "id": f"{lane['key']}:writes",
+            **(
+                {"when": {"question": f"{lane['key']}:resolved", "value": True}}
+                if lane["state"] == "blocked" and lane["presence"] != "busy"
+                else {}
+            ),
             "subject": f"{lane['repository']} {lane['checkout']} {lane['key']} ({lane['workflow']}, {lane['state']}, step {lane['step']}, holder {lane['presence']})",
             "type": "text",
             "ask": "List the repository paths that this run's current operation (busy holder) or next operation writes, separated by commas.",

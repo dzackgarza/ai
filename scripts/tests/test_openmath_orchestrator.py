@@ -754,7 +754,10 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "7a7a7a7a:owner": "source-authority",
             "7a7a7a7a:operation": "Publish review",
         }
-        _, plan = self.decide("cycle:owner-blocked", fleet(helper), owners)
+        state, plan = self.decide("cycle:owner-blocked", fleet(helper), owners)
+        evidence = self.read(state, "answers.json")
+        self.assertNotIn("7a7a7a7a:writes", evidence)
+        self.assertNotIn("14bb1eab:writes", evidence)
         self.assertEqual(plan["commands"], [])
         self.assertEqual([w["id"] for w in plan["work"]], [f"{REPOSITORY}:{identity}"])
         self.assertIn("Publish review", plan["work"][0]["work"])
