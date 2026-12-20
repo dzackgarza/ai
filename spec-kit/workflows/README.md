@@ -1542,7 +1542,23 @@ In the assignment pass, provider quota stops all sends. The cycle reserves
 at most 30 live agents on the VM. An eligible idle chat already running an
 agent uses no additional place, even at the ceiling. A stopped chat or a
 new chat costs one place. Match by project and chat together. Serve the
-oldest eligible work first, preferring a holder on equal age. Among equivalent
+oldest eligible work first, preferring a holder on equal age. The
+[priority rule](formal/Rotation.lean) counts consecutive prior plans in
+which the lane was present without an offer. Absence or allocation resets
+the count. A new lane starts at zero. Chat assignments and new-session
+commands count as offers. Evidence of delivery and mathematical progress
+remains separate.
+
+The old rule gave a new lane the age of the entire history. With one slot,
+a new lane each round could defer an existing lane forever. Under the new
+rule each lane that ties or outranks a persistent waiter must have been
+present at the start of that wait. After one offer it falls behind. Lean
+proves recurring offers for a continuously present lane when each round
+is finite and opportunities recur. An opportunity means the lane can get
+an offer or an equal or older competitor gets one. This leaves quota,
+exclusive writers and the feasibility of a specific target explicit.
+
+Among equivalent
 idle chats, prefer one with a live agent and then one that leaves a later
 holder or selected reviewer available. Preserve each fixed target, prior
 reservation, exclusion, writer conflict and one send per chat. An unavailable
@@ -2600,7 +2616,12 @@ advancement through an unresolved block. The [fleet proof](formal/Fleet.lean)
 gives a child-free run with a rank-decreasing sequence of at most three
 requests, assuming an available actor, the holder's cooperation and resolution
 evidence. For a fixed finite family it proves eventual termination under
-fair service. It allows changing child waits and administrative stuttering.
+fair service. It allows changing child waits and administrative stuttering. With
+unbounded new arrivals, the per-run theorem assumes a finite set of
+potential child runs for each parent and weak fairness for each persistently
+ready run. Under these hypotheses each admitted run reaches a permanent
+terminal state. Recurring allocations imply this service condition only
+if they yield recurring advances while the run remains ready.
 
 [Scope](formal/FlowProof.lean) checks producers and template reads. It proves
 last-writer provenance for nonempty observed outputs. Optional branches

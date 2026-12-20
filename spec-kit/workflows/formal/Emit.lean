@@ -5,6 +5,7 @@ import FlowProof
 import Refinement
 import Completion
 import Fleet
+import Rotation
 import Fan
 import Lower
 import ExtensionChecks
@@ -154,6 +155,12 @@ private def joinedProof (graphs : List (String × Code)) (links : List Join) (na
     "    (valid : ∀ n, Fleet.Interleaved (r n) (r (n+1)) (w n)) (fair : Fleet.Fair r w)",
     "    (a e : String) (ha : Management.supplied a) (he : Management.supplied e) :",
     "    ∃ n, Fleet.Finished (r n) := Fleet.live acyclic finite initial bound valid fair a e ha he",
+    "theorem noStarvation {ι : Type} {birth : ι → Nat}",
+    "    {r : Nat → Fleet.Family ι} {w : Nat → Fleet.Waits ι}",
+    "    (system : Fleet.OpenSystem links birth r w) (a e : String)",
+    "    (ha : Management.supplied a) (he : Management.supplied e) (i : ι) :",
+    "    ¬ TLA.Infinitely (fun n => (r n i).cursor.current.stack ≠ []) :=",
+    "  Fleet.no_starvation acyclic system a e ha he i",
     "end NativeWorkflows", ""])
 
 deriving instance DecidableEq for OpenMath.Code
@@ -230,6 +237,7 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
   IO.FS.createDirAll dest
   IO.FS.writeFile (dest ++ "/Auxiliary.lean") (auxiliary ext others)
   IO.FS.writeFile (dest ++ "/NativeWorkflows.lean") proof
+  IO.FS.writeFile (dest ++ "/ages.py") Rotation.python
   IO.FS.writeFile (dest ++ "/catalog.json") (Lean.toJson (native.map entry)).compress
   IO.FS.writeFile (dest ++ "/extension.json") (Lean.toJson (ext.map fun (_,p) => p.document)).compress
   IO.println s!"{links.length} cross-workflow dependencies"

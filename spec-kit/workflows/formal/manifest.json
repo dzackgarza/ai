@@ -109,7 +109,7 @@
   },
   "sections": {
     "scripts/speckit-flow": "c0f1142dd45b650761ab989fae8ec1dc26cbe741585b4fca56b715cb7045592e",
-    "spec-kit/workflows/openmath-cycle.py": "33729a528f0852f0487f9becf3540551b3baf67e3eace71d331aed5d70644585",
+    "spec-kit/workflows/openmath-cycle.py": "4b6cfd4554644e8c8c648df2fc5d2858da80616aee1fd414afdf6468f71970e3",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
@@ -132,7 +132,7 @@
     "Definitions/SystemicInvestigation.lean": "fe141fbe9edd9c35c672d14da4a15d1962def5ee1850a52fb4bda612525dd47d",
     "Definitions/WorkflowDesign.lean": "80d5679c03ff778cd6f04efd640fd3a7eba48a3a34f221f467e932090f755d5b",
     "Definitions/Writing.lean": "d4bab8ad5baf5439c11992cc64c18d07adb512cae06941e42db879353257a4b1",
-    "Emit.lean": "bebdd529bd6cd9e09433d32ecf28db6cb71ac794e375be0928b03f480983d730",
+    "Emit.lean": "ad214350067d9d8a1419729e320ad8120953dc18a12dff2177d0790290d23982",
     "Execution.lean": "7cbcf537afc163fe6fc97fdae0dd4e4c32026b2a85c117a297b16a834ecbb4e4",
     "Expressions.lean": "0e50941574fc9180a1de38c8c1d60a6ffdb2eadde4990ccd1e3a9cf814f80dbf",
     "Extension.lean": "6b32f2c01886f43ec17dd6c7cced04662588dab887798a231d2c0ea9425501ea",
@@ -167,7 +167,7 @@
     "Extensions/StatementDraft.lean": "e742ee6ba7a45215f502bdbc35898296279d7a84fc9d821c477550954ed576cd",
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
-    "Fleet.lean": "05aae9235604a661e9679c142a57ee2abb0eddbb86623541f109fd48cf6596e7",
+    "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Joins.lean": "b5771023b27f34f65761cb363e23027d79cb9ad6d4a047492fb53a44e8fb2975",
@@ -180,8 +180,9 @@
     "Refinement.lean": "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Regression.lean": "3b9e045a289281e1d3aeb9f970eb6465b9385daf75ae7358a0304354b9defa47",
     "Replay.lean": "4d31fbd08b0ea0ed105a99ee5fa9ff78dbacaba791952780b6f2c69b19a8fefa",
+    "Rotation.lean": "4e4e6f784393ae6e1a404d01d9840b830060254943d4cf1434a3f2d7c46aff32",
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
-    "build.py": "e1b8abfc756d34366d386e9ed3caec528026795ba196cce666dcec1e1f9680d9",
+    "build.py": "ae1909fa3fb5dae16ac80197c812a9a67b3465afb1763e6a62c9af4b6cf53cd1",
     "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205"
   }
 }

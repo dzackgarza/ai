@@ -82,7 +82,7 @@ def compile_sources(scratch, replay):
         p.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / key, p)
     core = ("Guards", "Machine", "Author", "Progress", "Control", "Joins", "Obligations",
-            "FlowProof", "Execution", "Management", "Fleet", "Refinement", "Load",
+            "FlowProof", "Execution", "Management", "Fleet", "Rotation", "Refinement", "Load",
             "Completion", "Extension", "Expressions", "Replay", "ExtensionChecks", "Fan", "Lower",
             "Upstream", "Emit")
     if set(core) | {"Regression"} != {p.stem for p in ROOT.glob("*.lean")}:
@@ -139,7 +139,7 @@ def pyset(items):
     return "{" + ", ".join(json.dumps(x) for x in sorted(items)) + "}"
 
 
-def sections(rows, native):
+def sections(rows, native, ages):
     by_id = {w["document"]["workflow"]["id"]: w for w in rows}
     prose = pyset(k for k, w in by_id.items() if w["prose"])
     research = pyset(k for k, w in by_id.items() if w["research"])
@@ -154,6 +154,7 @@ def sections(rows, native):
             + "GUARDED_STEPS = {\n" + guarded + "}\n" + f"EXHAUSTION_STEPS = {exhaust}\n")
     pairs = "".join(f'    ("{k}", "{step}"),\n' for k,step in routes)
     cycle = f"RESEARCH = {research}\nRESEARCH_GATES = " + ("{\n" + pairs + "}\n" if pairs else "set()\n")
+    cycle += "\n\n" + ages
     tla = "ResearchGates == {" + ",\n                  ".join(f'<<"{k}", "{step}">>' for k,step in routes) + "}\n\n"
     return {FLOW: flow, CYCLE: cycle, MODEL: tla}
 
@@ -222,7 +223,7 @@ def generate(out):
     extra = installations() - installed.keys()
     if extra:
         fail("Unregistered workflow installation " + ", ".join(str(x) for x in extra))
-    pieces = sections(rows, native)
+    pieces = sections(rows, native, (out / "ages.py").read_text())
     files = {**native, **installed}
     for path, s in pieces.items():
         files[path] = path.read_text().replace(current_section(path), s, 1).encode()

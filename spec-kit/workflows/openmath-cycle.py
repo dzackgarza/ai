@@ -20,11 +20,25 @@ RESEARCH_GATES = {
     ("research-task", "execute-task"),
     ("statement-construction", "construct"),
 }
+
+
+def next_ages(ages: dict[str, int], decisions: dict) -> dict[str, int]:
+    return {
+        key: 0 if (
+            decision["kind"] == "send" and decision.get("chat") or
+            decision["kind"] == "recover" and decision.get("chat") or
+            decision["kind"] == "start" and decision.get("chat") or
+            decision["kind"] == "new" and decision.get("command")
+        ) else ages.get(key, 0) + 1
+        for key, decision in decisions.items()
+    }
+
+
+ARRIVAL_AGE = 0
 MAINTENANCE = "disk-repair"
 PULL = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash"
 
 REMEDIATION = ["none", "diagnosis-completed", "repair-verified"]
-SERVED = {"send", "recover", "start"}
 SETTLED = {"unsettled", "retired_workflow", "exhausted"}
 
 Presence = Literal["none", "idle", "busy", "absent"]
@@ -912,20 +926,12 @@ def repository_need(
 def served_ago(run: Path) -> tuple[dict[str, int], int]:
     history = sorted(
         (path for path in run.parent.glob("*/plan.json") if path.parent != run),
-        key=lambda path: path.stat().st_mtime_ns,
-        reverse=True,
+        key=lambda path: (path.stat().st_mtime_ns, path.parent.name),
     )
-    served: dict[str, int] = {}
-    for age, path in enumerate(history):
-        for key, decision in read(path)["decisions"].items():
-            if (
-                decision["kind"] in SERVED
-                and decision.get("chat")
-                or decision["kind"] == "new"
-                and decision.get("command")
-            ):
-                served.setdefault(key, age)
-    return served, len(history)
+    ages: dict[str, int] = {}
+    for path in history:
+        ages = next_ages(ages, read(path)["decisions"])
+    return ages, ARRIVAL_AGE
 
 
 def assign(
@@ -949,7 +955,7 @@ def assign(
         for need in chatting
         if need.get("pick") in {"holder", "chosen"}
     }
-    ages, never = served
+    ages, arrival = served
     writing: dict[tuple[str, str], list[tuple[str, set[str]]]] = {}
     for need in needs:
         if need.get("wait", {}).get("kind") == "active_writer" and need["writes"]:
@@ -959,7 +965,7 @@ def assign(
     for need in sorted(
         chatting,
         key=lambda need: (
-            -ages.get(need["key"], never),
+            -ages.get(need["key"], arrival),
             need.get("pick") != "holder",
             need["order"],
         ),
