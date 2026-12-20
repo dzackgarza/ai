@@ -25,7 +25,9 @@ BlockedUnmet == [state |-> "blocked", presence |-> "none", workflow |-> "task", 
 
 FleetFacts == {HeldPaused, UnheldFailed}
 
-PrerequisiteFacts == {HeldPaused, BlockedUnmet}
+Ready == [HeldPaused EXCEPT !.state = "ready", !.presence = "none"]
+
+PrerequisiteFacts == {HeldPaused, BlockedUnmet, Ready}
 
 OneFact == {HeldPaused}
 
@@ -49,7 +51,7 @@ OneCheckout == <<"a">>
 
 OneWrites == <<{"f"}>>
 
-Actions == {"send", "recover", "new", "prerequisite",
+Actions == {"send", "recover", "new", "prerequisite", "start",
             "wait_pause", "wait_review", "wait_writer", "wait_maintenance",
             "wait_allocation", "wait_prerequisite", "wait_start"}
 
@@ -58,7 +60,8 @@ Route(f) == IF f.taken THEN "wait_prerequisite" ELSE "prerequisite"
 Review(a) == IF a.reviewer = "new" THEN "new" ELSE "send"
 
 Decide(f, a) ==
-    CASE f.workflow = "maintenance" /\ f.state \in {"unsettled", "retired_workflow", "exhausted", "failed"} -> Route(f)
+    CASE f.state = "ready" -> "start"
+      [] f.workflow = "maintenance" /\ f.state \in {"unsettled", "retired_workflow", "exhausted", "failed"} -> Route(f)
       [] f.workflow = "maintenance" /\ f.state = "blocked" /\ f.presence # "busy" ->
             IF a.pause THEN "wait_pause"
             ELSE IF ~a.resolved THEN Route(f)
@@ -141,7 +144,7 @@ Pick(l) == IF fact[l].presence = "idle" /\ Decide(fact[l], answer[l]) # "prerequ
 
 Busy == {chatOf[l] : l \in {m \in Lanes : phase[m] = "busy"}}
 
-Due(l) == phase[l] = "due" /\ Decide(fact[l], answer[l]) \in {"send", "recover", "prerequisite"}
+Due(l) == phase[l] = "due" /\ Decide(fact[l], answer[l]) \in {"send", "recover", "prerequisite", "start", "new"}
 
 Free(l, used) ==
     IF Pick(l) = "holder" THEN {Holder[l]} \ (Busy \cup used) ELSE Chats \ (Busy \cup used)
@@ -162,14 +165,28 @@ Least(S) == CHOOSE c \in S : \A d \in S : c <= d
 
 Claim(l) == IF Pick(l) = "holder" THEN {Holder[l]} ELSE {}
 
-RECURSIVE Assign(_, _, _, _, _)
-Assign(S, used, taken, held, sent) ==
-    IF S = {} THEN {}
+\* A fresh chat is distinct from all project chats and costs one agent.
+Candidates(l, used) ==
+    LET action == Decide(fact[l], answer[l])
+        free == Free(l, used)
+    IN IF action = "new" \/ (action = "prerequisite" /\ free = {})
+       THEN {Cardinality(Chats) + l} ELSE free
+
+RECURSIVE Assign(_, _, _, _, _, _)
+Assign(S, used, taken, held, sent, budget) ==
+    IF S = {} \/ budget.limited THEN {}
     ELSE LET l == First(S)
-             free == Free(l, used \cup held)
+             rest == S \ {l}
+             free == Candidates(l, used \cup held)
+             live == free \cap budget.live
+             pool == IF live # {} THEN live ELSE free
+             spare == pool \ UNION {Claim(m) : m \in rest}
+             chat == Least(IF spare # {} THEN spare ELSE pool)
          IN IF free = {} \/ Conflict(l, taken, sent)
-            THEN Assign(S \ {l}, used, taken \cup {l}, held \cup Claim(l), sent)
-            ELSE {<<l, Least(free)>>} \cup Assign(S \ {l}, used \cup {Least(free)}, taken \cup {l}, held, sent \cup {l})
+            THEN Assign(rest, used, taken \cup {l}, held \cup Claim(l), sent, budget)
+            ELSE IF live = {} /\ Cardinality(used \ budget.live) >= budget.room
+            THEN Assign(rest, used, taken, held, sent, budget)
+            ELSE {<<l, chat>>} \cup Assign(rest, used \cup {chat}, taken \cup {l}, held, sent \cup {l}, budget)
 
 RECURSIVE Ordered(_)
 Ordered(S) == IF S = {} THEN <<>> ELSE <<First(S)>> \o Ordered(S \ {First(S)})
@@ -186,9 +203,11 @@ Init ==
     /\ hold \in HoldFactSet
     /\ reply \in HoldAnswerSet
 
+AtCeiling == [live |-> Chats, room |-> 0, limited |-> FALSE]
+
 Cycle ==
     \E due \in {{l \in Lanes : Due(l)}} :
-    \E pairs \in {Assign(due, {}, {}, {}, {})} :
+    \E pairs \in {Assign(due, {}, {}, {}, {}, AtCeiling)} :
     \E served \in {{p[1] : p \in pairs}} :
     \E used \in {{p[2] : p \in pairs}} :
        /\ phase' = [l \in Lanes |-> IF l \in served THEN "busy" ELSE phase[l]]
@@ -224,6 +243,31 @@ NoConflictingWriters ==
         => Writes[l] \cap Writes[m] = {}
 
 SameCycle == missed = {}
+
+\* Exercise mixed live/stopped fleets as well as the full fleet in Cycle.
+CapacitySafe ==
+    \A b \in [live : SUBSET Chats, room : 0..N, limited : BOOLEAN] :
+        LET due == {l \in Lanes : Due(l)}
+            pairs == Assign(due, {}, {}, {}, {}, b)
+            used == {p[2] : p \in pairs}
+        IN /\ Cardinality(used \ b.live) <= b.room
+           /\ Cardinality(used) = Cardinality(pairs)
+           /\ IF b.limited THEN pairs = {}
+              ELSE \A l \in due :
+                  LET older == {m \in due : Key(m) < Key(l)}
+                      prior == {p[2] : p \in {q \in pairs : q[1] \in older}}
+                      claimed == UNION {Claim(m) : m \in older}
+                      free == Candidates(l, prior \cup claimed)
+                      live == free \cap b.live
+                      later == UNION {Claim(m) : m \in due \ (older \cup {l})}
+                      spare == (IF live # {} THEN live ELSE free) \ later
+                      sent == {p[2] : p \in {q \in pairs : q[1] = l}}
+                  IN /\ sent \subseteq free
+                     /\ (live # {} => sent \subseteq live)
+                     /\ (spare # {} => sent \subseteq spare)
+                     /\ (sent # {} => ~Overlap(l, Writers \cup ({p[1] : p \in pairs} \ {l})))
+                     /\ (~Overlap(l, Writers \cup older) /\ free # {} /\
+                         (live # {} \/ Cardinality(prior \ b.live) < b.room) => sent # {})
 
 HoldNoDeadEnd == DecideHold(hold, reply) \in HoldActions
 

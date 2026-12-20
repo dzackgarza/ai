@@ -866,7 +866,7 @@ def assign(
     served: tuple[dict[str, int], int],
 ) -> dict[str, Need]:
     agents = set(observed["agents"])
-    room = AGENT_CEILING - len(agents)
+    room = AGENT_CEILING - len(agents | reserved)
     used = set(reserved)
     decided: dict[str, Need] = {}
     chatting = [
@@ -875,6 +875,11 @@ def assign(
     for need in needs:
         if need not in chatting:
             decided[need["key"]] = need
+    fixed = {
+        f"{project(need['repository'])}/{need['chat']}"
+        for need in chatting
+        if need.get("pick") in {"holder", "chosen"}
+    }
     ages, never = served
     writing: dict[tuple[str, str], list[tuple[str, set[str]]]] = {}
     for need in needs:
@@ -911,9 +916,7 @@ def assign(
         if observed["limited"]:
             wait("quota", "a provider usage meter is at 100 percent")
             continue
-        if need.get("capacity") and observed["capacity"] == "full":
-            wait("capacity", f"capacity is full with {len(agents)} agents")
-            continue
+        shortage = "capacity" if need.get("capacity") else "agents"
         block = (name, need["checkout"])
         writes = set(need.get("writes", []))
         peers = [peer for peer, paths in writing.get(block, []) if writes & paths]
@@ -940,7 +943,7 @@ def assign(
                 need = {**need, "kind": "new", "line": need["fresh"]}
         if need["kind"] == "new":
             if room <= 0:
-                wait("agents", f"{len(agents)} agents run on the VM", need)
+                wait(shortage, "no place for a new agent on the VM", need)
                 continue
             room -= 1
             writing.setdefault(block, []).append((need["key"], writes))
@@ -965,17 +968,18 @@ def assign(
                 f"no idle chat free of older lanes among {candidates or 'the project chats'}",
             )
             continue
-        fitting = [
-            chat for chat in free if f"{project(name)}/{chat}" in agents or room > 0
-        ]
-        if not fitting:
-            wait("agents", f"{len(agents)} agents run on the VM and {free} have none")
-            continue
-        chat = fitting[0]
+
+        def priority(chat: str) -> tuple[bool, bool]:
+            target = f"{project(name)}/{chat}"
+            return target not in agents, target in fixed
+
+        chat = min(free, key=priority)
         target = f"{project(name)}/{chat}"
         if target not in agents:
+            if room <= 0:
+                wait(shortage, f"no place to activate any of {free} on the VM")
+                continue
             room -= 1
-            agents.add(target)
         used.add(target)
         writing.setdefault(block, []).append((need["key"], writes))
         queued = next((row["queued"] for row in chats if row["chat"] == chat), [])
@@ -1067,7 +1071,7 @@ def prerequisite_needs(
         if taken:
             detail = f"prerequisite run {taken['key']} ({taken['workflow']}, {taken['state']}) of {identity} is open; its own lane serves it"
         else:
-            detail = f"{identity} has no open run; decision {key} of this cycle dispatches it"
+            detail = f"{identity} has no open run; check decision {key} and its receipt for delivery"
             rows = [
                 f"Prerequisite of {need['claim']['subject']}. Operation: {need['claim']['operation']}. Reading: {need['claim']['reading']}."
                 for need in group
@@ -1149,10 +1153,26 @@ def decide(run: Path) -> None:
         if need:
             needs.append(need)
     needs += prerequisite_needs(needs, observed, attempts_before(run))
-    reserved = {str(maintenance["chat"])} if maintenance else set()
+    reserved: set[str] = set()
+    if maintenance:
+        target = str(maintenance["chat"])
+        agents = set(observed["agents"])
+        if observed["limited"]:
+            maintenance.update(
+                kind="wait",
+                wait={"kind": "quota", "evidence": "a provider usage meter is at 100 percent"},
+            )
+        elif target not in agents and len(agents) >= AGENT_CEILING:
+            maintenance.update(
+                kind="wait",
+                wait={"kind": "agents", "evidence": f"no place to activate {target}"},
+            )
+        else:
+            reserved.add(target)
     decided = assign(needs, observed, reserved, served_ago(run))
     if maintenance:
         decided = {"maintenance": maintenance, **decided}
+    if reserved:
         (run / "maintenance.json").write_text(json.dumps({"chat": maintenance["chat"]}))
     commands = [
         {"id": key, "command": need["command"]}
@@ -1492,7 +1512,6 @@ def compose(run: Path) -> None:
     observed = read(run / "facts.json")
     limited = observed["limited"]
     agents = set(resources["agents"])
-    full = len(agents) >= 30 or observed["capacity"] == "full"
     attachments = run / "attachments"
     attachments.mkdir(exist_ok=True)
     rows: dict[str, JsonValue] = {}
@@ -1613,7 +1632,7 @@ def compose(run: Path) -> None:
         if limited:
             wait("quota", row["consumer"], "a provider usage meter is at 100 percent")
             continue
-        if chat not in agents and full:
+        if chat not in agents and len(agents) >= AGENT_CEILING:
             wait(
                 "agents",
                 row["consumer"],
@@ -1666,6 +1685,7 @@ def compose(run: Path) -> None:
             "action": action,
             "attachment_file": str(path),
         }
+        agents.add(chat)
         sent.setdefault(block, []).append(set(writes))
     (run / "returns.json").write_text(json.dumps(rows, indent=1))
     print(
