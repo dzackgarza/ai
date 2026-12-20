@@ -76,10 +76,11 @@ curl -s -H "Authorization: Bearer $OPENMATH_OS_API_KEY" \
 
 ## Key delivery to the background service
 
-The first client starts the shared OpenCode process. It may be an ordinary
-client without a provider key. The native launcher must supply
-`OPENMATH_OS_API_KEY` before spawning the service. Subsequent clients and the
-existing OpenMath timer reuse that process.
+An ordinary `opencode api` client, including the timer's cleanup step, starts
+the shared daemon when it is absent. [OpenCode run](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/commands/handlers/run.ts#L10)
+reuses that daemon or starts a [private server](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/services/server-connection.ts#L51-L59).
+Neither client needs a key. Both native launch paths must supply
+`OPENMATH_OS_API_KEY` before spawning the server.
 
 On rack, provision the CLI from the pinned [OpenCode 2.5.1 source](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/client/src/service-contender.ts#L19-L29)
 with the launch change maintained in this repository. At the native spawn
@@ -97,6 +98,13 @@ literal option would put the value into serializable settings. Keep
 arguments, logs, a service map, generated configuration or another store.
 A timer export misses other launchers. Location plugins initialize after
 spawn. A replacement shell command misses clients using the absolute binary.
+
+Run `opencode/scripts/maintenance/install-openmath-launcher` on Linux x64.
+It can also accept the path to an isolated build of the same release with
+the repository patch applied. It tests the exact executable before replacing
+the installed file. The original HTTP regression exercises private startup.
+The shared-service test uses a separate home and port and checks the initial
+environment of the daemon launched by the API client.
 
 Build the existing channel, version and full application with pinned
 dependencies in isolation. Test before atomic installation at the existing
