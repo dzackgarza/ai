@@ -590,10 +590,6 @@ def sealed_commission(directory: Path) -> dict | None:
         return None
     try:
         sealed = json.loads(path.read_text())
-        commission = sealed["commission"]
-        digest = hashlib.sha256(json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        if digest != sealed["sha256"]:
-            return None
         adapter = systemic_adapter()
         model = adapter.SealedCommission.model_validate_json(path.read_text())
         if adapter.canonical_commission_sha256(model.commission) != model.sha256:
@@ -2055,7 +2051,11 @@ def main() -> None:
                 run_id=args.run_id,
                 attempted=f"speckit-flow bind {args.run_id}",
             )
-        os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""])
+        command = ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""]
+        if args.tasks:
+            with lock():
+                raise SystemExit(subprocess.run(command).returncode)
+        os.execvp("python3", command)
     if args.command == "check-proof":
         if not args.attempt:
             result = compare_proof(proof_export(run_state(args.run_id)), args.report)
@@ -2138,6 +2138,12 @@ def main() -> None:
                 output({"runs": summaries})
                 return
             identity = work_identity(args.work_unit)
+            if args.workflow == "owner-sdd":
+                exact = re.fullmatch(r"(specs/[^/:]+):(T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*)", identity)
+                if exact:
+                    if (args.feature or exact[1], args.tasks or exact[2]) != exact.groups():
+                        raise SystemExit("Use the exact task scope of the native assignment.")
+                    args.feature, args.tasks = exact.groups()
             binding = {
                 key: value for key, value in {
                     "feature_directory": args.feature,
@@ -2480,7 +2486,7 @@ def main() -> None:
             if args.workflow == "owner-sdd" and binding:
                 subprocess.run(["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
                                 str(DEFINITIONS / "git-stage.py"), "admit-unit",
-                                work_identity(args.work_unit), args.feature, args.tasks],
+                                derived_issue(work_identity(args.work_unit), args.feature) or work_identity(args.work_unit), args.feature, args.tasks],
                                check=True, env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"})
             state = native(
                 "run",
