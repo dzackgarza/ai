@@ -309,6 +309,12 @@ def repository_questions(
 
 
 def render(questions: list[Question]) -> str:
+    groups: dict[str, int] = {}
+    for question in questions:
+        name = question["subject"].split()[0]
+        groups[name] = groups.get(name, 0) + 1
+    if len(groups) > 1:
+        return "\n".join(f"- {name}: {count} questions" for name, count in groups.items())
     rows = []
     for question in questions:
         options = (
@@ -479,12 +485,32 @@ def validate(questions: list[Question], answers: dict[str, Record]) -> list[str]
     return errors
 
 
-def check_answers(run: Path) -> None:
-    answers: dict[str, Record] = read(run / "answers.json")
-    errors = validate(read(run / "questions.json"), answers)
+def validated_answers(run: Path, prefix: str = "") -> dict[str, Record]:
+    questions = read(run / f"{prefix}questions.json")
+    target = run / f"{prefix}answers.json"
+    parts = target.with_suffix(".d")
+    answers: dict[str, Record] = {}
+    paths = [target] if target.exists() else []
+    if parts.is_dir():
+        paths = sorted(parts.glob("*.json"))
+    for path in paths:
+        batch = read(path)
+        if not isinstance(batch, dict):
+            raise SystemExit(f"{path.name} needs an object keyed by question ID")
+        overlap = answers.keys() & batch.keys()
+        if overlap:
+            raise SystemExit(f"{path.name} repeats answers for {sorted(overlap)}")
+        answers.update(batch)
+    errors = validate(questions, answers)
     if errors:
         raise SystemExit("\n".join(errors))
-    print(json.dumps({"answered": len(answers)}))
+    if parts.is_dir():
+        target.write_text(json.dumps(answers, indent=1))
+    return answers
+
+
+def check_answers(run: Path) -> None:
+    print(json.dumps({"answered": len(validated_answers(run))}))
 
 
 def value(answers: dict[str, Record], key: str, name: str) -> JsonValue:
@@ -1502,15 +1528,7 @@ def compose(run: Path) -> None:
     steps = steps_of(run)
     inspection = steps["inspect-holds"]["output"]["data"]
     resources = inspection["resources"]
-    questions = read(run / "recover-questions.json")
-    answers: dict[str, Record] = (
-        read(run / "recover-answers.json")
-        if (run / "recover-answers.json").is_file()
-        else {}
-    )
-    errors = validate(questions, answers)
-    if errors:
-        raise SystemExit("\n".join(errors))
+    answers = validated_answers(run, "recover-")
     observed = read(run / "facts.json")
     limited = observed["limited"]
     agents = set(resources["agents"])

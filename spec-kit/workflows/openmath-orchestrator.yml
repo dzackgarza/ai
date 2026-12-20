@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 6.3.0
+  version: 6.4.0
   description: Collect each lane's plain fields, ask the agent the typed questions that need its reading,
     compute every lane's and every held run's action deterministically and take all actions of the cycle
     together.
@@ -60,15 +60,15 @@ steps:
     type: gate
     verdict_input: answer_result
     message: |-
-      Answer each question below from what you read. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
+      Read the complete questions.json for this run. The list below groups questions by the first word of subject when several groups exist. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
 
-      Group the current questions.json by repository. In parallel, use local `general` subagents to read the evidence for disjoint groups and return keyed answers with locators. Include the disk question once when present. Give each reader this run's directory and precise scope. Never delegate a gate, dispatch, worker edit or research assignment. Check the readings against current facts. Use one local `general` writer for the file, preserving accepted entries when correcting a group.
+      Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.
 
-      Have that writer save answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`. VALUE is true or false for bool, one listed option for enum, and a nonempty string for locator and text. The evidence locator names what you read: a file path with its line, a comment URL, or a chat turn. Leave out a question whose condition does not hold. When check-answers reports an error, have that writer correct answers.json. You then run `speckit-flow resume {{ context.run_id }}`.
+      Each file maps applicable question IDs to `{"value": VALUE, "evidence": "LOCATOR"}`. Use booleans for bool, listed options for enum and nonempty strings for locator and text. Cite a file and line, issue comment URL or chat turn. Omit inapplicable answers. Check the evidence. The native step validates all groups together and writes answers.json. On error have the responsible reader correct only its file, then run `speckit-flow resume {{ context.run_id }}`. Never reuse another cycle's answers.
 
       {{ steps.collect.output.data.questionnaire }}
 
-      answered: answers.json holds an answer to every applicable question.
+      answered: answers.d covers every applicable question exactly once.
     options:
     - answered
     - reject
@@ -230,19 +230,19 @@ steps:
       - reject
       on_reject: retry
       message: |-
-        Answer the questions below for the held runs in inspect-holds of this cycle's state.json. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
+        Read the complete recover-questions.json for the held runs in inspect-holds of this cycle's state.json. The list below groups questions by the first word of subject when several groups exist. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
 
         Read the exact holder's latest return, its native occurrence and source with `openmath-status log` and `openmath-status files get`. Use the actual issue and approved task order. A delivery receipt establishes transport only: inspect-holds gives since_delivery, and unchanged means the native run did not move after the last delivery. An idle chat's last tool call without its result leaves that operation unresolved; inspect the original output path, run and job. A status read or repeated plan is a status-only return; acknowledgement, dispatch and swarm labels establish nothing. A changed source that compiled still needs its export, independent review and publication.
 
         For the next source, name the exact first source and declaration, the next consuming declaration after a partial result, or for a wrong premise the owning issue correction, the primary source locator and the distinction to test in the actual target. For a missing definition name the fully qualified declaration with its module, source, Lean type and consuming expression. Missing definitions go to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Never clear a worker block. A completed download alone does not establish a usable toolchain. For a blocked maintenance run, only the shared environment owner's provider check, printed for this run and provider UID, establishes the prerequisite; host checks and inventory do not.
 
-        Group recover-questions.json by repository. In parallel, use local `general` subagents for disjoint evidence readings only. Each returns keyed answers with locators. Check them against the exact held occurrence. Use one local `general` writer for the file and keep accepted entries when correcting a group.
+        Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/recover-questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `recover-answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.
 
-        Have that writer save recover-answers.json in this cycle's run directory, `.specify/workflows/runs/{{ context.run_id }}/recover-answers.json`: one entry per question ID, `{"value": VALUE, "evidence": "LOCATOR"}`, with the types and conditions of answers.json. When compose reports an error, have that writer correct recover-answers.json. You then run `speckit-flow resume {{ context.run_id }}`.
+        Each file maps applicable question IDs to `{"value": VALUE, "evidence": "LOCATOR"}`. Use booleans for bool, listed options for enum and nonempty strings for locator and text. Cite a file and line, issue comment URL or chat turn. Omit inapplicable answers. Check the evidence. The native step validates all groups together and writes recover-answers.json. On error have the responsible reader correct only its file, then run `speckit-flow resume {{ context.run_id }}`. Never reuse another cycle's answers.
 
         {{ steps.ask-holds.output.data.questionnaire }}
 
-        answered: recover-answers.json holds an answer to every applicable question.
+        answered: recover-answers.d covers every applicable question exactly once.
   - id: compose
     type: shell
     strict: true
