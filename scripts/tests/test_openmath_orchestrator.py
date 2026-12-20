@@ -727,6 +727,18 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertIn(identity, again["command"])
         self.assertIn(first, again["line"])
 
+        helper.update(state="blocked", block="Publication needs source authority.")
+        owners = {
+            **answers,
+            "7a7a7a7a:owner": "source-authority",
+            "7a7a7a7a:operation": "Publish review",
+        }
+        _, plan = self.decide("cycle:owner-blocked", fleet(helper), owners)
+        self.assertEqual(plan["commands"], [])
+        self.assertEqual([w["id"] for w in plan["work"]], [f"{REPOSITORY}:{identity}"])
+        self.assertIn("Publish review", plan["work"][0]["work"])
+        self.assertIn(operation, plan["work"][0]["work"])
+
     def test_full_fleet_reuses_live_agents_for_ready_and_prerequisite_work(self):
         feature = "specs/010-source-owner"
         data = held_fleet(
