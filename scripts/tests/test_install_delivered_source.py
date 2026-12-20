@@ -690,8 +690,10 @@ steps:
                             (primary / model_path).read_bytes(),
                             (candidate / model_path).read_bytes(),
                         )
+                        action = "verified" if pulled_primary else "installed"
                         self.assertRegex(
-                            install_stdout, rf"(?m)^{model_path} \S+ \d+ verified$"
+                            install_stdout,
+                            rf"(?m)^{model_path} \S+ \d+ {action}$",
                         )
                 for path in verified:
                     self.assertRegex(install_stdout, rf"(?m)^{path} \S+ \d+ verified$")
@@ -851,6 +853,27 @@ steps:
             True,
             scope_path="spec-kit/workflows/openmath-cycle.py",
             scope_text="accepted OpenMath orchestration\n",
+        )
+
+    def test_openmath_scheduler_and_launcher_source_scope(self):
+        accepted = "accepted native source\n"
+        paths = (
+            ("spec-kit/workflows/openmath-cycle/Orchestrator.cfg", accepted),
+            ("opencode/configs/providers/notes/openmathos-provider.md", accepted),
+            ("opencode/configs/providers/openmathos.json", accepted),
+            ("opencode/scripts/maintenance/install-openmath-launcher", accepted),
+            ("opencode/scripts/maintenance/openmath-launch.patch", accepted),
+            ("opencode/scripts/tests/test_opencode_service_startup.py", accepted),
+            ("opencode/scripts/tests/test_service_environment.py", accepted),
+        )
+        self.replay(portable(BASE), True, scope_paths=paths)
+        self.replay(
+            portable(BASE),
+            False,
+            scope_paths=paths,
+            scope_path="opencode/scripts/maintenance/other-launch.patch",
+            scope_text=accepted,
+            expected_install_error="Installation refused: Unrecognized native scope",
         )
 
     def test_native_model_and_spec_scoped_install_after_pull(self):
