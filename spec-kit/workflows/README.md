@@ -1518,9 +1518,24 @@ the proposition's native dependency export. Independent review still checks
 whether they express the intended mathematics.
 
 The cycle's first stage, `agents`, stops the agents of archived chats
-(`openmath-status vm agents`, then `openmath-status stop`). The worker VM runs
-at most 32 agents, and an archived chat keeps its agent; at the ceiling a
-message to a chat with no agent is queued and does not start.
+(`openmath-status vm agents`, then `openmath-status stop`).
+
+In the assignment pass, provider quota stops all sends. The cycle reserves
+at most 30 live agents on the VM. An eligible idle chat already running an
+agent uses no additional place, even at the ceiling. A stopped chat or a
+new chat costs one place. Match by project and chat together. Serve the
+oldest eligible work first, preferring a holder on equal age. Among equivalent
+idle chats, prefer one with a live agent and then one that leaves a later
+holder or selected reviewer available. Preserve each fixed target, prior
+reservation, exclusion, writer conflict and one send per chat. An unavailable
+target yields a wait with no executable action. A prerequisite decision
+identifies the producer to check. Only a delivery receipt and subsequent
+change at the consumer establish uptake.
+
+Check both the mixed-fleet model and the decision on an isolated copy of
+cycle `7fdf550f`. The two ready repository allocations and all eligible
+prerequisites must be selectable at the ceiling without adding an agent.
+The focused regression also checks quota exhaustion with live idle chats.
 
 The [disk workflow](disk-repair.yml) measures both VM roots in one pass.
 `openmath-disk-due` lists candidate owners. Each project's `disk.json` is a

@@ -1,3 +1,4 @@
+import configparser
 import hashlib
 import json
 import os
@@ -26,12 +27,14 @@ class ReclaimTest(unittest.TestCase):
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(
-            source / "spec-kit/workflows/openmath-orchestrator.yml",
+            source / "spec-kit/workflows/systemic-investigation.yml",
             shared / "spec-kit/workflows",
         )
         self.env = {
             **os.environ,
             "HOME": str(self.home),
+            "TMPDIR": str(self.home),
+            "XDG_DATA_HOME": str(self.home / ".local/share"),
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null",
         }
@@ -155,8 +158,8 @@ class ReclaimTest(unittest.TestCase):
                 self.runner,
                 "start",
                 "--workflow",
-                "openmath-orchestrator",
-                "cycle:reclaim",
+                "systemic-investigation",
+                "reclaim-fixture",
                 cwd=checkout,
                 root=checkout,
             ).stdout
@@ -242,13 +245,10 @@ class ReclaimTest(unittest.TestCase):
         delivered = root / "z-delivered"
         self.git("worktree", "add", "-q", "--detach", delivered)
         broken_repo = self.home / "broken-source"
-        subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
+        self.git("init", "-q", "-b", "main", broken_repo)
         self.spec_kit(broken_repo)
         broken = root / "a-broken"
-        subprocess.run(
-            ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
-            check=True,
-        )
+        self.git("worktree", "add", "-q", "--detach", broken, cwd=broken_repo)
         (broken / "preserved.txt").write_text("unique work\n")
         packed_refs = broken_repo / ".git/packed-refs"
         packed_refs.mkdir()
@@ -288,13 +288,10 @@ class ReclaimTest(unittest.TestCase):
         delivered = root / "z-delivered"
         self.git("worktree", "add", "-q", "--detach", delivered)
         broken_repo = self.home / "broken-source"
-        subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
+        self.git("init", "-q", "-b", "main", broken_repo)
         self.spec_kit(broken_repo)
         broken = self.home / "gitclones/.worktrees/a-broken"
-        subprocess.run(
-            ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
-            check=True,
-        )
+        self.git("worktree", "add", "-q", "--detach", broken, cwd=broken_repo)
         (broken / "preserved.txt").write_text("unique work\n")
         (broken_repo / ".git/packed-refs").mkdir()
         for tree in (delivered, broken):
@@ -333,19 +330,16 @@ class ReclaimTest(unittest.TestCase):
         scratch = self.home / "tmp"
         scratch.mkdir()
         repo = self.home / "gitclones/project"
-        subprocess.run(["git", "init", "-q", repo], check=True)
+        self.git("init", "-q", repo)
         generated = repo / ".scratch/disposable"
         generated.mkdir(parents=True)
         (generated / "output").write_text("generated output\n")
         (repo / "canonical.txt").write_text("canonical source\n")
         broken_repo = self.home / "home-broken-source"
-        subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
+        self.git("init", "-q", "-b", "main", broken_repo)
         self.spec_kit(broken_repo)
         broken = self.home / "gitclones/.worktrees/a-broken"
-        subprocess.run(
-            ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
-            check=True,
-        )
+        self.git("worktree", "add", "-q", "--detach", broken, cwd=broken_repo)
         (broken / "preserved.txt").write_text("unique work\n")
         registration = broken_repo / ".git/worktrees/a-broken/gitdir"
         self.addCleanup(os.chmod, registration, 0o600)
@@ -405,6 +399,7 @@ class ReclaimTest(unittest.TestCase):
             [
                 "strace",
                 "-ff",
+                "--seccomp-bpf",
                 "-s",
                 "4096",
                 "-e",
@@ -433,8 +428,9 @@ class ReclaimTest(unittest.TestCase):
             execution = re.search(
                 r'execve\("[^"]*/trash-empty", '
                 r'\["trash-empty", "--trash-dir", "(?P<directory>[^"]+)", "-f"\], '
-                r"(?P<outcome>[^\n]*)",
+                r"(?P<outcome>[^\n]*(?:= 0|<unfinished \.\.\.>))\s*$",
                 process,
+                re.MULTILINE,
             )
             if execution is None:
                 continue
@@ -469,9 +465,9 @@ class ReclaimTest(unittest.TestCase):
         scratch = self.home / "tmp"
         scratch.mkdir()
         repo = self.home / "gitclones/project"
-        subprocess.run(["git", "init", "-q", repo], check=True)
+        self.git("init", "-q", repo)
         home_trash = self.home / ".local/share/Trash"
-        env = dict(self.env, TMPDIR=str(scratch))
+        env = dict(self.env, TMPDIR=str(scratch), UV_CACHE_DIR=str(self.home / "uv"))
 
         def trash(path):
             subprocess.run(
@@ -491,7 +487,7 @@ class ReclaimTest(unittest.TestCase):
             return trash(source) / "payload.bin"
 
         unpublished = self.home / "research/unpublished"
-        subprocess.run(["git", "init", "-q", "-b", "main", unpublished], check=True)
+        self.git("init", "-q", "-b", "main", unpublished)
         (unpublished / "work.txt").write_text("committed but unpublished\n")
         self.git("add", "work.txt", cwd=unpublished)
         self.git("commit", "-q", "-m", "unpublished research", cwd=unpublished)
@@ -668,8 +664,12 @@ class ReclaimTest(unittest.TestCase):
             "--vfs-read-chunk-streams",
             "0",
         ]
+        service = configparser.ConfigParser()
+        service.read(Path(__file__).resolve().parents[2] / "dotfiles/systemd/rclone-vfs.conf")
+        key, value = service["Service"]["Environment"].split("=", 1)
         process = self.start_mount_process(
-            arguments, mount, f"rclone-{remote.name}-{max_age}.log", self.env
+            arguments, mount, f"rclone-{remote.name}-{max_age}.log",
+            {**self.env, key: value},
         )
         print(f"native mount pid={process.pid} remote={remote} cache={cache}")
         return mount, cache
@@ -709,7 +709,7 @@ class ReclaimTest(unittest.TestCase):
             ).stdout
         )
         self.prepare = [
-            Path.home() / directory.relative_to(self.home) / "prepare-tree.sh",
+            Path(__file__).resolve().parents[1] / "prepare-tree.sh",
             name, self.source,
         ]
         return directory
@@ -795,7 +795,7 @@ class ReclaimTest(unittest.TestCase):
             self.assertFalse(any(self.remote.iterdir()))
             self.assertFalse((directory / f"{name}.verified").exists())
 
-    def test_prepare_tree_retains_generation_after_remote_inspection_failure(self):
+    def test_prepare_tree_retains_generation_after_upload_failure(self):
         name = "shared-mathlib-unavailable"
         directory = self.prepare_paths(name)
         content = self.stage.read_bytes()
@@ -803,12 +803,6 @@ class ReclaimTest(unittest.TestCase):
         self.archive.write_bytes(b"unpublished remote generation")
         self.addCleanup(self.archive.parent.chmod, 0o700)
         self.archive.parent.chmod(0)
-        inspection = subprocess.run(
-            ["rclone", "lsjson", self.archive, "--stat", "--hash"],
-            env=self.env, capture_output=True, text=True, timeout=10
-        )
-        print(f"lsjson exit={inspection.returncode}", inspection.stderr, flush=True)
-        self.assertNotEqual(inspection.returncode, 0)
         self.assertNotEqual(self.run_preparation(), 0)
         self.archive.parent.chmod(0o700)
         self.assertEqual(self.archive.read_bytes(), b"unpublished remote generation")
@@ -817,6 +811,39 @@ class ReclaimTest(unittest.TestCase):
         self.assertFalse((directory / f"{name}.verified").exists())
         self.assertFalse(self.lower.is_mount())
         self.assertFalse(self.probe.is_mount())
+
+    def test_prepare_tree_retains_generation_after_remote_inspection_failure(self):
+        name = "shared-mathlib-inspection"
+        directory = self.prepare_paths(name)
+        content = self.stage.read_bytes()
+        output = directory / f"{name}.remote.json"
+        os.mkfifo(output)
+        trace = directory / "prepare.trace"
+        with trace.open("w") as log:
+            producer = subprocess.Popen(
+                ["bash", "-x", *self.prepare], cwd=self.remote, env=self.env,
+                stdout=log, stderr=subprocess.STDOUT,
+            )
+            self.addCleanup(self.reap_process, producer)
+            deadline = time.monotonic() + 20
+            while "+ rclone lsjson " not in trace.read_text():
+                if producer.poll() is not None or time.monotonic() >= deadline:
+                    self.fail(trace.read_text())
+                time.sleep(0.02)
+            self.assertEqual(self.archive.read_bytes(), content)
+            self.addCleanup(self.archive.parent.chmod, 0o700)
+            self.archive.parent.chmod(0)
+            with os.fdopen(os.open(output, os.O_RDONLY | os.O_NONBLOCK), "rb"):
+                status = producer.wait(timeout=10)
+            self.archive.parent.chmod(0o700)
+        print(trace.read_text(), f"producer exit={status}", flush=True)
+        self.assertEqual(status, 3)
+        self.assertEqual(self.archive.read_bytes(), content)
+        self.assertEqual(self.stage.read_bytes(), content)
+        self.assertEqual(self.unique.read_bytes(), b"A" * 131072)
+        self.assertFalse((directory / f"{name}.verified").exists())
+        self.assertFalse((directory / f"{name}.env").exists())
+        self.assertFalse((directory / "prepared.tsv").exists())
 
     def test_prepare_tree_does_not_shadow_an_active_runtime_mount(self):
         name = "shared-mathlib-active"
