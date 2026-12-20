@@ -15,6 +15,9 @@ from enum import StrEnum
 from pathlib import Path
 from typing import assert_never
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from commission_digest import commission_digest
+
 TARGET = "dzackgarza/chat-on-steroids"
 RUNS = Path(".specify/workflows/runs")
 DEFINITIONS = "spec-kit/workflows/"
@@ -212,9 +215,7 @@ def sealed_commission(directory: Path) -> dict | None:
     try:
         sealed = json.loads(path.read_text())
         commission = sealed["commission"]
-        digest = hashlib.sha256(
-            json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()
+        digest = commission_digest(commission)
         if digest != sealed["sha256"]:
             return None
     except (OSError, ValueError, KeyError, TypeError):

@@ -590,10 +590,6 @@ def sealed_commission(directory: Path) -> dict | None:
         return None
     try:
         sealed = json.loads(path.read_text())
-        commission = sealed["commission"]
-        digest = hashlib.sha256(json.dumps(commission, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        if digest != sealed["sha256"]:
-            return None
         adapter = systemic_adapter()
         model = adapter.SealedCommission.model_validate_json(path.read_text())
         if adapter.canonical_commission_sha256(model.commission) != model.sha256:

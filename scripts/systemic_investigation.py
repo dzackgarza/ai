@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from typing import ClassVar, Literal, Self
 
+from commission_digest import commission_digest
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -714,13 +715,7 @@ def load_review_assessment(
 
 
 def canonical_commission_sha256(commission: RepairCommission) -> Sha256:
-    data = json.dumps(
-        commission.model_dump(mode="json"),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-    ).encode()
-    return Sha256(hashlib.sha256(data).hexdigest())
+    return Sha256(commission_digest(commission.model_dump(mode="json")))
 
 
 def seal_commission(
