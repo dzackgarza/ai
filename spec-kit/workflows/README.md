@@ -1532,10 +1532,18 @@ target yields a wait with no executable action. A prerequisite decision
 identifies the producer to check. Only a delivery receipt and subsequent
 change at the consumer establish uptake.
 
-Check both the mixed-fleet model and the decision on an isolated copy of
-cycle `7fdf550f`. The two ready repository allocations and all eligible
-prerequisites must be selectable at the ceiling without adding an agent.
-The focused regression also checks quota exhaustion with live idle chats.
+As in [GitHub Actions runner selection](https://docs.github.com/en/actions/reference/runners/self-hosted-runners#routing-precedence-for-self-hosted-runners),
+an eligible online idle worker can accept work immediately. Choosing a
+stopped chat first could spend the only slot needed by another assignment.
+
+Compare the native and checked model decisions on the same mixed fleets.
+With a stopped chat listed first, a live idle chat second and a later
+cold-only request, both must select the live chat and spend the one
+remaining slot on the later request. At zero room only the live chat
+can be served. Under exhausted quota both wait. Compare targets, sends,
+waits and places used. On an isolated replay of cycle `7fdf550f` with its
+prior history, the same plan must emit both ready starts and all eligible
+prerequisite sends without activating another agent.
 
 The [disk workflow](disk-repair.yml) measures both VM roots in one pass.
 `openmath-disk-due` lists candidate owners. Each project's `disk.json` is a
