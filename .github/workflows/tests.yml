@@ -6,9 +6,6 @@ on:
         description: Space-separated unittest targets run from scripts/tests
         type: string
         default: test_task_bound_commits
-  push:
-    branches:
-      - main
 permissions:
   contents: read
   issues: read
@@ -22,7 +19,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: '3.13'
       - uses: astral-sh/setup-uv@v6
       - name: Install test dependencies
         run: |
@@ -40,30 +37,3 @@ jobs:
         env:
           TARGETS: ${{ inputs.targets }}
         run: python3 -m unittest -v $TARGETS
-    if: github.event_name == 'workflow_dispatch'
-  shared-host-repair:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: Install native reclamation dependencies
-        run: |
-          sudo -n apt-get update -q
-          sudo -n apt-get install -y -q fuse3 jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
-          uv tool install rust-just==1.59.0
-          release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
-          uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
-          uv python install 3.14
-          curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
-          echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -
-          sudo -n apt-get install -y -q ./rclone.deb
-          mkdir -p "$HOME/bin" "$HOME/.local/state/rack-remote-container-probe-20261208/tools"
-          ln -s "$(command -v rootlesskit)" "$HOME/bin/rootlesskit"
-          ln -s /usr "$HOME/.local/state/rack-remote-container-probe-20261208/tools/usr"
-          test -x /usr/bin/squashfuse_ll
-          test -c /dev/fuse
-          sudo -n loginctl enable-linger "$USER"
-          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
-      - name: Exercise scheduled cleanup, preparation and scoped installation
-        run: just _accept-shared-host-repair

@@ -727,6 +727,41 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertIn(identity, again["command"])
         self.assertIn(first, again["line"])
 
+    def test_full_fleet_reuses_live_agents_for_ready_and_prerequisite_work(self):
+        feature = "specs/010-source-owner"
+        data = held_fleet(
+            blocked_lane("14bb1eab", "research-task", feature + ":T001", feature=feature)
+        )
+        data["allocations.json"][REPOSITORY] = {
+            "state": "ready",
+            "issue": ISSUE_URL,
+            "action": "start",
+        }
+        project = data["openmath-lanes.json"][REPOSITORY]
+        project["chats"] = [
+            {"chat": chat, "state": "idle", "queued": []}
+            for chat in ("chat-stopped", "chat-live-a", "chat-live-b")
+        ]
+        live = ["lean-categories/chat-live-a", "lean-categories/chat-live-b"]
+        data["resources"]["agents"] = live + [
+            f"other/chat-{index:02d}" for index in range(28)
+        ]
+        _, plan = self.decide("cycle:live-reuse", data)
+        ready = "repository:" + REPOSITORY
+        owner = f"{REPOSITORY}:prerequisite:environment:{feature}"
+        self.assertEqual(
+            {key: plan["decisions"][key]["kind"] for key in (ready, owner)},
+            {ready: "start", owner: "send"},
+        )
+        self.assertCountEqual(plan["used"], live)
+        self.assertCountEqual([row["id"] for row in plan["commands"]], [ready, owner])
+
+        data["resources"]["meter"]["rows"][0]["pct_used"] = 100
+        _, limited = self.decide("cycle:live-quota", data)
+        self.assertEqual(limited["commands"], [])
+        for key in (ready, owner):
+            self.assertEqual(limited["decisions"][key]["wait"]["kind"], "quota")
+
     def test_wait_decisions_do_not_emit_commands(self):
         feature = "specs/010-source-owner"
         identity = "prerequisite:environment:" + feature

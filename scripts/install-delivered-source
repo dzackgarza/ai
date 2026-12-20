@@ -52,8 +52,7 @@ SCOPED = {
     'spec-kit/workflows/source-transfer.yml', 'spec-kit/workflows/mathematical-monograph.yml',
     'spec-kit/workflows/research-task.yml', 'spec-kit/workflows/workflow-design.yml',
     'scripts/tests/test_owner_sdd_gate_options.py', 'scripts/tests/test_research_task_workflow.py',
-    'scripts/home-clean', 'scripts/worker-scratch-clean', 'scripts/prepare-tree.sh',
-    'dotfiles/systemd/rclone-vfs.conf', '.github/workflows/tests.yml',
+    'scripts/home-clean', 'scripts/worker-scratch-clean',
     'scripts/tests/test_reclaim.py',
     'dotfiles/systemd/home-clean.service', 'dotfiles/systemd/home-clean.timer',
     'dotfiles/systemd/worker-scratch-clean.service', 'dotfiles/systemd/worker-scratch-clean.timer',
@@ -285,39 +284,6 @@ def install(author, primary, published, changes):
                   f'{target.mode:o} {"installed" if current != target else "verified"}')
 
 
-def install_preparation(primary):
-    target = Path.home() / '.local/state/rack-working-set-cloud-storage-20261209/prepare-tree.sh'
-    source = primary / 'scripts/prepare-tree.sh'
-    if not target.exists() and not target.is_symlink():
-        return
-    unit = Path.home() / '.config/systemd/user/sage-cloud-runtime.service'
-    require(unit.is_file(), f'Missing runtime unit: {unit}')
-    settings = unit.with_name(unit.name + '.d') / 'rclone-vfs.conf'
-    config = primary / 'dotfiles/systemd/rclone-vfs.conf'
-    require(source.is_file() and config.is_file(), 'Missing storage producer sources')
-    require(not settings.parent.is_symlink(), f'Unexpected settings directory: {settings.parent}')
-    if settings.is_symlink() or settings.exists():
-        require(settings.is_symlink() and settings.resolve() == config,
-                f'Conflicting runtime settings: {settings}')
-    if target.is_symlink():
-        require(target.resolve() == source, f'Conflicting preparation link: {target}')
-    else:
-        original = read_target(target)
-        require(hashlib.sha256(original.content).hexdigest() ==
-                '00602e63253e915031b2b5981c5dc9aae48211cfe818f7dad926702a2cbdf2ed',
-                f'Unpublished preparation changes: {target}')
-        with tempfile.TemporaryDirectory(dir=target.parent) as directory:
-            link = Path(directory) / target.name
-            link.symlink_to(source)
-            require(read_target(target) == original, f'Preparation changed: {target}')
-            os.replace(link, target)
-    if not settings.is_symlink():
-        settings.parent.mkdir(exist_ok=True)
-        settings.symlink_to(config)
-    subprocess.run(['systemctl', '--user', 'daemon-reload'], check=True)
-    require(target.samefile(source) and settings.samefile(config), 'Producer link mismatch')
-
-
 def main():
     author = Path(__file__).resolve().parents[1]
     primary = (Path.home() / 'ai').resolve(strict=True)
@@ -327,7 +293,6 @@ def main():
                 f'Invalid checkout root: {root}')
     if 'SPECKIT_WORKFLOW_DIR' not in os.environ and 'SPECKIT_WORKFLOW_RUN_ID' not in os.environ:
         require(author == primary and clean(primary), 'Full installation requires clean primary checkout')
-        install_preparation(primary)
         return 3
     state = native_state(author)
     require(receipt(state, 'audit-contribution', 'gate')['choice'] in ('aligned', 'findings_applied'),
@@ -343,8 +308,6 @@ def main():
                 'Unrecognized native scope cannot perform full installation from dirty or isolated checkout')
         return 3
     install(author, primary, published, changes)
-    if changes.keys() & {'scripts/prepare-tree.sh', 'dotfiles/systemd/rclone-vfs.conf'}:
-        install_preparation(primary)
     return 0
 
 
