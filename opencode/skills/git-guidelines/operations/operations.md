@@ -409,6 +409,20 @@ Use `itree` for governed closure and placement; tree validity is not issue valid
 
 For research issues, apply the mandatory Research preservation rule in `AGENTS.global.md` at every disposition and handoff. Read the full discussion and integrate its substantive mathematical findings at the maintained source owners before closing, transferring, retiring or handing off the issue. Inspect the actual published source, not merely a closure checklist, commit count, comment, or reference to the discussion. Existing source can be reused when it already contains the mathematics; recover missing content rather than creating a duplicate report. Completion requires the original objective as well as preservation; a failed proof attempt or a transfer cannot discharge an assigned proof. This obligation applies even when the issue predates the templates or omits the requirement.
 
+Coherence is a judgment, not a proxy. An issue is incoherent when its own text does
+not hold together as work: claims that contradict each other or the source, a refuted
+premise, or meta-discussion of the issue's own process that leads to no result. Age, length, label count or number of goals is not the test. Repair an
+incoherent issue in place: its body states the valid need coherently, and the text
+that made it incoherent is replaced, since that text actively misleads. Keep every
+correct requirement and all its detail. Never shorten an issue or cut it down to a
+single objective with a single check for the sake of length: its readers are agents
+with large context, and the measure is whether the text is correct and coherent.
+
+An open issue in an archived repository is not irrelevant by default. Triage each one:
+forward-port (still relevant: name the successor repository and link its equivalent
+issue, or file one there) or obviated (name the repository, issue or design that
+replaced it). Archival changes where the work lives, not whether it is needed.
+
 A replacement runner may make a defect of the retired runner moot, but it does
 not answer a study of the quality of the reviews that agents produce. A report
 whose alleged failure never occurred and which has no other intended outcome
@@ -451,6 +465,23 @@ into a second live tracker.
    High-level suggestions for phases are permitted.
 
 7. **No Time Estimates**: NEVER include time estimates.
+
+8. **Environment failures classified by who controls the environment**: Proof of a
+   code defect comes from the repository's CI or a host with its declared toolchain,
+   on current `main`; rerunning in the failing environment does not separate code from
+   environment. A failure that belongs to an environment (a refused network route or
+   API, a missing tool, a denied permission, an unavailable credential) is classified
+   by who controls that environment's configuration, verified from documentation or
+   the environment's own settings:
+   - Owner-controlled (agent and worker sandboxes, bubblewrap CLIs, Actions runners and
+     workflow or container definitions in the owner's repositories, owner-changeable
+     account or environment settings): a defect of that environment, filed on the
+     repository that defines it (`ai` for agent infrastructure) with the environment,
+     the exact refusal, and the configuration change that fixes it, or fixed directly.
+   - Fixed platform policy: an external constraint, recorded once with its workaround,
+     never filed as a defect of any repository or as anyone's work.
+   - Unverified: control is recorded as unknown; neither class is asserted.
+   It is never filed as a defect of the code under test.
 
 **Minimal Issue Template:**
 

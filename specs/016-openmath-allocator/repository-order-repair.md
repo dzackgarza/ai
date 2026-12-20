@@ -5,7 +5,7 @@
 **Starting specification revision**: 4b9bf5d0af3ca6d77222e02da764310af11bd40a.  
 **Current source baseline**: 7c5012e424d315430b2a483d6741805d6934128a.
 
-This contract supersedes FR-004's rule that every `Execution order` heading is `not_ready` and the corresponding `Fields with no mechanical source` rule. Every other allocator requirement, including holds, statements, refusal identity, bindings and current main's producer protections, remains in force. This is one repair contract, not a second feature or workflow.
+This contract supersedes FR-004's rule that every `Execution order` heading is `not_ready` and the corresponding `Fields with no mechanical source` rule. FR-003 and FR-004 of [spec.md](spec.md) (ai#165) now state the order sources: a linked repository-wide order, the ready set of an itree v1 task document, list order. Where ORDER-001, section 4 or section 5 name another selection for leaf-contracts (T001 after the hold, the demand map before implementation), spec.md governs; ORDER-002 onward remain the open obligations of this contract. Every other allocator requirement, including holds, statements, refusal identity, bindings and current main's producer protections, remains in force. This is one repair contract, not a second feature or workflow.
 
 ## 1. Defect and unchanged reproduction
 

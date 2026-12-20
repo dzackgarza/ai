@@ -23,9 +23,9 @@ commit declares it with `SPECKIT_TRIVIAL=1 git commit`. Select the research
 programme workflow for an assignment in the mathematical programme before
 applying the prose or software routes. Select other prose assignments under
 [Writing workflow](#writing-workflow); general software work uses `owner-sdd`. Under
-`owner-sdd`, an assignment to update only one
-artifact does not authorize product implementation: use `design-source` for
-product behavior design or specification, and `source` for other source edits. A pure
+`owner-sdd`, the `intake` gate defines the `design-source` and `source` routes
+for an assignment to update only one artifact; neither authorizes product
+implementation. A pure
 question without a work assignment requires an answer, not a workflow run.
 No agent may decide that a repository is too unusual or insufficiently
 initialized to use Spec Kit.
@@ -50,7 +50,7 @@ to invent a feature, issue, separate plan, or unrelated repository setup.
 
 ### Native Git checkpoints
 
-New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph` and `decompose` runs in `dzackgarza/chat-on-steroids` (or a repository
+New `owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`, `decompose` and `workflow-design` runs in `dzackgarza/chat-on-steroids` (or a repository
 explicitly configured with `git config speckit.nativeGit true`) own their Git
 commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
@@ -66,7 +66,32 @@ another agent's staged or unstaged change to a path that the merge does not
 change stays as it was. A conflict, or a local change to a path that the merge
 changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
 `main` contains the published commit.
+
+An Open Math project keeps its GitHub credentials in the platform, and shell
+`git push` has none there. The push step recognizes such a project from its
+layout: the checkout is the attached repository `projects/p-<id>/repo` or lies
+inside it. The attached repository must have a remote that names the owned
+GitHub repository. There, when the owned `main` lacks the checkpoint commit
+after the fetch and merge, the step runs the repository's pre-push hook with
+the ref line of a shell push, then stops and prints what the holder does next,
+in order:
+
+```text
+git -C <attached repository> fetch <checkout> <commit>
+github_push {"branch": "main", "commit": "<commit>"}
+speckit-flow resume RUN_ID
+```
+
+The first line appears only when the checkout has its own object store (a
+separate clone such as `.workers/50`), because the platform pushes from the
+attached repository. The second line is a call of the platform's agent tool,
+not a shell command. On resume the step fetches the owned `main` and accepts
+only when it contains the commit.
+
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
+A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
+`plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
+Its `implement` stage edits workflow definitions, which keep their own commit rule.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
 `just install` when the repository defines an `install` recipe. The agent does not ask
@@ -109,9 +134,22 @@ Paths: recording/**
 ```
 
 Give roots `[]`. Use `"T001"` for a local prerequisite. A qualified reference
-requires one local provider with the owning issue URL in its title. If the
-work unit is not a directory, write the repository-relative feature directory
-to the run's `feature` file before the tasks or analysis gate advances.
+requires one local provider with the owning issue URL in its title.
+
+The `prerequisites` field is the only statement of order. Planning exists to
+turn every need of the work into work: a need that no task of the plan meets
+yet (data, an install, a tool or connector, a review, a missing
+specification, or work in another repository) is a task of the plan that
+addresses it, listed as a prerequisite of each task that needs it. Work in
+another repository is a local task that files the receiving feature in that
+repository, or links its existing feature, in the issue tree, and is accepted
+on that feature's delivered result; it is dispatched like any other task. A
+difference between versions of a source or a tool is a reconciliation task,
+never a condition on the work that uses the source. A plan never records such
+a need as something its tasks wait for or cannot do, in a field or in prose.
+
+If the work unit is not a directory, write the repository-relative feature
+directory to the run's `feature` file before the tasks or analysis gate advances.
 Convert old lists during planning. Check the actual dependencies with the
 [execution order check](#execution-order-check).
 
@@ -128,7 +166,9 @@ List order breaks ties. Every prerequisite outside the unit must be checked
 in `HEAD`. The commit repeats this check. If no unit is ready, the command
 names unfinished prerequisites and leaves the run unbound. Have the owning
 run land the provider, then bind again. A review can return work by inserting
-one unchecked unit before the end marker. Bind it before editing.
+one unchecked unit before the end marker. Bind it before editing. Once the
+run's assigned tasks are checked, the commission that admitted them admits
+this returned unit.
 
 The agent stages its changes and its
 task checkboxes and lists its files in `commit-paths.txt`. Alternatively,
@@ -194,14 +234,9 @@ There is one shared Frontier extension and skill installation, owned by
 `~/ai/spec-kit/extensions/frontier-simplify/`. The shared workflow executes
 its command instructions at the matching stages, regardless of whether the
 owning project has an extension registry. Do not install separate copies of
-Frontier in each repository.
-
-| Native stage | Required shared command |
-| --- | --- |
-| Before plan | `commands/speckit.frontier-simplify.plan.md` |
-| After tasks | `commands/speckit.frontier-simplify.plan.md` |
-| Before implement | `commands/speckit.frontier-simplify.audit.md` |
-| Before converge | `commands/speckit.frontier-simplify.audit.md` |
+Frontier in each repository. The gate message of each stage that runs a
+shared command names the command (in `owner-sdd`: `plan`, `tasks`, `execute`
+and `converge`).
 
 Read and apply each command for an author stage in the current agent;
 respect its stated scope.
@@ -236,6 +271,17 @@ configuration or per-repository Frontier copy is needed. Read
 `~/ai/AGENTS.global.md` and resolve required skills using `skill-cli`.
 Verify the commands in the actual worker shell before starting the native
 workflow. Missing installation is a prerequisite, not a bypass.
+
+The shared itree worker in GitHub Actions
+(`dzackgarza/ai-review-ci/.github/workflows/_opencode.yml`) runs the same
+script with `OPENMATH_RESEARCH_IMAGE=job` and `GH_TOKEN` set to the job token.
+A `sage` profile job already runs inside the published research image, and
+the other profiles need no Sage, so the script then installs no image
+launchers and does not require an unpacked image cache; the launchers would
+otherwise shadow the image's own `sage` and `lean`. The job token is the
+existing GitHub authorization there; the project-home hosts file of
+`openmath-gh-login` does not exist in a job. The default,
+`OPENMATH_RESEARCH_IMAGE=launchers`, is the team VM behaviour above.
 
 ## Single entry point
 
@@ -273,8 +319,31 @@ speckit-flow start --workflow openmath-orchestrator CYCLE_ID
 speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
 speckit-flow next RUN_ID
 speckit-flow advance RUN_ID OCCURRENCE_ID RESULT
+speckit-flow receive RUN_ID
 speckit-flow list
 ```
+
+`receive` takes a run paused at an `await-*-review` gate. That gate's message
+prescribes its result: `received` (or `reviewed`) once the review run wrote
+`receipt.json` into the frozen review directory, and the consumer step after
+the gate reads and checks the verdict. `receive` finds that directory from
+the gate's completed `prepare-*-review` step and advances the gate with that
+result. It refuses, naming the directory, while `receipt.json` is absent, and
+it refuses while another checkout of the lane index holds a state of the same
+run, so a stale copy never consumes a receipt twice. An
+OpenMath cycle sends the idle holder of a `review_issued` lane
+`speckit-flow receive RUN_ID || speckit-flow next RUN_ID --holder CHAT`, so
+a refusal hands the run to its holder and, after two handovers, the lane is
+`stalled` and goes to recovery.
+
+A cycle that cannot deliver a recovery action (the upload, its readback or
+the send fails) records an `uncertain` wait and retries in the next cycle.
+When the same operation fails again, the cycle files the cause as one open
+issue in dzackgarza/ai, found again by the digest in its title, and the
+wait carries that issue's URL as `filed`; `check-returns` refuses a
+repeated uncertain wait without it. Each stalled item therefore ends a cycle
+delivered to a live holder, deferred behind an older lane of that holder, or
+waiting on a routed and filed cause.
 
 For an assignment requiring a run under [Mandatory scope](#mandatory-scope-and-initialization),
 start or recover it before doing the assigned work. Read the returned gate or use
@@ -309,11 +378,16 @@ criteria, and evidence before retiring the old tracker.
 
 Every `.yml` file in this directory is a shared workflow; its file stem is the
 identifier that `--workflow` accepts. `start` reuses an existing run of the
-selected workflow for the same identity, including a completed run. One
+selected workflow for the same identity, including a completed run. A
+completed `review` run is reused only while `request.json` in its request
+directory has the digest that the run judged; after a re-freeze with a new
+digest the same command starts a new review run. A completed or aborted
+`systemic-investigation` run is not reused: when every investigation of the
+identity is completed or aborted, the same command starts a new investigation. One
 identity can have a run in each workflow. GitHub issue URL and shorthand
 normalize to the same key. A new run
 requires a genuinely new authorized work unit or revision (use its distinct
-stable identity). Do not create a new run just because a conversation
+stable identity), except as stated above for review and systemic-investigation runs. Do not create a new run just because a conversation
 ended. If multiple existing runs make identity ambiguous, inspect evidence
 and select the authoritative run ID explicitly.
 
@@ -322,9 +396,10 @@ the actual requirements and current evidence. The graph selects the stages of
 each route. The gate messages state the obligations of each stage, including
 the bug route's reproduction before correction and the reuse of verified
 evidence. A pure question is not an execution assignment (see
-`AGENTS.global.md`). A spec-only or planning-only request does not authorize
-product implementation; the graph does not yet encode the planning-only case
-([ai#152](https://github.com/dzackgarza/ai/issues/152)).
+`AGENTS.global.md`). On the planning routes, the `authorization` gate
+records whether the assignment authorizes implementation or planning only. A
+`plan_only` run ends when its planning artifacts are reviewed, committed and
+pushed; the graph skips execution and delivery for it.
 
 ## Resuming an assignment
 
@@ -349,7 +424,7 @@ requires.
 **Three kinds of work.**
 
 - Plan-only work stops when the plan is delivered. It authorizes no
-  implementation.
+  implementation. The `authorization` gate of `owner-sdd.yml` records it.
 - Software work with an accepted plan goes to execution with no further
   approval.
 - Mathematical proof work needs the completed statement run (`research-plan`)
@@ -414,10 +489,15 @@ delivery verification. The `incomplete` step of
 
 ## Systemic investigation and repair commissions
 
-Run `speckit-flow start --workflow systemic-investigation OWNER/REPO#ISSUE` when a
-reported defect has no established cause or owner. One investigation may coexist
-with one implementation owner for the same issue. Repeated start reuses the
-existing investigation. The `intake` stage binds the issue. The
+Run `speckit-flow start --workflow systemic-investigation WORK_UNIT` when a
+reported defect has no established cause or owner. WORK_UNIT is the issue
+(`OWNER/REPO#ISSUE`), or the work unit that a commission refusal names, such as
+`qc-compliance-dataset` or `design:specs/FEATURE:INTERVENTION`. One investigation may
+coexist with one implementation owner for the same work unit. Repeated start reuses
+the existing unfinished investigation; after an investigation completes or is aborted, the next start
+creates a new one, which seals its own commission for the later assignment. The
+`intake` stage binds the issue; for a work unit that
+is not an issue, the commission names the existing issue that records the work. The
 `isolate-root-cause` stage writes typed incident, configuration, claim and owner
 records from raw evidence. Author labels such as decisive and confidence text are
 not predicate inputs.
@@ -436,13 +516,32 @@ binding or checkpoint mutation: `owner-sdd` execute, the writing draft route,
 source-transfer, mathematical-monograph develop-subject, research-task scout and
 execute-task, workflow-design implement, later implementation, convergence and
 delivery transitions, and the CLI holder, bind, prepare and advance boundaries.
-An uncommissioned issue takes the investigation route. Hourly, decompose,
-review and research-plan starts remain outside this predicate.
+An uncommissioned issue takes the investigation route. A refusal names one command.
+It is `speckit-flow next` of an investigation of the work unit, its issue or its
+feature that has not sealed a commission, or the start of the first investigation.
+When each such investigation already holds a sealed commission for another
+assignment, the refusal names `speckit-flow start --workflow systemic-investigation
+WORK_UNIT` with the refused run's own work unit (`specs/FEATURE:TASKS[:PATH]`).
+A matching sealed commission admits the run while other investigations of its issue
+stay unfinished. After an investigation completes, its sealed commission admits only
+an open repair run whose earlier completed guard result names the same commission
+digest; every other identity and delivery match condition still applies. It cannot
+admit a completed or aborted repair run or brand-new unrelated work, which follows
+the new-investigation route above. When the feature's `tasks.md` links the issue, one commission that names the issue
+and several tasks admits each run of those tasks in its workflow, so a group of
+sibling runs needs one investigation for each workflow. Hourly, decompose,
+review and research-plan starts remain outside this predicate. A commission
+whose assignment names tasks admits every unit whose tasks it names, so one
+commission covers each unit of its assignment in turn; an assignment without
+tasks admits any unit of its feature.
 
 ## Repository issue cycle, reaper and migration gate
 
 `repository-issue-cycle.timer` starts `repository-issue-cycle.service` every hour
-in `/home/dzack/ai`. The service holds one flock across reap and wake and appends
+in `/home/dzack/ai`. One cycle completes in about 30 minutes. An agent whose
+next step needs a cycle starts one on the host with
+`systemctl --user start repository-issue-cycle.service` and reads its log and
+GitHub result in that window; it does not wait for the timer. The service holds one flock across reap and wake and appends
 its log. `scripts/repository-issue-cycle-reap wake` classifies empty, paused,
 active and actionable intake before it creates a session. Genuine empty intake
 creates no session and no run and returns no successful empty result. Wake
@@ -463,18 +562,27 @@ enablement needs the recorded assert-migrated receipt at
 `.specify/workflows/runs/1012aa27/assert-migrated-receipt.json`: decision
 `enable-general-timer`, old roots inactive and archived, zero unfinished owned
 automations, returns consumed or replacements live, and attended, unrelated work
-and source preserved. `just install` refuses `repository-issue-cycle.timer`
-enablement without that receipt. The scoped installer refuses a timer delivery
-without it.
+and source preserved. Without that receipt, `just install` withholds only the
+first `repository-issue-cycle.timer` enablement, names it and the receipt path
+on stderr, and completes the rest of the installation. The install helper
+`scripts/install-delivered-source` installs a delivered timer unit without it;
+enablement stays under that receipt gate.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside the OpenMath units in
-`~/.config/systemd/user`, reloads the user manager and enables the timers. The
+`~/.config/systemd/user`, reloads the user manager and enables the timers. It
+links and enables `openmath-cycle.timer` only on the production host of the
+OpenMath cycle (`openmath_host` in the justfile, `racknerd-dd7c4e1`); on any
+other host it links `openmath-cycle.service` alone. The
 scoped installer enrolls the delivered systemic, commission, permission,
 repository-cycle, reaper and OpenMath reconciliation paths. It installs only
 native attributable revisions with matching trees and reconciles primary work
 under the existing safeguards. An unrecognized scope does not install from a
-dirty or isolated checkout.
+dirty or isolated checkout. For a path whose primary `HEAD` contains the
+publication with the path unmodified, it reports the path `verified` and writes
+nothing. For every other path it reconciles the run's own intervals in ancestry
+order; a commit of another run between two attributable commits splits the
+intervals and is not installed by this run (dzackgarza/ai#188).
 
 Run `3ca1955b` alone owns the service-spawn environment-source mechanism. This
 feature reports that dependency and makes no host-wide authenticated recovery
@@ -640,8 +748,9 @@ consistent spec as evidence of a reviewed product design.
 ## Plan review
 
 `owner-sdd` extends Spec Kit's [review-plan gate](https://github.com/github/spec-kit/blob/v1.4.4/workflows/speckit/workflow.yml#L57-L73)
-with independent review and repair. A third `repair` leaves the plan
-unapproved. Follow the [loop bound procedure](#artifact-analysis-and-delivery).
+with independent review and repair. The `plan-review-loop` allows three
+reviews; `plan-not-approved` fails the run when the last one is not `approve`.
+Follow the [loop bound procedure](#artifact-analysis-and-delivery).
 Use [Reviewer invocation](#reviewer-invocation).
 Substitute only the checkout, run ID and feature directory in the prompt.
 For a follow-up, append only the paths of earlier reports.
@@ -681,8 +790,17 @@ A missing provider, a cycle or a provider that cannot land in time is a
 holding finding in planning and at least HIGH in artifact analysis. A later
 issue naming the work does not make it available. Correct the order or unit
 boundaries at their owner, preserving the full acceptance and completed work.
+A missing provider is corrected by adding the task that provides it, in
+another repository through the routing task of
+[Native Git checkpoints](#native-git-checkpoints), never by a wait in prose.
 For `owner-sdd`, compare every required capability with the declared itree
 prerequisites. The graph check can only see edges the planner recorded.
+The converse holds too: each declared prerequisite names the capability that
+the consumer uses from its provider, from the consumer's own text and
+acceptance. A prerequisite whose provider supplies nothing that the consumer
+uses is a holding finding; the correction deletes the edge. The format already
+refuses a prerequisite that is not a task, so an edge between two real tasks
+that the work does not need can only be found here.
 
 For a frozen feature run that predates plan review, retain its identity
 and obtain this review before the next task generation or implementation
@@ -691,47 +809,24 @@ Return a defective plan to its planning owner for correction.
 
 ## Artifact analysis and delivery
 
-The analysis loop has at most three analyses. The first is a full analysis.
-Apply the necessity and cost standard in [Review findings](#review-findings)
-to each analysis, starting from the owner's original request and pre-change
-rules rather than treating newly proposed requirements as authority. Each later
-analysis is a check of the repair: a fresh independent reviewer reexamines the
-premise of each earlier CRITICAL or HIGH finding, marks it corrected, withdrawn
-or open with evidence, and checks for contradictions introduced by the repair
-diff. A finding holds the loop open only when it meets that standard, is
-CRITICAL or HIGH and an edit of the artifacts can close it. The author may
-resolve a finding by removing unnecessary machinery while preserving the original
-requirements. If independent evidence shows the finding was unsupported and the
-artifact needs no change, return that evidence for reanalysis without inventing an
-edit; the next reviewer may withdraw the finding and the loop may converge.
-The author corrects a MEDIUM or LOW finding immediately when a short edit closes it. Each other MEDIUM or LOW
-finding becomes one row of `debt.md` in the feature directory, the ledger of
-technical debt of the feature. A finding whose only remedy is to do an open
-task belongs to execution only when the [execution order check](#execution-order-check)
-shows that the task can land before its first use. Correct an impossible
-order in planning before continuing, including after the third analysis.
-A finding that only the owner can decide goes to the owning issue.
-When the third analysis returns a
-finding that holds the loop open, the author gives each open finding its
-owner at the `analysis-not-converged` gate and continues the run. A run that
-failed at a loop bound retains its work unit and evidence. After diagnosing and
-correcting the cause of nonconvergence, explicitly continue the same assignment
-with `speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
-using the predecessor's exact identity and workflow. Ordinary `start` returns the
-existing run; `next FAILED_RUN_ID` resolves to its linked successor. Do not reset
-an exhausted counter by inventing a new work-unit identity. All
-applicable routes execute their own substantive work, verify convergence,
-review contribution alignment, and deliver the requested result. The native
-loop is:
+`owner-sdd` owns both loops. The `analysis-loop` runs at most three analyses.
+The `analyze` gate message states the full first analysis, the later checks of
+the repair, which findings hold the loop open, the `debt.md` ledger, the rule
+for findings whose remedy is an open task, and owner decisions. After a third
+analysis that still holds the loop open, the `analysis-not-converged` gate
+assigns each open finding its owner and the run continues. The `delivery-loop`
+runs execute, converge, audit-contribution and deliver; a finding at any of
+the last three returns to execution, and `delivery-not-complete` fails the run
+after 10 passes without verified delivery. The gate messages state the
+obligations of each stage.
 
-    execute -> converge -> audit-contribution -> deliver
-
-A finding at convergence, contribution alignment, or delivery returns to
-execution. In particular, functional convergence alone cannot reach delivery.
-An earlier audit remains usable only while its relevant contribution and
-requirement bytes remain unchanged. The native loop guard fails the run
-after 10 passes without verified delivery; no iteration count is acceptance
-evidence.
+**Loop bound procedure.** A run that failed at a loop bound retains its work
+unit and evidence. After diagnosing and correcting the cause of
+nonconvergence, explicitly continue the same assignment with
+`speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
+using the predecessor's exact identity and workflow. Ordinary `start` returns
+the existing run; `next FAILED_RUN_ID` resolves to its linked successor. Do not
+reset an exhausted counter by inventing a new work-unit identity.
 
 ## Task decomposition
 
@@ -849,7 +944,9 @@ speckit-tasks. Each subtask has:
   or the lemma that it proves.
 The cut follows the diagnosis. Several concerns give one subtask for each
 concern. An unproved prerequisite or a missing interface becomes the first
-subtask, with its own acceptance. A research unknown gives first a bounded
+subtask, with its own acceptance; when another repository owns it, that
+subtask files or links the receiving feature there and is accepted on its
+delivered result. A research unknown gives first a bounded
 investigation whose acceptance is a decided question with its evidence, and
 then the remainder with the original acceptance; when the remainder is still
 too large it is decomposed again after the investigation lands. The step at
@@ -991,25 +1088,23 @@ with the reason for any other entry. Each field has one source:
 
 | Field | Source |
 | --- | --- |
-| Unit | `itree next OWNER/REPO --json` |
-| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue |
-| Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
-| Task | The first unchecked task of the feature's `tasks.md` at the head, in list order; a task list with a heading that contains `execution order`, in any case, has no list order |
+| Unit | `itree next OWNER/REPO --json`; when it exits nonzero, its diagnostic is the `tree_error` reason |
+| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue; when no `spec.md` has that line, the unit is the issue itself, its open runs are the lane entries whose work unit is the issue, and its start is `speckit-flow start --workflow owner-sdd [--supersede RUN] --holder CHAT OWNER/REPO#N`. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
+| Readiness | The lane entries whose `feature` is the feature, refused starts excluded. An open run with a holder holds its own tasks (a prose run its artifact), not the feature; [Allocator.tla](allocator/Allocator.tla) models which are held and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
+| Task | The first candidate that no open run holds. The candidates: the first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of each ready unit, as `speckit-flow assign` computes them; otherwise each unchecked task of the feature's `tasks.md` at the head, in list order, whose `After` clause (`**After:** T001–T002.`) names no unchecked task |
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
 | Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
-| Domain | The one `domain` of the feature's runs in `bindings.json` |
+| Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
 | Allocation | `research-review.py authorize` of the fields above |
 
 The allocator refuses a field that has no source: the domain of a feature that
-has no run; the Lean project, statement module, proposition, solution module
-and budget of a mathematical domain; the feature, authority and plan revision
-of a unit whose feature has no `Authority:` line or whose issue has no planning
-acceptance; the order of a task list with an `execution order` heading; the
-artifacts of a task with no artifact range under a plan that names a prose
+has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
+and budget of a mathematical domain; the authority and plan revision of a feature whose issue has no planning
+acceptance; the artifacts of a task with no artifact range under a plan that names a prose
 workflow, or a plan naming more than one prose workflow for that allocation.
 
 The allocator uses the existing rack review authority to authenticate the
@@ -1087,6 +1182,14 @@ export targets match the native `builtinTargets` and `primitiveTargets` in
 and [Lean 4.37.0-rc2](https://github.com/leanprover/lean4/blob/v4.37.0-rc2/src/lake/Lake/CLI/Check.lean#L633-L693).
 Statement checking and proof comparison use native exit status with `--paranoid`;
 their raw output is retained in logs. The active project's `.lake` is preserved.
+
+On the Open Math OS VM (verified 2026-12-17) AppArmor's `bwrap-userns-restrict` profile
+permits one `bwrap` level only, and Lake starts one `bwrap` per kernel. The `lake` launcher
+of [`docker/sage-image.py`](https://github.com/dzackgarza/sage/blob/develop/docker/sage-image.py)
+(dzackgarza/sage#56, from `60f71761`) therefore runs `lake check --from-export` and
+`lake comparator` with both `--*-from-export` flags on the host with the image's toolchain,
+so Lake's own sandbox is the only level; every other `lake` command runs in the image. Run
+these checks through that launcher on the VM. Do not use `--inadvisably-no-sandbox`.
 
 Allocation commands run on rack and start commands in the existing worker's actual
 workspace. The allocator sends the exact binding with the start command.
@@ -1374,10 +1477,17 @@ Never reopen a delivered task, or resume an owner-paused project.
 ## OpenMath orchestration
 
 The research driver runs [openmath-orchestrator.yml](openmath-orchestrator.yml).
-Each pass of its loop names the state of one lane and performs the one action
-that the state has in the graph: start a review run, resume an idle author,
-repair a failed engine step, record an unsettled proposition for the feature's
-planning authority, or start a ready task. The driver reads lane state from the
+The model chooses no branch. `collect` reads each lane's plain fields; the
+`answer` gate asks only the typed questions that need reading or judgment
+(bool, enum, locator, text, each with an evidence locator); `select-lane`
+([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
+command lines from those answers, with the daily disk pass; `act` runs them
+all in one pass, one send per chat, with runs in one checkout held back only
+when they write the same files. Held runs take the same form: `recover` asks
+what the holder's return achieved, the obstacle, the next source and the files
+written; `compose` computes each send or wait and its recovery.md;
+`check-dispatch` checks them; `dispatch` sends them. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this
+decision procedure; `just check-orchestrator-model` runs TLC on it. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
 `~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and
 reclaim report in one call. `speckit-flow allocate` then computes, once per
@@ -1425,6 +1535,21 @@ uncommitted or untracked file, and a HEAD on a remote branch. It writes
 `.specify/workflows/reclaim.json` beside the lane index: the time, the
 worktrees removed, each worktree kept with the reason, and the free bytes.
 
+A lane whose run is blocked or ended on a prerequisite that it cannot produce
+waits with kind `prerequisite`, and the cycle assigns the prerequisite to an
+agent. `select-lane` decides one `systemic-investigation` run per repository,
+owner and scope, with the work unit `prerequisite:OWNER:SCOPE` (SCOPE is the
+lane's feature, or its work unit when it has no feature). It sends the start
+to a free idle chat of the project, or to a new chat when none is free and
+the VM is under its agent ceiling. The printed text names each waiting run,
+its operation, the owner and the attempt number. A later cycle finds the open
+run by its work unit in the lane index and serves it as an ordinary lane.
+When the index lists no such run and the prerequisite is still unavailable,
+the cycle starts the next attempt in another chat and names the earlier
+attempts. When the driver answers that the prerequisite is available, the
+waiting run gets its resume line, or its holder is recovered and the hold path
+asks its questions again. The cycle writes no comment for a prerequisite.
+
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
@@ -1440,6 +1565,26 @@ records a concrete action before a successful pause. Empty preflight creates no
 session and no run. An operation-fit or operation failure goes to the environment
 owner while independent lanes continue. No percentage of free disk gates ordinary
 writing.
+
+The wake (`scripts/openmath-cycle-reap wake`) decides before each session
+whether one starts, and posts the decision to the cycle results issue once for
+each distinct result:
+
+- It starts nothing from source that differs from `HEAD` at its start. When a
+  tracked file under `scripts/` or `spec-kit/workflows/` of the ai checkout
+  (tests excepted) differs from `HEAD` after the pull, the wake runs none of
+  it, names the paths and fails. An edit made while a session runs is not
+  seen until the next wake; dzackgarza/ai#159 owns a deployed checkout.
+- A measuring command (the lane snapshot, the allocation, the meter) has a
+  300-second bound. At the bound the wake stops the command's process group
+  and fails; the posted failure names the processes that the command left
+  running and, for each one that waited for a lock, the process that holds it.
+- With an actionable preflight it reads `openmath-status meter`. When a row
+  reads 100 % or more, the wake starts no session, posts `none started` with
+  each such row and its reset time as the meter gives it (`None` when the
+  meter gives none), and ends successfully. Each wake
+  reads the meter again, because the window can reset before the stated time.
+  A provider refusal that the meter does not show still fails its session.
 
 ### Lane index
 
@@ -1519,7 +1664,10 @@ and TikZ” selects `source-transfer`. “Develop a monograph on the assigned
 subject for this reader” selects `mathematical-monograph`. Both use the same
 mathematical skills and policies where applicable. A delegated independent
 reader stays in the author's existing run. Existing runs retain their frozen
-graphs, including the former `writing` transfer route.
+graphs, including the former `writing` transfer route. A prose run that is
+still paused at its intake gate, with no step result other than `intake`, has
+done no work: when intake names another prose workflow, start that workflow
+with `--supersede RUN_ID` and the same work unit.
 
 Start with `speckit-flow start --workflow WORKFLOW WORK_UNIT`. The normal
 `next`, `advance`, `block`, `unblock`, `resume` and `list` commands apply.
@@ -1694,6 +1842,15 @@ for actual acceptance obligations remains required. Reassess earlier reviewers' 
 author's. Do not require an artifact edit to withdraw a disproved finding, and do not
 withdraw a finding merely because the warranted correction is inconvenient.
 
+**No added requirements.** A finding does not add a requirement, task or gate
+that no sentence of the request, rule or specification calls for. A runtime or
+environment gate (a running installation, a live service, a connector, a
+particular version) is never added where static evidence decides the question:
+documented source, a published interface or the code itself. A check of
+documented methods is static analysis of their source and documentation, not a
+reconciliation against a running system. A finding that adds such a gate is
+withdrawn, and a plan task that came from one is deleted.
+
 **Score.** The reviewer answers two questions for each finding, each with
 yes or no and one line of evidence:
 
@@ -1746,11 +1903,13 @@ one-shot without becoming an orchestrator. Retain the returned run ID and
 retrieve the completed answer using `agents action=status run_id=ID`.
 See the [one-shot contract](https://github.com/dzackgarza/chat-on-steroids/blob/main/docs/workstream-execution-contract.md#one-shot-agents).
 
-If the rack service is unavailable, fails or times out during dispatch or
-report retrieval, use a fresh independent subagent for that review. Start
-it without conversation history (`fork_turns="none"` in Codex). Give it the
-same fixed prompt or native review command and evidence locations. Record
-the service error and subagent ID with the review evidence. The subagent
+If the session has no rack connector, or the rack service is unavailable,
+fails or times out during dispatch or report retrieval, use a fresh
+independent subagent for that review. An absent connector is never the
+blocker of a review. Start it without conversation history
+(`fork_turns="none"` in Codex). Give it the same fixed prompt or native
+review command and evidence locations. Record the service error, or the
+absent connector, and the subagent ID with the review evidence. The subagent
 takes over that review. A late service reply cannot replace its verdict.
 If neither route returns a complete review, delivery remains blocked.
 
@@ -2102,9 +2261,28 @@ requested interactive session. A failing
 requirements checklist calls for correction at its owner, not permission to
 ignore the problem. Required hooks still execute within the authorized stage.
 
-A genuinely unmet external dependency is a blocked state, not a successful
-stage. Persist the specific evidence at the existing owner and run the
-command returned by `next`:
+A question that the request, the specification or the repository's rules
+answer is not put to the owner, in a block reason or in a report.
+
+An agent never ends its turn while its own next step is pending. A step that
+depends on an event (an hourly cycle, a CI run, a deploy, a timer) stays the
+agent's: it causes the event itself (for the hourly cycle, it starts the
+service as [Repository issue cycle](#repository-issue-cycle-reaper-and-migration-gate)
+states; for CI, it dispatches the workflow), reads the result within the
+event's known duration, and on failure revises the fix and repeats. A result
+that does not arrive within that duration is a defect to diagnose at once. A
+report or status that names a check the agent will make later, with no event
+that it started, fails review: the check is unfinished work.
+
+A need that a task can meet is never a blocker. Data, an install, a tool or
+connector, a review, a missing specification and work in any of the owner's
+repositories become tasks of the plan, as
+[Native Git checkpoints](#native-git-checkpoints) states; a review whose rack
+route is unavailable takes the subagent route of
+[Reviewer invocation](#reviewer-invocation). A genuinely unmet external
+dependency, one that no task in the owner's repositories and no agent can
+meet, is a blocked state, not a successful stage. Persist the specific
+evidence at the existing owner and run the command returned by `next`:
 
 ```sh
 speckit-flow block RUN_ID OCCURRENCE_ID 'Specific unmet prerequisite and evidence'
@@ -2200,7 +2378,44 @@ A Spec Kit constitution should normally include:
   feedback loop runs, from day one -- setup, fixtures, construction, nested work. Keep the
   records durably and ship them with the repo. Include enough run, revision, environment,
   and input context to compare measurements. Without these records a slow loop is found
-  only after it has wasted the time that they exist to save.
+  only after it has wasted the time that they exist to save. The shared contract, in full in
+  [ai feature000](../../specs/000-feedback-loop/spec.md) (FR-005 to FR-010 and *Storage,
+  retention, coverage and owners*):
+  - *Storage and retention.* Finalized records are tracked JSONL files under
+    `records/timing/` of the repository whose work they measure, kept as ordinary
+    repository history with no expiry or pruning. Until the next authorized workflow
+    publication they wait in the existing pending stores (the Git common directory,
+    including the `ai-test-focus` logs and hook `hooks.jsonl`, or the run workspace: ignored
+    worktree stores such as `.ai-review-ci/python/pytest-history/`, or a CI job's workspace); the
+    publication carries them at its evidence cut, and later observations wait for the next
+    cut; where the workflow owns its Git checkpoints, the native checkpoint stages every
+    finalized pending record of its cut, whichever run or worktree produced it, and the agent
+    lists only its own paths (AI T004 amends *Native Git checkpoints* to match) ([ai feature000 *Storage*](../../specs/000-feedback-loop/spec.md#storage-retention-coverage-and-owners)).
+    CI artifacts only transfer records. No recorder commits; no
+    archive service.
+  - *Coverage.* Each test, build step, setup, fixture, construction and nested computation
+    is its own observation, in every profile, through that profile's native tool. A parent
+    interval never stands in for a child. A profile with no recorder records nothing, and
+    its current-state row says "not recorded" and names the owner that adds one (per profile,
+    in feature000 *Storage, retention, coverage and owners*).
+  - *Context and results.* Source revision and dirty state, tool and environment versions,
+    run, parent and child identities, each child's relevant operation and input identity,
+    and selected environment names with presence and value fingerprints (unset distinct
+    from empty; raw values never persisted, including in diagnostics). Each interval states
+    its observed endpoints; native result, interruption and observation loss stay
+    distinct. A missing measurement stays missing: no invented end, duration or success.
+  - *Callers.* Recording observes each focused or CI caller's own command, launch errors,
+    output, result, bound and cancellation without changing them, adds no performance
+    threshold, and keeps capture of descendants that outlive the caller pending until
+    their real terminals.
+  - *Reader.* The existing positional reader, ai-review-ci
+    `tool-artifacts/scripts/pytest_history.py records/timing/ [SUBSTRING ...]`, must show
+    local pending runs together with published history, without a rerun, manual archive or
+    forced publication.
+  - *Owners.* ai feature000 names the implementers of the shared recorder, reader and
+    publication, the owner of each profile's recorder and the owner of the restricted
+    implementer view. An implementation document that keeps timing history out of Git
+    describes pre-contract state, not this rule.
 - **Timing triage.** For any timing problem, measure first and keep a triage burndown table
   before optimizing anything: operation, cost per call, multiplicative factors, aggregate
   cost, priority, proposed remedy, remaining measured cost. Price work as cost per call times

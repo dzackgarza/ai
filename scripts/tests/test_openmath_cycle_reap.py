@@ -1,12 +1,209 @@
 import json
-from pathlib import Path
+import os
 import runpy
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Self
 
 SCRIPT = Path(__file__).resolve().parents[1] / "openmath-cycle-reap"
+
+
+def git(*argv: str, cwd: Path) -> str:
+    return subprocess.run(
+        ["git", "-c", "core.hooksPath=/dev/null", *argv],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def ai_checkouts(root: Path) -> tuple[Path, Path]:
+    """An origin with one commit and a clone of it standing in for the host ~/ai."""
+    origin = root / "ai-origin"
+    origin.mkdir()
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "user.email", "fixture@example.invalid", cwd=origin)
+    git("config", "user.name", "fixture", cwd=origin)
+    (origin / "graph.yml").write_text("version: 1\n")
+    git("add", "graph.yml", cwd=origin)
+    git("commit", "-q", "-m", "first", cwd=origin)
+    clone = root / "ai"
+    git("clone", "-q", str(origin), str(clone), cwd=root)
+    git("config", "user.email", "fixture@example.invalid", cwd=clone)
+    git("config", "user.name", "fixture", cwd=clone)
+    return origin, clone
+
+
+def executable(path: Path, body: str) -> Path:
+    path.write_text(f"#!{sys.executable} -IS\n{body}")
+    path.chmod(0o755)
+    return path
+
+
+def meter(root: Path, week: float, reset_at: str) -> list[str]:
+    """The provider meter with one fixed reading, in the form `openmath-status meter` prints."""
+    reading = {
+        "captured_at": "2026-12-18T16:09:21.217187+00:00",
+        "team": "o-83ee936b-2fce-4b8e-8fe3-47a0d304034f",
+        "rows": [
+            {
+                "identifier": "OpenMath (5h)",
+                "pct_used": 0.0,
+                "reset_at": None,
+                "limit_usd": 500.0,
+            },
+            {
+                "identifier": "OpenMath (7d)",
+                "pct_used": week,
+                "reset_at": reset_at,
+                "limit_usd": 500.0,
+            },
+        ],
+    }
+    (root / "meter.json").write_text(json.dumps(reading))
+    return [
+        str(
+            executable(
+                root / "openmath-status-meter",
+                f"print(open({str(root / 'meter.json')!r}).read())\n",
+            )
+        )
+    ]
+
+
+def actionable_fleet(root: Path) -> tuple[Path, Path]:
+    """Stand-ins for openmath-lanes and speckit-flow allocate that report one paused lane and one ready repository."""
+    snapshot = {
+        "dzackgarza/sage": {
+            "chats": [{"chat": "chat-a", "state": "idle", "queued": []}],
+            "lanes": {".": [{"run_id": "abc12345", "state": "paused"}]},
+            "bindings": {".": []},
+        }
+    }
+    allocations = {
+        "dzackgarza/sage": {"state": "ready", "feature": "specs/001-fixture"}
+    }
+    lanes = executable(root / "openmath-lanes", f"print({json.dumps(snapshot)!r})\n")
+    flow = executable(
+        root / "speckit-flow",
+        "import sys\n"
+        "from pathlib import Path\n"
+        "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+        f"target.write_text({json.dumps(allocations)!r})\n",
+    )
+    return lanes, flow
+
+
+class IssueCommentsServer:
+    """GitHub REST API with fixed data: create an issue comment, as the published OpenAPI description defines it.
+
+    POST /repos/{owner}/{repo}/issues/{issue_number}/comments takes a JSON object whose required
+    `body` is a string, answers 201 with an issue-comment object, 404 for an unknown issue, 401
+    without a bearer token, and 422 for a request body that is not valid. `failures` answers that
+    many requests with 503 first.
+    """
+
+    def __init__(self, repository: str, issue: int, failures: int = 0) -> None:
+        self.comments: list[dict] = []
+        self.failures = failures
+        owner = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args: object) -> None:
+                return
+
+            def answer(self, status: int, payload: dict) -> None:
+                data = json.dumps(payload).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_POST(self) -> None:
+                length = int(self.headers.get("Content-Length", "0"))
+                raw = self.rfile.read(length)
+                if self.path != f"/repos/{repository}/issues/{issue}/comments":
+                    self.answer(
+                        404,
+                        {
+                            "message": "Not Found",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "404",
+                        },
+                    )
+                    return
+                if not (self.headers.get("Authorization") or "").startswith("Bearer "):
+                    self.answer(
+                        401,
+                        {
+                            "message": "Requires authentication",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "401",
+                        },
+                    )
+                    return
+                if owner.failures:
+                    owner.failures -= 1
+                    self.answer(
+                        503,
+                        {
+                            "message": "Service Unavailable",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "503",
+                        },
+                    )
+                    return
+                try:
+                    request = json.loads(raw)
+                except ValueError:
+                    request = None
+                if not isinstance(request, dict) or not isinstance(
+                    request.get("body"), str
+                ):
+                    self.answer(
+                        422,
+                        {
+                            "message": "Validation Failed",
+                            "documentation_url": "https://docs.github.com/rest",
+                            "status": "422",
+                        },
+                    )
+                    return
+                number = 4000 + len(owner.comments)
+                comment = {
+                    "id": number,
+                    "node_id": f"IC_fixture{number}",
+                    "url": f"https://api.github.com/repos/{repository}/issues/comments/{number}",
+                    "html_url": f"https://github.com/{repository}/issues/{issue}#issuecomment-{number}",
+                    "body": request["body"],
+                    "user": {"login": "dzackgarza", "id": 1, "type": "User"},
+                    "created_at": "2026-12-18T08:00:00Z",
+                    "updated_at": "2026-12-18T08:00:00Z",
+                    "issue_url": f"https://api.github.com/repos/{repository}/issues/{issue}",
+                    "author_association": "OWNER",
+                }
+                owner.comments.append(comment)
+                self.answer(201, comment)
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self) -> Self:
+        self.thread.start()
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.server.shutdown()
+        self.server.server_close()
 
 
 class OpenMathCycleReapTest(unittest.TestCase):
@@ -43,8 +240,11 @@ class OpenMathCycleReapTest(unittest.TestCase):
                     "GET /api/experimental/automation": {"data": [automation]},
                     "GET /api/session/busy": {"data": busy},
                     "GET /api/session": {"data": [busy, idle, unrelated]},
+                    "GET /api/session?parentID=busy": {"data": []},
+                    "GET /api/session?parentID=idle": {"data": []},
                     "DELETE /api/experimental/automation/active": {"data": {}},
                     "POST /api/session/busy/interrupt": {"data": {}},
+                    "POST /api/session/idle/interrupt": {"data": {}},
                 }
                 if lookup == "automation owner":
                     responses["GET /api/experimental/automation"]["data"].insert(
@@ -83,6 +283,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     [
                         "DELETE /api/experimental/automation/active",
                         "POST /api/session/busy/interrupt",
+                        "POST /api/session/idle/interrupt",
                     ],
                 )
 
@@ -124,6 +325,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"calls = {str(calls)!r}\n"
                 "open(calls, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
                 "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "if target.exists():\n"
+                "    sys.exit(f'{target} exists: this cycle has allocated its repositories.')\n"
                 "target.write_text(open(allocations).read())\n"
             )
             flow.chmod(0o755)
@@ -137,9 +340,13 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             opencode.chmod(0o755)
             namespace = runpy.run_path(str(SCRIPT))
             namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 5.7, "2026-12-25T01:31:11Z"
+            )
             snapshot_file.write_text(json.dumps(empty_snapshot))
             allocations_file.write_text(json.dumps(empty_allocations))
-            report = namespace["wake"](checkout, lanes, flow, state_dir)
+            _, ai = ai_checkouts(root)
+            report = namespace["wake"](checkout, lanes, flow, state_dir, ai)
             self.assertEqual(
                 (report.actionable, report.created_session, report.created_native_run),
                 (False, False, False),
@@ -167,7 +374,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             snapshot_file.write_text(json.dumps(actionable_snapshot))
             allocations_file.write_text(json.dumps(ready_allocations))
             calls.write_text("")
-            report = namespace["wake"](checkout, lanes, flow, state_dir)
+            report = namespace["wake"](checkout, lanes, flow, state_dir, ai)
             self.assertEqual(
                 (report.actionable, report.created_session, report.created_native_run),
                 (True, True, False),
@@ -186,6 +393,809 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertIn("openmath-cycle-reap wake", service, service)
             self.assertNotIn("opencode run", service, service)
 
+    def test_wake_fast_forwards_the_ai_checkout_before_measuring(self):
+        """A fix that lands on ai main reaches the graphs the next cycle reads.
+
+        Native delivery leaves uncommitted copies of accepted files in the checkout. Copies that
+        main already holds are set aside and the checkout fast-forwards; other agent edits stay.
+        A checkout that cannot fast-forward without losing work is reported, and the cycle still
+        measures and runs.
+        """
+        for case in ("behind", "delivered", "edited", "diverged"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                origin, ai = ai_checkouts(root)
+                (origin / "graph.yml").write_text("version: 2\n")
+                (origin / "reap.py").write_text("accepted\n")
+                git("add", "graph.yml", "reap.py", cwd=origin)
+                git("commit", "-q", "-m", "delivered repair", cwd=origin)
+                (origin / "graph.yml").write_text("version: 3\n")
+                git("commit", "-q", "-am", "later repair", cwd=origin)
+                landed = git("rev-parse", "HEAD", cwd=origin)
+                (ai / "notes.txt").write_text("unrelated agent edit\n")
+                if case == "delivered":
+                    (ai / "graph.yml").write_text("version: 2\n")
+                    (ai / "reap.py").write_text("accepted\n")
+                if case == "edited":
+                    (ai / "graph.yml").write_text("version: 2 with local edit\n")
+                if case == "diverged":
+                    (ai / "local.txt").write_text("agent work\n")
+                    git("add", "local.txt", cwd=ai)
+                    git("commit", "-q", "-m", "local", cwd=ai)
+                local = git("rev-parse", "HEAD", cwd=ai)
+                before = (ai / "graph.yml").read_text()
+                checkout = root / "openmath-status"
+                checkout.mkdir()
+                seen = root / "seen"
+                snapshot_file = root / "snapshot.json"
+                snapshot_file.write_text(
+                    json.dumps({"dzackgarza/sage": {"lanes": {".": []}}})
+                )
+                lanes = root / "openmath-lanes"
+                lanes.write_text(
+                    f"#!{sys.executable} -IS\n"
+                    "from pathlib import Path\n"
+                    f"Path({str(seen)!r}).write_text(Path({str(ai / 'graph.yml')!r}).read_text())\n"
+                    f"print(Path({str(snapshot_file)!r}).read_text())\n"
+                )
+                lanes.chmod(0o755)
+                flow = root / "speckit-flow"
+                flow.write_text(
+                    f"#!{sys.executable} -IS\n"
+                    "import json, sys\n"
+                    "from pathlib import Path\n"
+                    "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                    "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready'}}))\n"
+                )
+                flow.chmod(0o755)
+                namespace = runpy.run_path(str(SCRIPT))
+                report = namespace["wake"](
+                    checkout, lanes, flow, root / "preflight", ai
+                )
+                head = git("rev-parse", "HEAD", cwd=ai)
+                if case in {"behind", "delivered"}:
+                    self.assertEqual(head, landed)
+                    self.assertEqual(seen.read_text(), "version: 3\n")
+                    replaced = (
+                        " replacing delivered copies of graph.yml, reap.py"
+                        if case == "delivered"
+                        else ""
+                    )
+                    self.assertEqual(
+                        report.ai_sync,
+                        f"updated {local[:12]}..{landed[:12]}{replaced}",
+                    )
+                    self.assertEqual(
+                        git("status", "--porcelain", cwd=ai), "?? notes.txt"
+                    )
+                    self.assertEqual(git("stash", "list", cwd=ai), "")
+                else:
+                    self.assertEqual(head, local)
+                    self.assertEqual(seen.read_text(), before)
+                    self.assertEqual((ai / "graph.yml").read_text(), before)
+                    self.assertTrue(
+                        report.ai_sync.startswith(f"failed at {local[:12]}: "),
+                        report.ai_sync,
+                    )
+                    self.assertEqual(git("stash", "list", cwd=ai), "")
+                self.assertEqual(
+                    (ai / "notes.txt").read_text(), "unrelated agent edit\n"
+                )
+                self.assertFalse(report.actionable, report)
+        service = (
+            SCRIPT.resolve().parents[1] / "dotfiles/systemd/openmath-cycle.service"
+        ).read_text()
+        self.assertIn(
+            "/home/dzack/ai/scripts/openmath-cycle-reap wake", service, service
+        )
+        self.assertEqual(
+            runpy.run_path(str(SCRIPT))["AI_CHECKOUT"], Path("/home/dzack/ai")
+        )
+
+    def test_each_wake_posts_its_result_where_it_can_be_read_off_the_host(self):
+        """The cycle's allocations and step outcomes reach GitHub without anyone on the host.
+
+        A wake that runs a session posts one comment: the ai revision, the measured allocations,
+        how the session ended, and each orchestrator run whose status changed, with its steps,
+        allocations, decisions and receipts. A run already shown is not shown again. A failed post
+        leaves the runs unshown, so the next wake carries them. A wake with nothing actionable
+        posts only when its allocations differ from the last posted ones. Before starting its
+        session, a wake posts every run that ended unshown, such as one left by a session before
+        this version of the wake, so it appears without waiting for another cycle.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue, failures=2) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            runs = checkout / ".specify/workflows/runs"
+            runs.mkdir(parents=True)
+            old = runs / "0ld00000"
+            old.mkdir()
+            (old / "state.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "0ld00000",
+                        "workflow_id": "openmath-orchestrator",
+                        "status": "completed",
+                        "step_results": {},
+                    }
+                )
+            )
+            os.utime(old / "state.json", (1, 1))
+            prior = runs / "pr10r000"
+            prior.mkdir()
+            (prior / "state.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "pr10r000",
+                        "workflow_id": "openmath-orchestrator",
+                        "status": "failed",
+                        "current_step_id": "dispatch",
+                        "step_results": {
+                            "dispatch": {
+                                "type": "shell",
+                                "status": "failed",
+                                "output": {"stderr": "upload not confirmed"},
+                            }
+                        },
+                    }
+                )
+            )
+            other = runs / "07he0000"
+            other.mkdir()
+            (other / "state.json").write_text(
+                json.dumps(
+                    {
+                        "run_id": "07he0000",
+                        "workflow_id": "review",
+                        "status": "failed",
+                        "step_results": {},
+                    }
+                )
+            )
+            snapshot_file = root / "snapshot.json"
+            snapshot_file.write_text(
+                json.dumps(
+                    {
+                        "dzackgarza/lean-cas-dsl-leaf-contracts": {
+                            "lanes": {".": [{"run_id": "d709e669", "state": "paused"}]}
+                        }
+                    }
+                )
+            )
+            allocations = {
+                "dzackgarza/lean-cas-dsl-leaf-contracts": {
+                    "state": "held",
+                    "reason": "an open run holds specs/001-leaf",
+                    "held_by": [{"run_id": "d709e669"}],
+                },
+                "dzackgarza/lean-categories": {
+                    "state": "not_ready",
+                    "reason": "itree next names #264",
+                },
+            }
+            allocations_file = root / "allocations.json"
+            allocations_file.write_text(json.dumps(allocations))
+            lanes = root / "openmath-lanes"
+            lanes.write_text(
+                f"#!{sys.executable} -IS\nprint(open({str(snapshot_file)!r}).read())\n"
+            )
+            lanes.chmod(0o755)
+            flow = root / "speckit-flow"
+            flow.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                f"target.write_text(open({str(allocations_file)!r}).read())\n"
+            )
+            flow.chmod(0o755)
+            cycle = {
+                "run_id": "c4c1e000",
+                "workflow_id": "openmath-orchestrator",
+                "status": "completed",
+                "current_step_id": "cycle-action-evidence",
+                "step_results": {
+                    "collect": {"type": "shell", "status": "completed", "output": {}},
+                    "dispatch": {"type": "shell", "status": "completed", "output": {}},
+                },
+            }
+            plan = {
+                "decisions": {
+                    "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669": {
+                        "repository": "dzackgarza/lean-cas-dsl-leaf-contracts",
+                        "run_id": "d709e669",
+                        "state": "paused",
+                        "kind": "send",
+                        "line": "speckit-flow next d709e669 --holder chat-a",
+                    },
+                    "repository:dzackgarza/lean-categories": {
+                        "repository": "dzackgarza/lean-categories",
+                        "run_id": "",
+                        "state": "not_ready",
+                        "kind": "wait",
+                        "wait": {"kind": "planning", "evidence": "#264 | first"},
+                    },
+                }
+            }
+            receipts = {
+                "d709e669": {"outcome": "delivered", "message_id": "m1"},
+                "8967458e": {
+                    "wait": {
+                        "kind": "uncertain",
+                        "operation": "recovery.md upload",
+                        "evidence": "Traceback (most recent call last): "
+                        + "frame " * 300
+                        + "ValueError: chat chat-x is archived",
+                    }
+                },
+            }
+            observed = {
+                "lanes": [
+                    {
+                        "key": "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669",
+                        "work_unit": "specs/001-leaf:T005",
+                        "step": "plan-review:await-plan-review",
+                    }
+                ]
+            }
+            returns = {
+                "e5bbd6a5": {
+                    "cause": "review",
+                    "send": True,
+                    "action": "Give the review receipt receipt.json to its native consumer review-plan.",
+                },
+                "899be072": {
+                    "cause": "tool",
+                    "wait": {"kind": "dependency", "evidence": "installation owner"},
+                },
+            }
+            plan["commands"] = [
+                {
+                    "id": "dzackgarza/lean-cas-dsl-leaf-contracts:d709e669",
+                    "command": "say",
+                },
+                {"id": "repository:dzackgarza/lean-categories", "command": "comment"},
+            ]
+            opencode = root / "opencode"
+            opencode.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import json\n"
+                "from pathlib import Path\n"
+                f"runs = Path({str(runs)!r})\n"
+                "run_id = f'c4c1e00{len(list(runs.glob(\"c4c1e*\")))}'\n"
+                "run = runs / run_id\n"
+                "run.mkdir()\n"
+                f"(run / 'state.json').write_text(json.dumps({{**{cycle!r}, 'run_id': run_id}}))\n"
+                f"(run / 'allocations.json').write_text(json.dumps({allocations!r}))\n"
+                f"(run / 'plan.json').write_text(json.dumps({plan!r}))\n"
+                f"(run / 'receipts.json').write_text(json.dumps({receipts!r}))\n"
+                f"(run / 'facts.json').write_text(json.dumps({observed!r}))\n"
+                f"(run / 'returns.json').write_text(json.dumps({returns!r}))\n"
+                "(run / 'receipts').mkdir()\n"
+                "stem = run / 'receipts' / 'dzackgarza_lean-cas-dsl-leaf-contracts_d709e669.json'\n"
+                "stem.with_name(stem.name + '.exit').write_text('0\\n')\n"
+                "stem.with_name(stem.name + '.out').write_text('{\"outcome\": \"delivered\"}')\n"
+            )
+            opencode.chmod(0o755)
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 5.7, "2026-12-25T01:31:11Z"
+            )
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+
+            failed = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertTrue(failed.published.startswith("failed: "), failed.published)
+            self.assertEqual(github.comments, [])
+
+            first = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(len(github.comments), 2)
+            self.assertEqual(first.published, github.comments[1]["html_url"])
+            carried = github.comments[0]["body"]
+            for shown in (
+                "Session: starting; these runs ended before it.",
+                "### Cycle run `pr10r000`: failed",
+                "Stopped at `dispatch`: upload not confirmed",
+                "### Cycle run `c4c1e000`: completed",
+            ):
+                self.assertIn(shown, carried)
+            body = github.comments[1]["body"]
+            for shown in (
+                "Session: ended.",
+                "| dzackgarza/lean-cas-dsl-leaf-contracts | held | d709e669 | an open run holds specs/001-leaf |",
+                "### Cycle run `c4c1e001`: completed",
+                "`collect` completed, `dispatch` completed",
+                "| d709e669 | specs/001-leaf:T005 | plan-review:await-plan-review | paused | send | speckit-flow next d709e669 --holder chat-a |",
+                "- `e5bbd6a5`: cause review; sends: Give the review receipt receipt.json to its native consumer review-plan.",
+                "- `899be072`: cause tool; waits (dependency): installation owner",
+                "| wait | planning: #264 \\| first |",
+                "- `d709e669`: delivered",
+                "- `8967458e`: waits (uncertain, at recovery.md upload): …",
+                "ValueError: chat chat-x is archived",
+                '- `dzackgarza/lean-cas-dsl-leaf-contracts:d709e669`: exit 0: {"outcome": "delivered"}',
+                "- `repository:dzackgarza/lean-categories`: no exit status recorded",
+            ):
+                self.assertIn(shown, body)
+            for hidden in ("0ld00000", "07he0000", "pr10r000", "c4c1e000"):
+                self.assertNotIn(hidden, body)
+
+            namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(len(github.comments), 3)
+            self.assertIn("### Cycle run `c4c1e002`", github.comments[2]["body"])
+            self.assertNotIn("c4c1e001", github.comments[2]["body"])
+
+            snapshot_file.write_text(
+                json.dumps(
+                    {"dzackgarza/lean-cas-dsl-leaf-contracts": {"lanes": {".": []}}}
+                )
+            )
+            quiet = {
+                "dzackgarza/lean-categories": {
+                    "state": "not_ready",
+                    "reason": "itree next names #264",
+                }
+            }
+            allocations_file.write_text(json.dumps(quiet))
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertFalse(report.actionable)
+            self.assertEqual(len(github.comments), 4)
+            self.assertIn("Session: none started", github.comments[3]["body"])
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertEqual((report.published, len(github.comments)), ("unchanged", 4))
+
+        script = runpy.run_path(str(SCRIPT))
+        self.assertEqual(script["RESULTS_REPOSITORY"], repository)
+        self.assertGreater(script["RESULTS_ISSUE"], 0)
+
+    def test_a_session_past_the_turn_limit_is_stopped_and_its_result_posted(self):
+        """A cycle session ends within the turn limit, so its result posts and the next cycle can start.
+
+        The wake waits for its session, and while it waits the timer starts no other wake, so
+        nothing else ends a session that keeps running. Past SESSION_LIMIT the wake stops the
+        session's process group, interrupts the cycle session and every descendant through the
+        OpenCode API regardless of title or busy state, deletes their unfinished automations,
+        preserves unrelated sessions, posts the result with how the session ended, and fails.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            snapshot_file = root / "snapshot.json"
+            snapshot_file.write_text(
+                json.dumps(
+                    {
+                        "dzackgarza/sage": {
+                            "chats": [
+                                {"chat": "chat-a", "state": "idle", "queued": []}
+                            ],
+                            "lanes": {".": [{"run_id": "abc12345", "state": "paused"}]},
+                            "bindings": {".": []},
+                        }
+                    }
+                )
+            )
+            allocations_file = root / "allocations.json"
+            allocations_file.write_text(
+                json.dumps(
+                    {
+                        "dzackgarza/sage": {
+                            "state": "ready",
+                            "feature": "specs/001-fixture",
+                        }
+                    }
+                )
+            )
+            lanes = root / "openmath-lanes"
+            lanes.write_text(
+                f"#!{sys.executable} -IS\nprint(open({str(snapshot_file)!r}).read())\n"
+            )
+            lanes.chmod(0o755)
+            flow = root / "speckit-flow"
+            flow.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                f"target.write_text(open({str(allocations_file)!r}).read())\n"
+            )
+            flow.chmod(0o755)
+            cycle = {
+                "id": "cycle",
+                "title": "OpenMath cycle",
+                "time": {"busy": 1, "idle": 2},
+            }
+            child = {
+                "id": "child",
+                "parentID": "cycle",
+                "title": "CLI executor",
+                "time": {"busy": 1, "idle": 2},
+            }
+            grandchild = {
+                "id": "grandchild",
+                "parentID": "child",
+                "title": "Research worker",
+                "time": {"busy": 2, "idle": 1},
+            }
+            unrelated = {
+                "id": "unrelated",
+                "title": "OpenMath cycle discussion",
+                "time": {"busy": 2, "idle": 1},
+            }
+            automations = [
+                {
+                    "id": f"{owner}-automation",
+                    "name": f"{owner}-automation",
+                    "sessionID": owner,
+                    "status": "paused",
+                }
+                for owner in ("cycle", "child", "unrelated")
+            ]
+            responses = {
+                "GET /api/experimental/automation": {"data": automations},
+                "GET /api/session/cycle": {"data": cycle},
+                "GET /api/session/child": {"data": child},
+                "GET /api/session/unrelated": {"data": unrelated},
+                "GET /api/session?parentID=cycle": {"data": [child]},
+                "GET /api/session?parentID=child": {"data": [grandchild]},
+                "GET /api/session?parentID=grandchild": {"data": []},
+                "GET /api/session": {"data": [cycle, child, grandchild, unrelated]},
+                "DELETE /api/experimental/automation/cycle-automation": {"data": {}},
+                "DELETE /api/experimental/automation/child-automation": {"data": {}},
+                "POST /api/session/cycle/interrupt": {"data": {}},
+                "POST /api/session/child/interrupt": {"data": {}},
+                "POST /api/session/grandchild/interrupt": {"data": {}},
+            }
+            (root / "responses.json").write_text(json.dumps(responses))
+            opencode = root / "opencode"
+            opencode.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import json, os, subprocess, sys, time\n"
+                "from pathlib import Path\n"
+                f"root = Path({str(root)!r})\n"
+                "if sys.argv[1] == 'run':\n"
+                "    child = subprocess.Popen(['sleep', '60'])\n"
+                "    (root / 'session.pids').write_text(f'{os.getpid()} {child.pid}')\n"
+                "    time.sleep(60)\n"
+                "else:\n"
+                "    request = ' '.join(sys.argv[2:])\n"
+                "    with (root / 'calls').open('a') as calls:\n"
+                "        calls.write(request + '\\n')\n"
+                "    print(json.dumps(json.loads((root / 'responses.json').read_text())[request]))\n"
+            )
+            opencode.chmod(0o755)
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 5.7, "2026-12-25T01:31:11Z"
+            )
+            namespace["wake"].__globals__["SESSION_LIMIT"] = 2
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            started = time.monotonic()
+            with self.assertRaisesRegex(RuntimeError, "past the 2-second turn limit"):
+                namespace["wake"](
+                    checkout, lanes, flow, root / "preflight", ai, publication
+                )
+            self.assertLess(time.monotonic() - started, 30)
+            for pid in (root / "session.pids").read_text().split():
+                status = Path(f"/proc/{pid}/status")
+                running = status.exists() and "State:\tZ" not in status.read_text()
+                self.assertFalse(running, f"session process {pid} still runs")
+            self.assertEqual(
+                [
+                    call
+                    for call in (root / "calls").read_text().splitlines()
+                    if not call.startswith("GET ")
+                ],
+                [
+                    "DELETE /api/experimental/automation/cycle-automation",
+                    "DELETE /api/experimental/automation/child-automation",
+                    "POST /api/session/cycle/interrupt",
+                    "POST /api/session/child/interrupt",
+                    "POST /api/session/grandchild/interrupt",
+                ],
+            )
+            self.assertEqual(len(github.comments), 1)
+            self.assertIn(
+                "Session: failed: ran past the 2-second turn limit",
+                github.comments[0]["body"],
+            )
+            self.assertEqual(runpy.run_path(str(SCRIPT))["SESSION_LIMIT"], 60 * 60)
+
+    def test_a_wake_whose_measurement_fails_posts_the_failure_once(self):
+        """A wake that cannot measure the fleet still posts why, so a failing cycle is not silent.
+
+        The failure is posted once; later wakes that fail the same way post nothing new, and the
+        next wake that measures posts again.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes = root / "openmath-lanes"
+            lanes.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import sys\n"
+                "sys.exit('openmath-lanes: the chat list request failed')\n"
+            )
+            lanes.chmod(0o755)
+            flow = root / "speckit-flow"
+            flow.write_text(f"#!{sys.executable} -IS\nraise SystemExit(1)\n")
+            flow.chmod(0o755)
+            namespace = runpy.run_path(str(SCRIPT))
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "chat list request failed"):
+                    namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(len(github.comments), 1)
+            body = github.comments[0]["body"]
+            self.assertIn("Session: none started: the measurement failed:", body)
+            self.assertIn("openmath-lanes: the chat list request failed", body)
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"dzackgarza/sage": {"lanes": {".": []}}}))
+            lanes.write_text(
+                f"#!{sys.executable} -IS\nprint(open({str(snapshot)!r}).read())\n"
+            )
+            flow.write_text(
+                f"#!{sys.executable} -IS\n"
+                "import json, sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready', 'reason': 'no ready unit'}}))\n"
+            )
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertFalse(report.actionable)
+            self.assertEqual(len(github.comments), 2)
+            self.assertIn("no ready unit", github.comments[1]["body"])
+
+    def test_a_wake_that_the_meter_shows_cannot_run_starts_no_session(self):
+        """A wake while the provider allowance is used up says so and starts nothing.
+
+        The readings are those of rack on 2026-12-18: 100.09 % of the 7-day window at 16:09Z with
+        the reset time that the six provider refusals of 16:22Z to 17:33Z named, and 0.1 % at
+        17:52Z after the window restarted. With the first reading the wake posts `none started`
+        with the reset time, once, starts no session and returns; with the second it runs its
+        session.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes, flow = actionable_fleet(root)
+            sessions = root / "sessions"
+            opencode = executable(
+                root / "opencode",
+                f"import sys\nopen({str(sessions)!r}, 'a').write(sys.argv[1] + '\\n')\n",
+            )
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 98.2, "2026-12-25T06:05:17Z"
+            )
+            before = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertTrue(before.created_session, before)
+            self.assertEqual(sessions.read_text().splitlines(), ["run"])
+            self.assertEqual(len(github.comments), 1)
+
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 100.0906967956, "2026-12-25T06:05:17Z"
+            )
+            refused = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertEqual(
+                (refused.actionable, refused.created_session), (True, False), refused
+            )
+            self.assertEqual(sessions.read_text().splitlines(), ["run"])
+            self.assertEqual(len(github.comments), 2)
+            self.assertEqual(refused.published, github.comments[1]["html_url"])
+            self.assertIn(
+                "Session: none started: the OpenMath (7d) allowance is used up; "
+                "the meter gives its reset as 2026-12-25T06:05:17Z.",
+                github.comments[1]["body"],
+            )
+            again = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertEqual(
+                (again.created_session, again.published, len(github.comments)),
+                (False, "unchanged", 2),
+            )
+            self.assertEqual(sessions.read_text().splitlines(), ["run"])
+
+            namespace["wake"].__globals__["METER"] = meter(
+                root, 0.1, "2026-12-25T17:47:08Z"
+            )
+            after = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertTrue(after.created_session, after)
+            self.assertEqual(sessions.read_text().splitlines(), ["run", "run"])
+            self.assertIn("Session: ended.", github.comments[2]["body"])
+
+    def test_a_preflight_command_past_its_bound_names_what_it_waited_on(self):
+        """A preflight command that passes its bound is stopped, and the posted failure names its wait.
+
+        The allocate stand-in waits for a lock that another process holds for longer than the
+        bound. The wake stops the command, fails, and posts the failure with the waiting
+        process and the holder of the lock.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes = executable(
+                root / "openmath-lanes",
+                'print(\'{"dzackgarza/sage": {"lanes": {".": []}}}\')\n',
+            )
+            lock = root / ".owner-sdd.lock"
+            flow = executable(
+                root / "speckit-flow",
+                "import fcntl, json, sys\n"
+                "from pathlib import Path\n"
+                f"handle = open({str(lock)!r}, 'a')\n"
+                "fcntl.flock(handle, fcntl.LOCK_EX)\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready'}}))\n",
+            )
+            holder = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-c",
+                    "import fcntl, sys, time\n"
+                    "handle = open(sys.argv[1], 'a')\n"
+                    "fcntl.flock(handle, fcntl.LOCK_EX)\n"
+                    "print('held', flush=True)\n"
+                    "time.sleep(6)\n",
+                    str(lock),
+                    "other-run-holding-the-lock",
+                ],
+                stdout=subprocess.PIPE,
+                text=True,
+            )
+            self.addCleanup(holder.wait)
+            self.addCleanup(holder.kill)
+            self.assertEqual(holder.stdout.readline(), "held\n")
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(root / "no-session")
+            namespace["wake"].__globals__["COMMAND_LIMIT"] = 2
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            _, ai = ai_checkouts(root)
+            with self.assertRaises(RuntimeError):
+                namespace["wake"](
+                    checkout, lanes, flow, root / "preflight", ai, publication
+                )
+            self.assertIsNone(holder.poll())
+            self.assertEqual(len(github.comments), 1)
+            body = github.comments[0]["body"]
+            self.assertIn("Session: none started: the measurement failed:", body)
+            self.assertIn(f"{flow} allocate --lanes", body)
+            self.assertIn("timed out after 2 seconds", body)
+            self.assertIn(
+                f"waits for a lock that pid {holder.pid} holds (`{sys.executable} -c ",
+                body,
+            )
+            self.assertIn("other-run-holding-the-lock", body)
+            self.assertEqual(runpy.run_path(str(SCRIPT))["COMMAND_LIMIT"], 300)
+
+    def test_a_wake_does_not_run_uncommitted_source(self):
+        """The wake runs the scripts of the ai checkout only as a revision holds them.
+
+        With an uncommitted edit of scripts/speckit-flow in the checkout, the wake runs neither
+        the lane snapshot nor the allocation, starts no session, posts the edited path and
+        fails. With the file as committed, it measures.
+        """
+        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            origin, ai = ai_checkouts(root)
+            calls = root / "calls"
+            (origin / "scripts").mkdir()
+            committed_lanes = executable(
+                origin / "scripts/openmath-lanes",
+                f"open({str(calls)!r}, 'a').write('openmath-lanes\\n')\n"
+                'print(\'{"dzackgarza/sage": {"lanes": {".": []}}}\')\n',
+            ).read_text()
+            committed_flow = executable(
+                origin / "scripts/speckit-flow",
+                "import sys\n"
+                "from pathlib import Path\n"
+                f"open({str(calls)!r}, 'a').write('speckit-flow allocate\\n')\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                'target.write_text(\'{"dzackgarza/sage": {"state": "not_ready", "reason": "no ready unit"}}\')\n',
+            ).read_text()
+            git("add", "scripts", cwd=origin)
+            git("commit", "-q", "-m", "scripts", cwd=origin)
+            git("pull", "-q", "--ff-only", cwd=ai)
+            self.assertEqual(
+                (ai / "scripts/openmath-lanes").read_text(), committed_lanes
+            )
+            (ai / "scripts/speckit-flow").write_text(
+                committed_flow + "DISCOVERY_PRUNES = {'.git', '.specify'}\n"
+            )
+            namespace = runpy.run_path(str(SCRIPT))
+            namespace["wake"].__globals__["OPENCODE"] = str(root / "no-session")
+            publication = namespace["Publication"](
+                repository, issue, github.url, "fixture-token"
+            )
+            state_dir = root / "preflight"
+            lanes, flow = ai / "scripts/openmath-lanes", ai / "scripts/speckit-flow"
+            with self.assertRaises(RuntimeError):
+                namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            self.assertFalse(
+                calls.exists(), calls.read_text() if calls.exists() else ""
+            )
+            self.assertEqual(len(github.comments), 1)
+            self.assertIn(
+                "Session: none started: the ai checkout holds uncommitted source: scripts/speckit-flow.",
+                github.comments[0]["body"],
+            )
+            (ai / "scripts/speckit-flow").write_text(committed_flow)
+            report = namespace["wake"](
+                checkout, lanes, flow, state_dir, ai, publication
+            )
+            self.assertFalse(report.actionable, report)
+            self.assertEqual(
+                calls.read_text().splitlines(),
+                ["openmath-lanes", "speckit-flow allocate"],
+            )
+            self.assertIn("no ready unit", github.comments[1]["body"])
+
     def test_mutation_response_contract(self):
         cycles = [
             {"id": name, "title": "OpenMath cycle", "time": {"busy": 2, "idle": 1}}
@@ -196,16 +1206,16 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             for name, cycle in zip(("one", "two"), cycles)
         ]
         requests = {
+            "GET /api/session": (0, json.dumps({"data": cycles}), ""),
+            "GET /api/session?parentID=first": (0, '{"data":[]}', ""),
+            "GET /api/session?parentID=second": (0, '{"data":[]}', ""),
             "GET /api/experimental/automation": (
                 0,
                 json.dumps({"data": automations}),
                 "",
             ),
-            "GET /api/session/first": (0, json.dumps({"data": cycles[0]}), ""),
             "DELETE /api/experimental/automation/one": (0, "", ""),
-            "GET /api/session/second": (0, json.dumps({"data": cycles[1]}), ""),
             "DELETE /api/experimental/automation/two": (0, "", ""),
-            "GET /api/session": (0, json.dumps({"data": cycles}), ""),
             "POST /api/session/first/interrupt": (
                 0,
                 '{"data":{"interrupted":true}}',
@@ -228,11 +1238,11 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 subprocess.CalledProcessError,
             ),
             (
-                ordered[2],
+                ordered[4],
                 (1, '{"_tag":"AutomationNotFoundError"}', "HTTP 404 Not Found\n"),
                 subprocess.CalledProcessError,
             ),
-            (ordered[5], (0, "", ""), json.JSONDecodeError),
+            (ordered[7], (0, "", ""), json.JSONDecodeError),
             (ordered[6], (0, "", ""), json.JSONDecodeError),
             (
                 ordered[6],

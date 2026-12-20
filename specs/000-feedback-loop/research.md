@@ -65,6 +65,61 @@ is introduced.
 
 The official [pytest hook API](https://docs.pytest.org/en/stable/reference/reference.html) exposes the setup, call and teardown reports; its fixture hooks expose fixture boundaries. The existing QC plugin uses that runner-owned reporting surface. [Bun's reporters](https://bun.sh/docs/test/reporters) expose native JUnit results and test start/end events, with documented limits; the shared profile must retain actual reported context and add required observations at the existing execution boundary. Neither source justifies inventing unobserved child durations. [GitHub's artifact retention policy](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) confirms that hosted artifacts expire. They can transfer records, while the owner's explicit repository-carried history requirement determines durable publication. These primary interfaces were inspected on 2026-12-12; the future implementer must bind each caller's actual pinned version.
 
+## Native-Git publication of timing records
+
+Decision (run 6c605cca *Product design*, design review 3 accepted): in a repository whose workflow owns its Git
+checkpoints (`speckit.nativeGit`), the native checkpoint commit carries every finalized pending record in the
+clone's pending stores at its evidence cut, whichever run, worktree or hook produced it, beside the submitted paths
+and `tasks.md`. The agent lists only its own paths; observations made by that commit's own hooks stay pending for
+the next checkpoint; a trivial commit (`SPECKIT_TRIVIAL=1`) is not a checkpoint and carries none. If finalization
+fails, the commit step fails, the pending records stay in place, and `speckit-flow resume` retries the step. AI
+T004 implements this in `git-stage.py` and amends the runbook *Native Git checkpoints* rule that the commit holds
+exactly the listed files and `tasks.md`.
+
+Mechanism (run 492d2e1b *Product design*, design review 1 accepted): the native commit step runs the installed
+released CLI `ai-review-ci timing-publish <repository root>` (ai-review-ci `timing.publish`, which moves each finalized
+run of the cut into `records/timing/` and stages nothing) immediately before it builds the commit, then adds to the submitted paths
+every record file under `records/timing/` that `HEAD` does not track: each `*.jsonl` file there, excluding QC's
+dot-prefixed temporary names. It stages them with `git add -f`, because ignore rules must not drop history: ai's own
+`.gitignore` ignores `*.jsonl` (spec review 1 H1), and in Git an ignored file is neither listed as untracked nor added
+by a plain `git add`. A forced add needs no exception in each enrolled repository's ignore rules, and a tracked file
+is no longer subject to them. semantic-release/git does the same for its release commit:
+[`git add --force`](https://github.com/semantic-release/git/blob/02bb3f2af7dfa87448c29a79489781c067141d24/lib/git.js#L29),
+and its README (line 114) states that a file matching `assets` "will be included even if it also has a match in
+`.gitignore`". It never stages a deletion or an edit of a published record. Adding every new path, not only the files this call wrote, recovers files that an
+earlier failed attempt (a partial finalization failure or a failed commit gate) already moved out of the pending
+stores. This holds for every commit operation of the native step: task units, scoped checkpoints, split commit paths
+and the index fallback. A commit step that makes no commit of its own (a scoped checkpoint with no listing and no
+message, or an index fallback with nothing staged) publishes nothing, so no commit ever holds only records; those
+records wait for the next commit. Pushes and other steps publish nothing. Record files staged by a commit step that then fails stay staged, as the
+submitted paths do, and `speckit-flow resume` commits them. A missing `ai-review-ci` fails the step; no
+fallback skips publication. Paths under `records/timing/` are never undeclared and never refused by unit ownership.
+Measured: one call on an empty store takes 0.3–0.5 s.
+
+Grounds: US4 requires publication "without another test run or an additional archive action"; FR-008 enters
+records into normal authorized publication at the recorded evidence cut with no recorder commit; the runbook says
+"The workflow, not the worker, owns the commit and push"; AGENTS.global.md puts commits and pushes behind the
+workflow and its hooks. The checkpoint is therefore the existing publication act, and nobody performs a separate
+"publish timing" task.
+
+Precedent: timing tools write ordinary files and whoever owns the commit includes them.
+[pytest-split](https://github.com/jerry-git/pytest-split/blob/19abca7cc357247632cf033e0f38314339a63fb3/README.md)
+(lines 36–52) writes `.test_durations`, which the user commits;
+[pytest-benchmark](https://github.com/ionelmc/pytest-benchmark/blob/97c52d8e0de0ac4f307e35716f723bf0376d63d2/docs/usage.rst)
+(lines 123–167) autosaves per-run JSON under its storage path and is silent on version control, which is left to
+the user (inferred from that silence);
+[asv](https://github.com/airspeed-velocity/asv/blob/1f9db13755820bf3d7b7fbfc0f76f7fe0af4aa68/docs/source/using.rst)
+(lines 317–330, 354–382) keeps per-machine JSON results that the user stores and publishes by an explicit act.
+Where a workflow owns the commit, it includes generated files by pattern:
+[semantic-release/git `assets`](https://github.com/semantic-release/git/blob/02bb3f2af7dfa87448c29a79489781c067141d24/README.md)
+("Files to include in the release commit"). No hook adds files to a commit: the native step refuses a file that a
+commit hook adds, as the pre-commit convention does.
+
+Rejected: the agent listing record files in `commit-paths.txt` (an added error-prone step in every unit of every
+enrolled repository, and a forgotten listing leaves history pending against FR-006); a separate records commit after each checkpoint (doubled commits and gate runs with no
+need); a commit hook that adds records (refused by the native step); Git notes or a separate branch (contradicts
+FR-006/FR-008, tracked files under `records/timing/`).
+
 ## Priority and complete owner result
 
 Independent feedback engineering is front-loaded with the first real slice under
@@ -78,7 +133,8 @@ This is not an existing complete publication route.
 
 AI T001 publishes the complete contract. Separate QC T009 supplies the shared
 recorder/publication interface with full acceptance for the selected Lean/Lake,
-Python/Sage and GAP/libgap paths after T001/T002/T003/T006/T008. Actual core consumers
+Python/Sage and GAP/libgap paths after T001/T002/T003/T006/T008 and AI T004, the
+native checkpoint publication of a repository with `speckit.nativeGit`. Actual core consumers
 require that exact release before their first feedback invocation, including
 preparation, build, fixture construction, primitive/map continuations and nested
 service work. Producer acceptance uses existing independent native fixture callers,
@@ -129,7 +185,7 @@ already exists. The rows identify each earliest local adoption and its subsequen
 
 | Receiving task | Required task-entry obligation |
 | --- | --- |
-| [lean-categories feature010 T014][formal-tasks] | Consume QC T009 and complete local recording/reader/publication adoption at the existing real Lean caller before its own first preparation/build/check; mathematical T001 consumes that release for its actual first source-bound check. T015 separately produces the early resident capability. Completed CAS T180 independently fixes and qualifies the C11 source after T168/T009; T179 then supplies the initialized current operation; the later T013 qualification consumes it before final CAS T171. |
+| [lean-categories feature010 T014][formal-tasks] | Consume QC T009 and complete local recording/reader/publication adoption at the existing real Lean caller before its own first preparation/build/check; mathematical T001 has no recording prerequisite (lean-categories 849c451, CAS core prerequisite rule); its checks made after T014 lands record through it. T015 separately produces the early resident capability. Completed CAS T180 independently fixes and qualifies the C11 source after T168/T009; T179 then supplies the initialized current operation; the later T013 qualification consumes it before final CAS T171. |
 | [cas-dsl feature001 T160][cas-tasks] | Own the first native Lean test-file delegation and local recorder/context/reader/publication adoption before its initial preparation/build/check. Establish the compatible Lean/Mathlib tuple and exercise actual public finite interfaces. T171 retains the complete current-consumer demonstration. |
 | [lean-cas-dsl-leaf-contracts feature001 T036][contract-tasks] | A separately allocated contract implementer adopts published AI T001/QC T009 using the already compatible T022 baseline. Run its own first setup/build/check through the released outer-command interface; integrate the actual existing harness, hooks, CI, reader and finite-cut durable publication before T001/T002 and core002 T001/T007. |
 | [lean-cas-dsl-leaf-contracts feature001 T001/T002][contract-tasks] | Source recovery/reconciliation consumes the actual T036 local adoption, not only an external tuple. Preserve each original task's full evidence and acceptance; the finite prerequisite does not complete unrelated full-domain work. |
@@ -158,7 +214,7 @@ issue link completes implementation.
 [issue]: https://github.com/dzackgarza/ai/issues/84
 
 [contract-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/blob/main/specs/001-released-contract-v2/tasks.md
-[formal-tasks]: https://github.com/dzackgarza/lean-categories/blob/6f1f63dd0114287dd933871ff403c3d5da673ffa/specs/010-public-api-functorial-transport/tasks.md
+[formal-tasks]: https://github.com/dzackgarza/lean-categories/blob/849c45170331c6b10e51c5e58a447dede08eacbb/specs/010-public-api-functorial-transport/tasks.md
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md
 [leaf-feedback-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/main/specs/000-feedback-loop/tasks.md
 

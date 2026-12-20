@@ -21,6 +21,9 @@ permissions:
     resource: "*"
     effect: deny
   - action: shell
+    resource: "bash .specify/workflows/runs/*/actions.sh"
+    effect: allow
+  - action: shell
     resource: "git status*"
     effect: allow
   - action: shell
@@ -40,6 +43,9 @@ permissions:
     effect: allow
   - action: shell
     resource: "speckit-flow start*"
+    effect: allow
+  - action: shell
+    resource: "date -u +%Y%m%dT%H%M%S%NZ"
     effect: allow
   - action: shell
     resource: "speckit-flow next*"
@@ -80,6 +86,54 @@ permissions:
   - action: shell
     resource: "*/scripts/openmath-disk-due*"
     effect: allow
+  - action: "shell"
+    resource: "uv run openmath-status *"
+    effect: "allow"
+  - action: "shell"
+    resource: "openmath-status vm *"
+    effect: "allow"
+  - action: "shell"
+    resource: "openmath-status stop *"
+    effect: "allow"
+  - action: "shell"
+    resource: "speckit-flow advance *"
+    effect: "allow"
+  - action: "shell"
+    resource: "speckit-flow list *"
+    effect: "allow"
+  - action: "shell"
+    resource: "speckit-flow block *"
+    effect: "allow"
+  - action: "shell"
+    resource: "speckit-flow unblock *"
+    effect: "allow"
+  - action: "shell"
+    resource: "df -h *"
+    effect: "allow"
+  - action: "shell"
+    resource: "jq *"
+    effect: "allow"
+  - action: "shell"
+    resource: "itree next *"
+    effect: "allow"
+  - action: "shell"
+    resource: "itree help maintenance*"
+    effect: "allow"
+  - action: "shell"
+    resource: "itree triage *"
+    effect: "allow"
+  - action: "shell"
+    resource: "itree doctor *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh issue view *"
+    effect: "allow"
+  - action: "shell"
+    resource: "gh issue comment *"
+    effect: "allow"
+  - action: "shell"
+    resource: "openmath-status new *"
+    effect: "allow"
 ---
 # Orchestrator
 

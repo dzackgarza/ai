@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.5.0
+  version: 1.7.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify
     the requested result
 requires:
@@ -37,10 +37,42 @@ inputs:
     type: string
     default: ''
 steps:
+- id: portfolio-entry
+  type: shell
+  strict: true
+  output_format: json
+  env: &portfolio_owner
+    RUN: '{{ context.run_id }}'
+    UNIT: '{{ inputs.work_unit }}'
+  run: &reconcile |-
+    python3 - <<'PYTHON'
+    import json, os, subprocess
+    unit = os.environ["UNIT"]
+    watch = json.loads(subprocess.check_output(["sh", "-c", 'if [ "$(hostname)" = racknerd-dd7c4e1 ]; then python3 "$HOME/coordinator/scripts/commitment-watch" gate; else ssh -o BatchMode=yes rack \'python3 "$HOME/coordinator/scripts/commitment-watch" gate\'; fi'], text=True))
+    opened, history = watch["report"].split("Open commitments:\n")
+    current, records = history.split("Recorded drops:\n")
+    drops, stalled = records.split("Driverless commissions now:\n")
+    due = {line.strip().removeprefix(unit + " due ") for line in current.splitlines()
+           if line.strip().startswith(unit + " due ")}
+    missed = sorted(stamp for stamp in due if "  " + unit + " " + stamp in drops.splitlines())
+    idle = [line.split(" of ", 1)[0].strip() for line in stalled.splitlines()
+            if line.partition(" of ")[2].partition(" idle since ")[0] == unit]
+    watch["pending"] = bool(missed or idle)
+    if watch["pending"]:
+        assignment = dict(coordinator=os.environ["RUN"], workstream=unit, drops=missed, driverless=idle)
+        watch["recovery"] = assignment
+        watch["report"] += ("Recovery assigned to this coordinator: " + json.dumps(assignment) +
+            "\nReconcile each missed commitment and each named run through its designated driver. "
+            "Honor owner pauses and cancellations. Escalate a failed remedy at its owner. "
+            "Keep the original acceptance. Fulfilment requires a fresh clear watch for this assignment.\n")
+    print(json.dumps(watch))
+    PYTHON
 - id: ground
   type: gate
   verdict_input: ground_result
   message: |-
+    {{ steps.portfolio-entry.output.data.report }}Each open commitment above is updated, closed or escalated before it is due. A recorded drop stays recorded.
+
     Coordination {{ inputs.work_unit }}. Recover the request, every correction, existing native runs and the workspace constitution. Verify cited user turns with reading-transcripts. Save the private request verbatim in request.md. Record the exact deliverable, decision owner, driver and acceptance in work.md. Use ~/coordinator/engines.md for role authority. Keep each worker's run with that worker. OpenMath workers have one driver, the OpenCode orchestrator.
 
     Classify the assignment before acting. A single restart recovers one invocation. Recurrent missed starts require a decision about supervision. Use one_off only for an isolated assignment. For covered work record 'Workflow: NAME' with its installed workflow ID. When work is likely to recur and lacks a procedure, or a procedure repeatedly fails, choose design. Apply this to your own decisions. Preserve prior findings and compare contrary evidence at the same owner.
@@ -115,7 +147,7 @@ steps:
 - id: coordination
   type: do-while
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
-    or steps.check-fulfilled.output.data.established != true }}'
+    or steps.check-fulfilled.output.data.established != true or steps.portfolio-exit.output.data.pending == true }}'
   max_iterations: 100
   steps:
   - id: check-capacity
@@ -261,10 +293,16 @@ steps:
                 "Honor the 32-chat ceiling, task order and owner pauses. Keep scheduling with the sole driver. ")
       print(json.dumps({"pending": bool(open_work), "cycle": latest and latest["run_id"], "open": open_work, "previous": previous, "blocked": blocked, "focus": focus}))
       PYTHON
+  - id: portfolio-cycle
+    type: shell
+    strict: true
+    output_format: json
+    env: *portfolio_owner
+    run: *reconcile
   - id: act
     type: gate
     verdict_input: act_result
-    message: '{{ steps.check-capacity.output.data.focus }}{{ steps.check-fulfilled.output.data.reason }}Before dispatch, apply ~/coordinator/engines.md
+    message: '{{ steps.portfolio-cycle.output.data.report }}{{ steps.check-capacity.output.data.focus }}{{ steps.check-fulfilled.output.data.reason }}Before dispatch, apply ~/coordinator/engines.md
       to the selected engine. Consult its owner, current allowance and dispatch policy. Use the GitHub
       activity cache for repository activity. Recover the original request, current work.md, actual workstream
       associations, native run/occurrence and execution state before acting. Organize, assign, direct,
@@ -463,10 +501,16 @@ steps:
           reason = "" if not failures else "Fulfilled was not established: " + "; ".join(failures) + ". Continue the work or record authoritative evidence, then verify again. "
           print(json.dumps({"established": not failures, "reason": reason, "evidence": [" ".join(fields[1:]) for fields in lines]}))
           PYTHON
+      - id: portfolio-exit
+        type: shell
+        strict: true
+        output_format: json
+        env: *portfolio_owner
+        run: *reconcile
 - id: not-fulfilled
   type: if
   condition: '{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != ''fulfilled''
-    or steps.check-fulfilled.output.data.established != true }}'
+    or steps.check-fulfilled.output.data.established != true or steps.portfolio-exit.output.data.pending == true }}'
   then:
   - id: coordination-not-complete
     type: shell

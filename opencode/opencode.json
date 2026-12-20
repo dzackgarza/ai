@@ -580,6 +580,9 @@
         "deepseek/deepseek-v4.1-flash-1017:tee": {
           "status": "deprecated"
         },
+        "deepseek/deepseek-v4.1-flash-1214": {
+          "status": "deprecated"
+        },
         "deepseek/deepseek-v4.1-flash-fast": {
           "status": "deprecated"
         },
@@ -749,6 +752,9 @@
           "status": "deprecated"
         },
         "google/lyria-3-pro-preview": {
+          "status": "deprecated"
+        },
+        "google/lyria-4": {
           "status": "deprecated"
         },
         "gryphe/mythomax-l2-13b": {
@@ -1537,6 +1543,12 @@
         "openai/gpt-6.2-sol-pro": {
           "status": "deprecated"
         },
+        "openai/gpt-6.3-astra": {
+          "status": "deprecated"
+        },
+        "openai/gpt-6.3-astra-fast": {
+          "status": "deprecated"
+        },
         "openai/gpt-audio": {
           "status": "deprecated"
         },
@@ -1673,6 +1685,12 @@
           "status": "deprecated"
         },
         "quiverai/arrow-2-telos": {
+          "status": "deprecated"
+        },
+        "quiverai/arrow-2.5": {
+          "status": "deprecated"
+        },
+        "quiverai/arrow-2.5-telos": {
           "status": "deprecated"
         },
         "qwen/qwen-2.5-72b-instruct": {
@@ -1867,6 +1885,9 @@
         "qwen/qwen3.8-flash": {
           "status": "deprecated"
         },
+        "qwen/qwen3.8-flash-next": {
+          "status": "deprecated"
+        },
         "qwen/qwen3.8-max": {
           "status": "deprecated"
         },
@@ -1964,6 +1985,9 @@
           "status": "deprecated"
         },
         "scaledown/toolcall": {
+          "status": "deprecated"
+        },
+        "scaledown/toolcall-fast:free": {
           "status": "deprecated"
         },
         "scaledown/toolcall:free": {
@@ -2096,6 +2120,9 @@
           "status": "deprecated"
         },
         "upstage/solar-mini-4-5": {
+          "status": "deprecated"
+        },
+        "upstage/solar-mini-4-5-free": {
           "status": "deprecated"
         },
         "upstage/solar-mini4": {
@@ -2278,6 +2305,9 @@
         "z-ai/glm-5.3-prime": {
           "status": "deprecated"
         },
+        "z-ai/glm-5.3:free": {
+          "status": "deprecated"
+        },
         "z-ai/glm-5.4": {
           "status": "deprecated"
         },
@@ -2360,6 +2390,9 @@
           "status": "deprecated"
         },
         "~z-ai/glm-latest": {
+          "status": "deprecated"
+        },
+        "~z-ai/glm-latest:free": {
           "status": "deprecated"
         }
       }
@@ -2855,6 +2888,9 @@
         "qwen/qwen3.5-122b-a10b": {
           "status": "deprecated"
         },
+        "qwen/qwen4-35b-a3b": {
+          "status": "deprecated"
+        },
         "qwen/qwq-32b": {
           "status": "deprecated"
         },
@@ -3101,6 +3137,9 @@
         "seaglass-alpha-free": {
           "name": "[40] Seaglass Alpha"
         },
+        "muse-ember-1.1-free": {
+          "name": "[54] Muse Ember 1.1"
+        },
         "amazon-ergo-1.0": {
           "status": "deprecated"
         },
@@ -3189,6 +3228,9 @@
           "status": "deprecated"
         },
         "deepseek-v4.1-flash": {
+          "status": "deprecated"
+        },
+        "deepseek-v4.1-flash-fast": {
           "status": "deprecated"
         },
         "deepseek-v4.1-flash-ultra-fast": {
@@ -3365,6 +3407,9 @@
         "gpt-6.2-sol": {
           "status": "deprecated"
         },
+        "gpt-6.3-astra": {
+          "status": "deprecated"
+        },
         "gpt-image-2.5-sunburst": {
           "status": "deprecated"
         },
@@ -3517,9 +3562,6 @@
         },
         "muse-ember-1.0": {
           "status": "deprecated"
-        },
-        "muse-ember-1.1-free": {
-          "name": "[54] Muse Ember 1.1"
         },
         "muse-spark-1.2": {
           "status": "deprecated"
@@ -3702,7 +3744,7 @@
       "name": "OpenRouter",
       "models": {
         "openrouter/free": {
-          "name": "[16] OpenRouter Free router"
+          "name": "[11] OpenRouter Free router"
         },
         "01-ai/yi-1.5-34b-chat": {
           "status": "deprecated"
@@ -4241,6 +4283,9 @@
         "deepseek/deepseek-v4.1-flash-1017:tee": {
           "status": "deprecated"
         },
+        "deepseek/deepseek-v4.1-flash-1214": {
+          "status": "deprecated"
+        },
         "dots-studio/dots-3-note-preview:free": {
           "status": "deprecated"
         },
@@ -4463,6 +4508,9 @@
         "google/lyria-3-pro-preview": {
           "status": "deprecated"
         },
+        "google/lyria-4": {
+          "status": "deprecated"
+        },
         "google/palm-2-chat-bison": {
           "status": "deprecated"
         },
@@ -4512,9 +4560,6 @@
           "status": "deprecated"
         },
         "inclusionai/ling-3.0-flash-sante:free": {
-          "status": "deprecated"
-        },
-        "inclusionai/ling-3.0-flash-vl": {
           "status": "deprecated"
         },
         "inclusionai/ling-3.0-flash-vl:free": {
@@ -4578,6 +4623,9 @@
           "status": "deprecated"
         },
         "jondurbin/bagel-34b": {
+          "status": "deprecated"
+        },
+        "juice/juice-1": {
           "status": "deprecated"
         },
         "koboldai/psyfighter-13b-2": {
@@ -4730,8 +4778,8 @@
         "meta/muse-ember": {
           "status": "deprecated"
         },
-        "meta/muse-ember-1.1:free": {
-          "name": "[54] Muse Ember 1.1"
+        "meta/muse-ember-1.1": {
+          "status": "deprecated"
         },
         "meta/muse-glimmer-30b": {
           "status": "deprecated"
@@ -5399,6 +5447,9 @@
         "openai/gpt-6.2-sol-pro": {
           "status": "deprecated"
         },
+        "openai/gpt-6.3-astra": {
+          "status": "deprecated"
+        },
         "openai/gpt-audio": {
           "status": "deprecated"
         },
@@ -5855,6 +5906,9 @@
         "qwen/qwen3.8-flash": {
           "status": "deprecated"
         },
+        "qwen/qwen3.8-flash-next": {
+          "status": "deprecated"
+        },
         "qwen/qwen3.8-max-0902": {
           "status": "deprecated"
         },
@@ -5960,6 +6014,9 @@
         "scaledown/summarize": {
           "status": "deprecated"
         },
+        "scaledown/toolcall-fast:free": {
+          "status": "deprecated"
+        },
         "scaledown/toolcall:free": {
           "status": "deprecated"
         },
@@ -6042,9 +6099,6 @@
           "status": "deprecated"
         },
         "tencent/hy-mt2-7b": {
-          "status": "deprecated"
-        },
-        "tencent/hy3": {
           "status": "deprecated"
         },
         "tencent/hy3-preview": {
@@ -6315,6 +6369,9 @@
           "status": "deprecated"
         },
         "z-ai/glm-5.3-prime": {
+          "status": "deprecated"
+        },
+        "z-ai/glm-5.3:free": {
           "status": "deprecated"
         },
         "z-ai/glm-5.4": {

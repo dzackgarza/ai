@@ -67,6 +67,8 @@ git push -u origin main
 
 ## 3. Forking Repositories
 
+A change that a third-party dependency needs goes into a `dzackgarza` fork or is absorbed into the owner's repository. Never open a pull request from the fork back to the upstream repository.
+
 ```bash
 gh repo fork owner/repo-name --clone
 ```

@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.3.0
+  version: 1.4.0
   description: Ground a workflow intervention in recorded cases and check delivery against its agreed
     scope.
 requires:
@@ -91,13 +91,30 @@ steps:
     message: |-
       Trace a stalled assignment in the frozen workflow.yml and state.json from its last useful result to the first decision permitting drift. Compare a success and a failed remedy where available. For new work, state the predicted recurrence. Compare the actual caller's prompt and mandate below with its decision.
 
-      Commit the evidence in research.md under stable finding IDs. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.
+      Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.
 
       {{ steps.authority.output.data.principles }}
     options:
     - recorded
     - reject
     on_reject: retry
+  - id: git-commit-observe
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: git-commit-observe
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+  - id: git-push-observe
+    type: shell
+    strict: true
+    timeout: 3600
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: git-push-observe
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: observations
     type: shell
     strict: true
@@ -135,6 +152,23 @@ steps:
     - compared
     - reject
     on_reject: retry
+  - id: git-commit-diagnose
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: git-commit-diagnose
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+  - id: git-push-diagnose
+    type: shell
+    strict: true
+    timeout: 3600
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: git-push-diagnose
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: objective
     type: shell
     strict: true
@@ -165,7 +199,7 @@ steps:
     message: |-
       Reconcile the objective below with request.md and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.
 
-      Commit plan.md against the findings in {{ steps.observations.output.data.path }} before implementation. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.
+      Write plan.md against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.
 
       Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.
 
@@ -178,6 +212,23 @@ steps:
     - reuse
     - reject
     on_reject: retry
+  - id: git-commit-plan
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: git-commit-plan
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+  - id: git-push-plan
+    type: shell
+    strict: true
+    timeout: 3600
+    output_format: json
+    env:
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+      SPECKIT_GIT_STEP: git-push-plan
+    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
   - id: proposal
     type: shell
     strict: true
@@ -324,7 +375,7 @@ steps:
 
         {{ steps.installed.output.data.after }}
 
-        Compare the delivered change or justified reuse with the plan, recorded case and latest request.md. Check the consequences of corrections at the affected caller. Record the result in {{ steps.observations.output.data.path }} with its evidence, risks and next comparison. Choose revise for a concrete omission. Choose complete when the agreed delivery and required checks are satisfied. A delivered design can close while a broken build still needs recovery at its own owner.
+        Compare the delivered change or justified reuse with the plan, recorded case and latest request.md. Check the consequences of corrections at the affected caller. Record the result in {{ steps.observations.output.data.path }} with its evidence, risks and next comparison; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Choose revise for a concrete omission. Choose complete when the agreed delivery and required checks are satisfied. A delivered design can close while a broken build still needs recovery at its own owner.
 
         Report the requested result and material limits only. Use delivery records for design status. Future comparisons belong to ordinary management. A regression can warrant a new intervention without reopening the historical delivery.
 
@@ -336,6 +387,23 @@ steps:
       - revise
       - reject
       on_reject: retry
+    - id: git-commit-evaluate
+      type: shell
+      strict: true
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-commit-evaluate
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    - id: git-push-evaluate
+      type: shell
+      strict: true
+      timeout: 3600
+      output_format: json
+      env:
+        SPECKIT_GIT_RUN: '{{ context.run_id }}'
+        SPECKIT_GIT_STEP: git-push-evaluate
+      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
     - id: comparison
       type: shell
       strict: true

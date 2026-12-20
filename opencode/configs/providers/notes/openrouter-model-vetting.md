@@ -57,10 +57,6 @@ syntactically valid JSON tool calls matching the OpenCode schemas.
 - Dead 2026-11 (HTTP 404, removed from whitelist): `cohere/north-mini-code:free`,
   `stealth/space-bunny-alpha`.
 
-- `openrouter/meta/muse-ember-1.1:free` (2026-12-11): the upper-anchor
-  quadratic rule maps AA v5.0.1 40.76 (max) to 54, below the previous linear 63.
-  The model remains enabled below Kimi's 60 and above DeepSeek's fixed 50.
-
 * * *
 
 ## 🟡 The “Useful but Non-Agentic” Roster
@@ -190,6 +186,12 @@ To continue using this model, please migrate to the paid slug.”
 
 - `particle-ai/particle-1:free` (2026-12: HTTP 404 "This model is
   unavailable for free"; the paid slug remains; removed from whitelist)
+
+- `openrouter/meta/muse-ember-1.1:free` (2026-12-16): official
+  `GET https://openrouter.ai/api/v1/models/meta/muse-ember-1.1:free/endpoints`
+  returned HTTP 200 with `data.endpoints: []`, computed endpoint_count 0.
+  The retired free route was removed from the fallback, model map and
+  whitelist; no paid identifier was introduced.
 
 ### 4. Paid / Premium Models (All)
 

@@ -33,7 +33,7 @@ STATEMENT_INPUTS = {
     "proposition": "CobleResearch.OneNodeBoundary.boundedness",
 }
 COMPLETED, EXHAUSTED, HELD = "1c0e5a11", "2e7ba5ed", "3a9d41c2"
-PREFIX = "git -C ~/ai pull -q --ff-only && cd ~/repo/{} && "
+PREFIX = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{} && "
 FIRST_UNCOVERED = "corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARDENSEOPEN.md"
 
 
@@ -53,6 +53,10 @@ class AllocateTest(unittest.TestCase):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for name in (
             "research-review.py",
+            "git-stage.py",
+            "task_graph.py",
+            "pyproject.toml",
+            "uv.lock",
             "research-task.yml",
             "research-plan.yml",
             "writing.yml",
@@ -156,11 +160,12 @@ class AllocateTest(unittest.TestCase):
         )
         return checkout
 
-    def sage(self):
+    def sage(self, tasks=FIXTURES / "allocate/tasks.md", acceptance=lambda body: body):
         files = {
             f"{SAGE_FEATURE}/{name}": (FIXTURES / "allocate" / name).read_text()
-            for name in ("spec.md", "plan.md", "tasks.md")
+            for name in ("spec.md", "plan.md")
         }
+        files[f"{SAGE_FEATURE}/tasks.md"] = tasks.read_text()
         files["AGENTS.md"] = (FIXTURES / "allocate/AGENTS.md").read_text()
         files[".specify/memory/constitution.md"] = (
             FIXTURES / "allocate/constitution.md"
@@ -175,9 +180,24 @@ class AllocateTest(unittest.TestCase):
         self.publish_origin(approved, origin)
         comments = self.home / "sage-comments.ndjson"
         comments.write_text(
-            (FIXTURES / "allocate/comments.ndjson")
-            .read_text()
-            .replace(SAGE_REVISION, self.plan)
+            "".join(
+                json.dumps(
+                    {
+                        **comment,
+                        "body": acceptance(comment["body"])
+                        if comment["html_url"] == SAGE_AUTHORITY
+                        else comment["body"],
+                    }
+                )
+                + "\n"
+                for comment in map(
+                    json.loads,
+                    (FIXTURES / "allocate/comments.ndjson")
+                    .read_text()
+                    .replace(SAGE_REVISION, self.plan)
+                    .splitlines(),
+                )
+            )
         )
         self.answer(
             "itree", ["next", SAGE, "--json"], FIXTURES / "allocate/itree-next.json"
@@ -354,7 +374,7 @@ class AllocateTest(unittest.TestCase):
             },
         )
 
-    def test_an_open_run_of_a_later_task_holds_the_feature(self):
+    def test_an_open_run_of_the_first_candidate_holds_the_only_start(self):
         self.sage()
         self.run_record(
             self.checkout,
@@ -369,7 +389,7 @@ class AllocateTest(unittest.TestCase):
             HELD,
             "paused",
             "execute-task",
-            "T003",
+            "T002",
             "research-infrastructure",
             holder="chat-b",
         )
@@ -377,14 +397,15 @@ class AllocateTest(unittest.TestCase):
         self.allocate()
         entry = self.allocations()[SAGE]
         self.assertEqual(
-            (entry["state"], entry["held_by"]),
+            (entry["state"], entry["reason"], entry["held_by"]),
             (
                 "not_ready",
+                f"an open run holds {SAGE_FEATURE}:T002",
                 [
                     {
                         "checkout": ".",
                         "run_id": HELD,
-                        "work_unit": f"{SAGE_FEATURE}:T003",
+                        "work_unit": f"{SAGE_FEATURE}:T002",
                         "state": "paused",
                         "holder": "chat-b",
                     }
@@ -394,6 +415,152 @@ class AllocateTest(unittest.TestCase):
         )
         refused = self.allocate(SAGE, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
+
+    def test_a_held_task_leaves_a_task_that_does_not_wait_for_it_to_start(self):
+        tasks = self.home / "independent-tasks.md"
+        tasks.write_text(
+            (FIXTURES / "allocate/tasks.md")
+            .read_text()
+            .replace("**After:** T001–T002.", "**After:** T001.")
+        )
+        self.sage(tasks)
+        self.run_record(
+            self.checkout,
+            COMPLETED,
+            "completed",
+            "complete-task",
+            "T001",
+            "research-infrastructure",
+        )
+        self.run_record(
+            self.checkout,
+            HELD,
+            "paused",
+            "execute-task",
+            "T002",
+            "research-infrastructure",
+            holder="chat-b",
+        )
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(entry["action"]["task"], "T003", entry)
+        words = shlex.split(self.allocate(SAGE, "--holder", "chat-a").stdout)
+        self.assertEqual(words[-1], f"{SAGE_FEATURE}:T003", words)
+
+    def unplanned_issue(self, lanes):
+        repository = "dzackgarza/sage-extensions"
+        issue = "https://github.com/dzackgarza/sage-extensions/issues/288"
+        approved, origin = self.repository(
+            repository,
+            "main",
+            {
+                "specs/001-cas-native-prerequisites/spec.md": "Authority: [#1](https://github.com/dzackgarza/sage-extensions/issues/1)\n",
+                "specs/001-cas-native-prerequisites/tasks.md": "- [ ] T001 Prerequisite\n",
+            },
+        )
+        self.publish_origin(approved, origin)
+        selected = self.home / "selected.json"
+        selected.write_text(json.dumps({"number": 288, "html_url": issue}))
+        self.answer("itree", ["next", repository, "--json"], selected)
+        self.snapshot.write_text(
+            json.dumps(
+                {
+                    repository: {
+                        "chats": [],
+                        "lanes": lanes,
+                        "bindings": {},
+                        "reclaim": None,
+                        "disk": None,
+                    }
+                }
+            )
+        )
+        self.allocate()
+        return repository, issue, self.allocations()[repository]
+
+    def test_an_issue_that_no_feature_owns_starts_its_owner_workflow(self):
+        repository, issue, entry = self.unplanned_issue({})
+        self.assertEqual(
+            entry,
+            {
+                "state": "ready",
+                "issue": issue,
+                "action": {"kind": "issue", "checkout": "."},
+            },
+        )
+        line = self.allocate(repository, "--holder", "chat-a").stdout
+        self.assertEqual(
+            line.strip(),
+            PREFIX.format(".")
+            + "speckit-flow start --workflow owner-sdd --holder chat-a 'dzackgarza/sage-extensions#288'",
+        )
+        self.assertEqual(self.allocations()[repository]["started"], "chat-a")
+
+    def test_an_open_run_of_an_issue_that_no_feature_owns_holds_it(self):
+        run = {
+            "feature": "",
+            "run_id": "fd103498",
+            "state": "stalled",
+            "status": "paused",
+            "step": "isolate-root-cause",
+            "tasks": "",
+            "holder": "chat-b",
+            "updated": "2026-12-18T10:10:00+00:00",
+            "work_unit": "dzackgarza/sage-extensions#288",
+            "workflow": "systemic-investigation",
+        }
+        repository, issue, entry = self.unplanned_issue({".scratch/lane": [run]})
+        self.assertEqual(
+            entry,
+            {
+                "state": "not_ready",
+                "issue": issue,
+                "reason": "an open run holds dzackgarza/sage-extensions#288",
+                "held_by": [
+                    {
+                        "checkout": ".scratch/lane",
+                        "run_id": "fd103498",
+                        "work_unit": "dzackgarza/sage-extensions#288",
+                        "state": "stalled",
+                        "holder": "chat-b",
+                    }
+                ],
+            },
+        )
+
+    def test_a_feature_with_no_run_takes_its_domain_from_the_planning_acceptance(
+        self,
+    ):
+        self.sage(
+            acceptance=lambda body: body + "\n\nDomain: `research-infrastructure`\n"
+        )
+        (self.checkout / ".specify/workflows/runs").mkdir(parents=True)
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(
+            (entry["action"]["task"], entry["action"]["domain"]),
+            ("T002", "research-infrastructure"),
+            entry,
+        )
+
+    def test_a_missing_planning_acceptance_is_named_before_a_missing_domain(self):
+        self.sage(acceptance=lambda body: body.replace("— ACCEPT", "— pending"))
+        (self.checkout / ".specify/workflows/runs").mkdir(parents=True)
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(
+            (entry["state"], entry["reason"]),
+            (
+                "not_ready",
+                f"{SAGE_ISSUE} has no comment with the heading Independent planning review — ACCEPT",
+            ),
+            entry,
+        )
 
     def test_branch_only_accepted_plan_retains_its_native_run(self):
         repository = "dzackgarza/lean-categories"
@@ -490,9 +657,8 @@ class AllocateTest(unittest.TestCase):
             + f"speckit-flow next {run_id} --holder chat-a",
         )
 
-    def test_owning_order_sources_select_the_existing_feature_holds(self):
+    def lean_categories(self):
         fixture = FIXTURES / "allocate-order"
-        self.snapshot.write_bytes((fixture / "openmath-lanes.json").read_bytes())
         lean = "dzackgarza/lean-categories"
         first = "specs/001-catalogue-inputs-for-the-cas"
         fifth = "specs/005-catalogue-foundation-and-release"
@@ -522,15 +688,67 @@ class AllocateTest(unittest.TestCase):
             )
         )
         self.answer("itree", ["next", lean, "--json"], selected)
+
+    def test_an_unheld_run_is_handed_in_the_repository_wide_order(self):
+        self.lean_categories()
+        lean = "dzackgarza/lean-categories"
+        first = "specs/001-catalogue-inputs-for-the-cas"
+
+        def unheld(run_id, task):
+            return {
+                "feature": first,
+                "run_id": run_id,
+                "state": "paused",
+                "status": "paused",
+                "step": "execute-task",
+                "tasks": task,
+                "updated": "2026-12-01T00:00:00+00:00",
+                "work_unit": f"{first}:{task}",
+                "workflow": "research-task",
+            }
+
+        lanes = {".": [unheld("49a00349", "T349"), unheld("64a00364", "T364")]}
+        self.snapshot.write_text(
+            json.dumps(
+                {
+                    lean: {
+                        "chats": [],
+                        "lanes": lanes,
+                        "bindings": {},
+                        "reclaim": None,
+                        "disk": None,
+                    }
+                }
+            )
+        )
+        self.allocate()
+        entry = self.allocations()[lean]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(
+            entry["action"], {"kind": "hand", "run_id": "64a00364", "checkout": "."}
+        )
+
+    def test_owning_order_sources_select_the_existing_feature_holds(self):
+        fixture = FIXTURES / "allocate-order"
+        self.snapshot.write_bytes((fixture / "openmath-lanes.json").read_bytes())
+        self.lean_categories()
+        lean = "dzackgarza/lean-categories"
+        first = "specs/001-catalogue-inputs-for-the-cas"
         leaf = "dzackgarza/lean-cas-dsl-leaf-contracts"
         feature = "specs/001-released-contract-v2"
+        leaf_tasks = self.home / "leaf-tasks.md"
+        leaf_tasks.write_text(
+            "# Tasks: Released contract, protocol 2\n\n"
+            "## Execution order\n\n"
+            "- [ ] T005 Implement the typed manifest.\n"
+        )
         approved, origin = self.repository(
             leaf,
             "main",
             {
                 f"{feature}/spec.md": "Authority: [#1](https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1)\n",
                 f"{feature}/plan.md": "# Accepted plan\n",
-                f"{feature}/tasks.md": (fixture / "leaf-001-tasks.md").read_text(),
+                f"{feature}/tasks.md": leaf_tasks.read_text(),
             },
         )
         self.publish_origin(approved, origin)
@@ -553,7 +771,7 @@ class AllocateTest(unittest.TestCase):
             {
                 "state": "not_ready",
                 "issue": "https://github.com/dzackgarza/lean-categories/issues/248",
-                "reason": f"an open run holds {first}",
+                "reason": f"an open run holds {first}:T364",
                 "held_by": [
                     {
                         "checkout": ".scratch/wt248-native-recovery",
@@ -577,7 +795,7 @@ class AllocateTest(unittest.TestCase):
             {
                 "state": "not_ready",
                 "issue": "https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1",
-                "reason": f"an open run holds {feature}",
+                "reason": f"an open run holds {feature}:T005",
                 "held_by": [
                     {
                         "checkout": ".scratch/plan",
@@ -589,6 +807,50 @@ class AllocateTest(unittest.TestCase):
                 ],
             },
         )
+
+    def test_an_itree_diagnostic_on_stdout_is_the_tree_error_reason(self):
+        forest = FIXTURES / "allocate-tree/itree-next-forest.txt"
+        stub = self.home / "bin/itree"
+        stub.write_text(
+            "#!/usr/bin/env python3\nimport sys\n"
+            f"sys.stdout.write(open({str(forest)!r}).read())\nsys.exit(2)\n"
+        )
+        stub.chmod(0o755)
+        lean = "dzackgarza/lean-categories"
+        self.snapshot.write_text(
+            json.dumps(
+                {
+                    lean: {
+                        "chats": [],
+                        "lanes": {},
+                        "bindings": {},
+                        "reclaim": None,
+                        "disk": None,
+                    }
+                }
+            )
+        )
+        self.allocate()
+        self.assertEqual(
+            self.allocations()[lean],
+            {"state": "tree_error", "reason": forest.read_text().strip()},
+        )
+
+    def test_an_itree_task_document_starts_its_first_ready_unit(self):
+        self.sage(FIXTURES / "allocate-order/sage-ready-tasks.md")
+        self.run_record(
+            self.checkout,
+            COMPLETED,
+            "completed",
+            "complete-task",
+            "T001",
+            "research-infrastructure",
+        )
+        self.publish(SAGE, self.checkout)
+        self.allocate()
+        entry = self.allocations()[SAGE]
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(entry["action"]["task"], "T003")
 
     def test_a_cycle_starts_a_feature_once(self):
         self.sage()

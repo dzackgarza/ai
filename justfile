@@ -34,6 +34,7 @@ tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
 tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
 tmux_systemd_dir := dotfiles_dir / "systemd"
+openmath_host := "racknerd-dd7c4e1"
 tmux_bin_dir := dotfiles_dir / "bin"
 
 
@@ -131,6 +132,12 @@ test-native-unit-acceptance:
         exit 0
     fi
     feature=$(jq -er '.feature' "$binding")
+    if [[ "$feature" == "specs/000-feedback-loop" ]]; then
+        case "$tasks" in
+            T004) just _accept-000-t004 ;;
+        esac
+        exit 0
+    fi
     [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
     case "$tasks" in
         T001) just _accept-049-t001 ;;
@@ -141,8 +148,39 @@ test-native-unit-acceptance:
         T006) just _accept-049-t006 ;;
         T007) just _accept-049-t007 ;;
         T008) just _accept-049-t008 ;;
+        T010) just _accept-049-t010 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
+
+[private]
+_accept-000-t004:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T004-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case cut-publishes-finalized-runs just test-native-timing-publication NativeTimingPublicationTest.test_cut_publishes_finalized_runs
+    run_case cut-includes-other-run-and-worktree-records just test-native-timing-publication NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records
+    run_case listed-paths-exclude-published-records just test-native-timing-publication NativeTimingPublicationTest.test_listed_paths_exclude_published_records
+    run_case post-cut-hook-records-stay-pending just test-native-timing-publication NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending
+    run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
+    run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
+    run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
+    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
+    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
+    run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
 
 [private]
 _accept-shared-host-repair:
@@ -350,6 +388,12 @@ _accept-049-t007:
     run_case refused-recorded just test-openmath-allocate AllocateTest.test_a_refused_start_is_recorded_in_the_lane_index
     run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
     run_case full-orchestrator just test-openmath-orchestrator
+    run_case stuck-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_stuck_lane_gets_recovery_instead_of_crashing_selection
+    run_case holderless-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat
+    run_case orchestrator-model just check-orchestrator-model
+
+[private]
+_accept-049-t010: _accept-049-t007
 
 [private]
 _accept-049-t008:
@@ -438,28 +482,35 @@ install:
     ln -snf "{{ repo }}/scripts/worker-scratch-clean" "{{ home }}/.local/libexec/worker-scratch-clean"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
-    ln -snf "{{ dotfiles_dir }}/home-clean.service" "{{ home }}/.config/systemd/user/home-clean.service"
-    ln -snf "{{ dotfiles_dir }}/home-clean.timer" "{{ home }}/.config/systemd/user/home-clean.timer"
-    ln -snf "{{ dotfiles_dir }}/worker-scratch-clean.service" "{{ home }}/.config/systemd/user/worker-scratch-clean.service"
-    ln -snf "{{ dotfiles_dir }}/worker-scratch-clean.timer" "{{ home }}/.config/systemd/user/worker-scratch-clean.timer"
+    ln -snf "{{ tmux_systemd_dir }}/home-clean.service" "{{ home }}/.config/systemd/user/home-clean.service"
+    ln -snf "{{ tmux_systemd_dir }}/home-clean.timer" "{{ home }}/.config/systemd/user/home-clean.timer"
+    ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.service" "{{ home }}/.config/systemd/user/worker-scratch-clean.service"
+    ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.timer" "{{ home }}/.config/systemd/user/worker-scratch-clean.timer"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
-    ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    if [ "$(hostname)" = "{{ openmath_host }}" ]; then
+        ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    fi
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.service" "{{ home }}/.config/systemd/user/repository-issue-cycle.service"
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.timer" "{{ home }}/.config/systemd/user/repository-issue-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
         migration_receipt="{{ justfile_directory() }}/.specify/workflows/runs/1012aa27/assert-migrated-receipt.json"
+        enable_repository_timer=true
         if systemctl --user is-enabled repository-issue-cycle.timer >/dev/null 2>&1; then
             :
         elif ! jq -e '.decision == "enable-general-timer" and .old_roots_inactive_and_archived == true and .unfinished_owned_automations == 0 and .returns_consumed_or_replacements_live == true and .attended_unrelated_active_work_preserved == true and .source_preserved == true' "$migration_receipt" >/dev/null 2>&1; then
-            echo "Refusing repository-issue-cycle.timer enablement without assert-migrated receipt: $migration_receipt" >&2
-            exit 1
+            echo "Withholding repository-issue-cycle.timer enablement without assert-migrated receipt: $migration_receipt" >&2
+            enable_repository_timer=false
         fi
         systemctl --user daemon-reload
         systemctl --user enable --now home-clean.timer
         systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
-        systemctl --user enable --now openmath-cycle.timer
-        systemctl --user enable --now repository-issue-cycle.timer
+        if [ "$(hostname)" = "{{ openmath_host }}" ]; then
+            systemctl --user enable --now openmath-cycle.timer
+        fi
+        if [ "$enable_repository_timer" = true ]; then
+            systemctl --user enable --now repository-issue-cycle.timer
+        fi
     fi
     mkdir -p "{{ home }}/.cc-safety-net/rules"
     for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
@@ -593,12 +644,12 @@ test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_req
     #!/usr/bin/env bash
     set -euo pipefail
     if [[ "{{ case }}" == "OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor" ]]; then
-        uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+        uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     else
-        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
+        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
     fi
 
-[doc("Exercise the native scoped installation boundary in a disposable checkout.")]
+[doc("Exercise the native scoped installation boundary in a disposable checkout, or one exact case.")]
 test-install-delivered-source case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py" {{ case }}
 
@@ -608,11 +659,11 @@ test-publication-config-boundary:
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
 [doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
 test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
-    @timeout --signal=TERM --kill-after=5s 750s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 750s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
 
 [doc("Exercise systemic causal admission, commissions and same-issue association, or one exact case.")]
 test-systemic-investigation case="":
@@ -640,7 +691,7 @@ test-repository-issue-cycle case="":
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
-    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
+    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
@@ -653,6 +704,10 @@ test-openmath-orchestrator case="":
 [doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
 test-openmath-allocate case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_allocate.py" {{ case }}
+
+[doc("Install the managed trash launcher in a disposable home against a stub uv.")]
+test-install-managed-trash case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run python "{{ justfile_directory() }}/scripts/tests/test_install_managed_trash.py" {{ case }}
 
 [doc("Exercise the OpenMath cycle reaper and its pre-session preflight, or one exact case.")]
 test-openmath-cycle-reap case="":
@@ -672,7 +727,7 @@ check-allocator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
+    for row in Allocator:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
@@ -684,6 +739,38 @@ check-allocator-model:
         fi
     done
     exit $status
+
+[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator and Prerequisite pass; each other config is a witness that the 5.15.0 rules break a property.")]
+check-orchestrator-model:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
+    if [ ! -f "$jar" ]; then
+        mkdir -p "$(dirname "$jar")"
+        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+    fi
+    echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
+    cd "{{ justfile_directory() }}/spec-kit/workflows/openmath-cycle"
+    meta=$(mktemp -d)
+    trap 'trash "$meta"' EXIT
+    status=0
+    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
+        IFS=: read -r cfg expected <<< "$row"
+        code=0
+        started=$SECONDS
+        java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
+            -metadir "$meta/$cfg" -config "$cfg.cfg" Orchestrator.tla > "$meta/$cfg.txt" 2>&1 || code=$?
+        echo "$cfg: exit $code, expected $expected, $((SECONDS - started))s"
+        if [ "$code" != "$expected" ]; then
+            cat "$meta/$cfg.txt"
+            status=1
+        fi
+    done
+    exit $status
+
+[doc("Run one Python test file, or one case of it, within 60 seconds.")]
+test-file file case="":
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ file }}" {{ case }}
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
@@ -734,12 +821,64 @@ _link-opencode-home:
     test -d "{{ opencode_dir }}"
     mkdir -p "{{ home }}/.config"
     config="{{ opencode_home }}"
+    state_source="$config"
     if [[ -e "$config" && ! -L "$config" ]]; then
         backup=$(mktemp -d "$config.bak.XXXXXXXX")
         mv -- "$config" "$backup/opencode"
         printf 'Preserved previous OpenCode configuration at %s\n' "$backup/opencode"
+        state_source="$backup/opencode"
     fi
     ln -snfT "{{ opencode_dir }}" "$config"
+    printf 'Ensemble state source: %s\n' "$state_source"
+    just --justfile {{ justfile() }} _install-opencode-ensemble-state "$state_source"
+
+[positional-arguments]
+[private]
+_install-opencode-ensemble-state source_home:
+    #!/usr/bin/env python3
+    from __future__ import annotations
+    import os
+    import sqlite3
+    import sys
+    import tempfile
+    from contextlib import closing
+    from pathlib import Path
+
+    config = Path.home() / ".config" / "opencode"
+    local_state = Path.home() / ".local" / "state" / "opencode"
+    source_dir = Path(sys.argv[1])
+    source_db = source_dir / "ensemble.db"
+    local_db = local_state / "ensemble.db"
+    schema_sql = (
+        "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
+    )
+    local_state.mkdir(parents=True, exist_ok=True)
+
+    if local_db.exists():
+        with closing(sqlite3.connect(local_db)) as current:
+            assert current.execute("PRAGMA quick_check").fetchone()[0] == "ok", local_db
+    elif source_db.is_file():
+        with tempfile.TemporaryDirectory(dir=local_state) as staging:
+            copied_db = Path(staging) / "ensemble.db"
+            with closing(sqlite3.connect(source_db)) as source:
+                schema = source.execute(schema_sql).fetchall()
+                with closing(sqlite3.connect(copied_db)) as copied:
+                    source.backup(copied)
+                    copied.commit()
+            with closing(sqlite3.connect(copied_db)) as reopened:
+                assert reopened.execute("PRAGMA quick_check").fetchone()[0] == "ok", copied_db
+                assert reopened.execute(schema_sql).fetchall() == schema, source_db
+            os.replace(copied_db, local_db)
+
+    for suffix in ("ensemble.db", "ensemble.db-wal", "ensemble.db-shm"):
+        entry = config / suffix
+        if entry.is_dir() and not entry.is_symlink():
+            raise ValueError(f"Directory occupies {entry}")
+        if entry.exists() or entry.is_symlink():
+            entry.unlink()
+        entry.symlink_to(local_state / suffix)
+        assert entry.resolve() == local_state / suffix, entry
+        print(f"{entry} -> {local_state / suffix}")
 
 [private]
 install-rate-limit-fallback: _link-opencode-home

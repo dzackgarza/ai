@@ -24,6 +24,18 @@ description: "Use when the user corrects you and the next action is ambiguous, n
   visible, or touches work of unknown provenance. Present only the evidence the user
   needs, then stop for the decision.
 
+## A correction names a systemic cause
+
+A correction from the owner identifies a defect in the procedure that produced the
+behaviour, never a one-off. Fix it at that procedure's owner: the skill, runbook,
+specification or check that let the behaviour through, with an executable check where
+the owning specification calls for one, and repair the instance with it. A note in
+session memory, an instruction to one thread, or a ban on the offending wording is not
+the fix. When the owner says a constraint was never theirs, remove it from the artifact
+and fix what let it in; its provenance is not a question to put to the owner. Do not
+commission a look-back audit for other constraints the owner "really" meant: no agent
+holds the owner's full discussion history.
+
 ## Corrections are forward edits
 
 The next edit moves forward from the current state. Reverting is wrong in three ways:
@@ -53,6 +65,8 @@ A complaint about narration answered with a paragraph of narration, or a complai
 agreement answered with "you're right, and…", restarts the behaviour inside the
 acknowledgement. Asked why a report contained a phantom item, the answer is one clause: it
 should not have been there. Do not claim a durable fix inside the turn that made the error.
+A correction is answered with the answer to what was asked; the fix, the rules added and
+how agents were steered stay out of the reply.
 
 ## Expected states are not emergencies
 
@@ -63,7 +77,8 @@ as a problem, check what the plan says the repository should look like now.
 ## Anti-laundering
 
 When the user or a review says the work is incomplete, the valid responses are: complete
-the work, falsify the requirement with evidence, or report a real blocker. Issue edits,
+the work, falsify the requirement with evidence, or report a real blocker. A need that a
+task can address is not a blocker; it is a task. Issue edits,
 labels, resolved review threads, scope notes, TODOs, and "accurately labeled partial"
 corrections are not progress on the objective. "Remaining" means everything the original
 completion standard requires minus what artifacts prove complete.
