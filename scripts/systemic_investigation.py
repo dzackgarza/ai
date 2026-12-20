@@ -11,7 +11,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import ClassVar, Literal, Self
+from typing import ClassVar, Literal, Self, assert_never
 
 from commission_digest import commission_digest
 from pydantic import (
@@ -884,7 +884,13 @@ def verify_command(run_dir: Path) -> None:
     if canonical_commission_sha256(sealed.commission) != sealed.sha256:
         raise ValueError("The commission seal does not match its contents")
     delivery = sealed.commission.delivery
-    remote = delivery.remote if isinstance(delivery, NativeMainDelivery) else "origin"
+    match delivery:
+        case NativeMainDelivery():
+            remote = delivery.remote
+        case ExistingWorkflowDelivery():
+            remote = "origin"
+        case _:
+            assert_never(delivery)
     git = ["git", "-C", str(sealed.commission.checkout.root)]
     subprocess.run(
         [*git, "fetch", "--", remote, "refs/heads/main"],

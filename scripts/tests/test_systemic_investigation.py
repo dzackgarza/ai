@@ -148,7 +148,8 @@ class SystemicInvestigationTest(unittest.TestCase):
                 capture_output=True, text=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(result.stdout)["fetched_revision"], sha)
+            verified = si.DeliveryVerification.model_validate_json(result.stdout)
+            self.assertEqual(verified.fetched_revision, si.GitRevision(sha))
 
     def test_f1_and_f2_mechanical_admission(self):
         claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
