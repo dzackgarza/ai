@@ -99,7 +99,7 @@ class PlatformPushTest(unittest.TestCase):
         return self.git(self.hosted, "rev-parse", "main")
 
     def platform_push(self, commit):
-        self.git(self.attached, "push", "-q", str(self.hosted), f"{commit}:refs/heads/main")
+        self.git(self.attached, "push", "-q", "--no-verify", str(self.hosted), f"{commit}:refs/heads/main")
 
     def test_separate_clone_publishes_through_platform_push_after_read_back(self):
         clone = self.attached / ".workers/50"

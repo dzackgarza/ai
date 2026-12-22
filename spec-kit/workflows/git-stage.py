@@ -1888,6 +1888,65 @@ def guard_push(url: str, refs: Path) -> None:
     subprocess.run(["git", "merge-base", "--is-ancestor", old, new], check=True)
 
 
+PROJECT_REPOSITORY = re.compile(r".*/projects/p-[0-9a-f]+/repo")
+
+
+def platform_repository(url: str) -> Path | None:
+    top = Path.cwd().resolve()
+    attached = next(
+        (
+            path
+            for path in (top, *top.parents)
+            if PROJECT_REPOSITORY.fullmatch(path.as_posix())
+        ),
+        None,
+    )
+    if attached is None:
+        return None
+    slug = remote_slug(url)
+    if not any(
+        remote_slug(git("-C", str(attached), "remote", "get-url", "--push", name))
+        == slug
+        for name in git("-C", str(attached), "remote").splitlines()
+    ):
+        raise ValueError(
+            f"The attached repository {attached} has no remote for {slug}, so github_push cannot publish this checkpoint."
+        )
+    return attached
+
+
+def run_push_hook(remote: str, url: str, revision: str, old: str) -> None:
+    hook = Path(git("rev-parse", "--path-format=absolute", "--git-path", "hooks/pre-push"))
+    if os.access(hook, os.X_OK):
+        subprocess.run(
+            [str(hook), remote, url],
+            input=f"HEAD {revision} refs/heads/main {old}\n",
+            text=True,
+            stdout=sys.stderr,
+            check=True,
+        )
+
+
+def platform_publication(attached: Path, revision: str, run: str, url: str) -> str:
+    top = Path.cwd().resolve()
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir")
+    shared = (
+        git("-C", str(attached), "rev-parse", "--path-format=absolute", "--git-common-dir")
+        == common
+    )
+    steps = [
+        *([] if shared else [shlex.join(["git", "-C", str(attached), "fetch", str(top), revision])]),
+        "github_push " + json.dumps({"branch": "main", "commit": revision}),
+        f"speckit-flow resume {run}",
+    ]
+    return (
+        "This Open Math project publishes through the platform's github_push tool; "
+        f"shell git push has no credentials here. Publish {revision} with:\n"
+        + "\n".join(f"  {line}" for line in steps)
+        + f"\nThe step accepts the checkpoint only when git fetch of {url} shows main containing {revision}."
+    )
+
+
 def execute(operation: str) -> None:
     remote = destination()
     validating = operation == "commit" and os.environ.get("SPECKIT_GIT_STEP") in {
@@ -2034,11 +2093,21 @@ def execute(operation: str) -> None:
         published = merge_incoming(url, run, step)
         if published is None:
             revision = git("rev-parse", "HEAD")
-            subprocess.run(
-                ["git", "push", remote, "HEAD:refs/heads/main"],
-                stdout=sys.stderr,
-                check=True,
-            )
+            attached = platform_repository(url)
+            if attached is None:
+                subprocess.run(
+                    ["git", "push", remote, "HEAD:refs/heads/main"],
+                    stdout=sys.stderr,
+                    check=True,
+                )
+            elif (
+                subprocess.run(
+                    ["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"]
+                ).returncode
+                != 0
+            ):
+                run_push_hook(remote, url, revision, git("rev-parse", "FETCH_HEAD"))
+                raise ValueError(platform_publication(attached, revision, run, url))
         else:
             revision = published
         git("fetch", url, "refs/heads/main")
