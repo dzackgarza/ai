@@ -21,8 +21,7 @@
     "opencode-go",
     "vectorengine",
     "z-ai",
-    "zai",
-    "inkling"
+    "zai"
   ],
   "formatter": {
     "ruff-check": {
