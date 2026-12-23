@@ -28,6 +28,13 @@ ACCEPTED = {
     "body": f"Reviewed revision: `{PLAN}`\nDomain: `{DOMAIN}`",
 }
 ORDER = ["T121", "T004a", "T002"]
+RUN = subprocess.run
+
+
+def issue_or_decision(command, *args, **kwargs):
+    if command and command[0] == str(sys.modules["flow"].FLOW):
+        return RUN(command, *args, **kwargs)
+    return subprocess.CompletedProcess([], 0, json.dumps(ISSUE))
 TEXT = b"- [ ] T121 First\n- [ ] **T004a** [P] Second\n- [ ] T002 Third\n"
 
 
@@ -56,7 +63,7 @@ def index(rows):
 
 class OrderedAllocatorTest(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, json.dumps(ISSUE))))
+        self.enterContext(patch.object(subprocess, "run", side_effect=issue_or_decision))
         self.plan = self.enterContext(patch.object(subprocess, "check_output", return_value="ordinary plan"))
         self.enterContext(patch.dict(API, {
             "issue_head": lambda repository: ISSUE["html_url"],
@@ -205,6 +212,7 @@ class OrderedAllocatorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, chdir(folder):
             directory = Path("run")
             directory.mkdir()
+            (directory / "state.json").write_text(json.dumps({"inputs": {"task_ids": "T121"}, "step_results": {}}))
             report = directory / "too-large-T121.md"
             binding = directory / "binding.json"
             source = Path(FEATURE) / "tasks.md"
