@@ -282,9 +282,9 @@ clear, and only when it ends in 10 to 20 minutes at most, stops quickly on any e
 and keeps detailed, durable logs. It is useful there only as a source of much feedback
 data from one run (artifacts, screenshots, walkthrough videos, logs, timing data, lint
 and compilation output). The data is stored, and the agent looks up only the parts that
-it needs. A pass or fail result alone is not feedback. The shared `test-commit` and
-`test-push` recipes check only syntax, so CI is the first tier that tests a change unless
-the repository adds checks to them.
+it needs. A pass or fail result alone is not feedback. From 22 October to
+24 December the shared `test-commit` and `test-push` recipes checked only syntax, so CI was
+the first tier that tested a change unless the repository added checks to them.
 
 In `sage` on 4 December, one session waited for CI seven times in a row, 32 to 59
 minutes each. It had reproduced the first failure in the local container in about one
@@ -305,7 +305,7 @@ command since the last push, 72 followed a commit that the agent declared trivia
 (`SPECKIT_TRIVIAL=1`), and 6 skipped the hooks with `--no-verify`. The groups overlap, and
 the counts come from command text, so they are approximate. The commit hook refuses a
 commit with no open Spec Kit run, but it accepts the declaration without a check. The
-hooks usually ran, but the shared recipes check only syntax.
+hooks usually ran, but the shared recipes checked only syntax at that time.
 
 `SPECKIT_TRIVIAL=1` was on 739 of 1,657 commit commands since 2 December (documentation
 commits and repeated attempts included). 57 sessions with four or more made 618 of them.
@@ -321,6 +321,13 @@ each commit fails that second condition. The October change was an over-correcti
 its purpose was fast feedback, but it kept only the speed and removed the feedback. An
 invented rule then recorded that result as the intended scope. The transcripts
 searched do not show who decided it.
+
+The recipes now report the defects that a change introduces and, at push, run the tests that
+use the changed files, within 60 seconds. A linter rule group is not a safe selection for
+such a gate: Biome's `correctness` group enables the rules of single frameworks and rules
+that need installed packages, and it reported more than 1,000 false findings in 150 files
+of one repository. Try a new gate rule on real files of the consumer repositories before it
+goes live.
 
 A push only to move work between the two machines is necessary for few repositories. Of the
 37 in the clone directories of both, 20 are shared through Dropbox. The other 17 have
