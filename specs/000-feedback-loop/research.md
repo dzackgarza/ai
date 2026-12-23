@@ -282,9 +282,12 @@ clear, and only when it ends in 10 to 20 minutes at most, stops quickly on any e
 and keeps detailed, durable logs. It is useful there only as a source of much feedback
 data from one run (artifacts, screenshots, walkthrough videos, logs, timing data, lint
 and compilation output). The data is stored, and the agent looks up only the parts that
-it needs. A pass or fail result alone is not feedback. The shared `test-commit` and `test-push` recipes check
-only syntax, so CI is the first tier that tests a change unless the repository adds
-checks to them.
+it needs and that its role permits: an implementer isolated under
+[ai#119](https://github.com/dzackgarza/ai/issues/119) sees no data that reveals the hidden
+tests. A pass or fail result alone is not feedback. The shared `test-commit` and
+`test-push` recipes check only syntax, so CI is the first tier that tests a change unless
+the repository adds checks to them.
+
 In `sage` on 4 December, one session waited for CI seven times in a row, 32 to 59
 minutes each. It had reproduced the first failure in the local container in about one
 minute and had a fix ten minutes after it read the failure.
