@@ -1465,7 +1465,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         ):
             subprocess.run(["git", *command], cwd=upstream, env=self.env, check=True)
 
-    def refused_lint_unit(self, remote_moves=False):
+    def refused_lint_unit(self, remote_moves=False, correction="normalized\n"):
         feature = "specs/013-push-correction"
         path = self.workspace / feature / "tasks.md"
         path.parent.mkdir()
@@ -1499,7 +1499,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, state)
         self.assertEqual(state["current_step_id"], "git-push-execute", state)
         unit = json.loads((run / "units.jsonl").read_text())["sha"]
-        lint.write_text("normalized\n")
+        lint.write_text(correction)
         self.git("add", "lint/a.txt")
         return run, unit
 
@@ -1550,6 +1550,50 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assert_replaced_unit(run, unit, replacement)
         self.assertEqual(self.git("show", f"{published}:remote.txt"), "another checkout")
         self.assertEqual(self.git("show", f"{published}:lint/a.txt"), "normalized")
+        self.assertNotEqual(
+            subprocess.run(
+                ["git", "cat-file", "-e", f"{replacement}:remote.txt"],
+                cwd=self.workspace,
+                env=self.env,
+            ).returncode,
+            0,
+        )
+
+    def test_push_check_correction_repeats_on_the_replacement(self):
+        run, unit = self.refused_lint_unit(correction="still unnormalized\n")
+        result, state = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0, state)
+        self.assertEqual(state["current_step_id"], "git-push-execute", state)
+        (self.workspace / "lint/a.txt").write_text("normalized\n")
+        self.git("add", "lint/a.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        self.assert_replaced_unit(run, unit, published)
+        rows = [
+            json.loads(line)
+            for line in (run / "units.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [(row["tasks"], row["sha"]) for row in rows], [(["T001"], published)]
+        )
+
+    def test_push_check_correction_is_attributed_to_the_replacement(self):
+        run, unit = self.refused_lint_unit()
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        source = (REPOSITORY / "scripts/install-delivered-source").read_text()
+        installer = {"__name__": "install_delivered_source"}
+        exec(compile(source, "install-delivered-source", "exec"), installer)
+        recorded = json.loads((run / "state.json").read_text())
+        changes = installer["attributable"](self.workspace, recorded, published)
+        self.assertEqual(
+            changes["lint/a.txt"], [(self.git("rev-parse", f"{unit}^"), published)]
+        )
 
     def test_push_check_correction_refuses_a_commit_above_the_unit(self):
         run, unit = self.refused_lint_unit()
