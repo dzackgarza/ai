@@ -34,6 +34,7 @@ tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
 tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
 tmux_systemd_dir := dotfiles_dir / "systemd"
+openmath_host := "racknerd-dd7c4e1"
 tmux_bin_dir := dotfiles_dir / "bin"
 
 
@@ -105,6 +106,13 @@ test-native-unit-acceptance:
     binding=".specify/workflows/runs/$SPECKIT_GIT_RUN/binding.json"
     tasks=$(sed -n 's/^Spec-Kit-Tasks: //p' "$message_file")
     if [[ -z "$tasks" && ! -f "$binding" ]]; then
+        state=".specify/workflows/runs/$SPECKIT_GIT_RUN/state.json"
+        if [[ -f "$state" ]]; then
+            owner=$(jq -r '.inputs.work_unit' "$state")
+            if [[ "$owner" == "dzackgarza/ai#128" ]]; then
+                just _accept-shared-host-repair
+            fi
+        fi
         exit 0
     fi
     [[ -n "$tasks" ]] || {
@@ -147,6 +155,7 @@ test-native-unit-acceptance:
         T006) just _accept-049-t006 ;;
         T007) just _accept-049-t007 ;;
         T008) just _accept-049-t008 ;;
+        T010) just _accept-049-t010 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
 
@@ -184,8 +193,19 @@ _accept-000-t004:
 
 [private]
 _accept-shared-host-repair:
-    @just test-reclaim
-    @just test-install-delivered-source
+    #!/usr/bin/env python3
+    import subprocess
+    import sys
+    import unittest
+    sys.path.insert(0, "scripts/tests")
+    from test_reclaim import ReclaimTest
+    from test_install_delivered_source import InstallDeliveredSourceTest
+
+    for recipe, suite in (("test-reclaim", ReclaimTest), ("test-install-delivered-source", InstallDeliveredSourceTest)):
+        for name in unittest.defaultTestLoader.getTestCaseNames(suite):
+            command = ["just", recipe, f"{suite.__name__}.{name}"]
+            print(*command, flush=True)
+            subprocess.run(command, check=True)
 
 [private]
 _accept-049-t001:
@@ -388,6 +408,12 @@ _accept-049-t007:
     run_case refused-recorded just test-openmath-allocate AllocateTest.test_a_refused_start_is_recorded_in_the_lane_index
     run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
     run_case full-orchestrator just test-openmath-orchestrator
+    run_case stuck-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_stuck_lane_gets_recovery_instead_of_crashing_selection
+    run_case holderless-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat
+    run_case orchestrator-model just check-orchestrator-model
+
+[private]
+_accept-049-t010: _accept-049-t007
 
 [private]
 _accept-049-t008:
@@ -420,8 +446,7 @@ test-push:
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
 [private]
 test-ci: build check-plan-task-dirs test
-    @just --justfile {{ justfile() }} test-reclaim
-    @just --justfile {{ justfile() }} test-install-delivered-source
+    @just --justfile {{ justfile() }} _accept-shared-host-repair
     @python3 ~/ai-review-ci/scripts/ci-triage.py docs-and-configs --caller-check python-lint lint-python --caller-check typescript-lint lint-js --caller-check python-types mypy
 
 [doc("Install all symlinks and environment variables")]
@@ -481,7 +506,9 @@ install:
     ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.service" "{{ home }}/.config/systemd/user/worker-scratch-clean.service"
     ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.timer" "{{ home }}/.config/systemd/user/worker-scratch-clean.timer"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
-    ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    if [ "$(hostname)" = "{{ openmath_host }}" ]; then
+        ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
+    fi
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.service" "{{ home }}/.config/systemd/user/repository-issue-cycle.service"
     ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.timer" "{{ home }}/.config/systemd/user/repository-issue-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
@@ -497,7 +524,9 @@ install:
         systemctl --user enable --now home-clean.timer
         systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
-        systemctl --user enable --now openmath-cycle.timer
+        if [ "$(hostname)" = "{{ openmath_host }}" ]; then
+            systemctl --user enable --now openmath-cycle.timer
+        fi
         if [ "$enable_repository_timer" = true ]; then
             systemctl --user enable --now repository-issue-cycle.timer
         fi
@@ -580,6 +609,7 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
+    python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
@@ -703,7 +733,26 @@ test-install-managed-trash case="":
 test-openmath-cycle-reap case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
-[doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
+[doc("Compile the Lean catalogue, prove its obligations, and regenerate the shared native definitions and dispatch declarations.")]
+generate-workflows:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" generate
+
+[doc("Check an offline JSON workflow trace on stdin with the Lean transition kernel.")]
+replay-workflow:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" replay
+
+[doc("Check all authored definitions, Lean certificates, native parser round trips and generated files.")]
+check-workflow-definitions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
+    "$parser" "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" check
+
+[doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
+check-workflow-proofs: check-allocator-model check-orchestrator-model
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh"
+
+[doc("Model-check the allocator with TLC: Allocator and Independent pass; each other config is a witness that the property fails without its mechanism.")]
 check-allocator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -713,11 +762,11 @@ check-allocator-model:
         curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
     fi
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
-    cd "{{ repo }}/spec-kit/workflows/allocator"
+    cd "{{ justfile_directory() }}/spec-kit/workflows/allocator"
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
+    for row in Allocator:0 Independent:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
@@ -730,7 +779,7 @@ check-allocator-model:
     done
     exit $status
 
-[doc("Model-check the orchestration decision procedure with TLC: Decision and Orchestrator pass; each other config is a witness that the 5.15.0 rules break a property.")]
+[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator Prerequisite and Research pass; negative controls must fail.")]
 check-orchestrator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -744,7 +793,7 @@ check-orchestrator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12; do
+    for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         started=$SECONDS

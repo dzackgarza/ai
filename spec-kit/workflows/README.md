@@ -1,6 +1,6 @@
 # Shared autonomous Spec Kit workflows
 
-Shared native Spec Kit graphs own authorized work. `source-transfer.yml`,
+The [Lean definitions](#authoring-workflows) generate the shared native Spec Kit graphs that own authorized work. `source-transfer.yml`,
 `mathematical-monograph.yml` and `writing.yml` select distinct prose assignments; see
 [Writing workflow](#writing-workflow). `openmath-orchestrator.yml` owns the
 authorized OpenMath research driver's cycles; see
@@ -66,6 +66,28 @@ another agent's staged or unstaged change to a path that the merge does not
 change stays as it was. A conflict, or a local change to a path that the merge
 changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
 `main` contains the published commit.
+
+An Open Math project keeps its GitHub credentials in the platform, and shell
+`git push` has none there. The push step recognizes such a project from its
+layout: the checkout is the attached repository `projects/p-<id>/repo` or lies
+inside it. The attached repository must have a remote that names the owned
+GitHub repository. There, when the owned `main` lacks the checkpoint commit
+after the fetch and merge, the step runs the repository's pre-push hook with
+the ref line of a shell push, then stops and prints what the holder does next,
+in order:
+
+```text
+git -C <attached repository> fetch <checkout> <commit>
+github_push {"branch": "main", "commit": "<commit>"}
+speckit-flow resume RUN_ID
+```
+
+The first line appears only when the checkout has its own object store (a
+separate clone such as `.workers/50`), because the platform pushes from the
+attached repository. The second line is a call of the platform's agent tool,
+not a shell command. On resume the step fetches the owned `main` and accepts
+only when it contains the commit.
+
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
 A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
 `plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
@@ -265,11 +287,12 @@ existing GitHub authorization there; the project-home hosts file of
 
 For a repository-wide software assignment, run `speckit-flow assign OWNER/REPO`
 in the checkout. It reads live itree order, committed prerequisites and native
-runs. Within each feature it considers all graph-ready units. An external
-block on a bound or explicitly assigned unit leaves other independent units
-eligible. A feature-wide planning block, active writer, competing owner or
-dirty path conflict is not bypassed. Pass `--busy specs/FEATURE` or
-`--busy specs/FEATURE:TASK_IDS` for an owner pause or occupied scope.
+runs. The order in the repository issue tree, its feature inventory and the
+committed task list determines a single first unfinished unit. Dependency
+edges must agree with that order. A block, pending review, unresolved
+delivery or absent holder stays attached to that unit. A later issue,
+feature, task, artifact or checkout cannot replace it. Use `--busy` to
+identify an occupied assignment. Different repositories proceed independently.
 
 Follow the returned native start or resume command. New planned assignments
 use `speckit-flow start --feature DIR --tasks IDS OWNER/REPO#ISSUE`: the native
@@ -494,7 +517,20 @@ binding or checkpoint mutation: `owner-sdd` execute, the writing draft route,
 source-transfer, mathematical-monograph develop-subject, research-task scout and
 execute-task, workflow-design implement, later implementation, convergence and
 delivery transitions, and the CLI holder, bind, prepare and advance boundaries.
-An uncommissioned issue takes the investigation route. Hourly, decompose,
+An uncommissioned issue takes the investigation route. A refusal names one command.
+It is `speckit-flow next` of an investigation of the work unit, its issue or its
+feature that has not sealed a commission, or the start of the first investigation.
+When each such investigation already holds a sealed commission for another
+assignment, the refusal names `speckit-flow start --workflow systemic-investigation
+WORK_UNIT` with the refused run's own work unit (`specs/FEATURE:TASKS[:PATH]`).
+A matching sealed commission admits the run while other investigations of its issue
+stay unfinished. After an investigation completes, its sealed commission admits only
+an open repair run whose earlier completed guard result names the same commission
+digest; every other identity and delivery match condition still applies. It cannot
+admit a completed or aborted repair run or brand-new unrelated work, which follows
+the new-investigation route above. When the feature's `tasks.md` links the issue, one commission that names the issue
+and several tasks admits each run of those tasks in its workflow, so a group of
+sibling runs needs one investigation for each workflow. Hourly, decompose,
 review and research-plan starts remain outside this predicate. A commission
 whose assignment names tasks admits every unit whose tasks it names, so one
 commission covers each unit of its assignment in turn; an assignment without
@@ -535,12 +571,19 @@ enablement stays under that receipt gate.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside the OpenMath units in
-`~/.config/systemd/user`, reloads the user manager and enables the timers. The
+`~/.config/systemd/user`, reloads the user manager and enables the timers. It
+links and enables `openmath-cycle.timer` only on the production host of the
+OpenMath cycle (`openmath_host` in the justfile, `racknerd-dd7c4e1`); on any
+other host it links `openmath-cycle.service` alone. The
 scoped installer enrolls the delivered systemic, commission, permission,
 repository-cycle, reaper and OpenMath reconciliation paths. It installs only
 native attributable revisions with matching trees and reconciles primary work
 under the existing safeguards. An unrecognized scope does not install from a
-dirty or isolated checkout.
+dirty or isolated checkout. For a path whose primary `HEAD` contains the
+publication with the path unmodified, it reports the path `verified` and writes
+nothing. For every other path it reconciles the run's own intervals in ancestry
+order; a commit of another run between two attributable commits splits the
+intervals and is not installed by this run (dzackgarza/ai#188).
 
 Run `3ca1955b` alone owns the service-spawn environment-source mechanism. This
 feature reports that dependency and makes no host-wide authenticated recovery
@@ -1047,24 +1090,22 @@ with the reason for any other entry. Each field has one source:
 | Field | Source |
 | --- | --- |
 | Unit | `itree next OWNER/REPO --json`; when it exits nonzero, its diagnostic is the `tree_error` reason |
-| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
-| Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
-| Task | The first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of the first ready unit, as `speckit-flow assign` computes it; otherwise the first unchecked task of the feature's `tasks.md` at the head, in list order |
+| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue; when no `spec.md` has that line, the unit is the issue itself, its open runs are the lane entries whose work unit is the issue, and its fresh start uses `speckit-flow start --workflow owner-sdd --commission-first --holder CHAT OWNER/REPO#N`. Under the checkout lock the worker checks for an existing owner and the actual matching commission. An uncommissioned assignment enters systemic investigation for the same unit. A valid commission still requires normal implementation admission. Explicit successors retain `--supersede RUN`. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
+| Readiness | The lane entries whose `feature` is the feature, refused starts excluded. An open run with a holder holds its own tasks (a prose run its artifact), not the feature; [Allocator.tla](allocator/Allocator.tla) models which are held and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
+| Task | The first candidate that no open run holds. The candidates: the first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of each ready unit, as `speckit-flow assign` computes them; otherwise each unchecked task of the feature's `tasks.md` at the head, in list order, whose `After` clause (`**After:** T001–T002.`) names no unchecked task |
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
 | Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
-| Domain | The one `domain` of the feature's runs in `bindings.json` |
+| Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
 | Allocation | `research-review.py authorize` of the fields above |
 
 The allocator refuses a field that has no source: the domain of a feature that
-has no run; the Lean project, statement module, proposition, solution module
-and budget of a mathematical domain; the feature, authority and plan revision
-of a unit whose feature has no `Authority:` line or whose issue has no planning
-acceptance; the order of a task list with an `execution order` heading; the
-artifacts of a task with no artifact range under a plan that names a prose
+has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
+and budget of a mathematical domain; the authority and plan revision of a feature whose issue has no planning
+acceptance; the artifacts of a task with no artifact range under a plan that names a prose
 workflow, or a plan naming more than one prose workflow for that allocation.
 
 The allocator uses the existing rack review authority to authenticate the
@@ -1116,7 +1157,16 @@ goal information. A search result is input to statement work.
 The producer checks that the named declaration actually has type `Prop`, exports it,
 and runs native `lake check`. Its source-fidelity review includes the actual Lean
 source, expanded proposition, project inputs and native proof/refutation challenges.
-After review and publication, use its completed native run ID to start proof work:
+At publication the statement author supplies `proof.json` in the native run
+directory with the Lean `solution_module` and the approved `budget` as a string
+from `"1"` through `"20"`. The producer records them after publication.
+The allocator uses the unique current producer in its original checkout.
+The proof workflow checks both values against that record. A refusal applies
+only to its exact assignment. Other independent ready tasks retain their
+order. An older statement workflow missing this step needs a successor with
+the same approved inputs. Preserve any explicit block.
+
+The native proof binding has this form.
 
 ```sh
 speckit-flow start --workflow research-task --feature "$FEATURE" \
@@ -1439,15 +1489,25 @@ Never reopen a delivered task, or resume an owner-paused project.
 The research driver runs [openmath-orchestrator.yml](openmath-orchestrator.yml).
 The model chooses no branch. `collect` reads each lane's plain fields; the
 `answer` gate asks only the typed questions that need reading or judgment
-(bool, enum, locator, text, each with an evidence locator); `select-lane`
+(bool, enum, locator, text, each with an evidence locator). The complete
+questions live in `questions.json` and `recover-questions.json`. A multi-project
+gate shows counts by group. Local readers may work concurrently, with one
+file per group in the current run's `answers.d` or `recover-answers.d`.
+The native step merges the files and checks every applicable question before
+using the answers. It rejects overlapping IDs and never fills gaps from a
+previous cycle or an earlier aggregate. A single answers file remains valid
+when the corresponding directory is absent. `select-lane`
 ([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
-all in one pass, one send per chat, with runs in one checkout held back only
-when they write the same files. Held runs take the same form: `recover` asks
+with at most one action per repository. All other open occurrences retain
+their identity and disposition. Command receipts release the recovery steps.
+The separate `host-work` gate follows recovery and requires a result with
+evidence for every host operation before the cycle can finish. Held runs take the same form: `recover` asks
 what the holder's return achieved, the obstacle, the next source and the files
 written; `compose` computes each send or wait and its recovery.md;
-`check-dispatch` checks them; `dispatch` sends them. [Orchestrator.tla](openmath-cycle/Orchestrator.tla) models this
-decision procedure; `just check-orchestrator-model` runs TLC on it. The driver reads lane state from the
+`check-dispatch` checks them; `dispatch` sends them. [OrderedSystem.tla](openmath-cycle/OrderedSystem.tla)
+checks simultaneous decisions and fault traces. The full proof command
+includes that model. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
 `~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and
 reclaim report in one call. `speckit-flow allocate` then computes, once per
@@ -1478,9 +1538,27 @@ the proposition's native dependency export. Independent review still checks
 whether they express the intended mathematics.
 
 The cycle's first stage, `agents`, stops the agents of archived chats
-(`openmath-status vm agents`, then `openmath-status stop`). The worker VM runs
-at most 32 agents, and an archived chat keeps its agent; at the ceiling a
-message to a chat with no agent is queued and does not start.
+(`openmath-status vm agents`, then `openmath-status stop`).
+
+The first unfinished assignment is the only root of execution. Follow its
+uniquely bound child when a handoff delegates the current operation. A fork,
+cycle, missing parent, stale approval or unresolved holder requires repair of
+the same assignment. A current provider quota reading governs new sends.
+Reuse an eligible idle holder. There is no global ordering between projects.
+
+Before an effect, recompute the decision, re-read the allocation and native
+occurrence, and compare the provider identity, occupancy and queue. A
+refusal has no executable payload. Only an identified delivery to the
+authorized destination counts as service. Resolve an uncertain command
+against the exact request and provider log before resending. An idle holder,
+a successful process exit and an unacknowledged message each leave the
+original acceptance conditions open.
+
+The native `cycle-action-evidence` gate associates every decision with its
+own checked outcome. It writes `continuations.json` inside the cycle run.
+The next observation reads repeated failures by repository, run, unit,
+step and update time. Persistent failure of the same occurrence routes to
+the engineering owner. A changed occurrence requires a fresh decision.
 
 The [disk workflow](disk-repair.yml) measures both VM roots in one pass.
 `openmath-disk-due` lists candidate owners. Each project's `disk.json` is a
@@ -1495,21 +1573,52 @@ uncommitted or untracked file, and a HEAD on a remote branch. It writes
 `.specify/workflows/reclaim.json` beside the lane index: the time, the
 worktrees removed, each worktree kept with the reason, and the free bytes.
 
+When the missing result is the idle holder's own assigned work, select
+`assigned-researcher` with the source and next operation. Recovery checks
+current authority and inputs again before returning that operation to its
+original holder. The block stays in place until the holder has evidence
+at the original consumer. A pending external input still needs its owner.
+
+A real missing input belongs to the current operation. A producer must
+supply that input and retain the original consumer. The holder can take
+one authorized prerequisite operation under the same assignment. A
+different holder requires reconciliation and fencing. Do not launch a
+second investigation for an existing producer, or delegate back into its
+own dependency chain. The repair must reach the original consumer. An
+execution guard alone never adds a mathematical dependency.
+
 A cycle has no blocker of its own, and `block` refuses a cycle. A lane that
 needs an action outside the driver's reach gets its blocker on its own run, in
 its checkout. The index then reports the lane as `blocked` with the cause, and
 the cycle continues with the other lanes.
 
-A completed cycle is a scheduling pause, not completion of any open task. An
-orchestration run of an earlier graph is retired; start its successor with
-`--supersede`.
+A completed cycle records a scheduling boundary. Research closure requires
+the original consumer and acceptance evidence. An earlier frozen graph
+keeps its identity and evidence through an authorized successor. A
+per-repository observation failure produces a repair disposition for that
+repository. Loss of the entire authoritative inventory precludes a claim
+of fleet completion. Empty preflight creates no session.
 
-The cycle reconciles filtered lane states through their existing review, author,
-engine, recovery, successor, decomposition, tree and prerequisite owners. A pass
-records a concrete action before a successful pause. Empty preflight creates no
-session and no run. An operation-fit or operation failure goes to the environment
-owner while independent lanes continue. No percentage of free disk gates ordinary
-writing.
+The wake (`scripts/openmath-cycle-reap wake`) decides before each session
+whether one starts, and posts the decision to the cycle results issue once for
+each distinct result:
+
+- It starts nothing from source that differs from `HEAD` at its start. When a
+  tracked file under `scripts/` or `spec-kit/workflows/` of the ai checkout
+  (tests excepted) differs from `HEAD` after the pull, the wake runs none of
+  it, names the paths and fails. An edit made while a session runs is not
+  seen until the next wake; dzackgarza/ai#159 owns a deployed checkout.
+- A measuring command (the lane snapshot, the allocation, the meter) has a
+  300-second bound. At the bound the wake stops the command's process group
+  and fails; the posted failure names the processes that the command left
+  running and, for each one that waited for a lock, the process that holds it.
+- Only the installed driver inside the production service may activate a
+  wake. Startup checks the release manifest. The service lock covers
+  cleanup, and a fresh census must confirm quiescence before a new wake.
+  The preflight journal retains interrupted attempts.
+- With actionable work, the driver reads the provider meter. An exhausted
+  allowance requires a future reset. A stale, absent or ambiguous response
+  produces a measurement failure. Each wake measures again.
 
 ### Lane index
 
@@ -2347,3 +2456,225 @@ A Spec Kit constitution should normally include:
   calls, examples, fixtures, repetitions, and every other real multiplier. Go after small
   costs that compound badly and costs that are objectively huge on their own. Pick work from
   this table, not from micro-optimization hunches.
+
+
+## Authoring workflows
+
+The [assurance register](formal/Assurance.md) links each of the 99
+historical requirements to its checked theorem and assumptions. Its
+source is [Assurance.lean](formal/Assurance.lean). Use the following
+locations when changing behavior.
+
+| Change | Authoritative source | Required check |
+| --- | --- | --- |
+| A workflow, step, handoff or mandatory gate | [Definitions](formal/Definitions) or [Extensions](formal/Extensions) | Update version and required paths. Check the concrete handoffs in [Handoffs.lean](formal/Handoffs.lean). |
+| Repository, milestone, feature, task, correction, amendment | [Ordered.lean](formal/Ordered.lean) | Preserve the accepted prefix, all original duties, dependency order and exclusive assignment. |
+| Producer, original consumer, recovery and effect eligibility | [Recovery.lean](formal/Recovery.lean) | Recheck the occurrence and authorization at the effect. Prove chain descent and return to the consumer. |
+| Delivery, consumption, review, revision and publication | [Evidence.lean](formal/Evidence.lean) | Supply the exact authenticated journal, subject and issuer sequence. |
+| Resource, wake, service authority or escalation | [Supervision.lean](formal/Supervision.lean) | Preserve the original gate, accountable owner and bounded operation. |
+| Combined decisions, final acceptance and cycle accounting | [System.lean](formal/System.lean), [Discharge.lean](formal/Discharge.lean), [Cycle.lean](formal/Cycle.lean) | Project to the same managed run, exhaust producers, verify the original consumer and account for each decision. |
+| Finite integration model | [SystemModel.lean](formal/SystemModel.lean) | The positive case must pass and each mutation must yield its intended counterexample. |
+
+
+Author the workflow once in Lean. The compiler emits the native Spec Kit
+definitions, launcher registry, definition digests, gate classifications,
+research recovery routes, proof obligations and TLA+ modules. Spec Kit
+continues to store each admitted run and its frozen definition. Regeneration
+changes future admissions. It leaves existing runs and their evidence alone.
+
+For a shared workflow, add a module under [Definitions](formal/Definitions).
+Use an UpperCamelCase filename and the matching namespace. For example,
+`Definitions/Inspect.lean` can contain the following complete definition.
+
+```lean
+import Author
+
+namespace OpenMath.Definitions.Inspect
+
+def workflow : Workflow := {
+  id := "inspect"
+  name := "Inspect one artifact"
+  version := "1.0.0"
+  description := "Record the inspection of a specified artifact."
+  inputs := [.required "work_unit", .required "artifact", .optional "inspection_result"]
+  required := [("", ["inspect-artifact"])]
+  steps := [
+    .gate "inspect-artifact" {
+      verdict := "inspection_result"
+      first := "inspected"
+      brief := .text "Inspect {{ inputs.artifact }} against {{ inputs.work_unit }} and record the findings."
+    }
+  ]
+}
+
+end OpenMath.Definitions.Inspect
+```
+
+The build discovers modules automatically. New public inputs become
+`--param NAME=VALUE` bindings at admission. The launcher reserves lifecycle,
+verdict and specialist assignment inputs. It rejects unknown keys, duplicate
+bindings, missing required values and invalid enum choices. A resumed run
+retains the original bindings.
+
+Use [Review](formal/Definitions/Review.lean) for a shell result followed by
+a gate and [OpenmathOrchestrator](formal/Definitions/OpenmathOrchestrator.lean)
+for conditional obligations. Write guards once with `condition!`. Give each
+gate a dedicated verdict input. Mark required steps at entry with the empty
+route name or on the true arm with the conditional's ID. Represent child
+starts by `Brief.start`, additional waits by `requiresRun` and a commission
+by `commission`. Keep the gate's `guarded` and `recovery` flags with its
+definition. These declarations determine the edges used in the wait proof.
+
+For a mathematical research extension, add a module to
+[Extensions](formal/Extensions) with a definition named `program` of type
+`Extension.Program`. [Exploration](formal/Extensions/Exploration.lean)
+shows a parallel launch and join. [Dispatch](formal/Extensions/Dispatch.lean)
+shows routing by a switch. Declare child targets and input bindings at each
+call. Give each parallel launch a positive capacity and a matching join
+in the same block. The compiler updates the package, its checked-in
+installation and the corresponding native workflow together. Existing
+extension YAML keeps its formatting when all parsed values agree. The
+[upstream importer](formal/Upstream.lean) reads the GitHub template directly
+from its installed file.
+
+Run `just generate-workflows` at the repository root. Commit the definitions,
+generated YAML, [manifest](formal/manifest.json) and affected generated
+sections together. `just check-workflow-definitions` rebuilds and checks
+them without modifying the checkout. Installation checks the complete
+manifest. Both launch paths check the selected definition's digest before
+admission. A change to the compiler, rules or generated sections requires
+regeneration. Use the Lean version in [lean-toolchain](formal/lean-toolchain)
+and the Python environment of the installed Spec Kit fork. Set `LEAN_BIN`
+to the Lean executable when a local wrapper shadows elan.
+
+## Offline replay
+
+`just replay-workflow` reads a JSON trace on standard input. It prints the
+initial state and every accepted revision. It performs no external actions.
+The following example uses the first gate of the shared session workflow.
+
+```json
+{
+  "workflow": "drive-agent",
+  "version": "1.2.4",
+  "runId": "example",
+  "authority": "fixture",
+  "inputs": {"work_unit": "inspect"},
+  "events": [
+    {"actor": "a", "revision": 0, "action": "claim"},
+    {"actor": "a", "revision": 1, "action": "block", "step": "ground", "reason": "busy"},
+    {"actor": "a", "revision": 2, "action": "unblock", "step": "ground", "evidence": "released"},
+    {"actor": "a", "revision": 3, "action": "choose", "step": "ground", "value": "grounded"}
+  ]
+}
+```
+
+The [decoder](formal/Replay.lean) accepts claims, handoffs, releases of
+ownership, blocks, resolutions, gate choices, rejections, shell successes,
+failures, retries and terminal diagnostics. A shared shell success supplies
+`data`. An extension success supplies the native `output` object, including
+any nested `data`. Child returns and batch results are external receipts at
+the parent boundary.
+
+An optional `seal` in the replay input carries `expected` and `certificate`.
+The decoder checks these against the terminal ticket of the replayed
+session. An envelope containing only those two fields checks the evidence
+protocol in isolation and always reports `sealed=false`. See
+`Evidence.exampleJSON` for the typed serialization. These are offline checks.
+
+## Formal checks of the shared workflows
+
+`just check-workflow-proofs` uses the installed Spec Kit parser, Lean 4.37,
+TLAPS 1.5 and the pinned TLC. Set `LEAN_BIN`, `TLAPM` or `SPECIFY_PYTHON`
+to select the corresponding executables. The check never calls a workflow.
+The [Lean loader](formal/Load.lean) decodes the generated shared graphs and compares them with the authored control programs. The
+[transition rules and ranking proof](formal/Progress.lean) are the input
+to the [TLA+ exporter](formal/Emit.lean). Use `WORKFLOW_TLA_DIR` to retain
+the generated modules and configurations. For one complete state search
+use the module's matching `.cfg` with TLC. The `_Local.cfg` checks immediate
+enabledness at every instruction over the guard's finite observations,
+including branches absent from recorded runs.
+
+The [execution proof](formal/Execution.lean) equates advancing receipts with
+legal transitions. The [management proof](formal/Management.lean) preserves
+the run binding and ownership rules through histories. It excludes duplicate
+commits, stale tickets, unauthorized writers, changes after termination and
+advancement through an unresolved block. The [fleet proof](formal/Fleet.lean)
+gives a child-free run with a rank-decreasing sequence of at most three
+requests, assuming an available actor, the holder's cooperation and resolution
+evidence. For a fixed finite family it proves eventual termination under
+fair service. It allows changing child waits and administrative stuttering. With
+unbounded new arrivals, the per-run theorem assumes a finite set of
+potential child runs for each parent and weak fairness for each persistently
+ready run. Under these hypotheses each admitted run reaches a permanent
+terminal state. Recurring allocations imply this service condition only
+if they yield recurring advances while the run remains ready.
+
+[Scope](formal/FlowProof.lean) checks producers and template reads. It proves
+last-writer provenance for nonempty observed outputs. Optional branches
+can leave a field absent. [Completion](formal/Completion.lean) checks a
+successful control path for each program under explicit input and result
+choices. A program with only aborting paths fails this check. The extension
+[interface checks](formal/ExtensionChecks.lean) cover child arguments,
+template references and joins. [Parallel execution](formal/Fan.lean)
+proves bounded occupancy, distinct positions, terminal results for every
+input in order and eventual joining under fair service of a finite batch.
+A terminal child may have failed.
+
+[Guard compilation](formal/Expressions.lean) proves evaluation against
+typed observations, including the default on a first iteration.
+[Refinement](formal/Refinement.lean) relates concrete and finite transitions
+and traces in both directions, including enabledness and fairness. The
+proof applies to the typed transition rules before TLA+ serialization.
+The parser comparison and TLC separately exercise the emitted documents.
+The native interpreter, external command behavior and truth of submitted
+evidence remain outside the Lean kernel.
+
+[Termination](formal/Control.lean) allows stuttering and uses the generated
+TLA+ fairness conditions. Release is weakly fair and Advance is strongly
+fair. Without the latter, Lean proves that a run can alternate suspension
+and release forever without completing a single step. The bound counts
+advancing control moves.
+The [mandatory step proof](formal/Obligations.lean)
+requires every successful path through a checked branch to visit its
+designated gates. The generator rejects a definition that permits a bypass.
+Child admission, binding and export use the same parent assignment check.
+Earlier requests that failed at binding because they refer back to their own
+statement remain failed receipts. They receive no publication credit. Every
+assigned name must still have a verified, consumed construction.
+
+The [composition proof](formal/Joins.lean) orders child launches in native
+gate messages, the research plan and proof bindings, and delivery by the
+implementation workflows accepted by the commission check. The generator
+writes a Lean certificate in `NativeWorkflows.lean` alongside the TLA+
+modules. For any number of instances whose internal waits follow these
+edges, an unfinished family has an unfinished member with no child wait
+and an enabled control step. A finite family admits only finitely many
+advancing steps between admissions. External inputs, availability of a
+writer, other processes and delivery of reviews remain separate obligations.
+
+An explicit failure ends an attempt. The outstanding duty persists.
+[Ordered.progress](formal/Ordered.lean) bounds the number of accepted
+protocol transitions by the initial rank plus four times the remaining
+refusal budget, assuming a legal response whenever work remains and a finite
+budget of new refusals. [System.all_repositories](formal/System.lean)
+requires no priority assumption. Each simultaneously enabled repository gets
+its own action in that round. The four-step supervision bound requires four
+adequate local responses. An unavailable provider, a nonreturning checker
+and the truth of the underlying research remain external obligations.
+
+The generated [round model](openmath-cycle/OrderedSystem.tla) uses the
+same admission, service and resume predicates as the emitted Python.
+Its finite fault scenarios complement the general Lean proofs. The
+[allocator](allocator/AllocatorProof.tla) has separate TLAPS obligations.
+[Orchestrator.tla](openmath-cycle/Orchestrator.tla) imports the generated
+round directly. Its configurations test local routing and the original
+failures of omission, starvation and multiple agents in one repository. The production
+policy has no age queue or shared numerical ceiling.
+
+The manifest checks the workflow documents, generated guards, order scan,
+adapter sources and proofs together. The release gate detects drift. It
+does not certify every Python operation or authenticate the external
+events. The integrated `Discharge.step` theorem applies to a run supplied
+with those observations. Native actions use the emitted projections and
+their own provider checks.

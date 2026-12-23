@@ -45,6 +45,13 @@ BASE_EMIT = 'LOCAL = "base-local"\nSEPARATOR = "unchanged"\nREMOTE = "base-remot
 LOCAL_EMIT = 'LOCAL = "local-edit"\nSEPARATOR = "unchanged"\nREMOTE = "base-remote"\n'
 REMOTE_EMIT = 'LOCAL = "base-local"\nSEPARATOR = "unchanged"\nREMOTE = "remote-edit"\n'
 MERGED_EMIT = 'LOCAL = "local-edit"\nSEPARATOR = "unchanged"\nREMOTE = "remote-edit"\n'
+RACE_LOCAL_EMIT = 'LOCAL = "local-edit"\nSEPARATOR = "local"\nREMOTE = "base-remote"\n'
+RACE_REMOTE_EMIT = (
+    'LOCAL = "base-local"\nSEPARATOR = "remote"\nREMOTE = "remote-edit"\n'
+)
+RACE_RESOLVED_EMIT = (
+    'LOCAL = "local-edit"\nSEPARATOR = "local + remote"\nREMOTE = "remote-edit"\n'
+)
 LEGACY_HELPER_REVISION = "0f249a4b42310effe199834b1b60f9e9d9432171"
 
 
@@ -202,6 +209,130 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             "foreign.txt", self.git("ls-tree", "-r", "--name-only", merge).splitlines()
         )
 
+    def test_recorded_resolution_reconciles_later_remote(self) -> None:
+        macro_path = self.workspace / "vocabularies/macros.json"
+        emit_path = self.workspace / "tools/qualc/emit.py"
+        macro_path.parent.mkdir()
+        emit_path.parent.mkdir(parents=True)
+        macro_path.write_text(BASE_MACROS)
+        emit_path.write_text(BASE_EMIT)
+        self.git("add", "vocabularies/macros.json", "tools/qualc/emit.py")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-q", "-m", "Create the merge fixture baseline")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, binding = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(binding["tasks"], ["T001"])
+        remote_candidate = self.advance_remote(
+            {
+                "vocabularies/macros.json": REMOTE_MACROS,
+                "tools/qualc/emit.py": RACE_REMOTE_EMIT,
+            },
+            "Advance the remote fixture",
+        )
+
+        macro_path.write_text(LOCAL_MACROS)
+        emit_path.write_text(RACE_LOCAL_EMIT)
+        self.git("add", "vocabularies/macros.json", "tools/qualc/emit.py")
+        tasks_path = self.workspace / "specs/001-fixture/tasks.md"
+        tasks_path.write_text(
+            tasks_path.read_text().replace("- [ ] T001", "- [x] T001")
+        )
+        self.git("add", "specs/001-fixture/tasks.md")
+        (run / "commit-message.txt").write_text("Implement the local merge candidate\n")
+        (run / "commit-paths.txt").write_text(
+            "vocabularies/macros.json\ntools/qualc/emit.py\n"
+        )
+        conflicted, failed = self.flow(
+            "advance", run_id, state["occurrence_id"], "executed"
+        )
+        self.assertEqual(
+            conflicted.returncode, 1, conflicted.stdout + conflicted.stderr
+        )
+        self.assertEqual(failed["current_step_id"], "git-push-execute")
+        local_candidate = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(local_candidate, remote_candidate)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
+            remote_candidate,
+        )
+        recorded_checkpoint = run / "merge-conflict.json"
+        self.assertTrue(recorded_checkpoint.is_file())
+
+        macro_path.write_text(RESOLVED_MACROS)
+        emit_path.write_text(RACE_RESOLVED_EMIT)
+        self.git("add", "vocabularies/macros.json", "tools/qualc/emit.py")
+        foreign = self.workspace / "foreign.bin"
+        foreign.write_bytes(b"\x00protected unstaged bytes\n")
+        later_remote = self.advance_remote(
+            {"concurrent.txt": "newer concurrent work\n"},
+            "Advance main after the conflict resolution",
+        )
+        self.git("fetch", "-q", "origin", "main")
+        self.assertEqual(
+            self.git("merge-base", "--is-ancestor", remote_candidate, later_remote),
+            "",
+        )
+
+        qc_parents = self.workspace.parent / "race-pre-push-parents"
+        hook = self.workspace / ".git/hooks/pre-push"
+        hook.write_text(
+            "#!/bin/sh\n"
+            'refs=$(mktemp)\ncat > "$refs"\n'
+            f'python3 \'{HELPER}\' guard-push "$2" "$refs" || exit $?\n'
+            f"git show -s --format=%H%x20%P HEAD >> '{qc_parents}'\n"
+        )
+        hook.chmod(0o755)
+
+        resumed, published = self.flow("resume", run_id)
+        self.assertEqual(resumed.returncode, 0, resumed.stdout + resumed.stderr)
+        self.assertIn("converge", published["gate"]["step_id"].split(":"))
+        merge = self.git("rev-parse", "HEAD")
+        intermediate = self.git("show", "-s", "--format=%P", merge).split()
+        self.assertEqual(len(intermediate), 2)
+        self.assertEqual(intermediate[1], later_remote)
+        self.assertEqual(
+            self.git("show", "-s", "--format=%P", intermediate[0]),
+            f"{local_candidate} {remote_candidate}",
+        )
+        self.git("fetch", "-q", "origin", "main")
+        self.assertEqual(self.git("rev-parse", "FETCH_HEAD"), merge)
+        self.assertEqual(
+            self.git("merge-base", "--is-ancestor", remote_candidate, merge), ""
+        )
+        self.assertEqual(
+            self.git("show", f"{merge}:vocabularies/macros.json"),
+            RESOLVED_MACROS.strip(),
+        )
+        self.assertEqual(
+            self.git("show", f"{merge}:tools/qualc/emit.py"),
+            RACE_RESOLVED_EMIT.strip(),
+        )
+        self.assertEqual(
+            self.git("show", f"{merge}:concurrent.txt"), "newer concurrent work"
+        )
+        self.assertFalse(recorded_checkpoint.exists())
+        self.assertEqual(foreign.read_bytes(), b"\x00protected unstaged bytes\n")
+        self.assertNotIn(
+            "foreign.bin", self.git("ls-tree", "-r", "--name-only", merge).splitlines()
+        )
+        self.assertEqual(
+            qc_parents.read_text().splitlines(),
+            [f"{merge} {intermediate[0]} {later_remote}"],
+        )
+        native_state = json.loads((run / "state.json").read_text())
+        self.assertEqual(
+            native_state["step_results"]["git-push-execute"]["output"]["data"][
+                "published"
+            ],
+            merge,
+        )
+
     def prepare_legacy_runtime(self) -> Path:
         runtime = self.workspace / "native-runtime"
         shutil.copytree(
@@ -212,6 +343,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         (runtime / "scripts").mkdir()
         for name in (
             "speckit-flow",
+            "commission_digest.py",
             "lean_actions.py",
             "lean_statement.py",
             "systemic_investigation.py",
@@ -569,7 +701,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         )
         return run, changed_local, remote_candidate
 
-    def test_legacy_and_changed_revision_guards(self) -> None:
+    def test_legacy_same_revisions_resume_staged_resolution(self) -> None:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
             True
         )
@@ -579,18 +711,15 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             run, local_candidate, remote_candidate, RESOLVED_MACROS
         )
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_legacy_changed_local_publishes(self) -> None:
         run, changed_local, remote_candidate = self.changed_local_candidate(False)
         self.assert_merge_published(run, changed_local, remote_candidate, REMOTE_MACROS)
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_changed_local_retains_revision_refusal(self) -> None:
         run, changed_local, remote_candidate = self.changed_local_candidate(True)
         self.assert_resume_refused(run, changed_local, remote_candidate)
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_legacy_changed_remote_publishes(self) -> None:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
             False
         )
@@ -605,8 +734,7 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         )
         self.assert_merge_published(run, local_candidate, changed_remote, LOCAL_MACROS)
 
-        self.setUp()
-        self._investigation_ids = {}
+    def test_legacy_changed_remote_retains_revision_refusal(self) -> None:
         run, local_candidate, remote_candidate, macro_path, _ = self.legacy_conflict(
             True
         )

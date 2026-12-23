@@ -53,6 +53,16 @@ Extend the existing graph result with the first ready unit by issue and use the 
 
 In an isolated Git repository with a waiting consumer and a runnable provider, execute the returned command, follow the provider's native workflow and verify that the selected task lands in its own run on remote main. Query again and verify that the landed progress releases the consumer. If a new external block intervenes, record it on the same run, select other available work in the same wake and verify that the block and binding survive. Reuse the existing native workflow and Git fixture for this exercise.
 
+## Exact assignment recovery (FR-002, FR-013, FR-015)
+
+A new `owner-sdd` start for `specs/FEATURE:TASKS` carries that feature and ordered task scope into native admission. Use the existing readiness and ownership checks. A feature-wide assignment keeps its normal order.
+
+One exception to the open-binding refusal applies to a blocked `execute` in an existing paused `owner-sdd` run. Its native task input is empty, but its work unit specifies the exact feature and ordered tasks. The driver uses `speckit-flow bind RUN_ID --feature FEATURE --tasks TASKS`. Both arguments must agree with the work unit. Verify the saved binding against the first ready unit at its recorded base, as [Git verifies an expected old value](https://git-scm.com/docs/git-update-ref). It must be a different, still open sibling in that feature. Require the unchanged assigned unit to be ready in the committed plan, with valid commission and no competing owner for that unit. Refuse conflicting inputs or unrelated bindings before replacement.
+
+Retain the old binding as evidence. Use native resume inputs to record the scope while preserving the block and occurrence. Bind the selected unit with its current paths and base. Inspection and repeated scoped start must agree with the file and return the original run. A further bind cannot replace a correct unit. Reassignment or completion of the earlier unit would change another owner's work. A new run would lose review history.
+
+Exercise the real refusal and recovery with `just test-task-bound-commits TaskBoundCommitTest.test_blocked_exact_assignment_recovers_its_own_ready_unit`. Allow the recipe's 180 seconds for this case. The failing prefix used 55.385 seconds for native setup, selection, inspection, blocking and refused bind on rack. Success adds resume and scoped start. Verify the published and installed commands against run 223f1ebb. Compare the native inputs, binding and scoped admission with T010 and its declared paths. Confirm T009 remains unchecked, then resolve the binding block for the original author without advancing execution.
+
 ## Defaults
 
 - **Binding after [task decomposition](../../spec-kit/workflows/README.md#task-decomposition) (FR-002).** At the next execution gate, the previous binding has expired if the parent consumed a completed `decomposed` result for that exact parent, feature and ordered task list, and the feature has replaced the old unit. The ordinary `bind` command selects the first ready replacement with its own paths and the current base revision. This works even if the parent already resumed. A completed child alone cannot release a binding. All other open bindings remain in force.
@@ -62,6 +72,25 @@ In an isolated Git repository with a waiting consumer and a runnable provider, e
 - **Returned work (FR-010).** The staged `tasks.md` equals the `HEAD` text with the bound boxes checked. When `HEAD` has no heading of the bound unit, only that unit's section may be appended immediately before the itree end marker, with its boxes checked.
 - **Merge without a clean index (FR-005).** The push step fetches remote `main`. When `FETCH_HEAD` is an ancestor of `HEAD`, it pushes with no move. When `HEAD` is an ancestor of `FETCH_HEAD` the target is `FETCH_HEAD`; when neither contains the other, the target is the merge from `git merge-tree --write-tree HEAD FETCH_HEAD` and `git commit-tree -p HEAD -p FETCH_HEAD` (git-merge-tree(1), USAGE NOTES). It moves the work tree with `git read-tree -m -u HEAD TARGET` (git-read-tree(1), two-tree merge: it refuses only a local change to a path that differs) and then `git update-ref refs/heads/main TARGET H`, where H is the `HEAD` SHA that it read first. `git pull` is not used: a merge refuses any index entry that differs from `HEAD`, also on paths that the remote did not change.
 - **Own pushes (FR-007).** Outside a native step the push hook accepts a push declared with `SPECKIT_TRIVIAL=1 git push`, or one whose outgoing commits each change only `spec-kit/workflows/`. Its refusal names `SPECKIT_TRIVIAL=1 git push`.
+
+## Conflict-record refresh after an upstream advance (FR-005)
+
+A native run can stop with a recorded automatic conflict and later acquire a valid exact staged resolution before another writer advances `origin/main`. Let `S` be that run's original native source, `R0` the recorded remote and `R1` the next fetched remote. This case is distinct from the already-published-source recovery: `R1` does not necessarily contain `S`, and a checkpoint already exists.
+
+The native checkpoint still binds `S`, `R0`, its run, step, automatic tree and conflict paths. `R0`'s identity may change only to a descendant `R1` (`git merge-base --is-ancestor R0 R1`, [git-merge-base(1)](https://git-scm.com/docs/git-merge-base/2.43.0#Documentation/git-merge-base.txt---is-ancestor)). Run, step or source alteration, unrelated or reversed remote history, a changed original automatic tree or path set, unresolved entries, missing or extra staged paths and further unstaged conflict edits retain their refusals.
+
+When the identities hold, recovery completes the old conflict before incorporating the new remote:
+
+1. Recompute the `S/R0` automatic merge and require its tree and conflicts to equal the recorded checkpoint.
+2. Construct the old resolved tree with the existing exact stage-0 validation and create the first merge with parents `S` and `R0`.
+3. Treat that completed merge as the source of the established incoming-main operation with `R1`. A clean result has that completed merge and `R1` as its parents. It preserves the original source, both remote stages and all clean and protected work before running native acceptance and publication once.
+4. If the second merge has a new conflict, create a fresh checkpoint for that completed merge and `R1` through the ordinary native operation. Only the new conflict's exact staged resolutions may complete a later ordinary resume. Old resolutions do not apply to changed or unsupported conflict shapes.
+
+This uses [git-merge-tree(1)](https://git-scm.com/docs/git-merge-tree/2.43.0#_usage_notes) and [git-read-tree(1)](https://git-scm.com/docs/git-read-tree/2.43.0#_two_tree_merge), rather than blind blob overlays, checkpoint deletion, manual native-state edits, a replacement resolver or a new command. The established `git-rerere` example also finishes a resolved test merge before merging an updated upstream ([git-rerere(1), discussion](https://git-scm.com/docs/git-rerere#_discussion)).
+
+Acceptance uses `just test-native-conflict-resolution NativeConflictResolutionTest.test_recorded_resolution_reconciles_later_remote` with a measured 240-second process bound and complete retained logs. The real fixture establishes two conflicts and a native checkpoint, stages both resolutions, then publishes a newer descendant with nonconflicting concurrent content. On the unmodified helper ordinary resume fails with the recorded-conflict-occurrence refusal. The unchanged case then requires the two-stage parents, original and concurrent content, protected unstaged bytes, exactly one native push-hook invocation and remote readback. Related existing controls retain foreign-stage, changed-source, unsupported-content and unchanged-record behavior. No unrelated checks or repeated red checkpoints belong to this repair.
+
+The frozen `a1a461b9` run is not invoked or modified. Its installed entrypoint remains `python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push`, with native `workflow_dir` `/home/dzack/Dropbox/repos/ai/spec-kit/workflows`; the scoped installer updates that attributable helper at the published boundary without a compatibility shim or manual checkpoint edit. Delivery uses actual-revision disposable evidence to establish that the frozen source and staged blobs remain intact and the second merge is clean, plus native publication ancestry and scoped installation readback.
 
 ## Acceptance
 

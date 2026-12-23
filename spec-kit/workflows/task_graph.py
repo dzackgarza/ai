@@ -5,8 +5,32 @@ import sys
 from pathlib import Path
 
 import networkx as nx
-from itree.models import QualifiedTaskRef, TaskRecord
+from itree.models import QualifiedTaskRef, TaskRecord, TreeNode
+from itree.validate import is_grouping_issue
 from itree.tasks import TaskWireFailure, parse_task_document
+from ordered_head import ordered_head
+
+
+def issue_head(tree: TreeNode, repository: str) -> str | None:
+    """Read the full local preorder before itree filters blocked or closing issues."""
+    order = []
+
+    def visit(node: TreeNode, closed_parent: str | None = None) -> None:
+        issue = node.issue
+        if issue.repository_slug.casefold() != repository.casefold() or issue.is_pull_request:
+            return
+        if closed_parent and issue.is_open:
+            raise ValueError(f"{closed_parent} is closed above unfinished {issue.html_url}")
+        if is_grouping_issue(issue.title):
+            for child in node.children:
+                visit(child, closed_parent if issue.is_open else issue.html_url)
+        elif node.children:
+            raise ValueError(f"Work unit {issue.html_url} contains child issues")
+        else:
+            order.append((issue.html_url, not issue.is_open))
+
+    visit(tree)
+    return ordered_head(order)
 
 
 def check_cycles(graph: nx.DiGraph, kind: str) -> None:
@@ -26,6 +50,7 @@ def write_graph(graph: nx.DiGraph, path: Path) -> None:
 def validate(target: str | None, documents: dict, output: str) -> dict:
     owners: dict[str, list[str]] = {}
     records: dict[str, TaskRecord] = {}
+    heads: dict[str, str | None] = {}
     groups: dict[str, str] = {}
     tasks = nx.DiGraph()
     units = nx.DiGraph()
@@ -43,6 +68,9 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
         if issues:
             repo, number = issues[0]
             owners.setdefault(f"{repo.lower()}#{number}", []).append(path)
+        heads[path] = ordered_head([
+            (f"{path}:{task.id}", task.state == "complete") for task in parsed.tasks
+        ])
         for task in parsed.tasks:
             records[f"{path}:{task.id}"] = task
         ids = [task for unit in document["units"] for task in unit["tasks"]]
@@ -79,6 +107,12 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
                 raise ValueError(f"Completed {node} requires unfinished {dependency}")
     check_cycles(tasks, "Task")
     check_cycles(units, "Commit unit")
+    # Dependencies inconsistent with the authored order cannot be repaired
+    # by dispatching a later unit. Check the union for cross-feature cycles.
+    for path, document in documents.items():
+        order = [groups[f"{path}:{unit['tasks'][0]}"] for unit in document["units"]]
+        units.add_edges_from(zip(order, order[1:]))
+    check_cycles(units, "Execution order")
     write_graph(tasks, Path(output))
     ready: dict[str, list[dict]] = {}
     waiting: dict[str, list[str]] = {}
@@ -87,7 +121,7 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
         waiting[path] = []
         for unit in document["units"]:
             members = [f"{path}:{task}" for task in unit["tasks"]]
-            if records[members[0]].state == "complete":
+            if members[0] != heads[path]:
                 continue
             missing = sorted({dep for node in members for dep in tasks.predecessors(node)
                               if dep not in members and records[dep].state != "complete"})
@@ -145,6 +179,17 @@ def replacement(target: str, documents: dict, base: dict, replaced: list[str], r
             for name in ("state", "requirements", "evidence", "goals", "description", "acceptance"):
                 if getattr(old, name) != getattr(task, name):
                     raise ValueError(f"{task.id} {name} changed; the split may change only order and references to the replaced unit.")
+    previous = list(before or legacy)
+    if not replaced or len(set(replaced)) != len(replaced):
+        raise ValueError("Replacement requires one nonempty ordered unit.")
+    start = previous.index(replaced[0])
+    if previous[start:start + len(replaced)] != replaced:
+        raise ValueError("Replaced tasks must form one contiguous ordered unit.")
+    expected = previous[:start] + [task.id for task in added] + previous[start + len(replaced):]
+    if after_ids != expected or any(task.state == "complete" for task in added):
+        raise ValueError("Insert only unfinished replacements at the exact position of their parent.")
+    if before and ordered_head([(task.id, task.state == "complete") for task in before.values()]) != replaced[0]:
+        raise ValueError("Only the first unfinished unit may be decomposed.")
     final = added[-1]
     for task in (replaced if before else ()):
         if str(before[task].acceptance) not in str(final.acceptance):
@@ -170,6 +215,9 @@ def replacement(target: str, documents: dict, base: dict, replaced: list[str], r
 if __name__ == "__main__":
     try:
         data = json.load(sys.stdin)
-        print(json.dumps(replacement(**data["replacement"]) if "replacement" in data else validate(**data)))
+        if "tree" in data:
+            print(json.dumps(issue_head(TreeNode.model_validate(data["tree"]), data["repository"])))
+        else:
+            print(json.dumps(replacement(**data["replacement"]) if "replacement" in data else validate(**data)))
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         sys.exit(str(error))
