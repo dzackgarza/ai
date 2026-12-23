@@ -2,7 +2,7 @@
   "adapters": {
     "scripts/openmath-cycle-reap": "5cbd4c90ecb16be629d07b2ef1a4389da9a4d22b51935abaab4eb53a0a2e8be8",
     "scripts/openmath-lanes": "1064862bb7190266cf598aa8f77541b3d5c6bb321e831a5e62f289ff0409d10c",
-    "scripts/speckit-flow": "3139105f907d03efac27fe5d6e510880caff1422cd891409f8939d71c9ebe62b",
+    "scripts/speckit-flow": "eb98f6968944062cb850374a649273dec55fbae3e66576fa270b9bc0e3dbfa9c",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
     "spec-kit/workflows/git-stage.py": "89539370363b9a83584326bc09a546baf0c6f150adbe7cf1c3f9060d9e9f4d66",
@@ -119,12 +119,12 @@
     "review.yml": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
     "source-transfer.yml": "e4e4f930cb400c19f38f370c4eb0a7e19a6660e2418a106af0dddaf71723b173",
     "statement-construction.yml": "e90b4eff889440a98409c47526568cffa68a652fda40e7e2565f4da975d19667",
-    "systemic-investigation.yml": "6e1456dde4f211d486da01bd50caf4cf8f83d8dbff8f6b24c1fd0aa95f5a9ddb",
+    "systemic-investigation.yml": "6deb8282e321acb763e199c6ea0417e523a4a5c1b3a615df153644b3920d5717",
     "workflow-design.yml": "b4d53a44c40a547f6835b4ad1668f748e83dc34001c5e57ebf5c71ff71ec08bd",
     "writing.yml": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
   },
   "sections": {
-    "scripts/speckit-flow": "8e00b0e59ae2a4aedfc2e5dfae55ca8259e37325302937f51d6c3137f94c57f8",
+    "scripts/speckit-flow": "d96fa25d15e5cc40421bd3d70cb59007fc37b8981a9384c9c47c174ea88b9a63",
     "spec-kit/workflows/openmath-cycle.py": "0560c4394e50d1d8e09a7b56972de19769a9512b881feb4f23e51fcf117acde9",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -147,7 +147,7 @@
     "Definitions/Review.lean": "ebd40254f9a6a7d0a6192c01801e96a165759fda063e9e48754f54e739c45431",
     "Definitions/SourceTransfer.lean": "61a1a6a9729aab09d5ed622f5111757f2173b2a2abae122b0e3cb26ada9b6f02",
     "Definitions/StatementConstruction.lean": "0048d923736a03f0396f46a4f65d8783880bbc6c090fbca828f0eb87662be9ad",
-    "Definitions/SystemicInvestigation.lean": "61564f1a3656e737ff99e7d83b25961602a715caef6c780bd7a94b02e76719b3",
+    "Definitions/SystemicInvestigation.lean": "1f8a85f8a005a9dc7a7ebc74057bd20ec9c7659a0c114cfd08aebef1cb2a0aa4",
     "Definitions/WorkflowDesign.lean": "80d5679c03ff778cd6f04efd640fd3a7eba48a3a34f221f467e932090f755d5b",
     "Definitions/Writing.lean": "d4bab8ad5baf5439c11992cc64c18d07adb512cae06941e42db879353257a4b1",
     "Discharge.lean": "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
