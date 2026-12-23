@@ -4,6 +4,7 @@ import Cycle
 import Disk
 import Hourly
 import Lanes
+import Orchestrator
 import Tasks
 import Discharge
 import Handoffs
@@ -101,8 +102,8 @@ def register : List Finding := [
     "An effect requires the bound environment and sufficient bytes. The adapter identifies relevant mounts.",
     [``OpenMath.Supervision.metered, ``OpenMath.Supervision.transmit_safe]⟩,
   ⟨27, "An existing idle agent is distinct from a new activation.",
-    "An existing idle holder satisfies the same admission test as a new provider grant.",
-    [``OpenMath.Supervision.reuse_idle]⟩,
+    "An existing idle holder satisfies the same admission test as a new provider grant. At the start of a cycle the command stops the agents that the provider reports as archived, and no other agent.",
+    [``OpenMath.Supervision.reuse_idle, ``OpenMath.Orchestrator.archived_only, ``OpenMath.Orchestrator.archived_all]⟩,
   ⟨28, "Independent repositories must receive their prescribed actions.",
     "Every enabled repository receives its action in a pointwise round.",
     [``OpenMath.System.all_repositories, ``OpenMath.System.parallel, ``OpenMath.Recovery.all_ready]⟩,

@@ -37,7 +37,7 @@ steps:
   type: shell
   strict: true
   output_format: json
-  run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" stop
+  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator stop'
 - id: collect
   type: shell
   strict: true

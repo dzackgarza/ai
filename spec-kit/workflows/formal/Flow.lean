@@ -3,6 +3,7 @@ import Cycle
 import Disk
 import Hourly
 import Lanes
+import Orchestrator
 import Tasks
 import Ordered
 import Recovery
@@ -116,6 +117,7 @@ def main : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
+  | "orchestrator" :: arguments => OpenMath.Orchestrator.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

@@ -26,7 +26,7 @@ def workflow : Workflow := {
   steps := [
     .shell "agents" {
       json := true,
-      run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" stop"
+      run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator stop"
     },
     .shell "collect" {
       json := true,

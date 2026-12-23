@@ -1638,24 +1638,6 @@ DELIVERY = "Complete only the identified native delivery of the already reviewed
 RETEST = "Verify the changed prerequisite in the assigned environment, retest only the original blocked operation and use speckit-flow unblock only with successful consumer evidence. Preserve the original run, disk floor, pins and installations. No new pass or direct cleanup."
 
 
-def stop_archived() -> None:
-    agents = json.loads(
-        subprocess.check_output(
-            ["openmath-status", "vm", "agents", "--json"], text=True
-        )
-    )
-    stopped = []
-    for agent in agents:
-        if agent["archived"]:
-            subprocess.run(
-                ["openmath-status", "stop", agent["chat"]],
-                check=True,
-                stdout=subprocess.PIPE,
-            )
-            stopped.append(agent["chat"])
-    print(json.dumps({"stopped": stopped}))
-
-
 def steps_of(run: Path) -> Record:
     return read(run / "state.json")["step_results"]
 
@@ -2258,9 +2240,6 @@ def main(argv: list[str]) -> None:
     operation = argv[0]
     if operation == "receive-recovery":
         receive_recovery(*argv[1:])
-        return
-    if operation == "stop":
-        stop_archived()
         return
     run = Path(argv[1])
     if operation == "check-effect":
