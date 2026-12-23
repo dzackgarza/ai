@@ -1315,27 +1315,42 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
     print(json.dumps(record))
 
 
+PREPARE_STEPS = {
+    "prepare-focused",
+    "prepare-focused-reproduce",
+    "prepare-focused-intake",
+    "prepare-focused-isolate",
+}
+PLANNED_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
+
+
 def prepare_focused() -> int:
     run = os.environ.get("SPECKIT_PREPARE_RUN", "")
     if not re.fullmatch(r"[a-f0-9-]+", run):
-        raise ValueError("Request focused preparation from the native execute gate.")
+        raise ValueError("Request focused preparation from the native gate.")
     directory = RUNS / run
     state = json.loads((directory / "state.json").read_text())
     if (
         state["run_id"] != run
-        or state["workflow_id"] != "owner-sdd"
+        or state["workflow_id"] not in {"owner-sdd", "systemic-investigation"}
         or state["status"] != "running"
-        or "prepare-focused" not in state["current_step_id"].split(":")
+        or not PREPARE_STEPS & set(state["current_step_id"].split(":"))
     ):
         raise ValueError(
-            "Focused preparation belongs to the running native prepare-focused step."
+            "Focused preparation belongs to a running native focused-preparation step."
         )
-    binding_path = directory / "binding.json"
-    if not binding_path.is_file():
-        raise ValueError("Bind the planned unit before requesting focused preparation.")
-    binding = json.loads(binding_path.read_text())
     workflow_now, identity_now, feature_now, tasks_now = run_context(run, state)
-    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+    route = (
+        state.get("step_results", {}).get("intake", {}).get("output", {}).get("choice")
+    )
+    scope: dict[str, str | list[str]] = {}
+    if workflow_now == "owner-sdd" and route in PLANNED_ROUTES:
+        binding_path = directory / "binding.json"
+        if not binding_path.is_file():
+            raise ValueError(
+                "Bind the planned unit before requesting focused preparation."
+            )
+        binding = json.loads(binding_path.read_text())
         require_commission(
             workflow=workflow_now,
             identity=identity_now,
@@ -1344,30 +1359,48 @@ def prepare_focused() -> int:
             run_id=run,
             attempted=f"focused preparation for {run}",
         )
-    tasks = f"{binding['feature']}/tasks.md"
-    planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
-    unit = next(
-        (
-            u
-            for u in planned
-            if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]
-        ),
-        None,
-    )
-    if unit is None or not unit.get("preparation"):
-        raise ValueError(
-            "The bound unit has no committed focused preparation declaration."
+        tasks = f"{binding['feature']}/tasks.md"
+        planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
+        unit = next(
+            (
+                u
+                for u in planned
+                if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]
+            ),
+            None,
         )
-    command = shlex.split(unit["preparation"])
-    if (
-        len(command) < 2
-        or command[0] != "just"
-        or command[1].startswith("-")
-        or "=" in command[1]
-    ):
-        raise ValueError(
-            "Focused preparation must name a planned just recipe and its arguments."
-        )
+        if unit is None or not unit.get("preparation"):
+            raise ValueError(
+                "The bound unit has no committed focused preparation declaration."
+            )
+        command = shlex.split(unit["preparation"])
+        if (
+            len(command) < 2
+            or command[0] != "just"
+            or command[1].startswith("-")
+            or "=" in command[1]
+        ):
+            raise ValueError(
+                "Focused preparation must name a planned just recipe and its arguments."
+            )
+        scope = {"unit": binding["unit"], "tasks": binding["tasks"]}
+    else:
+        if workflow_now in IMPLEMENTATION_WORKFLOWS:
+            require_commission(
+                workflow=workflow_now,
+                identity=identity_now,
+                feature=feature_now,
+                tasks=tasks_now,
+                run_id=run,
+                attempted=f"focused preparation for {run}",
+            )
+        if not re.search(
+            r"^_prepare-test\s*:", git("show", "HEAD:justfile"), re.MULTILINE
+        ):
+            raise ValueError(
+                "The committed justfile defines no private _prepare-test recipe for focused preparation."
+            )
+        command = ["just", "_prepare-test"]
     start = time.monotonic()
     result = subprocess.run(
         ["timeout", "--kill-after=5s", "300s", *command],
@@ -1376,8 +1409,7 @@ def prepare_focused() -> int:
         errors="replace",
     )
     evidence = {
-        "unit": binding["unit"],
-        "tasks": binding["tasks"],
+        **scope,
         "command": command,
         "elapsed_seconds": time.monotonic() - start,
         "exit_code": result.returncode,

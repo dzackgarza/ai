@@ -2,7 +2,7 @@ schema_version: '1.0'
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 7.6.2
+  version: 7.7.0
   description: Product design, independent design and specification review, evidence-based execution and verified
     delivery
 requires:
@@ -185,24 +185,46 @@ steps:
   type: if
   condition: '{{ steps.intake.output.choice == ''bug'' }}'
   then:
-  - id: reproduce
-    type: gate
-    verdict_input: reproduce_result
-    message: 'Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation
-      through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify
-      the intended failure. In a repository using native Git stages, stage the red proof and select red_verified;
-      the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed.
-      Existing independently verified red evidence may be reused. For an already repaired report, verify historical
-      reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure.
-      If not reproduced, continue investigating; do not move on merely because a test is green. Decide every open
-      question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block
-      only for an unmet external dependency.'
-    options:
-    - red_verified
-    - red_committed
-    - already_fixed
-    - reject
-    on_reject: retry
+  - steps:
+    - id: reproduce
+      type: gate
+      verdict_input: reproduce_result
+      message: 'Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation
+        through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify
+        the intended failure. In a repository using native Git stages, stage the red proof and select red_verified;
+        the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed.
+        Existing independently verified red evidence may be reused. For an already repaired report, verify historical
+        reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure.
+        If not reproduced, continue investigating; do not move on merely because a test is green. Decide every open
+        question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block
+        only for an unmet external dependency. When the focused test needs a prepared environment in this checkout
+        (locked dependencies or a built target), select prepare_focused: the graph runs the repository''s private
+        recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private
+        recipes yourself. Failed preparation stops at prepare-focused-reproduce; inspect focused-preparation.jsonl
+        in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a red result.'
+      options:
+      - red_verified
+      - red_committed
+      - already_fixed
+      - prepare_focused
+      - reject
+      on_reject: retry
+    - id: prepare-if-requested-reproduce
+      type: if
+      condition: '{{ steps.reproduce.output.choice == ''prepare_focused'' }}'
+      then:
+      - id: prepare-focused-reproduce
+        type: shell
+        strict: true
+        timeout: 310
+        output_format: json
+        env:
+          SPECKIT_PREPARE_RUN: '{{ context.run_id }}'
+        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" prepare-focused
+    id: reproduce-loop
+    type: do-while
+    condition: '{{ steps.reproduce.output.choice == ''prepare_focused'' }}'
+    max_iterations: 1000
   - id: git-after-reproduce
     type: if
     condition: '{{ steps.reproduce.output.choice == ''red_verified'' }}'
@@ -871,16 +893,18 @@ steps:
           full retained logs, and explicit build/install ownership. For a bound planned unit with a Focused preparation
           declaration, select prepare_focused when locked dependencies or the selected target need preparation before
           the public focused check. The graph runs the declared recipe only and returns to execute with the same
-          binding; do not bind again, commit, or invoke private recipes. Failed preparation stops at prepare-focused;
-          inspect its separately retained output and resume that step after correcting the failure. It is not a
-          red test result and does not consume a focused check. Reuse valid prepared inputs. Inspect failure evidence
-          before another attempt. Broader acceptance runs once at its planned milestone or in CI; never reconstruct
-          it with batches, regex unions, fan-out, or repeated trials. When implementation exposes an unstated decision,
-          distinguish a technical realization from a change to user-visible or caller-visible behavior. For a material
-          product decision or change, stop that implementation work, revise the written product design, obtain the
-          same independent product design and specification reviews under the fixed runbook prompts, update affected
-          governing artifacts and plan, and retain the accepted evidence before changing the behavior. Write other
-          required decisions in the specification before the code that depends on them.'
+          binding; do not bind again, commit, or invoke private recipes. On a route without a task list, prepare_focused
+          runs the repository''s private recipe _prepare-test from the justfile at HEAD and returns to execute.
+          Failed preparation stops at prepare-focused; inspect its separately retained output and resume that step
+          after correcting the failure. It is not a red test result and does not consume a focused check. Reuse
+          valid prepared inputs. Inspect failure evidence before another attempt. Broader acceptance runs once at
+          its planned milestone or in CI; never reconstruct it with batches, regex unions, fan-out, or repeated
+          trials. When implementation exposes an unstated decision, distinguish a technical realization from a change
+          to user-visible or caller-visible behavior. For a material product decision or change, stop that implementation
+          work, revise the written product design, obtain the same independent product design and specification
+          reviews under the fixed runbook prompts, update affected governing artifacts and plan, and retain the
+          accepted evidence before changing the behavior. Write other required decisions in the specification before
+          the code that depends on them.'
         options:
         - prepare_focused
         - task_done

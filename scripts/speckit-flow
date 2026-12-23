@@ -47,13 +47,13 @@ WORKFLOW_DIGESTS = {
     "hourly-github-implementation": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator": "e8a29f2ad36443dadb155dcd5df35f0a8f18d27560715615053c35d09ee6629c",
-    "owner-sdd": "457e50163a4d87a581272d81e58bcaa1f06516a756308e5e2500833af19d89c8",
+    "owner-sdd": "c409a29b8025736abafec09e56ff6689c7beeef49046e2ce14f0e7770f29cf23",
     "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
     "source-transfer": "e4e4f930cb400c19f38f370c4eb0a7e19a6660e2418a106af0dddaf71723b173",
     "statement-construction": "e90b4eff889440a98409c47526568cffa68a652fda40e7e2565f4da975d19667",
-    "systemic-investigation": "dc354246a40cf877b9d308dd2d0a7c1c6007955b2a1d4922e2bb254ca7985bd9",
+    "systemic-investigation": "6e1456dde4f211d486da01bd50caf4cf8f83d8dbff8f6b24c1fd0aa95f5a9ddb",
     "workflow-design": "b4d53a44c40a547f6835b4ad1668f748e83dc34001c5e57ebf5c71ff71ec08bd",
     "writing": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
 }
