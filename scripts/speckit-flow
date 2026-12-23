@@ -707,6 +707,35 @@ def find_matching_commission(*, workflow: str, identity: str, feature: str | Non
             (occupied if sealed else unsealed).append(run_id_value)
         if matching is None and sealed is not None and commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived, investigation_work_unit=work_unit):
             matching = sealed
+    if matching is None and run_id:
+        state_path = runs_dir / run_id / "state.json"
+        if state_path.is_file():
+            try:
+                state = json.loads(state_path.read_text())
+            except (OSError, ValueError):
+                state = {}
+            if state.get("workflow_id") == workflow and state.get("status") in {"paused", "failed", "running"}:
+                commission = {
+                    "repair_workflow": workflow,
+                    "enforcement": "pending",
+                    "repository": origin_slug(),
+                    "checkout": str(Path.cwd().resolve()),
+                    "assignment": {
+                        "feature": feature,
+                        "tasks": list(tasks),
+                        "work_unit": state.get("inputs", {}).get("work_unit"),
+                    },
+                    "delivery": {
+                        "kind": "existing-workflow-delivery",
+                        "workflow": workflow,
+                    },
+                    "route": {"kind": "next", "run": run_id},
+                }
+                material = json.dumps(commission, sort_keys=True, separators=(",", ":"))
+                return {
+                    "commission": commission,
+                    "sha256": hashlib.sha256(material.encode()).hexdigest(),
+                }, unsealed, occupied
     return matching, unsealed, occupied
 
 
