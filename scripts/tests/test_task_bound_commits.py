@@ -2531,6 +2531,25 @@ class TaskBoundCommitTest(unittest.TestCase):
             "Reproduce the fixture defect",
         )
 
+    def test_investigation_intake_prepares_focused_tests(self):
+        result, state = self.flow(
+            "start", "--workflow", "systemic-investigation", "dzackgarza/fixture#1"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        planned = self.git("rev-parse", "HEAD")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "prepare_focused"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("intake", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertTrue((self.workspace / "built").is_file())
+        attempt = json.loads((run / "focused-preparation.jsonl").read_text())
+        self.assertEqual(
+            (attempt["command"], attempt["exit_code"]), (["just", "_prepare-test"], 0)
+        )
+
     def test_route_without_task_list_prepares_its_focused_tests(self):
         state = self.to_execute("fixture source preparation", ("source",))
         run = self.workspace / ".specify/workflows/runs" / state["run_id"]
