@@ -1,11 +1,13 @@
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
+FIXTURES = Path(__file__).resolve().parent / "fixtures/native-git"
 RUN = "5824d43d"
 STEP = "git-push-reproduce"
 
@@ -16,24 +18,19 @@ class NativePushWithoutOutgoingTest(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         self.hosted = root / "hosted.git"
-        transport = root / "transport"
-        transport.write_text(
-            '#!/bin/sh\ncase "$*" in\n'
-            f"*git-receive-pack*) exec git-receive-pack '{self.hosted}';;\n"
-            f"*) exec git-upload-pack '{self.hosted}';;\nesac\n"
-        )
-        transport.chmod(0o755)
         self.hook_log = root / "pre-push.log"
         self.env = {
             key: value
             for key, value in os.environ.items()
-            if key not in {"SPECKIT_TRIVIAL", "SPECKIT_GIT_RUN", "SPECKIT_GIT_STEP"}
+            if not key.startswith(("SPECKIT_", "GIT_INDEX_FILE", "AI_REVIEW_CI_TIMING_RUN", "TRACEPARENT", "TRACESTATE"))
         }
         self.env.update(
             {
                 "GIT_CONFIG_GLOBAL": os.devnull,
                 "GIT_CONFIG_COUNT": "0",
-                "GIT_SSH_COMMAND": str(transport),
+                "GIT_SSH_COMMAND": str(FIXTURES / "ssh-transport"),
+                "FIXTURE_HOSTED": str(self.hosted),
+                "FIXTURE_HOOK_LOG": str(self.hook_log),
                 "GIT_AUTHOR_NAME": "fixture",
                 "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
                 "GIT_COMMITTER_NAME": "fixture",
@@ -49,13 +46,7 @@ class NativePushWithoutOutgoingTest(unittest.TestCase):
         (self.work / ".git/info/exclude").write_text(".specify/\n")
         self.commit("start")
         self.git("push", "-q", "origin", "main")
-        hook = self.work / ".git/hooks/pre-push"
-        hook.write_text(
-            '#!/bin/sh\nrefs=$(cat)\n'
-            f"printf 'invoked\\n%s\\n' \"$refs\" >> '{self.hook_log}'\n"
-            'test -n "$refs" || { echo "no ref lines on stdin" >&2; exit 1; }\n'
-        )
-        hook.chmod(0o755)
+        shutil.copy2(FIXTURES / "pre-push-ref-lines", self.work / ".git/hooks/pre-push")
         runs = self.work / ".specify/workflows/runs" / RUN
         runs.mkdir(parents=True)
         (runs / "state.json").write_text(

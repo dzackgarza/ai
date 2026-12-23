@@ -11,19 +11,9 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
 READER = Path.home() / "ai-review-ci/tool-artifacts/scripts/pytest_history.py"
+FIXTURES = REPOSITORY / "scripts/tests/fixtures/native-git"
+RECORD = FIXTURES / "record_timing_run.py"
 RUN = "0123abcd"
-RECORD = """
-import sys
-from pathlib import Path
-from ai_review_ci import timing
-run = timing.Run(Path(sys.argv[1]))
-with run.span(sys.argv[2], timing.command_operation(["true", sys.argv[2]], Path(sys.argv[1]), {})):
-    if len(sys.argv) > 3:
-        print(run.recorder.run, flush=True)
-        sys.stdin.read()
-run.close()
-print(run.recorder.run)
-"""
 
 
 def recorder_python() -> str:
@@ -42,17 +32,8 @@ class NativeTimingPublicationTest(unittest.TestCase):
         hosted = self.root / "hosted.git"
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.work)], check=True)
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True)
-        transport = self.root / "transport"
-        transport.write_text(
-            '#!/bin/sh\ncase "$*" in\n'
-            f"*git-receive-pack*) exec git-receive-pack '{hosted}';;\n"
-            f"*) exec git-upload-pack '{hosted}';;\nesac\n"
-        )
-        transport.chmod(0o755)
         self.hosted = hosted
         self.python = recorder_python()
-        self.script = self.root / "record.py"
-        self.script.write_text(RECORD)
         self.env = {
             key: value
             for key, value in os.environ.items()
@@ -60,7 +41,11 @@ class NativeTimingPublicationTest(unittest.TestCase):
         }
         self.env.update(
             {
-                "GIT_SSH_COMMAND": str(transport),
+                "GIT_SSH_COMMAND": str(FIXTURES / "ssh-transport"),
+                "FIXTURE_HOSTED": str(hosted),
+                "FIXTURE_RECORDER_PYTHON": self.python,
+                "FIXTURE_RECORD": str(RECORD),
+                "FIXTURE_HELPER": str(HELPER),
                 "GIT_AUTHOR_NAME": "fixture",
                 "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
                 "GIT_COMMITTER_NAME": "fixture",
@@ -75,13 +60,7 @@ class NativeTimingPublicationTest(unittest.TestCase):
         self.git("add", "src.txt")
         self.git("commit", "-q", "-m", "Base")
         self.git("push", "-q", "origin", "main")
-        hook = self.work / ".git/hooks/pre-commit"
-        hook.write_text(
-            "#!/bin/sh\n"
-            f"'{self.python}' -I '{self.script}' \"$PWD\" pre-commit-hook > /dev/null || exit 1\n"
-            f"exec python3 '{HELPER}' guard-commit\n"
-        )
-        hook.chmod(0o755)
+        shutil.copy2(FIXTURES / "pre-commit-timing", self.work / ".git/hooks/pre-commit")
         self.git("config", "speckit.nativeGit", "true")
         self.runs = self.work / ".specify/workflows/runs" / RUN
         self.runs.mkdir(parents=True)
@@ -93,7 +72,7 @@ class NativeTimingPublicationTest(unittest.TestCase):
 
     def record(self, name, cwd=None):
         return subprocess.run(
-            [self.python, "-I", str(self.script), str(cwd or self.work), name],
+            [self.python, "-I", str(RECORD), str(cwd or self.work), name],
             env=self.env, capture_output=True, text=True, check=True,
         ).stdout.strip()
 
@@ -138,7 +117,7 @@ class NativeTimingPublicationTest(unittest.TestCase):
         first = self.record("first")
         second = self.record("second")
         live = subprocess.Popen(
-            [self.python, "-I", str(self.script), str(self.work), "live", "hold"],
+            [self.python, "-I", str(RECORD), str(self.work), "live", "hold"],
             env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
         )
         self.addCleanup(live.wait)

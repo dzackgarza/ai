@@ -89,6 +89,21 @@ Paths: spec-kit/workflows/git-stage.py, spec-kit/workflows/README.md, spec-kit/w
     description = "[US4] Make the workflow-owned native Git checkpoint the authorized timing publication of every repository with `speckit.nativeGit`, using the recorder, record finalization and positional reader published by [ai-review-ci feature000 T002][qc-tasks] at ai-review-ci `c1678a6` (T005's evidence), through the installed `ai-review-ci timing-publish` command. At each checkpoint that publishes, `spec-kit/workflows/git-stage.py` asks the released finalization interface for every finalized pending record of the clone's pending stores at that evidence cut, whichever run, worktree or hook produced it, and stages them under the repository's `records/timing/` beside the submitted paths and `tasks.md`, as one commit; each run keeps its own file. It stages every record file under `records/timing/` that `HEAD` does not track, whether or not the repository's ignore rules match it (ai's own `.gitignore` ignores `*.jsonl`), and never a deletion or an edit of a published record ([research *Native-Git publication of timing records*](research.md#native-git-publication-of-timing-records)). A commit step that makes no commit of its own publishes nothing. The checkpoint's own hook records are the records that hook processes write through the released QC T002 recorder; the production hook timer's records enter this publication when QC T008 connects them, which T007 routes. The agent lists only its own paths in `commit-paths.txt`. Records observed after the cut, including those of the checkpoint's own hooks, stay in their pending store and enter the next checkpoint's cut. A trivial commit (`SPECKIT_TRIVIAL=1`) is not a checkpoint and publishes none. Unit path ownership never refuses these records, no commit hook adds them, and the checkpoint reruns nothing. A repository without recorded runs publishes nothing; a finalization failure fails the checkpoint with its message before the step stages anything and leaves the unpublished records pending, and `speckit-flow resume` retries the step, which also stages the record files that the failed attempt already moved. Every native commit now needs the installed `ai-review-ci`, so the *Install test dependencies* step of `.github/workflows/tests.yml` runs `uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2`, and the existing native-commit regression cases `TaskBoundCommitTest.test_two_units_land_as_two_bound_commits` and `TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output` keep passing with the changed commit path; the Tests workflow runs the whole `test_task_bound_commits` suite. State this in the runbook *Native Git checkpoints* and in the `owner-sdd.yml` execute gate, replacing their rule that the commit holds exactly the listed files and `tasks.md`. Completion: a native checkpoint after two ordinary runs recorded through the released recorder, one of them in another worktree of the clone, publishes both finalized runs with their identities once while `commit-paths.txt` lists only the agent's paths; the hook records of that checkpoint appear in the next checkpoint; and a fresh checkout reads them with the positional reader, also when the repository's ignore rules match `*.jsonl`. **Fixed checks**: add `spec-kit/workflows/test_native_timing_publication.py` cases `NativeTimingPublicationTest.test_cut_publishes_finalized_runs`, `NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records`, `NativeTimingPublicationTest.test_listed_paths_exclude_published_records`, `NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending`, `NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records`, `NativeTimingPublicationTest.test_trivial_commit_publishes_none`, `NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none`, `NativeTimingPublicationTest.test_ignored_records_are_published` (the temporary repository carries ai's `.gitignore`), `NativeTimingPublicationTest.test_fresh_checkout_reads_published_records` and `NativeTimingPublicationTest.test_finalization_failure_keeps_pending` (it then resumes and asserts that every moved record lands exactly once), run in a temporary repository with a local bare remote and the released recorder, whose hooks record through that recorder, and a public `just test-native-timing-publication <case>` recipe with the default 60-second focused bound. **Commit gate**: `just test-commit` (private), whose `test-native-unit-acceptance` runs the planning-scaffolded private recipe `_accept-000-t004`, which runs each of these ten cases through that public recipe, checks statically that `.github/workflows/tests.yml` contains that exact install command, and runs those two regression cases, each through `just test-task-bound-commits <case>` with its existing 180-second bound, in addition to this task's stated acceptance."
     acceptance = "The complete requirement in the description and the stated acceptance of its unit."
 
+### Unit 11: T011
+Paths: spec-kit/workflows/test_native_timing_publication.py, scripts/tests/test_native_push_without_outgoing.py, :(glob)scripts/tests/fixtures/native-git/**, justfile, spec-kit/workflows/README.md, specs/000-feedback-loop/debt.md
+
+**Acceptance**: The native-Git tests run their recorder program, SSH transport and hooks from tracked fixture files that take paths from arguments or environment values, with unchanged assertions; the T004 boundary acceptance proves nothing by searching workflow text.
+
+**Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
+
+- [x] T011 id = "T011"
+    order = 5
+    prerequisites = ["T004"]
+    requirements = []
+    evidence = {"pending":"Workflow-owned result of this task's focused checks and complete stated acceptance at its commit."}
+    goals = []
+    description = "[US4] Apply the three holding findings of contribution audit 1 of run 492d2e1b (contribution-review-1.md in that run). H3: `spec-kit/workflows/test_native_timing_publication.py` and `scripts/tests/test_native_push_without_outgoing.py` stop writing Python and shell programs from string literals; the recorder program, the SSH transport and the pre-commit and pre-push hooks become tracked files under `scripts/tests/fixtures/native-git/`, which read the work tree, bare remote, helper, recorder interpreter and hook log from arguments or environment values, and every assertion stays unchanged. H2: `_accept-000-t004` no longer checks the text of `.github/workflows/tests.yml`; the T004 commit-gate clause that names that check is deleted at this run's audit checkpoint, where the task list may change existing unit text. H1: Tests run 51263727136 (`workflow_dispatch`, targets `test_task_bound_commits`, at 3cbe9a2a, which holds T004) is the evidence for the CI install line and the changed commit path; its result is read and recorded in that run's directory, and a failure is separated into environment and code causes and corrected at its owner. The runbook *Native Git checkpoints* says that the push hooks run when the step pushes, and debt.md records audit 1's debt rows. **Fixed checks**: the ten `NativeTimingPublicationTest` cases through `just test-native-timing-publication <case>` and `NativePushWithoutOutgoingTest.test_published_head_skips_the_push` and `NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook` through `just test-file scripts/tests/test_native_push_without_outgoing.py <case>`. **Commit gate**: `just test-commit` (private), whose `test-native-unit-acceptance` runs the private recipe `_accept-000-t011`, which runs each of these twelve cases through those public recipes, in addition to this task's stated acceptance."
+    acceptance = "The complete requirement in the description and the stated acceptance of its unit."
 ### Unit 3: T006
 Paths: (none in this repository)
 
@@ -97,7 +112,7 @@ Paths: (none in this repository)
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T006 id = "T006"
-    order = 5
+    order = 6
     prerequisites = ["T001"]
     requirements = []
     evidence = {"pending":"Owner revisions of the amended receiving tasks."}
@@ -113,7 +128,7 @@ Paths: (none in this repository)
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T007 id = "T007"
-    order = 6
+    order = 7
     prerequisites = ["T001", "T004"]
     requirements = []
     evidence = {"pending":"Published ai-review-ci feature000 T008/T009 release revision."}
@@ -129,7 +144,7 @@ Paths: (none in this repository)
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T008 id = "T008"
-    order = 7
+    order = 8
     prerequisites = ["T001", "T004"]
     requirements = []
     evidence = {"pending":"Published ai-review-ci feature000 T010 release revision."}
@@ -145,7 +160,7 @@ Paths: justfile, :(glob)scripts/**, :(glob)opencode/**, README.md, spec-kit/work
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T002 id = "T002"
-    order = 8
+    order = 9
     prerequisites = ["T001", "T004", "T008"]
     requirements = []
     evidence = {"pending":"Workflow-owned result of this task's focused check and complete stated acceptance at its commit."}
@@ -161,7 +176,7 @@ Paths: :(glob)records/timing/**, specs/000-feedback-loop/spec.md
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T003 id = "T003"
-    order = 9
+    order = 10
     prerequisites = ["T002"]
     requirements = []
     evidence = {"pending":"Workflow-owned result of this task's focused check and complete stated acceptance at its commit."}

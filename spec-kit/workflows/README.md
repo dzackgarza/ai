@@ -64,7 +64,8 @@ moved, the step fast-forwards or merges with `git merge-tree --write-tree` and
 `git commit-tree`, then moves the work tree with `git read-tree -m -u`, so
 another agent's staged or unstaged change to a path that the merge does not
 change stays as it was. A conflict, or a local change to a path that the merge
-changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
+changes, stops the step with Git's message. When `HEAD` is not already on the
+remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
 
 An Open Math project keeps its GitHub credentials in the platform, and shell
