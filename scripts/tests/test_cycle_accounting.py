@@ -1,31 +1,23 @@
 """Offline checks on emitted data predicates. No workflow, shell, agent or provider."""
-import ast
 import itertools
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 sys.path.insert(0, str(WORKFLOWS))
 from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy
 
 
-def pure_gate():
-    document = yaml.safe_load((WORKFLOWS / "openmath-orchestrator.yml").read_bytes())
-    source, = [step["run"] for step in document["steps"] if step["id"] == "cycle-action-evidence"]
-    module = ast.parse(source.split("\n", 1)[1].rsplit("\nPYTHON", 1)[0])
-    gate, = [node for node in module.body if isinstance(node, ast.FunctionDef)
-             and node.name == "account_cycle"]
-    rules, = [node for node in module.body if isinstance(node, ast.Assign)
-              and isinstance(node.targets[0], ast.Name) and node.targets[0].id == "allowed"]
-    scope = {"allowed": ast.literal_eval(rules.value)}
-    exec(compile(ast.Module([gate], []), "<pure coverage predicate>", "exec"), scope)
-    return scope["account_cycle"]
+def account_cycle(plan, facts, checked, work, returns):
+    return policy.flow.decide("account-cycle", {
+        "plan": plan, "facts": facts, "checked": checked, "work": work, "returns": returns,
+    })
 
 
 class SyntaxTest(unittest.TestCase):
@@ -44,7 +36,7 @@ class SyntaxTest(unittest.TestCase):
 class AccountingTest(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("subprocess.Popen", side_effect=only_decisions))
-        self.account = pure_gate()
+        self.account = account_cycle
         self.facts = fleet(PROJECT, "fixture/two")
         self.decisions = operations(self.facts)
         self.results = {
@@ -62,22 +54,41 @@ class AccountingTest(unittest.TestCase):
         self.assertEqual(account["one"]["outcome"], "delivered")
         self.assertTrue(all(r["resume"] and r["owner"] for r in account.values()))
         del self.results["two"]
-        with self.assertRaisesRegex(SystemExit, "Recovery coverage"):
+        with self.assertRaisesRegex(ValueError, "Recovery coverage"):
             self.evaluate()
+
+    def test_step_writes_the_account_and_names_each_outcome(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            root = Path(scratch)
+            step = {"status": "completed", "output": {"data": self.results}}
+            (root / "state.json").write_text(json.dumps({"step_results": {"check-returns": step}}))
+            (root / "plan.json").write_text(json.dumps({"decisions": self.decisions}))
+            (root / "facts.json").write_text(json.dumps(self.facts))
+            done = subprocess.run([str(policy.flow.FLOW), "account-cycle", scratch], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            account = json.loads((root / "continuations.json").read_text())
+            self.assertEqual(account, self.evaluate())
+            summary = json.loads(done.stdout)
+            self.assertEqual(summary["continuations"], sorted(self.decisions))
+            self.assertEqual(set(summary["actions"]) | set(summary["recorded"]), set(self.decisions))
+            self.assertLessEqual({"one", "two"}, set(summary["actions"]))
+            (root / "state.json").write_text(json.dumps({"step_results": {}}))
+            refused = subprocess.run([str(policy.flow.FLOW), "account-cycle", scratch], capture_output=True, text=True)
+            self.assertEqual((refused.returncode, refused.stderr.strip()), (1, "Recovery coverage"))
 
     def test_stale_and_borrowed_evidence(self):
         for k in ("work_unit", "holder", "step", "updated", "repository", "checkout", "delivery"):
             with self.subTest(k=k), patch.dict(self.results["two"], {k: "id/one"}):
-                with self.assertRaises(SystemExit):
+                with self.assertRaises(ValueError):
                     self.evaluate()
 
     def test_missing_lane_or_repository(self):
         with patch.dict(self.decisions):
             del self.decisions["onelater"]
-            with self.assertRaisesRegex(SystemExit, "no current disposition"):
+            with self.assertRaisesRegex(ValueError, "no current disposition"):
                 self.evaluate()
         self.facts["repositories"]["absent"] = {"allocation": "tree_error"}
-        with self.assertRaisesRegex(SystemExit, "Unaccounted repository"):
+        with self.assertRaisesRegex(ValueError, "Unaccounted repository"):
             self.evaluate()
 
     def test_refusal_is_not_a_dispatch(self):
@@ -85,7 +96,7 @@ class AccountingTest(unittest.TestCase):
         self.results["one"]["wait"] = {"kind": "dependency", "operation": "read input", "evidence": "missing"}
         self.assertEqual(self.evaluate()["one"]["outcome"], "paused")
         self.results["one"]["delivery"] = "a"
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(ValueError):
             self.evaluate()
 
     def test_historical_bypass_in_every_observation_order(self):
@@ -105,7 +116,7 @@ class AccountingTest(unittest.TestCase):
 
     def test_multiple_new_qual_assignments_refused(self):
         self.decisions["onelater"].update(kind="send", work_unit="T003")
-        with self.assertRaisesRegex(SystemExit, "Multiple active"):
+        with self.assertRaisesRegex(ValueError, "Multiple active"):
             self.evaluate()
 
     def test_refusal_continuation_tracks_exact_occurrence(self):

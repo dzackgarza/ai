@@ -1,4 +1,5 @@
 import Std
+import Lean.Data.Json
 
 namespace OpenMath.Cycle
 
@@ -57,78 +58,169 @@ theorem no_wait_delivery {d : Decision} {r : Return}
   simp [covers,w,Action.outcomes] at ok
   exact ok.1.1.2
 
-private def Action.name : Action → String
+def Action.name : Action → String
   | .send => "send" | .start => "start" | .new => "new"
   | .work => "work" | .recover => "recover" | .wait => "wait"
 
-private def Outcome.name : Outcome → String
+def Action.parse (name : String) : Option Action :=
+  [Action.send, .start, .new, .recover, .work, .wait].find? (·.name == name)
+
+def Outcome.name : Outcome → String
   | .delivered => "delivered" | .unresolved => "unresolved"
   | .performed => "performed" | .obstacle => "obstacle" | .paused => "paused"
 
-/-- Generate the terminal gate's admissible results from the same constructors. -/
-def python : String :=
-  let acts : List Action := [.send,.start,.new,.recover,.work,.wait]
-  let rows := acts.map fun a =>
-    "    " ++ reprStr a.name ++ ": " ++ reprStr (a.outcomes.map Outcome.name) ++ ","
-  String.intercalate "\n" (["allowed = {"] ++ rows ++ ["}",""]) ++ r#"def account_cycle(plan, facts, checked, work, returns):
-    def require(ok, detail):
-        if not ok:
-            raise SystemExit(detail)
-    decisions = plan["decisions"]
-    lanes = {lane["key"]: lane for lane in facts["lanes"]}
-    require(len(lanes) == len(facts["lanes"]), "Ambiguous obligation")
-    assigned = {d["repository"] for d in decisions.values()}
-    for name, repo in facts["repositories"].items():
-        if repo.get("issue") or repo.get("repair") or repo.get("head") or repo["allocation"] != "not_ready":
-            require(name in assigned, "Unaccounted repository " + name)
-    active = [d["repository"] for d in decisions.values() if d["kind"] != "wait"]
-    require(len(active) == len(set(active)), "Multiple active decisions for one repository")
-    require(lanes.keys() <= decisions.keys(), "A run has no current disposition")
-    require(bool(decisions), "No governed work or evidenced pause")
-    actions = checked.get("executed", []) + checked.get("failed", [])
-    results = {row["id"]: row for row in actions}
-    require(len(results) == len(actions), "Conflicting command outcomes")
-    require(results.keys() == {k for k,d in decisions.items() if d["kind"] in {"new", "send", "start"}}, "Command coverage")
-    require(work.keys() == {k for k,d in decisions.items() if d["kind"] == "work"}, "Host operation coverage")
-    recoveries = [lanes[k]["run_id"] for k,d in decisions.items() if d["kind"] == "recover"]
-    require(len(returns) == len(recoveries) and returns.keys() == set(recoveries), "Recovery coverage")
-    messages = set()
-    account = {}
-    for key, decision in decisions.items():
-        repo, kind = decision["repository"], decision["kind"]
-        lane = lanes.get(key, decision)
-        owner = decision.get("chat") or lane.get("holder") or "openmath-cycle.timer"
-        unit = lane.get("work_unit") or key
-        require(repo in facts["repositories"] and key == decision["key"] and repo == lane["repository"], "Changed decision " + key)
-        if kind == "wait":
-            outcome, proof = "paused", decision["wait"]
-            require(proof.get("kind") and proof.get("evidence"), "Unexplained wait " + key)
-        elif kind == "work":
-            proof = work[key]
-            require(proof["outcome"] in {"done", "obstacle"} and proof["evidence"].strip(), "Invalid host result " + key)
-            outcome = "performed" if proof["outcome"] == "done" else "obstacle"
-        elif kind == "recover":
-            proof = returns[lane["run_id"]]
-            require(all(proof[k] == lane[k] for k in ("repository","checkout","work_unit","step","updated"))
-                    and proof["holder"] == owner, "Stale recovery " + key)
-            require(bool(proof.get("delivery")) != bool(proof.get("wait")), "Ambiguous recovery " + key)
-            if proof.get("wait"):
-                require(all(proof["wait"].get(k, "").strip() for k in ("operation","evidence")), "Missing recovery evidence " + key)
-            outcome = "delivered" if proof.get("delivery") else "paused"
-        else:
-            proof = results[key]
-            outcome = "delivered" if proof.get("message_id") else "unresolved"
-            require((outcome == "delivered" and proof["exit"] == 0 and not proof.get("outcome"))
-                    or (outcome == "unresolved" and proof.get("outcome") in {"skipped","unconfirmed"}), "Invalid command return " + key)
-        require(outcome in allowed[kind] and owner.strip() and unit.strip(), "Unbound return " + key)
-        if outcome == "delivered":
-            message = proof.get("message_id") or proof.get("delivery")
-            require(message.strip() and message not in messages, "Reused delivery " + key)
-            messages.add(message)
-        account[key] = dict(step=lane.get("step"), updated=lane.get("updated"), repository=repo, work_unit=unit, run_id=lane.get("run_id"), owner=owner,
-                            action=kind, outcome=outcome, evidence=proof,
-                            resume="openmath-cycle.timer", check="reconcile original native work and consumer")
-    return account
-"#
+open Lean
+
+def get (value : Json) (key : String) : Json := (value.getObjVal? key).toOption.getD .null
+
+def text : Json → String
+  | .str s => s
+  | _ => ""
+
+def truthy : Json → Bool
+  | .null => false
+  | .bool b => b
+  | .str s => !s.isEmpty
+  | .arr a => !a.isEmpty
+  | .obj o => !o.isEmpty
+  | .num n => n.mantissa != 0
+
+def entries : Json → List (String × Json)
+  | .obj o => o.toList
+  | _ => []
+
+def rows : Json → List Json
+  | .arr a => a.toList
+  | _ => []
+
+def blank (s : String) : Bool := s.trimAscii.isEmpty
+
+def require (ok : Bool) (detail : String) : Except String Unit :=
+  if ok then pure () else throw detail
+
+def sameSet (a b : List String) : Bool := a.all b.contains && b.all a.contains
+
+def timer := "openmath-cycle.timer"
+
+def settle (facts work returns : Json) (lanes results : List (String × Json))
+    (key : String) (decision : Json) : Except String (Return × Json) := do
+  let kind := text (get decision "kind")
+  let some action := Action.parse kind | throw s!"Unknown action {kind}"
+  let repo := get decision "repository"
+  let lane := (lanes.lookup key).getD decision
+  let owner := ([text (get decision "chat"), text (get lane "holder")].find? (!·.isEmpty)).getD timer
+  let unit := if truthy (get lane "work_unit") then text (get lane "work_unit") else key
+  let known := match (get facts "repositories").getObjVal? (text repo) with
+    | .ok _ => true
+    | .error _ => false
+  require (known && get decision "key" == .str key && repo == get lane "repository")
+    s!"Changed decision {key}"
+  let (outcome, proof) ← match action with
+    | .wait => do
+      let proof := get decision "wait"
+      require (truthy (get proof "kind") && truthy (get proof "evidence")) s!"Unexplained wait {key}"
+      pure (Outcome.paused, proof)
+    | .work => do
+      let proof := get work key
+      let done := get proof "outcome" == .str "done"
+      require ((done || get proof "outcome" == .str "obstacle") && !blank (text (get proof "evidence")))
+        s!"Invalid host result {key}"
+      pure (if done then .performed else .obstacle, proof)
+    | .recover => do
+      let proof := get returns (text (get lane "run_id"))
+      let same := fun k => match proof.getObjVal? k, lane.getObjVal? k with
+        | .ok x, .ok y => x == y
+        | _, _ => false
+      require (["repository", "checkout", "work_unit", "step", "updated"].all same
+        && get proof "holder" == .str owner) s!"Stale recovery {key}"
+      let wait := get proof "wait"
+      let delivery := truthy (get proof "delivery")
+      require (delivery != truthy wait) s!"Ambiguous recovery {key}"
+      require (!truthy wait || ["operation", "evidence"].all fun k => !blank (text (get wait k)))
+        s!"Missing recovery evidence {key}"
+      pure (if delivery then .delivered else .paused, proof)
+    | .send | .start | .new => do
+      let proof := (results.lookup key).getD .null
+      let result := get proof "outcome"
+      let zero := match (get proof "exit").getInt? with
+        | .ok 0 => true
+        | _ => false
+      if truthy (get proof "message_id") then
+        require (zero && !truthy result) s!"Invalid command return {key}"
+        pure (.delivered, proof)
+      else
+        require (result == .str "skipped" || result == .str "unconfirmed") s!"Invalid command return {key}"
+        pure (.unresolved, proof)
+  let subject : Decision := { key, repository := text repo, unit, action }
+  let result : Return := { subject, outcome, evidence := proof.compress, owner }
+  require (covers subject result && !blank unit) s!"Unbound return {key}"
+  return (result, Json.mkObj [
+    ("step", get lane "step"), ("updated", get lane "updated"), ("repository", repo),
+    ("work_unit", unit), ("run_id", get lane "run_id"), ("owner", owner), ("action", kind),
+    ("outcome", outcome.name), ("evidence", proof), ("resume", timer),
+    ("check", "reconcile original native work and consumer")])
+
+def collect (input : Json) : Except String (List Decision × List Return × Json) := do
+  let facts := get input "facts"
+  let decisions := entries (get (get input "plan") "decisions")
+  let lanes := (rows (get facts "lanes")).map fun lane => (text (get lane "key"), lane)
+  require (decide (lanes.map Prod.fst).Nodup) "Ambiguous obligation"
+  let assigned := decisions.map fun (_, d) => get d "repository"
+  for (name, repo) in entries (get facts "repositories") do
+    if truthy (get repo "issue") || truthy (get repo "repair") || truthy (get repo "head")
+        || get repo "allocation" != .str "not_ready" then
+      require (assigned.contains (.str name)) s!"Unaccounted repository {name}"
+  let active : List String := (decisions.filter fun (_, d) => get d "kind" != .str "wait").map
+    fun (_, d) => (get d "repository").compress
+  require (decide active.Nodup) "Multiple active decisions for one repository"
+  require (lanes.all fun (key, _) => (decisions.lookup key).isSome) "A run has no current disposition"
+  require (!decisions.isEmpty) "No governed work or evidenced pause"
+  let of := fun (kinds : List String) =>
+    (decisions.filter fun (_, d) => kinds.contains (text (get d "kind"))).map Prod.fst
+  let checked := get input "checked"
+  let results := (rows (get checked "executed") ++ rows (get checked "failed")).map
+    fun row => (text (get row "id"), row)
+  require (decide (results.map Prod.fst).Nodup) "Conflicting command outcomes"
+  require (sameSet (results.map Prod.fst) (of ["new", "send", "start"])) "Command coverage"
+  require (sameSet ((entries (get input "work")).map Prod.fst) (of ["work"])) "Host operation coverage"
+  let recoveries ← (of ["recover"]).mapM fun key => match lanes.lookup key with
+    | some lane => pure (text (get lane "run_id"))
+    | none => throw s!"Changed decision {key}"
+  let returned := (entries (get input "returns")).map Prod.fst
+  require (returned.length == recoveries.length && sameSet returned recoveries) "Recovery coverage"
+  let mut messages : List String := []
+  let mut subjects : List Decision := []
+  let mut returns : List Return := []
+  let mut account : List (String × Json) := []
+  for (key, decision) in decisions do
+    let (result, record) ← settle facts (get input "work") (get input "returns") lanes results key decision
+    if result.outcome = .delivered then
+      let proof := get record "evidence"
+      let message := [text (get proof "message_id"), text (get proof "delivery")].find? (!·.isEmpty)
+      require (message.any fun m => !blank m && !messages.contains m) s!"Reused delivery {key}"
+      messages := messages ++ message.toList
+    subjects := subjects ++ [result.subject]
+    returns := returns ++ [result]
+    account := account ++ [(key, record)]
+  return (subjects, returns, Json.mkObj account)
+
+def account (input : Json) : Except String Json := do
+  let (subjects, returns, record) ← collect input
+  if accounted subjects returns then return record else throw "Unbound return"
+
+theorem account_accounted {input record : Json} (ok : account input = .ok record) :
+    ∃ subjects returns, collect input = .ok (subjects, returns, record) ∧
+      accounted subjects returns = true := by
+  unfold account at ok
+  cases found : collect input with
+  | error message => simp [found, bind, Except.bind] at ok
+  | ok value =>
+    obtain ⟨subjects, returns, written⟩ := value
+    simp only [found, bind, Except.bind] at ok
+    split at ok
+    · rename_i holds
+      simp only [pure, Except.pure, Except.ok.injEq] at ok
+      exact ⟨subjects, returns, by rw [ok], holds⟩
+    · simp [throw, throwThe, MonadExceptOf.throw] at ok
 
 end OpenMath.Cycle

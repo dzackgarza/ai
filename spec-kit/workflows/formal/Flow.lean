@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Cycle
 import Ordered
 import Recovery
 import Supervision
@@ -60,7 +61,36 @@ def matchesEpoch (input : Json) : Except String Json := do
 
 def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
-   ("can-resume", canResume), ("matches-epoch", matchesEpoch)]
+   ("can-resume", canResume), ("matches-epoch", matchesEpoch),
+   ("account-cycle", Cycle.account)]
+
+def accountCycle (root : System.FilePath) : IO UInt32 := do
+  let read := fun (name : String) => do IO.ofExcept (Json.parse (← IO.FS.readFile (root / name)))
+  let steps := Cycle.get (← read "state.json") "step_results"
+  let data := fun (step : String) =>
+    let entry := Cycle.get steps step
+    if Cycle.get entry "status" == .str "completed" then Cycle.get (Cycle.get entry "output") "data" else .null
+  let work ← if ← (root / "work.json").pathExists then read "work.json" else pure .null
+  let input := Json.mkObj [
+    ("plan", ← read "plan.json"), ("facts", ← read "facts.json"), ("checked", data "check-actions"),
+    ("work", work), ("returns", data "check-returns")]
+  match Cycle.account input with
+  | .error message =>
+    IO.eprintln message
+    return 1
+  | .ok account =>
+    let temporary := root / "continuations.tmp"
+    IO.FS.writeFile temporary account.compress
+    IO.FS.rename temporary (root / "continuations.json")
+    let records := Cycle.entries account
+    let named := fun (outcomes : List String) => toJson
+      ((records.filter fun (_, r) => outcomes.contains (Cycle.text (Cycle.get r "outcome"))).map Prod.fst)
+    IO.println (Json.mkObj [
+      ("actions", named ["delivered", "performed"]),
+      ("recorded", named ["paused", "obstacle", "unresolved"]),
+      ("evidenced_pause", toJson (records.any fun (_, r) => Cycle.get r "outcome" == .str "paused")),
+      ("continuations", toJson (records.map Prod.fst))]).compress
+    return 0
 
 end OpenMath.Flow
 
@@ -77,6 +107,7 @@ def main : List String → IO UInt32
         | .error message => Json.mkObj [("error", message)]
       IO.println result.compress
       return 0
+  | ["account-cycle", root] => OpenMath.Flow.accountCycle root
   | _ => do
-    IO.eprintln "usage: flow decide NAME"
+    IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

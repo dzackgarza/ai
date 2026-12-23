@@ -1,4 +1,3 @@
-import Cycle
 import Author
 
 namespace OpenMath.Definitions.OpenmathOrchestrator
@@ -509,28 +508,7 @@ def workflow : Workflow := {
       env := [
         ("CYCLE", "{{ context.run_id }}")
       ],
-      run := "python3 - <<'PYTHON'\n" ++
-        "import json, os\n" ++
-        "from pathlib import Path\n" ++
-        "root = Path(\".specify/workflows/runs\") / os.environ[\"CYCLE\"]\n" ++
-        "steps = json.loads((root / \"state.json\").read_text())[\"step_results\"]\n" ++
-        "def data(step_id):\n" ++
-        "    entry = steps.get(step_id) or {}\n" ++
-        "    return (entry.get(\"output\") or {}).get(\"data\") or {} if entry.get(\"status\") == \"completed\" else {}\n" ++
-        "plan = json.loads((root / \"plan.json\").read_text())\n" ++
-        Cycle.python ++
-        "facts = json.loads((root / \"facts.json\").read_text())\n" ++
-        "work = json.loads((root / \"work.json\").read_text()) if (root / \"work.json\").is_file() else {}\n" ++
-        "account = account_cycle(plan, facts, data(\"check-actions\"), work, data(\"check-returns\"))\n" ++
-        "target = root / \"continuations.json\"\n" ++
-        "temporary = target.with_suffix(\".tmp\")\n" ++
-        "temporary.write_text(json.dumps(account, sort_keys=True))\n" ++
-        "temporary.replace(target)\n" ++
-        "print(json.dumps({\"actions\": [k for k,r in account.items() if r[\"outcome\"] in {\"delivered\",\"performed\"}],\n" ++
-        "                  \"recorded\": [k for k,r in account.items() if r[\"outcome\"] in {\"paused\",\"obstacle\",\"unresolved\"}],\n" ++
-        "                  \"evidenced_pause\": any(r[\"outcome\"] == \"paused\" for r in account.values()),\n" ++
-        "                  \"continuations\": sorted(account)}))\n" ++
-        "PYTHON"
+      run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" account-cycle \".specify/workflows/runs/$CYCLE\""
     }
   ]
 }
