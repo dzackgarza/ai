@@ -583,7 +583,10 @@ def staged_matching(patterns: list[str]) -> set[str]:
             "--name-only",
             "--no-renames",
             "--",
-            *(f":(glob){pattern}" for pattern in patterns),
+            *(
+                pattern if pattern.startswith(":(") else f":(glob){pattern}"
+                for pattern in patterns
+            ),
         ).splitlines()
     )
 
