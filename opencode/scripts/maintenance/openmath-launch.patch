@@ -1,0 +1,56 @@
+diff --git a/packages/cli/src/services/standalone.ts b/packages/cli/src/services/standalone.ts
+index 2e4cbc1c..efa22c42 100644
+--- a/packages/cli/src/services/standalone.ts
++++ b/packages/cli/src/services/standalone.ts
+@@ -1 +1,2 @@
++import { serviceEnvironment } from "@opencode/client/effect/service"
+ import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
+@@ -23,4 +24,4 @@ function command(password: string, options: Options) {
+     // OPENCODE_PASSWORD cannot shadow the child's lease credential.
+-    env: { OPENCODE_PASSWORD: password },
+-    extendEnv: true,
++    env: serviceEnvironment({ ...process.env, OPENCODE_PASSWORD: password }),
++    extendEnv: false,
+     // The server treats EOF on this pipe as the end of its ownership lease.
+diff --git a/packages/client/src/effect/service.ts b/packages/client/src/effect/service.ts
+index 4ec16aa7..46d0f95f 100644
+--- a/packages/client/src/effect/service.ts
++++ b/packages/client/src/effect/service.ts
+@@ -1 +1,2 @@
++export { serviceEnvironment } from "../service-contender.js"
+ import { Effect, FileSystem, Option, Schedule, Schema } from "effect"
+diff --git a/packages/client/src/service-contender.ts b/packages/client/src/service-contender.ts
+index f1549ba6..f1182872 100644
+--- a/packages/client/src/service-contender.ts
++++ b/packages/client/src/service-contender.ts
+@@ -1,2 +1,4 @@
+-import { spawn, type ChildProcess } from "node:child_process"
++import { spawn, spawnSync, type ChildProcess } from "node:child_process"
++import { existsSync } from "node:fs"
++import { homedir } from "node:os"
+ import type { EnsureTiming } from "./service-timing.js"
+@@ -18,2 +20,19 @@ const appImageEnv = Object.fromEntries(["APPIMAGE", "APPDIR", "ARGV0", "OWD"].ma
+
++// Only the service needs the provider key. Keep the rest of the client's environment intact.
++export function serviceEnvironment(env: NodeJS.ProcessEnv) {
++  const home = homedir()
++  delete env.OPENMATH_OS_API_KEY
++  if (!existsSync(home + "/.envrc")) return env
++  const result = spawnSync("/usr/bin/direnv", ["exec", home, "/usr/bin/printenv", "OPENMATH_OS_API_KEY"], {
++    cwd: home,
++    env: { HOME: home, PATH: "/usr/local/bin:/usr/bin:/bin" },
++    stdio: ["ignore", "pipe", "ignore"],
++    encoding: "utf8",
++    timeout: 5000,
++  })
++  const key = result.stdout?.trim()
++  if (result.status === 0 && key && !key.includes("\n")) env.OPENMATH_OS_API_KEY = key
++  return env
++}
++
+ export function spawnServiceContender(
+@@ -27,3 +46,3 @@ export function spawnServiceContender(
+     stdio: ["ignore", "ignore", "pipe"],
+-    env: { ...process.env, ...appImageEnv, ...env },
++    env: serviceEnvironment({ ...process.env, ...appImageEnv, ...env }),
+   })

@@ -12,6 +12,17 @@ SOURCE = "scripts/openmath-cycle-reap"
 REAPER_TEST = "scripts/tests/test_openmath_cycle_reap.py"
 INSTALLER_TEST = "scripts/tests/test_install_delivered_source.py"
 RUN = "ab12cd34"
+PRODUCTION_HOST = "racknerd-dd7c4e1"
+CLEANUP_PATHS = (
+    "home-justfile",
+    "scripts/home-clean",
+    "scripts/worker-scratch-clean",
+    "dotfiles/systemd/home-clean.service",
+    "dotfiles/systemd/home-clean.timer",
+    "dotfiles/systemd/worker-scratch-clean.service",
+    "dotfiles/systemd/worker-scratch-clean.timer",
+)
+CLEANUP_SCOPED_PATHS = tuple(path for path in CLEANUP_PATHS if path != "home-justfile")
 BASE = """import json
 import subprocess
 
@@ -74,10 +85,17 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         clean_primary=False,
         scope_path=None,
         scope_text=None,
+        scope_paths=(),
         migration_receipt=False,
         scope_regression_file=None,
         expected_install_error=None,
         after_publication=None,
+        before_publication=None,
+        host=PRODUCTION_HOST,
+        pulled_primary=False,
+        repeated=False,
+        verified=(),
+        expected_cleanup=False,
     ):
         with tempfile.TemporaryDirectory(
             prefix="ai-install-delivered-", dir="/dev/shm"
@@ -98,20 +116,31 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 "dotfiles/tmux.conf",
                 "dotfiles/tmux-powerline/config.sh",
                 "dotfiles/tmux-powerline/themes/my-theme.sh",
+                "home-justfile",
+                "scripts/home-clean",
+                "scripts/worker-scratch-clean",
                 "dotfiles/systemd/openmath-cycle.service",
                 "dotfiles/systemd/openmath-cycle.timer",
                 "dotfiles/systemd/repository-issue-cycle.service",
                 "dotfiles/systemd/repository-issue-cycle.timer",
+                "dotfiles/systemd/home-clean.service",
+                "dotfiles/systemd/home-clean.timer",
+                "dotfiles/systemd/worker-scratch-clean.service",
+                "dotfiles/systemd/worker-scratch-clean.timer",
                 "scripts/repository-issue-cycle-reap",
             ]
             if scope_path is not None and scope_path not in base_paths:
                 base_paths.append(scope_path)
+            base_paths.extend(path for path, _ in scope_paths if path not in base_paths)
             for path in base_paths:
                 target = primary / path
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_text(path + "\n")
-            (primary / "opencode/skills").mkdir(parents=True)
-            (primary / "scripts/tests").mkdir(parents=True)
+                if expected_cleanup and path in CLEANUP_PATHS:
+                    shutil.copy2(ROOT / path, target)
+                else:
+                    target.write_text(path + "\n")
+            (primary / "opencode/skills").mkdir(parents=True, exist_ok=True)
+            (primary / "scripts/tests").mkdir(parents=True, exist_ok=True)
             (primary / (scope_regression_file or REAPER_TEST)).write_text(
                 "old regression\n"
             )
@@ -168,15 +197,46 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                     regression = scope_path
                     scope_target = candidate / scope_path
                     scope_target.parent.mkdir(parents=True, exist_ok=True)
+                    if scope_text is None:
+                        scope_text = (ROOT / scope_path).read_text() + "\n"
                     scope_target.write_text(scope_text)
+                for model_path, model_text in scope_paths:
+                    model_target = candidate / model_path
+                    model_target.parent.mkdir(parents=True, exist_ok=True)
+                    if model_text is None:
+                        model_target.unlink()
+                    else:
+                        model_target.write_text(model_text)
+                for additional in CLEANUP_SCOPED_PATHS if expected_cleanup else []:
+                    if additional == scope_path:
+                        continue
+                    source = ROOT / additional
+                    target = candidate / additional
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, target)
+                    target.write_text(target.read_text() + "\n")
+                    self.command("git", "add", "--", additional, cwd=candidate)
             if mixed:
                 (candidate / "dotfiles/systemd/openmath-cycle.service").write_text(
                     "unauthorized scope\n"
                 )
             self.command("git", "add", "--", regression, cwd=candidate)
+            if scope_paths:
+                self.command(
+                    "git",
+                    "add",
+                    "--",
+                    *(path for path, _ in scope_paths),
+                    cwd=candidate,
+                )
+            if repeated:
+                (candidate / regression).write_text("final regression\n")
+                (primary / regression).write_text("final regression\n")
+            if pulled_primary:
+                after_publication = 'git -C "$REPO" pull -q --ff-only "$(git remote get-url origin)" main'
             unit = primary / "dotfiles/systemd/openmath-cycle.service"
             timer = primary / "dotfiles/systemd/openmath-cycle.timer"
-            if not clean_primary:
+            if not clean_primary and not pulled_primary:
                 (primary / SOURCE).write_text(initial)
                 (primary / SOURCE).chmod(0o751)
                 unit.write_text("foreign unit bytes\n")
@@ -205,7 +265,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             links.mkdir(parents=True)
             for name in (
                 "openmath-cycle.service",
-                "openmath-cycle.timer",
+                *(["openmath-cycle.timer"] if host == PRODUCTION_HOST else []),
                 "repository-issue-cycle.service",
                 "repository-issue-cycle.timer",
             ):
@@ -218,6 +278,10 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 f'#!/bin/sh\nif [ "$*" = "--user show openmath-cycle.service -p ExecStartPre --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStartPre={ path=" + str(primary / SOURCE) + " ; argv[]=fixture ; }")}\n  exit 0\nfi\nif [ "$*" = "--user show repository-issue-cycle.service -p ExecStart --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStart={ path=/usr/bin/flock ; argv[]=flock ; argv[]=" + str(primary / "scripts/repository-issue-cycle-reap") + " ; }")}\n  exit 0\nfi\nprintf "%s\\n" "$*" >> {shlex.quote(str(systemctl_calls))}\nif [ "$*" = "--user is-enabled repository-issue-cycle.timer" ]; then exit 1; fi\n'
             )
             (tools / "systemctl").chmod(0o755)
+            (tools / "hostname").write_text(
+                f"#!/bin/sh\nprintf '%s\\n' {shlex.quote(host)}\n"
+            )
+            (tools / "hostname").chmod(0o755)
             real_just = shutil.which("just")
             bootstrap_calls = top / "bootstrap.calls"
             (tools / "just").write_text(
@@ -321,6 +385,17 @@ steps:
                         "- id: install-delivered\n",
                     )
                 )
+            if before_publication is not None:
+                graph.write_text(
+                    graph.read_text().replace(
+                        "- id: git-push-audit-contribution\n",
+                        "- id: before-publication\n"
+                        "  type: shell\n"
+                        "  strict: true\n"
+                        f"  run: {before_publication}\n"
+                        "- id: git-push-audit-contribution\n",
+                    )
+                )
             if missing_authority:
                 graph.write_text(
                     graph.read_text().replace(
@@ -420,7 +495,11 @@ steps:
                         "--user enable --now home-clean.timer",
                         "--user enable --now worker-scratch-clean.timer",
                         "--user enable --now tmux-autosave.timer",
-                        "--user enable --now openmath-cycle.timer",
+                        *(
+                            ["--user enable --now openmath-cycle.timer"]
+                            if host == PRODUCTION_HOST
+                            else []
+                        ),
                         *(
                             ["--user enable --now repository-issue-cycle.timer"]
                             if migration_receipt
@@ -463,9 +542,15 @@ steps:
                         ".config/systemd/user/openmath-cycle.service",
                         "dotfiles/systemd/openmath-cycle.service",
                     ),
-                    (
-                        ".config/systemd/user/openmath-cycle.timer",
-                        "dotfiles/systemd/openmath-cycle.timer",
+                    *(
+                        [
+                            (
+                                ".config/systemd/user/openmath-cycle.timer",
+                                "dotfiles/systemd/openmath-cycle.timer",
+                            )
+                        ]
+                        if host == PRODUCTION_HOST
+                        else []
                     ),
                     (
                         ".config/systemd/user/repository-issue-cycle.service",
@@ -477,16 +562,28 @@ steps:
                     ),
                 ):
                     self.assertEqual((home / destination).readlink(), primary / target)
+                self.assertEqual(
+                    sorted(
+                        link.name for link in links.iterdir() if "openmath" in link.name
+                    ),
+                    [
+                        "openmath-cycle.service",
+                        *(["openmath-cycle.timer"] if host == PRODUCTION_HOST else []),
+                    ],
+                )
                 return
-            self.assertFalse(
-                bootstrap_calls.exists(),
-                bootstrap_calls.read_text() if bootstrap_calls.exists() else "",
-            )
-            self.assertFalse(
-                systemctl_calls.exists(),
-                systemctl_calls.read_text() if systemctl_calls.exists() else "",
-            )
-            self.assertEqual({p.name: p.readlink() for p in links.iterdir()}, before)
+            if not expected_cleanup:
+                self.assertFalse(
+                    bootstrap_calls.exists(),
+                    bootstrap_calls.read_text() if bootstrap_calls.exists() else "",
+                )
+                self.assertFalse(
+                    systemctl_calls.exists(),
+                    systemctl_calls.read_text() if systemctl_calls.exists() else "",
+                )
+                self.assertEqual(
+                    {p.name: p.readlink() for p in links.iterdir()}, before
+                )
             self.assertEqual(snapshot(unit), unit_before)
             self.assertEqual(snapshot(timer), timer_before)
             self.assertEqual(snapshot(lock), lock_before)
@@ -508,11 +605,98 @@ steps:
                     (primary / regression).read_bytes(),
                     (candidate / regression).read_bytes(),
                 )
+                if expected_cleanup:
+                    targets = {
+                        "justfile": "home-justfile",
+                        ".local/libexec/worker-scratch-clean": "scripts/worker-scratch-clean",
+                        ".config/systemd/user/home-clean.service": "dotfiles/systemd/home-clean.service",
+                        ".config/systemd/user/home-clean.timer": "dotfiles/systemd/home-clean.timer",
+                        ".config/systemd/user/worker-scratch-clean.service": "dotfiles/systemd/worker-scratch-clean.service",
+                        ".config/systemd/user/worker-scratch-clean.timer": "dotfiles/systemd/worker-scratch-clean.timer",
+                    }
+                    for source in (
+                        "scripts/home-clean",
+                        "scripts/worker-scratch-clean",
+                        *targets.values(),
+                    ):
+                        if source == "home-justfile":
+                            continue
+                        self.assertEqual(
+                            (primary / source).read_bytes(),
+                            (candidate / source).read_bytes(),
+                        )
+                    self.command("git", "add", "-A", cwd=primary)
+                    self.command(
+                        "git",
+                        "commit",
+                        "-qm",
+                        "Reconciled cleanup installation fixture",
+                        cwd=primary,
+                    )
+                    full_env = dict(env)
+                    full_env.pop("SPECKIT_WORKFLOW_DIR", None)
+                    full_env.pop("SPECKIT_WORKFLOW_RUN_ID", None)
+                    self.command("just", "install", cwd=primary, env=full_env)
+                    for destination, target in targets.items():
+                        self.assertEqual(
+                            (home / destination).readlink(), primary / target
+                        )
+                    self.assertEqual(
+                        systemctl_calls.read_text().splitlines(),
+                        [
+                            "--user status",
+                            "--user is-enabled repository-issue-cycle.timer",
+                            "--user daemon-reload",
+                            "--user enable --now home-clean.timer",
+                            "--user enable --now worker-scratch-clean.timer",
+                            "--user enable --now tmux-autosave.timer",
+                            *(
+                                ["--user enable --now openmath-cycle.timer"]
+                                if host == PRODUCTION_HOST
+                                else []
+                            ),
+                            *(
+                                ["--user enable --now repository-issue-cycle.timer"]
+                                if migration_receipt
+                                else []
+                            ),
+                        ],
+                    )
+                    for timer in (
+                        "home-clean.timer",
+                        "worker-scratch-clean.timer",
+                    ):
+                        source = f"dotfiles/systemd/{timer}"
+                        self.assertEqual(
+                            (primary / source).read_bytes(),
+                            (ROOT / source).read_bytes() + b"\n",
+                        )
                 if scope_regression_file is not None:
                     self.assertEqual(
                         (primary / scope_regression_file).read_bytes(),
                         (candidate / scope_regression_file).read_bytes(),
                     )
+                install_stdout = state["step_results"]["install-delivered"]["output"][
+                    "stdout"
+                ]
+                for model_path, model_text in scope_paths:
+                    if model_text is None:
+                        self.assertFalse((primary / model_path).exists())
+                        self.assertRegex(
+                            install_stdout, rf"(?m)^{model_path} deleted verified$"
+                        )
+                    else:
+                        self.assertEqual(
+                            (primary / model_path).read_bytes(),
+                            (candidate / model_path).read_bytes(),
+                        )
+                        action = "verified" if pulled_primary else "installed"
+                        self.assertRegex(
+                            install_stdout,
+                            rf"(?m)^{model_path} \S+ \d+ {action}$",
+                        )
+                for path in verified:
+                    self.assertRegex(install_stdout, rf"(?m)^{path} \S+ \d+ verified$")
                 if self_delivery:
                     self.assertEqual(
                         (primary / "justfile").read_bytes(),
@@ -523,6 +707,11 @@ steps:
                         implementation.read_bytes(),
                     )
                     self.assertEqual((primary / SOURCE).read_text(), initial)
+                elif pulled_primary:
+                    self.assertEqual(
+                        (primary / SOURCE).read_bytes(),
+                        (candidate / SOURCE).read_bytes(),
+                    )
                 else:
                     self.assertEqual((primary / SOURCE).read_text(), portable(ACCEPTED))
             else:
@@ -577,6 +766,25 @@ steps:
             after_publication="git commit -q --allow-empty -m later-publication",
         )
 
+    def test_scoped_install_after_another_run_changed_the_same_file(self):
+        self.replay(
+            portable(BASE),
+            True,
+            before_publication=f"sed -i 's/OpenMath cycle/Concurrent run/' {SOURCE} && git commit -qm 'concurrent run' -- {SOURCE}",
+        )
+
+    def test_pulled_primary_verifies_after_another_run_rewrote_the_same_line(self):
+        self.replay(
+            portable(BASE),
+            True,
+            before_publication=f"sed -i 's/def api_request/def api_text/' {SOURCE} && git commit -qm 'concurrent run' -- {SOURCE}",
+            pulled_primary=True,
+            verified=(SOURCE, REAPER_TEST),
+        )
+
+    def test_repeated_install_of_two_commits_to_one_line_verifies(self):
+        self.replay(portable(BASE), True, repeated=True, verified=(REAPER_TEST,))
+
     def test_missing_native_authority_refuses(self):
         self.replay(portable(BASE), False, missing_authority=True)
 
@@ -587,6 +795,13 @@ steps:
         self,
     ):
         self.replay(BASE, True, clean_primary=True)
+
+    def test_clean_primary_install_on_another_host_leaves_out_the_openmath_timer(
+        self,
+    ):
+        self.replay(
+            BASE, True, clean_primary=True, migration_receipt=True, host="bahamut"
+        )
 
     def test_clean_primary_install_after_a_later_publication(self):
         self.replay(
@@ -640,6 +855,76 @@ steps:
             scope_text="accepted OpenMath orchestration\n",
         )
 
+    def test_openmath_scheduler_and_launcher_source_scope(self):
+        accepted = "accepted native source\n"
+        paths = (
+            ("spec-kit/workflows/openmath-cycle/Orchestrator.cfg", accepted),
+            ("opencode/configs/providers/notes/openmathos-provider.md", accepted),
+            ("opencode/configs/providers/openmathos.json", accepted),
+            ("opencode/scripts/maintenance/install-openmath-launcher", accepted),
+            ("opencode/scripts/maintenance/openmath-launch.patch", accepted),
+            ("opencode/scripts/tests/test_opencode_service_startup.py", accepted),
+            ("opencode/scripts/tests/test_service_environment.py", accepted),
+        )
+        self.replay(portable(BASE), True, scope_paths=paths)
+        self.replay(
+            portable(BASE),
+            False,
+            scope_paths=paths,
+            scope_path="opencode/scripts/maintenance/other-launch.patch",
+            scope_text=accepted,
+            expected_install_error="Installation refused: Unrecognized native scope",
+        )
+
+    def test_native_model_and_spec_scoped_install_after_pull(self):
+        accepted = "accepted native source\n"
+        self.replay(
+            portable(BASE),
+            True,
+            scope_paths=(
+                ("spec-kit/workflows/openmath-cycle/Decision.cfg", accepted),
+                ("spec-kit/workflows/openmath-cycle/Orchestrator.tla", accepted),
+                ("spec-kit/workflows/openmath-cycle/Prerequisite.cfg", accepted),
+                ("spec-kit/workflows/allocator/Allocator.cfg", accepted),
+                ("spec-kit/workflows/allocator/Allocator.tla", accepted),
+                ("spec-kit/workflows/allocator/NoPrerequisites.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoRefusalRecord.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoStartedMark.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoStatementGate.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoStatementSuccessor.cfg", accepted),
+                ("spec-kit/workflows/allocator/NoTaskHold.cfg", accepted),
+                ("spec-kit/workflows/allocator/UnitHold.cfg", None),
+                ("specs/016-openmath-allocator/debt.md", accepted),
+                ("specs/016-openmath-allocator/plan.md", accepted),
+                ("specs/016-openmath-allocator/spec.md", accepted),
+            ),
+            pulled_primary=True,
+        )
+
+    def test_openmath_disk_due_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="scripts/openmath-disk-due",
+            scope_text="accepted disk-repair dispatch\n",
+        )
+
+    def test_openmath_disk_due_regression_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="scripts/tests/test_openmath_disk_due.py",
+            scope_text="accepted disk-repair dispatch regression\n",
+        )
+
+    def test_openmath_allocator_spec_scoped_install(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="specs/016-openmath-allocator/spec.md",
+            scope_text="accepted allocator requirement\n",
+        )
+
     def test_repository_timer_scoped_install_without_migration_receipt(self):
         self.replay(
             portable(BASE),
@@ -655,6 +940,18 @@ steps:
             scope_path="scripts/repository-issue-cycle-reap",
             scope_text="accepted repository reaper\n",
             migration_receipt=True,
+        )
+
+    def test_cleanup_scoped_install_preserves_sources_links_and_timer_schedules(self):
+        self.replay(
+            portable(BASE),
+            True,
+            scope_path="dotfiles/systemd/worker-scratch-clean.timer",
+            scope_text=(
+                ROOT / "dotfiles/systemd/worker-scratch-clean.timer"
+            ).read_text()
+            + "\n",
+            expected_cleanup=True,
         )
 
 

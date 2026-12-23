@@ -196,6 +196,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 "lean_actions.py",
                 "systemic_investigation.py",
                 "native_operations.py",
+                "commission_digest.py",
             ):
                 shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
             shutil.copy2(
@@ -204,6 +205,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             )
             helper = shared / "spec-kit/workflows/research-review.py"
             shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
+            shutil.copy2(source / "spec-kit/workflows/ordered_head.py", helper.parent)
             (helper.parent / "research-review.allowed-signers").write_text(
                 signer + "\n"
             )
@@ -816,30 +818,30 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 cwd=other,
                 extra_env={"SPECIFY_INIT_DIR": str(other)},
             )
-            parallel_state = json.loads(
-                command(
-                    runner,
-                    "start",
-                    "--workflow",
-                    "research-task",
-                    "--feature",
-                    feature,
-                    "--tasks",
-                    "T003",
-                    "--plan-revision",
-                    plan,
-                    "--domain",
-                    "software",
-                    "--authority",
-                    authority,
-                    "--allocation",
-                    parallel_allocation,
-                    parallel_identity,
-                    cwd=other,
-                    extra_env={"SPECIFY_INIT_DIR": str(other)},
-                ).stdout
+            parallel = command(
+                runner,
+                "start",
+                "--workflow",
+                "research-task",
+                "--feature",
+                feature,
+                "--tasks",
+                "T003",
+                "--plan-revision",
+                plan,
+                "--domain",
+                "software",
+                "--authority",
+                authority,
+                "--allocation",
+                parallel_allocation,
+                parallel_identity,
+                cwd=other,
+                extra_env={"SPECIFY_INIT_DIR": str(other)},
+                ok=False,
             )
-            self.assertEqual(parallel_state["current_step_id"], "execute-task")
+            self.assertNotEqual(parallel.returncode, 0)
+            self.assertIn("first unfinished assignment", parallel.stderr)
 
             (workspace / "b.txt").write_text("other worker's uncommitted work\n")
             (workspace / "a.txt").write_text("new\n")

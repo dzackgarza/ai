@@ -1,9 +1,9 @@
 {
   "npm": "@ai-sdk/openai-compatible",
   "name": "Open Math OS",
+  "env": ["OPENMATH_OS_API_KEY"],
   "options": {
-    "baseURL": "https://os.openmathmodel.org/v1",
-    "apiKey": "{env:OPENMATH_OS_API_KEY}"
+    "baseURL": "https://os.openmathmodel.org/v1"
   },
   "models": {
     "deepseek/deepseek-v4.1-flash": {
