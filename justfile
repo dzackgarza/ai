@@ -846,7 +846,7 @@ check-orchestrator-model:
 
 [doc("Run one Python test file, or one case of it, within 60 seconds.")]
 test-file file case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ file }}" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ file }}" {{ case }}
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
