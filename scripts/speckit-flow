@@ -894,6 +894,46 @@ def lock(*, allocate=False, start: argparse.Namespace | None = None) -> Iterator
             publish_lanes()
 
 
+CONNECTOR = "chat-on-steroids"
+
+
+def connector_hosted() -> bool:
+    package = Path("package.json")
+    if not package.is_file() or json.loads(package.read_text()).get("name") != CONNECTOR or not shutil.which("systemd-run"):
+        return False
+    hosted = f"{CONNECTOR}.service" in Path("/proc/self/cgroup").read_text().strip().split("/")
+    pid = os.getpid()
+    while pid and not hosted:
+        name, _, fields = Path(f"/proc/{pid}/stat").read_text().partition("(")[2].rpartition(")")
+        hosted = name == CONNECTOR[:15]
+        pid = int(fields.split()[1])
+    return hosted and not subprocess.run(
+        ["systemctl", "--user", "show", "--property=Version"], capture_output=True, check=False,
+    ).returncode
+
+
+def supervise(run_id: str) -> int:
+    stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{os.getpid()}"
+    directory = run_directory(run_id) / "service"
+    directory.mkdir(exist_ok=True)
+    out, err, status = (directory / f"{stamp}.{kind}" for kind in ("out", "err", "status"))
+    out.touch()
+    err.touch()
+    command = [
+        "/bin/sh", "-c", '"$@"; code=$?; echo "$code" > "$0"; exit "$code"', str(status),
+        sys.executable, str(Path(__file__).resolve()), *sys.argv[1:],
+    ]
+    service = subprocess.run([
+        "systemd-run", "--user", "--quiet", "--collect", "--wait", f"--unit=speckit-flow-{run_id}-{stamp}",
+        f"--working-directory={Path.cwd()}", f"--property=StandardOutput=file:{out}", f"--property=StandardError=file:{err}",
+        *(f"--setenv={name}" for name in os.environ if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)),
+        "--", *(argument.replace("$", "$$") for argument in command),
+    ], check=False)
+    sys.stdout.write(out.read_text())
+    sys.stderr.write(err.read_text())
+    return service.returncode
+
+
 FEATURE_UNIT = re.compile(r"(specs/[^:]+):(T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*)(?::(.+))?")
 REFUSABLE = {"research-task", "research-plan"} | PROSE_WORKFLOWS
 
@@ -2400,6 +2440,8 @@ def main() -> None:
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
     if args.command not in {"lanes", "reclaim", "allocate"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
+    if args.command in {"advance", "resume"} and (run_directory(args.run_id) / "state.json").is_file() and connector_hosted():
+        raise SystemExit(supervise(args.run_id))
 
     if args.command == "allocate":
         if args.check and (not args.repository or args.holder is not None):

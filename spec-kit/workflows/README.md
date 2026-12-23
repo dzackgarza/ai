@@ -98,6 +98,17 @@ After the push of the independently accepted contribution, the `owner-sdd` graph
 `just install` when the repository defines an `install` recipe. The agent does not ask
 the owner to install.
 
+Such an install of `dzackgarza/chat-on-steroids` restarts the connector that can
+be running the command. When `speckit-flow advance` or `resume` starts there inside
+that connector (an ancestor process `chat-on-steroid`, or the cgroup of
+`chat-on-steroids.service`), the command hands itself unchanged to a transient
+systemd user service before it takes the workflow lock. The service writes
+`service/STAMP.out`, `.err` and `.status` (the exit status) in the run directory,
+and an attached client prints that output and returns that status. After a lost
+client, run `speckit-flow next RUN_ID`: it waits on the lock and reads the true
+state. Commands from an external terminal, in other repositories, and on a host
+without a systemd user manager run directly.
+
 The planning and task stages must partition the assignment into ordered,
 independently committable units in the existing Spec Kit task list. Each unit
 identifies its task IDs, prerequisites, acceptance checks and commit boundary;
