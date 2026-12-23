@@ -5,9 +5,9 @@
 # ///
 from __future__ import annotations
 
-import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 from typing import ClassVar, Literal, Self
 
@@ -16,8 +16,23 @@ from pydantic import (
     ConfigDict,
     Field,
     RootModel,
+    TypeAdapter,
     model_validator,
 )
+
+FLOW = Path(__file__).resolve().parents[1] / "spec-kit/workflows/formal/.lake/build/bin/flow"
+
+
+def occurrence_command(arguments: list[str], payload: str) -> str:
+    done = subprocess.run(
+        [str(FLOW), "occurrence", *arguments],
+        input=payload + "\n",
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode:
+        raise ValueError(done.stderr.strip())
+    return done.stdout
 
 
 class Contract(BaseModel):
@@ -589,44 +604,9 @@ OperationDecision = PreserveDeclaredResult | PreserveInBound | PreserveUnknownOw
 def evaluate_initial_implementation(
     observation: OperationObservation,
 ) -> OperationDecision:
-    occurrence = observation.occurrence
-    if occurrence is None or not isinstance(occurrence.operation, InitialImplementationContract):
-        return PreserveUnknownOwner(ownership_gap=EvidenceLocator("parent, holder, native occurrence or operation contract is unknown"))
-    turn = observation.turn
-    if turn.result is not None or turn.blocker is not None:
-        return PreserveDeclaredResult()
-    bound = occurrence.operation.advance.bound
-    actual_job = observation.actual_job
-    if actual_job is not None:
-        exact_operation_match = (
-            actual_job.session_id == occurrence.holder
-            and actual_job.run == occurrence.run
-            and actual_job.occurrence == occurrence.occurrence
-            and actual_job.operation == occurrence.operation.advance
-        )
-        if not exact_operation_match:
-            return ReclaimExhausted(
-                recovery=occurrence.recovery,
-                interrupt_live_turn=turn.state == "running",
-            )
-        if actual_job.elapsed_seconds < bound.seconds:
-            return PreserveInBound()
-        return ReclaimExhausted(
-            recovery=occurrence.recovery,
-            interrupt_live_turn=turn.state == "running",
-        )
-    remaining_advance = turn.orientation_complete and turn.owner_surface_inspected and turn.scoped_writes_used == 1 and not turn.advance_attempted
-    if remaining_advance and (turn.repeated_or_unrelated_activity or turn.state in {"idle", "ended"}):
-        return ReclaimExhausted(
-            recovery=occurrence.recovery,
-            interrupt_live_turn=turn.state == "running",
-        )
-    if turn.scoped_writes_used > 1 or turn.repeated_or_unrelated_activity:
-        return ReclaimExhausted(
-            recovery=occurrence.recovery,
-            interrupt_live_turn=turn.state == "running",
-        )
-    return PreserveInBound()
+    return TypeAdapter(OperationDecision).validate_json(
+        occurrence_command(["initial"], observation.model_dump_json())
+    )
 
 
 class SessionTime(ExternalRecord):
@@ -748,18 +728,9 @@ MigrationDecision = EnableGeneralTimer | PreserveLegacyMigration
 
 
 def evaluate_migration(inventory: LegacyMigrationInventory) -> MigrationDecision:
-    exact = {session.root for session in inventory.roots}
-    expected = {"ses_d87057280ffeX3NysMA50wKsMM", "ses_d86ada621ffeaIEjkiTTj5JilP"}
-    if (
-        exact == expected
-        and inventory.old_roots_inactive_and_archived
-        and inventory.returns_consumed_or_replacements_live
-        and inventory.unfinished_owned_automations == 0
-        and inventory.attended_unrelated_active_work_preserved
-        and inventory.source_preserved
-    ):
-        return EnableGeneralTimer()
-    return PreserveLegacyMigration(reason=EvidenceLocator("migration preconditions are not all established"))
+    return TypeAdapter(MigrationDecision).validate_json(
+        occurrence_command(["migration"], inventory.model_dump_json())
+    )
 
 
 class CredentialDependency(Contract):
@@ -770,34 +741,20 @@ class CredentialDependency(Contract):
 
 
 def operation_contract_sha256(contract: DelegatedOperationContract) -> Sha256:
-    data = json.dumps(
-        contract.model_dump(mode="json"),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-    ).encode()
-    return Sha256(hashlib.sha256(data).hexdigest())
+    return Sha256(json.loads(occurrence_command(["digest"], contract.model_dump_json())))
 
 
 def persist_operation_contract(
     path: Path, contract: DelegatedOperationContract
 ) -> Sha256:
-    digest = operation_contract_sha256(contract)
-    persisted = PersistedOperationContract(contract=contract, sha256=digest)
-    path.write_text(
-        json.dumps(persisted.model_dump(mode="json"), sort_keys=True, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    return digest
+    saved = occurrence_command(["persist", str(path)], contract.model_dump_json())
+    return PersistedOperationContract.model_validate_json(saved).sha256
 
 
 def load_operation_contract(path: Path) -> PersistedOperationContract:
-    persisted = PersistedOperationContract.model_validate_json(
-        path.read_text(encoding="utf-8")
+    return PersistedOperationContract.model_validate_json(
+        occurrence_command(["load", str(path)], "")
     )
-    if operation_contract_sha256(persisted.contract) != persisted.sha256:
-        raise ValueError("The persisted operation contract seal does not match")
-    return persisted
 
 
 def _orientation(receipt: EvidenceLocator | str) -> Orientation:
@@ -965,84 +922,9 @@ class PersistedOperationObservation(Contract):
         return self
 
 
-def construct_actual_job(
-    observation: PersistedOperationObservation,
-) -> ActualJob | None:
-    persisted = observation.persisted
-    attempted = observation.attempted
-    job = observation.job
-    elapsed = observation.elapsed_seconds
-    if persisted is None or attempted is None or job is None or elapsed is None:
-        return None
-    if job.status != "running":
-        return None
-    if attempted.session_id.root != persisted.contract.holder.root:
-        return None
-    if (
-        job.sessionID != attempted.session_id
-        and job.childSessionID != attempted.session_id
-    ):
-        return None
-    return ActualJob(
-        session_id=attempted.session_id,
-        run=attempted.run,
-        occurrence=attempted.occurrence,
-        kind=job.kind,
-        status="running",
-        operation=attempted.operation,
-        elapsed_seconds=elapsed,
-    )
-
-
 def evaluate_persisted_initial_implementation(
     observation: PersistedOperationObservation,
 ) -> OperationDecision:
-    persisted = observation.persisted
-    holder = observation.holder
-    parent = observation.parent
-    if persisted is None or holder is None or parent is None:
-        return PreserveUnknownOwner(
-            ownership_gap=EvidenceLocator(
-                "parent, holder or persisted operation contract is unknown"
-            )
-        )
-    contract = persisted.contract
-    if contract.kind != "initial-implementation":
-        return PreserveUnknownOwner(
-            ownership_gap=EvidenceLocator(
-                "persisted operation contract is not an initial implementation contract"
-            )
-        )
-    if contract.holder.root != holder.root:
-        return PreserveUnknownOwner(
-            ownership_gap=EvidenceLocator(
-                "holder differs from the persisted operation contract"
-            )
-        )
-    if SessionId.pattern.fullmatch(contract.holder.root) is None:
-        return PreserveUnknownOwner(
-            ownership_gap=EvidenceLocator(
-                "holder in the persisted operation contract is not a session"
-            )
-        )
-    occurrence = NativeOccurrence(
-        run=contract.run,
-        occurrence=contract.occurrence,
-        holder=SessionId(contract.holder.root),
-        parent=parent,
-        checkout=contract.checkout,
-        operation=InitialImplementationContract(
-            orientation=contract.orientation,
-            owner_surface=contract.owner_surface,
-            assigned_paths=contract.assigned_paths,
-            advance=contract.advance,
-        ),
-        recovery=contract.recovery,
-    )
-    return evaluate_initial_implementation(
-        OperationObservation(
-            occurrence=occurrence,
-            turn=observation.turn,
-            actual_job=construct_actual_job(observation),
-        )
+    return TypeAdapter(OperationDecision).validate_json(
+        occurrence_command(["decide"], observation.model_dump_json())
     )

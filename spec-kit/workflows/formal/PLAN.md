@@ -113,6 +113,10 @@ Acceptance for each program of phase 5:
   in `speckit-flow`.
 - The behaviour tests of the program run against `flow` and pass.
 
+## Operation contracts
+
+`Occurrence.lean` owns the decisions on a delegated operation (`initial`, `persistedDecision`, `migration`) and the seal of an operation contract; `flow occurrence` exposes them. `scripts/native_operations.py` keeps only the record classes that `scripts/repository-issue-cycle-reap` and `scripts/speckit-flow` construct, and its decision and seal functions call `flow occurrence`. The file is deleted when those two callers move.
+
 ## Frozen runs
 
 A run executes the copy of its workflow definition that it froze at its start. A helper path that such a copy names must stay executable until every run that names it has ended. `scripts/systemic_investigation.py` is therefore a forwarder to `flow investigation`: the open systemic-investigation runs call that path. Before a helper is deleted, search the `workflow.yml` of every run directory that is not completed or aborted for its name.

@@ -10,6 +10,8 @@ inductive Schema where
   | text (name : String) (fits : String → Bool)
   | path
   | literal (values : List Json)
+  | integer (least : Int)
+  | flag
   | list (item : Schema)
   | optional (item : Schema)
   | map (item : Schema)
@@ -32,6 +34,12 @@ partial def check : Schema → Json → Except String Json
   | .literal values, value =>
     if values.contains value then .ok value
     else .error s!"{value.compress} is not one of {(Json.arr values.toArray).compress}"
+  | .integer least, .num value =>
+    if value.exponent == 0 && least ≤ value.mantissa then .ok (.num value)
+    else .error s!"An integer of at least {least} is required"
+  | .integer _, _ => .error "An integer is required"
+  | .flag, .bool value => .ok (.bool value)
+  | .flag, _ => .error "A boolean is required"
   | .list item, .arr values => do return .arr (← values.mapM (check item))
   | .list _, _ => .error "A list is required"
   | .optional _, .null => .ok .null
@@ -274,6 +282,114 @@ theorem review_user_refused {record : Json} (ok : admitted record = none) :
   unfold admitted admittedBy at ok
   repeat (split at ok <;> try contradiction)
   simp_all
+
+def repositoryPath : Schema :=
+  .text "RepositoryPath" fun value => !value.isEmpty && !value.startsWith "/"
+    && value.all (fun (c : Char) => !space c)
+    && (value.splitOn "/").all fun part => part != "" && part != "." && part != ".."
+
+def holder : Schema := .text "HolderId" fun value => !value.isEmpty && !value.contains '\n'
+
+def occurrence : Schema :=
+  .text "OccurrenceId" fun value => !value.isEmpty
+    && value.all fun (c : Char) => c.isAlphanum || "_./:-".contains c
+
+def orientation : Schema :=
+  .record "Orientation" true [need "receipt" evidence, need "layout_inspected" (.literal [true]),
+    need "governing_documents_read" (.literal [true]), need "markdown_paths_scanned" (.literal [true]),
+    need "unfamiliar_files_opened" (.literal [true]), need "relevant_documents_read" (.literal [true])]
+
+def command : Schema :=
+  .refine (.record "NativeCommand" true [need "argv" (.list string), need "expected_result" evidence,
+    need "result_log" evidence,
+    need "bound" (.record "ProcessBound" true [need "seconds" (.integer 1),
+      need "source" (among ["focused-default", "native-preparation", "frozen-graph", "accepted-measured-plan"])])])
+    fun record =>
+    if (rows (get record "argv")).isEmpty || (rows (get record "argv")).any (fun part => blank (text part)) then
+      some "The declared advance argv must be exact and complete"
+    else none
+
+def recovery : Schema :=
+  .union [.record "NextRoute" true [kind "next", need "run" runId],
+    .record "ResumeRoute" true [kind "resume", need "run" runId]]
+
+def covers (surface path : String) : Bool :=
+  let whole := if path.endsWith "/**" then String.ofList (path.toList.take (path.length - 3)) else path
+  let stem := String.ofList (((whole.splitOn "*").headD "").toList.reverse.dropWhile (· == '/')).reverse
+  surface == stem || surface.startsWith (stem ++ "/") || stem.startsWith (surface ++ "/")
+
+def complete (record : Json) : Option String :=
+  if (rows (get record "assigned_paths")).isEmpty then some "The operation contract needs assigned paths"
+  else if !(rows (get record "assigned_paths")).any (fun path => covers (text (get record "owner_surface")) (text path)) then
+    some "The operation contract owner surface must come from its assigned paths"
+  else if get record "kind" == .str "corrective-implementation" && get record "prior_failure" == .null then
+    some "A corrective contract needs the retained hook failure"
+  else if get record "kind" == .str "initial-implementation" && get record "prior_failure" != .null then
+    some "An initial contract cannot claim a prior hook failure"
+  else none
+
+def operation : Schema :=
+  .refine (.record "DelegatedOperationContract" true [
+    preset "kind" (among ["initial-implementation", "corrective-implementation"]) "initial-implementation",
+    need "work_type" workflowId, need "run" runId, need "occurrence" occurrence, need "holder" holder,
+    need "checkout" .path, need "orientation" orientation, need "owner_surface" repositoryPath,
+    need "assigned_paths" (.list repositoryPath), need "advance" command, need "commission_sha256" sha,
+    need "recovery" recovery, preset "prior_failure" (.optional evidence) .null]) complete
+
+def persisted : Schema :=
+  .record "PersistedOperationContract" true [need "contract" operation, need "sha256" sha]
+
+def turn : Schema :=
+  .record "TurnObservation" true [need "state" (among ["running", "idle", "ended"]),
+    need "orientation_complete" .flag, need "owner_surface_inspected" .flag,
+    need "scoped_writes_used" (.integer 0), need "advance_attempted" .flag,
+    need "repeated_or_unrelated_activity" .flag, preset "result" (.optional evidence) .null,
+    preset "blocker" (.optional evidence) .null]
+
+def contracted : Schema :=
+  .union [
+    .record "InitialImplementationContract" true [kind "initial-implementation", need "orientation" orientation,
+      need "owner_surface" repositoryPath, need "assigned_paths" (.list repositoryPath), need "advance" command],
+    .record "CorrectiveImplementationContract" true [kind "corrective-implementation",
+      need "prior_failure" evidence, need "owner_surface" repositoryPath,
+      need "assigned_paths" (.list repositoryPath), need "advance_or_resume" command],
+    .record "ArtifactOperationContract" true [
+      need "kind" (among ["specification", "planning", "prose", "independent-review"]),
+      need "required_result" evidence, need "operations" (.list command)],
+    .record "NativeOperationContract" true [
+      need "kind" (among ["focused-check", "native-preparation", "build", "export", "proof", "native-shell",
+        "mathematical-candidates"]),
+      need "command" command, preset "candidate_limit" (.optional (.integer 1)) .null]]
+
+def observedOperation : Schema :=
+  .record "OperationObservation" true [
+    need "occurrence" (.optional (.record "NativeOccurrence" true [need "run" runId,
+      need "occurrence" occurrence, need "holder" session, need "parent" session, need "checkout" .path,
+      need "operation" contracted, need "recovery" recovery])),
+    need "turn" turn,
+    preset "actual_job" (.optional (.record "ActualJob" true [need "session_id" session, need "run" runId,
+      need "occurrence" occurrence, need "kind" string, need "status" (among ["running"]),
+      need "operation" command, need "elapsed_seconds" (.integer 0)])) .null]
+
+def persistedObservation : Schema :=
+  .refine (.record "PersistedOperationObservation" true [preset "persisted" (.optional persisted) .null,
+    preset "holder" (.optional session) .null, preset "parent" (.optional session) .null, need "turn" turn,
+    preset "attempted" (.optional (.record "AttemptedNativeOperation" true [need "session_id" session,
+      need "run" runId, need "occurrence" occurrence, need "operation" command])) .null,
+    preset "job" (.optional (.record "NativeJobRecord" false [need "id" string, need "sessionID" session,
+      preset "childSessionID" (.optional session) .null, need "kind" string, need "status" string,
+      need "time" (.record "NativeJobTime" false [need "started" (.integer (-9223372036854775808))])])) .null,
+    preset "elapsed_seconds" (.optional (.integer 0)) .null]) fun record =>
+    if (get record "job" == .null) != (get record "elapsed_seconds" == .null) then
+      some "A job observation needs its elapsed seconds"
+    else none
+
+def inventory : Schema :=
+  .refine (.record "LegacyMigrationInventory" true [need "roots" (.list session),
+    need "old_roots_inactive_and_archived" .flag, need "returns_consumed_or_replacements_live" .flag,
+    need "unfinished_owned_automations" (.integer 0),
+    need "attended_unrelated_active_work_preserved" .flag, need "source_preserved" .flag]) fun record =>
+    if (rows (get record "roots")).length != 2 then some "Two legacy roots are required" else none
 
 def sealed : Schema := .record "SealedCommission" true [need "commission" commission, need "sha256" sha]
 

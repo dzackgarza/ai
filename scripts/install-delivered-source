@@ -73,6 +73,8 @@ SCOPED = {
     'scripts/openmath-disk-due', 'scripts/tests/test_openmath_disk_due.py',
     'specs/016-openmath-allocator/spec.md',
     'spec-kit/workflows/openmath-cycle/Decision.cfg',
+    'spec-kit/workflows/openmath-cycle/HoldDecision.cfg',
+    'spec-kit/workflows/openmath-cycle/OldDecision.cfg',
     'spec-kit/workflows/openmath-cycle/Orchestrator.cfg',
     'spec-kit/workflows/openmath-cycle/Orchestrator.tla',
     'spec-kit/workflows/openmath-cycle/Prerequisite.cfg',
