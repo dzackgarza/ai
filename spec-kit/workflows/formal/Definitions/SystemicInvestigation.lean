@@ -197,10 +197,12 @@ def workflow : Workflow := {
           alternatives := ["counterevidence"],
           commission := true,
           brief := .text ("The repair runs under the sealed commission while this investigation waits here. After its delivery, write\n" ++
-              "delivery.json in this run's directory with the tested SHA, the same published SHA, the repaired original\n" ++
-              "consumer evidence and the original-operation evidence. Choose verified only when that delivery exists. Choose\n" ++
-              "counterevidence when new evidence falsifies the causal account or owner: write counterevidence.json with its\n" ++
-              "locator first; the commission is invalidated and this run returns to isolation.")
+              "delivery.json in this run's directory as one JSON object with exactly these keys and no others: tested_sha\n" ++
+              "(the tested full 40-hex commit SHA), published_sha (the same SHA, as published), consumer_evidence (a non-empty\n" ++
+              "list of path or URL strings showing the repaired original consumer) and original_operation_evidence (a\n" ++
+              "non-empty list of path or URL strings showing the original operation). Choose verified only when that delivery\n" ++
+              "exists. Choose counterevidence when new evidence falsifies the causal account or owner: write\n" ++
+              "counterevidence.json with its locator first; the commission is invalidated and this run returns to isolation.")
         },
         .branch "verified-delivery" (condition! "{{ steps.verify-enforcement.output.choice == 'verified' }}") [
           .shell "check-delivery" {

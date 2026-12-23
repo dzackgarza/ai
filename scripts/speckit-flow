@@ -53,7 +53,7 @@ WORKFLOW_DIGESTS = {
     "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
     "source-transfer": "e4e4f930cb400c19f38f370c4eb0a7e19a6660e2418a106af0dddaf71723b173",
     "statement-construction": "e90b4eff889440a98409c47526568cffa68a652fda40e7e2565f4da975d19667",
-    "systemic-investigation": "6e1456dde4f211d486da01bd50caf4cf8f83d8dbff8f6b24c1fd0aa95f5a9ddb",
+    "systemic-investigation": "6deb8282e321acb763e199c6ea0417e523a4a5c1b3a615df153644b3920d5717",
     "workflow-design": "b4d53a44c40a547f6835b4ad1668f748e83dc34001c5e57ebf5c71ff71ec08bd",
     "writing": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
 }
