@@ -5,7 +5,7 @@
     "scripts/speckit-flow": "cb867123ecbab728164b32dd8a5d0edcd47248e264ca7508986c0312b715211d",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
-    "spec-kit/workflows/git-stage.py": "3ea4bef4323f629eee5108770fda5276006ea4d026cfdfca6f0ff0520de6c0ba",
+    "spec-kit/workflows/git-stage.py": "b3583aa13fd488317af817f3c082d7858ca039fce1493a52e23e2d8666033a62",
     "spec-kit/workflows/openmath-cycle.py": "bcdea14cc611ac70cf772cc2b85d373802f271489f79942c26639d7ac5ab29b8",
     "spec-kit/workflows/research-review.py": "9bc23ea056156859a84069071b0adf3ee41dddb92025c66584774e1c7af79905",
     "spec-kit/workflows/task_graph.py": "ddb7850b58f104eca3150e687a74ab4353e082aca4bf064d3908af93d83035bc"

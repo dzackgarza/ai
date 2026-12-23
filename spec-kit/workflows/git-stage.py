@@ -1923,6 +1923,123 @@ def merge_incoming(url: str, run: str, step: str) -> str | None:
         checkpoint.unlink(missing_ok=True)
 
 
+def recorded_unit(run: str, step: str, state: dict) -> str | None:
+    output = (
+        state.get("step_results", {})
+        .get(step.replace("git-push-", "git-commit-"), {})
+        .get("output", {})
+    )
+    lines = [line for line in (output.get("stdout") or "").splitlines() if line.strip()]
+    commit = json.loads(lines[-1]).get("commit") if lines else None
+    rows = {
+        row["replaced"]: row
+        for row in map(json.loads, replacement_rows(run))
+    }
+    while commit in rows:
+        commit = rows[commit]["commit"]
+    return commit
+
+
+def replacement_rows(run: str) -> list[str]:
+    record = RUNS / run / "replaced-units.jsonl"
+    if not record.is_file():
+        return []
+    return [line for line in record.read_text().splitlines() if line.strip()]
+
+
+def declared_patterns(run: str, state: dict, unit: str) -> list[str]:
+    ledger = RUNS / run / "units.jsonl"
+    if not ledger.is_file():
+        return []
+    rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+    names = [row["unit"] for row in rows if row["sha"] == unit]
+    _, _, feature, _ = run_context(run, state)
+    if not names or feature is None:
+        return []
+    listed = units(git("show", f"{unit}:{feature}/tasks.md"))
+    return [path for entry in listed if entry["unit"] == names[0] for path in entry["paths"]]
+
+
+def replace_unit(run: str, step: str) -> None:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    if (
+        state.get("step_results", {}).get(step, {}).get("status") != "failed"
+        or (RUNS / run / "merge-conflict.json").exists()
+    ):
+        return
+    unit = recorded_unit(run, step, state)
+    staged = set(
+        git("diff", "--cached", "--name-only", "--no-renames", "-z").split("\0")
+    ) - {""}
+    if unit is None or not staged:
+        return
+    changed = set(
+        git(
+            "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "-z",
+            f"{unit}^", unit,
+        ).split("\0")
+    ) - {""}
+    scoped = sorted(
+        staged & (changed | staged_matching(declared_patterns(run, state, unit)))
+    )
+    outside = sorted(staged - set(scoped))
+    if outside:
+        print(
+            f"Staged paths outside the unit commit {unit} stay staged and are not part of its correction: {', '.join(outside)}",
+            file=sys.stderr,
+        )
+    if not scoped:
+        return
+    head = git("rev-parse", "HEAD")
+    parents = git("show", "-s", "--format=%P", head).split()
+    own_merge = (
+        len(parents) == 2
+        and parents[0] == unit
+        and git("show", "-s", "--format=%s", head) == "Merge remote main"
+    )
+    if head != unit and not own_merge:
+        raise ValueError(
+            f"The commit {head} above the unit commit {unit} of run {run} contains the failing unit, "
+            f"so neither this run nor the owner of {head} can publish until that owner removes {head} from above the unit."
+        )
+    delta = subprocess.run(
+        ["git", "diff", "--cached", "--binary", "--full-index", "--no-renames", head, "--", *scoped],
+        capture_output=True,
+        check=True,
+    ).stdout
+    index = Path(git("rev-parse", "--git-path", "speckit-unit-index")).resolve()
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    parent = git("rev-parse", f"{unit}^")
+    try:
+        subprocess.run(["git", "read-tree", unit], env=env, check=True)
+        applied = subprocess.run(
+            ["git", "apply", "--cached"], input=delta, env=env, capture_output=True
+        )
+        if applied.returncode:
+            raise ValueError(
+                f"The staged correction of {', '.join(scoped)} does not apply to the unit commit {unit}: {applied.stderr.decode()}"
+            )
+        git("update-ref", "-m", "speckit: replace the unit commit", "refs/heads/main", parent, head)
+        try:
+            result = commit_index(git("show", "-s", "--format=%B", unit) + "\n", env)
+        except (ValueError, subprocess.CalledProcessError):
+            git("update-ref", "-m", "speckit: keep the unit commit", "refs/heads/main", head)
+            raise
+    finally:
+        index.unlink(missing_ok=True)
+    with (RUNS / run / "replaced-units.jsonl").open("a") as record:
+        record.write(json.dumps({"replaced": unit, **result}) + "\n")
+    ledger = RUNS / run / "units.jsonl"
+    if ledger.is_file():
+        rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+        ledger.write_text(
+            "".join(
+                json.dumps({**row, "sha": result["commit"]} if row["sha"] == unit else row) + "\n"
+                for row in rows
+            )
+        )
+
+
 def own_work(paths: list[str]) -> bool:
     return (
         os.environ.get("SPECKIT_TRIVIAL") == "1"
@@ -1938,7 +2055,16 @@ def guard_commit() -> None:
         git("diff", "--cached", "--name-only", "--no-renames").splitlines()
     ):
         return
-    active_stage("commit")
+    if os.environ.get("SPECKIT_GIT_STEP", "").startswith("git-push-"):
+        run, _ = active_stage("push")
+        state = json.loads((RUNS / run / "state.json").read_text())
+        unit = recorded_unit(run, os.environ["SPECKIT_GIT_STEP"], state)
+        if unit is None or git("rev-parse", "HEAD") != git("rev-parse", f"{unit}^"):
+            raise ValueError(
+                "A push step commits only the replacement of its run's unit commit."
+            )
+    else:
+        active_stage("commit")
     if git("symbolic-ref", "--short", "HEAD") != "main":
         raise ValueError("Native workflow checkpoints belong on main.")
 
@@ -2194,6 +2320,7 @@ def execute(operation: str) -> None:
         message_path.unlink()
         print(json.dumps(result))
     else:
+        replace_unit(run, step)
         published = merge_incoming(url, run, step)
         if published is None:
             revision = git("rev-parse", "HEAD")

@@ -1450,22 +1450,24 @@ class TaskBoundCommitTest(unittest.TestCase):
             )
         )
 
-    def advance_remote(self):
+    def advance_remote(self, path="remote.txt", text="another checkout\n"):
         upstream = Path(self.workspace.parent / "upstream")
         subprocess.run(
             ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", str(upstream)],
             env=self.env,
             check=True,
         )
-        (upstream / "remote.txt").write_text("another checkout\n")
+        (upstream / path).write_text(text)
         for command in (
-            ["add", "remote.txt"],
+            ["add", path],
             ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Move the remote"],
             ["-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"],
         ):
             subprocess.run(["git", *command], cwd=upstream, env=self.env, check=True)
 
-    def refused_lint_unit(self, remote_moves=False, correction="normalized\n"):
+    def refused_lint_unit(
+        self, remote_moves=False, correction="normalized\n", base=None, unit_text="unnormalized\n"
+    ):
         feature = "specs/013-push-correction"
         path = self.workspace / feature / "tasks.md"
         path.parent.mkdir()
@@ -1476,6 +1478,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
+        lint = self.workspace / "lint/a.txt"
+        lint.parent.mkdir()
+        if base is not None:
+            lint.write_text(base)
+            self.git("add", "lint/a.txt")
         self.git("commit", "-qm", "Plan the push-correction feature")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
@@ -1483,16 +1490,14 @@ class TaskBoundCommitTest(unittest.TestCase):
         run = self.native_run(feature)
         result, _ = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
-        lint = self.workspace / "lint/a.txt"
-        lint.parent.mkdir()
-        lint.write_text("unnormalized\n")
+        lint.write_text(unit_text)
         self.git("add", "lint/a.txt")
         path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
         self.git("add", str(path))
         (run / "commit-paths.txt").write_text("lint/a.txt\n")
         (run / "commit-message.txt").write_text("Land T001 in the push-correction feature\n")
         if remote_moves:
-            self.advance_remote()
+            self.advance_remote(*(("lint/a.txt", remote_moves) if isinstance(remote_moves, str) else ()))
         result, state = self.flow("next", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
@@ -1559,6 +1564,41 @@ class TaskBoundCommitTest(unittest.TestCase):
             0,
         )
 
+    def test_push_check_correction_keeps_incoming_changes_of_the_path_out_of_the_unit(self):
+        base = "one\ntwo\nthree\nfour\nfive\n"
+        run, unit = self.refused_lint_unit(
+            remote_moves="one\ntwo\nthree\nfour\nFIVE\n",
+            base=base,
+            unit_text="unnormalized\ntwo\nthree\nfour\nfive\n",
+            correction="normalized\ntwo\nthree\nfour\nFIVE\n",
+        )
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        replacement = self.git("rev-parse", f"{published}^1")
+        self.assertEqual(
+            self.git("show", f"{replacement}:lint/a.txt"), "normalized\ntwo\nthree\nfour\nfive"
+        )
+        self.assertEqual(
+            self.git("show", f"{published}:lint/a.txt"), "normalized\ntwo\nthree\nfour\nFIVE"
+        )
+        self.assertEqual(
+            self.git("rev-parse", f"{replacement}^"), self.git("rev-parse", f"{unit}^")
+        )
+
+    def test_raw_commit_at_a_failed_push_step_is_refused(self):
+        run, unit = self.refused_lint_unit()
+        commit = subprocess.run(
+            ["git", "commit", "-qm", "Correct the lint file"],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(commit.returncode, 0, commit.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD"), unit)
+
     def test_push_check_correction_repeats_on_the_replacement(self):
         run, unit = self.refused_lint_unit(correction="still unnormalized\n")
         result, state = self.flow("resume", run.name)
@@ -1608,6 +1648,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), above)
         error = state["failure_output"]["stderr"]
         self.assertIn(unit, error)
+        self.assertIn(above, error)
         self.assertIn("contains the failing unit", error)
 
     def test_push_check_correction_on_a_route_without_task_list(self):
