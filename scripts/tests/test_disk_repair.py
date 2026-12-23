@@ -1,9 +1,9 @@
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -19,11 +19,13 @@ class DiskRepairTest(unittest.TestCase):
         (shared / "scripts").mkdir(parents=True)
         (shared / "spec-kit/workflows").mkdir(parents=True)
         self.runner = shared / "scripts/speckit-flow"
-        self.helper = shared / "spec-kit/workflows/disk.py"
+        self.definitions = shared / "spec-kit/workflows"
+        self.flow = self.definitions / "formal/.lake/build/bin/flow"
+        self.flow.parent.mkdir(parents=True)
+        self.flow.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        for name in ("disk-repair.yml", "disk.py"):
-            shutil.copy2(source / "spec-kit/workflows" / name, shared / "spec-kit/workflows")
+        shutil.copy2(source / "spec-kit/workflows/disk-repair.yml", self.definitions)
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
         (self.workspace / ".specify/integration.json").write_text(json.dumps({
@@ -53,11 +55,22 @@ class DiskRepairTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
+    def redefine(self, *changes):
+        definition = self.definitions / "disk-repair.yml"
+        before = hashlib.sha256(definition.read_bytes()).hexdigest()
+        text = definition.read_text()
+        for old, new in changes:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        definition.write_text(text)
+        after = hashlib.sha256(definition.read_bytes()).hexdigest()
+        self.runner.write_text(self.runner.read_text().replace(before, after))
+
     def advance(self, state, result):
         return json.loads(self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], result).stdout)
 
     def test_measure_lists_the_stores_of_every_home_publishes_the_report_and_floor_compares_the_free_space(self):
-        measured = json.loads(self.command("python3", self.helper, "measure", 200_000, 100).stdout)
+        measured = json.loads(self.command(self.flow, "disk", "measure", 290_000, 100).stdout)
 
         shared = self.homes.with_name("home")
         self.assertEqual(
@@ -75,8 +88,8 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual(self.command("git", "check-ignore", ".specify/workflows/disk.json").stdout.strip(), ".specify/workflows/disk.json")
         usage = shutil.disk_usage(self.homes)
         used = 100 * usage.used / usage.total
-        self.assertEqual(json.loads(self.command("python3", self.helper, "floor", int(used) + 1).stdout)["met"], "yes")
-        self.assertEqual(json.loads(self.command("python3", self.helper, "floor", int(used) - 1).stdout)["met"], "no")
+        self.assertEqual(json.loads(self.command(self.flow, "disk", "floor", int(used) + 1).stdout)["met"], "yes")
+        self.assertEqual(json.loads(self.command(self.flow, "disk", "floor", int(used) - 1).stdout)["met"], "no")
 
     def test_measure_names_each_copy_of_the_environment_in_a_project_home_and_not_the_shared_instance(self):
         for path in ("p-own/.elan/toolchains/v4", "p-other/.cache/sage-image/rootfs", "p-own/repo/.scratch/wt1/.lake/packages/mathlib",
@@ -84,7 +97,7 @@ class DiskRepairTest(unittest.TestCase):
             (self.homes / path).mkdir(parents=True)
             (self.homes / path / "blob").write_bytes(b"x" * 50_000)
 
-        measured = json.loads(self.command("python3", self.helper, "measure", 200_000, 100).stdout)
+        measured = json.loads(self.command(self.flow, "disk", "measure", 290_000, 100).stdout)
 
         self.assertEqual(
             [(copy["path"], copy["bytes"] >= 50_000, copy["uid"]) for copy in measured["copies"]],
@@ -94,8 +107,7 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual(measured["due"], "yes", measured)
 
     def walk(self, target, correct=None):
-        definition = self.helper.parent / "disk-repair.yml"
-        definition.write_text(definition.read_text().replace("floor 70", f"floor {target}").replace("1073741824 80", "1073741824 0"))
+        self.redefine(("floor 70", f"floor {target}"), ("1073741824 80", "1073741824 0"))
         state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0000").stdout)
         record = self.workspace / ".specify/workflows/runs" / state["run_id"] / "state.json"
         self.assertEqual(state["current_step_id"], "attribute", state)
@@ -166,7 +178,7 @@ class DiskRepairTest(unittest.TestCase):
         self.trash("abc12345", 1_000)
         directory = self.trash_directory("abc12345")
 
-        result = subprocess.run([sys.executable, str(self.helper), "empty", str(directory)],
+        result = subprocess.run([str(self.flow), "disk", "empty", str(directory)],
                                 env={**self.env, "PATH": "/nonexistent"}, capture_output=True, text=True, timeout=60)
 
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -183,15 +195,14 @@ class DiskRepairTest(unittest.TestCase):
 
         for target in (home_trash, nested, Path(self.env["HOME"])):
             with self.subTest(target=target):
-                result = self.command("python3", self.helper, "empty", target, ok=False)
+                result = self.command(self.flow, "disk", "empty", target, ok=False)
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertIn("is not a run trash directory", result.stderr)
         self.assertTrue((home_trash / "files/owner-deleted").is_file())
         self.assertFalse(self.calls.exists())
 
     def test_a_daily_pass_with_the_disk_under_its_trigger_and_no_copy_completes_after_its_measurement(self):
-        definition = self.helper.parent / "disk-repair.yml"
-        definition.write_text(definition.read_text().replace("1073741824 80", "1073741824 100"))
+        self.redefine(("1073741824 80", "1073741824 100"))
 
         state = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0900").stdout)
 
@@ -218,8 +229,7 @@ class DiskRepairTest(unittest.TestCase):
                          [(record["run_id"], "exhausted", "floor-not-met-failure")], lanes)
 
     def test_a_new_pass_supersedes_a_repair_run_that_stopped(self):
-        definition = self.helper.parent / "disk-repair.yml"
-        definition.write_text(definition.read_text().replace("1073741824 80", "1073741824 0"))
+        self.redefine(("1073741824 80", "1073741824 0"))
         old = json.loads(self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261209").stdout)
 
         new = self.command(self.runner, "start", "--workflow", "disk-repair", "--supersede", old["run_id"], "vm-disk:20261210", ok=False)
@@ -230,8 +240,7 @@ class DiskRepairTest(unittest.TestCase):
         self.assertEqual([entry["run_id"] for entry in lanes["."]], [json.loads(new.stdout)["run_id"]], lanes)
 
     def test_a_run_that_fails_again_at_the_same_step_after_two_resumes_is_stuck_in_the_lane_index(self):
-        definition = self.helper.parent / "disk-repair.yml"
-        definition.write_text(definition.read_text().replace('disk.py" measure 1073741824 80', 'disk.py" no-such-operation'))
+        self.redefine(("disk measure 1073741824 80", "disk no-such-operation"))
         started = self.command(self.runner, "start", "--workflow", "disk-repair", "vm-disk:20261210T0900", ok=False)
         run_id = json.loads((self.workspace / ".specify/workflows/runs").joinpath(next(p.name for p in (self.workspace / ".specify/workflows/runs").iterdir()), "state.json").read_text())["run_id"]
         states = []

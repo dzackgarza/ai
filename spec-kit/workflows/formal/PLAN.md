@@ -55,7 +55,6 @@ the port of the program:
 | `Ordered.amend` | `task_graph.py` `replacement` | `amend` keeps every pending duty; a decomposition must remove the replaced parent task, so `amend` refuses it |
 | `Handoffs.mathDomains` | `MATHEMATICAL_DOMAINS` in `speckit-flow` and `research-review.py` | 8 entries against 6 |
 | `trimAscii` in every nonblank test | Python `strip()` | Unicode whitespace gives different results |
-| `Supervision.reclaimed` | `disk.py` `empty` | The program prints the freed bytes; nothing accepts or refuses on them |
 | `Supervision.round`, `System.dispatch` | `scripts/openmath-lanes` `inventory` | A failed global inventory stops every repository; isolation covers per-repository reads only |
 | `Evidence.Verdict` | `research-review.py` routes | Four verdicts; the repair routes have no Lean type |
 
@@ -94,9 +93,9 @@ pydantic.
 
 | Phase | Work | Acceptance |
 | --- | --- | --- |
-| 3. Decisions | `flow decide NAME` reads one JSON line and prints `{ok}` or `{error}`. It serves `ordered-head`, `authorized`, `delivered`, `can-resume` and `matches-epoch`; the Python callers reach them through `flow.py`. The remaining SAME decisions follow the same route. | `Cycle.python` is deleted: `account_cycle` and its `allowed` table become one `flow` decision that the `cycle-action-evidence` step of `openmath-orchestrator` calls. No Lean definition emits Python text. |
+| 3. Decisions | `flow decide NAME` reads one JSON line and prints `{ok}` or `{error}`. It serves `ordered-head`, `authorized`, `delivered`, `can-resume`, `matches-epoch` and `account-cycle`; the Python callers reach them through `flow.py`. | No Lean definition emits Python text. |
 | 4. Boundary | Typed records with derived JSON codecs for run state, lane index, commission, task document, operation contract and provider inventory. The Lean models take these records. | Each record decodes the fixtures under `scripts/tests/fixtures`; a malformed fixture gives a typed fault. The six conflicts above are settled. |
-| 5. Programs | Port each program in the order of the graph. One program is one unit. | See below. |
+| 5. Programs | Port each program in the order of the graph. One program is one unit. `disk.py` is ported: `Disk.lean`, `flow disk`. | See below. |
 | 6. Steps | `Shell.run : String` becomes a typed call of a `flow` command with typed arguments. `Instruction.code` keeps the command. | No definition holds a program string, a heredoc or a blob hash. |
 | 7. Generator | Lean writes the definitions and the manifest; the Spec Kit parser check stays as one CI command. | `build.py` is deleted; the manifest has no `adapters` section. |
 | 8. Monitor | `flow monitor` evaluates the bounded forms of the progress properties on the live record, from the `Replay` kernel. | The recorded history of 2026-12-12 to 2026-12-16 fails on its first violating cycle. |

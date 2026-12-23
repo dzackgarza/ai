@@ -42,7 +42,7 @@ DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOW_DIGESTS = {
     "coordinate-workstream": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
     "decompose": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
-    "disk-repair": "269e69e383316492b99a247130078a4d2ae65dc5b4b00b8d207acd27e6483c73",
+    "disk-repair": "bdf1da9e72145a1b9a38edc6bfeddde968906b697b7d6a8b1a64dae2dc313701",
     "drive-agent": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
     "hourly-github-implementation": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",

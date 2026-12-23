@@ -20,7 +20,7 @@ def workflow : Workflow := {
       strict := false,
       json := true,
       timeout := some 1800,
-      run := "python3 \"$HOME/ai/spec-kit/workflows/disk.py\" measure 1073741824 80"
+      run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk measure 1073741824 80"
     },
     .branch "repair-if-due" (condition! "{{ steps.measure.output.data.due == 'yes' }}") [
       .shell "compiler-before" {
@@ -108,12 +108,12 @@ def workflow : Workflow := {
         env := [
           ("RUN_ID", "{{ context.run_id }}")
         ],
-        run := "python3 \"$HOME/ai/spec-kit/workflows/disk.py\" empty \"$HOME/.local/share/disk-repair-trash/$RUN_ID\""
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk empty \"$HOME/.local/share/disk-repair-trash/$RUN_ID\""
       },
       .shell "floor" {
         strict := false,
         json := true,
-        run := "python3 \"$HOME/ai/spec-kit/workflows/disk.py\" floor 70"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk floor 70"
       },
       .branch "floor-not-met" (condition! "{{ steps.floor.output.data.met != 'yes' }}") [
         .halt "floor-not-met-failure" "The disk is more than 70% used after this project removed its duplicates and leftovers; stores.md of this run names the owner of each store that remains" true true

@@ -2,7 +2,7 @@
   "adapters": {
     "scripts/openmath-cycle-reap": "5cbd4c90ecb16be629d07b2ef1a4389da9a4d22b51935abaab4eb53a0a2e8be8",
     "scripts/openmath-lanes": "1064862bb7190266cf598aa8f77541b3d5c6bb321e831a5e62f289ff0409d10c",
-    "scripts/speckit-flow": "27e1b4c4a7aa0cd7806c427d5711b11fd025c24dfce1a66bcc47e02c7d165dbc",
+    "scripts/speckit-flow": "b06c573d9e17922a37f240eaef1790a924e1bc551747cdfcd3b33ae87cb8854c",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
     "spec-kit/workflows/git-stage.py": "6e5586b66cdc2110944472b8d1a1db084161400c9c3ef05e07c97f0a7af44ade",
@@ -11,7 +11,7 @@
     "spec-kit/workflows/task_graph.py": "37360d4019b87be5c9e619474355b72ba9e65ffc6cb551ee64911485464d97ab"
   },
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "6654794f4e8d6857ca09d19d76ae4ed6004660d5d538cb3e2b9c5a1445f1a35e",
+    "spec-kit/workflows/formal/Assurance.md": "866b4913cf669fa84bbe8f99ecca0a98839367051baba6aa68005ec4262ff8c9",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
@@ -107,7 +107,7 @@
   "native": {
     "coordinate-workstream.yml": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
     "decompose.yml": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
-    "disk-repair.yml": "269e69e383316492b99a247130078a4d2ae65dc5b4b00b8d207acd27e6483c73",
+    "disk-repair.yml": "bdf1da9e72145a1b9a38edc6bfeddde968906b697b7d6a8b1a64dae2dc313701",
     "drive-agent.yml": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
     "hourly-github-implementation.yml": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph.yml": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
@@ -123,19 +123,19 @@
     "writing.yml": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
   },
   "sections": {
-    "scripts/speckit-flow": "10be4ce3f86ed763344f7b7407361bbd253e9f741b150d504b78a120c3c82afa",
+    "scripts/speckit-flow": "d20bc2cc3334d9d6ccbb839b9c369d3a7589e12d5fd86dd7d1f2193d987fdfa7",
     "spec-kit/workflows/openmath-cycle.py": "136043c69320088997a7305bce6a7d512f90937286691bff71fb347904a22eff",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "faf9b7d3f5c897f447ef19cf99caf7a133b1849cadd0407a04a0967a0089948c",
+    "Assurance.lean": "ca1566e8a9dc72f7e1a86cce4818531291a848ae3b362c90ba8698e075ee05fc",
     "Author.lean": "10b8d6b7b30d0528649ae7f7aa8575af1b5099e5cdb6b390fa43c0577ad6163e",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Cycle.lean": "7d3ffd3e13eb740f8abfe25b290d2f0165373882effbab5747055490c4a7bd08",
     "Definitions/CoordinateWorkstream.lean": "110501f968b05ed9fec861d7cbc533ef736b3cd96b9c7b4c289f9c94d435ac4f",
     "Definitions/Decompose.lean": "4af2016b26655078fbca1745d846046318164eae923e6e8c563246e3d4cbea4a",
-    "Definitions/DiskRepair.lean": "85216149bbe3a16360bbca6075be2c89c9e705bbcea7ea787945ef662486cd6f",
+    "Definitions/DiskRepair.lean": "c12b543c8adbc19a1d1a76cd6c416826c71bf26583579d42160a34f8372a04d5",
     "Definitions/DriveAgent.lean": "ad711d6a99be5b68158d6aa54902507c1bf009a629d4139d030e106d88435f62",
     "Definitions/HourlyGithubImplementation.lean": "c717e8ed44ac43888156f950335aaee9b7d3dd608d9a1acdb67aa06aeaf9e4f4",
     "Definitions/MathematicalMonograph.lean": "65d6cd769db374ce9126f986c2efe419d60e4294c3307a68199b6bc29eca4757",
@@ -150,6 +150,7 @@
     "Definitions/WorkflowDesign.lean": "80d5679c03ff778cd6f04efd640fd3a7eba48a3a34f221f467e932090f755d5b",
     "Definitions/Writing.lean": "d4bab8ad5baf5439c11992cc64c18d07adb512cae06941e42db879353257a4b1",
     "Discharge.lean": "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
+    "Disk.lean": "1533d90a0c6434e9ef76914f28d94b3a283bda3e075f297ca7ce403e26706fd8",
     "Emit.lean": "a72810cb706676f903766529229d80d4d35fa30fe643ff85d114665b7976bdee",
     "Evidence.lean": "b24fb723b90a05f15a1b3d9f88165399624e3a30e797abbab7c6819c6afcba6d",
     "Execution.lean": "7cbcf537afc163fe6fc97fdae0dd4e4c32026b2a85c117a297b16a834ecbb4e4",
@@ -187,7 +188,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "8868addff9b5dfc906e4333ed5864f4ed7e276361f2de72cba4947314fc458f9",
+    "Flow.lean": "04a396088eb0a243c0ff638a222d1d88bbd5daba3a83f58e92e8631573a3befa",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
@@ -209,7 +210,7 @@
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
     "build.py": "b9ee67cd8d77d8e45a986f3d70ce9ec27746b6f7b0aceb291c6c05184cc2d63c",
     "check.sh": "2bf4e81d752a59c9f7be9e56d510b54f092a1e0c487552e772fccc7fa661671f",
-    "lakefile.toml": "9bc868305f32ed87f05d2ce18d48a8c084b58b11f822b4f13c0a05de201770f6",
+    "lakefile.toml": "23829871f7cf344f7e164642708374f920aa140c9a4dd2738776182d44d1db38",
     "lean-toolchain": "dd887f346b2068798cec33dc94cd7c82c7c461a4e01f57dcc353f35f8a565c24",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }

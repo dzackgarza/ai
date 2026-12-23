@@ -31,7 +31,7 @@ steps:
   type: shell
   timeout: 1800
   output_format: json
-  run: python3 "$HOME/ai/spec-kit/workflows/disk.py" measure 1073741824 80
+  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk measure 1073741824 80'
 - id: repair-if-due
   type: if
   condition: '{{ steps.measure.output.data.due == ''yes'' }}'
@@ -150,11 +150,11 @@ steps:
     output_format: json
     env:
       RUN_ID: '{{ context.run_id }}'
-    run: python3 "$HOME/ai/spec-kit/workflows/disk.py" empty "$HOME/.local/share/disk-repair-trash/$RUN_ID"
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk empty "$HOME/.local/share/disk-repair-trash/$RUN_ID"'
   - id: floor
     type: shell
     output_format: json
-    run: python3 "$HOME/ai/spec-kit/workflows/disk.py" floor 70
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk floor 70'
   - id: floor-not-met
     type: if
     condition: '{{ steps.floor.output.data.met != ''yes'' }}'

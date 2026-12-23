@@ -1,6 +1,7 @@
 import Lean
 import System
 import Cycle
+import Disk
 import Discharge
 import Handoffs
 
@@ -88,8 +89,9 @@ def register : List Finding := [
     "A certified engineering frame uses the supplied machine, account and mount.",
     [``OpenMath.Supervision.engineering_authority]⟩,
   ⟨25, "Cleanup must actually free the constrained resource.",
-    "Reclamation credit requires a measured increase sufficient for the original demand. Meters are trusted.",
-    [``OpenMath.Supervision.reclaimed_bytes]⟩,
+    "Reclamation credit requires a measured increase sufficient for the original demand. A disk-repair run is accepted by the floor on a measurement after its cleanup, and only its own trash directory is emptied. Meters are trusted.",
+    [``OpenMath.Supervision.reclaimed_bytes, ``OpenMath.Disk.met_iff_not_due, ``OpenMath.Disk.met_after_release,
+     ``OpenMath.Disk.run_trash_below]⟩,
   ⟨26, "Capacity checks must cover the filesystem used by the operation.",
     "An effect requires the bound environment and sufficient bytes. The adapter identifies relevant mounts.",
     [``OpenMath.Supervision.metered, ``OpenMath.Supervision.transmit_safe]⟩,

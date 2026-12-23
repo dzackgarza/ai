@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Cycle
+import Disk
 import Ordered
 import Recovery
 import Supervision
@@ -108,6 +109,7 @@ def main : List String → IO UInt32
       IO.println result.compress
       return 0
   | ["account-cycle", root] => OpenMath.Flow.accountCycle root
+  | "disk" :: arguments => OpenMath.Disk.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2
