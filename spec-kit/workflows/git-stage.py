@@ -55,7 +55,7 @@ def git(*args: str, input: str | None = None) -> str:
 def remote_slug(url: str) -> str:
     match = re.fullmatch(
         r"(?:https?://(?:[^/@]+@)?github\.com/|ssh://(?:[^/@]+@)?github\.com/|[^/@]+@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?",
-        url,
+        url.strip(),
     )
     return match[1].lower() if match else ""
 
