@@ -193,6 +193,11 @@ class InstallDeliveredSourceTest(unittest.TestCase):
 
             lock_before = snapshot(lock)
             source_mode = (primary / SOURCE).stat().st_mode
+            regression_mode = (
+                (primary / regression).stat().st_mode
+                if (primary / regression).exists()
+                else None
+            )
             unit_before, timer_before = snapshot(unit), snapshot(timer)
             regression_before = (
                 (primary / regression).read_bytes()
@@ -303,7 +308,7 @@ steps:
   type: shell
   strict: true
   output_format: json
-  run: git push origin HEAD:refs/heads/main >&2 && printf '{"published":"%s"}\\n' "$(git rev-parse HEAD)"
+  run: git push origin HEAD:refs/heads/main >&2 && git fetch origin refs/heads/main && printf '{"published":"%s"}\\n' "$(git rev-parse HEAD)"
 - id: install-delivered
   type: shell
   strict: true
@@ -457,6 +462,41 @@ steps:
                 self.assertEqual(
                     state["step_results"]["install-delivered"]["output"]["exit_code"], 0
                 )
+                self.command("git", "fetch", "origin", "main", cwd=candidate)
+                published = self.command("git", "rev-parse", "HEAD", cwd=candidate)
+                self.assertEqual(
+                    self.command("git", "rev-parse", "FETCH_HEAD", cwd=candidate),
+                    published,
+                )
+                for scoped_name in (SOURCE, regression):
+                    target = primary / scoped_name
+                    remote_entry = self.command(
+                        "git",
+                        "ls-tree",
+                        "FETCH_HEAD",
+                        "--",
+                        scoped_name,
+                        cwd=candidate,
+                    ).split("\t")
+                    mode, kind, _ = remote_entry[0].split()
+                    self.assertEqual(kind, "blob")
+                    expected_mode = (
+                        source_mode if scoped_name == SOURCE else regression_mode
+                    )
+                    self.assertEqual(
+                        target.stat().st_mode & 0o111, int(mode, 8) & 0o111
+                    )
+                    if expected_mode is not None:
+                        self.assertEqual(target.stat().st_mode, expected_mode)
+                    accepted_text = self.command(
+                        "git", "show", f"FETCH_HEAD:{scoped_name}", cwd=candidate
+                    )
+                    expected_text = (
+                        portable(accepted_text)
+                        if scoped_name == SOURCE
+                        else accepted_text
+                    )
+                    self.assertEqual(target.read_text(), expected_text)
                 self.assertEqual(
                     (primary / regression).read_bytes(),
                     (candidate / regression).read_bytes(),
