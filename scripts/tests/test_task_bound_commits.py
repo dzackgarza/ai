@@ -1398,6 +1398,39 @@ class TaskBoundCommitTest(unittest.TestCase):
             "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
         )
 
+    def test_magic_unit_paths_declare_their_files(self):
+        feature = "specs/012-magic-paths"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                13,
+                [("T001", " ", ":(glob)src/**, plain.txt", [], "Write src", "Read src")],
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the magic-paths feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(feature)
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("src/a/b.py", "plain.txt", "other.txt"):
+            (self.workspace / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.workspace / name).write_text(name + "\n")
+            self.git("add", name)
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(path))
+        (run / "commit-paths.txt").write_text("src/a/b.py\nplain.txt\nother.txt\n")
+        (run / "commit-message.txt").write_text("Land T001 in the magic-paths feature\n")
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        trailers = self.git("show", "-s", "--format=%(trailers:only)", "HEAD")
+        self.assertIn("Spec-Kit-Undeclared: other.txt\n", trailers + "\n")
+
     def test_blocked_exact_assignment_cannot_rebind_to_a_later_unit(self):
         feature = "specs/003-preparation"
         run = self.native_run(feature)
