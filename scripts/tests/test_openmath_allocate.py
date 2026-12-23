@@ -54,7 +54,6 @@ class AllocateTest(unittest.TestCase):
         for name in (
             "research-review.py",
             "git-stage.py",
-            "task_graph.py",
             "flow.py",
             "pyproject.toml",
             "uv.lock",

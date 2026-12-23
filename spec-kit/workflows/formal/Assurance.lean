@@ -4,6 +4,7 @@ import Cycle
 import Disk
 import Hourly
 import Lanes
+import Tasks
 import Discharge
 import Handoffs
 
@@ -28,8 +29,9 @@ def register : List Finding := [
     "All accepted system requests project to ordered submission. External entry points must use it.",
     [``OpenMath.System.projects, ``OpenMath.Ordered.no_skip, ``OpenMath.Discharge.advances]⟩,
   ⟨4, "Read the order from its governing task list and referenced repository order.",
-    "Checked rows form a prefix of the supplied order. Extraction and dependency completeness are external.",
-    [``OpenMath.Ordered.ordered_head_exact, ``OpenMath.Ordered.source_order, ``OpenMath.Ordered.acyclic]⟩,
+    "Checked rows form a prefix of the supplied order. The task graph command accepts a prerequisite graph only with a ranking that every edge increases, so the accepted graph has no cycle, and it offers a unit only when the unit starts at the ordered head and no prerequisite outside it is unfinished. itree reads the task records; that extraction is external.",
+    [``OpenMath.Ordered.ordered_head_exact, ``OpenMath.Ordered.source_order, ``OpenMath.Ordered.acyclic,
+     ``OpenMath.Tasks.sorted_acyclic, ``OpenMath.Tasks.offered_head]⟩,
   ⟨5, "Carry the exact unit through admission, binding and resumption.",
     "An accepted request binds the unit and epoch. Stale requests lose authority.",
     [``OpenMath.Ordered.no_skip, ``OpenMath.Ordered.bound_request, ``OpenMath.Ordered.stale, ``OpenMath.System.fenced_dispatch]⟩,
@@ -73,8 +75,9 @@ def register : List Finding := [
     "Writing can transfer the same unit to source transfer at paused intake, before any later event.",
     [``OpenMath.Handoffs.intake_transfer, ``OpenMath.Handoffs.past_intake]⟩,
   ⟨19, "Decomposition must be callable at the stage that requests it.",
-    "The oversized-task verdict selects decomposition when the unit, parent run, feature and tasks are supplied.",
-    [``OpenMath.Handoffs.task_guards, ``OpenMath.Handoffs.decomposition_callable]⟩,
+    "The oversized-task verdict selects decomposition when the unit, parent run, feature and tasks are supplied. An accepted split is not an amendment: it removes the replaced unit, which an amendment never does. It puts reviewed, unfinished subtasks at the exact position of that unit, keeps every other task in order, and the last subtask holds the acceptance of each replaced task word for word.",
+    [``OpenMath.Handoffs.task_guards, ``OpenMath.Handoffs.decomposition_callable, ``OpenMath.Tasks.Split.exact,
+     ``OpenMath.Tasks.Split.keeps, ``OpenMath.Tasks.Split.carries, ``OpenMath.Tasks.Split.reviewed_only]⟩,
   ⟨20, "Reconcile the current plan revision with the assigned task before progressing.",
     "Accepted snapshots match the plan revision and rows. Closure binds a certified assignment.",
     [``OpenMath.Ordered.source_order, ``OpenMath.Ordered.reconciled, ``OpenMath.Ordered.close_certified]⟩,

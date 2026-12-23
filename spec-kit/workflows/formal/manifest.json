@@ -1,16 +1,16 @@
 {
   "adapters": {
     "scripts/openmath-cycle-reap": "217fee194cfd2295d9900a1f54134047c2ea5a8989381c1a6806de2c9ffa9ffe",
-    "scripts/speckit-flow": "b8f71d09d62cdf5b60e8d3e5855bb72b8893ee940f52950875ef6a843445ae31",
+    "scripts/speckit-flow": "15488fb7705de159f6eec817a0fef331ea117f1e911c0848d87697e3dddad87a",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
-    "spec-kit/workflows/git-stage.py": "6e5586b66cdc2110944472b8d1a1db084161400c9c3ef05e07c97f0a7af44ade",
+    "spec-kit/workflows/git-stage.py": "a146e90a4c8d5683ee3812a2a1b2231fb44061e457e7b1b775cd36b85bf07a3f",
+    "spec-kit/workflows/itree_records.py": "53328c9629e0d23e3f09864f153ac932c4bcd6c68695541bc71ef417770cb543",
     "spec-kit/workflows/openmath-cycle.py": "279d1a7735c4e4341788192c3ef98c43f1ad6be4c275f0540d8a64abd2503713",
-    "spec-kit/workflows/research-review.py": "e399067c61a9c59ecf5f6c42465b9d5ff227c97b4d8eeb9c77566710fef9ac74",
-    "spec-kit/workflows/task_graph.py": "37360d4019b87be5c9e619474355b72ba9e65ffc6cb551ee64911485464d97ab"
+    "spec-kit/workflows/research-review.py": "e399067c61a9c59ecf5f6c42465b9d5ff227c97b4d8eeb9c77566710fef9ac74"
   },
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "9b3081fe338997d80cb01f41286c1b24f0596191a768606f85ae2b515aa7bcd6",
+    "spec-kit/workflows/formal/Assurance.md": "ec2d139aa2958906619cf1726818c026bef3a19a9bae86147c3661ed99f15f59",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
@@ -127,7 +127,7 @@
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "0692642e7928cc7101cf8d9673f2c5d355f5d4a27cb3009572be7ecc600854d0",
+    "Assurance.lean": "342f51b2497d9c08607d1fb2489f3188ca274de3461668d27ee41e4d13eba860",
     "Author.lean": "10b8d6b7b30d0528649ae7f7aa8575af1b5099e5cdb6b390fa43c0577ad6163e",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
@@ -187,7 +187,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "751a65d9b3b6372dc31b07d64b0d679fbfa22d0e15cdafb7229af38a03f71f49",
+    "Flow.lean": "3ae00f33e7393bf72b0f39939705c9470d327c544416cd7214ca456055421e47",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
@@ -208,11 +208,12 @@
     "Supervision.lean": "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
     "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
     "SystemModel.lean": "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
+    "Tasks.lean": "7b10e2ce03e70d396ab596b6290ebd0d1e3feeed890cd46d8aa5516045d68baa",
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
     "Wire.lean": "5288805e6b6cb138e88d9a30622564ce7f0d38158880abe2877b0193f72fe21a",
-    "build.py": "f5e35e5d5e57486c7aacc88eb9153cfe86887d30320762c548fedb6a7bcad54e",
+    "build.py": "348a88fd2e289bf28baf320a6bcc7cfb75976bf45a585a0377e26b55528727a4",
     "check.sh": "2bf4e81d752a59c9f7be9e56d510b54f092a1e0c487552e772fccc7fa661671f",
-    "lakefile.toml": "29d39272b5db067885b5a364559973a930b95d3d4b067dbc29affdcab537503c",
+    "lakefile.toml": "cd1327ae04c56857120c458546b083e63376cadc3072fb7187e04d9f381d2e08",
     "lean-toolchain": "dd887f346b2068798cec33dc94cd7c82c7c461a4e01f57dcc353f35f8a565c24",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }

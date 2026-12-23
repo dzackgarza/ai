@@ -52,7 +52,6 @@ the port of the program:
 
 | Lean | Program | Conflict |
 | --- | --- | --- |
-| `Ordered.amend` | `task_graph.py` `replacement` | `amend` keeps every pending duty; a decomposition must remove the replaced parent task, so `amend` refuses it |
 | `Handoffs.mathDomains` | `MATHEMATICAL_DOMAINS` in `speckit-flow` and `research-review.py` | 8 entries against 6 |
 | `trimAscii` in every nonblank test | Python `strip()` | Unicode whitespace gives different results |
 | `Evidence.Verdict` | `research-review.py` routes | Four verdicts; the repair routes have no Lean type |
@@ -94,7 +93,7 @@ pydantic.
 | --- | --- | --- |
 | 3. Decisions | `flow decide NAME` reads one JSON line and prints `{ok}` or `{error}`. It serves `ordered-head`, `authorized`, `delivered`, `can-resume`, `matches-epoch` and `account-cycle`; the Python callers reach them through `flow.py`. | No Lean definition emits Python text. |
 | 4. Boundary | Typed records with derived JSON codecs for run state, lane index, commission, task document, operation contract and provider inventory. The Lean models take these records. | Each record decodes the fixtures under `scripts/tests/fixtures`; a malformed fixture gives a typed fault. The six conflicts above are settled. |
-| 5. Programs | Port each program in the order of the graph. One program is one unit. Ported: `disk.py` (`Disk.lean`, `flow disk`); `hourly-implementation.py` (`Hourly.lean`, `flow hourly`); `scripts/openmath-lanes` (`Lanes.lean`, `flow lanes`). `Wire.lean` holds the JSON readers and the ordered check list that the ports share; `Hourly.locator` is the one parser of issue and pull-request URLs. | See below. |
+| 5. Programs | Port each program in the order of the graph. One program is one unit. Ported: `disk.py` (`Disk.lean`, `flow disk`); `hourly-implementation.py` (`Hourly.lean`, `flow hourly`); `scripts/openmath-lanes` (`Lanes.lean`, `flow lanes`); `task_graph.py` (`Tasks.lean`, `flow tasks`). itree stays the reader of task documents and of the issue tree: `itree_records.py` prints its reading as JSON and decides nothing. `Wire.lean` holds the JSON readers and the ordered check list that the ports share; `Hourly.locator` is the one parser of issue and pull-request URLs. | See below. |
 | 6. Steps | `Shell.run : String` becomes a typed call of a `flow` command with typed arguments. `Instruction.code` keeps the command. | No definition holds a program string, a heredoc or a blob hash. |
 | 7. Generator | Lean writes the definitions and the manifest; the Spec Kit parser check stays as one CI command. | `build.py` is deleted; the manifest has no `adapters` section. |
 | 8. Monitor | `flow monitor` evaluates the bounded forms of the progress properties on the live record, from the `Replay` kernel. | The recorded history of 2026-12-12 to 2026-12-16 fails on its first violating cycle. |

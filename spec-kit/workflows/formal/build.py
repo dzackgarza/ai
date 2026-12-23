@@ -254,7 +254,7 @@ def generate(out):
     files = {**native, **installed, **outputs}
     for path, s in pieces.items():
         files[path] = path.read_text().replace(current_section(path), s, 1).encode()
-    checked = [CYCLE, FLOW, NATIVE / "task_graph.py", NATIVE / "git-stage.py",
+    checked = [CYCLE, FLOW, NATIVE / "itree_records.py", NATIVE / "git-stage.py",
                NATIVE / "research-review.py", REPO / "scripts/openmath-cycle-reap",
                NATIVE / "allocator/Allocator.tla", NATIVE / "allocator/AllocatorProof.tla"]
     manifest = dict(sources=sources(),

@@ -1441,7 +1441,7 @@ def ready_tasks(repo: Path, feature: str, candidate: str | None = None) -> list[
         os.chdir(here)
     with tempfile.TemporaryDirectory() as temporary:
         result = subprocess.run(
-            ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python", str(DEFINITIONS / "task_graph.py")],
+            [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "tasks"],
             input=json.dumps({"target": f"{feature}/tasks.md", "documents": documents, "output": f"{temporary}/dependencies.dot"}),
             capture_output=True, text=True,
         )
@@ -1911,7 +1911,7 @@ def issue_head(repository: str) -> str | None:
     if tree.returncode:
         raise ValueError(tree.stderr.strip() or tree.stdout.strip() or "Unable to read the ordered issue tree")
     result = subprocess.run(
-        ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python", str(DEFINITIONS / "task_graph.py")],
+        [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "tasks"],
         input=json.dumps({"tree": json.loads(tree.stdout), "repository": repository}), timeout=60,
         capture_output=True, text=True,
     )

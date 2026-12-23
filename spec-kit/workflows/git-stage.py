@@ -666,39 +666,27 @@ def task_documents(
 def task_graph(
     run: str, target: str, revision: str, candidate: str | None = None
 ) -> dict:
-    documents = task_documents(revision, target, candidate)
-    project = Path(__file__).resolve().parent
-    result = subprocess.run(
-        [
-            "uv",
-            "run",
-            "--locked",
-            "--project",
-            project,
-            "python",
-            project / "task_graph.py",
-        ],
-        input=json.dumps(
-            {
-                "target": target,
-                "documents": documents,
-                "output": str(RUNS / run / "dependencies.dot"),
-            }
-        ),
-        text=True,
-        capture_output=True,
+    import flow
+
+    return flow.tasks(
+        {
+            "target": target,
+            "documents": task_documents(revision, target, candidate),
+            "output": str(RUNS / run / "dependencies.dot"),
+        }
     )
-    if result.returncode:
-        raise ValueError(result.stderr.strip())
-    return json.loads(result.stdout)
 
 
 def assignment_graph(revision: str) -> dict:
-    from task_graph import validate
+    import flow
 
     with tempfile.TemporaryDirectory() as temporary:
-        return validate(
-            None, task_documents(revision), str(Path(temporary) / "dependencies.dot")
+        return flow.tasks(
+            {
+                "target": None,
+                "documents": task_documents(revision),
+                "output": str(Path(temporary) / "dependencies.dot"),
+            }
         )
 
 
@@ -923,7 +911,7 @@ def _assign_commission(issue: str) -> tuple[dict | None, str | None]:
 def assign(repository: str, busy: set[str]) -> dict:
     from itree.cli import GithubApi, build_dag, get_repo_root
     from itree.readiness import ready_work_units
-    from task_graph import issue_head
+    import flow
 
     repo, root = get_repo_root(repository)
     dag = build_dag(repo)
@@ -933,7 +921,7 @@ def assign(repository: str, busy: set[str]) -> dict:
     runs = assignment_runs()
     skipped = {}
     tree = dag.materialize_root(root)
-    expected = issue_head(tree, repo.slug)
+    expected = flow.tasks({"tree": json.loads(tree.model_dump_json()), "repository": repo.slug})
     first = next((node for node in ready_work_units(tree, dag)
                   if node.issue.repository_slug.casefold() == repo.slug.casefold()), None)
     if expected and (first is None or first.issue.html_url != expected):
@@ -1117,7 +1105,6 @@ def decomposition_write(run: str) -> dict:
     if not replaced and git("ls-tree", "HEAD", target):
         raise ValueError(f"{target} exists at HEAD; a decomposition of a whole work unit creates a new task list. {resume}")
     base = {target: git("show", f"HEAD:{target}") if replaced else ""}
-    project = Path(__file__).resolve().parent
     request = {
         "replacement": {
             "target": target,
@@ -1129,24 +1116,14 @@ def decomposition_write(run: str) -> dict:
             ),
         }
     }
-    result = subprocess.run(
-        [
-            "uv",
-            "run",
-            "--locked",
-            "--project",
-            project,
-            "python",
-            project / "task_graph.py",
-        ],
-        input=json.dumps(request),
-        text=True,
-        capture_output=True,
-    )
-    if result.returncode:
-        raise ValueError(f"{result.stderr.strip()} {resume}")
+    import flow
+
+    try:
+        split = flow.tasks(request)
+    except ValueError as error:
+        raise ValueError(f"{error} {resume}") from error
     task_graph(run, target, candidate)
-    return {**json.loads(result.stdout), "paths": staged}
+    return {**split, "paths": staged}
 
 
 def return_point(text: str) -> int:

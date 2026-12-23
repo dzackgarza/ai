@@ -19,3 +19,15 @@ def decide(name: str, payload: Json) -> Json:
     if "error" in result:
         raise ValueError(result["error"])
     return result["ok"]
+
+
+def tasks(payload: Json) -> Json:
+    done = subprocess.run(
+        [str(FLOW), "tasks"],
+        input=json.dumps(payload) + "\n",
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode:
+        raise ValueError(done.stderr.strip())
+    return json.loads(done.stdout)
