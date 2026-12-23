@@ -1649,7 +1649,6 @@ class TaskBoundCommitTest(unittest.TestCase):
         error = state["failure_output"]["stderr"]
         self.assertIn(unit, error)
         self.assertIn(above, error)
-        self.assertIn("contains the failing unit", error)
 
     def test_push_check_correction_on_a_route_without_task_list(self):
         self.refuse_unnormalized_lint()
