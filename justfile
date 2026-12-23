@@ -643,6 +643,7 @@ install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
     python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
+    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow)
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")

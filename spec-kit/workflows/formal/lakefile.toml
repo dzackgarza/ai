@@ -77,3 +77,7 @@ globs = [
 ]
 leanOptions = { warningAsError = true }
 weakLeanArgs = ["-s65536"]
+
+[[lean_exe]]
+name = "flow"
+root = "Flow"

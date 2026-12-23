@@ -150,3 +150,6 @@ opencode/skills/.system/
 /.agents
 /.hermes
 .claude/settings.local.json
+
+# Lake build output
+.lake/
