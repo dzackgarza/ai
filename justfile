@@ -729,7 +729,7 @@ test-install-managed-trash case="":
 
 [doc("Exercise the OpenMath cycle reaper and its pre-session preflight, or one exact case.")]
 test-openmath-cycle-reap case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
+    @env -u GIT_INDEX_FILE timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
 [doc("Compile the Lean catalogue, prove its obligations, and regenerate the shared native definitions and dispatch declarations.")]
 generate-workflows:
