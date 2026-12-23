@@ -112,9 +112,9 @@ workflow:
 
 - resolve DOI/arXiv/Zotero identity before downloading,
 
-- store PDFs through `~/pdfs` and extract through `~/pdf-extraction`,
+- store PDFs under `~/pdfs`,
 
-- use [[reading-pdfs/SKILL|reading-pdfs]] for local paper reading.
+- use [[reading-pdfs/SKILL|reading-pdfs]] to extract and read them.
 
 ## Output Format
 

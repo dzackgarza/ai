@@ -29,8 +29,8 @@ and route extraction through the PDF workflow.
 
 3. Store PDFs under `~/pdfs` in a library-like subfolder tree.
 
-4. Route text/OCR extraction through `~/pdf-extraction` and its justfile recipes; do not
-   put extraction artifacts in source repositories.
+4. Extract text with the routes of `reading-pdfs`; do not put extraction artifacts in
+   source repositories.
 
 5. When reading the paper, use `reading-pdfs` or the PDF extraction endpoint rather than
    ad hoc PDF parsing.
@@ -43,7 +43,7 @@ Paper retrieval responsibilities are separate:
 
 - download/storage: Zotero plus `~/pdfs`,
 
-- extraction: `~/pdf-extraction`,
+- extraction: `reading-pdfs`,
 
 - reading/synthesis: `reading-pdfs`, `read-arxiv-paper`, and
   `research-synthesis-workflow`.
