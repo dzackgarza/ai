@@ -18,6 +18,7 @@ jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
 echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
 cd "$root"
 bash "$root/ordered-model.sh" "$jar" "$scratch/ordered" "$WORKFLOW_TLA_DIR/OrderedSystem.tla"
+lake build flow
 tests="$root/../../../scripts/tests"
 uv run --with 'pydantic>=2' --with pyyaml python "$tests/test_ordered_allocator.py"
 "$parser" "$tests/test_openmath_ordered_actions.py"

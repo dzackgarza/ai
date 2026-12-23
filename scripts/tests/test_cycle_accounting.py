@@ -12,7 +12,7 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 sys.path.insert(0, str(WORKFLOWS))
-from test_openmath_ordered_actions import PROJECT, fleet, lane, operations, policy
+from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy
 
 
 def pure_gate():
@@ -43,7 +43,7 @@ class SyntaxTest(unittest.TestCase):
 
 class AccountingTest(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("unexpected external command")))
+        self.enterContext(patch("subprocess.Popen", side_effect=only_decisions))
         self.account = pure_gate()
         self.facts = fleet(PROJECT, "fixture/two")
         self.decisions = operations(self.facts)

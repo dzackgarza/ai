@@ -9,9 +9,6 @@ action and mere agent presence do not supply receipts.
 
 namespace OpenMath.Recovery
 
-/- A first-order guard language. Python and TLA+ consume the same ordered
-   literals and parameter names as the executable Lean predicates. -/
-
 private inductive Test where
   | headMatches (head subject : String)
   | flag (key : String) (value positive : Bool)
@@ -20,14 +17,14 @@ private def Test.check : Test → Bool
   | .headMatches h s => h != "" && s == h
   | .flag _ v b => v == b
 
-private def Test.arguments : Test → List (String × String)
-  | .headMatches .. => [("head", "str"), ("subject", "str")]
-  | .flag k .. => [(k, "bool")]
+private def Test.arguments : Test → List String
+  | .headMatches .. => ["head", "subject"]
+  | .flag k .. => [k]
 
-private def Test.text (tla : Bool) : Test → String
-  | .headMatches .. => if tla then "head # \"\" /\\ subject = head" else "bool(head) and subject == head"
+private def Test.text : Test → String
+  | .headMatches .. => "head # \"\" /\\ subject = head"
   | .flag k _ true => k
-  | .flag k _ false => (if tla then "~" else "not ") ++ k
+  | .flag k _ false => "~" ++ k
 
 private def authorization (h s : String) (b q l p : Bool) : List Test :=
   [.headMatches h s, .flag "busy" b false, .flag "queued" q false,
@@ -50,20 +47,14 @@ def delivered (eligible success exactHolder received message : Bool) : Bool :=
 def canResume (assigned ownInput external unresolved : Bool) : Bool :=
   (continuation assigned ownInput external unresolved).all Test.check
 
-private def definitions (isTla : Bool) : String :=
-  let define := fun (py tl : String) (tests : List Test) =>
-    let args := (tests.flatMap Test.arguments).map fun (n,ty) => if isTla then n else n ++ ": " ++ ty
-    let name := if isTla then tl else "def " ++ py
-    let intro := if isTla then ") ==\n    " else ") -> bool:\n    return "
-    name ++ "(" ++ String.intercalate ", " args ++ intro ++
-      String.intercalate (if isTla then " /\\ " else " and ") (tests.map (Test.text isTla))
-  String.intercalate (if isTla then "\n\n" else "\n\n\n") [
-    define "authorized" "Authorized" (authorization "" "" false false false false),
-    define "delivery" "Delivery" (service false false false false false),
-    define "can_resume" "CanResume" (continuation false false false false)]
-
-def python : String := definitions false ++ "\n\n\n"
-def tla : String := definitions true ++ "\n"
+def tla : String :=
+  let define := fun (name : String) (tests : List Test) =>
+    name ++ "(" ++ String.intercalate ", " (tests.flatMap Test.arguments) ++ ") ==\n    " ++
+      String.intercalate " /\\ " (tests.map Test.text)
+  String.intercalate "\n\n" [
+    define "Authorized" (authorization "" "" false false false false),
+    define "Delivery" (service false false false false false),
+    define "CanResume" (continuation false false false false)] ++ "\n"
 
 theorem authorized_iff {h s : String} {b q l p : Bool} :
     authorized h s b q l p ↔
@@ -126,9 +117,6 @@ theorem exact_provider {eligible : Bool} {p : Commission} {r : Receipt}
   obtain ⟨_,_,eq,a,b,_⟩ := service_iff.mp h
   exact ⟨a, congrArg (fun c => c.scope.checkout) eq,b⟩
 
-/- Prerequisite plans are the finite, ordered, transitive input closure of
-   the head. All prerequisite operations are bound to that head. The only
-   way of moving the cursor is verification at the original consumer. -/
 
 def product (p : Commission) : Required :=
   ⟨p.key.workUnit, p.scope.planRevision, p.scope.checker⟩

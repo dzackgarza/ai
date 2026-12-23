@@ -2,6 +2,7 @@
 import importlib.util
 import itertools
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,6 +12,15 @@ SCRIPT = Path(__file__).resolve().parents[2] / "spec-kit/workflows/openmath-cycl
 spec = importlib.util.spec_from_file_location("cycle_policy", SCRIPT)
 policy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(policy)
+
+POPEN = subprocess.Popen
+
+
+def only_decisions(command, *args, **kwargs):
+    if command[0] != str(policy.flow.FLOW):
+        raise AssertionError("external invocation")
+    return POPEN(command, *args, **kwargs)
+
 
 PROJECT = "org/one"
 OTHER = "org/two"
@@ -72,8 +82,7 @@ def active(decisions):
 
 class PolicyTest(unittest.TestCase):
     def setUp(self):
-        # Any accidental IO through a CLI, even in a fixture, must fail.
-        self.enterContext(patch("subprocess.Popen", side_effect=AssertionError("external invocation")))
+        self.enterContext(patch("subprocess.Popen", side_effect=only_decisions))
 
     def test_only_head_despite_order_holder_checkout_and_repetition(self):
         for state, reverse, same in itertools.product(

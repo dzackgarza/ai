@@ -139,7 +139,7 @@ def pyset(items):
     return "{" + ", ".join(json.dumps(x) for x in sorted(items)) + "}"
 
 
-def sections(rows, native, policy):
+def sections(rows, native):
     by_id = {w["document"]["workflow"]["id"]: w for w in rows}
     prose = pyset(k for k, w in by_id.items() if w["prose"])
     research = pyset(k for k, w in by_id.items() if w["research"])
@@ -154,7 +154,7 @@ def sections(rows, native, policy):
             + "GUARDED_STEPS = {\n" + guarded + "}\n" + f"EXHAUSTION_STEPS = {exhaust}\n")
     pairs = "".join(f'    ("{k}", "{step}"),\n' for k,step in routes)
     cycle = f"RESEARCH = {research}\nRESEARCH_GATES = " + ("{\n" + pairs + "}\n" if pairs else "set()\n")
-    cycle += "\n\n" + policy.strip() + "\n\n\n"
+    cycle += "\n"
     tla = "ResearchGates == {" + ",\n                  ".join(f'<<"{k}", "{step}">>' for k,step in routes) + "}\n\n"
     return {FLOW: flow, CYCLE: cycle, MODEL: tla}
 
@@ -246,7 +246,7 @@ def generate(out):
     extra = installations() - installed.keys()
     if extra:
         fail("Unregistered workflow installation " + ", ".join(str(x) for x in extra))
-    pieces = sections(rows, native, (out / "policy.py").read_text())
+    pieces = sections(rows, native)
     outputs = {
         MODEL.parent / "OrderedSystem.tla": (out / "OrderedSystem.tla").read_bytes(),
         ROOT / "Assurance.md": (out / "Assurance.md").read_bytes(),

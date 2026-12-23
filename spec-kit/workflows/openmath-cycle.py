@@ -11,6 +11,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Literal, TypedDict
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flow
+
 FRESH = timedelta(hours=24)
 RESEARCH = {"research-plan", "research-task"}
 RESEARCH_GATES = {
@@ -19,43 +22,6 @@ RESEARCH_GATES = {
     ("research-task", "execute-task"),
     ("statement-construction", "construct"),
 }
-
-
-def authorized(head: str, subject: str, busy: bool, queued: bool, limited: bool, prior_action: bool) -> bool:
-    return bool(head) and subject == head and not busy and not queued and not limited and not prior_action
-
-
-def delivery(eligible: bool, success: bool, exact_holder: bool, delivered: bool, message: bool) -> bool:
-    return eligible and success and exact_holder and delivered and message
-
-
-def can_resume(assigned: bool, own_input: bool, external: bool, unresolved: bool) -> bool:
-    return assigned and own_input and not external and not unresolved
-
-
-
-
-def matches_epoch(expected: dict, actual: dict) -> bool:
-    if not isinstance(expected, dict) or not isinstance(actual, dict):
-        return False
-    for key, nullable in (
-        ("repository", False),
-        ("checkout", False),
-        ("run_id", False),
-        ("work_unit", False),
-        ("step", False),
-        ("updated", False),
-        ("holder", True),
-    ):
-        if key not in expected or key not in actual:
-            return False
-        v = expected[key]
-        if not (nullable and v is None) and not (isinstance(v, str) and v.strip()):
-            return False
-        if v != actual[key]:
-            return False
-    return True
-
 
 MAINTENANCE = "disk-repair"
 PULL = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash"
@@ -66,6 +32,31 @@ SETTLED = {"unsettled", "retired_workflow", "exhausted"}
 Presence = Literal["none", "idle", "busy", "absent"]
 JsonValue = str | int | float | bool | None | list["JsonValue"] | dict[str, "JsonValue"]
 Record = dict[str, JsonValue]
+
+
+def authorized(head: str, subject: str, busy: bool, queued: bool, limited: bool, prior_action: bool) -> bool:
+    return flow.decide("authorized", {
+        "head": head or "", "subject": subject, "busy": bool(busy), "queued": bool(queued),
+        "limited": bool(limited), "priorAction": bool(prior_action),
+    })
+
+
+def delivery(eligible: bool, success: bool, exact_holder: bool, delivered: bool, message: bool) -> bool:
+    return flow.decide("delivered", {
+        "eligible": bool(eligible), "success": bool(success), "exactHolder": bool(exact_holder),
+        "received": bool(delivered), "message": bool(message),
+    })
+
+
+def can_resume(assigned: bool, own_input: bool, external: bool, unresolved: bool) -> bool:
+    return flow.decide("can-resume", {
+        "assigned": bool(assigned), "ownInput": bool(own_input),
+        "external": bool(external), "unresolved": bool(unresolved),
+    })
+
+
+def matches_epoch(expected: Record, actual: Record) -> bool:
+    return flow.decide("matches-epoch", {"expected": expected, "actual": actual})
 
 
 class Question(TypedDict, total=False):
@@ -193,8 +184,6 @@ def facts(run: Path) -> Record:
                         "updated": updated,
                     }
                 )
-    # Run identifiers index attachments and recoveries across all projects.
-    # An ambiguous identity must not alias a target in a different checkout.
     keys = [lane_key(lane) for lane in lanes]
     for index, (lane, key) in enumerate(zip(lanes, keys)):
         if keys.count(key) > 1:
@@ -408,7 +397,6 @@ def active_questions(observed: Record) -> list[Question]:
             continue
         if active:
             questions += lane_questions(active, repository)
-            # Ask about an existing producer only if the head requests it.
             for owner in ROUTES:
                 identity = f"prerequisite:{owner}:{active['work_unit']}"
                 for lane in lanes:
@@ -737,9 +725,6 @@ def confirmed_receipt(need: Need, status: str, output: str) -> Record | None:
              and all(isinstance(ref.get(k), str) and ref[k].strip()
                      for k in ("team", "project", "session")))
     if need.get("kind") == "new":
-        # The provider allocates the session identifier in the same operation.
-        # The team and project are known in advance; an existing session cannot
-        # supply a receipt for this activation.
         expected = need.get("ref") or {}
         exact = (isinstance(ref, dict)
                  and all(isinstance(ref.get(k), str) and ref[k].strip()
@@ -844,9 +829,6 @@ def pending_receipts(run: Path) -> dict[str, Record]:
             if status.is_file() and status.read_text(errors="replace").strip() == "3":
                 continue
             if "ref" not in decision:
-                # Pre-migration plans cannot prove a delivery or be converted
-                # into tickets after the fact. Current queues, busy sessions,
-                # native obligations and pending recoveries remain authoritative.
                 continue
             if read_receipt(path.parent, key, decision):
                 continue
@@ -916,8 +898,6 @@ def lane_need(
 
     def route(owner: str, operation: str, subject: str, reading: str) -> Need:
         scope = lane["work_unit"]
-        # An investigation has exactly one escalation, to the existing host
-        # authority. A different owner does not reset this recursion bound.
         ancestor = scope if str(scope).startswith("prerequisite:") else ""
         return {
             **need,
@@ -983,9 +963,6 @@ def lane_need(
         return send("holder" if presence == "idle" else "idle", line)
 
     def review_session() -> Need:
-        # The provider assigns a session ID only after creation. No native
-        # command can run until the next observation binds this independent
-        # reviewer to the still-current request by that exact session ID.
         return {
             **need, "kind": "new", "model": str(value(answers, key, "model")),
             "line": "Establish this independent reviewer session only. Do not begin review, run commands, "
@@ -1103,8 +1080,6 @@ def lane_need(
                 f"{state} run {run} ({workflow}) in {lane['repository']} {checkout}",
                 evidence(answers, key, "current"),
             )
-        # Only allocator-confirmed current assignments reach this branch.
-        # Updating an old timestamp is not a prerequisite of rebinding.
         return send("idle", resume())
     if state == "failed":
         line = worker(checkout, "speckit-flow", "resume", run)
@@ -1242,7 +1217,6 @@ def assign(needs: list[Need], observed: Record, expected: dict[str, str]) -> dic
         repo = observed["repositories"][name]
         chats = repo["chats"]
         busy = repo["busy"] or any(chat["state"] != "idle" for chat in chats)
-        # The host may inspect a stranded queue without executing its contents.
         queued = any(chat["queued"] for chat in chats) and not need.get("reconciliation")
         limited = observed["limited"] and kind != "work"
         head = expected.get(name, "")
@@ -1437,7 +1411,6 @@ def ordered_decisions(
             needs[operation["key"]] = waiting(operation, "prerequisite", action["key"])
             operation = action
         prior = observed.get("recurring", {}).get(operation["key"])
-        # Preserve a real pause, a pending provider ticket and any newly available producer.
         if (prior and not pending and not queues and operation["kind"] in {"recover", "work"}
                 and all(prior[k] == operation.get(k) for k in prior)):
             operation = reconciliation(subject(operation),
@@ -1482,8 +1455,6 @@ def effect_enabled(need: Need, observed: Record, fleet: list[Record], native: Re
             {**row, "repository": name, "checkout": checkout, "holder": row.get("holder")}
             for checkout, entries in native.items() for row in entries
         ]
-        # Reject a new competing run, a changed refusal and a changed block,
-        # including changes in the original consumer of a routed prerequisite.
         if len(latest) != len(original):
             return False
         for lane in original:
@@ -1581,8 +1552,6 @@ def decide(run: Path) -> None:
         command = row["command"]
         if decided[row["id"]]["kind"] == "start":
             command = command.replace(" && openmath-status say", f""" && printf '%s' "$line" > {receipt}.payload && openmath-status say""")
-        # Reserve each command once, including across interrupted or concurrent
-        # invocations. A crash leaves an unconfirmed result for reconciliation.
         script.append(
             f'if [ ! -e {receipt}.exit ] && mkdir {receipt}.claim 2>/dev/null; then '
             f'printf "125\\n" > {receipt}.exit; '
@@ -2224,7 +2193,6 @@ def deliver_recovery(run: Path, item: Record, approved: Record, chat: str, seen:
         line = (f"{PULL} && cd ~/repo/{shlex.quote(item['checkout'])} && {receive}{verify} "
                 f"&& cat {shlex.quote(path)} && speckit-flow next {run_arg}{bind} "
                 f"&& printf '%s\\n' {shlex.quote(final)}")
-        # Upload/readback can race a new turn. No authority survives such a change.
         if confirm_effect(run, run_id) != need:
             raise ValueError("the recovery target changed during transfer")
     result = subprocess.run(
@@ -2263,8 +2231,6 @@ def dispatch(run: Path) -> None:
             if "message_id" in receipts[run_id]:
                 seen.add(receipts[run_id]["message_id"].strip())
             continue
-        # Persist an uncertain outcome before any provider side effect. A
-        # restarted stage cannot resend an interrupted instruction blindly.
         receipts[run_id] = {"wait": {"kind": "uncertain", "operation": "dispatch",
                                       "evidence": "interrupted transfer; reconcile the provider log"}}
         save()

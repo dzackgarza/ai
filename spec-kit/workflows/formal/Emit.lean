@@ -245,7 +245,6 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
   IO.FS.createDirAll dest
   IO.FS.writeFile (dest ++ "/Auxiliary.lean") (auxiliary ext others)
   IO.FS.writeFile (dest ++ "/NativeWorkflows.lean") proof
-  IO.FS.writeFile (dest ++ "/policy.py") (Recovery.python ++ Supervision.python)
   IO.FS.writeFile (dest ++ "/OrderedSystem.tla") System.tla
   IO.FS.writeFile (dest ++ "/Assurance.md") Assurance.markdown
   IO.FS.writeFile (dest ++ "/catalog.json") (Lean.toJson (native.map entry)).compress

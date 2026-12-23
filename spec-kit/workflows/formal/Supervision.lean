@@ -400,21 +400,6 @@ theorem missing_field_rejected {expected actual : Projection} {f : Field}
   have empty := missing.elim id id
   simpa [empty, present] using all f
 
-/-- Native projection table. Both key spellings and nullability are generated
-    from the same Field list quantified by exact_epoch. -/
-def python : String :=
-  let table := fields.map fun f => "        (" ++ (Lean.toJson f.key).compress ++ ", " ++
-      (if f.nullable then "True" else "False") ++ "),"
-  String.intercalate "\n" <|
-    ["", "", "def matches_epoch(expected: dict, actual: dict) -> bool:",
-     "    if not isinstance(expected, dict) or not isinstance(actual, dict):",
-     "        return False", "    for key, nullable in ("] ++ table ++
-    ["    ):","        if key not in expected or key not in actual:",
-     "            return False", "        v = expected[key]",
-     "        if not (nullable and v is None) and not (isinstance(v, str) and v.strip()):",
-     "            return False", "        if v != actual[key]:", "            return False",
-     "    return True", "", ""]
-
 def decisionFault (g : Gate) (w : Wake) (d : Demand) (m : Measured) : Option Fault :=
   match admitFault g w d with
   | some f => some f
