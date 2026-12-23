@@ -113,6 +113,10 @@ Acceptance for each program of phase 5:
   in `speckit-flow`.
 - The behaviour tests of the program run against `flow` and pass.
 
+## Frozen runs
+
+A run executes the copy of its workflow definition that it froze at its start. A helper path that such a copy names must stay executable until every run that names it has ended. `scripts/systemic_investigation.py` is therefore a forwarder to `flow investigation`: the open systemic-investigation runs call that path. Before a helper is deleted, search the `workflow.yml` of every run directory that is not completed or aborted for its name.
+
 ## Contracts
 
 `Contract.lean` holds each strict record as a `Schema` value. `check` refuses an unknown field, fills the stated defaults and returns the record in one normal form; `canonical` gives the bytes that the commission digest covers. A derived `FromJson` codec accepts unknown fields and cannot fill a literal default, so the records are schema values and not derived codecs. `native_operations.py` still holds the Python copy of the same records for `speckit-flow` and `repository-issue-cycle-reap`; it goes when those programs move.
