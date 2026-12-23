@@ -429,7 +429,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" dispatch \".specify/workflows/runs/$RUN\""
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator dispatch \".specify/workflows/runs/$RUN\""
       },
       .shell "check-returns" {
         json := true,

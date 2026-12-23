@@ -2,6 +2,7 @@ import Lean.Data.Json
 import Collect
 import Decide
 import Holds
+import Dispatch
 import Cycle
 import Disk
 import Hourly
@@ -70,6 +71,9 @@ def decisions : List (String × (Json → Except String Json)) :=
    ("effect-enabled", fun input => .ok (toJson (Decide.effectEnabled (Wire.get input "need")
      (Wire.get input "observed") (Wire.rows (Wire.get input "fleet")) (Wire.get input "native")
      (Wire.truthy (Wire.get input "limited")) (Wire.text (Wire.get input "expected"))))),
+   ("recovery-matches", fun input =>
+     .ok (toJson (Dispatch.recoveryMatches (Wire.get input "need") (Wire.get input "item")
+       (Wire.get input "approved") (Wire.text (Wire.get input "chat"))))),
    ("recovery-body", fun input =>
      .ok (Json.str (Holds.recoveryBody (Wire.get input "item") (Wire.get input "row")))),
    ("admitted-lane", fun input =>
@@ -135,7 +139,7 @@ def main : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
-  | "orchestrator" :: arguments => OpenMath.Holds.main arguments
+  | "orchestrator" :: arguments => OpenMath.Dispatch.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

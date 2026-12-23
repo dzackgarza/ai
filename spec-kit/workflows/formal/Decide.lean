@@ -518,10 +518,11 @@ def effectEnabled (need observed : Json) (fleet : List Json) (native : Json) (li
   let unchanged := native == .null || (latest.length == original.length && original.all fun lane =>
     match latest.filter fun (checkout, row) => get row "run_id" == get lane "run_id"
         && Json.str checkout == get lane "checkout" && get row "work_unit" == get lane "work_unit" with
-    | [(_, row)] =>
+    | [(checkout, row)] =>
       (!(truthy (get lane "run_id") && (get lane "key" == get need "key"
           || (rows (get (get repository "head") "run_ids")).contains (get lane "run_id")))
-        || Supervision.matchesEpoch (projection lane) (projection row))
+        || Supervision.matchesEpoch (projection lane) (projection (merge row
+          [("repository", name), ("checkout", .str checkout), ("holder", get row "holder")])))
       && get row "state" == get lane "state" && get row "updated" == get lane "updated"
       && absent row "block" == absent lane "block" && get row "workflow" == get lane "workflow"
     | _ => false)

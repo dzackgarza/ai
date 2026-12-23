@@ -9,16 +9,16 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parents[2] / "spec-kit/workflows/openmath-cycle.py"
-spec = importlib.util.spec_from_file_location("cycle_policy", SCRIPT)
-policy = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(policy)
+SCRIPT = Path(__file__).resolve().parents[2] / "spec-kit/workflows/flow.py"
+spec = importlib.util.spec_from_file_location("flow", SCRIPT)
+flow = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(flow)
 
 POPEN = subprocess.Popen
 
 
 def only_decisions(command, *args, **kwargs):
-    if command[0] != str(policy.flow.FLOW):
+    if command[0] != str(flow.FLOW):
         raise AssertionError("external invocation")
     return POPEN(command, *args, **kwargs)
 
@@ -69,23 +69,31 @@ def blocked(run="one", owner="planning"):
 
 
 def authorized(head, subject, busy, queued, limited, prior_action):
-    return policy.flow.decide("authorized", {
+    return flow.decide("authorized", {
         "head": head, "subject": subject, "busy": busy, "queued": queued,
         "limited": limited, "priorAction": prior_action})
 
 
 def can_resume(assigned, own_input, external, unresolved):
-    return policy.flow.decide("can-resume", {
+    return flow.decide("can-resume", {
         "assigned": assigned, "ownInput": own_input, "external": external, "unresolved": unresolved})
+
+
+def confirmed_receipt(need, status, output):
+    return flow.decide("confirmed-receipt", {"need": need, "status": status, "output": output})
+
+
+def recovery_matches(need, item, approved, chat):
+    return flow.decide("recovery-matches", {"need": need, "item": item, "approved": approved, "chat": chat})
 
 
 def recorded(name, run):
     return json.loads(subprocess.check_output(
-        [str(policy.flow.FLOW), "orchestrator", name, str(run)], text=True))
+        [str(flow.FLOW), "orchestrator", name, str(run)], text=True))
 
 
 def operations(observed, answers=None):
-    decisions = policy.flow.decide("ordered-decisions", {
+    decisions = flow.decide("ordered-decisions", {
         "observed": observed, "answers": answers or {}, "attempts": {}, "run": "test"})
     for decision in decisions.values():
         if decision["kind"] == "wait":
@@ -112,7 +120,7 @@ class PolicyTest(unittest.TestCase):
             later.update(checkout="elsewhere", holder="a" if same else "b", state="blocked")
             if reverse:
                 observed["lanes"].reverse()
-            self.assertEqual(policy.flow.decide("active-questions", observed), [])
+            self.assertEqual(flow.decide("active-questions", observed), [])
             for _ in range(3):
                 result = operations(observed)
                 self.assertEqual(active(result), {"one", "two"})
@@ -171,7 +179,7 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(active(initial), {key, "two"})
         self.assertIn(identity, initial[key]["command"])
         self.assertNotIn("T002", initial[key]["command"])
-        self.assertNotIn("onelater:owner", [q["id"] for q in policy.flow.decide("active-questions", observed)])
+        self.assertNotIn("onelater:owner", [q["id"] for q in flow.decide("active-questions", observed)])
         observed["limited"] = True
         denied = operations(observed, answers)
         self.assertIn("wait", denied["one"]["wait"]["evidence"])
@@ -218,7 +226,7 @@ class PolicyTest(unittest.TestCase):
                  "active_swarms": [], "live": True, "state": "Idle", "queue": []}]
         native = {".": [row.copy() for row in observed["lanes"]]}
         def enabled():
-            return policy.flow.decide("effect-enabled", {
+            return flow.decide("effect-enabled", {
                 "need": decision, "observed": observed, "fleet": rows, "native": native,
                 "limited": False, "expected": "one"})
         self.assertTrue(enabled())
@@ -236,18 +244,18 @@ class PolicyTest(unittest.TestCase):
     def test_confirmed_delivery_needs_exact_ref_exit_message_and_outcome(self):
         decision = operations(fleet(PROJECT))["one"]
         receipt = {"chat": decision["ref"], "outcome": "delivered", "message_id": "m"}
-        self.assertEqual(policy.confirmed_receipt(decision, "0", json.dumps(receipt)), receipt)
+        self.assertEqual(confirmed_receipt(decision, "0", json.dumps(receipt)), receipt)
         for status, bad in [("3", receipt), ("1", receipt), ("0", []), ("0", {}),
                             ("0", {**receipt, "message_id": "  "}), ("0", {**receipt, "outcome": "queued"}),
                             *[("0", {**receipt, "chat": {**decision["ref"], field: "other"}})
                               for field in decision["ref"]]]:
-            self.assertIsNone(policy.confirmed_receipt(decision, status, json.dumps(bad)))
-        self.assertIsNone(policy.confirmed_receipt(decision, "0", "{"))
-        self.assertIsNone(policy.confirmed_receipt({**decision, "kind": "wait"}, "0", json.dumps(receipt)))
+            self.assertIsNone(confirmed_receipt(decision, status, json.dumps(bad)))
+        self.assertIsNone(confirmed_receipt(decision, "0", "{"))
+        self.assertIsNone(confirmed_receipt({**decision, "kind": "wait"}, "0", json.dumps(receipt)))
         activation = {**decision, "kind": "new", "sessions": ["a", "b"]}
-        self.assertIsNone(policy.confirmed_receipt(activation, "0", json.dumps(receipt)))
+        self.assertIsNone(confirmed_receipt(activation, "0", json.dumps(receipt)))
         fresh = {**receipt, "chat": {**receipt["chat"], "session": "new"}}
-        self.assertEqual(policy.confirmed_receipt(activation, "0", json.dumps(fresh)), fresh)
+        self.assertEqual(confirmed_receipt(activation, "0", json.dumps(fresh)), fresh)
 
     def test_history_credits_confirmed_attempts_only(self):
         decision = {**operations(fleet(PROJECT))["one"], "attempt": 1}
@@ -282,13 +290,13 @@ class PolicyTest(unittest.TestCase):
             self.assertEqual(result["one"]["work_unit"], HEAD)
             self.assertEqual(result["one"]["holder"], "a")
             ticket = repair["pending"]
-            self.assertFalse(policy.flow.decide("reconciled", {"pending": ticket, "result": {"outcome": "done", "evidence": "note"}}))
+            self.assertFalse(flow.decide("reconciled", {"pending": ticket, "result": {"outcome": "done", "evidence": "note"}}))
             provider = {**ticket, "outcome": "delivered", "chat": need["ref"]}
             for field in ("key", "cycle", "repository", "message_id", "chat", "command_sha256"):
                 result = {"outcome": "done", "evidence": "log", "provider_result": {**provider, field: "other"}}
-                self.assertFalse(policy.flow.decide("reconciled", {"pending": ticket, "result": result}))
+                self.assertFalse(flow.decide("reconciled", {"pending": ticket, "result": result}))
             resolved = {"outcome": "done", "evidence": "log", "provider_result": provider}
-            self.assertTrue(policy.flow.decide("reconciled", {"pending": ticket, "result": resolved}))
+            self.assertTrue(flow.decide("reconciled", {"pending": ticket, "result": resolved}))
             host = root / "host"
             host.mkdir()
             (host / "plan.json").write_text(json.dumps({"decisions": {"repair": repair}}))
@@ -297,7 +305,7 @@ class PolicyTest(unittest.TestCase):
             logs = [{"id": "original", "kind": "user", "seq": 1, "text": "request"},
                     {"id": "original", "kind": "delivered", "seq": 2}]
             def logged(ticket, rows):
-                return policy.flow.decide("confirmed-log", {
+                return flow.decide("confirmed-log", {
                     "ticket": ticket, "result": resolved, "rows": rows,
                     "digest": hashlib.sha256(b"request").hexdigest(),
                 })
@@ -319,7 +327,7 @@ class PolicyTest(unittest.TestCase):
         observed = fleet(PROJECT)
         lane_ = observed["lanes"][0]
         lane_.update(state="review_pending", request="reviews/abc")
-        reviewer = next(q for q in policy.flow.decide("active-questions", observed) if q["id"] == "one:reviewer")
+        reviewer = next(q for q in flow.decide("active-questions", observed) if q["id"] == "one:reviewer")
         self.assertEqual(reviewer["options"], ["b", "new"])
         self.assertEqual(operations(observed, {"one:reviewer": {"value": "a"}})["one"]["kind"], "work")
         self.assertIn("--holder b", operations(observed, {"one:reviewer": {"value": "b"}})["one"]["command"])
@@ -333,15 +341,15 @@ class PolicyTest(unittest.TestCase):
         item = observed["lanes"][0]
         decision = operations(observed)["one"]
         approved = {"rows": {"one": item.copy()}, "target_refs": {"one": decision["ref"]}}
-        self.assertTrue(policy.recovery_matches(decision, item, approved, "one/a"))
+        self.assertTrue(recovery_matches(decision, item, approved, "one/a"))
         for field in ("repository", "holder", "work_unit", "step", "checkout", "updated"):
             edited = {**item, field: "substitute"}
-            self.assertFalse(policy.recovery_matches(decision, edited, {**approved, "rows": {"one": edited}}, "one/a"))
-        self.assertFalse(policy.recovery_matches(decision, item, approved, "one/b"))
+            self.assertFalse(recovery_matches(decision, edited, {**approved, "rows": {"one": edited}}, "one/a"))
+        self.assertFalse(recovery_matches(decision, item, approved, "one/b"))
 
     def test_only_the_current_subject_and_recovery_are_rendered(self):
         item = lane(PROJECT, "one", prior={"last_sent": "obsolete command"})
-        body = policy.flow.decide("recovery-body", {"item": item, "row": {
+        body = flow.decide("recovery-body", {"item": item, "row": {
             "action": "current operation", "source": "source", "consumer": "consumer", "corrections": []}})
         self.assertIn(HEAD, body)
         self.assertNotIn("obsolete command", body)

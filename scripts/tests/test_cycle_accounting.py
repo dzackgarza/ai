@@ -11,11 +11,11 @@ from unittest.mock import patch
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 sys.path.insert(0, str(WORKFLOWS))
-from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy, recorded, authorized, can_resume
+from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, flow, recorded, authorized, can_resume
 
 
 def account_cycle(plan, facts, checked, work, returns):
-    return policy.flow.decide("account-cycle", {
+    return flow.decide("account-cycle", {
         "plan": plan, "facts": facts, "checked": checked, "work": work, "returns": returns,
     })
 
@@ -64,7 +64,7 @@ class AccountingTest(unittest.TestCase):
             (root / "state.json").write_text(json.dumps({"step_results": {"check-returns": step}}))
             (root / "plan.json").write_text(json.dumps({"decisions": self.decisions}))
             (root / "facts.json").write_text(json.dumps(self.facts))
-            done = subprocess.run([str(policy.flow.FLOW), "account-cycle", scratch], capture_output=True, text=True)
+            done = subprocess.run([str(flow.FLOW), "account-cycle", scratch], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stderr)
             account = json.loads((root / "continuations.json").read_text())
             self.assertEqual(account, self.evaluate())
@@ -73,7 +73,7 @@ class AccountingTest(unittest.TestCase):
             self.assertEqual(set(summary["actions"]) | set(summary["recorded"]), set(self.decisions))
             self.assertLessEqual({"one", "two"}, set(summary["actions"]))
             (root / "state.json").write_text(json.dumps({"step_results": {}}))
-            refused = subprocess.run([str(policy.flow.FLOW), "account-cycle", scratch], capture_output=True, text=True)
+            refused = subprocess.run([str(flow.FLOW), "account-cycle", scratch], capture_output=True, text=True)
             self.assertEqual((refused.returncode, refused.stderr.strip()), (1, "Recovery coverage"))
 
     def test_stale_and_borrowed_evidence(self):
@@ -110,7 +110,7 @@ class AccountingTest(unittest.TestCase):
             observed["lanes"] = list(order)
             for candidate in runs[1:]:
                 self.assertFalse(authorized(runs[0], candidate, False, False, False, False))
-            selected, error = policy.flow.decide("admitted-lane", {
+            selected, error = flow.decide("admitted-lane", {
                 "repository": observed["repositories"][PROJECT], "lanes": list(order)})
             self.assertFalse(error)
             self.assertEqual(selected["run_id"], runs[0])
@@ -140,7 +140,7 @@ class AccountingTest(unittest.TestCase):
 
     def test_all_finite_guards(self):
         for flags in itertools.product([False, True], repeat=5):
-            delivered = policy.flow.decide("delivered", dict(zip(
+            delivered = flow.decide("delivered", dict(zip(
                 ("eligible", "success", "exactHolder", "received", "message"), flags)))
             self.assertEqual(delivered, all(flags))
             a, b, c, d = flags[:4]
