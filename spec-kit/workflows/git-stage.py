@@ -2166,17 +2166,18 @@ def execute(operation: str) -> None:
         published = merge_incoming(url, run, step)
         if published is None:
             revision = git("rev-parse", "HEAD")
-            attached = attached_repository(url)
-            if attached is None:
-                subprocess.run(
-                    ["git", "push", remote, "HEAD:refs/heads/main"],
-                    stdout=sys.stderr,
-                    check=True,
-                )
-            elif subprocess.run(
+            if subprocess.run(
                 ["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"]
             ).returncode:
-                request_platform_push(run, remote, url, revision, attached)
+                attached = attached_repository(url)
+                if attached is None:
+                    subprocess.run(
+                        ["git", "push", remote, "HEAD:refs/heads/main"],
+                        stdout=sys.stderr,
+                        check=True,
+                    )
+                else:
+                    request_platform_push(run, remote, url, revision, attached)
         else:
             revision = published
         git("fetch", url, "refs/heads/main")
