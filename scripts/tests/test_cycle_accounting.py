@@ -139,7 +139,9 @@ class AccountingTest(unittest.TestCase):
 
     def test_all_finite_guards(self):
         for flags in itertools.product([False, True], repeat=5):
-            self.assertEqual(policy.delivery(*flags), all(flags))
+            delivered = policy.flow.decide("delivered", dict(zip(
+                ("eligible", "success", "exactHolder", "received", "message"), flags)))
+            self.assertEqual(delivered, all(flags))
             a, b, c, d = flags[:4]
             self.assertEqual(policy.can_resume(a,b,c,d), a and b and not (c or d))
             for x,y in (("a","a"), ("a","b"), ("","")):
