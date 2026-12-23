@@ -1374,7 +1374,12 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("commit", "-qm", "Plan the returned-ahead feature")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
-        run = self.native_run(feature, task_ids="T000")
+        run = self.native_run(
+            feature,
+            work_unit=f"{feature}:T000",
+            feature_directory=feature,
+            task_ids="T000",
+        )
         returned = (
             task_document(
                 11, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
@@ -1397,6 +1402,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn(
             "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
         )
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "converged")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_magic_unit_paths_declare_their_files(self):
         feature = "specs/012-magic-paths"
