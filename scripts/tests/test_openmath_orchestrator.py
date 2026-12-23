@@ -195,7 +195,6 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "speckit-flow",
             "lean_statement.py",
             "lean_actions.py",
-            "systemic_investigation.py",
             "openmath-disk-due",
         ):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)

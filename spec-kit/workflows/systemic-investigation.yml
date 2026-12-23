@@ -74,7 +74,7 @@ steps:
   run: |-
     set -eu
     run_dir=".specify/workflows/runs/$RUN_ID"
-    "$HOME/ai/scripts/systemic_investigation.py" intake "$run_dir"
+    "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation intake "$run_dir"
 - steps:
   - id: authority
     type: shell
@@ -165,7 +165,7 @@ steps:
       run: |-
         set -eu
         run_dir=".specify/workflows/runs/$RUN_ID"
-        "$HOME/ai/scripts/systemic_investigation.py" observe "$run_dir"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation observe "$run_dir"
   - id: predicate-unsettled-review
     type: if
     condition: '{{ steps.isolate-root-cause.output.choice == ''predicate-unsettled'' }}'
@@ -180,7 +180,7 @@ steps:
       run: |-
         set -eu
         run_dir=".specify/workflows/runs/$RUN_ID"
-        "$HOME/ai/scripts/systemic_investigation.py" prepare-review "$run_dir" "$run_dir/causal-request"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation prepare-review "$run_dir" "$run_dir/causal-request"
     - id: await-causal-review
       type: gate
       verdict_input: await_review_result
@@ -208,7 +208,7 @@ steps:
       run: |-
         set -eu
         run_dir=".specify/workflows/runs/$RUN_ID"
-        "$HOME/ai/scripts/systemic_investigation.py" assess "$run_dir" "$run_dir/causal-request"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation assess "$run_dir" "$run_dir/causal-request"
   - id: diagnosis-only-delivery
     type: if
     condition: '{{ steps.isolate-root-cause.output.choice == ''diagnosis-only'' }}'
@@ -256,7 +256,7 @@ steps:
       run: |-
         set -eu
         run_dir=".specify/workflows/runs/$RUN_ID"
-        "$HOME/ai/scripts/systemic_investigation.py" seal "$run_dir"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation seal "$run_dir"
     - id: verify-enforcement
       type: gate
       verdict_input: verify_result
@@ -287,7 +287,7 @@ steps:
         run: |-
           set -eu
           run_dir=".specify/workflows/runs/$RUN_ID"
-          "$HOME/ai/scripts/systemic_investigation.py" verify "$run_dir"
+          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation verify "$run_dir"
     - id: counterevidence-invalidation
       type: if
       condition: '{{ steps.verify-enforcement.output.choice == ''counterevidence'' }}'
@@ -302,7 +302,7 @@ steps:
         run: |-
           set -eu
           run_dir=".specify/workflows/runs/$RUN_ID"
-          "$HOME/ai/scripts/systemic_investigation.py" invalidate "$run_dir"
+          "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation invalidate "$run_dir"
   id: investigation-loop
   type: do-while
   condition: '{{ steps.isolate-root-cause.output.choice == ''counterevidence'' or (steps.isolate-root-cause.output.choice

@@ -20,7 +20,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import native_operations as no
-import systemic_investigation as si
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 SESSION = "ses_d87057280ffeX3NysMA50wKsMM"
@@ -77,7 +76,7 @@ def resolve(permissions, action, resource):
 def children(count):
     return tuple(
         no.CompletedChildResult(
-            locator=si.EvidenceLocator(f"outcome session {SESSION} child {index}"),
+            locator=no.EvidenceLocator(f"outcome session {SESSION} child {index}"),
             unprocessed=True,
         )
         for index in range(count)
@@ -98,8 +97,8 @@ def configuration(question_resolved="allow", edit_resolved="allow", general_reso
     denials = ()
     if question_resolved == "deny":
         denials = (no.PermissionRule(action="question", resource="*", effect="deny"),)
-    return si.EffectiveConfiguration(
-        locator=si.EvidenceLocator("opencode debug agents effective permissions"),
+    return no.EffectiveConfiguration(
+        locator=no.EvidenceLocator("opencode debug agents effective permissions"),
         orchestrator_question=no.EffectiveAgent(
             agent="orchestrator",
             action="question",
@@ -120,13 +119,13 @@ def configuration(question_resolved="allow", edit_resolved="allow", general_reso
 
 def incident(action="question", incident_id="dzackgarza/ai#141-f1", child_count=6):
     results = children(child_count)
-    return si.IncidentEvidence(
+    return no.IncidentEvidence(
         incident=no.StableWorkUnitId(incident_id),
         invocation=no.ToolInvocation(
             record_type="session_part",
             session_id=no.SessionId(SESSION),
             action=action,
-            locator=si.EvidenceLocator(f"session_part {action} invocation in {SESSION}"),
+            locator=no.EvidenceLocator(f"session_part {action} invocation in {SESSION}"),
         ),
         outcome=no.ModalOutcome(
             record_type="session_v2",
@@ -204,33 +203,33 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             dir=str(scratch) if scratch.is_dir() else None,
         ) as temporary:
             root = Path(temporary)
-            claim_question = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-            claim_edit = si.PermissionAdmittedAction(agent="orchestrator", action="edit")
-            owner = si.HarnessPermissionOwner()
-            f1 = si.observe_permission_admission(incident(), configuration(), claim_question, owner)
-            self.assertIsInstance(f1, si.F1MechanicalMatch)
+            claim_question = no.PermissionAdmittedAction(agent="orchestrator", action="question")
+            claim_edit = no.PermissionAdmittedAction(agent="orchestrator", action="edit")
+            owner = no.HarnessPermissionOwner()
+            f1 = no.observe_permission_admission(incident(), configuration(), claim_question, owner)
+            self.assertIsInstance(f1, no.F1MechanicalMatch)
             self.assertEqual(f1.conclusion, claim_question)
-            denied_f1 = si.observe_permission_admission(
+            denied_f1 = no.observe_permission_admission(
                 incident(),
                 configuration(question_resolved="deny"),
                 claim_question,
                 owner,
             )
-            self.assertEqual(denied_f1, si.PredicateUnsettled(reason="conflicting"))
-            f2 = si.observe_permission_admission(
+            self.assertEqual(denied_f1, no.PredicateUnsettled(reason="conflicting"))
+            f2 = no.observe_permission_admission(
                 incident(action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2),
                 configuration(),
                 claim_edit,
                 owner,
             )
-            self.assertIsInstance(f2, si.F2MechanicalMatch)
-            denied_f2 = si.observe_permission_admission(
+            self.assertIsInstance(f2, no.F2MechanicalMatch)
+            denied_f2 = no.observe_permission_admission(
                 incident(action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2),
                 configuration(edit_resolved="deny"),
                 claim_edit,
                 owner,
             )
-            self.assertEqual(denied_f2, si.PredicateUnsettled(reason="conflicting"))
+            self.assertEqual(denied_f2, no.PredicateUnsettled(reason="conflicting"))
 
             graph = yaml.safe_load((REPOSITORY / "spec-kit/workflows/systemic-investigation.yml").read_text())
             self.assertEqual(graph["workflow"]["id"], "systemic-investigation")

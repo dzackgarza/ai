@@ -40,11 +40,6 @@ def uncertain (operation evidence : String) : Json :=
 
 def parts (path : String) : List String := (path.splitOn "/").filter fun part => part != "" && part != "."
 
-def fileDigest (path : System.FilePath) : IO String := do
-  let out ← IO.Process.output { cmd := "sha256sum", args := #[path.toString] }
-  if out.exitCode != 0 then throw (IO.userError s!"sha256sum {path} failed")
-  return (out.stdout.splitOn " ").headD ""
-
 def staged (checkout run digest : String) : IO String := do
   let key ← sha256 (dumps (Json.arr #[.str checkout, .str run, .str digest]))
   return s!".specify/workflows/recovery-{key}.md"

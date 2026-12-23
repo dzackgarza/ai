@@ -223,6 +223,11 @@ def sha256 (value : String) : IO String := do
   if (← child.wait) != 0 then throw (IO.userError "sha256sum failed")
   return ((← IO.ofExcept digest.get).splitOn " ").headD ""
 
+def fileDigest (path : System.FilePath) : IO String := do
+  let out ← IO.Process.output { cmd := "sha256sum", args := #[path.toString] }
+  if out.exitCode != 0 then throw (IO.userError s!"sha256sum {path} failed")
+  return (out.stdout.splitOn " ").headD ""
+
 def receiptFile (run : System.FilePath) (key : String) : String :=
   (run / "receipts" / ((key.replace "/" "_").replace ":" "_" ++ ".json")).toString
 

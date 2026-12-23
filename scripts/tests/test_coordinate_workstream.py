@@ -18,7 +18,7 @@ class CoordinationFulfilmentTest(unittest.TestCase):
         (shared / "scripts").mkdir(parents=True)
         (shared / "spec-kit/workflows").mkdir(parents=True)
         self.runner = shared / "scripts/speckit-flow"
-        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py", "systemic_investigation.py"):
+        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(source / "spec-kit/workflows/coordinate-workstream.yml", shared / "spec-kit/workflows")
         (self.workspace / ".specify/memory").mkdir(parents=True)
@@ -108,7 +108,6 @@ class CoordinationFulfilmentTest(unittest.TestCase):
         self.assertEqual(state["current_step_id"], "ground", state)
         state = self.to_verify(self.advance(state, "one_off"))
 
-        # A worker's account alone does not fulfil the coordination.
         state = self.advance(state, "fulfilled")
         self.assertEqual(state["status"], "paused", state)
         self.assertIn("act", state["current_step_id"].split(":"), state)
@@ -134,7 +133,6 @@ class CoordinationFulfilmentTest(unittest.TestCase):
         self.assertIn(f"{local} is not on refs/remotes/origin/main", message)
         self.assertIn("is not in another native run", message)
 
-        # Published revisions, a completed owner run and its raw check output establish the result.
         self.command("git", "push", "-q", "origin", "main")
         published = self.commit("published.txt")
         self.command("git", "push", "-q", "origin", "main")

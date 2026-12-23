@@ -13,7 +13,6 @@ digraph port_order {
   hourly [label="hourly-implementation.py"];
   review [label="research-review.py"];
   native [label="scripts/native_operations.py"];
-  systemic [label="scripts/systemic_investigation.py"];
   git_stage [label="git-stage.py"];
   cycle [label="openmath-cycle.py"];
   reap [label="scripts/openmath-cycle-reap"];
@@ -30,12 +29,11 @@ digraph port_order {
   boundary -> hourly;
   boundary -> review;
   boundary -> native;
-  native -> systemic;
   native -> issue_reap;
   lake -> command;
   task_graph -> git_stage;
   review -> git_stage;
-  systemic -> git_stage;
+  native -> git_stage;
   lanes -> cycle;
   disk -> cycle;
   cycle -> reap;

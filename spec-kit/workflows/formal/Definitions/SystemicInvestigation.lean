@@ -48,7 +48,7 @@ def workflow : Workflow := {
       ],
       run := "set -eu\n" ++
         "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-        "\"$HOME/ai/scripts/systemic_investigation.py\" intake \"$run_dir\""
+        "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation intake \"$run_dir\""
     },
     .loop "investigation-loop" (condition! "{{ steps.isolate-root-cause.output.choice == 'counterevidence' or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'adverse-independent-assessment') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'counterevidence') }}") 5 [
       .shell "authority" {
@@ -122,7 +122,7 @@ def workflow : Workflow := {
           ],
           run := "set -eu\n" ++
             "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-            "\"$HOME/ai/scripts/systemic_investigation.py\" observe \"$run_dir\""
+            "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation observe \"$run_dir\""
         }
       ] [],
       .branch "predicate-unsettled-review" (condition! "{{ steps.isolate-root-cause.output.choice == 'predicate-unsettled' }}") [
@@ -134,7 +134,7 @@ def workflow : Workflow := {
           ],
           run := "set -eu\n" ++
             "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-            "\"$HOME/ai/scripts/systemic_investigation.py\" prepare-review \"$run_dir\" \"$run_dir/causal-request\""
+            "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation prepare-review \"$run_dir\" \"$run_dir/causal-request\""
         },
         .gate "await-causal-review" {
           verdict := "await_review_result",
@@ -156,7 +156,7 @@ def workflow : Workflow := {
           ],
           run := "set -eu\n" ++
             "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-            "\"$HOME/ai/scripts/systemic_investigation.py\" assess \"$run_dir\" \"$run_dir/causal-request\""
+            "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation assess \"$run_dir\" \"$run_dir/causal-request\""
         }
       ] [],
       .branch "diagnosis-only-delivery" (condition! "{{ steps.isolate-root-cause.output.choice == 'diagnosis-only' }}") [
@@ -189,7 +189,7 @@ def workflow : Workflow := {
           ],
           run := "set -eu\n" ++
             "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-            "\"$HOME/ai/scripts/systemic_investigation.py\" seal \"$run_dir\""
+            "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation seal \"$run_dir\""
         },
         .gate "verify-enforcement" {
           verdict := "verify_result",
@@ -213,7 +213,7 @@ def workflow : Workflow := {
             ],
             run := "set -eu\n" ++
               "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-              "\"$HOME/ai/scripts/systemic_investigation.py\" verify \"$run_dir\""
+              "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation verify \"$run_dir\""
           }
         ] [],
         .branch "counterevidence-invalidation" (condition! "{{ steps.verify-enforcement.output.choice == 'counterevidence' }}") [
@@ -225,7 +225,7 @@ def workflow : Workflow := {
             ],
             run := "set -eu\n" ++
               "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
-              "\"$HOME/ai/scripts/systemic_investigation.py\" invalidate \"$run_dir\""
+              "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation invalidate \"$run_dir\""
           }
         ] []
       ] []

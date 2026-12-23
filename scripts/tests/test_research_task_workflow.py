@@ -194,7 +194,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             for name in (
                 "lean_statement.py",
                 "lean_actions.py",
-                "systemic_investigation.py",
                 "native_operations.py",
                 "commission_digest.py",
             ):

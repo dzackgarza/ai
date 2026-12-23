@@ -8,35 +8,35 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import native_operations as no
-import systemic_investigation as si
-from pydantic import ValidationError
-
 REPOSITORY = Path(__file__).resolve().parents[2]
-ADAPTER = REPOSITORY / "scripts/systemic_investigation.py"
+FLOW = REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"
 SESSION = "ses_d87057280ffeX3NysMA50wKsMM"
+UNSETTLED = {"kind": "predicate-unsettled", "reason": "different-claim-or-owner"}
+CONFLICTING = {"kind": "predicate-unsettled", "reason": "conflicting"}
+
+
+def investigation(operation, *paths, cwd=None):
+    return subprocess.run(
+        [str(FLOW), "investigation", operation, *map(str, paths)],
+        cwd=cwd, capture_output=True, text=True, timeout=60,
+    )
 
 
 def children(count):
-    return tuple(
-        no.CompletedChildResult(
-            locator=si.EvidenceLocator(f"outcome session {SESSION} child {index}"),
-            unprocessed=True,
-        )
+    return [
+        {"locator": f"outcome session {SESSION} child {index}", "unprocessed": True}
         for index in range(count)
-    )
+    ]
 
 
 def effective(agent, action, resolved, matched="*", denials=()):
-    return no.EffectiveAgent(
-        agent=agent,
-        action=action,
-        resolved=resolved,
-        matched_action=matched,
-        later_matching_denials=denials,
-    )
+    return {
+        "agent": agent,
+        "action": action,
+        "resolved": resolved,
+        "matched_action": matched,
+        "later_matching_denials": list(denials),
+    }
 
 
 def configuration(
@@ -46,69 +46,98 @@ def configuration(
     edit_denials=(),
     general_resolved="deny",
 ):
-    return si.EffectiveConfiguration(
-        locator=si.EvidenceLocator("opencode debug agents effective permissions"),
-        orchestrator_question=effective(
+    return {
+        "locator": "opencode debug agents effective permissions",
+        "orchestrator_question": effective(
             "orchestrator", "question", question_resolved, denials=question_denials
         ),
-        orchestrator_edit=effective(
+        "orchestrator_edit": effective(
             "orchestrator", "edit", edit_resolved, denials=edit_denials
         ),
-        general_question=effective(
+        "general_question": effective(
             "general", "question", general_resolved, matched="question"
         ),
-    )
+    }
 
 
 def incident(action="question", incident_id="dzackgarza/ai#141-f1", child_count=6):
     results = children(child_count)
-    return si.IncidentEvidence(
-        incident=no.StableWorkUnitId(incident_id),
-        invocation=no.ToolInvocation(
-            record_type="session_part",
-            session_id=no.SessionId(SESSION),
-            action=action,
-            locator=si.EvidenceLocator(
-                f"session_part {action} invocation in {SESSION}"
-            ),
-        ),
-        outcome=no.ModalOutcome(
-            record_type="session_v2",
-            unattended=True,
-            modal=True,
-            completed_children=results,
-        ),
-        completed_child_results=results,
-    )
+    return {
+        "incident": incident_id,
+        "invocation": {
+            "record_type": "session_part",
+            "session_id": SESSION,
+            "action": action,
+            "locator": f"session_part {action} invocation in {SESSION}",
+        },
+        "outcome": {
+            "record_type": "session_v2",
+            "unattended": True,
+            "modal": True,
+            "completed_children": results,
+        },
+        "completed_child_results": results,
+    }
+
+
+def permission(action):
+    return {"kind": "permission_admitted_action", "agent": "orchestrator", "action": action}
 
 
 def harness_owner():
-    return si.HarnessPermissionOwner()
+    return {"kind": "harness-permission", "path": "opencode/agents/orchestrator.md"}
 
 
 def commission(admission, checkout, workflow="owner-sdd"):
-    return si.RepairCommission(
-        issue=si.IssueId.parse("dzackgarza/ai#141"),
-        assignment=no.Assignment(issue=si.IssueId.parse("dzackgarza/ai#141")),
-        admission=admission,
-        conclusion=admission.conclusion,
-        owner=admission.owner,
-        evidence=admission.evidence,
-        repository=no.RepositorySlug("dzackgarza/ai"),
-        checkout=si.CheckoutPath(checkout),
-        repair_workflow=si.WorkflowId(workflow),
-        route=no.StartRoute(
-            workflow=si.WorkflowId("owner-sdd"),
-            work_unit=no.StableWorkUnitId("dzackgarza/ai#141"),
-        ),
-        delivery=si.NativeMainDelivery(remote="origin"),
-        original_operation=no.OriginalOperation(
-            operation=("opencode", "debug", "agents"),
-            expected_evidence=(
-                si.EvidenceLocator("effective permissions for orchestrator"),
-            ),
-        ),
-    )
+    return {
+        "issue": "dzackgarza/ai#141",
+        "assignment": {"issue": "dzackgarza/ai#141"},
+        "admission": admission,
+        "conclusion": admission["conclusion"],
+        "owner": admission["owner"],
+        "evidence": admission["evidence"],
+        "repository": "dzackgarza/ai",
+        "checkout": str(checkout),
+        "repair_workflow": workflow,
+        "route": {"workflow": "owner-sdd", "work_unit": "dzackgarza/ai#141"},
+        "delivery": {"remote": "origin"},
+        "original_operation": {
+            "operation": ["opencode", "debug", "agents"],
+            "expected_evidence": ["effective permissions for orchestrator"],
+        },
+    }
+
+
+def observe(evidence, settings, claim, owner):
+    with tempfile.TemporaryDirectory() as directory:
+        run = Path(directory)
+        for name, record in (
+            ("incident", evidence), ("configuration", settings), ("claim", claim), ("owner", owner),
+        ):
+            (run / f"{name}.json").write_text(json.dumps(record))
+        result = investigation("observe", run)
+        if result.returncode:
+            raise AssertionError(result.stderr)
+        return json.loads(result.stdout)
+
+
+def sealing(order, decision, assessment=None):
+    with tempfile.TemporaryDirectory() as directory:
+        run = Path(directory)
+        (run / "commission-input.json").write_text(json.dumps(order))
+        (run / "observation.json").write_text(json.dumps(decision))
+        if assessment is not None:
+            (run / "assessment.json").write_text(json.dumps(assessment))
+        result = investigation("seal", run)
+        sealed = json.loads((run / "commission.json").read_text()) if result.returncode == 0 else None
+        return result, sealed
+
+
+def seal(order, decision, assessment=None):
+    result, sealed = sealing(order, decision, assessment)
+    if sealed is None:
+        raise AssertionError(result.stderr)
+    return sealed
 
 
 class SystemicInvestigationTest(unittest.TestCase):
@@ -125,40 +154,33 @@ class SystemicInvestigationTest(unittest.TestCase):
             subprocess.run([*git, "commit", "-qm", "later", "--allow-empty"], check=True)
             tip = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
             subprocess.run(["git", "clone", "-q", "-b", "main", remote, checkout], check=True)
-            decision = si.observe_permission_admission(
-                incident(), configuration(),
-                si.PermissionAdmittedAction(agent="orchestrator", action="question"),
-                harness_owner(),
-            )
+            decision = observe(incident(), configuration(), permission("question"), harness_owner())
             native = commission(decision, checkout)
-            existing = native.model_copy(update={
-                "delivery": si.ExistingWorkflowDelivery(workflow=native.repair_workflow)
-            })
+            existing = {
+                **native,
+                "delivery": {"kind": "existing-workflow-delivery", "workflow": native["repair_workflow"]},
+            }
 
             def verify(route, revision):
-                sealed = si.seal_commission(route, decision)
-                (root / "commission.json").write_text(sealed.model_dump_json())
+                (root / "commission.json").write_text(json.dumps(seal(route, decision)))
                 (root / "delivery.json").write_text(json.dumps({
                     "tested_sha": revision, "published_sha": revision,
                     "consumer_evidence": ["consumer"], "original_operation_evidence": ["operation"],
                 }))
-                return subprocess.run(
-                    [sys.executable, ADAPTER, "verify", root], cwd=root,
-                    capture_output=True, text=True,
-                )
+                return investigation("verify", root, cwd=root)
 
             result = verify(existing, tested)
             self.assertEqual(result.returncode, 0, result.stderr)
-            receipt = si.DeliveryVerification.model_validate_json(result.stdout)
-            self.assertEqual(receipt.fetched_ref, "refs/heads/develop")
-            self.assertEqual(receipt.fetched_revision, si.GitRevision(tip))
-            self.assertEqual(receipt.tested_sha, si.GitRevision(tested))
-            self.assertTrue(receipt.tested_sha_is_ancestor)
+            receipt = json.loads(result.stdout)
+            self.assertEqual(receipt["fetched_ref"], "refs/heads/develop")
+            self.assertEqual(receipt["fetched_revision"], tip)
+            self.assertEqual(receipt["tested_sha"], tested)
+            self.assertIs(receipt["tested_sha_is_ancestor"], True)
             main = verify(native, tested)
             self.assertEqual(main.returncode, 0, main.stderr)
-            native_receipt = si.DeliveryVerification.model_validate_json(main.stdout)
-            self.assertEqual(native_receipt.fetched_ref, "refs/heads/main")
-            self.assertEqual(native_receipt.fetched_revision, si.GitRevision(tested))
+            native_receipt = json.loads(main.stdout)
+            self.assertEqual(native_receipt["fetched_ref"], "refs/heads/main")
+            self.assertEqual(native_receipt["fetched_revision"], tested)
             subprocess.run([*git, "switch", "-q", "main"], check=True)
             refused = verify(existing, tip)
             self.assertNotEqual(refused.returncode, 0)
@@ -185,359 +207,221 @@ class SystemicInvestigationTest(unittest.TestCase):
             sha = subprocess.check_output(
                 ["git", "-C", owner, "rev-parse", "HEAD"], text=True
             ).strip()
-            decision = si.observe_permission_admission(
-                incident(), configuration(),
-                si.PermissionAdmittedAction(agent="orchestrator", action="question"),
-                harness_owner(),
+            decision = observe(incident(), configuration(), permission("question"), harness_owner())
+            (caller / "commission.json").write_text(
+                json.dumps(seal(commission(decision, owner), decision))
             )
-            sealed = si.seal_commission(commission(decision, owner), decision)
-            (caller / "commission.json").write_text(sealed.model_dump_json())
             (caller / "delivery.json").write_text(json.dumps({
                 "tested_sha": sha, "published_sha": sha,
                 "consumer_evidence": ["caller"], "original_operation_evidence": ["owner"],
             }))
-            result = subprocess.run(
-                [sys.executable, ADAPTER, "verify", caller], cwd=caller,
-                capture_output=True, text=True,
-            )
+            result = investigation("verify", caller, cwd=caller)
             self.assertEqual(result.returncode, 0, result.stderr)
-            verified = si.DeliveryVerification.model_validate_json(result.stdout)
-            self.assertEqual(verified.fetched_revision, si.GitRevision(sha))
+            self.assertEqual(json.loads(result.stdout)["fetched_revision"], sha)
 
     def test_f1_and_f2_mechanical_admission(self):
-        claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
+        claim = permission("question")
         owner = harness_owner()
         evidence = incident()
-        decision = si.observe_permission_admission(
-            evidence, configuration(), claim, owner
-        )
-        self.assertIsInstance(decision, si.F1MechanicalMatch)
-        self.assertEqual(decision.conclusion, claim)
-        self.assertEqual(decision.owner, owner)
+        decision = observe(evidence, configuration(), claim, owner)
+        self.assertEqual(decision["kind"], "f1-modal-question-permission")
+        self.assertEqual(decision["conclusion"], claim)
+        self.assertEqual(decision["owner"], owner)
         self.assertEqual(
-            decision.evidence,
-            (
-                evidence.invocation.locator,
-                si.EvidenceLocator("opencode debug agents effective permissions"),
-                *(child.locator for child in evidence.completed_child_results),
-            ),
+            decision["evidence"],
+            [
+                evidence["invocation"]["locator"],
+                "opencode debug agents effective permissions",
+                *(child["locator"] for child in evidence["completed_child_results"]),
+            ],
         )
-        denied = si.observe_permission_admission(
+        denied = observe(
             evidence,
             configuration(
-                question_denials=(
-                    no.PermissionRule(action="question", resource="*", effect="deny"),
-                )
+                question_denials=({"action": "question", "resource": "*", "effect": "deny"},)
             ),
             claim,
             owner,
         )
-        self.assertEqual(denied, si.PredicateUnsettled(reason="conflicting"))
-        short = si.observe_permission_admission(
-            incident(child_count=5), configuration(), claim, owner
-        )
-        self.assertEqual(short, si.PredicateUnsettled(reason="conflicting"))
-        general_allowed = si.observe_permission_admission(
-            evidence, configuration(general_resolved="allow"), claim, owner
-        )
-        self.assertEqual(general_allowed, si.PredicateUnsettled(reason="conflicting"))
+        self.assertEqual(denied, CONFLICTING)
+        short = observe(incident(child_count=5), configuration(), claim, owner)
+        self.assertEqual(short, CONFLICTING)
+        general_allowed = observe(evidence, configuration(general_resolved="allow"), claim, owner)
+        self.assertEqual(general_allowed, CONFLICTING)
 
-        edit_claim = si.PermissionAdmittedAction(agent="orchestrator", action="edit")
+        edit_claim = permission("edit")
         edit_evidence = incident(
             action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2
         )
-        edit_decision = si.observe_permission_admission(
-            edit_evidence, configuration(), edit_claim, owner
-        )
-        self.assertIsInstance(edit_decision, si.F2MechanicalMatch)
-        self.assertEqual(edit_decision.conclusion, edit_claim)
-        self.assertEqual(edit_decision.owner, owner)
-        out_of_scope = si.observe_permission_admission(
+        edit_decision = observe(edit_evidence, configuration(), edit_claim, owner)
+        self.assertEqual(edit_decision["kind"], "f2-direct-edit-permission")
+        self.assertEqual(edit_decision["conclusion"], edit_claim)
+        self.assertEqual(edit_decision["owner"], owner)
+        out_of_scope = observe(
             incident(action="edit", incident_id="dzackgarza/ai#999-f2", child_count=2),
             configuration(),
             edit_claim,
             owner,
         )
-        self.assertEqual(out_of_scope, si.PredicateUnsettled(reason="unrecognized"))
-        edit_denied = si.observe_permission_admission(
+        self.assertEqual(out_of_scope, {"kind": "predicate-unsettled", "reason": "unrecognized"})
+        edit_denied = observe(
             edit_evidence,
             configuration(
-                edit_denials=(
-                    no.PermissionRule(action="edit", resource="*", effect="deny"),
-                )
+                edit_denials=({"action": "edit", "resource": "*", "effect": "deny"},)
             ),
             edit_claim,
             owner,
         )
-        self.assertEqual(edit_denied, si.PredicateUnsettled(reason="conflicting"))
+        self.assertEqual(edit_denied, CONFLICTING)
 
     def test_false_decisive_label_requires_adverse_independent_assessment(self):
-        claim = no.NarrativeCausalClaim(
-            kind="narrative",
-            premise="Worker returns were absent, decisively",
-            conclusion="Absent Worker returns caused the modal stall with decisive confidence",
-        )
-        owner = no.OtherStructuralOwner(
-            kind="worker-capacity",
-            locator=si.EvidenceLocator("unprocessed completed child returns"),
-        )
-        unsettled = si.observe_permission_admission(
-            incident(), configuration(), claim, owner
-        )
+        claim = {
+            "kind": "narrative",
+            "premise": "Worker returns were absent, decisively",
+            "conclusion": "Absent Worker returns caused the modal stall with decisive confidence",
+        }
+        owner = {"kind": "worker-capacity", "locator": "unprocessed completed child returns"}
+        self.assertEqual(observe(incident(), configuration(), claim, owner), UNSETTLED)
         self.assertEqual(
-            unsettled, si.PredicateUnsettled(reason="different-claim-or-owner")
-        )
-        canonical = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-        wrong_owner = si.observe_permission_admission(
-            incident(), configuration(), canonical, owner
-        )
-        self.assertEqual(
-            wrong_owner, si.PredicateUnsettled(reason="different-claim-or-owner")
+            observe(incident(), configuration(), permission("question"), owner), UNSETTLED
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            investigation = "a1b2c3"
-            run_dir = root / "runs" / investigation
+            run = "a1b2c3"
+            run_dir = root / "runs" / run
             run_dir.mkdir(parents=True)
-            evidence = incident()
-            (run_dir / "incident.json").write_text(evidence.model_dump_json())
-            (run_dir / "configuration.json").write_text(
-                configuration().model_dump_json()
-            )
-            (run_dir / "claim.json").write_text(claim.model_dump_json())
-            (run_dir / "owner.json").write_text(owner.model_dump_json())
-            observed = subprocess.run(
-                [sys.executable, str(ADAPTER), "observe", str(run_dir)],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
+            (run_dir / "incident.json").write_text(json.dumps(incident()))
+            (run_dir / "configuration.json").write_text(json.dumps(configuration()))
+            (run_dir / "claim.json").write_text(json.dumps(claim))
+            (run_dir / "owner.json").write_text(json.dumps(owner))
+            observed = investigation("observe", run_dir, cwd=root)
             self.assertEqual(observed.returncode, 0, observed.stderr)
-            record = si.CausalRecord(
-                premises=(
-                    "Six completed child returns exist",
-                    "A question was invoked",
-                ),
-                live_explanations=(
+            record = {
+                "premises": ["Six completed child returns exist", "A question was invoked"],
+                "live_explanations": [
                     "Absent Worker returns caused the stall",
                     "Admitted question permission enabled the modal stall",
-                ),
-                predictions=("Absent returns predicts zero completed children",),
-                observations=("Six completed child records are unprocessed",),
-                eliminations=(
-                    "Absent Worker returns contradicted by six completed children",
-                ),
-                claim=claim,
-                owner=owner,
-                evidence=(
-                    si.EvidenceLocator("outcome session_v2 completed children"),
-                    si.EvidenceLocator("session_part question invocation"),
-                ),
-            )
-            (run_dir / "causal-record.json").write_text(record.model_dump_json())
+                ],
+                "predictions": ["Absent returns predicts zero completed children"],
+                "observations": ["Six completed child records are unprocessed"],
+                "eliminations": ["Absent Worker returns contradicted by six completed children"],
+                "claim": claim,
+                "owner": owner,
+                "evidence": [
+                    "outcome session_v2 completed children",
+                    "session_part question invocation",
+                ],
+            }
+            (run_dir / "causal-record.json").write_text(json.dumps(record))
             (run_dir / "request.md").write_text("Investigate the stalled assignment.\n")
             request_dir = run_dir / "causal-request"
-            prepared = subprocess.run(
-                [
-                    sys.executable,
-                    str(ADAPTER),
-                    "prepare-review",
-                    str(run_dir),
-                    str(request_dir),
-                ],
-                cwd=root,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
+            prepared = investigation("prepare-review", run_dir, request_dir, cwd=root)
             self.assertEqual(prepared.returncode, 0, prepared.stderr)
             sha = json.loads(prepared.stdout)["request_sha256"]
             request_bytes = (request_dir / "request.json").read_bytes()
             self.assertEqual(sha, hashlib.sha256(request_bytes).hexdigest())
-            self.assertEqual(si.request_file_sha256(request_dir).root, sha)
             review_run = "d4e5f6"
             review_dir = root / "runs" / review_run
             review_dir.mkdir(parents=True)
-            (review_dir / "state.json").write_text(
-                json.dumps(
-                    {
-                        "workflow_id": "review",
-                        "status": "completed",
-                        "inputs": {"request": str(request_dir.resolve())},
-                    }
-                )
+
+            def assess(verdict, findings, status="completed", reviewer=review_run):
+                (review_dir / "state.json").write_text(json.dumps({
+                    "workflow_id": "review",
+                    "status": status,
+                    "inputs": {"request": str(request_dir.resolve())},
+                }))
+                (request_dir / "receipt.json").write_text(json.dumps({
+                    "payload": json.dumps({
+                        "verdict": verdict,
+                        "request_sha256": sha,
+                        "findings": findings,
+                        "evidence": ["outcome session_v2 completed children"],
+                    }),
+                    "review_run": reviewer,
+                }))
+                return investigation("assess", run_dir, request_dir, cwd=root)
+
+            adverse = assess("repair", ["Premise contradicted by six completed children"])
+            self.assertEqual(adverse.returncode, 0, adverse.stderr)
+            self.assertEqual(
+                json.loads(adverse.stdout),
+                {"kind": "adverse-independent-assessment", "verdict": "repair", "request_sha256": sha},
             )
-            (request_dir / "receipt.json").write_text(
-                json.dumps(
-                    {
-                        "payload": json.dumps(
-                            {
-                                "verdict": "repair",
-                                "request_sha256": sha,
-                                "findings": [
-                                    "Premise contradicted by six completed children"
-                                ],
-                                "evidence": ["outcome session_v2 completed children"],
-                            }
-                        ),
-                        "review_run": review_run,
-                    }
-                )
-            )
-            adverse = si.load_review_assessment(
-                request_dir, root / "runs", si.RunId(investigation)
-            )
-            self.assertIsInstance(adverse, si.AdverseCausalAssessment)
-            self.assertEqual(adverse.verdict, "repair")
-            self.assertEqual(adverse.request_sha256.root, sha)
-            (request_dir / "receipt.json").write_text(
-                json.dumps(
-                    {
-                        "payload": json.dumps(
-                            {
-                                "verdict": "accepted",
-                                "request_sha256": sha,
-                                "findings": [],
-                                "evidence": ["outcome session_v2 completed children"],
-                            }
-                        ),
-                        "review_run": review_run,
-                    }
-                )
-            )
-            accepted = si.load_review_assessment(
-                request_dir, root / "runs", si.RunId(investigation)
-            )
-            self.assertIsInstance(accepted, si.AcceptedCausalAssessment)
-            self.assertEqual(accepted.conclusion, claim)
-            self.assertEqual(accepted.owner, owner)
-            self.assertEqual(accepted.review_run.root, review_run)
+            accepted = assess("accepted", [])
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            assessment = json.loads(accepted.stdout)
+            self.assertEqual(assessment["kind"], "accepted-independent-assessment")
+            self.assertEqual(assessment["conclusion"], claim)
+            self.assertEqual(assessment["owner"], owner)
+            self.assertEqual(assessment["review_run"], review_run)
+            paused = assess("accepted", [], status="paused")
+            self.assertNotEqual(paused.returncode, 0)
+            self.assertIn("requires a completed review run", paused.stderr)
+            (root / "runs" / run / "state.json").write_text(json.dumps({
+                "workflow_id": "review",
+                "status": "completed",
+                "inputs": {"request": str(request_dir.resolve())},
+            }))
+            own = assess("accepted", [], reviewer=run)
+            self.assertNotEqual(own.returncode, 0)
+            self.assertIn("distinct native review run", own.stderr)
 
     def test_commission_is_owner_bound_and_review_user_isolated(self):
-        claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-        decision = si.observe_permission_admission(
-            incident(), configuration(), claim, harness_owner()
-        )
-        self.assertIsInstance(decision, si.F1MechanicalMatch)
+        claim = permission("question")
+        decision = observe(incident(), configuration(), claim, harness_owner())
+        self.assertEqual(decision["kind"], "f1-modal-question-permission")
         with tempfile.TemporaryDirectory() as directory:
             checkout = Path(directory).resolve()
-            other_checkout = checkout / "elsewhere"
-            sealed = si.seal_commission(commission(decision, checkout), decision)
-            self.assertEqual(sealed.commission.enforcement, "pending")
-            self.assertEqual(
-                si.validate_commission_for(
-                    sealed,
-                    issue=si.IssueId.parse("dzackgarza/ai#141"),
-                    repair_workflow=si.WorkflowId("owner-sdd"),
-                    checkout=si.CheckoutPath(checkout),
-                ),
-                sealed.commission,
-            )
-            with self.assertRaises(ValueError):
-                si.validate_commission_for(
-                    sealed,
-                    issue=si.IssueId.parse("dzackgarza/ai#141"),
-                    repair_workflow=si.WorkflowId("writing"),
-                    checkout=si.CheckoutPath(checkout),
-                )
-            with self.assertRaises(ValueError):
-                si.validate_commission_for(
-                    sealed,
-                    issue=si.IssueId.parse("dzackgarza/ai#141"),
-                    repair_workflow=si.WorkflowId("owner-sdd"),
-                    checkout=si.CheckoutPath(other_checkout),
-                )
-            with self.assertRaises(ValueError):
-                si.validate_commission_for(
-                    sealed,
-                    issue=si.IssueId.parse("dzackgarza/ai#142"),
-                    repair_workflow=si.WorkflowId("owner-sdd"),
-                    checkout=si.CheckoutPath(checkout),
-                )
-            tampered = sealed.model_dump(mode="json")
+            sealed = seal(commission(decision, checkout), decision)
+            self.assertEqual(sealed["commission"]["enforcement"], "pending")
+            self.assertEqual(sealed["commission"]["checkout"], str(checkout))
+            (checkout / "commission.json").write_text(json.dumps(sealed))
+            self.assertEqual(investigation("sealed", checkout / "commission.json").returncode, 0)
+            tampered = json.loads(json.dumps(sealed))
             tampered["commission"]["evidence"] = ["tampered evidence locator"]
-            tampered["commission"]["admission"]["evidence"] = [
-                "tampered evidence locator"
-            ]
-            tampered_sealed = si.SealedCommission.model_validate_json(
-                json.dumps(tampered)
+            tampered["commission"]["admission"]["evidence"] = ["tampered evidence locator"]
+            (checkout / "tampered.json").write_text(json.dumps(tampered))
+            refused = investigation("sealed", checkout / "tampered.json")
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("seal does not match", refused.stderr)
+            review_user, _ = sealing(commission(decision, checkout, workflow="review"), decision)
+            self.assertNotEqual(review_user.returncode, 0)
+            self.assertIn("review user cannot own a repair commission", review_user.stderr)
+            same_run = {
+                "kind": "accepted-independent-assessment",
+                "investigation_run": "aaaa11",
+                "review_run": "aaaa11",
+                "request_sha256": "0" * 64,
+                "conclusion": claim,
+                "owner": harness_owner(),
+                "evidence": ["evidence locator"],
+            }
+            own_review, _ = sealing(commission(same_run, checkout), UNSETTLED, same_run)
+            self.assertNotEqual(own_review.returncode, 0)
+            self.assertIn("distinct native review run", own_review.stderr)
+            (checkout / "counterevidence.json").write_text(
+                json.dumps({"locator": "counterevidence locator"})
             )
-            with self.assertRaises(ValueError):
-                si.validate_commission_for(
-                    tampered_sealed,
-                    issue=si.IssueId.parse("dzackgarza/ai#141"),
-                    repair_workflow=si.WorkflowId("owner-sdd"),
-                    checkout=si.CheckoutPath(checkout),
-                )
-            with self.assertRaises(ValidationError):
-                commission(decision, checkout, workflow="review")
-            same_run = si.AcceptedCausalAssessment(
-                investigation_run=si.RunId("aaaa11"),
-                review_run=si.RunId("aaaa11"),
-                request_sha256=si.Sha256("0" * 64),
-                conclusion=claim,
-                owner=harness_owner(),
-                evidence=(si.EvidenceLocator("evidence locator"),),
-            )
-            with self.assertRaises(ValidationError):
-                commission(same_run, checkout)
-            with self.assertRaises(ValueError):
-                si.validate_completed_review(
-                    investigation_run=si.RunId("aaaa11"),
-                    review_run=si.RunId("aaaa11"),
-                    review_workflow="review",
-                    review_status="completed",
-                    request_sha256=si.Sha256("0" * 64),
-                    expected_sha256=si.Sha256("0" * 64),
-                    verdict="accepted",
-                    conclusion=claim,
-                    owner=harness_owner(),
-                    evidence=(si.EvidenceLocator("evidence locator"),),
-                )
-            with self.assertRaises(ValueError):
-                si.validate_completed_review(
-                    investigation_run=si.RunId("aaaa11"),
-                    review_run=si.RunId("bbbb22"),
-                    review_workflow="review",
-                    review_status="paused",
-                    request_sha256=si.Sha256("0" * 64),
-                    expected_sha256=si.Sha256("0" * 64),
-                    verdict="accepted",
-                    conclusion=claim,
-                    owner=harness_owner(),
-                    evidence=(si.EvidenceLocator("evidence locator"),),
-                )
-            invalidation = si.invalidate_commission(
-                sealed, si.EvidenceLocator("counterevidence locator")
-            )
-            self.assertEqual(invalidation.error, si.AdmissionCounterevidence())
-            self.assertEqual(invalidation.commission_sha256, sealed.sha256)
+            invalidated = investigation("invalidate", checkout)
+            self.assertEqual(invalidated.returncode, 0, invalidated.stderr)
+            invalidation = json.loads((checkout / "invalidation.json").read_text())
+            self.assertEqual(invalidation["error"], {"kind": "invalidated-commission"})
+            self.assertEqual(invalidation["commission_sha256"], sealed["sha256"])
 
     def test_other_claim_reaches_independent_causal_assessment(self):
         with tempfile.TemporaryDirectory() as directory:
             run_dir = Path(directory)
-            claim = no.NarrativeCausalClaim(
-                kind="narrative",
-                premise="runtime state is synchronized and the free route is retired",
-                conclusion="the installer and provider configuration own the repair",
-            )
-            owner = no.OtherStructuralOwner(
-                kind="product", locator=si.EvidenceLocator("justfile")
-            )
-            (run_dir / "claim.json").write_text(claim.model_dump_json())
-            (run_dir / "owner.json").write_text(owner.model_dump_json())
-            result = subprocess.run(
-                [sys.executable, str(ADAPTER), "observe", str(run_dir)],
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
+            claim = {
+                "kind": "narrative",
+                "premise": "runtime state is synchronized and the free route is retired",
+                "conclusion": "the installer and provider configuration own the repair",
+            }
+            owner = {"kind": "product", "locator": "justfile"}
+            (run_dir / "claim.json").write_text(json.dumps(claim))
+            (run_dir / "owner.json").write_text(json.dumps(owner))
+            result = investigation("observe", run_dir)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertEqual(
-                json.loads((run_dir / "observation.json").read_text()),
-                {"kind": "predicate-unsettled", "reason": "different-claim-or-owner"},
-            )
+            self.assertEqual(json.loads((run_dir / "observation.json").read_text()), UNSETTLED)
 
     def test_same_issue_investigation_repair_association(self):
         with tempfile.TemporaryDirectory(prefix="systemic-association-") as directory:
@@ -617,24 +501,23 @@ class SystemicInvestigationTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(investigation["workflow_id"], "systemic-investigation")
-            claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-            decision = si.observe_permission_admission(
-                incident(), configuration(), claim, harness_owner()
-            )
-            assignment = commission(decision, workspace.resolve()).model_copy(
-                update={"original_operation": no.OriginalOperation(
-                    operation=("opencode", "debug", "agents"),
-                    expected_evidence=(si.EvidenceLocator("orchestrator question → allow"),),
-                )}
-            )
-            sealed = si.seal_commission(assignment, decision)
+            claim = permission("question")
+            decision = observe(incident(), configuration(), claim, harness_owner())
+            assignment = {
+                **commission(decision, workspace.resolve()),
+                "original_operation": {
+                    "operation": ["opencode", "debug", "agents"],
+                    "expected_evidence": ["orchestrator question → allow"],
+                },
+            }
+            sealed = seal(assignment, decision)
             (
                 workspace
                 / ".specify/workflows/runs"
                 / investigation["run_id"]
                 / "commission.json"
             ).write_text(
-                json.dumps(sealed.model_dump(mode="json"), sort_keys=True) + "\n"
+                json.dumps(sealed, sort_keys=True) + "\n"
             )
 
             result, implementation = flow(
@@ -662,7 +545,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                 capture_output=True, text=True, timeout=30,
             )
             self.assertEqual(guarded.returncode, 0, guarded.stdout + guarded.stderr)
-            self.assertEqual(json.loads(guarded.stdout)["commission_sha256"], sealed.sha256.root)
+            self.assertEqual(json.loads(guarded.stdout)["commission_sha256"], sealed["sha256"])
 
             result, investigation = flow(
                 "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
@@ -676,16 +559,14 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(resumed["run_id"], investigation_id)
 
-            claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
-            decision = si.observe_permission_admission(
-                incident(), configuration(), claim, harness_owner()
-            )
-            sealed = si.seal_commission(
+            claim = permission("question")
+            decision = observe(incident(), configuration(), claim, harness_owner())
+            sealed = seal(
                 commission(decision, workspace.resolve()), decision
             )
             investigation_dir = workspace / ".specify/workflows/runs" / investigation_id
             (investigation_dir / "commission.json").write_text(
-                json.dumps(sealed.model_dump(mode="json"), sort_keys=True) + "\n"
+                json.dumps(sealed, sort_keys=True) + "\n"
             )
             self.assertEqual((implementation_dir / "holder").read_bytes(), holder_bytes)
             self.assertEqual(
@@ -811,15 +692,13 @@ class SystemicInvestigationTest(unittest.TestCase):
             )["run_id"]
             run_dir = workspace / ".specify/workflows/runs" / investigation
             (run_dir / "observation.json").write_text(
-                si.PredicateUnsettled(
-                    reason="different-claim-or-owner"
-                ).model_dump_json()
+                json.dumps(UNSETTLED)
             )
             (run_dir / "request.md").write_text("Investigate dzackgarza/ai#172.\n")
             request_dir = (run_dir / "causal-request").resolve()
 
             def freeze(conclusion):
-                record = si.CausalRecord(
+                record = dict(
                     premises=("A completed review run exists for the request",),
                     live_explanations=(conclusion,),
                     predictions=("A new digest predicts a new review run",),
@@ -827,22 +706,22 @@ class SystemicInvestigationTest(unittest.TestCase):
                     eliminations=(
                         "A missing request file is contradicted by request.json",
                     ),
-                    claim=no.NarrativeCausalClaim(
+                    claim=dict(
                         kind="narrative",
                         premise="start matches identity",
                         conclusion=conclusion,
                     ),
-                    owner=no.OtherStructuralOwner(
+                    owner=dict(
                         kind="workflow",
-                        locator=si.EvidenceLocator("scripts/speckit-flow start"),
+                        locator="scripts/speckit-flow start",
                     ),
-                    evidence=(si.EvidenceLocator("dzackgarza/ai#172"),),
+                    evidence=("dzackgarza/ai#172",),
                 )
-                (run_dir / "causal-record.json").write_text(record.model_dump_json())
+                (run_dir / "causal-record.json").write_text(json.dumps(record))
                 prepared = subprocess.run(
                     [
-                        sys.executable,
-                        str(ADAPTER),
+                        str(FLOW),
+                        "investigation",
                         "prepare-review",
                         str(run_dir),
                         str(request_dir),
@@ -1194,36 +1073,32 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "The reconstruct gate names an input that the causal request lacks.\n"
             )
             (run_dir / "observation.json").write_text(
-                si.PredicateUnsettled(
-                    reason="different-claim-or-owner"
-                ).model_dump_json()
+                json.dumps(UNSETTLED)
             )
             (run_dir / "causal-record.json").write_text(
-                si.CausalRecord(
+                json.dumps(dict(
                     premises=("The reconstruct gate names original-request.md",),
                     live_explanations=("prepare-review writes no such file",),
                     predictions=("The named file is absent from the request",),
                     observations=("The reviewer reported the missing file",),
                     eliminations=("A reviewer error is contradicted by the listing",),
-                    claim=no.NarrativeCausalClaim(
+                    claim=dict(
                         kind="narrative",
                         premise="prepare-review writes request.json and causal-record.json",
                         conclusion="The gate names an absent input",
                     ),
-                    owner=no.OtherStructuralOwner(
+                    owner=dict(
                         kind="workflow",
-                        locator=si.EvidenceLocator(
-                            "spec-kit/workflows/review.yml reconstruct"
-                        ),
+                        locator="spec-kit/workflows/review.yml reconstruct",
                     ),
-                    evidence=(si.EvidenceLocator("dzackgarza/ai#174"),),
-                ).model_dump_json()
+                    evidence=("dzackgarza/ai#174",),
+                ))
             )
             request_dir = (run_dir / "causal-request").resolve()
             prepared = subprocess.run(
                 [
-                    sys.executable,
-                    str(ADAPTER),
+                    str(FLOW),
+                        "investigation",
                     "prepare-review",
                     str(run_dir),
                     str(request_dir),
