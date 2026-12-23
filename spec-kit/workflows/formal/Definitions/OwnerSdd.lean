@@ -462,6 +462,7 @@ def workflow : Workflow := {
               run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
             },
             .shell "install-delivered" {
+              timeout := some 7200,
               run := "if just --show install >/dev/null 2>&1; then just install; fi"
             }
           ] []

@@ -1107,6 +1107,7 @@ steps:
         - id: install-delivered
           type: shell
           strict: true
+          timeout: 7200
           run: if just --show install >/dev/null 2>&1; then just install; fi
     - id: deliver-if-converged
       type: if

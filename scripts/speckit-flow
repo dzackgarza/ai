@@ -47,7 +47,7 @@ WORKFLOW_DIGESTS = {
     "hourly-github-implementation": "a544874111019259b3113ef10dc1fd1b8d92f4604afe1b3cab089ad66695020e",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator": "9b20a3546f7b06c0400257aec92a58b2b72862fbf96cacdb68a30eba230f8636",
-    "owner-sdd": "1f0dc18e4495e23ab3fe5deb3ce904a88012b62628a90bb0e6707dae42fa319b",
+    "owner-sdd": "167b74569ae727db3a5f2381b639ed29dffdc3a74240a9d5f43fbe15a75a12b2",
     "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
@@ -991,6 +991,11 @@ def handovers(directory: Path) -> int:
     return 0
 
 
+def repeats_failure(directory: Path) -> bool:
+    repeats = directory / "failed-resumes"
+    return repeats.is_file() and int(repeats.read_text()) >= HANDOVERS
+
+
 def step_name(step_id: str) -> str:
     parts = step_id.split(":")
     return parts[1] if len(parts) == 3 else step_id
@@ -1054,7 +1059,7 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
             entry["state"] = "unsettled"
         elif name in EXHAUSTION_STEPS:
             entry["state"] = "exhausted"
-        elif (directory / "failed-resumes").is_file() and int((directory / "failed-resumes").read_text()) >= HANDOVERS:
+        elif repeats_failure(directory):
             entry["state"] = "stuck"
         else:
             entry["state"] = "failed"
@@ -2745,7 +2750,10 @@ def main() -> None:
                     if not unpublished and not unselected and not correction and not (
                         predecessor["workflow_id"] == args.workflow
                         and predecessor["status"] == "failed"
-                        and predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                        and (
+                            predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                            or repeats_failure(run_directory(args.supersede))
+                        )
                     ):
                         raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
                 elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator", "disk-repair"}:

@@ -164,6 +164,36 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 )
                 self.assertEqual((run / "workflow.yml").read_bytes(), original)
 
+    def test_run_whose_native_step_repeats_its_failure_gets_a_linked_successor(self):
+        env, _, _ = self.enrolled_feature()
+        identity = "fixture repeated failure"
+        self.commission(identity, "owner-sdd", env=env)
+        result, state = self.flow("start", identity, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        predecessor = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / predecessor
+        result, state = self.flow(
+            "advance", predecessor, state["occurrence_id"], "source", env=env
+        )
+        (self.workspace / "rejected.txt").write_text("fails the commit check\n")
+        self.git("add", "rejected.txt")
+        (run / "commit-message.txt").write_text("T001 Write first.txt\n")
+        result, state = self.flow(
+            "advance", predecessor, state["occurrence_id"], "task_done", env=env
+        )
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        succeed = ("start", "--workflow", "owner-sdd", "--supersede", predecessor)
+        result, _ = self.flow(*succeed, identity, env=env)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        for _ in range(2):
+            result, state = self.flow("resume", predecessor, env=env)
+            self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
+        result, successor = self.flow(*succeed, identity, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(successor["supersedes"], predecessor)
+        result, recovered = self.flow("next", predecessor, env=env)
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+
     def test_a_writing_run_at_intake_passes_to_the_workflow_its_intake_names(self):
         identity = "transfer a supplied manuscript"
         investigation = self.commission(identity, "writing")

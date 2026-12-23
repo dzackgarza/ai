@@ -303,6 +303,7 @@ _accept-049-t002:
     run_case unit-lands-peer just test-speckit-recovery OwnerWorkflowGateTest.test_unit_lands_when_another_writer_publishes_first
     run_case ordered-units just test-speckit-recovery OwnerWorkflowGateTest.test_workflow_commits_and_pushes_each_task_unit_in_order
     run_case exhausted-writing just test-speckit-recovery OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
+    run_case repeated-failure just test-speckit-recovery OwnerWorkflowGateTest.test_run_whose_native_step_repeats_its_failure_gets_a_linked_successor
     run_case landed-waits just test-speckit-recovery OwnerWorkflowGateTest.test_landed_task_unit_waits_for_the_next_unit
     run_case too-large just test-speckit-recovery OwnerWorkflowGateTest.test_too_large_unit_stops_implementation_until_its_decomposition_completes
     run_case planning-flaw just test-speckit-recovery OwnerWorkflowGateTest.test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor
