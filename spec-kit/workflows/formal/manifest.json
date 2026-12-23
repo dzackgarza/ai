@@ -210,7 +210,7 @@
     "build.py": "a9bc8c83c9e224c9af6b67976b4423e057fe281707187e4a71001aa871bd84ae",
     "check.sh": "09ddb4efd72ac12fffb65a7ddaf71ed65783de7d0d2ceda5072b9721346e05cb",
     "lakefile.toml": "7d7a4ac3957eb25f56245dcd4a52c0efe38d07102475f8a74542db04bdab3cdb",
-    "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
+    "lean-toolchain": "dd887f346b2068798cec33dc94cd7c82c7c461a4e01f57dcc353f35f8a565c24",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }
 }
