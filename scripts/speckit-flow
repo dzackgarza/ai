@@ -44,7 +44,7 @@ WORKFLOW_DIGESTS = {
     "decompose": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
     "disk-repair": "bdf1da9e72145a1b9a38edc6bfeddde968906b697b7d6a8b1a64dae2dc313701",
     "drive-agent": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
-    "hourly-github-implementation": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
+    "hourly-github-implementation": "a544874111019259b3113ef10dc1fd1b8d92f4604afe1b3cab089ad66695020e",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator": "4ecb1eb53d899aa6f240de641abae030fe1328c74461f5ce46c8323a0a568f16",
     "owner-sdd": "e2a3035aa2ffc09f922514ff0374551d1b8ca79b1042223a7519940ca01d5c32",

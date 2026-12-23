@@ -1,6 +1,7 @@
 import Lean.Data.Json
 import Cycle
 import Disk
+import Hourly
 import Ordered
 import Recovery
 import Supervision
@@ -67,10 +68,10 @@ def decisions : List (String × (Json → Except String Json)) :=
 
 def accountCycle (root : System.FilePath) : IO UInt32 := do
   let read := fun (name : String) => do IO.ofExcept (Json.parse (← IO.FS.readFile (root / name)))
-  let steps := Cycle.get (← read "state.json") "step_results"
+  let steps := Wire.get (← read "state.json") "step_results"
   let data := fun (step : String) =>
-    let entry := Cycle.get steps step
-    if Cycle.get entry "status" == .str "completed" then Cycle.get (Cycle.get entry "output") "data" else .null
+    let entry := Wire.get steps step
+    if Wire.get entry "status" == .str "completed" then Wire.get (Wire.get entry "output") "data" else .null
   let work ← if ← (root / "work.json").pathExists then read "work.json" else pure .null
   let input := Json.mkObj [
     ("plan", ← read "plan.json"), ("facts", ← read "facts.json"), ("checked", data "check-actions"),
@@ -83,13 +84,13 @@ def accountCycle (root : System.FilePath) : IO UInt32 := do
     let temporary := root / "continuations.tmp"
     IO.FS.writeFile temporary account.compress
     IO.FS.rename temporary (root / "continuations.json")
-    let records := Cycle.entries account
+    let records := Wire.entries account
     let named := fun (outcomes : List String) => toJson
-      ((records.filter fun (_, r) => outcomes.contains (Cycle.text (Cycle.get r "outcome"))).map Prod.fst)
+      ((records.filter fun (_, r) => outcomes.contains (Wire.text (Wire.get r "outcome"))).map Prod.fst)
     IO.println (Json.mkObj [
       ("actions", named ["delivered", "performed"]),
       ("recorded", named ["paused", "obstacle", "unresolved"]),
-      ("evidenced_pause", toJson (records.any fun (_, r) => Cycle.get r "outcome" == .str "paused")),
+      ("evidenced_pause", toJson (records.any fun (_, r) => Wire.get r "outcome" == .str "paused")),
       ("continuations", toJson (records.map Prod.fst))]).compress
     return 0
 
@@ -110,6 +111,7 @@ def main : List String → IO UInt32
       return 0
   | ["account-cycle", root] => OpenMath.Flow.accountCycle root
   | "disk" :: arguments => OpenMath.Disk.main arguments
+  | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

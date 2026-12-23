@@ -98,7 +98,7 @@ steps:
       output_format: json
       env:
         HOURLY_RUN_ID: '{{ context.run_id }}'
-      run: python3 "$HOME/ai/spec-kit/workflows/hourly-implementation.py" bind "$HOURLY_RUN_ID"
+      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" hourly bind "$HOURLY_RUN_ID"'
     - id: invalid-binding
       type: if
       condition: '{{ steps.bind.output.data.ready != true }}'
@@ -177,7 +177,7 @@ steps:
               output_format: json
               env:
                 HOURLY_RUN_ID: '{{ context.run_id }}'
-              run: python3 "$HOME/ai/spec-kit/workflows/hourly-implementation.py" verify "$HOURLY_RUN_ID"
+              run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" hourly verify "$HOURLY_RUN_ID"'
             - id: invalid-delivery
               type: if
               condition: '{{ steps.verify-publication.output.data.verified != true }}'
@@ -223,7 +223,7 @@ steps:
           output_format: json
           env:
             HOURLY_RUN_ID: '{{ context.run_id }}'
-          run: python3 "$HOME/ai/spec-kit/workflows/hourly-implementation.py" defer "$HOURLY_RUN_ID"
+          run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" hourly defer "$HOURLY_RUN_ID"'
       - id: settle-delivery
         type: if
         condition: '{{ steps.prepare.output.choice == ''prepared'' and steps.execute.output.choice == ''submitted''

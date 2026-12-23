@@ -41,7 +41,7 @@ def workflow : Workflow := {
           env := [
             ("HOURLY_RUN_ID", "{{ context.run_id }}")
           ],
-          run := "python3 \"$HOME/ai/spec-kit/workflows/hourly-implementation.py\" bind \"$HOURLY_RUN_ID\""
+          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" hourly bind \"$HOURLY_RUN_ID\""
         },
         .branch "invalid-binding" (condition! "{{ steps.bind.output.data.ready != true }}") [
           .gate "reselect" {
@@ -72,7 +72,7 @@ def workflow : Workflow := {
                   env := [
                     ("HOURLY_RUN_ID", "{{ context.run_id }}")
                   ],
-                  run := "python3 \"$HOME/ai/spec-kit/workflows/hourly-implementation.py\" verify \"$HOURLY_RUN_ID\""
+                  run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" hourly verify \"$HOURLY_RUN_ID\""
                 },
                 .branch "invalid-delivery" (condition! "{{ steps.verify-publication.output.data.verified != true }}") [
                   .gate "repair-verification" {
@@ -96,7 +96,7 @@ def workflow : Workflow := {
               env := [
                 ("HOURLY_RUN_ID", "{{ context.run_id }}")
               ],
-              run := "python3 \"$HOME/ai/spec-kit/workflows/hourly-implementation.py\" defer \"$HOURLY_RUN_ID\""
+              run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" hourly defer \"$HOURLY_RUN_ID\""
             }
           ] [],
           .branch "settle-delivery" (condition! "{{ steps.prepare.output.choice == 'prepared' and steps.execute.output.choice == 'submitted' and steps.verify-publication.output.data.verified == true }}") [

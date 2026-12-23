@@ -5,6 +5,7 @@ defaultTargets = ["Workflows"]
 name = "Workflows"
 roots = [
   "Guards",
+  "Wire",
   "Machine",
   "Author",
   "Progress",
@@ -27,6 +28,7 @@ roots = [
   "Discharge",
   "Cycle",
   "Disk",
+  "Hourly",
   "Extension",
   "Expressions",
   "Replay",
@@ -42,6 +44,7 @@ roots = [
 ]
 globs = [
   "Guards",
+  "Wire",
   "Machine",
   "Author",
   "Progress",
@@ -64,6 +67,7 @@ globs = [
   "Discharge",
   "Cycle",
   "Disk",
+  "Hourly",
   "Extension",
   "Expressions",
   "Replay",

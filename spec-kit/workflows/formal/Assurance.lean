@@ -2,6 +2,7 @@ import Lean
 import System
 import Cycle
 import Disk
+import Hourly
 import Discharge
 import Handoffs
 
@@ -228,8 +229,11 @@ def register : List Finding := [
     "Publication and installation name their respective issuers. Credential availability is external.",
     [``OpenMath.Evidence.checked_before_publication, ``OpenMath.Evidence.Accepted.authenticated_source]⟩,
   ⟨71, "A local commit, published repair and original remote effect are separate predicates.",
-    "Publication, installation and consumer success are distinct required observations.",
-    [``OpenMath.Evidence.no_premature_acceptance, ``OpenMath.Evidence.checked_before_publication]⟩,
+    "Publication, installation and consumer success are distinct required observations. An hourly implementation is verified only when its clean local checkout, its open pull request and the remote branch hold the same tested commit.",
+    [``OpenMath.Evidence.no_premature_acceptance, ``OpenMath.Evidence.checked_before_publication,
+     ``OpenMath.Hourly.local_commit, ``OpenMath.Hourly.delivered_commit, ``OpenMath.Hourly.existing_pull_advanced,
+     ``OpenMath.Hourly.existing_pull_reused, ``OpenMath.Hourly.bound_is_open, ``OpenMath.Hourly.fresh_is_new,
+     ``OpenMath.Hourly.locator_canonical]⟩,
   ⟨72, "Publication and deployment must refer to the same accepted revision.",
     "The candidate is identical at review, publication and installation.",
     [``OpenMath.Evidence.checked_before_publication, ``OpenMath.Evidence.amendment_invalidates]⟩,

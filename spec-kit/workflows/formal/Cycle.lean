@@ -1,5 +1,5 @@
 import Std
-import Lean.Data.Json
+import Wire
 
 namespace OpenMath.Cycle
 
@@ -69,31 +69,7 @@ def Outcome.name : Outcome → String
   | .delivered => "delivered" | .unresolved => "unresolved"
   | .performed => "performed" | .obstacle => "obstacle" | .paused => "paused"
 
-open Lean
-
-def get (value : Json) (key : String) : Json := (value.getObjVal? key).toOption.getD .null
-
-def text : Json → String
-  | .str s => s
-  | _ => ""
-
-def truthy : Json → Bool
-  | .null => false
-  | .bool b => b
-  | .str s => !s.isEmpty
-  | .arr a => !a.isEmpty
-  | .obj o => !o.isEmpty
-  | .num n => n.mantissa != 0
-
-def entries : Json → List (String × Json)
-  | .obj o => o.toList
-  | _ => []
-
-def rows : Json → List Json
-  | .arr a => a.toList
-  | _ => []
-
-def blank (s : String) : Bool := s.trimAscii.isEmpty
+open Lean Wire
 
 def require (ok : Bool) (detail : String) : Except String Unit :=
   if ok then pure () else throw detail
