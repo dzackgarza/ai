@@ -157,8 +157,16 @@ When driving the OpenMath research fleet, read
 from that authoritative checkout on every wakeup, even when the session is
 in an older worktree. Enter the native `openmath-orchestrator` run through
 that entry point before fleet action. Its pending stage owns the next
-decision; resume it across wakeups and compaction. The general execution
-loop below does not replace that workflow.
+decision. Continue that run through compaction within the same session.
+At a new wake use the documented start command once. It supersedes the
+ended session's stale snapshot and collects current facts.
+
+The cycle owns its evidence files. Use bounded local `general` subagents
+for the writes requested at answer, recover and host-work. Give them the exact
+current run directory and permitted output, and check the saved evidence.
+Their scope excludes selecting actions, advancing gates, contacting fleet
+chats or doing research assignments. Only the native cycle selects and
+dispatches work. The general execution loop below does not apply here.
 
 Keep the one existing OpenMath driver and its configured wakeup. Do not
 create another timer or drive its workers through the generic subagent

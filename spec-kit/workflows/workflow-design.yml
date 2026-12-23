@@ -2,9 +2,8 @@ schema_version: '1.0'
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.4.0
-  description: Ground a workflow intervention in recorded cases and check delivery against its agreed
-    scope.
+  version: 1.4.1
+  description: Ground a workflow intervention in recorded cases and check delivery against its agreed scope.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -58,12 +57,7 @@ steps:
   - framed
   - reject
   on_reject: retry
-- id: design
-  type: do-while
-  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
-    or steps.evaluate.output.choice == ''revise'' }}'
-  max_iterations: 3
-  steps:
+- steps:
   - id: authority
     type: shell
     strict: true
@@ -120,8 +114,8 @@ steps:
     strict: true
     output_format: json
     env:
-      RUN: '{{ context.run_id }}'
       DOCUMENT: research.md
+      RUN: '{{ context.run_id }}'
     run: |-
       python3 - <<'PYTHON'
       import json, os
@@ -174,8 +168,8 @@ steps:
     strict: true
     output_format: json
     env:
-      RUN: '{{ context.run_id }}'
       DOCUMENT: spec.md
+      RUN: '{{ context.run_id }}'
     run: |-
       python3 - <<'PYTHON'
       import json, os
@@ -234,9 +228,9 @@ steps:
     strict: true
     output_format: json
     env:
-      RUN: '{{ context.run_id }}'
       DOCUMENT: plan.md
       RESEARCH: '{{ steps.observations.output.data.path }}'
+      RUN: '{{ context.run_id }}'
     run: |-
       python3 - <<'PYTHON'
       import json, os
@@ -302,6 +296,8 @@ steps:
 
         Supply the lesson in the prompt at the moment of choice. Enforce observable conditions with a native guard. A delivery to author A cannot discharge a failed check for author B. Bind the affected assignment and inspect every exit, retry, wait and failed remedy. Keep the original acceptance and worker authority. Use the planner for decomposition and the shared owner for a common prerequisite. For separate implementation work use its owning workflow.
 
+        Author every shared workflow in spec-kit/workflows/formal/Definitions/*.lean. Run just generate-workflows, include the generated YAML and manifest with the source, then run just check-workflow-proofs.
+
         Check the caller and recorded case using the native engine. Stop when the permitted action is clear. More replay cannot tell whether recovery got faster. Deliver the definition and entry point. Choose replan if the premise or target changed.
 
         {{ steps.proposal.output.data.content }}
@@ -314,8 +310,7 @@ steps:
       on_reject: retry
   - id: ready-for-use
     type: if
-    condition: '{{ steps.plan.output.choice == ''reuse'' or steps.implement.output.choice == ''delivered''
-      }}'
+    condition: '{{ steps.plan.output.choice == ''reuse'' or steps.implement.output.choice == ''delivered'' }}'
     then:
     - id: bind
       type: gate
@@ -333,11 +328,11 @@ steps:
       strict: true
       output_format: json
       env:
-        RUN: '{{ context.run_id }}'
-        NAME: '{{ steps.proposal.output.data.name }}'
         DECISION: '{{ steps.proposal.output.data.decision }}'
         DIGEST: '{{ steps.proposal.output.data.digest }}'
+        NAME: '{{ steps.proposal.output.data.name }}'
         ROUTE: '{{ steps.plan.output.choice }}'
+        RUN: '{{ context.run_id }}'
       run: |-
         python3 - <<'PYTHON'
         import json, os
@@ -409,8 +404,8 @@ steps:
       strict: true
       output_format: json
       env:
-        RUN: '{{ context.run_id }}'
         DOCUMENT: research.md
+        RUN: '{{ context.run_id }}'
       run: |-
         python3 - <<'PYTHON'
         import json, os
@@ -428,17 +423,22 @@ steps:
             raise SystemExit(f"Commit the current {path} before continuing")
         print(json.dumps(dict(path=str(path), revision=rev, content=content)))
         PYTHON
+  id: design
+  type: do-while
+  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice
+    == ''revise'' }}'
+  max_iterations: 3
 - id: incomplete-delivery
   type: if
-  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'')
-    or steps.evaluate.output.choice == ''revise'' }}'
+  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice
+    == ''revise'' }}'
   then:
   - id: reconsider
     type: gate
     verdict_input: reconsider_result
-    message: Identify which deliverable or required check still fails. Use the existing planning owner
-      for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work
-      and its actual checks before closing. Assess future behaviour during ordinary use.
+    message: Identify which deliverable or required check still fails. Use the existing planning owner for decomposition
+      or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before
+      closing. Assess future behaviour during ordinary use.
     options:
     - resolved
     - reject

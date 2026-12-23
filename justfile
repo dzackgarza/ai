@@ -106,6 +106,13 @@ test-native-unit-acceptance:
     binding=".specify/workflows/runs/$SPECKIT_GIT_RUN/binding.json"
     tasks=$(sed -n 's/^Spec-Kit-Tasks: //p' "$message_file")
     if [[ -z "$tasks" && ! -f "$binding" ]]; then
+        state=".specify/workflows/runs/$SPECKIT_GIT_RUN/state.json"
+        if [[ -f "$state" ]]; then
+            owner=$(jq -r '.inputs.work_unit' "$state")
+            if [[ "$owner" == "dzackgarza/ai#128" ]]; then
+                just _accept-shared-host-repair
+            fi
+        fi
         exit 0
     fi
     [[ -n "$tasks" ]] || {
@@ -135,6 +142,7 @@ test-native-unit-acceptance:
     if [[ "$feature" == "specs/000-feedback-loop" ]]; then
         case "$tasks" in
             T004) just _accept-000-t004 ;;
+            T011) just _accept-000-t011 ;;
         esac
         exit 0
     fi
@@ -181,11 +189,56 @@ _accept-000-t004:
     run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
     run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
     run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
+    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+    run_case native-failure-output just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
+
+[private]
+_accept-000-t011:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T011-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case cut-publishes-finalized-runs just test-native-timing-publication NativeTimingPublicationTest.test_cut_publishes_finalized_runs
+    run_case cut-includes-other-run-and-worktree-records just test-native-timing-publication NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records
+    run_case listed-paths-exclude-published-records just test-native-timing-publication NativeTimingPublicationTest.test_listed_paths_exclude_published_records
+    run_case post-cut-hook-records-stay-pending just test-native-timing-publication NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending
+    run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
+    run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
+    run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
+    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
+    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
+    run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
+    run_case published-head-skips-the-push just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_published_head_skips_the_push
+    run_case outgoing-commit-pushes-through-the-hook just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook
 
 [private]
 _accept-shared-host-repair:
-    @just test-reclaim
-    @just test-install-delivered-source
+    #!/usr/bin/env python3
+    import subprocess
+    import sys
+    import unittest
+    sys.path.insert(0, "scripts/tests")
+    from test_reclaim import ReclaimTest
+    from test_install_delivered_source import InstallDeliveredSourceTest
+
+    for recipe, suite in (("test-reclaim", ReclaimTest), ("test-install-delivered-source", InstallDeliveredSourceTest)):
+        for name in unittest.defaultTestLoader.getTestCaseNames(suite):
+            command = ["just", recipe, f"{suite.__name__}.{name}"]
+            print(*command, flush=True)
+            subprocess.run(command, check=True)
 
 [private]
 _accept-049-t001:
@@ -426,8 +479,7 @@ test-push:
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
 [private]
 test-ci: build check-plan-task-dirs test
-    @just --justfile {{ justfile() }} test-reclaim
-    @just --justfile {{ justfile() }} test-install-delivered-source
+    @just --justfile {{ justfile() }} _accept-shared-host-repair
     @python3 ~/ai-review-ci/scripts/ci-triage.py docs-and-configs --caller-check python-lint lint-python --caller-check typescript-lint lint-js --caller-check python-types mypy
 
 [doc("Install all symlinks and environment variables")]
@@ -590,6 +642,7 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
+    python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
@@ -661,6 +714,10 @@ test-publication-config-boundary:
 test-task-bound-commits case="":
     @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
+[doc("Exercise native Git publication of timing records or one exact case.")]
+test-native-timing-publication case="":
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/spec-kit/workflows/test_native_timing_publication.py" {{ case }}
+
 [doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
 test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
     @timeout --signal=TERM --kill-after=5s 750s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
@@ -713,7 +770,26 @@ test-install-managed-trash case="":
 test-openmath-cycle-reap case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
 
-[doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
+[doc("Compile the Lean catalogue, prove its obligations, and regenerate the shared native definitions and dispatch declarations.")]
+generate-workflows:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" generate
+
+[doc("Check an offline JSON workflow trace on stdin with the Lean transition kernel.")]
+replay-workflow:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" replay
+
+[doc("Check all authored definitions, Lean certificates, native parser round trips and generated files.")]
+check-workflow-definitions:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
+    "$parser" "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" check
+
+[doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
+check-workflow-proofs: check-allocator-model check-orchestrator-model
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh"
+
+[doc("Model-check the allocator with TLC: Allocator and Independent pass; each other config is a witness that the property fails without its mechanism.")]
 check-allocator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -723,11 +799,11 @@ check-allocator-model:
         curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
     fi
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
-    cd "{{ repo }}/spec-kit/workflows/allocator"
+    cd "{{ justfile_directory() }}/spec-kit/workflows/allocator"
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
+    for row in Allocator:0 Independent:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
@@ -740,7 +816,7 @@ check-allocator-model:
     done
     exit $status
 
-[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator and Prerequisite pass; each other config is a witness that the 5.15.0 rules break a property.")]
+[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator Prerequisite and Research pass; negative controls must fail.")]
 check-orchestrator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -754,7 +830,7 @@ check-orchestrator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Decision:0 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
+    for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         started=$SECONDS

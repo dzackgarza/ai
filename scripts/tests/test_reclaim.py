@@ -1,11 +1,16 @@
+import configparser
+import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import zipfile
 
 
 class ReclaimTest(unittest.TestCase):
@@ -22,12 +27,14 @@ class ReclaimTest(unittest.TestCase):
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(
-            source / "spec-kit/workflows/openmath-orchestrator.yml",
+            source / "spec-kit/workflows/systemic-investigation.yml",
             shared / "spec-kit/workflows",
         )
         self.env = {
             **os.environ,
             "HOME": str(self.home),
+            "TMPDIR": str(self.home),
+            "XDG_DATA_HOME": str(self.home / ".local/share"),
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null",
         }
@@ -151,8 +158,8 @@ class ReclaimTest(unittest.TestCase):
                 self.runner,
                 "start",
                 "--workflow",
-                "openmath-orchestrator",
-                "cycle:reclaim",
+                "systemic-investigation",
+                "reclaim-fixture",
                 cwd=checkout,
                 root=checkout,
             ).stdout
@@ -238,13 +245,10 @@ class ReclaimTest(unittest.TestCase):
         delivered = root / "z-delivered"
         self.git("worktree", "add", "-q", "--detach", delivered)
         broken_repo = self.home / "broken-source"
-        subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
+        self.git("init", "-q", "-b", "main", broken_repo)
         self.spec_kit(broken_repo)
         broken = root / "a-broken"
-        subprocess.run(
-            ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
-            check=True,
-        )
+        self.git("worktree", "add", "-q", "--detach", broken, cwd=broken_repo)
         (broken / "preserved.txt").write_text("unique work\n")
         packed_refs = broken_repo / ".git/packed-refs"
         packed_refs.mkdir()
@@ -268,6 +272,10 @@ class ReclaimTest(unittest.TestCase):
             "unique work\n",
             result.stdout + result.stderr,
         )
+        self.assertEqual(
+            (self.workspace / ".specify/memory/constitution.md").read_text(),
+            "Follow the approved task order.\n",
+        )
 
     def test_reclaim_returns_blocks_of_an_independent_published_worktree(self):
         self.spec_kit(self.workspace)
@@ -276,17 +284,15 @@ class ReclaimTest(unittest.TestCase):
         self.git("add", "published.bin")
         self.git("commit", "-q", "-m", "Publish recoverable fixture")
         self.git("push", "-q", "-u", "origin", "main")
-        root = self.home / "gitclones/.worktrees"
+        root = self.home / "ai/.worktrees"
         delivered = root / "z-delivered"
         self.git("worktree", "add", "-q", "--detach", delivered)
         broken_repo = self.home / "broken-source"
-        subprocess.run(["git", "init", "-q", "-b", "main", broken_repo], check=True)
+        self.git("init", "-q", "-b", "main", broken_repo)
         self.spec_kit(broken_repo)
-        broken = root / "a-broken"
-        subprocess.run(
-            ["git", "-C", broken_repo, "worktree", "add", "-q", "--detach", broken],
-            check=True,
-        )
+        broken = self.home / "gitclones/.worktrees/a-broken"
+        self.git("worktree", "add", "-q", "--detach", broken, cwd=broken_repo)
+        (broken / "preserved.txt").write_text("unique work\n")
         (broken_repo / ".git/packed-refs").mkdir()
         for tree in (delivered, broken):
             for path in (tree, *tree.rglob("*")):
@@ -308,12 +314,13 @@ class ReclaimTest(unittest.TestCase):
         )
         free_after = shutil.disk_usage(self.home).free
         measurement = f"recoverable blocks={reclaimed} free_before={free_before} free_after={free_after}"
-        self.assertEqual(
-            result.returncode, 1, result.stdout + result.stderr + measurement
-        )
-        self.assertFalse(
-            delivered.exists(), result.stdout + result.stderr + measurement
-        )
+        evidence = result.stdout + result.stderr + measurement
+        self.assertEqual(result.returncode, 1, evidence)
+        self.assertFalse(delivered.exists(), evidence)
+        trash = self.home / ".local/state/worker-scratch-clean/trash"
+        self.assertFalse((trash / "files/z-delivered/published.bin").exists(), evidence)
+        self.assertFalse((trash / "info/z-delivered.trashinfo").exists(), evidence)
+        self.assertEqual((broken / "preserved.txt").read_text(), "unique work\n")
         self.assertEqual(payload.read_bytes(), b"\x5a" * 131072)
         print(measurement, flush=True)
 
@@ -323,10 +330,22 @@ class ReclaimTest(unittest.TestCase):
         scratch = self.home / "tmp"
         scratch.mkdir()
         repo = self.home / "gitclones/project"
-        subprocess.run(["git", "init", "-q", repo], check=True)
+        self.git("init", "-q", repo)
         generated = repo / ".scratch/disposable"
         generated.mkdir(parents=True)
         (generated / "output").write_text("generated output\n")
+        (repo / "canonical.txt").write_text("canonical source\n")
+        broken_repo = self.home / "home-broken-source"
+        self.git("init", "-q", "-b", "main", broken_repo)
+        self.spec_kit(broken_repo)
+        broken = self.home / "gitclones/.worktrees/a-broken"
+        self.git("worktree", "add", "-q", "--detach", broken, cwd=broken_repo)
+        (broken / "preserved.txt").write_text("unique work\n")
+        registration = broken_repo / ".git/worktrees/a-broken/gitdir"
+        self.addCleanup(os.chmod, registration, 0o600)
+        registration.chmod(0)
+        for path in (broken, *broken.rglob("*")):
+            os.utime(path, (1, 1))
         target = self.home / "blocked/checkout"
         target.mkdir(parents=True)
         (target / "preserved").write_text("unavailable work\n")
@@ -335,9 +354,58 @@ class ReclaimTest(unittest.TestCase):
         )
         self.addCleanup(os.chmod, target.parent, 0o700)
         os.chmod(target.parent, 0)
-        env = dict(self.env, TMPDIR=str(scratch), UV_CACHE_DIR=str(self.home / "uv"))
+        cache = self.home / "uv"
+        env = dict(self.env, TMPDIR=str(scratch), UV_CACHE_DIR=str(cache))
+        wheel = self.home / "probe_pkg-0.0.1-py3-none-any.whl"
+
+        def build_wheel(value):
+            with zipfile.ZipFile(wheel, "w") as archive:
+                archive.writestr("probe_pkg.py", f"VALUE = {value}\n")
+                archive.writestr(
+                    "probe_pkg-0.0.1.dist-info/METADATA",
+                    "Metadata-Version: 2.1\nName: probe-pkg\nVersion: 0.0.1\n",
+                )
+                archive.writestr(
+                    "probe_pkg-0.0.1.dist-info/WHEEL",
+                    "Wheel-Version: 1.0\nGenerator: fixture\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+                )
+                archive.writestr(
+                    "probe_pkg-0.0.1.dist-info/RECORD",
+                    "probe_pkg.py,,\nprobe_pkg-0.0.1.dist-info/METADATA,,\n"
+                    "probe_pkg-0.0.1.dist-info/WHEEL,,\nprobe_pkg-0.0.1.dist-info/RECORD,,\n",
+                )
+
+        for value in (41, 42):
+            build_wheel(value)
+            subprocess.run(
+                [
+                    "uv",
+                    "pip",
+                    "install",
+                    "--offline",
+                    "--target",
+                    self.home / f"target-{value}",
+                    wheel,
+                ],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        self.assertEqual(len(list(cache.glob("archive-v0/*/probe_pkg.py"))), 2)
+        process_trace = self.home / "home-clean.process"
         result = subprocess.run(
             [
+                "strace",
+                "-ff",
+                "--seccomp-bpf",
+                "-s",
+                "4096",
+                "-e",
+                "trace=execve,wait4,exit_group",
+                "-o",
+                process_trace,
                 "/usr/bin/python3",
                 Path(__file__).resolve().parents[1] / "home-clean",
             ],
@@ -346,10 +414,565 @@ class ReclaimTest(unittest.TestCase):
             text=True,
             timeout=60,
         )
+        trace = "".join(
+            f"{path.name}\n{path.read_text()}"
+            for path in sorted(self.home.glob("home-clean.process*"))
+        )
+        print(trace, flush=True)
         os.chmod(target.parent, 0o700)
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertFalse(generated.exists(), result.stdout + result.stderr)
+        evidence = result.stdout + result.stderr + trace
+        self.assertEqual(result.returncode, 1, evidence)
+        completed = []
+        for path in sorted(self.home.glob("home-clean.process*")):
+            process = path.read_text()
+            execution = re.search(
+                r'execve\("[^"]*/trash-empty", '
+                r'\["trash-empty", "--trash-dir", "(?P<directory>[^"]+)", "-f"\], '
+                r"(?P<outcome>[^\n]*(?:= 0|<unfinished \.\.\.>))\s*$",
+                process,
+                re.MULTILINE,
+            )
+            if execution is None:
+                continue
+            directory = Path(execution["directory"])
+            if directory.parent != self.home or not directory.name.startswith(
+                ".clean-"
+            ):
+                continue
+            succeeded = execution["outcome"].rstrip().endswith("= 0") or re.search(
+                r"<... execve resumed>\)\s*=\s*0", process
+            )
+            self.assertIsNotNone(succeeded, evidence)
+            self.assertIn("+++ exited with 0 +++", process, evidence)
+            completed.append(directory)
+        self.assertEqual(len(completed), 1, evidence)
+        self.assertFalse(generated.exists(), evidence)
         self.assertEqual((target / "preserved").read_text(), "unavailable work\n")
+        self.assertEqual((broken / "preserved.txt").read_text(), "unique work\n")
+        self.assertEqual((repo / "canonical.txt").read_text(), "canonical source\n")
+        self.assertEqual(
+            [
+                entry.read_text()
+                for entry in sorted(cache.glob("archive-v0/*/probe_pkg.py"))
+            ],
+            ["VALUE = 42\n"],
+        )
+        self.assertEqual(
+            (self.home / "target-42/probe_pkg.py").read_text(), "VALUE = 42\n"
+        )
+
+    def test_home_reclaims_only_eligible_home_trash_across_regrowth_and_failures(self):
+        scratch = self.home / "tmp"
+        scratch.mkdir()
+        repo = self.home / "gitclones/project"
+        self.git("init", "-q", repo)
+        home_trash = self.home / ".local/share/Trash"
+        env = dict(self.env, TMPDIR=str(scratch), UV_CACHE_DIR=str(self.home / "uv"))
+
+        def trash(path):
+            subprocess.run(
+                ["trash", "--", path],
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            return home_trash / "files" / path.name
+
+        def generated(name, marker):
+            source = repo / ".scratch" / name
+            source.mkdir(parents=True)
+            (source / "payload.bin").write_bytes(marker * 131072)
+            return trash(source) / "payload.bin"
+
+        unpublished = self.home / "research/unpublished"
+        self.git("init", "-q", "-b", "main", unpublished)
+        (unpublished / "work.txt").write_text("committed but unpublished\n")
+        self.git("add", "work.txt", cwd=unpublished)
+        self.git("commit", "-q", "-m", "unpublished research", cwd=unpublished)
+        trashed_unpublished = trash(unpublished)
+        unique = self.home / "research/unique.bin"
+        unique.parent.mkdir(exist_ok=True)
+        unique.write_text("unique research\n")
+        trashed_unique = trash(unique)
+        unknown = self.home / "misc/unknown.bin"
+        unknown.parent.mkdir()
+        unknown.write_text("unattributed\n")
+        trashed_unknown = trash(unknown)
+        active_payload = generated("active", b"\x41")
+        unmeasured = self.home / "misc/unmeasured.bin"
+        unmeasured.write_text("unreadable metadata\n")
+        trashed_unmeasured = trash(unmeasured)
+        unmeasured_info = home_trash / "info/unmeasured.bin.trashinfo"
+        self.addCleanup(os.chmod, unmeasured_info, 0o600)
+        os.chmod(unmeasured_info, 0)
+        first_payload = generated("disposable-first", b"\x42")
+        (repo / ".scratch").rmdir()
+        self.assertEqual(first_payload.stat().st_nlink, 1)
+        first_blocks = first_payload.stat().st_blocks * 512
+        self.assertGreaterEqual(first_blocks, 131072)
+        cleaner = Path(__file__).resolve().parents[1] / "home-clean"
+        free_before = shutil.disk_usage(self.home).free
+        with active_payload.open("rb") as active_reference:
+            first = subprocess.run(
+                ["/usr/bin/python3", cleaner],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            free_after_first = shutil.disk_usage(self.home).free
+            self.assertFalse(first_payload.exists(), first.stdout + first.stderr)
+            self.assertFalse(
+                (home_trash / "info/disposable-first.trashinfo").exists(),
+                first.stdout + first.stderr,
+            )
+            second_payload = generated("disposable-second", b"\x43")
+            stuck_payload = generated("stuck", b"\x44")
+            (repo / ".scratch").rmdir()
+            self.addCleanup(os.chmod, stuck_payload.parent, 0o700)
+            os.chmod(stuck_payload.parent, 0o500)
+            second_blocks = second_payload.stat().st_blocks * 512
+            self.assertEqual(second_payload.stat().st_nlink, 1)
+            self.assertGreaterEqual(second_blocks, 131072)
+            second = subprocess.run(
+                ["/usr/bin/python3", cleaner],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+            free_after_second = shutil.disk_usage(self.home).free
+            evidence = first.stdout + first.stderr + second.stdout + second.stderr
+            self.assertFalse(second_payload.exists(), evidence)
+            self.assertFalse(
+                (home_trash / "info/disposable-second.trashinfo").exists(), evidence
+            )
+            self.assertEqual(active_reference.read(), b"\x41" * 131072)
+        self.assertEqual(first.returncode, 1, evidence)
+        self.assertEqual(second.returncode, 1, evidence)
+        os.chmod(stuck_payload.parent, 0o700)
+        self.assertEqual(stuck_payload.read_bytes(), b"\x44" * 131072)
+        self.assertEqual(active_payload.read_bytes(), b"\x41" * 131072)
+        self.assertEqual(
+            (trashed_unpublished / "work.txt").read_text(),
+            "committed but unpublished\n",
+        )
+        self.assertEqual(trashed_unique.read_text(), "unique research\n")
+        self.assertEqual(trashed_unknown.read_text(), "unattributed\n")
+        self.assertEqual(unmeasured_info.stat().st_mode & 0o777, 0)
+        self.assertEqual(trashed_unmeasured.read_text(), "unreadable metadata\n")
+        print(
+            f"home-Trash blocks={first_blocks + second_blocks} "
+            f"free_before={free_before} free_after_first={free_after_first} "
+            f"free_after_second={free_after_second}",
+            flush=True,
+        )
+
+    def reap_process(self, process):
+        if process.poll() is None:
+            process.terminate()
+        process.wait(timeout=10)
+
+    def mounted(self, path):
+        return subprocess.run(
+            ["mountpoint", "-q", str(path)], capture_output=True, timeout=10
+        )
+
+    def stop_mount_process(self, process, mount, trace):
+        if self.mounted(mount).returncode == 0:
+            self.command("fusermount3", "-u", mount)
+        self.assertEqual(process.wait(timeout=10), 0, trace.read_text())
+        self.assertEqual(self.mounted(mount).returncode, 32)
+        print(f"unmounted {mount}", trace.read_text(), flush=True)
+
+    def start_mount_process(self, arguments, mount, trace_name, env):
+        trace = self.home / trace_name
+        output = trace.open("w")
+        process = subprocess.Popen(
+            list(map(str, arguments)),
+            env=env,
+            stdout=output,
+            stderr=subprocess.STDOUT,
+        )
+        self.addCleanup(output.close)
+        self.addCleanup(self.stop_mount_process, process, mount, trace)
+        deadline = time.monotonic() + 10
+        while self.mounted(mount).returncode != 0:
+            if process.poll() is not None or time.monotonic() >= deadline:
+                self.fail(trace.read_text())
+            time.sleep(0.02)
+        return process
+
+    def wait_for_eviction(self, path):
+        deadline = time.monotonic() + 15
+        while path.exists():
+            if time.monotonic() >= deadline:
+                self.fail(f"Named cache generation remains allocated: {path}")
+            time.sleep(0.05)
+        print(f"evicted {path} free={shutil.disk_usage(self.home).free}", flush=True)
+
+    def cache_entry(self, cache, name):
+        matches = list(cache.glob(f"vfs/**/{name}"))
+        self.assertEqual(len(matches), 1, str(matches))
+        return matches[0]
+
+    def assert_allocated(self, path):
+        entry = path.stat()
+        print(
+            f"{path} bytes={entry.st_blocks * 512} links={entry.st_nlink} "
+            f"free={shutil.disk_usage(self.home).free}", flush=True
+        )
+        self.assertEqual(entry.st_nlink, 1)
+        self.assertGreaterEqual(entry.st_blocks * 512, 131072)
+
+    def assert_remote_content(self, remote, name, content):
+        result = self.command("rclone", "lsjson", remote / name, "--stat", "--hash")
+        data = json.loads(result.stdout)
+        print(name, data["Size"], data["Hashes"]["sha256"], flush=True)
+        self.assertEqual(data["Name"], name)
+        self.assertEqual(data["Size"], len(content))
+        self.assertEqual(data["Hashes"]["sha256"], hashlib.sha256(content).hexdigest())
+
+    def start_rclone_mount(self, remote, max_size, max_age):
+        mount = self.home / f"mount-{remote.name}-{max_age}"
+        cache = self.home / f"cache-{remote.name}-{max_age}"
+        mount.mkdir()
+        cache.mkdir()
+        arguments = [
+            "rclone",
+            "mount",
+            remote,
+            mount,
+            "--read-only",
+            "--direct-io",
+            "--vfs-cache-mode",
+            "full",
+            "--cache-dir",
+            cache,
+            "--vfs-cache-max-size",
+            max_size,
+            "--vfs-cache-max-age",
+            max_age,
+            "--vfs-cache-poll-interval",
+            "1s",
+            "--buffer-size",
+            "1M",
+            "--vfs-read-chunk-size",
+            "128K",
+            "--vfs-read-chunk-streams",
+            "0",
+        ]
+        service = configparser.ConfigParser()
+        service.read(Path(__file__).resolve().parents[2] / "dotfiles/systemd/rclone-vfs.conf")
+        key, value = service["Service"]["Environment"].split("=", 1)
+        process = self.start_mount_process(
+            arguments, mount, f"rclone-{remote.name}-{max_age}.log",
+            {**self.env, key: value},
+        )
+        print(f"native mount pid={process.pid} remote={remote} cache={cache}")
+        return mount, cache
+
+    def prepare_paths(self, name):
+        state = self.home / ".local/state"
+        directory = state / "rack-working-set-cloud-storage-20261209"
+        tools = state / "rack-remote-container-probe-20261208/tools"
+        (directory / "images").mkdir(parents=True)
+        tools.parent.mkdir()
+        tools.symlink_to(Path.home() / tools.relative_to(self.home))
+        (self.home / "bin").mkdir()
+        (self.home / "bin/rootlesskit").symlink_to(Path.home() / "bin/rootlesskit")
+        (self.home / "bin/rclone").symlink_to(shutil.which("rclone"))
+        self.remote = self.home / "remote"
+        self.remote.mkdir()
+        config = self.home / "rclone.conf"
+        config.write_text("[dropbox]\ntype = local\n")
+        self.env = {k: v for k, v in self.env.items() if not k.startswith("RCLONE_")}
+        self.env["RCLONE_CONFIG"] = str(config)
+        self.source = self.home / "unique-research"
+        self.source.mkdir()
+        self.unique = self.source / "input.bin"
+        self.unique.write_bytes(b"A" * 131072)
+        self.stage = directory / f"images/{name}.sqfs"
+        self.archive = (
+            self.remote / "Cloud Archive/rack-container-runtime/working-set"
+            / f"{name}-20261209.sqfs"
+        )
+        self.probe = directory / f"{name}-probe"
+        self.lower = directory / f"{name}-lower"
+        self.build = directory / f"{name}.build.log"
+        self.build.write_text(
+            self.command(
+                "mksquashfs", self.source, self.stage, "-noappend", "-no-progress",
+                "-processors", "1", "-comp", "zstd", "-b", "1048576"
+            ).stdout
+        )
+        self.prepare = [
+            Path(__file__).resolve().parents[1] / "prepare-tree.sh",
+            name, self.source,
+        ]
+        return directory
+
+    def run_preparation(self):
+        result = subprocess.run(
+            self.prepare, cwd=self.remote, env=self.env, capture_output=True,
+            text=True, timeout=20
+        )
+        print(result.stdout, result.stderr, f"exit={result.returncode}", flush=True)
+        return result.returncode
+
+    def mount_archive(self, mount):
+        mount.mkdir()
+        return self.start_mount_process(
+            [self.home / ".local/state/rack-remote-container-probe-20261208/tools/usr/bin/squashfuse_ll",
+             "-f", "-o", "ro", self.stage, mount],
+            mount, f"{mount.name}.log", self.env,
+        )
+
+    def test_prepare_tree_verified_generation_is_an_idempotent_noop(self):
+        name = "shared-mathlib-fixture"
+        directory = self.prepare_paths(name)
+        content = self.stage.read_bytes()
+        build = self.build.stat().st_mtime_ns
+        self.assertEqual(self.run_preparation(), 0)
+        self.assertFalse(self.stage.exists())
+        self.assert_remote_content(self.archive.parent, self.archive.name, content)
+        verified = directory / f"{name}.verified"
+        receipt = directory / f"{name}.env"
+        records = [verified, receipt, self.archive, directory / "prepared.tsv"]
+        before = [(p.stat().st_mtime_ns, p.read_bytes()) for p in records]
+        self.assertEqual(self.run_preparation(), 0)
+        self.assertEqual(before, [(p.stat().st_mtime_ns, p.read_bytes()) for p in records])
+        self.assertEqual(self.unique.read_bytes(), b"A" * 131072)
+        self.assertEqual(self.build.stat().st_mtime_ns, build)
+        self.assertEqual(list(self.remote.rglob("*.sqfs")), [self.archive])
+        self.assertFalse(self.stage.exists())
+        self.assertEqual(self.mounted(self.lower).returncode, 32)
+        self.assertFalse(self.probe.is_mount())
+
+    def test_prepare_tree_resumes_after_closing_an_unused_probe(self):
+        name = "shared-mathlib-interrupted"
+        directory = self.prepare_paths(name)
+        content = self.stage.read_bytes()
+        build = self.build.stat().st_mtime_ns
+        self.archive.parent.mkdir(parents=True)
+        shutil.copy2(self.stage, self.archive)
+        identity = self.archive.stat()
+        probe = self.mount_archive(self.probe)
+        self.assertEqual(self.run_preparation(), 0)
+        self.assertEqual(self.unique.read_bytes(), b"A" * 131072)
+        self.assert_remote_content(self.archive.parent, self.archive.name, content)
+        self.assertEqual(self.archive.stat().st_ino, identity.st_ino)
+        self.assertEqual(self.archive.stat().st_mtime_ns, identity.st_mtime_ns)
+        self.assertEqual(list(self.remote.rglob("*.sqfs")), [self.archive])
+        self.assertEqual(self.build.stat().st_mtime_ns, build)
+        self.assertEqual(list(self.stage.parent.iterdir()), [])
+        self.assertEqual(
+            (directory / "prepared.tsv").read_text(), f"{name}\t{self.source}\n"
+        )
+        self.assertTrue((directory / f"{name}.verified").is_file())
+        self.assertFalse(self.lower.is_mount())
+        self.assertFalse(self.probe.is_mount())
+        self.assertEqual(probe.wait(timeout=5), 0)
+
+    def test_prepare_tree_preserves_a_referenced_probe_and_staged_generation(self):
+        name = "shared-mathlib-busy"
+        directory = self.prepare_paths(name)
+        content = self.stage.read_bytes()
+        probe = self.mount_archive(self.probe)
+        busy = subprocess.Popen(["/usr/bin/sleep", "30"], cwd=self.probe)
+        self.addCleanup(self.reap_process, busy)
+        with (self.probe / "input.bin").open("rb") as live:
+            result = self.run_preparation()
+            self.assertIsNone(busy.poll())
+            self.assertIsNone(probe.poll())
+            self.assertTrue(self.probe.is_mount())
+            self.assertEqual(live.read(), b"A" * 131072)
+            self.assertEqual(self.unique.read_bytes(), b"A" * 131072)
+            self.assertNotEqual(result, 0)
+            self.assertEqual(self.stage.read_bytes(), content)
+            self.assertFalse(any(self.remote.iterdir()))
+            self.assertFalse((directory / f"{name}.verified").exists())
+
+    def test_prepare_tree_retains_generation_after_upload_failure(self):
+        name = "shared-mathlib-unavailable"
+        directory = self.prepare_paths(name)
+        content = self.stage.read_bytes()
+        self.archive.parent.mkdir(parents=True)
+        self.archive.write_bytes(b"unpublished remote generation")
+        self.addCleanup(self.archive.parent.chmod, 0o700)
+        self.archive.parent.chmod(0)
+        self.assertNotEqual(self.run_preparation(), 0)
+        self.archive.parent.chmod(0o700)
+        self.assertEqual(self.archive.read_bytes(), b"unpublished remote generation")
+        self.assertEqual(self.stage.read_bytes(), content)
+        self.assertEqual(self.unique.read_bytes(), b"A" * 131072)
+        self.assertFalse((directory / f"{name}.verified").exists())
+        self.assertFalse(self.lower.is_mount())
+        self.assertFalse(self.probe.is_mount())
+
+    def test_prepare_tree_retains_generation_after_remote_inspection_failure(self):
+        name = "shared-mathlib-inspection"
+        directory = self.prepare_paths(name)
+        content = self.stage.read_bytes()
+        output = directory / f"{name}.remote.json"
+        os.mkfifo(output)
+        trace = directory / "prepare.trace"
+        with trace.open("w") as log:
+            producer = subprocess.Popen(
+                ["bash", "-x", *self.prepare], cwd=self.remote, env=self.env,
+                stdout=log, stderr=subprocess.STDOUT,
+            )
+            self.addCleanup(self.reap_process, producer)
+            deadline = time.monotonic() + 20
+            while "+ rclone lsjson " not in trace.read_text():
+                if producer.poll() is not None or time.monotonic() >= deadline:
+                    self.fail(trace.read_text())
+                time.sleep(0.02)
+            self.assertEqual(self.archive.read_bytes(), content)
+            self.addCleanup(self.archive.parent.chmod, 0o700)
+            self.archive.parent.chmod(0)
+            with os.fdopen(os.open(output, os.O_RDONLY | os.O_NONBLOCK), "rb"):
+                status = producer.wait(timeout=10)
+            self.archive.parent.chmod(0o700)
+        print(trace.read_text(), f"producer exit={status}", flush=True)
+        self.assertEqual(status, 3)
+        self.assertEqual(self.archive.read_bytes(), content)
+        self.assertEqual(self.stage.read_bytes(), content)
+        self.assertEqual(self.unique.read_bytes(), b"A" * 131072)
+        self.assertFalse((directory / f"{name}.verified").exists())
+        self.assertFalse((directory / f"{name}.env").exists())
+        self.assertFalse((directory / "prepared.tsv").exists())
+
+    def test_prepare_tree_does_not_shadow_an_active_runtime_mount(self):
+        name = "shared-mathlib-active"
+        directory = self.prepare_paths(name)
+        lower = self.lower
+        process = self.mount_archive(lower)
+        self.unique.write_bytes(b"B" * 131072)
+        receipt = directory / f"{name}.env"
+        receipt.write_text(f"TARGET={self.source}\nIMAGE={self.stage}\n")
+        before = receipt.read_bytes()
+        overlap = []
+        with (lower / "input.bin").open("rb") as active_payload:
+            self.assertEqual(active_payload.read(), b"A" * 131072)
+            result = subprocess.Popen(
+                self.prepare, cwd=self.remote,
+                env=self.env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            self.addCleanup(self.reap_process, result)
+            deadline = time.monotonic() + 20
+            while result.poll() is None:
+                if time.monotonic() >= deadline:
+                    self.fail("Preparation exceeded the verification deadline")
+                matches = [
+                    line
+                    for line in Path("/proc/self/mountinfo").read_bytes().splitlines()
+                    if len(line.split()) > 4
+                    and os.fsdecode(line.split()[4]).replace("\\040", " ") == str(lower)
+                ]
+                if len(matches) > 1:
+                    overlap.extend(matches)
+                time.sleep(0.001)
+            stdout, _ = result.communicate()
+            print(f"{stdout}\noverlapping mount records={len(overlap)}", flush=True)
+            self.assertNotEqual(result.returncode, 0, stdout)
+            self.assertIsNone(process.poll())
+            active_payload.seek(0)
+            self.assertEqual(active_payload.read(), b"A" * 131072)
+            self.assertEqual(self.unique.read_bytes(), b"B" * 131072)
+            self.assertEqual(self.mounted(lower).returncode, 0)
+            self.assertEqual(receipt.read_bytes(), before)
+            self.assertFalse(self.probe.is_mount())
+            self.assertFalse(any(self.remote.iterdir()))
+            self.assertFalse(overlap, "\n".join(overlap[:4]) + stdout)
+            comparison_path = directory / f"{name}.compare.log"
+            comparison = (
+                comparison_path.read_text() if comparison_path.is_file() else ""
+            )
+            self.assertIn("input.bin", comparison, stdout)
+
+    def test_rclone_evicts_closed_named_generations_and_preserves_live_research(self):
+        remote = self.home / "remote"
+        remote.mkdir()
+        a = b"\x41" * 131072
+        b = b"\x42" * 131072
+        for name, content in (("generation-a.sqfs", a), ("generation-b.sqfs", b)):
+            (remote / name).write_bytes(content)
+        research = self.home / "unique-research.bin"
+        research.write_bytes(b"unique research that must not change\n")
+        mount, cache = self.start_rclone_mount(remote, "192K", "1h")
+        self.assertEqual((mount / "generation-a.sqfs").read_bytes(), a)
+        cached_a = self.cache_entry(cache, "generation-a.sqfs")
+        self.assert_allocated(cached_a)
+        self.assert_remote_content(remote, "generation-a.sqfs", a)
+        self.assertEqual((mount / "generation-b.sqfs").read_bytes(), b)
+        cached_b = self.cache_entry(cache, "generation-b.sqfs")
+        self.wait_for_eviction(cached_a)
+        self.assert_allocated(cached_b)
+        self.assert_remote_content(remote, "generation-b.sqfs", b)
+        with (mount / "generation-a.sqfs").open("rb") as active:
+            self.assertEqual(active.read(), a)
+            self.assert_allocated(cached_a)
+            self.assertEqual((mount / "generation-b.sqfs").read_bytes(), b)
+            self.assert_allocated(cached_b)
+            time.sleep(2)
+            self.assert_allocated(cached_a)
+            active.seek(0)
+            self.assertEqual(active.read(), a)
+            self.assertEqual(self.mounted(mount).returncode, 0)
+            self.assertEqual(
+                research.read_bytes(), b"unique research that must not change\n"
+            )
+        self.assertEqual((mount / "generation-b.sqfs").read_bytes(), b)
+        self.wait_for_eviction(cached_a)
+        self.assert_allocated(cached_b)
+        self.assert_remote_content(remote, "generation-a.sqfs", a)
+        self.assert_remote_content(remote, "generation-b.sqfs", b)
+        self.assertEqual(
+            research.read_bytes(), b"unique research that must not change\n"
+        )
+
+    def test_rclone_stale_eviction_and_busy_unmount(self):
+        remote = self.home / "remote"
+        remote.mkdir()
+        a = b"A" * 131072
+        (remote / "generation-a.sqfs").write_bytes(a)
+        research = self.home / "unique-research.bin"
+        research.write_bytes(b"unique research that must not change\n")
+        stale_mount, stale_cache = self.start_rclone_mount(remote, "4M", "1s")
+        self.assertEqual((stale_mount / "generation-a.sqfs").read_bytes(), a)
+        stale_a = self.cache_entry(stale_cache, "generation-a.sqfs")
+        self.assert_allocated(stale_a)
+        self.wait_for_eviction(stale_a)
+        self.assert_remote_content(remote, "generation-a.sqfs", a)
+        self.assertEqual(
+            research.read_bytes(), b"unique research that must not change\n"
+        )
+        busy = subprocess.Popen(["/usr/bin/sleep", "30"], cwd=stale_mount)
+        self.addCleanup(self.reap_process, busy)
+        failed_unmount = subprocess.run(
+            ["fusermount3", "-u", str(stale_mount)],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertNotEqual(
+            failed_unmount.returncode,
+            0,
+            failed_unmount.stdout + failed_unmount.stderr,
+        )
+        print(f"busy unmount exit={failed_unmount.returncode}", failed_unmount.stderr)
+        self.assertIsNone(busy.poll())
+        self.assertEqual(self.mounted(stale_mount).returncode, 0)
+        self.assert_remote_content(remote, "generation-a.sqfs", a)
+        self.assertEqual(
+            research.read_bytes(), b"unique research that must not change\n"
+        )
 
     def test_reclaim_removes_only_worktrees_that_are_clean_pushed_and_have_no_open_run(
         self,

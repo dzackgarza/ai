@@ -385,8 +385,12 @@ def validate_openai_compatible_provider(
         return issues
 
     api_key = api_key_override
-    if api_key is None and "apiKey" in options:
-        api_key = resolve_env_template(options["apiKey"])
+    if api_key is None and ("apiKey" in options or provider_cfg.get("env")):
+        api_key = (
+            resolve_env_template(options["apiKey"])
+            if "apiKey" in options
+            else resolve_first_env(provider_cfg["env"])
+        )
         if not api_key:
             logger.warning(
                 "[yellow]%s: apiKey env var unset, falling back to models.dev"

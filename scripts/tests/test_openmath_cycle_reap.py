@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 import runpy
@@ -7,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Self
@@ -50,7 +52,7 @@ def executable(path: Path, body: str) -> Path:
 def meter(root: Path, week: float, reset_at: str) -> list[str]:
     """The provider meter with one fixed reading, in the form `openmath-status meter` prints."""
     reading = {
-        "captured_at": "2026-12-18T16:09:21.217187+00:00",
+        "captured_at": datetime.now(UTC).isoformat(),
         "team": "o-83ee936b-2fce-4b8e-8fe3-47a0d304034f",
         "rows": [
             {
@@ -206,6 +208,143 @@ class IssueCommentsServer:
         self.server.server_close()
 
 
+class WakePolicyTest(unittest.TestCase):
+    """Exercise the decisions and journal in isolation, without loading command adapters."""
+
+    @classmethod
+    def setUpClass(cls):
+        names = {"record", "read_json", "attempt", "checkpoint", "clip_tail", "driver_allowed",
+                 "meter_result", "preflight_actionable", "assert_drained"}
+        tree = ast.parse(SCRIPT.read_text())
+        tree.body = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
+                     or isinstance(n, ast.FunctionDef) and n.name in names]
+        cls.policy = {"COMMAND_LIMIT": 300}
+        exec(compile(tree, str(SCRIPT), "exec"), cls.policy)
+
+        lanes = SCRIPT.with_name("openmath-lanes")
+        tree = ast.parse(lanes.read_text())
+        names = {"collect", "observe", "unique_object", "read_index", "project_chats"}
+        tree.body = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom, ast.Assign))
+                     or isinstance(n, ast.FunctionDef) and n.name in names]
+        cls.lanes = {}
+        exec(compile(tree, str(lanes), "exec"), cls.lanes)
+
+    def test_observation_failure_is_local_to_repository_and_file(self):
+        repos = ["valid", "timeout", "malformed", "unreadable", "new", "disk", "bad-chat"]
+        listed = [{"repository": {"repository": "owner/" + repo}} for repo in repos]
+        broken_chat = {"repository": listed[-1]["repository"], "ref": {}}
+        projects = self.lanes["project_chats"]([broken_chat], listed)
+
+        def read(repo, key):
+            if repo == "owner/timeout" and key == "lanes":
+                raise subprocess.TimeoutExpired("fixture", 1)
+            if repo == "owner/unreadable" and key == "bindings":
+                raise OSError("disconnected")
+            if repo == "owner/malformed" and key == "lanes":
+                return '{".":[{}]}'
+            if repo == "owner/new" and key == "bindings":
+                return None
+            if repo == "owner/disk" and key == "disk":
+                return "not json"
+            return '{".":[]}' if key in ("lanes", "bindings") else None
+
+        observed = self.lanes["collect"](projects, read)
+        self.assertEqual(set(observed), {"owner/" + repo for repo in repos})
+        self.assertNotIn("observation_errors", observed["owner/valid"])
+        for repo, key in (("timeout", "lanes"), ("unreadable", "bindings"),
+                          ("malformed", "lanes"), ("bad-chat", "chats")):
+            entry = observed["owner/" + repo]
+            self.assertIsNone(entry["lanes"])
+            self.assertIsNone(entry["bindings"])
+            self.assertIn(key, entry["observation_errors"])
+        self.assertIn("disk", observed["owner/disk"]["observation_errors"])
+        self.assertIsNone(observed["owner/new"]["bindings"])
+        for repo in ("valid", "disk", "new"):
+            self.assertEqual(observed["owner/" + repo]["lanes"], {".": []})
+
+    def test_lane_observations_are_bounded_and_reject_ambiguous_keys(self):
+        with self.assertRaises(ValueError):
+            self.lanes["read_index"]("lanes", '{".":[],".":[]}')
+        tree = ast.parse(SCRIPT.with_name("openmath-lanes").read_text())
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
+                 and ast.unparse(n.func) == "subprocess.run"]
+        self.assertTrue(calls)
+        for call in calls:
+            self.assertIn("timeout", {arg.arg for arg in call.keywords})
+
+    def test_only_authorized_host_and_unit(self):
+        allowed = self.policy["driver_allowed"]
+        group = "0::/user.slice/openmath-cycle.service"
+        config = 'openmath_host := "rack"'
+        self.assertTrue(allowed("rack", config, group))
+        self.assertFalse(allowed("rack", config, "0::/user.slice/test.service"))
+        self.assertFalse(allowed("rack", config, group + "/test.scope"))
+        self.assertFalse(allowed("other", config, group))
+        self.assertFalse(allowed("rack", config + "\n" + config, group))
+
+    def test_open_repair_or_task_is_actionable_without_any_agent(self):
+        decide = self.policy["preflight_actionable"]
+        projects = {"one": {"lanes": {".": []}}}
+        quiet = {"state": "not_ready"}
+        self.assertFalse(decide(projects, {"one": quiet}))
+        for field in ("repair", "head", "issue", "held_by"):
+            self.assertTrue(decide(projects, {"one": {**quiet, field: "outstanding"}}))
+        for bad in ({}, {"two": quiet}, {"one": {"state": "unknown"}}):
+            with self.assertRaises(ValueError):
+                decide(projects, bad)
+
+    def test_interrupted_and_failed_attempts_are_preserved(self):
+        begin = self.policy["attempt"]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaisesRegex(RuntimeError, "denied"):
+                with begin(root, "wake") as event:
+                    self.policy["checkpoint"](root, event, "meter")
+                    current = next((root / "wakes").glob("*.pending"))
+                    self.assertEqual(json.loads(current.read_text())["stage"], "meter")
+                    raise RuntimeError("denied")
+            history = root / "wakes"
+            (history / "earlier.pending").write_text('{"outcome":"outstanding"}')
+            with begin(root, "drain") as event:
+                event["outcome"] = "drained"
+            rows = {item["outcome"]: item for path in history.glob("*.json")
+                    for item in [json.loads(path.read_text())]}
+            self.assertEqual(set(rows), {"failed", "interrupted", "drained"})
+            self.assertEqual(rows["failed"]["failure"], "denied")
+            self.assertEqual(rows["failed"]["stage"], "meter")
+            self.assertEqual(rows["interrupted"]["owner"], "engineer")
+            self.assertFalse(list(history.glob("*.pending")))
+
+    def test_interrupt_does_not_prove_quiescence(self):
+        check = self.policy["assert_drained"]
+        owners = {"root", "child"}
+        check({"child": {"time": {"busy": 1, "idle": 2}}}, [], owners)
+        for sessions, automations in [
+            ({"child": {"time": {"busy": 3, "idle": 2}}}, []),
+            ({"new_child": {"time": {"busy": 1}}}, []),
+            ({"child": {}}, []),
+            ({}, [{"id": "auto", "sessionID": "child", "status": "paused"}]),
+        ]:
+            with self.assertRaises(RuntimeError):
+                check(sessions, automations, owners)
+
+    def test_measured_allowances_require_valid_evidence(self):
+        check = self.policy["meter_result"]
+        now = datetime(2026, 12, 18, tzinfo=UTC)
+        row = {"identifier": "OpenMath (7d)", "pct_used": 98}
+        reading = {"captured_at": now.isoformat(), "team": "team", "rows": [row]}
+        self.assertEqual(check(reading, now), "")
+        reset = (now + timedelta(hours=1)).isoformat()
+        exhausted = {"identifier": "budget", "pct_used": 100, "reset_at": reset}
+        self.assertIn(reset, check({**reading, "rows": [row, exhausted]}, now))
+        with self.assertRaises(ValueError):
+            check(reading, now + timedelta(hours=1))
+        for rows in ([], [row, row], [{**row, "pct_used": True}], [{**row, "pct_used": float("nan")}],
+                     [{**exhausted, "reset_at": None}]):
+            with self.assertRaises(ValueError):
+                check({**reading, "rows": rows}, now)
+
+
 class OpenMathCycleReapTest(unittest.TestCase):
     def test_titleless_sessions_do_not_own_cycle_work(self):
         titleless = {
@@ -274,9 +413,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
 """
                 )
                 cli.chmod(0o755)
-                main = runpy.run_path(str(SCRIPT))["main"]
-                main.__globals__["OPENCODE"] = str(cli)
-                main()
+                reap = runpy.run_path(str(SCRIPT))["reap"]
+                reap.__globals__["OPENCODE"] = str(cli)
+                reap()
                 calls = (root / "calls").read_text().splitlines()
                 self.assertEqual(
                     [call for call in calls if not call.startswith("GET ")],
@@ -563,7 +702,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     {
                         "dzackgarza/lean-cas-dsl-leaf-contracts": {
                             "lanes": {".": [{"run_id": "d709e669", "state": "paused"}]}
-                        }
+                        },
+                        "dzackgarza/lean-categories": {"lanes": {".": []}},
                     }
                 )
             )
@@ -737,7 +877,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
 
             snapshot_file.write_text(
                 json.dumps(
-                    {"dzackgarza/lean-cas-dsl-leaf-contracts": {"lanes": {".": []}}}
+                    {"dzackgarza/lean-categories": {"lanes": {".": []}}}
                 )
             )
             quiet = {
@@ -880,7 +1020,17 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "    request = ' '.join(sys.argv[2:])\n"
                 "    with (root / 'calls').open('a') as calls:\n"
                 "        calls.write(request + '\\n')\n"
-                "    print(json.dumps(json.loads((root / 'responses.json').read_text())[request]))\n"
+                "    data = json.loads((root / 'responses.json').read_text())\n"
+                "    if request.startswith('DELETE '):\n"
+                "        for a in data['GET /api/experimental/automation']['data']:\n"
+                "            if request.endswith('/' + a['id']): a['status'] = 'done'\n"
+                "    if request.startswith('POST '):\n"
+                "        for query, result in data.items():\n"
+                "            if query.startswith('GET /api/session') and isinstance(result['data'], list):\n"
+                "                for session in result['data']:\n"
+                "                    if request.endswith('/' + session['id'] + '/interrupt'): session['time']['idle'] = 3\n"
+                "    (root / 'responses.json').write_text(json.dumps(data))\n"
+                "    print(json.dumps(data[request]))\n"
             )
             opencode.chmod(0o755)
             namespace = runpy.run_path(str(SCRIPT))
@@ -1023,8 +1173,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertEqual(sessions.read_text().splitlines(), ["run"])
             self.assertEqual(len(github.comments), 1)
 
+            reset = (datetime.now(UTC) + timedelta(days=7)).isoformat()
             namespace["wake"].__globals__["METER"] = meter(
-                root, 100.0906967956, "2026-12-25T06:05:17Z"
+                root, 100.0906967956, reset
             )
             refused = namespace["wake"](
                 checkout, lanes, flow, state_dir, ai, publication
@@ -1037,7 +1188,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertEqual(refused.published, github.comments[1]["html_url"])
             self.assertIn(
                 "Session: none started: the OpenMath (7d) allowance is used up; "
-                "the meter gives its reset as 2026-12-25T06:05:17Z.",
+                f"the meter gives its reset as {reset}.",
                 github.comments[1]["body"],
             )
             again = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
@@ -1277,14 +1428,14 @@ sys.exit(status)
 """
                 )
                 cli.chmod(0o755)
-                main = runpy.run_path(str(SCRIPT))["main"]
-                main.__globals__["OPENCODE"] = str(cli)
+                reap = runpy.run_path(str(SCRIPT))["reap"]
+                reap.__globals__["OPENCODE"] = str(cli)
                 if error is None:
-                    main()
+                    reap()
                     expected = ordered
                 else:
                     with self.assertRaises(error):
-                        main()
+                        reap()
                     expected = ordered[: ordered.index(failed_request) + 1]
                 self.assertEqual((root / "calls").read_text().splitlines(), expected)
 

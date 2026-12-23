@@ -111,6 +111,58 @@ def commission(admission, checkout, workflow="owner-sdd"):
 
 
 class SystemicInvestigationTest(unittest.TestCase):
+    def test_existing_delivery_verifies_remote_default_ancestry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            remote, checkout = root / "remote", root / "checkout"
+            subprocess.run(["git", "init", "-q", "-b", "develop", remote], check=True)
+            git = ["git", "-C", remote, "-c", "core.hooksPath=.git/hooks",
+                   "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"]
+            subprocess.run([*git, "commit", "-qm", "tested", "--allow-empty"], check=True)
+            tested = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+            subprocess.run([*git, "branch", "main"], check=True)
+            subprocess.run([*git, "commit", "-qm", "later", "--allow-empty"], check=True)
+            tip = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+            subprocess.run(["git", "clone", "-q", "-b", "main", remote, checkout], check=True)
+            decision = si.observe_permission_admission(
+                incident(), configuration(),
+                si.PermissionAdmittedAction(agent="orchestrator", action="question"),
+                harness_owner(),
+            )
+            native = commission(decision, checkout)
+            existing = native.model_copy(update={
+                "delivery": si.ExistingWorkflowDelivery(workflow=native.repair_workflow)
+            })
+
+            def verify(route, revision):
+                sealed = si.seal_commission(route, decision)
+                (root / "commission.json").write_text(sealed.model_dump_json())
+                (root / "delivery.json").write_text(json.dumps({
+                    "tested_sha": revision, "published_sha": revision,
+                    "consumer_evidence": ["consumer"], "original_operation_evidence": ["operation"],
+                }))
+                return subprocess.run(
+                    [sys.executable, ADAPTER, "verify", root], cwd=root,
+                    capture_output=True, text=True,
+                )
+
+            result = verify(existing, tested)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            receipt = si.DeliveryVerification.model_validate_json(result.stdout)
+            self.assertEqual(receipt.fetched_ref, "refs/heads/develop")
+            self.assertEqual(receipt.fetched_revision, si.GitRevision(tip))
+            self.assertEqual(receipt.tested_sha, si.GitRevision(tested))
+            self.assertTrue(receipt.tested_sha_is_ancestor)
+            main = verify(native, tested)
+            self.assertEqual(main.returncode, 0, main.stderr)
+            native_receipt = si.DeliveryVerification.model_validate_json(main.stdout)
+            self.assertEqual(native_receipt.fetched_ref, "refs/heads/main")
+            self.assertEqual(native_receipt.fetched_revision, si.GitRevision(tested))
+            subprocess.run([*git, "switch", "-q", "main"], check=True)
+            refused = verify(existing, tip)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("not on the fetched", refused.stderr)
+
     def test_delivery_verifies_the_commissioned_checkout(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -564,9 +616,11 @@ class SystemicInvestigationTest(unittest.TestCase):
                 check=True,
             )
             result, investigation = flow(
-                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#141"
+                "start", "--workflow", "owner-sdd", "--commission-first",
+                "--holder", "allocated-owner", "dzackgarza/ai#141",
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(investigation["workflow_id"], "systemic-investigation")
             claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
             decision = si.observe_permission_admission(
                 incident(), configuration(), claim, harness_owner()
@@ -591,11 +645,13 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "start",
                 "--workflow",
                 "owner-sdd",
+                "--commission-first",
                 "--holder",
                 "old-holder",
                 "dzackgarza/ai#141",
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(implementation["workflow_id"], "owner-sdd")
             implementation_id = implementation["run_id"]
             implementation_dir = (
                 workspace / ".specify/workflows/runs" / implementation_id

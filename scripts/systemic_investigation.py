@@ -561,7 +561,7 @@ class DeliveryVerification(Contract):
     tested_sha: GitRevision
     published_sha: GitRevision
     remote: str
-    fetched_ref: Literal["refs/heads/main"] = "refs/heads/main"
+    fetched_ref: str = Field(pattern=r"^refs/heads/\S+$")
     fetched_revision: GitRevision
     tested_sha_is_ancestor: Literal[True]
     consumer_evidence: tuple[EvidenceLocator, ...]
@@ -884,32 +884,43 @@ def verify_command(run_dir: Path) -> None:
     if canonical_commission_sha256(sealed.commission) != sealed.sha256:
         raise ValueError("The commission seal does not match its contents")
     delivery = sealed.commission.delivery
+    git = ["git", "-C", str(sealed.commission.checkout.root)]
     match delivery:
         case NativeMainDelivery():
-            remote = delivery.remote
+            remote, ref = delivery.remote, delivery.ref
+            subprocess.run(
+                [*git, "fetch", "--", remote, ref],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            fetched = subprocess.check_output(
+                [*git, "rev-parse", "FETCH_HEAD"], text=True
+            ).strip()
         case ExistingWorkflowDelivery():
             remote = "origin"
+            advertisement = subprocess.check_output(
+                [*git, "ls-remote", "--symref", "--exit-code", remote, "HEAD"], text=True
+            )
+            head = re.fullmatch(
+                r"ref: (refs/heads/\S+)\tHEAD\n([0-9a-f]{40})\tHEAD\n", advertisement
+            )
+            if not head:
+                raise ValueError("The publication remote must advertise one default branch and tip")
+            ref, fetched = head.groups()
         case _:
             assert_never(delivery)
-    git = ["git", "-C", str(sealed.commission.checkout.root)]
-    subprocess.run(
-        [*git, "fetch", "--", remote, "refs/heads/main"],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    fetched = subprocess.check_output(
-        [*git, "rev-parse", "FETCH_HEAD"], text=True
-    ).strip()
     ancestor = subprocess.run(
         [*git, "merge-base", "--is-ancestor", record.tested_sha.root, fetched]
     )
-    if ancestor.returncode != 0:
-        raise ValueError("The tested revision is not on the fetched main ref")
+    if ancestor.returncode == 1:
+        raise ValueError(f"The tested revision is not on the fetched {ref} history")
+    ancestor.check_returncode()
     verification = DeliveryVerification(
         tested_sha=record.tested_sha,
         published_sha=record.published_sha,
         remote=remote,
+        fetched_ref=ref,
         fetched_revision=GitRevision(fetched),
         tested_sha_is_ancestor=True,
         consumer_evidence=record.consumer_evidence,

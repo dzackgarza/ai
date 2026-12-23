@@ -1,12 +1,11 @@
 ---- MODULE Orchestrator ----
-EXTENDS Naturals, FiniteSets, Sequences
+EXTENDS OrderedSystem
 
-CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet, HoldFactSet, HoldAnswerSet,
-          N, Chats, Holder, Checkout, Writes, Priority, PerCheckout, OldRules
-
-ASSUME Priority \in {"served", "fixed"} /\ PerCheckout \in BOOLEAN /\ OldRules \in BOOLEAN
-
-Lanes == 1..N
+(* Route and hold observations are inputs to a local decision.
+   The only fleet transition system here is the generated OrderedSystem. *)
+CONSTANTS States, Presences, Workflows, Reviewers, FactSet, AnswerSet,
+          HoldFactSet, HoldAnswerSet, OldRules
+ASSUME OldRules \in BOOLEAN
 
 Facts == [state : States, presence : Presences, workflow : Workflows,
           fresh : BOOLEAN, ready : BOOLEAN, maintenanceFree : BOOLEAN,
@@ -25,31 +24,33 @@ BlockedUnmet == [state |-> "blocked", presence |-> "none", workflow |-> "task", 
 
 FleetFacts == {HeldPaused, UnheldFailed}
 
-PrerequisiteFacts == {HeldPaused, BlockedUnmet}
+Ready == [HeldPaused EXCEPT !.state = "ready", !.presence = "none"]
+
+PrerequisiteFacts == {HeldPaused, BlockedUnmet, Ready}
 
 OneFact == {HeldPaused}
 
 FleetAnswers == {[pause |-> FALSE, resolved |-> FALSE, current |-> TRUE, reviewer |-> "new"]}
 
-FleetHolder == <<1, 1, 2>>
+ResearchGates == {<<"research-plan", "formalize-statement">>,
+                  <<"research-task", "solve-mathematical-task">>,
+                  <<"research-task", "execute-task">>,
+                  <<"statement-construction", "construct">>}
 
-FleetCheckout == <<"a", "a", "a">>
+ResearchFact(g) ==
+    [BlockedUnmet EXCEPT !.workflow = "research", !.presence = "idle", !.taken = TRUE]
+    @@ [gate |-> g, job |-> FALSE]
 
-FleetWrites == <<{"f"}, {"g"}, {"f"}>>
+ResearchFacts == {ResearchFact(g) : g \in ResearchGates} \cup {HeldPaused}
 
-PairHolder == <<1, 1>>
+ResearchAnswers == {a @@ [owner |-> "assigned-researcher"] : a \in FleetAnswers}
 
-PairCheckout == <<"a", "a">>
+OwnWork(f, a) ==
+    /\ f.state = "blocked" /\ f.presence = "idle" /\ ~f.refused
+    /\ "gate" \in DOMAIN f /\ f.gate \in ResearchGates /\ ~f.job
+    /\ ~a.pause /\ ~a.resolved /\ a.owner = "assigned-researcher"
 
-PairWrites == <<{"f"}, {"g"}>>
-
-OneHolder == <<1>>
-
-OneCheckout == <<"a">>
-
-OneWrites == <<{"f"}>>
-
-Actions == {"send", "recover", "new", "prerequisite",
+Actions == {"send", "recover", "new", "prerequisite", "start",
             "wait_pause", "wait_review", "wait_writer", "wait_maintenance",
             "wait_allocation", "wait_prerequisite", "wait_start"}
 
@@ -58,7 +59,8 @@ Route(f) == IF f.taken THEN "wait_prerequisite" ELSE "prerequisite"
 Review(a) == IF a.reviewer = "new" THEN "new" ELSE "send"
 
 Decide(f, a) ==
-    CASE f.workflow = "maintenance" /\ f.state \in {"unsettled", "retired_workflow", "exhausted", "failed"} -> Route(f)
+    CASE f.state = "ready" -> "start"
+      [] f.workflow = "maintenance" /\ f.state \in {"unsettled", "retired_workflow", "exhausted", "failed"} -> Route(f)
       [] f.workflow = "maintenance" /\ f.state = "blocked" /\ f.presence # "busy" ->
             IF a.pause THEN "wait_pause"
             ELSE IF ~a.resolved THEN Route(f)
@@ -73,6 +75,7 @@ Decide(f, a) ==
             ELSE IF a.resolved THEN "wait_allocation" ELSE Route(f)
       [] f.state = "blocked" ->
             IF a.pause THEN "wait_pause"
+            ELSE IF ~OldRules /\ OwnWork(f, a) THEN "recover"
             ELSE IF ~a.resolved THEN Route(f)
             ELSE IF f.workflow = "research" /\ f.presence = "idle" THEN "recover" ELSE "send"
       [] f.state \in {"review_pending", "review_failed"} ->
@@ -95,7 +98,13 @@ Decide(f, a) ==
             ELSE Route(f)
       [] OTHER -> "none"
 
-HoldFacts == [state : {"blocked", "stalled", "paused"}, maintenance : BOOLEAN, job : BOOLEAN,
+ResearchHolds == [state : {"blocked"}, maintenance : {FALSE}, job : {FALSE}, unchanged : {FALSE},
+                  limited : BOOLEAN, noAgent : BOOLEAN, conflict : BOOLEAN, repeated : BOOLEAN,
+                  retestTaken : {FALSE}, research : {TRUE}]
+
+ResearchHold(h) == "research" \in DOMAIN h /\ h.research
+
+HoldFacts == ResearchHolds \cup [state : {"blocked", "stalled", "paused"}, maintenance : BOOLEAN, job : BOOLEAN,
               unchanged : BOOLEAN, limited : BOOLEAN, noAgent : BOOLEAN, conflict : BOOLEAN,
               repeated : BOOLEAN, retestTaken : BOOLEAN]
 
@@ -107,8 +116,12 @@ HoldAnswers == [achieved : {"changed-source", "relevant-check", "exact-obstacle"
 OneHoldFact == {[state |-> "stalled", maintenance |-> FALSE, job |-> FALSE, unchanged |-> FALSE, limited |-> FALSE,
                  noAgent |-> FALSE, conflict |-> FALSE, repeated |-> FALSE, retestTaken |-> FALSE]}
 
+AvailableHold == {h \in ResearchHolds : ~h.limited /\ ~h.noAgent /\ ~h.conflict /\ ~h.repeated}
+
 OneHoldAnswer == {[achieved |-> "status-only", obstacle |-> "pause", job |-> "pending", available |-> FALSE,
                    prepare |-> FALSE, fits |-> TRUE, requiredFits |-> FALSE]}
+
+AvailableReply == {[a EXCEPT !.available = TRUE] : a \in OneHoldAnswer}
 
 HoldActions == {"send", "prepare", "unchanged", "reject", "wait_pause", "wait_dependency",
                 "wait_space", "wait_quota", "wait_agents", "wait_writer"}
@@ -123,6 +136,7 @@ DecideHold(h, a) ==
       [] Cause(a) = "pause" -> "wait_pause"
       [] Cause(a) = "job" /\ ~Released(h, a) -> "wait_dependency"
       [] Cause(a) = "tool" -> IF h.maintenance /\ a.prepare THEN "prepare" ELSE "wait_dependency"
+      [] ResearchHold(h) /\ Cause(a) \notin {"partial", "status"} -> "wait_dependency"
       [] h.state = "blocked" /\ ~Released(h, a) /\ ~a.available -> "wait_dependency"
       [] ~a.fits -> IF a.requiredFits THEN "reject" ELSE "wait_space"
       [] h.limited -> "wait_quota"
@@ -133,97 +147,29 @@ DecideHold(h, a) ==
       [] h.maintenance /\ h.retestTaken -> "wait_dependency"
       [] OTHER -> "send"
 
-VARIABLES fact, answer, phase, chatOf, order, missed, hold, reply
+VARIABLES fact, answer, hold, reply
+readings == <<fact,answer,hold,reply>>
+allVars == <<readings,vars>>
 
-vars == <<fact, answer, phase, chatOf, order, missed, hold, reply>>
+DecisionSpec ==
+    /\ fact \in FactSet /\ answer \in AnswerSet
+    /\ hold \in HoldFactSet /\ reply \in HoldAnswerSet
+    /\ st = <<>> /\ done = FALSE
+    /\ [][UNCHANGED allVars]_allVars
 
-Pick(l) == IF fact[l].presence = "idle" /\ Decide(fact[l], answer[l]) # "prerequisite" THEN "holder" ELSE "idle"
+FleetSpec ==
+    /\ Init /\ fact = FALSE /\ answer = FALSE /\ hold = FALSE /\ reply = FALSE
+    /\ [][Next /\ UNCHANGED readings]_allVars /\ WF_vars(Round)
 
-Busy == {chatOf[l] : l \in {m \in Lanes : phase[m] = "busy"}}
-
-Due(l) == phase[l] = "due" /\ Decide(fact[l], answer[l]) \in {"send", "recover", "prerequisite"}
-
-Free(l, used) ==
-    IF Pick(l) = "holder" THEN {Holder[l]} \ (Busy \cup used) ELSE Chats \ (Busy \cup used)
-
-Key(l) == IF Priority = "served" THEN CHOOSE i \in 1..N : order[i] = l ELSE l
-
-First(S) == CHOOSE l \in S : \A m \in S : Key(l) <= Key(m)
-
-Overlap(l, S) == \E m \in S : Checkout[m] = Checkout[l] /\ Writes[m] \cap Writes[l] # {}
-
-Writers == {m \in Lanes : phase[m] = "busy"}
-
-Conflict(l, taken, sent) ==
-    \/ Overlap(l, Writers \cup taken)
-    \/ PerCheckout /\ \E m \in sent : Checkout[m] = Checkout[l]
-
-Least(S) == CHOOSE c \in S : \A d \in S : c <= d
-
-Claim(l) == IF Pick(l) = "holder" THEN {Holder[l]} ELSE {}
-
-RECURSIVE Assign(_, _, _, _, _)
-Assign(S, used, taken, held, sent) ==
-    IF S = {} THEN {}
-    ELSE LET l == First(S)
-             free == Free(l, used \cup held)
-         IN IF free = {} \/ Conflict(l, taken, sent)
-            THEN Assign(S \ {l}, used, taken \cup {l}, held \cup Claim(l), sent)
-            ELSE {<<l, Least(free)>>} \cup Assign(S \ {l}, used \cup {Least(free)}, taken \cup {l}, held, sent \cup {l})
-
-RECURSIVE Ordered(_)
-Ordered(S) == IF S = {} THEN <<>> ELSE <<First(S)>> \o Ordered(S \ {First(S)})
-
-Without(s, S) == SelectSeq(s, LAMBDA l : l \notin S)
-
-Init ==
-    /\ fact \in [Lanes -> FactSet]
-    /\ answer \in [Lanes -> AnswerSet]
-    /\ phase = [l \in Lanes |-> "due"]
-    /\ chatOf = [l \in Lanes |-> 0]
-    /\ order \in {s \in [Lanes -> Lanes] : \A i, j \in Lanes : i # j => s[i] # s[j]}
-    /\ missed = {}
-    /\ hold \in HoldFactSet
-    /\ reply \in HoldAnswerSet
-
-Cycle ==
-    \E due \in {{l \in Lanes : Due(l)}} :
-    \E pairs \in {Assign(due, {}, {}, {}, {})} :
-    \E served \in {{p[1] : p \in pairs}} :
-    \E used \in {{p[2] : p \in pairs}} :
-       /\ phase' = [l \in Lanes |-> IF l \in served THEN "busy" ELSE phase[l]]
-       /\ chatOf' = [l \in Lanes |-> IF l \in served THEN CHOOSE c \in used : <<l, c>> \in pairs ELSE chatOf[l]]
-       /\ order' = IF Priority = "served" THEN Without(order, served) \o Ordered(served) ELSE order
-       /\ missed' = {l \in due \ served :
-                        LET older == {m \in due \ served : Key(m) < Key(l)}
-                            claimed == UNION {Claim(m) : m \in older}
-                        IN Free(l, used \cup claimed) # {} /\ ~Overlap(l, Writers \cup served \cup older)}
-       /\ UNCHANGED <<fact, answer, hold, reply>>
-
-Return(l) ==
-    /\ phase[l] = "busy"
-    /\ phase' = [phase EXCEPT ![l] = "due"]
-    /\ chatOf' = [chatOf EXCEPT ![l] = 0]
-    /\ UNCHANGED <<fact, answer, order, missed, hold, reply>>
-
-Next == Cycle \/ \E l \in Lanes : Return(l)
-
-Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ \A l \in Lanes : WF_vars(Return(l))
-
-DecisionSpec == Init /\ [][UNCHANGED vars]_vars
-
-NoDeadEnd == \A l \in Lanes : Decide(fact[l], answer[l]) \in Actions
-
-PrerequisitePursued ==
-    \A l \in Lanes : Decide(fact[l], answer[l]) = "wait_prerequisite" => fact[l].taken
-
-OneSendPerChat == \A l, m \in Lanes : l # m /\ phase[l] = "busy" /\ phase[m] = "busy" => chatOf[l] # chatOf[m]
-
-NoConflictingWriters ==
-    \A l, m \in Lanes : l # m /\ phase[l] = "busy" /\ phase[m] = "busy" /\ Checkout[l] = Checkout[m]
-        => Writes[l] \cap Writes[m] = {}
-
-SameCycle == missed = {}
+NoDeadEnd == Decide(fact, answer) \in Actions
+PrerequisitePursued == Decide(fact, answer) = "wait_prerequisite" => fact.taken
+ResumeRequiresInput ==
+    \A a,i,e,u \in BOOLEAN : CanResume(a,i,e,u) <=> a /\ i /\ ~e /\ ~u
+ReceiptRequiresService ==
+    \A a,s,h,d,m \in BOOLEAN : Delivery(a,s,h,d,m) <=> a /\ s /\ h /\ d /\ m
+HeadMatches ==
+    \A h,k \in {"", "T001","T002"}, b,q,l,p \in BOOLEAN :
+        Authorized(h,k,b,q,l,p) <=> h # "" /\ h = k /\ ~b /\ ~q /\ ~l /\ ~p
 
 HoldNoDeadEnd == DecideHold(hold, reply) \in HoldActions
 
@@ -232,8 +178,27 @@ SendOnlyWhenAdmitted ==
         /\ reply.fits /\ ~hold.limited /\ ~hold.noAgent /\ ~hold.conflict /\ ~hold.repeated
         /\ Cause(reply) \notin {"pause", "tool", "capacity"}
         /\ (hold.state = "blocked" => reply.available \/ Released(hold, reply))
+        /\ (ResearchHold(hold) => reply.available /\ Cause(reply) \in {"partial", "status"})
+
+ResearchAdmitted ==
+    ResearchHold(hold) =>
+        (DecideHold(hold, reply) = "send" <=>
+            /\ reply.available /\ reply.fits /\ Cause(reply) \in {"partial", "status"}
+            /\ ~hold.limited /\ ~hold.noAgent /\ ~hold.conflict /\ ~hold.repeated)
 
 PauseKept == Cause(reply) = "pause" /\ ~hold.unchanged => DecideHold(hold, reply) = "wait_pause"
 
-EveryDueLaneServed == \A l \in Lanes : Due(l) ~> phase[l] = "busy"
+ResearchRouting ==
+    "gate" \in DOMAIN fact =>
+        LET f == fact
+            a == answer
+        IN /\ Decide(f, a) = "recover"
+           /\ Decide(f, [a EXCEPT !.pause = TRUE]) = "wait_pause"
+           /\ Decide(f, [a EXCEPT !.owner = "source-authority"]) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.job = TRUE], a) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.gate = <<"research-plan", "prepare-statement-review">>], a) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.presence = "busy"], a) = "wait_writer"
+           /\ Decide([f EXCEPT !.presence = "absent"], a) = "wait_prerequisite"
+           /\ Decide([f EXCEPT !.refused = TRUE], a) = "wait_prerequisite"
+
 ====

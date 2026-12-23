@@ -36,34 +36,51 @@ Init ==
   /\ early = FALSE
   /\ doubled = FALSE
 
-Holders == {t \in TaskSet : run[t] = "held" \/ stmt[t] = "open"}
-Unheld == {t \in TaskSet : run[t] = "unheld"}
 Pending == {i \in Idx : Tasks[i] \notin checked}
+First == IF Pending = {} THEN "" ELSE Tasks[MinOf(Pending)]
+Prior(t) == {Tasks[i] : i \in {j \in Idx : j < Pos(t)}}
+Prefix == \A t \in checked : Prior(t) \subseteq checked
+AtHead(t) == t \in TaskSet /\ t \notin checked /\ Prior(t) \subseteq checked
 Free(t) == TaskHold => run[t] \notin {"held", "unheld"} /\ stmt[t] # "open"
-Met(t) == Prerequisites => After[t] \subseteq checked
+Met(t) == After[t] \subseteq checked
 Candidates == {i \in Pending : Free(Tasks[i]) /\ Met(Tasks[i])}
 
-NotReady == [Idle EXCEPT !.state = "not_ready"]
+Admitted(t) ==
+  /\ ~RecordRefusal \/ <<t, version>> \notin refusals
+  /\ ~StatementGate \/ (stmt[t] # "open" /\ (stmt[t] # "retired" \/ StatementSuccessor))
+
+Eligible == {i \in Candidates : Admitted(Tasks[i])}
+
+NotReady == [state |-> "not_ready", kind |-> "", task |-> "", started |-> FALSE]
 Ready(kind, t) == [state |-> "ready", kind |-> kind, task |-> t, started |-> FALSE]
+
+Offer(t) ==
+  IF ~AtHead(t) THEN NotReady
+  ELSE IF run[t] = "unheld" THEN Ready("hand", t)
+  ELSE IF Free(t) /\ Met(t) /\ Admitted(t)
+       THEN Ready(IF StatementGate /\ stmt[t] = "retired" THEN "statement" ELSE "start", t)
+       ELSE NotReady
+
+\* Disabling Prerequisites deliberately restores the old first-free policy.
+Selection ==
+  IF Prerequisites \/ Eligible = {} THEN Offer(First)
+  ELSE LET t == Tasks[MinOf(Eligible)] IN
+       Ready(IF StatementGate /\ stmt[t] = "retired" THEN "statement" ELSE "start", t)
 
 Allocate ==
   /\ entry.state = "none"
-  /\ entry' =
-       IF Unheld # {} THEN Ready("hand", Tasks[MinOf({Pos(t) : t \in Unheld})])
-       ELSE IF Candidates = {} THEN NotReady
-       ELSE LET t == Tasks[MinOf(Candidates)] IN
-            IF StatementGate /\ stmt[t] = "retired" THEN
-              IF StatementSuccessor THEN Ready("statement", t) ELSE NotReady
-            ELSE IF StatementGate /\ stmt[t] = "open" THEN NotReady
-            ELSE IF RecordRefusal /\ <<t, version>> \in refusals THEN NotReady
-            ELSE Ready("start", t)
+  /\ entry' = Selection
   /\ UNCHANGED <<run, checked, version, refusals, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
 
 DriverRefuses(t) == t \in Refused /\ version = 0
 
+Awaiting == entry.state = "ready" /\ ~entry.started
+Reservation == Awaiting => AtHead(entry.task) /\ entry.task = First
+
 Start ==
   /\ entry.state = "ready"
   /\ ~entry.started
+  /\ (Prerequisites => AtHead(entry.task) /\ entry.task = First)
   /\ entry' = [entry EXCEPT !.started = MarkStarted]
   /\ starts' = starts + 1
   /\ LET t == entry.task IN
@@ -75,7 +92,7 @@ Start ==
        /\ UNCHANGED <<run, checked, version, refusals, refusedEver, resent, outOfOrder, early, doubled>>
      ELSE
        /\ resent' = (resent \/ <<t, version>> \in refusedEver)
-       /\ outOfOrder' = (outOfOrder \/ ~(After[t] \subseteq checked))
+       /\ outOfOrder' = (outOfOrder \/ ~AtHead(t))
        /\ doubled' = (doubled \/ run[t] \in {"held", "unheld"})
        /\ early' = (early \/ stmt[t] \notin {"none", "recorded"})
        /\ UNCHANGED stmt
@@ -95,17 +112,21 @@ EndCycle ==
   /\ UNCHANGED <<run, checked, version, refusals, refusedEver, resent, outOfOrder, stmt, early, doubled>>
 
 Complete(t) ==
+  /\ ~Awaiting
+  /\ AtHead(t)
   /\ run[t] = "held"
   /\ run' = [run EXCEPT ![t] = "none"]
   /\ checked' = checked \cup {t}
   /\ UNCHANGED <<version, refusals, entry, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
 
 Exhaust(t) ==
+  /\ AtHead(t)
   /\ run[t] = "held"
   /\ run' = [run EXCEPT ![t] = "ended"]
   /\ UNCHANGED <<checked, version, refusals, entry, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
 
 GoStale(t) ==
+  /\ AtHead(t)
   /\ run[t] = "held"
   /\ run' = [run EXCEPT ![t] = "unheld"]
   /\ UNCHANGED <<checked, version, refusals, entry, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
@@ -113,14 +134,17 @@ GoStale(t) ==
 Replan ==
   /\ version = 0
   /\ version' = 1
-  /\ UNCHANGED <<run, checked, refusals, entry, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
+  /\ entry' = IF entry.state = "none" THEN Idle ELSE NotReady
+  /\ UNCHANGED <<run, checked, refusals, starts, refusedEver, resent, outOfOrder, stmt, early, doubled>>
 
 RecordStatement(t) ==
+  /\ AtHead(t)
   /\ stmt[t] = "open"
   /\ stmt' = [stmt EXCEPT ![t] = "recorded"]
   /\ UNCHANGED <<run, checked, version, refusals, entry, starts, refusedEver, resent, outOfOrder, early, doubled>>
 
 EndStatement(t) ==
+  /\ AtHead(t)
   /\ stmt[t] = "open"
   /\ stmt' = [stmt EXCEPT ![t] = "retired"]
   /\ UNCHANGED <<run, checked, version, refusals, entry, starts, refusedEver, resent, outOfOrder, early, doubled>>
@@ -137,7 +161,20 @@ Spec ==
 NoSecondRun == ~doubled
 OneStartPerCycle == starts <= 1
 NoResend == ~resent
-InOrder == ~outOfOrder
+InOrder ==
+  /\ ~outOfOrder /\ Prefix
+  /\ Reservation
+  /\ \A t \in TaskSet : run[t] # NoRun => AtHead(t)
 StatementFirst == ~early
 AllDone == <>(checked = TaskSet)
+WorkRemains ==
+  /\ AtHead(First)
+  /\ \/ run[First] = "unheld"
+     \/ /\ run[First] \notin {"held", "unheld"}
+        /\ After[First] \subseteq checked
+        /\ stmt[First] \in {"none", "retired", "recorded"}
+        /\ <<First, version>> \notin refusals
+
+NoIdleWithWork == [][Allocate /\ WorkRemains => entry'.state = "ready"]_vars
+NonstutteringStep == ENABLED <<Next>>_vars
 =============================================================================

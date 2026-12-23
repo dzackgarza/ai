@@ -1,0 +1,292 @@
+import Machine
+import Lean.Data.Json
+import Lean.Elab.Term
+
+namespace OpenMath
+open Lean (Json toJson)
+
+structure Condition where
+  source : String
+  tree : Guard
+
+private def quoteGuard : Guard → Lean.MacroM Lean.Term
+  | .eq k v => `(OpenMath.Guard.eq $(Lean.quote k) $(Lean.quote v))
+  | .neg g => do `(OpenMath.Guard.neg $(← quoteGuard g))
+  | .both a b => do `(OpenMath.Guard.both $(← quoteGuard a) $(← quoteGuard b))
+  | .either a b => do `(OpenMath.Guard.either $(← quoteGuard a) $(← quoteGuard b))
+
+macro "condition!" s:str : term => do
+  match parseGuard s.getString with
+  | .error e => Lean.Macro.throwErrorAt s e
+  | .ok tree => `(OpenMath.Condition.mk $s $(← quoteGuard tree))
+
+inductive Input where
+  | required (key : String) (prompt : String := "")
+  | choice (key : String) (values : List String)
+  | optional (key : String) (initial : String := "")
+
+def Input.key : Input → String
+  | .required k _ | .choice k _ | .optional k _ => k
+
+def Input.value (i : Input) : Json :=
+  let required := ("required", toJson true)
+  Json.mkObj (("type", toJson "string") :: match i with
+    | .optional _ v => [("default", toJson v)]
+    | .choice _ vs => [required, ("enum", toJson vs)]
+    | .required _ s => if s.isEmpty then [required] else [required, ("prompt", toJson s)])
+
+inductive Brief where
+  | text (message : String)
+  | start (before workflow after : String)
+
+def Brief.message : Brief → String
+  | .text s => s
+  | .start left workflow right => left ++ "speckit-flow start --workflow " ++ workflow ++ right
+
+def Brief.targets : Brief → List String
+  | .text _ => []
+  | .start _ workflow _ => [workflow]
+
+structure Gate where
+  verdict : String
+  first : String
+  alternatives : List String := []
+  brief : Brief
+  guarded : Bool := false
+  recovery : Bool := false
+  requiresRun : List String := []
+  commission : Bool := false
+
+structure Shell where
+  run : String
+  strict : Bool := true
+  json : Bool := false
+  timeout : Option Nat := none
+  env : List (String × String) := []
+  requiresRun : List String := []
+
+inductive Instruction where
+  | gate (id : String) (spec : Gate)
+  | shell (id : String) (spec : Shell)
+  | halt (id diagnostic : String) (strict : Bool := true) (exhaustion : Bool := false)
+      (timeout : Option Nat := none) (env : List (String × String) := [])
+  | branch (id : String) (condition : Condition) (yes : List Instruction) (no : List Instruction)
+  | loop (id : String) (condition : Condition) (iterations : Nat) (body : List Instruction)
+
+structure Workflow where
+  id : String
+  name : String
+  version : String
+  description : String
+  inputs : List Input
+  steps : List Instruction
+  required : List (String × List String) := []
+  research : Bool := false
+  prose : Bool := false
+
+def Instruction.id : Instruction → String
+  | .gate k _ | .shell k _ | .halt k .. | .branch k .. | .loop k .. => k
+
+mutual
+  def Instruction.code : Instruction → Code
+    | .gate k g => .gate k g.first g.alternatives
+    | .shell k s => .shell k s.strict
+    | .halt k .. => .halt k
+    | .branch k g a b => .branch k g.tree (block a) (block b)
+    | .loop k g n a => .loop k g.tree (n-1) (block a)
+
+  def Instruction.block : List Instruction → Code
+    | [] => .skip
+    | h :: t => .seq h.code (block t)
+end
+
+def Workflow.code (w : Workflow) := Instruction.block w.steps
+
+private def record (id kind : String) (fields : List (String × Json)) : Json :=
+  Json.mkObj (("id", toJson id) :: ("type", toJson kind) :: fields)
+
+private def shellRecord (id : String) (s : Shell) : Json :=
+  record id "shell" <| [("run", toJson s.run)] ++
+    (if s.strict then [("strict", toJson true)] else []) ++
+    (if s.json then [("output_format", toJson "json")] else []) ++
+    (s.timeout.toList.map fun n => ("timeout", toJson n)) ++
+    (if s.env.isEmpty then [] else [("env", Json.mkObj (s.env.map fun (k,v) => (k, toJson v)))])
+
+mutual
+  def Instruction.document : Instruction → Json
+    | .gate k g => record k "gate" [
+        ("verdict_input", toJson g.verdict), ("message", toJson g.brief.message),
+        ("options", toJson (g.first :: g.alternatives ++ ["reject"])), ("on_reject", toJson "retry")]
+    | .shell k s => shellRecord k s
+    | .halt k d strict _ timeout env =>
+      shellRecord k { run := "printf '%s\\n' '" ++ d ++ "' >&2; exit 1", strict, timeout, env }
+    | .branch k g a b => record k "if" <|
+        [("condition", toJson g.source), ("then", toJson (documents a))] ++
+        (if b.isEmpty then [] else [("else", toJson (documents b))])
+    | .loop k g n body => record k "do-while" [
+        ("condition", toJson g.source), ("max_iterations", toJson n), ("steps", toJson (documents body))]
+
+  def Instruction.documents : List Instruction → List Json
+    | [] => []
+    | h :: t => h.document :: documents t
+end
+
+def Workflow.document (w : Workflow) : Json :=
+  Json.mkObj [
+    ("schema_version", toJson "1.0"),
+    ("workflow", Json.mkObj [("id", toJson w.id), ("version", toJson w.version),
+      ("name", toJson w.name), ("description", toJson w.description)]),
+    ("requires", Json.mkObj [("speckit_version", toJson ">=1.4.4")]),
+    ("inputs", Json.mkObj (w.inputs.map fun i => (i.key, i.value))),
+    ("steps", toJson (Instruction.documents w.steps))]
+
+mutual
+  def Instruction.nodes (s : Instruction) : List Instruction :=
+    s :: match s with
+      | .branch _ _ a b => forest a ++ forest b
+      | .loop _ _ _ a => forest a
+      | _ => []
+
+  def Instruction.forest : List Instruction → List Instruction
+    | [] => []
+    | h :: t => h.nodes ++ forest t
+end
+
+def Workflow.nodes (w : Workflow) := Instruction.forest w.steps
+
+def Workflow.guarded (w : Workflow) : List String :=
+  w.nodes.filterMap fun s => match s with
+    | .gate k g => if g.guarded then some k else none
+    | _ => none
+
+def Workflow.recovery (w : Workflow) : List String :=
+  w.nodes.filterMap fun s => match s with
+    | .gate k g => if g.recovery then some k else none
+    | _ => none
+
+def Workflow.exhaustion (w : Workflow) : List String :=
+  w.nodes.filterMap fun s => match s with
+    | .halt k _ _ true .. => some k
+    | _ => none
+
+def Workflow.implementation (w : Workflow) : Bool := !w.guarded.isEmpty
+
+def Instruction.targets : Instruction → List String
+  | .gate _ g => g.brief.targets ++ g.requiresRun
+  | .shell _ s => s.requiresRun
+  | _ => []
+
+def Workflow.links (w : Workflow) : List (String × String × String) :=
+  w.nodes.flatMap fun s => s.targets.map fun t => (w.id, s.id, t)
+
+def Workflow.dependencies (ws : List Workflow) : List (String × String × String) :=
+  let owners := ws.filter Workflow.implementation
+  ws.flatMap fun w => w.links ++ (w.nodes.flatMap fun s => match s with
+    | .gate k g => if g.commission then owners.map (fun o => (w.id, k, o.id)) else []
+    | _ => [])
+
+private def symbolic (k : String) : Bool :=
+  !k.isEmpty && k.toList.all (fun c => c.isAlphanum || c == '_' || c == '-')
+
+private def unique (keys : List String) : Bool :=
+  keys.eraseDups == keys && keys.all symbolic
+
+private def validGuard (g : Condition) : Bool :=
+  match parseGuard g.source with
+  | .ok tree => tree == g.tree
+  | .error _ => false
+
+private def declaredBrief : Brief → Bool
+  | .text s => !s.trimAscii.isEmpty && !(s.contains "--workflow")
+  | .start l target r =>
+    symbolic target && !l.contains "--workflow" && !r.contains "--workflow" &&
+      (r.isEmpty || r.toList.head?.any Char.isWhitespace)
+
+def Workflow.parameters (w : Workflow) : List String :=
+  let reserved := ["work_unit", "supersedes", "block_reason", "block_resolution", "resume_context"]
+  let bound := match w.id with
+    | "owner-sdd" => ["feature_directory", "task_ids", "decompositions"]
+    | "decompose" => ["feature_directory", "task_ids", "parent_run"]
+    | "review" => ["request"]
+    | "research-plan" => ["feature_directory", "task_ids", "plan_revision", "domain", "plan_authority",
+        "allocation", "lean_project", "statement_module", "proposition"]
+    | "research-task" => ["feature_directory", "task_ids", "plan_revision", "domain", "plan_authority",
+        "allocation", "statement_run", "solution_module", "attempt_budget"]
+    | _ => []
+  let verdicts := w.nodes.filterMap fun s => match s with
+    | .gate _ g => some g.verdict
+    | _ => none
+  (w.inputs.map Input.key).filter fun k => !(reserved ++ bound ++ verdicts).contains k
+
+def Workflow.validate (w : Workflow) : Except String Unit := do
+  unless symbolic w.id && !w.id.contains "_" && !w.steps.isEmpty &&
+      [w.name, w.version, w.description].all (!·.trimAscii.isEmpty) do
+    throw s!"invalid or empty workflow {w.id}"
+  unless unique (w.inputs.map Input.key) && unique w.code.ids do
+    throw s!"{w.id} has invalid or duplicate input or instruction IDs"
+  unless w.inputs.any (fun i => match i with
+      | .required "work_unit" _ => true
+      | _ => false) do throw s!"{w.id} requires a work_unit"
+  for i in w.inputs do
+    if ["supersedes", "block_reason", "block_resolution", "resume_context"].contains i.key then
+      unless (match i with | .optional "resume_context" _ | .optional _ "" => true | _ => false) do
+        throw s!"{w.id}: invalid lifecycle input {i.key}"
+    if let .choice k values := i then
+      unless !values.isEmpty && unique values do throw s!"{w.id}: invalid enum {k}"
+  let verdicts := w.inputs.filterMap fun i => match i with
+    | .optional k "" => some k
+    | _ => none
+  let mut consumed := []
+  for s in w.nodes do
+    let location := w.id ++ "/" ++ s.id
+    unless unique s.targets && !s.targets.contains w.id do throw s!"{location}: invalid child target"
+    match s with
+    | .gate _ g =>
+      unless g.verdict ∈ verdicts && !consumed.contains g.verdict &&
+          !["supersedes", "block_reason", "block_resolution", "resume_context"].contains g.verdict do
+        throw s!"{location}: verdict must be a dedicated empty input"
+      consumed := g.verdict :: consumed
+      unless unique (g.first :: g.alternatives ++ ["reject"]) && declaredBrief g.brief do
+        throw s!"{location}: invalid options or undeclared child launch"
+      if g.commission && (w.implementation || !s.targets.isEmpty) then
+        throw s!"{location}: a commission cannot await itself or another binding"
+    | .shell _ cmd =>
+      unless unique (cmd.env.map Prod.fst) && cmd.timeout != some 0 && !cmd.run.trimAscii.isEmpty do
+        throw s!"{location}: invalid environment, timeout or empty shell"
+      if cmd.run.startsWith "printf " && cmd.run.trimAscii.endsWith ">&2; exit 1" then
+        throw s!"{location}: use a halt for a terminal diagnostic"
+    | .halt _ d _ _ timeout env =>
+      unless unique (env.map Prod.fst) && timeout != some 0 && !d.trimAscii.isEmpty && !d.contains "'" do
+        throw s!"{location}: invalid terminal diagnostic, environment or timeout"
+    | .branch _ g a _ =>
+      unless validGuard g && !a.isEmpty do throw s!"{location}: invalid conditional"
+    | .loop _ g n body =>
+      unless validGuard g && n > 0 && !body.isEmpty do throw s!"{location}: invalid loop"
+  for (route, ids) in w.required do
+    unless !ids.isEmpty && unique ids && ids.all (w.code.ids.contains ·) &&
+        (route.isEmpty || w.nodes.any (fun s => match s with
+          | .branch k .. => k == route
+          | _ => false)) do throw s!"{w.id}/{route}: invalid mandatory steps"
+
+mutual
+  theorem Instruction.ids (s : Instruction) : s.nodes.map Instruction.id = s.code.ids := by
+    cases s with
+    | branch k g a b =>
+      simp only [Instruction.nodes, Instruction.code, Code.ids, List.map_cons, Instruction.id,
+        List.map_append, forest_ids a, forest_ids b]
+    | loop k g n a =>
+      simp only [Instruction.nodes, Instruction.code, Code.ids, List.map_cons, Instruction.id, forest_ids a]
+    | _ => simp [Instruction.nodes, Instruction.code, Code.ids, Instruction.id]
+
+  theorem Instruction.forest_ids (ss : List Instruction) :
+      (forest ss).map Instruction.id = (block ss).ids := by
+    cases ss with
+    | nil => rfl
+    | cons h t =>
+      simp only [forest, List.map_append, h.ids, forest_ids t, block, Code.ids]
+end
+
+theorem Workflow.coverage (w : Workflow) : w.nodes.map Instruction.id = w.code.ids :=
+  Instruction.forest_ids w.steps
+
+end OpenMath
