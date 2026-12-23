@@ -64,7 +64,8 @@ moved, the step fast-forwards or merges with `git merge-tree --write-tree` and
 `git commit-tree`, then moves the work tree with `git read-tree -m -u`, so
 another agent's staged or unstaged change to a path that the merge does not
 change stays as it was. A conflict, or a local change to a path that the merge
-changes, stops the step with Git's message. Then the push hooks run. The step verifies that remote
+changes, stops the step with Git's message. When `HEAD` is not already on the
+remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
 
 An Open Math project keeps its GitHub credentials in the platform, and shell
@@ -166,7 +167,8 @@ List order breaks ties. Every prerequisite outside the unit must be checked
 in `HEAD`. The commit repeats this check. If no unit is ready, the command
 names unfinished prerequisites and leaves the run unbound. Have the owning
 run land the provider, then bind again. A review can return work by inserting
-one unchecked unit before the end marker. Bind it before editing. Once the
+one unchecked unit immediately before the first unfinished unit, or before
+the end marker when every unit is finished. Bind it before editing. Once the
 run's assigned tasks are checked, the commission that admitted them admits
 this returned unit.
 
@@ -185,8 +187,21 @@ filesystem permissions. The native result exposes the existing
 `bound_unit` and, for a failed shell step, its recorded `failure_output`
 including stdout, stderr and exit code.
 The commit holds
-exactly the listed files and `tasks.md`, taken from the index; every other
-staged entry stays staged. The commit refuses a listed file that only units
+the listed files and `tasks.md`, taken from the index, and the timing records
+that the checkpoint publishes; every other staged entry stays staged. Every
+native commit step that makes a commit first runs the installed
+`ai-review-ci timing-publish`, which moves the finalized pending timing runs of
+the clone at that evidence cut into `records/timing/`, and then stages each
+record file under `records/timing/` that `HEAD` does not track with
+`git add -f`, whether or not ignore rules match it. It never stages a deletion
+or an edit of a published record. A step that makes no commit of its own, a
+trivial commit and a push publish nothing. Records that the checkpoint's own
+hooks write open after the cut, stay pending and enter the next checkpoint. A
+missing `ai-review-ci` or a failed publication fails the step before it stages
+anything; the unpublished runs stay pending, and `speckit-flow resume RUN_ID`
+publishes them and stages the record files that the failed attempt already
+moved. `commit-paths.txt` lists only the agent's own paths; unit ownership
+never refuses the records. The commit refuses a listed file that only units
 not yet landed declare. It lands a file that no unit declares with a
 `Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
 boxes checked, or `HEAD` plus the bound unit's section. The commit carries
@@ -197,7 +212,10 @@ route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
 checks, the run stops at that step; the worker corrects the same unit,
 stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
-step again. Each prose graph commits at its declared stage boundaries.
+step again. At a failed `git-push-execute`, the resume replaces the
+unpublished unit commit with one that holds the staged correction of the
+unit's paths, through the commit hook, before it merges and pushes (spec 002,
+Push-check correction). Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
@@ -840,6 +858,14 @@ failure log and the exact step at which the work stops. It unstages the
 unit's paths and submits `task_too_large`. The run then waits at
 `await-decomposition`.
 
+The `bug`, `research`, `design-source`, `source` and `diagnose` routes of
+`owner-sdd` have no task list: the whole authorized work of the run is one
+unit. When that unit is too large, the implementer writes the same report as
+`too-large-unit.md` and submits `task_too_large`. Its decomposition creates
+the task list: the reviewed subtasks become a new `FEATURE/tasks.md`, and the
+waiting run then binds and lands them one unit at a time, as on a feature
+route.
+
 [decompose.yml](decompose.yml) models the decomposition: planning by a fresh
 agent, independent review of that planning, and the replacement of the unit
 in the task list, which the workflow commits and pushes. Start it from the
@@ -847,12 +873,18 @@ project root:
 
 ```sh
 speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
+speckit-flow start --workflow decompose --parent RUN_ID --feature specs/NAME decompose
 ```
 
-`speckit-flow` sets the identity of the run from `RUN_ID` and `TASKS`. It
-refuses the start unless `RUN_ID` is an `owner-sdd` run that waits at
-`await-decomposition`, the report exists and `FEATURE/tasks.md` holds each
-task ID. The coordinating agent holds the run and gives planning to a fresh non-author
+The second form is for a run without a task list: `specs/NAME` is a new
+feature directory that holds no `tasks.md`. `speckit-flow` sets the identity
+of the run from `RUN_ID` and `TASKS` (or `unit`). It refuses the start unless
+`RUN_ID` is an `owner-sdd` run that waits at `await-decomposition` and the
+report exists, and then either `FEATURE/tasks.md` holds each task ID of the
+run's binding, or the run has no task list and `specs/NAME/tasks.md` does not
+exist at `HEAD` or in the working tree. The commit of the split refuses a new
+task list unless every task in it is unfinished and named in the reviewed
+`decomposition.md`. The coordinating agent holds the run and gives planning to a fresh non-author
 planner and review to a separate fresh independent reviewer, each with its fixed prompt
 below and nothing else. The acceptance of the original unit does not change in
 this workflow.
@@ -867,7 +899,9 @@ speckit-flow advance RUN_ID OCCURRENCE_ID planning_flaw --decomposition DECOMPOS
 `speckit-flow` refuses each of these unless the named run is a completed
 `decompose` run of `RUN_ID` with that same result, and it accepts each
 decomposition run once. After `decomposed`, `execute` continues with the
-first subtask. `planning_flaw` is the reviewed finding that the acceptance of
+first subtask. For a run without a task list, `decomposed` also sets the
+run's `feature_directory` to `specs/NAME` and its `task_ids` to the new
+tasks, so `speckit-flow bind RUN_ID` binds the first of them. `planning_flaw` is the reviewed finding that the acceptance of
 the unit cannot stand as written. It ends the implementing run; continue the
 same work unit with `speckit-flow start --supersede RUN_ID WORK_UNIT` on the
 `revise` route, which returns it to product design and specification review.
@@ -878,20 +912,24 @@ reviews did not converge and continue it with
 ### Decomposition planner prompt
 
 The planner's whole prompt is this block, with `REPOSITORY`, `RUN_ID`,
-`PARENT_RUN`, `FEATURE` and `TASKS` filled in. On a pass after a review, the
+`PARENT_RUN`, `FEATURE` and `TASKS` filled in. For a run without a task list,
+`TASKS` is the word `unit`. On a pass after a review, the
 coordinator lists under it only the paths of the earlier review reports.
 
 ```text
 You are the planner of a decomposition in REPOSITORY, decomposition run
 RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not land in
-implementing run PARENT_RUN. You did not attempt the unit, and you do not
-implement it.
+implementing run PARENT_RUN. When TASKS is the word unit, the unit is the
+whole work of PARENT_RUN, which has no task list: its acceptance is the
+owner's request (and, for a bug, its recorded failing regression), and
+REPOSITORY/FEATURE/tasks.md does not exist yet; your subtasks become it. You
+did not attempt the unit, and you do not implement it.
 
 Read in full, in this order:
 1. the owner's request,
    REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md;
-2. the specification, plan and task list in REPOSITORY/FEATURE, and for the
-   unit its text, its prerequisites, its acceptance check and the recipe
+2. the specification, plan and task list in REPOSITORY/FEATURE, where they
+   exist, and for the unit its text, its prerequisites, its acceptance check and the recipe
    that runs that check;
 3. the implementer's report,
    REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md, every
@@ -980,12 +1018,15 @@ in. The coordinator states no summary and no conclusion to the reviewer.
 ```text
 You are the independent reviewer of a decomposition in REPOSITORY,
 decomposition run RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not
-land in implementing run PARENT_RUN. You did not attempt the unit and you
-did not plan its decomposition.
+land in implementing run PARENT_RUN. When TASKS is the word unit, the unit is
+the whole work of PARENT_RUN, which has no task list: its acceptance is the
+owner's request (and, for a bug, its recorded failing regression), and the
+subtasks become the new REPOSITORY/FEATURE/tasks.md. You did not attempt the
+unit and you did not plan its decomposition.
 
 Read in full first: the owner's request at
 REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md; the specification,
-plan and task list in REPOSITORY/FEATURE; the unit and its acceptance; the
+plan and task list in REPOSITORY/FEATURE, where they exist; the unit and its acceptance; the
 report REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md and
 every log that it names.
 
@@ -2134,6 +2175,18 @@ the failure. Neither preparation nor its failure is a focused test run or
 red assertion. Continue with the unchanged public focused selector and its
 original red/post-fix limits and milestone acceptance.
 
+A route without a task list has no unit declaration: the bug route's
+`reproduce` gate, the `execute` gate of the bug, source, research,
+design-source and diagnose routes, and the `intake` and
+`isolate-root-cause` gates of `systemic-investigation`. There `prepare_focused` runs the
+repository's private recipe `_prepare-test`, with no arguments, as the
+justfile at `HEAD` defines it. A repository whose public focused recipe needs
+a prepared environment defines that recipe. The step uses the same 300-second
+budget and `focused-preparation.jsonl`, fails loudly when the committed
+justfile has no `_prepare-test`, and returns to the gate that requested it
+before any commit. So a fresh clone prepares before its red proof. A planned
+route still prepares only from its bound unit's declaration.
+
 Preparation runs only when its real inputs change. Use development binaries and native
 incremental builds for local proof; verify installed/release artifacts at the required
 delivery boundary. Commit/push hooks run their declared bounded checks once and state
@@ -2545,7 +2598,9 @@ manifest. Both launch paths check the selected definition's digest before
 admission. A change to the compiler, rules or generated sections requires
 regeneration. Use the Lean version in [lean-toolchain](formal/lean-toolchain)
 and the Python environment of the installed Spec Kit fork. Set `LEAN_BIN`
-to the Lean executable when a local wrapper shadows elan.
+to the Lean executable when a local wrapper shadows elan. [formal](formal) is a
+Lake package: the build runs `lake build` and `lake env lean` with the `lake`
+that is beside that Lean executable.
 
 ## Offline replay
 

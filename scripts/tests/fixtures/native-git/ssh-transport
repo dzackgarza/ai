@@ -1,0 +1,5 @@
+#!/bin/sh
+case "$*" in
+*git-receive-pack*) exec git-receive-pack "$FIXTURE_HOSTED" ;;
+*) exec git-upload-pack "$FIXTURE_HOSTED" ;;
+esac

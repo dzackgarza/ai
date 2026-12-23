@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -20,11 +21,13 @@ from commission_digest import commission_digest
 
 TARGET = "dzackgarza/chat-on-steroids"
 RUNS = Path(".specify/workflows/runs")
+TIMING = "records/timing"
 DEFINITIONS = "spec-kit/workflows/"
 TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
 BOX = re.compile(r"- \[([ xX])\] \**(T\d+[a-z]?)\b")
 END = "<!-- itree-task-document:v1:end -->"
+ORDER = re.compile(r"^([ \t]+order = )(\d+)$", re.MULTILINE)
 
 
 class PlanWorkflow(StrEnum):
@@ -53,7 +56,7 @@ def git(*args: str, input: str | None = None) -> str:
 def remote_slug(url: str) -> str:
     match = re.fullmatch(
         r"(?:https?://(?:[^/@]+@)?github\.com/|ssh://(?:[^/@]+@)?github\.com/|[^/@]+@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?",
-        url,
+        url.strip(),
     )
     return match[1].lower() if match else ""
 
@@ -239,7 +242,10 @@ def commission_matches(
         or commission.get("enforcement") != "pending"
     ):
         return False
-    if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+    try:
+        if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+            return False
+    except OSError:
         return False
     repository = str(commission.get("repository", "")).lower()
     expected_repository = derived.split("#", 1)[0] if derived else origin_slug()
@@ -315,7 +321,8 @@ def commissioned_tasks(runs: Path, run_id: str | None, tasks: tuple) -> tuple:
         root = tuple(
             dict.fromkeys(
                 item
-                for task in child["inputs"]["task_ids"].split(",")
+                for task in child["inputs"].get("task_ids", "").split(",")
+                if task
                 for item in origin.get(task, (task,))
             )
         )
@@ -333,6 +340,7 @@ def find_matching_commission(
     feature: str | None,
     tasks: tuple,
     run_id: str | None,
+    seal: Callable[[Path], dict | None] = sealed_commission,
 ) -> tuple[dict | None, list[str], list[str]]:
     derived = derived_issue(identity, feature)
     tasks = commissioned_tasks(RUNS, run_id, tasks)
@@ -357,7 +365,7 @@ def find_matching_commission(
             continue
         candidate = state["run_id"]
         work_unit = normalized_identity(state.get("inputs", {}).get("work_unit", ""))
-        sealed = sealed_commission(RUNS / candidate)
+        sealed = seal(RUNS / candidate)
         if state.get("status") == "completed":
             repair = next(
                 (item for item in states if item.get("run_id") == run_id), None
@@ -415,6 +423,7 @@ def require_commission(
     tasks: tuple,
     run_id: str | None,
     attempted: str,
+    seal: Callable[[Path], dict | None] = sealed_commission,
 ) -> dict:
     sealed, unsealed, occupied = find_matching_commission(
         workflow=workflow,
@@ -422,6 +431,7 @@ def require_commission(
         feature=feature,
         tasks=tasks,
         run_id=run_id,
+        seal=seal,
     )
     if sealed is None:
         derived = derived_issue(identity, feature)
@@ -581,14 +591,22 @@ def staged_matching(patterns: list[str]) -> set[str]:
             "--name-only",
             "--no-renames",
             "--",
-            *(f":(glob){pattern}" for pattern in patterns),
+            *(
+                pattern if pattern.startswith(":(") else f":(glob){pattern}"
+                for pattern in patterns
+            ),
         ).splitlines()
     )
 
 
+def has_task_list(state: dict) -> bool:
+    route = state["step_results"].get("intake", {}).get("output", {}).get("choice")
+    return route in TASK_ROUTES or bool(state["inputs"].get("task_ids"))
+
+
 def task_list(run: str, state: dict, supplied: str | None) -> Path:
     route = state["step_results"].get("intake", {}).get("output", {}).get("choice")
-    if route not in TASK_ROUTES:
+    if not has_task_list(state):
         raise ValueError(
             f"Run {run} is on the {route} route, which has no task list and needs no binding."
         )
@@ -914,8 +932,6 @@ def assign(repository: str, busy: set[str]) -> dict:
     graph = assignment_graph(revision)
     runs = assignment_runs()
     skipped = {}
-    # Commit to the first local issue before inspecting availability.
-    # Blocked, busy, unplanned and closing issues still own their place.
     tree = dag.materialize_root(root)
     expected = issue_head(tree, repo.slug)
     first = next((node for node in ready_work_units(tree, dag)
@@ -1079,7 +1095,7 @@ def decomposition_write(run: str) -> dict:
     if state["workflow_id"] != "decompose":
         raise ValueError(f"Run {run} is not a decomposition.")
     target = f"{state['inputs']['feature_directory']}/tasks.md"
-    replaced = [task for task in state["inputs"]["task_ids"].split(",") if task]
+    replaced = [task for task in state["inputs"].get("task_ids", "").split(",") if task]
     resume = f"Write the reviewed subtasks into {target}, stage only the affected task lists, then: speckit-flow resume {run}"
     staged = git("diff", "--cached", "--name-only", "--no-renames").splitlines()
     if not staged:
@@ -1098,7 +1114,9 @@ def decomposition_write(run: str) -> dict:
         raise ValueError(f"The reviewed {reviewed} is missing.")
     candidate = git("write-tree")
     documents = task_documents(candidate, target)
-    base = {target: git("show", f"HEAD:{target}")}
+    if not replaced and git("ls-tree", "HEAD", target):
+        raise ValueError(f"{target} exists at HEAD; a decomposition of a whole work unit creates a new task list. {resume}")
+    base = {target: git("show", f"HEAD:{target}") if replaced else ""}
     project = Path(__file__).resolve().parent
     request = {
         "replacement": {
@@ -1131,17 +1149,41 @@ def decomposition_write(run: str) -> dict:
     return {**json.loads(result.stdout), "paths": staged}
 
 
+def return_point(text: str) -> int:
+    offset = 0
+    heading = None
+    for line in text.splitlines(keepends=True):
+        if UNIT.fullmatch(line.rstrip("\r\n")):
+            heading = offset
+        elif heading is not None and (box := BOX.match(line)) and box[1] == " ":
+            return heading
+        offset += len(line)
+    return text.find(END)
+
+
 def returned_unit(head: str, candidate: str) -> dict:
     if candidate == head:
         return {}
-    prefix, marker, suffix = head.partition(END)
-    if marker and candidate.startswith(prefix) and candidate.endswith(marker + suffix):
-        addition = candidate[len(prefix) : -len(marker + suffix)]
-        extra = units(addition)
-        if len(extra) == 1 and set(extra[0]["tasks"]) == unchecked(addition):
+    point = return_point(head)
+    known = {unit["unit"] for unit in units(head)}
+    extra = [unit for unit in units(candidate) if unit["unit"] not in known]
+    if point >= 0 and len(extra) == 1:
+        prefix = head[:point]
+        suffix = ORDER.sub(
+            lambda match: f"{match[1]}{int(match[2]) + len(extra[0]['tasks'])}",
+            head[point:],
+        )
+        addition = candidate[point : len(candidate) - len(suffix)]
+        if (
+            candidate == prefix + addition + suffix
+            and len(units(addition)) == 1
+            and set(extra[0]["tasks"]) == unchecked(addition)
+        ):
             return {"returned": hashlib.sha256(addition.encode()).hexdigest()}
     raise ValueError(
-        "Only a new unchecked unit may be inserted before the itree end marker."
+        "Only a new unchecked unit may be inserted, immediately before the first "
+        "unfinished unit or, when every unit is finished, before the itree end "
+        "marker, with the order of each later task increased by its task count."
     )
 
 
@@ -1166,7 +1208,7 @@ def replaced_by_decomposition(
         and child["status"] == "completed"
         and child["inputs"]["parent_run"] == state["run_id"]
         and child["inputs"]["feature_directory"] == feature
-        and child["inputs"]["task_ids"].split(",") == binding["tasks"]
+        and child["inputs"].get("task_ids", "").split(",") == binding["tasks"]
         and child["step_results"]["plan-decomposition"]["output"]["choice"]
         == "decomposed"
     )
@@ -1233,7 +1275,10 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
             f"A binding is open in {binding}. Commit its unit before the next binding."
         )
     base = git("rev-parse", "HEAD")
-    returned = returned_unit(git("show", f"{base}:{path}"), text)
+    committed = git("show", f"{base}:{path}")
+    returned = returned_unit(committed, text)
+    existing = units(committed)
+    inserted = next((unit for unit in planned if unit not in existing), None)
     graph = task_graph(run, str(path), base, text)
     if not graph["ready"]:
         raise ValueError(
@@ -1249,7 +1294,7 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         selected = set(scope.split(","))
         if returned and not (selected & unchecked(git("show", f"{base}:{path}"))):
             returned_to_scope = True
-            ready = [unit for unit in ready if unit == planned[-1]]
+            ready = [unit for unit in ready if unit == inserted]
         else:
             ready = [unit for unit in ready if set(unit["tasks"]) <= selected]
         if not ready:
@@ -1276,7 +1321,7 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
                 "The blocked intake must bind the exact previously assigned unit of its owning issue."
             )
         (RUNS / run / "feature").write_text(str(path.parent) + "\n")
-    if returned and unit != planned[-1]:
+    if returned and unit != inserted:
         raise ValueError(
             f"Complete the ready unit {unit['unit']} before adding another unit."
         )
@@ -1285,27 +1330,42 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
     print(json.dumps(record))
 
 
+PREPARE_STEPS = {
+    "prepare-focused",
+    "prepare-focused-reproduce",
+    "prepare-focused-intake",
+    "prepare-focused-isolate",
+}
+PLANNED_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
+
+
 def prepare_focused() -> int:
     run = os.environ.get("SPECKIT_PREPARE_RUN", "")
     if not re.fullmatch(r"[a-f0-9-]+", run):
-        raise ValueError("Request focused preparation from the native execute gate.")
+        raise ValueError("Request focused preparation from the native gate.")
     directory = RUNS / run
     state = json.loads((directory / "state.json").read_text())
     if (
         state["run_id"] != run
-        or state["workflow_id"] != "owner-sdd"
+        or state["workflow_id"] not in {"owner-sdd", "systemic-investigation"}
         or state["status"] != "running"
-        or "prepare-focused" not in state["current_step_id"].split(":")
+        or not PREPARE_STEPS & set(state["current_step_id"].split(":"))
     ):
         raise ValueError(
-            "Focused preparation belongs to the running native prepare-focused step."
+            "Focused preparation belongs to a running native focused-preparation step."
         )
-    binding_path = directory / "binding.json"
-    if not binding_path.is_file():
-        raise ValueError("Bind the planned unit before requesting focused preparation.")
-    binding = json.loads(binding_path.read_text())
     workflow_now, identity_now, feature_now, tasks_now = run_context(run, state)
-    if workflow_now in IMPLEMENTATION_WORKFLOWS:
+    route = (
+        state.get("step_results", {}).get("intake", {}).get("output", {}).get("choice")
+    )
+    scope: dict[str, str | list[str]] = {}
+    if workflow_now == "owner-sdd" and route in PLANNED_ROUTES:
+        binding_path = directory / "binding.json"
+        if not binding_path.is_file():
+            raise ValueError(
+                "Bind the planned unit before requesting focused preparation."
+            )
+        binding = json.loads(binding_path.read_text())
         require_commission(
             workflow=workflow_now,
             identity=identity_now,
@@ -1314,30 +1374,48 @@ def prepare_focused() -> int:
             run_id=run,
             attempted=f"focused preparation for {run}",
         )
-    tasks = f"{binding['feature']}/tasks.md"
-    planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
-    unit = next(
-        (
-            u
-            for u in planned
-            if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]
-        ),
-        None,
-    )
-    if unit is None or not unit.get("preparation"):
-        raise ValueError(
-            "The bound unit has no committed focused preparation declaration."
+        tasks = f"{binding['feature']}/tasks.md"
+        planned = units(git("show", f"{binding['base_sha']}:{tasks}"))
+        unit = next(
+            (
+                u
+                for u in planned
+                if u["unit"] == binding["unit"] and u["tasks"] == binding["tasks"]
+            ),
+            None,
         )
-    command = shlex.split(unit["preparation"])
-    if (
-        len(command) < 2
-        or command[0] != "just"
-        or command[1].startswith("-")
-        or "=" in command[1]
-    ):
-        raise ValueError(
-            "Focused preparation must name a planned just recipe and its arguments."
-        )
+        if unit is None or not unit.get("preparation"):
+            raise ValueError(
+                "The bound unit has no committed focused preparation declaration."
+            )
+        command = shlex.split(unit["preparation"])
+        if (
+            len(command) < 2
+            or command[0] != "just"
+            or command[1].startswith("-")
+            or "=" in command[1]
+        ):
+            raise ValueError(
+                "Focused preparation must name a planned just recipe and its arguments."
+            )
+        scope = {"unit": binding["unit"], "tasks": binding["tasks"]}
+    else:
+        if workflow_now in IMPLEMENTATION_WORKFLOWS:
+            require_commission(
+                workflow=workflow_now,
+                identity=identity_now,
+                feature=feature_now,
+                tasks=tasks_now,
+                run_id=run,
+                attempted=f"focused preparation for {run}",
+            )
+        if not re.search(
+            r"^_prepare-test\s*:", git("show", "HEAD:justfile"), re.MULTILINE
+        ):
+            raise ValueError(
+                "The committed justfile defines no private _prepare-test recipe for focused preparation."
+            )
+        command = ["just", "_prepare-test"]
     start = time.monotonic()
     result = subprocess.run(
         ["timeout", "--kill-after=5s", "300s", *command],
@@ -1346,8 +1424,7 @@ def prepare_focused() -> int:
         errors="replace",
     )
     evidence = {
-        "unit": binding["unit"],
-        "tasks": binding["tasks"],
+        **scope,
         "command": command,
         "elapsed_seconds": time.monotonic() - start,
         "exit_code": result.returncode,
@@ -1573,6 +1650,23 @@ def commit_paths(
     return result
 
 
+def publish_timing() -> list[str]:
+    subprocess.run(["ai-review-ci", "timing-publish", "."], stdout=sys.stderr, check=True)
+    published = set(
+        git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", TIMING).split("\0")
+    )
+    records = sorted(
+        path.as_posix()
+        for path in Path(TIMING).rglob("*.jsonl")
+        if path.is_file()
+        and not path.name.startswith(".")
+        and path.as_posix() not in published
+    )
+    if records:
+        git("add", "-f", "--", *records)
+    return records
+
+
 def commit_unit(run: str, step: str, message: str) -> dict:
     binding_path = RUNS / run / "binding.json"
     if not binding_path.is_file():
@@ -1600,7 +1694,9 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     ]
     if undeclared:
         trailers.append(f"Spec-Kit-Undeclared: {', '.join(undeclared)}")
-    result = commit_paths(body + "\n\n" + "\n".join(trailers) + "\n", paths)
+    result = commit_paths(
+        body + "\n\n" + "\n".join(trailers) + "\n", [*paths, *publish_timing()]
+    )
     with (RUNS / run / "units.jsonl").open("a") as ledger:
         ledger.write(
             json.dumps(
@@ -1874,6 +1970,123 @@ def merge_incoming(url: str, run: str, step: str) -> str | None:
         checkpoint.unlink(missing_ok=True)
 
 
+def recorded_unit(run: str, step: str, state: dict) -> str | None:
+    output = (
+        state.get("step_results", {})
+        .get(step.replace("git-push-", "git-commit-"), {})
+        .get("output", {})
+    )
+    lines = [line for line in (output.get("stdout") or "").splitlines() if line.strip()]
+    commit = json.loads(lines[-1]).get("commit") if lines else None
+    rows = {
+        row["replaced"]: row
+        for row in map(json.loads, replacement_rows(run))
+    }
+    while commit in rows:
+        commit = rows[commit]["commit"]
+    return commit
+
+
+def replacement_rows(run: str) -> list[str]:
+    record = RUNS / run / "replaced-units.jsonl"
+    if not record.is_file():
+        return []
+    return [line for line in record.read_text().splitlines() if line.strip()]
+
+
+def declared_patterns(run: str, state: dict, unit: str) -> list[str]:
+    ledger = RUNS / run / "units.jsonl"
+    if not ledger.is_file():
+        return []
+    rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+    names = [row["unit"] for row in rows if row["sha"] == unit]
+    _, _, feature, _ = run_context(run, state)
+    if not names or feature is None:
+        return []
+    listed = units(git("show", f"{unit}:{feature}/tasks.md"))
+    return [path for entry in listed if entry["unit"] == names[0] for path in entry["paths"]]
+
+
+def replace_unit(run: str, step: str) -> None:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    if (
+        state.get("step_results", {}).get(step, {}).get("status") != "failed"
+        or (RUNS / run / "merge-conflict.json").exists()
+    ):
+        return
+    unit = recorded_unit(run, step, state)
+    staged = set(
+        git("diff", "--cached", "--name-only", "--no-renames", "-z").split("\0")
+    ) - {""}
+    if unit is None or not staged:
+        return
+    changed = set(
+        git(
+            "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "-z",
+            f"{unit}^", unit,
+        ).split("\0")
+    ) - {""}
+    scoped = sorted(
+        staged & (changed | staged_matching(declared_patterns(run, state, unit)))
+    )
+    outside = sorted(staged - set(scoped))
+    if outside:
+        print(
+            f"Staged paths outside the unit commit {unit} stay staged and are not part of its correction: {', '.join(outside)}",
+            file=sys.stderr,
+        )
+    if not scoped:
+        return
+    head = git("rev-parse", "HEAD")
+    parents = git("show", "-s", "--format=%P", head).split()
+    own_merge = (
+        len(parents) == 2
+        and parents[0] == unit
+        and git("show", "-s", "--format=%s", head) == "Merge remote main"
+    )
+    if head != unit and not own_merge:
+        raise ValueError(
+            f"The commit {head} above the unit commit {unit} of run {run} contains the failing unit, "
+            f"so neither this run nor the owner of {head} can publish until that owner removes {head} from above the unit."
+        )
+    delta = subprocess.run(
+        ["git", "diff", "--cached", "--binary", "--full-index", "--no-renames", head, "--", *scoped],
+        capture_output=True,
+        check=True,
+    ).stdout
+    index = Path(git("rev-parse", "--git-path", "speckit-unit-index")).resolve()
+    env = {**os.environ, "GIT_INDEX_FILE": str(index)}
+    parent = git("rev-parse", f"{unit}^")
+    try:
+        subprocess.run(["git", "read-tree", unit], env=env, check=True)
+        applied = subprocess.run(
+            ["git", "apply", "--cached"], input=delta, env=env, capture_output=True
+        )
+        if applied.returncode:
+            raise ValueError(
+                f"The staged correction of {', '.join(scoped)} does not apply to the unit commit {unit}: {applied.stderr.decode()}"
+            )
+        git("update-ref", "-m", "speckit: replace the unit commit", "refs/heads/main", parent, head)
+        try:
+            result = commit_index(git("show", "-s", "--format=%B", unit) + "\n", env)
+        except (ValueError, subprocess.CalledProcessError):
+            git("update-ref", "-m", "speckit: keep the unit commit", "refs/heads/main", head)
+            raise
+    finally:
+        index.unlink(missing_ok=True)
+    with (RUNS / run / "replaced-units.jsonl").open("a") as record:
+        record.write(json.dumps({"replaced": unit, **result}) + "\n")
+    ledger = RUNS / run / "units.jsonl"
+    if ledger.is_file():
+        rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+        ledger.write_text(
+            "".join(
+                json.dumps({**row, "sha": result["commit"]} if row["sha"] == unit else row) + "\n"
+                for row in rows
+            )
+        )
+
+
 def own_work(paths: list[str]) -> bool:
     return (
         os.environ.get("SPECKIT_TRIVIAL") == "1"
@@ -1889,7 +2102,16 @@ def guard_commit() -> None:
         git("diff", "--cached", "--name-only", "--no-renames").splitlines()
     ):
         return
-    active_stage("commit")
+    if os.environ.get("SPECKIT_GIT_STEP", "").startswith("git-push-"):
+        run, _ = active_stage("push")
+        state = json.loads((RUNS / run / "state.json").read_text())
+        unit = recorded_unit(run, os.environ["SPECKIT_GIT_STEP"], state)
+        if unit is None or git("rev-parse", "HEAD") != git("rev-parse", f"{unit}^"):
+            raise ValueError(
+                "A push step commits only the replacement of its run's unit commit."
+            )
+    else:
+        active_stage("commit")
     if git("symbolic-ref", "--short", "HEAD") != "main":
         raise ValueError("Native workflow checkpoints belong on main.")
 
@@ -2053,11 +2275,7 @@ def execute(operation: str) -> None:
     if operation == "commit":
         message_path = RUNS / run / "commit-message.txt"
         state = json.loads((RUNS / run / "state.json").read_text())
-        if (
-            "git-commit-execute" in step.split(":")
-            and state["step_results"].get("intake", {}).get("output", {}).get("choice")
-            in TASK_ROUTES
-        ):
+        if "git-commit-execute" in step.split(":") and has_task_list(state):
             message = message_path.read_text().strip() if message_path.is_file() else ""
             if not message:
                 raise ValueError(
@@ -2073,8 +2291,10 @@ def execute(operation: str) -> None:
                 raise ValueError(
                     f"Write the commit message of the split in {message_path}, then: speckit-flow resume {run}"
                 )
-            trailers = f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\nSpec-Kit-Replaces: {', '.join(split['replaces'])}\n"
-            result = commit_paths(message + trailers, split["paths"])
+            trailers = f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\nSpec-Kit-Replaces: {', '.join(split['replaces']) or 'work unit'}\n"
+            result = commit_paths(
+                message + trailers, [*split["paths"], *publish_timing()]
+            )
             message_path.unlink()
             print(
                 json.dumps(
@@ -2119,7 +2339,9 @@ def execute(operation: str) -> None:
                 message_path.read_text().strip()
                 + f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
             )
-            result = commit_paths(message, paths, run if validating else None)
+            result = commit_paths(
+                message, [*paths, *publish_timing()], run if validating else None
+            )
             message_path.unlink()
             listing.unlink()
             print(json.dumps(result))
@@ -2136,24 +2358,27 @@ def execute(operation: str) -> None:
                 "Write the commit message in the native run's commit-message.txt."
             )
         message += f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
+        publish_timing()
         result = commit_index(message)
         message_path.unlink()
         print(json.dumps(result))
     else:
+        replace_unit(run, step)
         published = merge_incoming(url, run, step)
         if published is None:
             revision = git("rev-parse", "HEAD")
-            attached = attached_repository(url)
-            if attached is None:
-                subprocess.run(
-                    ["git", "push", remote, "HEAD:refs/heads/main"],
-                    stdout=sys.stderr,
-                    check=True,
-                )
-            elif subprocess.run(
+            if subprocess.run(
                 ["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"]
             ).returncode:
-                request_platform_push(run, remote, url, revision, attached)
+                attached = attached_repository(url)
+                if attached is None:
+                    subprocess.run(
+                        ["git", "push", remote, "HEAD:refs/heads/main"],
+                        stdout=sys.stderr,
+                        check=True,
+                    )
+                else:
+                    request_platform_push(run, remote, url, revision, attached)
         else:
             revision = published
         git("fetch", url, "refs/heads/main")

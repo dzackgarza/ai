@@ -10,7 +10,6 @@ import unittest
 from pathlib import Path
 
 import yaml
-
 from github_api import GITHUB, GitHubGraphQL
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -352,7 +351,10 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("add", "specs/001-fixture/tasks.md")
 
     def native_run(self, feature, repository=REPOSITORY, **overrides):
-        self.commission_for_feature(feature)
+        assigned = overrides.get("task_ids")
+        self.commission_for_feature(
+            feature, tasks=tuple(assigned.split(",")) if assigned else None
+        )
         inputs = {
             "work_unit": feature,
             "intake_result": "analyze",
@@ -1354,6 +1356,319 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(unit["tasks"], ["T001"])
         self.assertIn("returned", unit)
 
+    def test_returned_unit_precedes_unfinished_units(self):
+        feature = "specs/011-returned-ahead"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                11,
+                [
+                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+                ],
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the returned-ahead feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(
+            feature,
+            work_unit=f"{feature}:T000",
+            feature_directory=feature,
+            task_ids="T000",
+        )
+        returned = (
+            task_document(
+                11, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
+            )
+            .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
+            .split("<!-- itree-task-document:v1:end", 1)[0]
+            .replace("### Unit 1: T010", "### Unit 3: T010")
+            .replace("order = 0", "order = 1")
+        )
+        later = path.read_text().index("### Unit 2: T009")
+        text = path.read_text()
+        path.write_text(
+            text[:later] + returned + text[later:].replace("order = 1", "order = 2")
+        )
+        self.commission_for_feature(feature, tasks=("T000",))
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T010"])
+        self.land(run, feature, "T010", "executed")
+        self.assertIn(
+            "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
+        )
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "converged")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_magic_unit_paths_declare_their_files(self):
+        feature = "specs/012-magic-paths"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                13,
+                [("T001", " ", ":(glob)src/**, plain.txt", [], "Write src", "Read src")],
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the magic-paths feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(feature)
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("src/a/b.py", "plain.txt", "other.txt"):
+            (self.workspace / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.workspace / name).write_text(name + "\n")
+            self.git("add", name)
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(path))
+        (run / "commit-paths.txt").write_text("src/a/b.py\nplain.txt\nother.txt\n")
+        (run / "commit-message.txt").write_text("Land T001 in the magic-paths feature\n")
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        trailers = self.git("show", "-s", "--format=%(trailers:only)", "HEAD")
+        self.assertIn("Spec-Kit-Undeclared: other.txt\n", trailers + "\n")
+
+    def refuse_unnormalized_lint(self):
+        hook = self.workspace / ".git/hooks/pre-push"
+        hook.write_text(
+            hook.read_text().replace(
+                "exec python3",
+                'git show HEAD:lint/a.txt 2>/dev/null | grep -q unnormalized && exit 1\nexec python3',
+            )
+        )
+
+    def advance_remote(self, path="remote.txt", text="another checkout\n"):
+        upstream = Path(self.workspace.parent / "upstream")
+        subprocess.run(
+            ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", str(upstream)],
+            env=self.env,
+            check=True,
+        )
+        (upstream / path).write_text(text)
+        for command in (
+            ["add", path],
+            ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Move the remote"],
+            ["-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"],
+        ):
+            subprocess.run(["git", *command], cwd=upstream, env=self.env, check=True)
+
+    def refused_lint_unit(
+        self, remote_moves=False, correction="normalized\n", base=None, unit_text="unnormalized\n"
+    ):
+        feature = "specs/013-push-correction"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                14, [("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt")]
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        lint = self.workspace / "lint/a.txt"
+        lint.parent.mkdir()
+        if base is not None:
+            lint.write_text(base)
+            self.git("add", "lint/a.txt")
+        self.git("commit", "-qm", "Plan the push-correction feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        self.refuse_unnormalized_lint()
+        run = self.native_run(feature)
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lint.write_text(unit_text)
+        self.git("add", "lint/a.txt")
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(path))
+        (run / "commit-paths.txt").write_text("lint/a.txt\n")
+        (run / "commit-message.txt").write_text("Land T001 in the push-correction feature\n")
+        if remote_moves:
+            self.advance_remote(*(("lint/a.txt", remote_moves) if isinstance(remote_moves, str) else ()))
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertNotEqual(result.returncode, 0, state)
+        self.assertEqual(state["current_step_id"], "git-push-execute", state)
+        unit = json.loads((run / "units.jsonl").read_text())["sha"]
+        lint.write_text(correction)
+        self.git("add", "lint/a.txt")
+        return run, unit
+
+    def assert_replaced_unit(self, run, unit, replacement):
+        self.assertEqual(self.git("show", f"{replacement}:lint/a.txt"), "normalized")
+        self.assertEqual(
+            self.git("rev-parse", f"{replacement}^"), self.git("rev-parse", f"{unit}^")
+        )
+        self.assertNotEqual(
+            subprocess.run(
+                ["git", "merge-base", "--is-ancestor", unit, "origin/main"],
+                cwd=self.workspace,
+                env=self.env,
+            ).returncode,
+            0,
+        )
+        trailers = self.git("show", "-s", "--format=%(trailers:only)", replacement)
+        self.assertIn(f"Spec-Kit-Run: {run.name}\n", trailers + "\n")
+
+    def test_push_check_correction_reaches_the_published_unit(self):
+        run, unit = self.refused_lint_unit()
+        (self.workspace / "other.txt").write_text("another agent\n")
+        self.git("add", "other.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        self.assert_replaced_unit(run, unit, published)
+        trailers = self.git("show", "-s", "--format=%(trailers:only)", published)
+        self.assertIn("Spec-Kit-Tasks: T001\n", trailers + "\n")
+        rows = [
+            json.loads(line)
+            for line in (run / "units.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [(row["tasks"], row["sha"]) for row in rows], [(["T001"], published)]
+        )
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+
+    def test_push_check_correction_after_the_remote_moved(self):
+        run, unit = self.refused_lint_unit(remote_moves=True)
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        replacement = self.git("rev-parse", f"{published}^1")
+        self.assert_replaced_unit(run, unit, replacement)
+        self.assertEqual(self.git("show", f"{published}:remote.txt"), "another checkout")
+        self.assertEqual(self.git("show", f"{published}:lint/a.txt"), "normalized")
+        self.assertNotEqual(
+            subprocess.run(
+                ["git", "cat-file", "-e", f"{replacement}:remote.txt"],
+                cwd=self.workspace,
+                env=self.env,
+            ).returncode,
+            0,
+        )
+
+    def test_push_check_correction_keeps_incoming_changes_of_the_path_out_of_the_unit(self):
+        base = "one\ntwo\nthree\nfour\nfive\n"
+        run, unit = self.refused_lint_unit(
+            remote_moves="one\ntwo\nthree\nfour\nFIVE\n",
+            base=base,
+            unit_text="unnormalized\ntwo\nthree\nfour\nfive\n",
+            correction="normalized\ntwo\nthree\nfour\nFIVE\n",
+        )
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        replacement = self.git("rev-parse", f"{published}^1")
+        self.assertEqual(
+            self.git("show", f"{replacement}:lint/a.txt"), "normalized\ntwo\nthree\nfour\nfive"
+        )
+        self.assertEqual(
+            self.git("show", f"{published}:lint/a.txt"), "normalized\ntwo\nthree\nfour\nFIVE"
+        )
+        self.assertEqual(
+            self.git("rev-parse", f"{replacement}^"), self.git("rev-parse", f"{unit}^")
+        )
+
+    def test_raw_commit_at_a_failed_push_step_is_refused(self):
+        run, unit = self.refused_lint_unit()
+        commit = subprocess.run(
+            ["git", "commit", "-qm", "Correct the lint file"],
+            cwd=self.workspace,
+            env=self.env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertNotEqual(commit.returncode, 0, commit.stdout)
+        self.assertEqual(self.git("rev-parse", "HEAD"), unit)
+
+    def test_push_check_correction_repeats_on_the_replacement(self):
+        run, unit = self.refused_lint_unit(correction="still unnormalized\n")
+        result, state = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0, state)
+        self.assertEqual(state["current_step_id"], "git-push-execute", state)
+        (self.workspace / "lint/a.txt").write_text("normalized\n")
+        self.git("add", "lint/a.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        self.assert_replaced_unit(run, unit, published)
+        rows = [
+            json.loads(line)
+            for line in (run / "units.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [(row["tasks"], row["sha"]) for row in rows], [(["T001"], published)]
+        )
+
+    def test_push_check_correction_is_attributed_to_the_replacement(self):
+        run, unit = self.refused_lint_unit()
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        source = (REPOSITORY / "scripts/install-delivered-source").read_text()
+        installer = {"__name__": "install_delivered_source"}
+        exec(compile(source, "install-delivered-source", "exec"), installer)
+        recorded = json.loads((run / "state.json").read_text())
+        changes = installer["attributable"](self.workspace, recorded, published)
+        self.assertEqual(
+            changes["lint/a.txt"], [(self.git("rev-parse", f"{unit}^"), published)]
+        )
+
+    def test_push_check_correction_refuses_a_commit_above_the_unit(self):
+        run, unit = self.refused_lint_unit()
+        (self.workspace / "notes.txt").write_text("another agent\n")
+        self.git("add", "notes.txt")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-qm", "Another agent's note", "--", "notes.txt")
+        self.env.pop("SPECKIT_TRIVIAL")
+        above = self.git("rev-parse", "HEAD")
+        result, state = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0, state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), above)
+        error = state["failure_output"]["stderr"]
+        self.assertIn(unit, error)
+        self.assertIn(above, error)
+
+    def test_push_check_correction_on_a_route_without_task_list(self):
+        self.refuse_unnormalized_lint()
+        state = self.to_execute("fixture push correction", ("source",))
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        lint = self.workspace / "lint/a.txt"
+        lint.parent.mkdir()
+        lint.write_text("unnormalized\n")
+        self.git("add", "lint/a.txt")
+        (run / "commit-message.txt").write_text("Write the lint file\n")
+        result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "executed")
+        self.assertNotEqual(result.returncode, 0, state)
+        unit = self.git("rev-parse", "HEAD")
+        lint.write_text("normalized\n")
+        self.git("add", "lint/a.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        self.assert_replaced_unit(run, unit, self.git("rev-parse", "origin/main"))
+
     def test_blocked_exact_assignment_cannot_rebind_to_a_later_unit(self):
         feature = "specs/003-preparation"
         run = self.native_run(feature)
@@ -2214,6 +2529,25 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(
             self.git("show", "-s", "--format=%s", "HEAD"),
             "Reproduce the fixture defect",
+        )
+
+    def test_investigation_intake_prepares_focused_tests(self):
+        result, state = self.flow(
+            "start", "--workflow", "systemic-investigation", "dzackgarza/fixture#1"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        planned = self.git("rev-parse", "HEAD")
+        result, state = self.flow(
+            "advance", state["run_id"], state["occurrence_id"], "prepare_focused"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("intake", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertTrue((self.workspace / "built").is_file())
+        attempt = json.loads((run / "focused-preparation.jsonl").read_text())
+        self.assertEqual(
+            (attempt["command"], attempt["exit_code"]), (["just", "_prepare-test"], 0)
         )
 
     def test_route_without_task_list_prepares_its_focused_tests(self):

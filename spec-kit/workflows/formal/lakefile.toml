@@ -1,0 +1,83 @@
+name = "workflows"
+defaultTargets = ["Workflows"]
+
+[[lean_lib]]
+name = "Workflows"
+roots = [
+  "Guards",
+  "Machine",
+  "Author",
+  "Progress",
+  "Control",
+  "Joins",
+  "Obligations",
+  "FlowProof",
+  "Execution",
+  "Management",
+  "Fleet",
+  "Refinement",
+  "Load",
+  "Completion",
+  "Evidence",
+  "Ordered",
+  "Supervision",
+  "Recovery",
+  "System",
+  "SystemModel",
+  "Discharge",
+  "Cycle",
+  "Extension",
+  "Expressions",
+  "Replay",
+  "ExtensionChecks",
+  "Fan",
+  "Lower",
+  "Upstream",
+  "Handoffs",
+  "Assurance",
+  "Emit",
+  "Definitions",
+  "Extensions",
+]
+globs = [
+  "Guards",
+  "Machine",
+  "Author",
+  "Progress",
+  "Control",
+  "Joins",
+  "Obligations",
+  "FlowProof",
+  "Execution",
+  "Management",
+  "Fleet",
+  "Refinement",
+  "Load",
+  "Completion",
+  "Evidence",
+  "Ordered",
+  "Supervision",
+  "Recovery",
+  "System",
+  "SystemModel",
+  "Discharge",
+  "Cycle",
+  "Extension",
+  "Expressions",
+  "Replay",
+  "ExtensionChecks",
+  "Fan",
+  "Lower",
+  "Upstream",
+  "Handoffs",
+  "Assurance",
+  "Emit",
+  "Definitions.+",
+  "Extensions.+",
+]
+leanOptions = { warningAsError = true }
+weakLeanArgs = ["-s65536"]
+
+[[lean_exe]]
+name = "flow"
+root = "Flow"

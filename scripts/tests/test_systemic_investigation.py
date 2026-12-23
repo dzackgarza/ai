@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import native_operations as no
 import systemic_investigation as si
 from pydantic import ValidationError
 
@@ -20,7 +21,7 @@ SESSION = "ses_d87057280ffeX3NysMA50wKsMM"
 
 def children(count):
     return tuple(
-        si.CompletedChildResult(
+        no.CompletedChildResult(
             locator=si.EvidenceLocator(f"outcome session {SESSION} child {index}"),
             unprocessed=True,
         )
@@ -29,7 +30,7 @@ def children(count):
 
 
 def effective(agent, action, resolved, matched="*", denials=()):
-    return si.EffectiveAgent(
+    return no.EffectiveAgent(
         agent=agent,
         action=action,
         resolved=resolved,
@@ -62,16 +63,16 @@ def configuration(
 def incident(action="question", incident_id="dzackgarza/ai#141-f1", child_count=6):
     results = children(child_count)
     return si.IncidentEvidence(
-        incident=si.StableWorkUnitId(incident_id),
-        invocation=si.ToolInvocation(
+        incident=no.StableWorkUnitId(incident_id),
+        invocation=no.ToolInvocation(
             record_type="session_part",
-            session_id=si.SessionId(SESSION),
+            session_id=no.SessionId(SESSION),
             action=action,
             locator=si.EvidenceLocator(
                 f"session_part {action} invocation in {SESSION}"
             ),
         ),
-        outcome=si.ModalOutcome(
+        outcome=no.ModalOutcome(
             record_type="session_v2",
             unattended=True,
             modal=True,
@@ -88,20 +89,20 @@ def harness_owner():
 def commission(admission, checkout, workflow="owner-sdd"):
     return si.RepairCommission(
         issue=si.IssueId.parse("dzackgarza/ai#141"),
-        assignment=si.Assignment(issue=si.IssueId.parse("dzackgarza/ai#141")),
+        assignment=no.Assignment(issue=si.IssueId.parse("dzackgarza/ai#141")),
         admission=admission,
         conclusion=admission.conclusion,
         owner=admission.owner,
         evidence=admission.evidence,
-        repository=si.RepositorySlug("dzackgarza/ai"),
+        repository=no.RepositorySlug("dzackgarza/ai"),
         checkout=si.CheckoutPath(checkout),
         repair_workflow=si.WorkflowId(workflow),
-        route=si.StartRoute(
+        route=no.StartRoute(
             workflow=si.WorkflowId("owner-sdd"),
-            work_unit=si.StableWorkUnitId("dzackgarza/ai#141"),
+            work_unit=no.StableWorkUnitId("dzackgarza/ai#141"),
         ),
         delivery=si.NativeMainDelivery(remote="origin"),
-        original_operation=si.OriginalOperation(
+        original_operation=no.OriginalOperation(
             operation=("opencode", "debug", "agents"),
             expected_evidence=(
                 si.EvidenceLocator("effective permissions for orchestrator"),
@@ -225,7 +226,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             evidence,
             configuration(
                 question_denials=(
-                    si.PermissionRule(action="question", resource="*", effect="deny"),
+                    no.PermissionRule(action="question", resource="*", effect="deny"),
                 )
             ),
             claim,
@@ -262,7 +263,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             edit_evidence,
             configuration(
                 edit_denials=(
-                    si.PermissionRule(action="edit", resource="*", effect="deny"),
+                    no.PermissionRule(action="edit", resource="*", effect="deny"),
                 )
             ),
             edit_claim,
@@ -271,12 +272,12 @@ class SystemicInvestigationTest(unittest.TestCase):
         self.assertEqual(edit_denied, si.PredicateUnsettled(reason="conflicting"))
 
     def test_false_decisive_label_requires_adverse_independent_assessment(self):
-        claim = si.NarrativeCausalClaim(
+        claim = no.NarrativeCausalClaim(
             kind="narrative",
             premise="Worker returns were absent, decisively",
             conclusion="Absent Worker returns caused the modal stall with decisive confidence",
         )
-        owner = si.OtherStructuralOwner(
+        owner = no.OtherStructuralOwner(
             kind="worker-capacity",
             locator=si.EvidenceLocator("unprocessed completed child returns"),
         )
@@ -390,10 +391,6 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertIsInstance(adverse, si.AdverseCausalAssessment)
             self.assertEqual(adverse.verdict, "repair")
             self.assertEqual(adverse.request_sha256.root, sha)
-            with self.assertRaises(ValueError):
-                si.resolve_causal_admission(unsettled, adverse)
-            with self.assertRaises(ValueError):
-                si.resolve_causal_admission(unsettled)
             (request_dir / "receipt.json").write_text(
                 json.dumps(
                     {
@@ -416,7 +413,6 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertEqual(accepted.conclusion, claim)
             self.assertEqual(accepted.owner, owner)
             self.assertEqual(accepted.review_run.root, review_run)
-            self.assertEqual(si.resolve_causal_admission(unsettled, accepted), accepted)
 
     def test_commission_is_owner_bound_and_review_user_isolated(self):
         claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")
@@ -521,12 +517,12 @@ class SystemicInvestigationTest(unittest.TestCase):
     def test_other_claim_reaches_independent_causal_assessment(self):
         with tempfile.TemporaryDirectory() as directory:
             run_dir = Path(directory)
-            claim = si.NarrativeCausalClaim(
+            claim = no.NarrativeCausalClaim(
                 kind="narrative",
                 premise="runtime state is synchronized and the free route is retired",
                 conclusion="the installer and provider configuration own the repair",
             )
-            owner = si.OtherStructuralOwner(
+            owner = no.OtherStructuralOwner(
                 kind="product", locator=si.EvidenceLocator("justfile")
             )
             (run_dir / "claim.json").write_text(claim.model_dump_json())
@@ -626,7 +622,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                 incident(), configuration(), claim, harness_owner()
             )
             assignment = commission(decision, workspace.resolve()).model_copy(
-                update={"original_operation": si.OriginalOperation(
+                update={"original_operation": no.OriginalOperation(
                     operation=("opencode", "debug", "agents"),
                     expected_evidence=(si.EvidenceLocator("orchestrator question → allow"),),
                 )}
@@ -831,12 +827,12 @@ class SystemicInvestigationTest(unittest.TestCase):
                     eliminations=(
                         "A missing request file is contradicted by request.json",
                     ),
-                    claim=si.NarrativeCausalClaim(
+                    claim=no.NarrativeCausalClaim(
                         kind="narrative",
                         premise="start matches identity",
                         conclusion=conclusion,
                     ),
-                    owner=si.OtherStructuralOwner(
+                    owner=no.OtherStructuralOwner(
                         kind="workflow",
                         locator=si.EvidenceLocator("scripts/speckit-flow start"),
                     ),
@@ -1209,12 +1205,12 @@ class SystemicInvestigationTest(unittest.TestCase):
                     predictions=("The named file is absent from the request",),
                     observations=("The reviewer reported the missing file",),
                     eliminations=("A reviewer error is contradicted by the listing",),
-                    claim=si.NarrativeCausalClaim(
+                    claim=no.NarrativeCausalClaim(
                         kind="narrative",
                         premise="prepare-review writes request.json and causal-record.json",
                         conclusion="The gate names an absent input",
                     ),
-                    owner=si.OtherStructuralOwner(
+                    owner=no.OtherStructuralOwner(
                         kind="workflow",
                         locator=si.EvidenceLocator(
                             "spec-kit/workflows/review.yml reconstruct"

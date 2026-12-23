@@ -146,6 +146,13 @@ def revision(value):
 
 def attributable(author, state, published):
     changes = {}
+    record = author / '.specify/workflows/runs' / state['run_id'] / 'replaced-units.jsonl'
+    replaced = {}
+    if record.is_file():
+        for line in record.read_text().splitlines():
+            if line.strip():
+                row = json.loads(line)
+                replaced[row['replaced']] = row
     for node in nodes(state['execution']['sequence']):
         result = node.get('result') or {}
         output = result.get('output') or {}
@@ -154,6 +161,8 @@ def attributable(author, state, published):
                 and result.get('type') == 'shell' and isinstance(data, dict)
                 and data.get('commit') is not None):
             continue
+        while data['commit'] in replaced:
+            data = replaced[data['commit']]
         commit, parent, tree = (revision(data[key]) for key in ('commit', 'parent', 'tree'))
         actual = git(author, 'show', '-s', '--format=%P%n%T%n%(trailers:key=Spec-Kit-Run,valueonly,separator=%x2c)%n%(trailers:key=Spec-Kit-Step,valueonly,separator=%x2c)', commit).decode().splitlines()
         require(len(actual) == 4 and actual[:3] == [parent, tree, state['run_id']]

@@ -1,0 +1,4 @@
+#!/bin/sh
+refs=$(cat)
+printf 'invoked\n%s\n' "$refs" >> "$FIXTURE_HOOK_LOG"
+test -n "$refs" || { echo "no ref lines on stdin" >&2; exit 1; }

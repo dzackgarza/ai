@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -38,7 +39,7 @@ def fail(message):
 
 
 def sources():
-    paths = [*ROOT.glob("*.lean"), *SOURCES.glob("*.lean"), *EXTENSIONS.glob("*.lean"), ROOT / "lean-toolchain", ROOT / "build.py", ROOT / "check.sh", ROOT / "ordered-model.sh"]
+    paths = [*ROOT.glob("*.lean"), *SOURCES.glob("*.lean"), *EXTENSIONS.glob("*.lean"), ROOT / "lean-toolchain", ROOT / "lakefile.toml", ROOT / "build.py", ROOT / "check.sh", ROOT / "ordered-model.sh"]
     return {p.relative_to(ROOT).as_posix(): digest(p.read_bytes()) for p in sorted(paths)}
 
 
@@ -74,25 +75,20 @@ def compile_sources(scratch, replay):
     out = scratch / "out"
     out.mkdir(exist_ok=True)
     (scratch / "upstream.json").write_text(json.dumps(yaml.safe_load(VENDOR.read_bytes())))
-    env = dict(os.environ, LEAN_PATH=os.pathsep.join([str(scratch), str(out)]))
+    lake = str(Path(lean).with_name("lake"))
     def run(*flags, **kw):
-        subprocess.run([lean, "-DwarningAsError=true", "-s65536", *flags],
-                       cwd=scratch, env=env, check=True, **kw)
+        subprocess.run([lake, "env", "lean", "-DwarningAsError=true", "-s65536", *flags],
+                       cwd=scratch, check=True, **kw)
     for key in sources():
-        if not key.endswith(".lean"):
+        if not key.endswith((".lean", "lakefile.toml")):
             continue
         p = scratch / key
         p.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / key, p)
-    core = ("Guards", "Machine", "Author", "Progress", "Control", "Joins", "Obligations",
-            "FlowProof", "Execution", "Management", "Fleet", "Refinement", "Load",
-            "Completion", "Evidence", "Ordered", "Supervision", "Recovery", "System", "SystemModel", "Discharge", "Cycle", "Extension", "Expressions", "Replay", "ExtensionChecks", "Fan", "Lower",
-            "Upstream")
-    linked = ("Handoffs", "Assurance", "Emit")
-    if set(core + linked) | {"Regression"} != {p.stem for p in ROOT.glob("*.lean")}:
+    library = tomllib.loads((ROOT / "lakefile.toml").read_text())["lean_lib"][0]
+    if set(library["roots"]) - {"Definitions", "Extensions"} | {"Regression", "Flow"} != {p.stem for p in ROOT.glob("*.lean")}:
         fail("Unregistered Lean proof module in formal/")
-    for name in (*core, *(f"Definitions/{m}" for m in mods), *(f"Extensions/{m}" for m in extensions), *linked):
-        run("-o", name + ".olean", name + ".lean", stdout=sys.stderr)
+    subprocess.run([lake, "build", library["name"], "flow"], cwd=scratch, check=True, stdout=sys.stderr)
     script = scratch / "Main.lean"
     args = ",\n".join(f'  ("{m}", OpenMath.Definitions.{m}.workflow)' for m in mods)
     extra = ",\n".join(f'  ("{m}", OpenMath.Extensions.{m}.program)' for m in extensions)
@@ -109,7 +105,7 @@ def compile_sources(scratch, replay):
         run("--run", "Main.lean")
         return
     run("--run", "Main.lean", str(out))
-    run("-R", "out", "-o", "out/Auxiliary.olean", "out/Auxiliary.lean")
+    run("-R", "out", "-o", ".lake/build/lib/lean/Auxiliary.olean", "out/Auxiliary.lean")
     bridge = scratch / "Agreement.lean"
     bridge.write_text('import Auxiliary\n' + script.read_text().split("def main (args")[0]
                       + 'def main : IO Unit := do\n'

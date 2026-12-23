@@ -444,7 +444,6 @@ class NativeCommand(Contract):
         return self
 
 
-
 class InitialImplementationContract(Contract):
     kind: Literal["initial-implementation"] = "initial-implementation"
     orientation: Orientation
@@ -492,7 +491,6 @@ class NativeOccurrence(Contract):
     checkout: CheckoutPath
     operation: OperationContract
     recovery: RecoveryRoute
-
 
 
 class HolderId(Identifier):
@@ -707,9 +705,6 @@ class ReclaimWorktree(Contract):
     receipt: VerifiedMainDelivery
 
 
-WorktreeDecision = ReclaimWorktree | UnsafeReclamation
-
-
 class EmptyInventory(Contract):
     kind: Literal["empty-inventory"] = "empty-inventory"
     create_session: Literal[False] = False
@@ -729,9 +724,6 @@ class ActiveInventory(Contract):
 class AdmittedInventory(Contract):
     kind: Literal["admitted-inventory"] = "admitted-inventory"
     route: NativeRoute
-
-
-WakeDecision = EmptyInventory | PausedInventory | ActiveInventory | AdmittedInventory
 
 
 class LegacyMigrationInventory(Contract):
@@ -948,76 +940,6 @@ def build_corrective_operation_contract(
             else EvidenceLocator(prior_failure)
         ),
     )
-
-
-def validate_commission_binding(
-    commission: RepairCommission,
-    *,
-    issue: IssueId | str,
-    repair_workflow: WorkflowId | str,
-    checkout: CheckoutPath | Path,
-    feature: FeatureDirectory | str | None = None,
-    tasks: tuple[TaskId | str, ...] = (),
-    route_work_unit: StableWorkUnitId | str | None = None,
-    route_run: RunId | str | None = None,
-    expected_delivery_kind: Literal["native-main", "existing-workflow-delivery"]
-    | None = None,
-) -> RepairCommission:
-    expected_issue = issue if isinstance(issue, IssueId) else IssueId.parse(issue)
-    if commission.issue != expected_issue:
-        raise ValueError("The commission binds a different issue")
-    expected_workflow = (
-        repair_workflow
-        if isinstance(repair_workflow, WorkflowId)
-        else WorkflowId(repair_workflow)
-    )
-    if commission.repair_workflow != expected_workflow:
-        raise ValueError("The commission binds a different repair workflow")
-    expected_checkout = (
-        checkout if isinstance(checkout, CheckoutPath) else CheckoutPath(checkout)
-    )
-    if commission.checkout != expected_checkout:
-        raise ValueError("The commission binds a different checkout")
-    if commission.enforcement != "pending":
-        raise ValueError("The commission enforcement must still be pending")
-    if feature is not None:
-        expected_feature = (
-            feature
-            if isinstance(feature, FeatureDirectory)
-            else FeatureDirectory(feature)
-        )
-        if commission.assignment.feature != expected_feature:
-            raise ValueError("The commission binds a different feature assignment")
-    if tasks:
-        expected_tasks = tuple(
-            task if isinstance(task, TaskId) else TaskId(task) for task in tasks
-        )
-        if commission.assignment.tasks != expected_tasks:
-            raise ValueError("The commission binds a different task assignment")
-    if route_work_unit is not None:
-        expected_unit = (
-            route_work_unit
-            if isinstance(route_work_unit, StableWorkUnitId)
-            else StableWorkUnitId(route_work_unit)
-        )
-        if (
-            not isinstance(commission.route, StartRoute)
-            or commission.route.work_unit != expected_unit
-        ):
-            raise ValueError("The commission binds a different start route")
-    if route_run is not None:
-        expected_run = route_run if isinstance(route_run, RunId) else RunId(route_run)
-        if (
-            not isinstance(commission.route, NextRoute)
-            or commission.route.run != expected_run
-        ):
-            raise ValueError("The commission binds a different next route")
-    if (
-        expected_delivery_kind is not None
-        and commission.delivery.kind != expected_delivery_kind
-    ):
-        raise ValueError("The commission binds a different delivery route")
-    return commission
 
 
 class AttemptedNativeOperation(Contract):

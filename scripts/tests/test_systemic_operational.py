@@ -76,7 +76,7 @@ def resolve(permissions, action, resource):
 
 def children(count):
     return tuple(
-        si.CompletedChildResult(
+        no.CompletedChildResult(
             locator=si.EvidenceLocator(f"outcome session {SESSION} child {index}"),
             unprocessed=True,
         )
@@ -85,7 +85,7 @@ def children(count):
 
 
 def effective(agent, action, resolved):
-    return si.EffectiveAgent(
+    return no.EffectiveAgent(
         agent=agent,
         action=action,
         resolved=resolved,
@@ -97,10 +97,10 @@ def effective(agent, action, resolved):
 def configuration(question_resolved="allow", edit_resolved="allow", general_resolved="deny"):
     denials = ()
     if question_resolved == "deny":
-        denials = (si.PermissionRule(action="question", resource="*", effect="deny"),)
+        denials = (no.PermissionRule(action="question", resource="*", effect="deny"),)
     return si.EffectiveConfiguration(
         locator=si.EvidenceLocator("opencode debug agents effective permissions"),
-        orchestrator_question=si.EffectiveAgent(
+        orchestrator_question=no.EffectiveAgent(
             agent="orchestrator",
             action="question",
             resolved=question_resolved,
@@ -108,7 +108,7 @@ def configuration(question_resolved="allow", edit_resolved="allow", general_reso
             later_matching_denials=denials,
         ),
         orchestrator_edit=effective("orchestrator", "edit", edit_resolved),
-        general_question=si.EffectiveAgent(
+        general_question=no.EffectiveAgent(
             agent="general",
             action="question",
             resolved=general_resolved,
@@ -121,14 +121,14 @@ def configuration(question_resolved="allow", edit_resolved="allow", general_reso
 def incident(action="question", incident_id="dzackgarza/ai#141-f1", child_count=6):
     results = children(child_count)
     return si.IncidentEvidence(
-        incident=si.StableWorkUnitId(incident_id),
-        invocation=si.ToolInvocation(
+        incident=no.StableWorkUnitId(incident_id),
+        invocation=no.ToolInvocation(
             record_type="session_part",
-            session_id=si.SessionId(SESSION),
+            session_id=no.SessionId(SESSION),
             action=action,
             locator=si.EvidenceLocator(f"session_part {action} invocation in {SESSION}"),
         ),
-        outcome=si.ModalOutcome(
+        outcome=no.ModalOutcome(
             record_type="session_v2",
             unattended=True,
             modal=True,

@@ -142,6 +142,7 @@ test-native-unit-acceptance:
     if [[ "$feature" == "specs/000-feedback-loop" ]]; then
         case "$tasks" in
             T004) just _accept-000-t004 ;;
+            T011) just _accept-000-t011 ;;
         esac
         exit 0
     fi
@@ -188,6 +189,40 @@ _accept-000-t004:
     run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
     run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
     run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
+    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+    run_case native-failure-output just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
+
+[private]
+_accept-000-t011:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T011-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case cut-publishes-finalized-runs just test-native-timing-publication NativeTimingPublicationTest.test_cut_publishes_finalized_runs
+    run_case cut-includes-other-run-and-worktree-records just test-native-timing-publication NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records
+    run_case listed-paths-exclude-published-records just test-native-timing-publication NativeTimingPublicationTest.test_listed_paths_exclude_published_records
+    run_case post-cut-hook-records-stay-pending just test-native-timing-publication NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending
+    run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
+    run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
+    run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
+    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
+    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
+    run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
+    run_case published-head-skips-the-push just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_published_head_skips_the_push
+    run_case outgoing-commit-pushes-through-the-hook just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook
 
 [private]
 _accept-shared-host-repair:
@@ -608,6 +643,7 @@ install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
     python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
+    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow)
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
@@ -678,6 +714,10 @@ test-publication-config-boundary:
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
     @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
+
+[doc("Exercise native Git publication of timing records or one exact case.")]
+test-native-timing-publication case="":
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/spec-kit/workflows/test_native_timing_publication.py" {{ case }}
 
 [doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
 test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
@@ -807,7 +847,7 @@ check-orchestrator-model:
 
 [doc("Run one Python test file, or one case of it, within 60 seconds.")]
 test-file file case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ file }}" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ file }}" {{ case }}
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":

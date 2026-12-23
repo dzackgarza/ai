@@ -269,7 +269,8 @@ Before appending anything, output a compact, severity-graded summary (no file wr
 **If there are one or more actionable findings** (`tasks_appended` outcome):
 
 For an `owner-sdd` task list, reuse open tasks. Put any new corrections in
-one new unit before the itree end marker. Use the complete records in
+one new unit immediately before the first unfinished unit, or before the
+itree end marker when every unit is finished. Use the complete records in
 [Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints)
 with fresh IDs, prerequisites, acceptance and source references. Preserve all
 existing records. Bind the unit on return to execution.

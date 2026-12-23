@@ -171,16 +171,16 @@ theorem task_guards : taskBranches = some
 theorem decomposition_callable (env : Env)
     (tooLarge : env "steps.execute.output.choice" = "task_too_large")
     (unit : present env "work_unit") (parent : present env "parent_run")
-    (feature : present env "feature_directory") (tasks : present env "task_ids") :
+    (feature : present env "feature_directory") :
     callsChild env ∧ Decompose.workflow.inputs.all (Completion.validInput env) := by
   constructor
   · rw [callsChild,task_guards]
     simp only [choice,Guard.eval,tooLarge]
     decide +kernel
   · have keys : signature Decompose.workflow.inputs =
-        [("work_unit",none), ("parent_run",none), ("feature_directory",none), ("task_ids",none)] :=
+        [("work_unit",none), ("parent_run",none), ("feature_directory",none)] :=
       by decide +kernel
     rw [admits_iff,keys]
-    simp only [binds,List.all_cons,unit,parent,feature,tasks,List.all_nil,Bool.and_true]
+    simp only [binds,List.all_cons,unit,parent,feature,List.all_nil,Bool.and_true]
 
 end OpenMath.Handoffs
