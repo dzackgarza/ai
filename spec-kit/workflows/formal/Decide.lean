@@ -135,7 +135,7 @@ def laneNeed (lane answers repository : Json) (cycle : String) (maintenanceFree 
   let recoverAny : Json :=
     merge need [("kind", "recover"), ("pick", if idle then "holder" else "idle"),
       ("chat", if idle then holder else "")]
-  let research := workflow == .str "research-plan" || workflow == .str "research-task"
+  let research := Collect.research.contains (text workflow)
   if workflow == .str "review" && (!truthy (get lane "author") || holder == get lane "author") then
     reconciliation need "bind a distinct reviewer and preserve the original author"
   else if workflow == .str maintenanceWorkflow then

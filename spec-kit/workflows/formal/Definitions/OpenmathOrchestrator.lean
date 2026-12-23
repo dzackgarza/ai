@@ -184,7 +184,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" holds \".specify/workflows/runs/$RUN\""
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator holds \".specify/workflows/runs/$RUN\""
       },
       .branch "recover-questions" (condition! "{{ steps.ask-holds.output.data.ask == 'yes' }}") [
         .gate "recover" {
@@ -212,7 +212,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" compose \".specify/workflows/runs/$RUN\""
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator compose \".specify/workflows/runs/$RUN\""
       },
       .shell "check-dispatch" {
         json := true,

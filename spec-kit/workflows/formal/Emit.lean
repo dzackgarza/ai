@@ -1,3 +1,4 @@
+import Collect
 import Joins
 import Obligations
 import Load
@@ -237,6 +238,11 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
     IO.ofExcept (checkWorkflowFlow w)
     unless w.mandates do throw (IO.userError s!"{w.id} permits a mandatory step to be skipped")
   let native := shared.map Prod.snd
+  let routes := native.flatMap fun w => w.recovery.map fun step => (w.id, step)
+  let research := (native.filter (·.research)).map (·.id)
+  unless routes.all Collect.gates.contains && Collect.gates.all routes.contains
+      && research.all Collect.research.contains && Collect.research.all research.contains do
+    throw (IO.userError "Collect.gates or Collect.research differs from the authored workflows")
   let decoded ← IO.ofExcept (OpenMath.load (Lean.toJson (native.map Workflow.document)))
   unless decide (native.map (fun w => (w.id, w.code)) = decoded) do
     throw (IO.userError "native graph differs from authored control flow")

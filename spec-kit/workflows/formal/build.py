@@ -125,7 +125,6 @@ def current_section(path):
     source = path.read_text()
     start, end = {
         FLOW: ("WORKFLOW_DIGESTS =", "WORKFLOWS = {name:"),
-        CYCLE: ("RESEARCH =", "MAINTENANCE ="),
         MODEL: ("ResearchGates ==", "ResearchFact(g) =="),
     }[path]
     a = source.index(start)
@@ -142,7 +141,6 @@ def pyset(items):
 def sections(rows, native):
     by_id = {w["document"]["workflow"]["id"]: w for w in rows}
     prose = pyset(k for k, w in by_id.items() if w["prose"])
-    research = pyset(k for k, w in by_id.items() if w["research"])
     guarded = "".join(f'    "{k}": {pyset(w["guarded"])},\n' for k,w in by_id.items() if w["guarded"])
     exhaust = pyset({x for w in rows for x in w["exhaustion"]})
     routes = [(k, step) for k, w in by_id.items() for step in w["recovery"]]
@@ -152,11 +150,8 @@ def sections(rows, native):
               for k,w in by_id.items() if w["parameters"]}
     flow = (f"WORKFLOW_DIGESTS = {table}\nWORKFLOW_PARAMETERS = {params!r}\nPROSE_WORKFLOWS = {prose}\n"
             + "GUARDED_STEPS = {\n" + guarded + "}\n" + f"EXHAUSTION_STEPS = {exhaust}\n")
-    pairs = "".join(f'    ("{k}", "{step}"),\n' for k,step in routes)
-    cycle = f"RESEARCH = {research}\nRESEARCH_GATES = " + ("{\n" + pairs + "}\n" if pairs else "set()\n")
-    cycle += "\n"
     tla = "ResearchGates == {" + ",\n                  ".join(f'<<"{k}", "{step}">>' for k,step in routes) + "}\n\n"
-    return {FLOW: flow, CYCLE: cycle, MODEL: tla}
+    return {FLOW: flow, MODEL: tla}
 
 
 def validate_programs(name, steps):
