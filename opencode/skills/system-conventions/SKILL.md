@@ -57,9 +57,7 @@ deviate only with explicit user approval.
 
 ## Storage Locations
 
-- PDF storage is managed in `~/pdf-extraction` with justfile recipes for extraction and
-  conversion. Load [[reading-pdfs/SKILL|reading-pdfs]] before PDF extraction or
-  conversion work.
+- Load [[reading-pdfs/SKILL|reading-pdfs]] before PDF extraction or conversion work.
 
 - PDFs are stored in `~/pdfs` and should be organized into library-like subfolder trees.
 
