@@ -1441,7 +1441,31 @@ class TaskBoundCommitTest(unittest.TestCase):
         trailers = self.git("show", "-s", "--format=%(trailers:only)", "HEAD")
         self.assertIn("Spec-Kit-Undeclared: other.txt\n", trailers + "\n")
 
-    def test_push_check_correction_reaches_the_published_unit(self):
+    def refuse_unnormalized_lint(self):
+        hook = self.workspace / ".git/hooks/pre-push"
+        hook.write_text(
+            hook.read_text().replace(
+                "exec python3",
+                'git show HEAD:lint/a.txt 2>/dev/null | grep -q unnormalized && exit 1\nexec python3',
+            )
+        )
+
+    def advance_remote(self):
+        upstream = Path(self.workspace.parent / "upstream")
+        subprocess.run(
+            ["git", "clone", "-q", "git@github.com:dzackgarza/fixture.git", str(upstream)],
+            env=self.env,
+            check=True,
+        )
+        (upstream / "remote.txt").write_text("another checkout\n")
+        for command in (
+            ["add", "remote.txt"],
+            ["-c", "core.hooksPath=/dev/null", "commit", "-q", "-m", "Move the remote"],
+            ["-c", "core.hooksPath=/dev/null", "push", "-q", "origin", "main"],
+        ):
+            subprocess.run(["git", *command], cwd=upstream, env=self.env, check=True)
+
+    def refused_lint_unit(self, remote_moves=False):
         feature = "specs/013-push-correction"
         path = self.workspace / feature / "tasks.md"
         path.parent.mkdir()
@@ -1455,13 +1479,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("commit", "-qm", "Plan the push-correction feature")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
-        hook = self.workspace / ".git/hooks/pre-push"
-        hook.write_text(
-            hook.read_text().replace(
-                "exec python3",
-                'git show HEAD:lint/a.txt 2>/dev/null | grep -q unnormalized && exit 1\nexec python3',
-            )
-        )
+        self.refuse_unnormalized_lint()
         run = self.native_run(feature)
         result, _ = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -1473,22 +1491,44 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("add", str(path))
         (run / "commit-paths.txt").write_text("lint/a.txt\n")
         (run / "commit-message.txt").write_text("Land T001 in the push-correction feature\n")
+        if remote_moves:
+            self.advance_remote()
         result, state = self.flow("next", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
         self.assertNotEqual(result.returncode, 0, state)
-        unit = self.git("rev-parse", "HEAD")
+        self.assertEqual(state["current_step_id"], "git-push-execute", state)
+        unit = json.loads((run / "units.jsonl").read_text())["sha"]
         lint.write_text("normalized\n")
         self.git("add", "lint/a.txt")
+        return run, unit
+
+    def assert_replaced_unit(self, run, unit, replacement):
+        self.assertEqual(self.git("show", f"{replacement}:lint/a.txt"), "normalized")
+        self.assertEqual(
+            self.git("rev-parse", f"{replacement}^"), self.git("rev-parse", f"{unit}^")
+        )
+        self.assertNotEqual(
+            subprocess.run(
+                ["git", "merge-base", "--is-ancestor", unit, "origin/main"],
+                cwd=self.workspace,
+                env=self.env,
+            ).returncode,
+            0,
+        )
+        trailers = self.git("show", "-s", "--format=%(trailers:only)", replacement)
+        self.assertIn(f"Spec-Kit-Run: {run.name}\n", trailers + "\n")
+
+    def test_push_check_correction_reaches_the_published_unit(self):
+        run, unit = self.refused_lint_unit()
         (self.workspace / "other.txt").write_text("another agent\n")
         self.git("add", "other.txt")
         result, state = self.flow("resume", run.name)
         self.assertEqual(result.returncode, 0, (result.stderr, state))
-        published = self.git("ls-remote", "origin", "refs/heads/main").split()[0]
-        self.assertEqual(self.git("show", f"{published}:lint/a.txt"), "normalized")
-        self.git("merge-base", "--is-ancestor", unit, published)
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        self.assert_replaced_unit(run, unit, published)
         trailers = self.git("show", "-s", "--format=%(trailers:only)", published)
-        self.assertIn(f"Spec-Kit-Run: {run.name}\n", trailers + "\n")
         self.assertIn("Spec-Kit-Tasks: T001\n", trailers + "\n")
         rows = [
             json.loads(line)
@@ -1496,10 +1536,54 @@ class TaskBoundCommitTest(unittest.TestCase):
             if line.strip()
         ]
         self.assertEqual(
-            [(row["tasks"], row["sha"]) for row in rows],
-            [(["T001"], unit), (["T001"], published)],
+            [(row["tasks"], row["sha"]) for row in rows], [(["T001"], published)]
         )
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+
+    def test_push_check_correction_after_the_remote_moved(self):
+        run, unit = self.refused_lint_unit(remote_moves=True)
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        replacement = self.git("rev-parse", f"{published}^1")
+        self.assert_replaced_unit(run, unit, replacement)
+        self.assertEqual(self.git("show", f"{published}:remote.txt"), "another checkout")
+        self.assertEqual(self.git("show", f"{published}:lint/a.txt"), "normalized")
+
+    def test_push_check_correction_refuses_a_commit_above_the_unit(self):
+        run, unit = self.refused_lint_unit()
+        (self.workspace / "notes.txt").write_text("another agent\n")
+        self.git("add", "notes.txt")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-qm", "Another agent's note", "--", "notes.txt")
+        self.env.pop("SPECKIT_TRIVIAL")
+        above = self.git("rev-parse", "HEAD")
+        result, state = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0, state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), above)
+        error = state["failure_output"]["stderr"]
+        self.assertIn(unit, error)
+        self.assertIn("contains the failing unit", error)
+
+    def test_push_check_correction_on_a_route_without_task_list(self):
+        self.refuse_unnormalized_lint()
+        state = self.to_execute("fixture push correction", ("source",))
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        lint = self.workspace / "lint/a.txt"
+        lint.parent.mkdir()
+        lint.write_text("unnormalized\n")
+        self.git("add", "lint/a.txt")
+        (run / "commit-message.txt").write_text("Write the lint file\n")
+        result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "executed")
+        self.assertNotEqual(result.returncode, 0, state)
+        unit = self.git("rev-parse", "HEAD")
+        lint.write_text("normalized\n")
+        self.git("add", "lint/a.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        self.assert_replaced_unit(run, unit, self.git("rev-parse", "origin/main"))
 
     def test_blocked_exact_assignment_cannot_rebind_to_a_later_unit(self):
         feature = "specs/003-preparation"

@@ -212,7 +212,10 @@ route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
 checks, the run stops at that step; the worker corrects the same unit,
 stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
-step again. Each prose graph commits at its declared stage boundaries.
+step again. At a failed `git-push-execute`, the resume replaces the
+unpublished unit commit with one that holds the staged correction of the
+unit's paths, through the commit hook, before it merges and pushes (spec 002,
+Push-check correction). Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
