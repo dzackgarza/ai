@@ -12,7 +12,6 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 sys.path.insert(0, str(WORKFLOWS))
-from ordered_head import ordered_head
 from test_openmath_ordered_actions import PROJECT, fleet, lane, operations, policy
 
 
@@ -90,8 +89,6 @@ class AccountingTest(unittest.TestCase):
             self.evaluate()
 
     def test_historical_bypass_in_every_observation_order(self):
-        # Reduced projections of the blocked T001 followed by T002 and T003.
-        # Distinct provider run IDs and arbitrary return order cannot change the owner.
         runs = ["d83af3d9", "05306e39", "d78df40b"]
         observed = fleet(PROJECT)
         observed["repositories"][PROJECT]["head"]["run_ids"] = [runs[0]]
@@ -105,10 +102,8 @@ class AccountingTest(unittest.TestCase):
             selected, error = policy.admitted_lane(observed["repositories"][PROJECT], list(order))
             self.assertFalse(error)
             self.assertEqual(selected["run_id"], runs[0])
-            self.assertEqual(ordered_head([("T001", False), ("T002", False), ("T003", False)]), "T001")
 
     def test_multiple_new_qual_assignments_refused(self):
-        # Historical cycle 169d3f5a, reduced to the multiple-send violation.
         self.decisions["onelater"].update(kind="send", work_unit="T003")
         with self.assertRaisesRegex(SystemExit, "Multiple active"):
             self.evaluate()

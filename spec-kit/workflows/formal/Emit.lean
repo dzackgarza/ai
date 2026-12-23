@@ -246,7 +246,6 @@ def compileWorkflows (shared : List (String × Workflow)) (ext : List (String ×
   IO.FS.writeFile (dest ++ "/Auxiliary.lean") (auxiliary ext others)
   IO.FS.writeFile (dest ++ "/NativeWorkflows.lean") proof
   IO.FS.writeFile (dest ++ "/policy.py") (Recovery.python ++ Supervision.python)
-  IO.FS.writeFile (dest ++ "/ordered_head.py") ("# Generated from formal/Ordered.lean by just generate-workflows." ++ Ordered.python.trimAsciiEnd.toString ++ "\n")
   IO.FS.writeFile (dest ++ "/OrderedSystem.tla") System.tla
   IO.FS.writeFile (dest ++ "/Assurance.md") Assurance.markdown
   IO.FS.writeFile (dest ++ "/catalog.json") (Lean.toJson (native.map entry)).compress

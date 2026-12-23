@@ -205,7 +205,10 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             )
             helper = shared / "spec-kit/workflows/research-review.py"
             shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
-            shutil.copy2(source / "spec-kit/workflows/ordered_head.py", helper.parent)
+            shutil.copy2(source / "spec-kit/workflows/flow.py", helper.parent)
+            binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
+            binary.parent.mkdir(parents=True)
+            binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
             (helper.parent / "research-review.allowed-signers").write_text(
                 signer + "\n"
             )

@@ -248,7 +248,6 @@ def generate(out):
         fail("Unregistered workflow installation " + ", ".join(str(x) for x in extra))
     pieces = sections(rows, native, (out / "policy.py").read_text())
     outputs = {
-        NATIVE / "ordered_head.py": (out / "ordered_head.py").read_bytes(),
         MODEL.parent / "OrderedSystem.tla": (out / "OrderedSystem.tla").read_bytes(),
         ROOT / "Assurance.md": (out / "Assurance.md").read_bytes(),
     }

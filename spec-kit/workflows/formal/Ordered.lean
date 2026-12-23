@@ -33,34 +33,6 @@ def orderedHead (rows : List (String × Bool)) : Except String (Option String) :
   if (rows.map Prod.fst).Nodup ∧ rows.all (fun row => present row.1) then scan none rows
   else .error "Duplicate or empty task identity"
 
-private def Scan.python : Scan → String
-  | .keep => "None"
-  | .select => "'select'"
-  | .outOfOrder => "'out_of_order'"
-
-def python : String :=
-  let flag := fun (v : Bool) => if v then "True" else "False"
-  let table := [false, true].flatMap fun a => [false, true].map fun b =>
-    "        (" ++ flag a ++ ", " ++ flag b ++ "): " ++ (scanRule a b).python ++ ","
-  String.intercalate "\n" <|
-    ["", "", "def ordered_head(rows: list[tuple[str, bool]]) -> str | None:",
-     "    seen: set[str] = set()",
-     "    head = None",
-     "    rule = {"] ++ table ++ [
-     "    }",
-     "    for key, checked in rows:",
-     "        if not isinstance(key, str) or not key.strip() or key in seen:",
-     "            raise ValueError('Duplicate or empty task identity')",
-     "        if not isinstance(checked, bool):",
-     "            raise ValueError('Invalid task status')",
-     "        seen.add(key)",
-     "        action = rule[head is not None, checked]",
-     "        if action == 'out_of_order':",
-     "            raise ValueError('Checked after an unfinished task: ' + key)",
-     "        if action == 'select':",
-     "            head = key",
-     "    return head", "", "", ""]
-
 section
 variable {rows : List (String × Bool)} {key : String} {candidate : Option String}
 

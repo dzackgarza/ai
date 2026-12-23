@@ -1203,12 +1203,12 @@ def artifact_head(artifacts: list[str], bindings: dict, feature: str, task: str)
     done = {row["artifact"] for row in live if row["status"] == "completed" and not row.get("correction")}
     accepted = {row["artifact"] for row in records if row["status"] == "completed"}
     review = research_review()
-    pending = review.ordered_head([(path, path in accepted) for path in artifacts])
+    pending = review.decide("ordered-head", [(path, path in accepted) for path in artifacts])
     reopened = [(path, False) for path in artifacts if path in accepted and path not in done]
     for path in corrections:
         if path not in artifacts or sum(row["artifact"] == path for row in live) != 1:
             raise ValueError(f"Conflicting owners for correction of {feature}:{task}:{path}")
-    artifact = review.ordered_head(reopened) or pending
+    artifact = review.decide("ordered-head", reopened) or pending
     return artifact, corrections.get(artifact)
 
 
@@ -1518,7 +1518,7 @@ def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes
     task_list = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/tasks.md"])
     review = research_review()
     rows = review.execution_order(feature, task_list, lambda path: shown(repo, path))
-    key = review.ordered_head(rows)
+    key = review.decide("ordered-head", rows)
     if not key:
         return stop(f"The governing order of {feature} has no unchecked task for open issue {url}", repair="planning")
     owner, selected = key.rsplit(":", 1)
@@ -1613,7 +1613,7 @@ def feature_action(
         return issue_action(issue, lanes, head)
     review = research_review()
     boxes = review.task_states(task_list)
-    if not selected or review.ordered_head([(name, boxes[name]) for name in order]) != selected:
+    if not selected or review.decide("ordered-head", [(name, boxes[name]) for name in order]) != selected:
         return stop(f"Ambiguous first unfinished task in {feature}", repair="planning")
     task = selected
     if b"<!-- itree-task-document:v1:start -->" in task_list:

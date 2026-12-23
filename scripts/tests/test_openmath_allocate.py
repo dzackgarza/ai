@@ -55,7 +55,7 @@ class AllocateTest(unittest.TestCase):
             "research-review.py",
             "git-stage.py",
             "task_graph.py",
-            "ordered_head.py",
+            "flow.py",
             "pyproject.toml",
             "uv.lock",
             "research-task.yml",
@@ -68,6 +68,9 @@ class AllocateTest(unittest.TestCase):
                 source / "spec-kit/workflows" / name,
                 shared / "spec-kit/workflows" / name,
             )
+        binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
+        binary.parent.mkdir(parents=True)
+        binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
         self.key = self.home / ".local/state/speckit-review/authority"
         self.key.parent.mkdir(parents=True)
         subprocess.run(

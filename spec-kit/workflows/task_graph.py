@@ -8,7 +8,7 @@ import networkx as nx
 from itree.models import QualifiedTaskRef, TaskRecord, TreeNode
 from itree.validate import is_grouping_issue
 from itree.tasks import TaskWireFailure, parse_task_document
-from ordered_head import ordered_head
+from flow import decide
 
 
 def issue_head(tree: TreeNode, repository: str) -> str | None:
@@ -30,7 +30,7 @@ def issue_head(tree: TreeNode, repository: str) -> str | None:
             order.append((issue.html_url, not issue.is_open))
 
     visit(tree)
-    return ordered_head(order)
+    return decide("ordered-head", order)
 
 
 def check_cycles(graph: nx.DiGraph, kind: str) -> None:
@@ -68,7 +68,7 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
         if issues:
             repo, number = issues[0]
             owners.setdefault(f"{repo.lower()}#{number}", []).append(path)
-        heads[path] = ordered_head([
+        heads[path] = decide("ordered-head", [
             (f"{path}:{task.id}", task.state == "complete") for task in parsed.tasks
         ])
         for task in parsed.tasks:
@@ -193,7 +193,7 @@ def replacement(target: str, documents: dict, base: dict, replaced: list[str], r
     expected = previous[:start] + [task.id for task in added] + previous[start + len(replaced):]
     if after_ids != expected or any(task.state == "complete" for task in added):
         raise ValueError("Insert only unfinished replacements at the exact position of their parent.")
-    if before and ordered_head([(task.id, task.state == "complete") for task in before.values()]) != replaced[0]:
+    if before and decide("ordered-head", [(task.id, task.state == "complete") for task in before.values()]) != replaced[0]:
         raise ValueError("Only the first unfinished unit may be decomposed.")
     final = added[-1]
     for task in (replaced if before else ()):

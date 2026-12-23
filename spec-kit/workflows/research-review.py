@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ordered_head import ordered_head
+from flow import decide
 
 if TYPE_CHECKING:
     from lean_statement import StatementArtifacts
@@ -179,12 +179,10 @@ def execution_order(feature, task_list, read):
 def assignment_error(feature, tasks, current, read, completed=False):
     try:
         rows = execution_order(feature, current, read)
-        ordered_head(rows)
+        decide("ordered-head", rows)
         expected = [f"{feature}:{task}" for task in tasks]
-        # For publication reconstruct the immediate pre-step state from
-        # just the assigned checkboxes. A later check cannot jump a gap.
         prior = [(key, False if completed and key in expected else done) for key, done in rows]
-        first = ordered_head(prior)
+        first = decide("ordered-head", prior)
         pending = [key for key, done in prior if not done]
         if not expected or first != expected[0] or pending[:len(expected)] != expected:
             return f"The first unfinished assignment is {first}, not {expected}"
