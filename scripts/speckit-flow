@@ -1900,6 +1900,9 @@ def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
             raise SystemExit(f"{feature}/tasks.md changed outside the returned unit {scope}")
         text = candidate.encode()
     boxes = review.task_states(text)
+    landed = set(tasks) | set(inputs.get("landed", ()))
+    if landed - set(tasks) and all(boxes.get(task) for task in landed):
+        tasks = [task for task in boxes if task in landed]
     finishing = bool(step) and all(boxes.get(task) for task in tasks) and (
         step_name(step) in {"complete-task", "complete-mathematical-task", "verify-completion", "verify-git-task-completion", "verify-external-task-completion",
                             "converge", "audit-contribution", "deliver"}
@@ -1985,6 +1988,10 @@ def require_run_order(state: dict) -> None:
                 inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]), returned=bound.get("returned", ""))
             elif inputs.get("decompositions"):
                 return
+            ledger = run_directory(run) / "units.jsonl"
+            if ledger.is_file():
+                rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+                inputs = dict(inputs, landed=[task for row in rows for task in row["tasks"]])
         if workflow == "decompose" and "git-push-write-tasks" in step.split(":"):
             return
         require_local_order(workflow, inputs, step)
