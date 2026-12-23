@@ -41,13 +41,13 @@ ResultModel = TypeVar("ResultModel", bound=BaseModel)
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOW_DIGESTS = {
     "coordinate-workstream": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
-    "decompose": "bdc89b6006494ed178071b9fff5bf57f6f63c2d165f0cc153836c7a1fe0760b8",
+    "decompose": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
     "disk-repair": "269e69e383316492b99a247130078a4d2ae65dc5b4b00b8d207acd27e6483c73",
     "drive-agent": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
     "hourly-github-implementation": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator": "e8a29f2ad36443dadb155dcd5df35f0a8f18d27560715615053c35d09ee6629c",
-    "owner-sdd": "c409a29b8025736abafec09e56ff6689c7beeef49046e2ce14f0e7770f29cf23",
+    "owner-sdd": "e2a3035aa2ffc09f922514ff0374551d1b8ca79b1042223a7519940ca01d5c32",
     "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
@@ -1792,12 +1792,19 @@ def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
         raise SystemExit(f"Reconcile {feature} with its planning owner. {error}") from error
 
 
-def decomposition_unit(parent: str) -> tuple[str, str]:
-    """Both ends of the handoff require this same committed, reported unit."""
+def decomposition_unit(parent: str) -> tuple[str, str] | None:
+    """Both ends of the handoff require this same committed, reported unit; None is the whole work of a run without a task list."""
     directory = run_directory(parent)
     binding_path = directory / "binding.json"
     if not binding_path.is_file():
-        raise SystemExit("Bind the first unfinished committed unit before requesting decomposition.")
+        state = json.loads((directory / "state.json").read_text())
+        route = ((state["step_results"].get("intake") or {}).get("output") or {}).get("choice")
+        if state["inputs"].get("task_ids") or route in git_stage_module().TASK_ROUTES:
+            raise SystemExit("Bind the first unfinished committed unit before requesting decomposition.")
+        report = directory / "too-large-unit.md"
+        if not report.is_file() or not report.read_text().strip():
+            raise SystemExit(f"Record the failed work unit and its evidence in {report} before requesting decomposition.")
+        return None
     bound = json.loads(binding_path.read_text())
     feature, task_ids = bound["feature"], ",".join(bound["tasks"])
     if not re.fullmatch(r"specs/[^/:]+", feature) or not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", task_ids):
@@ -2586,16 +2593,22 @@ def main() -> None:
                     supplied = StatementDefinition.model_validate_json(json.dumps({"work_unit": identity, **binding}))
                     lean_project(supplied.lean_project)
             elif args.workflow == "decompose":
-                if set(binding) != {"parent_run", "feature_directory", "task_ids"}:
-                    raise SystemExit("Bind the decomposition with --parent, --feature and --tasks.")
-                if not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks):
+                if set(binding) - {"task_ids"} != {"parent_run", "feature_directory"}:
+                    raise SystemExit("Bind the decomposition with --parent, --feature and, for a unit of a task list, --tasks.")
+                if args.tasks is not None and not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks):
                     raise SystemExit("Use exact ordered Spec Kit task IDs.")
                 parent = current(args.parent)
                 if parent["workflow_id"] != "owner-sdd" or parent["status"] != "paused" or "await-decomposition" not in (parent.get("gate") or {}).get("step_id", "").split(":"):
                     raise SystemExit("A decomposition belongs to an owner-sdd run that waits at await-decomposition.")
-                if decomposition_unit(args.parent) != (args.feature, args.tasks):
+                unit = decomposition_unit(args.parent)
+                if unit is None:
+                    if args.tasks is not None or not re.fullmatch(r"specs/[^/:]+", args.feature):
+                        raise SystemExit("The waiting run has no task list. Name only the new feature directory that receives it: --feature specs/NAME, without --tasks.")
+                    if (Path(args.feature) / "tasks.md").exists() or shown(Path.cwd(), f"{args.feature}/tasks.md") is not None:
+                        raise SystemExit(f"{args.feature}/tasks.md exists. The decomposition of a run without a task list creates a new task list.")
+                elif unit != (args.feature, args.tasks):
                     raise SystemExit("A decomposition must retain the waiting owner's exact unit.")
-                identity = f"decompose:{args.parent}:{args.tasks}"
+                identity = f"decompose:{args.parent}:{args.tasks or 'unit'}"
             elif args.workflow == "review":
                 if set(binding) != {"request"} or not (Path(args.request) / "request.json").is_file():
                     raise SystemExit("Bind a review with --request REVIEW_DIRECTORY, the directory that holds request.json.")
@@ -3053,13 +3066,15 @@ def main() -> None:
                     binding_path = run_directory(args.run_id) / "binding.json"
                     if binding_path.is_file():
                         unit = json.loads(binding_path.read_text())
-                        if decomposition["inputs"]["feature_directory"] != unit["feature"] or decomposition["inputs"]["task_ids"].split(",") != unit["tasks"]:
-                            raise SystemExit(f"Decomposition {args.decomposition} is of {decomposition['inputs']['feature_directory']} {decomposition['inputs']['task_ids']}, not the stopped unit {unit['feature']} {','.join(unit['tasks'])}.")
+                        if decomposition["inputs"]["feature_directory"] != unit["feature"] or decomposition["inputs"].get("task_ids", "").split(",") != unit["tasks"]:
+                            raise SystemExit(f"Decomposition {args.decomposition} is of {decomposition['inputs']['feature_directory']} {decomposition['inputs'].get('task_ids', '')}, not the stopped unit {unit['feature']} {','.join(unit['tasks'])}.")
+                    elif decomposition["inputs"].get("task_ids"):
+                        raise SystemExit(f"Decomposition {args.decomposition} is of {decomposition['inputs']['task_ids']}, not the whole work unit of {args.run_id}.")
                     if args.result == "decomposed":
                         published = ((decomposition["step_results"].get("git-commit-write-tasks") or {}).get("output") or {}).get("data") or {}
                         split = published.get("split") if "skipped" in published else published
                         if not split or not split.get("replacements") or ("skipped" not in published and not published.get("commit")):
-                            raise SystemExit(f"Decomposition {args.decomposition} completed without publishing its reviewed split. Start its successor: speckit-flow start --workflow decompose --supersede {args.decomposition} --parent {args.run_id} --feature {decomposition['inputs']['feature_directory']} --tasks {decomposition['inputs']['task_ids']} decompose")
+                            raise SystemExit(f"Decomposition {args.decomposition} completed without publishing its reviewed split. Start its successor: speckit-flow start --workflow decompose --supersede {args.decomposition} --parent {args.run_id} --feature {decomposition['inputs']['feature_directory']}{' --tasks ' + decomposition['inputs']['task_ids'] if decomposition['inputs'].get('task_ids') else ''} decompose")
                         if "skipped" not in published and subprocess.run(["git", "merge-base", "--is-ancestor", published["commit"], "HEAD"]).returncode:
                             raise SystemExit(f"The split commit {published['commit']} of {args.decomposition} is not in HEAD.")
                     inputs["decompositions"] = ",".join([*consumed, args.decomposition])
@@ -3078,6 +3093,9 @@ def main() -> None:
                             raise SystemExit(f"HEAD replaces {','.join(bound['tasks'])} with {','.join(replacements)}; decomposition {args.decomposition} published {','.join(split['replacements'])}.")
                         scope = (set(saved_inputs["task_ids"].split(",")) - set(bound["tasks"])) | set(replacements)
                         inputs["task_ids"] = ",".join(task for task in new if task in scope)
+                    elif args.result == "decomposed":
+                        inputs["feature_directory"] = decomposition["inputs"]["feature_directory"]
+                        inputs["task_ids"] = ",".join(split["replacements"])
 
                 elif args.decomposition is not None:
                     raise SystemExit("Only the await-decomposition gate consumes a decomposition run.")

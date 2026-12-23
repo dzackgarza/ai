@@ -483,51 +483,49 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             self.git("rev-parse", "HEAD"),
         )
 
-    def test_too_large_unit_stops_implementation_until_its_decomposition_completes(
-        self,
-    ):
-        env, hosted, feature = self.enrolled_feature()
+    def test_too_large_work_unit_without_a_task_list_gets_a_new_task_list(self):
+        env, hosted, _ = self.enrolled_feature()
         self.commission("fixture too large unit", "owner-sdd", env=env)
         result, state = self.flow("start", "fixture too large unit", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
         run = self.workspace / ".specify/workflows/runs" / run_id
-        for verdict in ("source", "task_too_large"):
-            result, state = self.flow(
-                "advance", run_id, state["occurrence_id"], verdict, env=env
-            )
+        result, state = self.flow(
+            "advance", run_id, state["occurrence_id"], "source", env=env
+        )
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        executing = state["occurrence_id"]
+        result, _ = self.flow("advance", run_id, executing, "task_too_large", env=env)
+        self.assertIn("too-large-unit.md", result.stderr)
+        (run / "too-large-unit.md").write_text(
+            "The whole source correction did not land: two approaches failed.\n"
+        )
+        result, state = self.flow(
+            "advance", run_id, executing, "task_too_large", env=env
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("await-decomposition", state["gate"]["step_id"].split(":"), state)
         waiting = state["occurrence_id"]
         planned = self.git("rev-parse", "HEAD")
         result, _ = self.flow("advance", run_id, waiting, "decomposed", env=env)
         self.assertNotEqual(result.returncode, 0)
-        bind = (
-            "start",
-            "--workflow",
-            "decompose",
-            "--parent",
-            run_id,
-            "--feature",
-            "specs/001-fixture",
-            "--tasks",
-            "T002",
-            "decompose",
+        start = ("start", "--workflow", "decompose", "--parent", run_id)
+        result, _ = self.flow(
+            *start, "--feature", "specs/001-fixture", "decompose", env=env
         )
-        result, _ = self.flow(*bind, env=env)
-        self.assertIn("no report of the unit", result.stderr)
-        (run / "too-large-T002.md").write_text(
-            "T002 did not land: two approaches failed.\n"
+        self.assertIn("specs/001-fixture/tasks.md exists", result.stderr)
+        result, _ = self.flow(
+            *start, "--feature", "specs/002-split", "--tasks", "T002", "decompose",
+            env=env,
         )
-        result, planning = self.flow(*bind, env=env)
+        self.assertIn("without --tasks", result.stderr)
+        result, planning = self.flow(
+            *start, "--feature", "specs/002-split", "decompose", env=env
+        )
         self.assertEqual(result.returncode, 0, result.stderr)
         decomposition = planning["run_id"]
         result, _ = self.flow(
-            "advance",
-            run_id,
-            waiting,
-            "decomposed",
-            "--decomposition",
-            decomposition,
+            "advance", run_id, waiting, "decomposed", "--decomposition", decomposition,
             env=env,
         )
         self.assertNotEqual(result.returncode, 0)
@@ -537,92 +535,83 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 "advance", decomposition, planning["occurrence_id"], verdict, env=env
             )
         self.assertIn("write-tasks", planning["gate"]["step_id"].split(":"), planning)
-        (feature / "tasks.md").write_text(
+        split = self.workspace / "specs/002-split"
+        split.mkdir()
+        (split / "tasks.md").write_text(
             task_document(
                 1,
                 [
                     ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
                     (
-                        "T003",
+                        "T002",
                         " ",
                         "second.txt",
                         ["T001"],
-                        "Write the header of second.txt",
-                        "Read the header",
-                    ),
-                    (
-                        "T004",
-                        " ",
-                        "second.txt",
-                        ["T003"],
-                        "Write the body of second.txt",
-                        "Read all of second.txt",
+                        "Write second.txt",
+                        "Read the corrected source",
                     ),
                 ],
             )
         )
         self.git("add", "specs")
-        (
-            self.workspace
-            / ".specify/workflows/runs"
-            / decomposition
-            / "commit-message.txt"
-        ).write_text("Replace T002 with T003 and T004\n")
-        (
-            self.workspace
-            / ".specify/workflows/runs"
-            / decomposition
-            / "decomposition.md"
-        ).write_text("Replace T002 with T003 (header) and T004 (body).\n")
+        directory = self.workspace / ".specify/workflows/runs" / decomposition
+        (directory / "commit-message.txt").write_text(
+            "Divide the source correction into T001 and T002\n"
+        )
+        (directory / "decomposition.md").write_text(
+            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
+        )
         result, planning = self.flow(
             "advance", decomposition, planning["occurrence_id"], "written", env=env
         )
         self.assertEqual(
             (result.returncode, planning["status"]), (0, "completed"), planning
         )
-        replaced = self.git("rev-parse", "HEAD")
+        created = self.git("rev-parse", "HEAD")
         self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
         self.assertEqual(
-            self.git("show", "--format=", "--name-only", replaced),
-            "specs/001-fixture/tasks.md",
+            self.git("show", "--format=", "--name-only", created),
+            "specs/002-split/tasks.md",
         )
         self.assertEqual(
-            self.git("--git-dir", str(hosted), "rev-parse", "main"), replaced
+            self.git("--git-dir", str(hosted), "rev-parse", "main"), created
         )
 
         result, state = self.flow(
-            "advance",
-            run_id,
-            waiting,
-            "decomposed",
-            "--decomposition",
-            decomposition,
+            "advance", run_id, waiting, "decomposed", "--decomposition", decomposition,
             env=env,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        inputs = json.loads((run / "state.json").read_text())["inputs"]
+        self.assertEqual(
+            (inputs["feature_directory"], inputs["task_ids"]),
+            ("specs/002-split", "T001,T002"),
+        )
+        result, _ = self.flow("bind", run_id, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        bound = json.loads((run / "binding.json").read_text())
+        self.assertEqual(
+            (bound["feature"], bound["tasks"]), ("specs/002-split", ["T001"])
+        )
 
     def test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor(
         self,
     ):
-        feature = self.workspace / "specs/001-fixture"
-        feature.mkdir(parents=True)
-        (feature / "tasks.md").write_text(
-            "- [ ] T001 Meet an acceptance that cannot hold\n"
-        )
         identity = "fixture unreachable acceptance"
         self.commission(identity, "owner-sdd")
         result, state = self.flow("start", identity)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        (run / "too-large-unit.md").write_text(
+            "The work did not land: its acceptance contradicts itself.\n"
+        )
         for verdict in ("source", "task_too_large"):
             result, state = self.flow(
                 "advance", run_id, state["occurrence_id"], verdict
             )
-        run = self.workspace / ".specify/workflows/runs" / run_id
-        (run / "too-large-T001.md").write_text(
-            "T001 did not land: its acceptance contradicts itself.\n"
-        )
+        self.assertIn("await-decomposition", state["gate"]["step_id"].split(":"), state)
         result, planning = self.flow(
             "start",
             "--workflow",
@@ -631,8 +620,6 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             run_id,
             "--feature",
             "specs/001-fixture",
-            "--tasks",
-            "T001",
             "decompose",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -643,10 +630,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(
             (result.returncode, planning["status"]), (0, "completed"), planning
         )
-        self.assertEqual(
-            (feature / "tasks.md").read_text(),
-            "- [ ] T001 Meet an acceptance that cannot hold\n",
-        )
+        self.assertFalse((self.workspace / "specs/001-fixture/tasks.md").exists())
         result, _ = self.flow(
             "advance",
             run_id,

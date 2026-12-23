@@ -321,7 +321,8 @@ def commissioned_tasks(runs: Path, run_id: str | None, tasks: tuple) -> tuple:
         root = tuple(
             dict.fromkeys(
                 item
-                for task in child["inputs"]["task_ids"].split(",")
+                for task in child["inputs"].get("task_ids", "").split(",")
+                if task
                 for item in origin.get(task, (task,))
             )
         )
@@ -598,9 +599,14 @@ def staged_matching(patterns: list[str]) -> set[str]:
     )
 
 
+def has_task_list(state: dict) -> bool:
+    route = state["step_results"].get("intake", {}).get("output", {}).get("choice")
+    return route in TASK_ROUTES or bool(state["inputs"].get("task_ids"))
+
+
 def task_list(run: str, state: dict, supplied: str | None) -> Path:
     route = state["step_results"].get("intake", {}).get("output", {}).get("choice")
-    if route not in TASK_ROUTES:
+    if not has_task_list(state):
         raise ValueError(
             f"Run {run} is on the {route} route, which has no task list and needs no binding."
         )
@@ -1089,7 +1095,7 @@ def decomposition_write(run: str) -> dict:
     if state["workflow_id"] != "decompose":
         raise ValueError(f"Run {run} is not a decomposition.")
     target = f"{state['inputs']['feature_directory']}/tasks.md"
-    replaced = [task for task in state["inputs"]["task_ids"].split(",") if task]
+    replaced = [task for task in state["inputs"].get("task_ids", "").split(",") if task]
     resume = f"Write the reviewed subtasks into {target}, stage only the affected task lists, then: speckit-flow resume {run}"
     staged = git("diff", "--cached", "--name-only", "--no-renames").splitlines()
     if not staged:
@@ -1108,7 +1114,9 @@ def decomposition_write(run: str) -> dict:
         raise ValueError(f"The reviewed {reviewed} is missing.")
     candidate = git("write-tree")
     documents = task_documents(candidate, target)
-    base = {target: git("show", f"HEAD:{target}")}
+    if not replaced and git("ls-tree", "HEAD", target):
+        raise ValueError(f"{target} exists at HEAD; a decomposition of a whole work unit creates a new task list. {resume}")
+    base = {target: git("show", f"HEAD:{target}") if replaced else ""}
     project = Path(__file__).resolve().parent
     request = {
         "replacement": {
@@ -1200,7 +1208,7 @@ def replaced_by_decomposition(
         and child["status"] == "completed"
         and child["inputs"]["parent_run"] == state["run_id"]
         and child["inputs"]["feature_directory"] == feature
-        and child["inputs"]["task_ids"].split(",") == binding["tasks"]
+        and child["inputs"].get("task_ids", "").split(",") == binding["tasks"]
         and child["step_results"]["plan-decomposition"]["output"]["choice"]
         == "decomposed"
     )
@@ -2267,11 +2275,7 @@ def execute(operation: str) -> None:
     if operation == "commit":
         message_path = RUNS / run / "commit-message.txt"
         state = json.loads((RUNS / run / "state.json").read_text())
-        if (
-            "git-commit-execute" in step.split(":")
-            and state["step_results"].get("intake", {}).get("output", {}).get("choice")
-            in TASK_ROUTES
-        ):
+        if "git-commit-execute" in step.split(":") and has_task_list(state):
             message = message_path.read_text().strip() if message_path.is_file() else ""
             if not message:
                 raise ValueError(
@@ -2287,7 +2291,7 @@ def execute(operation: str) -> None:
                 raise ValueError(
                     f"Write the commit message of the split in {message_path}, then: speckit-flow resume {run}"
                 )
-            trailers = f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\nSpec-Kit-Replaces: {', '.join(split['replaces'])}\n"
+            trailers = f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\nSpec-Kit-Replaces: {', '.join(split['replaces']) or 'work unit'}\n"
             result = commit_paths(
                 message + trailers, [*split["paths"], *publish_timing()]
             )
