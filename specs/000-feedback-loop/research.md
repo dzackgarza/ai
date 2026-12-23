@@ -279,7 +279,10 @@ session (30.3 of 30.4 hours). Ten sessions hold 64% of the CI waiting.
 Agents push to find out if a change works and then block on the remote run. CI is a
 reasonable feedback loop only as the last tier, after `test-commit` and `test-push` are
 clear, and only when it ends in 10 to 20 minutes at most, stops quickly on any error
-and keeps detailed, durable logs. The shared `test-commit` and `test-push` recipes check
+and keeps detailed, durable logs. It is useful there only as a source of much feedback
+data from one run (artifacts, screenshots, walkthrough videos, logs, timing data, lint
+and compilation output) that the agent reads and acts on. A pass or fail result alone
+is not feedback. The shared `test-commit` and `test-push` recipes check
 only syntax, so CI is the first tier that tests a change unless the repository adds
 checks to them.
 In `sage` on 4 December, one session waited for CI seven times in a row, 32 to 59
