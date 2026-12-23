@@ -274,10 +274,14 @@ lower CI figure removes every interval in which the host recorded no call.
 Of 84 CI waits longer than five minutes, 83 had no other tool call in the same
 session (30.3 of 30.4 hours). Ten sessions hold 64% of the CI waiting.
 
-### CI used as the feedback loop
+### CI used as the first feedback loop
 
-Agents push to find out if a change works and then block on the remote run. This is
-the defect, whatever the run reports or costs: a remote run is not a development tool.
+Agents push to find out if a change works and then block on the remote run. CI is a
+reasonable feedback loop only as the last tier, after `test-commit` and `test-push` are
+clear, and only when it ends in 10 to 20 minutes at most, stops quickly on any error
+and keeps detailed, durable logs. The shared `test-commit` and `test-push` recipes check
+only syntax, so CI is the first tier that tests a change unless the repository adds
+checks to them.
 In `sage` on 4 December, one session waited for CI seven times in a row, 32 to 59
 minutes each. It had reproduced the first failure in the local container in about one
 minute and had a fix ten minutes after it read the failure.
