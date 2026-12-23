@@ -247,3 +247,70 @@ The native Lean [specification at 0be4607d](https://github.com/dzackgarza/lean4/
 ## Prepared native Rust execution before its first source-owner use
 
 The independently accepted [QC T012 design](https://github.com/dzackgarza/ai-review-ci/blob/942737a01b85a7fb92adcc47d34b2aa3534965c2/specs/000-feedback-loop/research.md) and independently accepted [affected specification](https://github.com/dzackgarza/ai-review-ci/blob/64de95a002f6703efccd551028d6e661c811ae52/specs/000-feedback-loop/spec.md) own the complete later interface. The actual receiving task source is55445ebcafa7b810de454460566b86a4a53d59df. T012 and Cargo001 T001–T004 form one complete cross-owner qualification unit after published QC T002/T011 and CAS T172, with separate implementers and no QC T005 prerequisite. It extends the existing focused owner with prepared native-libtest execution and validation-only modes, preserving the qualified executable/selector/native-result identity and complete first-use constituent observations. Validation-only checks captured native reports and does not create or substitute for live constituent measurements. Actual native execution time retains its source meaning; dispatch is not an invented body-start timestamp, and interrupted unmatched work has no invented duration. Required fixture/nested observations use the same released T002 reader and sink. The [actual Cargo receiving tasks](https://github.com/dzackgarza/cargo/blob/a52a3b360ad3a2040b283a7e2d9428da1fc6f86c/specs/001-native-build-observations/tasks.md) participate in that same complete qualification: install shared live ingress, native test-support hooks and producer sources before their first affected invocation, and retain every task's full acceptance and the complete joint matrix. They preserve distinct producer/driver/prepared-harness identities, mandatory native Make/jobserver cases, complete centrally source-qualified valid native feature/CI coverage without caller opt-out or failure fallback, and full archive acceptance. Cargo T005 then supplies QC T005. T012 and this later Rust path remain part of complete QC T010; neither becomes a core T172 prerequisite. Exact flags, normalization and implementation remain with their existing owners.
+
+## Observed feedback cost in agent sessions, 23 November to 24 December 2026
+
+### Evidence and method
+
+The sources are the Claude Code, Codex and OpenCode transcripts of two hosts
+(2,238 JSONL files and one OpenCode database, 186,880 tool calls) and the GitHub
+Actions history of 128 repositories (7,839 runs). A regular expression on the
+command text put each call in a class, and each wait took the class of the call
+before it. The worst sessions were then read in time order.
+
+### Time totals
+
+Hours are summed over parallel sessions. Laptop suspends inflate a wait; the
+lower CI figure removes every interval in which the host recorded no call.
+
+| Class | Hours |
+| --- | --- |
+| Model generation | 377 |
+| CI watching | 66 to 80 |
+| Tests, lint and builds, with their waits | 79, suspends not removed |
+| Commit and push calls, with their waits | 40 to 49 |
+| Identical check repeated with no edit between | 0.14 |
+
+Of 84 CI waits longer than five minutes, 83 had no other tool call in the same
+session (30.3 of 30.4 hours). Ten sessions hold 64% of the CI waiting.
+
+### CI does not scale with the change
+
+Push runs, classed by the tip commit of the push (`sage` excluded):
+
+| Tip commit | Commits | CI hours | Longest run, median (min) |
+| --- | --- | --- | --- |
+| Documentation only | 1,247 | 346 | 10.0 |
+| Code, 1 to 10 lines | 207 | 72 | 14.2 |
+| Code, 11 to 50 lines | 364 | 102 | 11.5 |
+| Code, 51 to 300 lines | 414 | 109 | 11.6 |
+| Code, more than 300 lines | 260 | 74 | 11.2 |
+
+- The caller workflow `Development diagnostics` starts on `push: {}` with no
+  path filter. Neither it nor `_qc.yml` in ai-review-ci has a `concurrency` group.
+- 1,012 of 3,404 push runs were still running when a newer push started the same
+  workflow (292 run hours).
+- 19 workflows with at least 10 finished runs passed at most 15% of them. They
+  account for 1,006 of 3,932 push and pull-request runs and 339 of 1,169 run hours.
+  `Development diagnostics` passed 0 of 216 runs in `research` and 0 of 71 in `itree`.
+- In `math-pdf-reader`, green runs contained failed checks, which only the
+  `qc-triage` artifact showed.
+
+### Mechanisms seen in the transcripts
+
+| Mechanism | Example |
+| --- | --- |
+| One defect for each full CI run | `sage`, 4 December: serial waits of 32 to 59 minutes from 04:17 to 10:33, each run showing the next independent failure |
+| CI finds what a local command finds in seconds | `math-pdf-reader`, 24 December: a 48-minute run returned one ESLint error and one format error |
+| CI used as a probe | `math-pdf-reader`, 26 November: four pushes of about 40 minutes each for one test-teardown defect, two of them only to add output |
+| Waiting for an event that cannot occur | `gh run list --commit` with a short SHA returns nothing: 60 minutes, while CI had passed. A path filter excluded the changed file: about 20 minutes |
+| Full gate on prose | `math-flashcards`, 4 December: commits of specification text each ran desktop and browser scenarios, 141 to 549 s; some failed on unrelated tests |
+| Full-tree check after a single edit | `sage-stubs`, 9 December: about 20 full-tree type checks in 3 hours, no commit |
+| Review rounds on prose that do not converge | `math-flashcards`, 4 December: 44, 29, 31, …, 34, 18, 22, 17 findings over ten rounds |
+| Checks slowed by the agents' own load | Median sampled load 10 and 90th percentile 22 on 12 CPUs; one story took 60 s under load and 4.7 s without it |
+
+### Limits
+
+The classes are approximate. The diff classes use only the tip commit of a push.
+The `research` run history is capped at 1,000 runs. Browser-chat transcripts were
+not read. Time lost to load was not separated from the time of the checks.
