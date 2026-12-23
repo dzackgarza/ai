@@ -112,7 +112,7 @@ steps:
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" command-receipts ".specify/workflows/runs/$RUN"
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator command-receipts ".specify/workflows/runs/$RUN"'
 - id: inspect-holds
   type: shell
   strict: true
@@ -542,7 +542,7 @@ steps:
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-    run: python3 "$HOME/ai/spec-kit/workflows/openmath-cycle.py" receipts ".specify/workflows/runs/$RUN"
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator receipts ".specify/workflows/runs/$RUN"'
 - id: cycle-action-evidence
   type: shell
   strict: true

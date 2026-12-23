@@ -656,45 +656,6 @@ def reconciled(pending: Record, result: Record) -> bool:
     return flow.decide("reconciled", {"pending": pending, "result": result})
 
 
-def confirmed_log(ticket: Record, result: Record, rows: list[Record]) -> bool:
-    """Bind an observed provider delivery to the exact prior request."""
-    if not reconciled(ticket, result):
-        return False
-    message = result["provider_result"]["message_id"]
-    relevant = [row for row in rows if row.get("id") == message]
-    users = [row for row in relevant if row.get("kind") == "user"]
-    delivered = [row for row in relevant if row.get("kind") == "delivered"]
-    if len(users) != 1 or len(delivered) != 1 or users[0]["seq"] >= delivered[0]["seq"]:
-        return False
-    digest = hashlib.sha256(users[0]["text"].encode()).hexdigest()
-    if ticket.get("payload_sha256"):
-        return ticket["payload_sha256"] == digest
-    return ticket.get("message_id") == message
-
-
-def verify_provider_result(ticket: Record, result: Record) -> bool:
-    """Use the provider's own status and delivery log, not a copied claim."""
-    if not reconciled(ticket, result):
-        return False
-    ref = result["provider_result"]["chat"]
-    target = f"{project(ticket['repository'])}/{ref['session']}"
-    try:
-        fleet = json.loads(subprocess.check_output(
-            ["openmath-status", "status", "--json"], text=True, timeout=60))
-        if sum(row["ref"] == ref and (row.get("repository") or {}).get("repository") == ticket["repository"]
-               for row in fleet) != 1:
-            return False
-        message = result["provider_result"]["message_id"]
-        with tempfile.TemporaryFile(mode="w+") as output:
-            subprocess.run(["openmath-status", "log", target, "--all", "--json"],
-                           stdout=output, text=True, timeout=120, check=True)
-            output.seek(0)
-            rows = [r for line in output if (r := json.loads(line)).get("id") == message]
-        return confirmed_log(ticket, result, rows)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, subprocess.SubprocessError):
-        return False
-
-
 def pending_receipts(run: Path) -> dict[str, Record]:
     """Keep unconfirmed commands fenced until the exact subject is resolved."""
     pending = {}
@@ -1476,54 +1437,6 @@ def decide(run: Path) -> None:
     )
 
 
-def check_receipts(run: Path, *, include_work: bool = True) -> None:
-    plan = read(run / "plan.json")
-    errors = []
-    sent = []
-    failed = []
-    for row in plan["commands"]:
-        receipt = receipt_file(run, row["id"])
-        exit_file = Path(str(receipt) + ".exit")
-        if not exit_file.is_file():
-            errors.append(f"{row['id']} has no recorded exit status; run actions.sh")
-            continue
-        status = exit_file.read_text().strip()
-        result = read_receipt(run, row["id"], plan["decisions"][row["id"]])
-        if result is None:
-            error = Path(str(receipt) + ".err")
-            failed.append({
-                "id": row["id"], "exit": int(status) if status.isdecimal() else None,
-                "outcome": "skipped" if status == "3" else "unconfirmed",
-                "error": error.read_text(errors="replace").strip() if error.is_file() else "",
-            })
-            continue
-        sent.append({"id": row["id"], "exit": 0, "message_id": result["message_id"]})
-    work = plan["work"] if include_work else []
-    done = read(run / "work.json") if work and (run / "work.json").is_file() else {}
-    checked = {}
-    for row in work:
-        result = done.get(row["id"])
-        ticket = plan["decisions"][row["id"]].get("pending")
-        if ticket and isinstance(result, dict) and result.get("outcome") == "done":
-            if verify_provider_result(ticket, result):
-                checked[row["id"]] = result
-            else:
-                errors.append(f"{row['id']} lacks a verified provider delivery; record obstacle if unresolved")
-        if (
-            not isinstance(result, dict)
-            or result.get("outcome") not in {"done", "obstacle"}
-            or not str(result.get("evidence", "")).strip()
-        ):
-            errors.append(
-                f"{row['id']} needs work.json with outcome done or obstacle and its evidence"
-            )
-    if errors:
-        raise SystemExit("\n".join(errors))
-    if checked:
-        (run / "verified-deliveries.json").write_text(json.dumps(checked, indent=1))
-    print(json.dumps({"executed": sent, "failed": failed, "work": len(work)}))
-
-
 ACHIEVED = ["changed-source", "relevant-check", "exact-obstacle", "status-only", "none"]
 OBSTACLES = ["construction", "premise", "review", "tool", "job", "pause", "capacity"]
 JOBS = ["pending", "failed", "succeeded"]
@@ -2153,8 +2066,6 @@ def main(argv: list[str]) -> None:
         collect(run)
     elif operation == "decide":
         decide(run)
-    elif operation in {"command-receipts", "receipts"}:
-        check_receipts(run, include_work=operation == "receipts")
     else:
         raise SystemExit(f"Unknown operation {operation}")
 

@@ -1,6 +1,7 @@
 """Offline boundary cases. No provider, workflow driver, orchestrator or worker calls."""
 import importlib.util
 import itertools
+import hashlib
 import json
 import subprocess
 import tempfile
@@ -276,9 +277,14 @@ class PolicyTest(unittest.TestCase):
             self.assertTrue(policy.pending_receipts(root / "next"))
             logs = [{"id": "original", "kind": "user", "seq": 1, "text": "request"},
                     {"id": "original", "kind": "delivered", "seq": 2}]
-            self.assertTrue(policy.confirmed_log(ticket, resolved, logs))
-            self.assertFalse(policy.confirmed_log(ticket, resolved, logs[:1]))
-            self.assertFalse(policy.confirmed_log({**ticket, "payload_sha256": "stale"}, resolved, logs))
+            def logged(ticket, rows):
+                return policy.flow.decide("confirmed-log", {
+                    "ticket": ticket, "result": resolved, "rows": rows,
+                    "digest": hashlib.sha256(b"request").hexdigest(),
+                })
+            self.assertTrue(logged(ticket, logs))
+            self.assertFalse(logged(ticket, logs[:1]))
+            self.assertFalse(logged({**ticket, "payload_sha256": "stale"}, logs))
             (host / "verified-deliveries.json").write_text(json.dumps({"repair": resolved}))
             self.assertFalse(policy.pending_receipts(root / "next"))
 

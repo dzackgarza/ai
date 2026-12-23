@@ -87,7 +87,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" command-receipts \".specify/workflows/runs/$RUN\""
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator command-receipts \".specify/workflows/runs/$RUN\""
       }
     ] [],
     .shell "inspect-holds" {
@@ -500,7 +500,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" receipts \".specify/workflows/runs/$RUN\""
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator receipts \".specify/workflows/runs/$RUN\""
       }
     ] [],
     .shell "cycle-action-evidence" {

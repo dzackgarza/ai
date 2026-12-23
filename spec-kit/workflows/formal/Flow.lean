@@ -69,7 +69,10 @@ def decisions : List (String × (Json → Except String Json)) :=
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
    ("account-cycle", Cycle.account),
   ("condition", fun clause => .ok (Json.str (Orchestrator.condition clause))),
-   ("confirmed-receipt", fun input => .ok (Orchestrator.confirmedReceipt input)),
+   ("confirmed-receipt", fun input => .ok (Orchestrator.confirmedReceipt (Wire.get input "need")
+     (Wire.text (Wire.get input "status")) (Wire.text (Wire.get input "output")))),
+   ("confirmed-log", fun input => .ok (toJson (Orchestrator.confirmedLog (Wire.get input "ticket")
+     (Wire.get input "result") (Wire.rows (Wire.get input "rows")) (Wire.text (Wire.get input "digest"))))),
    ("reconciled", fun input =>
      .ok (toJson (Orchestrator.reconciled (Wire.get input "pending") (Wire.get input "result"))))]
 
