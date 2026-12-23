@@ -2300,6 +2300,97 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("merge-base", "--is-ancestor", second, "FETCH_HEAD")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
+    def test_existing_delivery_records_each_unit_that_the_worker_committed(self):
+        self.git("config", "speckit.nativeGit", "false")
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        tasks = self.workspace / "specs/001-fixture/tasks.md"
+
+        def land(task, message, *paths):
+            tasks.write_text(
+                tasks.read_text().replace(f"- [ ] {task}", f"- [X] {task}")
+            )
+            self.git("add", str(tasks), *paths)
+            self.git("commit", "-q", "-m", message)
+            return self.git("rev-parse", "HEAD")
+
+        result, _ = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/a.txt").write_text("first\n")
+        first = land("T001", "T001 Write first/a.txt", "first/a.txt")
+        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
+        (run / "commit-paths.txt").write_text(
+            "first/a.txt\nspecs/001-fixture/tasks.md\n"
+        )
+        result, state = self.flow(
+            "advance", run_id, state["occurrence_id"], "task_done"
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(self.git("rev-parse", "HEAD"), first)
+        self.assertEqual(
+            json.loads((run / "units.jsonl").read_text()),
+            {"unit": "1", "tasks": ["T001"], "sha": first},
+        )
+        self.assertFalse((run / "binding.json").exists())
+
+        self.commission_for_feature("specs/001-fixture", tasks=("T002",))
+        result, _ = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads((run / "binding.json").read_text())["tasks"], ["T002"]
+        )
+        (self.workspace / "second.txt").write_text("second\n")
+        second = land("T002", "T002 Write second.txt", "second.txt")
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        self.assertEqual(
+            [
+                json.loads(line)
+                for line in (run / "units.jsonl").read_text().splitlines()
+            ],
+            [
+                {"unit": "1", "tasks": ["T001"], "sha": first},
+                {"unit": "2", "tasks": ["T002"], "sha": second},
+            ],
+        )
+        self.assertFalse((run / "binding.json").exists())
+
+    def test_existing_delivery_checks_the_unit_that_the_worker_committed(self):
+        self.git("config", "speckit.nativeGit", "false")
+        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
+        run_id = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        result, _ = self.flow("bind", run_id)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        result, state = self.flow(
+            "advance", run_id, state["occurrence_id"], "task_done"
+        )
+        self.assertEqual(
+            (result.returncode, state["current_step_id"]),
+            (1, "git-commit-execute"),
+            state,
+        )
+        self.assertIn("does not check T001", self.step_error(run))
+
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/a.txt").write_text("first\n")
+        (self.workspace / "second.txt").write_text("second\n")
+        self.git("add", "first/a.txt", "second.txt")
+        self.tick("T001")
+        self.git("commit", "-q", "-m", "T001 Write both files")
+        result, _ = self.flow("resume", run_id)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(
+            "second.txt belongs to unit 2, which has not landed", self.step_error(run)
+        )
+        self.assertFalse((run / "units.jsonl").exists())
+        self.assertTrue((run / "binding.json").exists())
+
     def test_assignment_routes_no_plan_investigation_then_reviewed_repair(self):
         repository = "dzackgarza/fixture"
         self.github_fixture("assignment-no-plan")
