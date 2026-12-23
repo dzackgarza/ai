@@ -33,7 +33,10 @@ relational database supplies all three with standard parts.
 
 - **Live state goes in one transactional store.** This covers claims, owners,
   status and dependencies. Constraints and transactions give the write checks
-  that PatchBoard tests. control-plane#29 is this change.
+  that PatchBoard tests. control-plane#29 specifies the database for
+  workstreams, assignments and executions. It does not yet cover claims,
+  findings or handoffs. [#195](https://github.com/dzackgarza/ai/issues/195)
+  requires that part.
 - **Memory is not a communication channel.** An agent that must know what
   another agent did, claimed or found queries the central store.
 - **The `agent-memory` tool does not justify its upkeep.** Its search wraps
@@ -42,9 +45,8 @@ relational database supplies all three with standard parts.
   matching files of the whole vault in 0.06 seconds. The
   [friction audit](https://github.com/dzackgarza/agent-memory/issues/109)
   counts 848 help requests in 3,503 calls. The Markdown notes are separate
-  from the tool and stay readable without it. No test here measures if the
-  notes improve the work of agents. The papers test other memory systems, so
-  they support this conclusion only by analogy.
+  from the tool and stay readable without it. A search of local
+  transcripts found no case where a note improved the work of an agent.
 - **Keep SQLite on one host's local disk.** A live SQLite file in a synced
   folder has already failed here ([coordinator spec 004, F1](https://github.com/dzackgarza/coordinator/blob/main/specs/004-shared-storage/research.md)).
   Other hosts must use a service at the data owner.

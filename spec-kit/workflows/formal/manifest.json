@@ -207,8 +207,9 @@
     "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
     "SystemModel.lean": "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
-    "build.py": "f74eaa38b5c3677f53d09d634e44ac85cc2317d52ce72c35727755a0e1b28b8e",
+    "build.py": "a9bc8c83c9e224c9af6b67976b4423e057fe281707187e4a71001aa871bd84ae",
     "check.sh": "09ddb4efd72ac12fffb65a7ddaf71ed65783de7d0d2ceda5072b9721346e05cb",
+    "lakefile.toml": "7d7a4ac3957eb25f56245dcd4a52c0efe38d07102475f8a74542db04bdab3cdb",
     "lean-toolchain": "8fb7c58358b1b6d48fcc33c9b1346e0b3e1e0fca517e1e3c0f8d36860b75c205",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }
