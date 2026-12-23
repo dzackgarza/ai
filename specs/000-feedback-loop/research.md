@@ -274,34 +274,26 @@ lower CI figure removes every interval in which the host recorded no call.
 Of 84 CI waits longer than five minutes, 83 had no other tool call in the same
 session (30.3 of 30.4 hours). Ten sessions hold 64% of the CI waiting.
 
-### CI does not scale with the change
+### CI used as the feedback loop
 
-Push runs, classed by the tip commit of the push (`sage` excluded):
+Agents push to find out if a change works and then block on the remote run. This is
+the defect, whatever the run reports or costs: a remote run is not a development tool.
+In `sage` on 4 December, one session waited for CI seven times in a row, 32 to 59
+minutes each. It had reproduced the first failure in the local container in about one
+minute and had a fix ten minutes after it read the failure.
 
-| Tip commit | Commits | CI hours | Longest run, median (min) |
-| --- | --- | --- | --- |
-| Documentation only | 1,247 | 346 | 10.0 |
-| Code, 1 to 10 lines | 207 | 72 | 14.2 |
-| Code, 11 to 50 lines | 364 | 102 | 11.5 |
-| Code, 51 to 300 lines | 414 | 109 | 11.6 |
-| Code, more than 300 lines | 260 | 74 | 11.2 |
+Agents also do not batch. 1,012 of 3,404 push runs were still in progress when a
+newer push started the same workflow. Of 2,492 pushed tip commits (`sage` excluded),
+1,247 changed documentation only.
 
-- The caller workflow `Development diagnostics` starts on `push: {}` with no
-  path filter. Neither it nor `_qc.yml` in ai-review-ci has a `concurrency` group.
-- 1,012 of 3,404 push runs were still running when a newer push started the same
-  workflow (292 run hours).
-- 19 workflows with at least 10 finished runs passed at most 15% of them. They
-  account for 1,006 of 3,932 push and pull-request runs and 339 of 1,169 run hours.
-  `Development diagnostics` passed 0 of 216 runs in `research` and 0 of 71 in `itree`.
-- In `math-pdf-reader`, green runs contained failed checks, which only the
-  `qc-triage` artifact showed.
+[ai#199](https://github.com/dzackgarza/ai/issues/199) holds the full evidence and the
+expected behaviour.
 
 ### Mechanisms seen in the transcripts
 
 | Mechanism | Example |
 | --- | --- |
-| One defect for each full CI run | `sage`, 4 December: serial waits of 32 to 59 minutes from 04:17 to 10:33, each run showing the next independent failure |
-| CI finds what a local command finds in seconds | `math-pdf-reader`, 24 December: a 48-minute run returned one ESLint error and one format error |
+| CI used in place of a local command that takes seconds | `math-pdf-reader`, 24 December: an agent learned of one ESLint error and one format error from a 48-minute run |
 | CI used as a probe | `math-pdf-reader`, 26 November: four pushes of about 40 minutes each for one test-teardown defect, two of them only to add output |
 | Waiting for an event that cannot occur | `gh run list --commit` with a short SHA returns nothing: 60 minutes, while CI had passed. A path filter excluded the changed file: about 20 minutes |
 | Full gate on prose | `math-flashcards`, 4 December: commits of specification text each ran desktop and browser scenarios, 141 to 549 s; some failed on unrelated tests |
@@ -311,6 +303,6 @@ Push runs, classed by the tip commit of the push (`sage` excluded):
 
 ### Limits
 
-The classes are approximate. The diff classes use only the tip commit of a push.
+The classes are approximate. The documentation-only count uses the tip commit of a push.
 The `research` run history is capped at 1,000 runs. Browser-chat transcripts were
 not read. Time lost to load was not separated from the time of the checks.
