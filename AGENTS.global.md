@@ -41,6 +41,7 @@ Planning decides what lands and when. The Spec Kit workflow commits and pushes t
 
 - **Branch** only when concurrent tasks edit interacting files and concurrency beats merge/re-verification cost (sequential work on `main` is almost always cheaper).
 - **PR** in my repositories only when direct push is impossible (some cloud setups) or for occasional heavy CI. Never against an upstream repository (see No upstream PRs in Hard rules). If repo settings block `main`, change them or ask me — don't switch to PRs.
+- **Documentation-only changes need no verification.** When every changed path is documentation (constitutions, specs, plans, tasks, research records, READMEs, `TODO.md`, instruction files), commit with `git commit --no-verify -- <own paths>`, put `[skip ci]` in the commit subject, and push with `git push --no-verify`. Do not wait on, work around or repair a hook or a CI run for such a change. A commit that changes code, tests, recipes or hooks goes through the hooks and CI.
 - **Hook directives:** Edit `/home/dzack/ai/hooks/pre-commit.md` and `hooks/pre-push.md`, never the hook scripts.
 - **GitHub issue corrections:** Comment naming what was wrong. If editing the body, use `~~strikethrough~~` beside the correction rather than rewriting history; prune only text that would actively mislead.
 

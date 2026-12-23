@@ -202,7 +202,7 @@ git add .
 
 | Rule | Forbidden command |
 | --- | --- |
-| Never skip hooks | `--no-verify` |
+| Never skip hooks, except for a documentation-only change (`AGENTS.global.md`, *Git delivery*) | `--no-verify` |
 | Never bypass signing | `--no-gpg-sign` |
 | Never amend published commits | `--amend` on pushed commits |
 | Never force push main/master | `git push --force origin main` |
