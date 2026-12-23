@@ -32,6 +32,7 @@ jobs:
           release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
           uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
           uv tool install trash-cli==0.23.11.10
+          uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
           python3 -m pip install pyyaml graphql-core==3.2.6
           git config --global user.name ci
           git config --global user.email ci@example.invalid

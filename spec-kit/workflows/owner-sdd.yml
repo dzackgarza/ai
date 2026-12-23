@@ -833,36 +833,37 @@ steps:
           on that unit only, with required hooks; repair any real checklist deficiencies that the unit meets. Do
           not reorder, merge, split, skip or re-scope units, and do not change a unit''s acceptance. Stage the unit''s
           changes and its task checkboxes, list the files of the unit one per line in commit-paths.txt in the run
-          directory, and write its commit message to commit-message.txt there; the commit holds exactly the listed
-          files and tasks.md. Do not commit, push, or run builds or suites: the commit and push hooks run the acceptance
-          that planning assigned to the unit. Select task_done when incomplete units of this run''s assignment remain
-          after this one and executed when this unit completes the assigned work. An exact task assignment does
-          not own the entire feature. The other routes have no task list: their whole authorized work is one unit,
-          and its result is executed. When the commit or push step of the workflow fails, the run stops at that
-          step: read the complete log, correct the same unit, stage the correction, and run speckit-flow resume
-          RUN_ID, which runs the step again. Do not begin another unit, and do not weaken or bypass the check. A
-          unit of a task list that does not land after a large effort (at least two materially different approaches
-          failed against its acceptance or its commit checks) is too large. Do not divide it yourself. Write too-large-TASKS.md
-          in the run directory, where TASKS is the task IDs of the unit joined by commas: the unit and its acceptance
-          word for word, each approach that you tried, the path of each failure log, and the exact step at which
-          the work stops. Unstage the unit''s paths and keep the work in the working tree. Before selecting task_too_large,
-          verify the retained binding, the report and the exact first assigned task in the committed and checked-out
-          FEATURE_DIRECTORY/tasks.md. If either copy is missing or differs from the binding, restore the authorized
-          task list through its owner and recheck the same unit before leaving execute. For bug, repair the root
-          cause only after the recorded red proof, then rerun the unchanged regression; if intake established a
-          prior repair, verify it instead. For research, carry out the framed investigation/proof/computation. For
-          design-source, finish and verify only the reviewed, authorized design/specification artifact; never implement
-          it. For source, edit the governing source or specifically requested artifact directly; use relevant spec
-          skills only for the requested artifacts, with no invented feature artifacts or unauthorized product implementation.
-          For diagnose, reproduce and diagnose only; do not repair or make unauthorized changes. Whenever an observed
-          defect requires a correction, its real failing regression is its own unit, committed before the fix (except
-          direct instruction/policy source edits as provided by governing rules). Persist the evidence of the unit
-          before you advance. Decide every open question yourself, with your best judgement, from evidence and existing
-          contracts. Use speckit-flow block only for an unmet external dependency. On a return from contribution
-          alignment, correct each actual outstanding violation at its owner, preserve original requirements, and
-          reverify the corrected result. Do not substitute a policy amendment, waiver, new audit document or reduced
-          acceptance for remediation. For implementation/convergence work, execute the global before_implement hook
-          from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
+          directory, and write its commit message to commit-message.txt there; the commit holds the listed files,
+          tasks.md and the timing records that the checkpoint publishes. Do not commit, push, or run builds or suites:
+          the commit and push hooks run the acceptance that planning assigned to the unit. Select task_done when
+          incomplete units of this run''s assignment remain after this one and executed when this unit completes
+          the assigned work. An exact task assignment does not own the entire feature. The other routes have no
+          task list: their whole authorized work is one unit, and its result is executed. When the commit or push
+          step of the workflow fails, the run stops at that step: read the complete log, correct the same unit,
+          stage the correction, and run speckit-flow resume RUN_ID, which runs the step again. Do not begin another
+          unit, and do not weaken or bypass the check. A unit of a task list that does not land after a large effort
+          (at least two materially different approaches failed against its acceptance or its commit checks) is too
+          large. Do not divide it yourself. Write too-large-TASKS.md in the run directory, where TASKS is the task
+          IDs of the unit joined by commas: the unit and its acceptance word for word, each approach that you tried,
+          the path of each failure log, and the exact step at which the work stops. Unstage the unit''s paths and
+          keep the work in the working tree. Before selecting task_too_large, verify the retained binding, the report
+          and the exact first assigned task in the committed and checked-out FEATURE_DIRECTORY/tasks.md. If either
+          copy is missing or differs from the binding, restore the authorized task list through its owner and recheck
+          the same unit before leaving execute. For bug, repair the root cause only after the recorded red proof,
+          then rerun the unchanged regression; if intake established a prior repair, verify it instead. For research,
+          carry out the framed investigation/proof/computation. For design-source, finish and verify only the reviewed,
+          authorized design/specification artifact; never implement it. For source, edit the governing source or
+          specifically requested artifact directly; use relevant spec skills only for the requested artifacts, with
+          no invented feature artifacts or unauthorized product implementation. For diagnose, reproduce and diagnose
+          only; do not repair or make unauthorized changes. Whenever an observed defect requires a correction, its
+          real failing regression is its own unit, committed before the fix (except direct instruction/policy source
+          edits as provided by governing rules). Persist the evidence of the unit before you advance. Decide every
+          open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow
+          block only for an unmet external dependency. On a return from contribution alignment, correct each actual
+          outstanding violation at its owner, preserve original requirements, and reverify the corrected result.
+          Do not substitute a policy amendment, waiver, new audit document or reduced acceptance for remediation.
+          For implementation/convergence work, execute the global before_implement hook from the shared Frontier
+          Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
           at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when
           no local extension is registered; reuse an already executed result for unchanged relevant inputs. Other
           mandatory project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared

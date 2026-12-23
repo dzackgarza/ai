@@ -185,8 +185,21 @@ filesystem permissions. The native result exposes the existing
 `bound_unit` and, for a failed shell step, its recorded `failure_output`
 including stdout, stderr and exit code.
 The commit holds
-exactly the listed files and `tasks.md`, taken from the index; every other
-staged entry stays staged. The commit refuses a listed file that only units
+the listed files and `tasks.md`, taken from the index, and the timing records
+that the checkpoint publishes; every other staged entry stays staged. Every
+native commit step that makes a commit first runs the installed
+`ai-review-ci timing-publish`, which moves the finalized pending timing runs of
+the clone at that evidence cut into `records/timing/`, and then stages each
+record file under `records/timing/` that `HEAD` does not track with
+`git add -f`, whether or not ignore rules match it. It never stages a deletion
+or an edit of a published record. A step that makes no commit of its own, a
+trivial commit and a push publish nothing. Records that the checkpoint's own
+hooks write open after the cut, stay pending and enter the next checkpoint. A
+missing `ai-review-ci` or a failed publication fails the step before it stages
+anything; the unpublished runs stay pending, and `speckit-flow resume RUN_ID`
+publishes them and stages the record files that the failed attempt already
+moved. `commit-paths.txt` lists only the agent's own paths; unit ownership
+never refuses the records. The commit refuses a listed file that only units
 not yet landed declare. It lands a file that no unit declares with a
 `Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
 boxes checked, or `HEAD` plus the bound unit's section. The commit carries

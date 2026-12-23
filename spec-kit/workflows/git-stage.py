@@ -20,6 +20,7 @@ from commission_digest import commission_digest
 
 TARGET = "dzackgarza/chat-on-steroids"
 RUNS = Path(".specify/workflows/runs")
+TIMING = "records/timing"
 DEFINITIONS = "spec-kit/workflows/"
 TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
@@ -914,8 +915,6 @@ def assign(repository: str, busy: set[str]) -> dict:
     graph = assignment_graph(revision)
     runs = assignment_runs()
     skipped = {}
-    # Commit to the first local issue before inspecting availability.
-    # Blocked, busy, unplanned and closing issues still own their place.
     tree = dag.materialize_root(root)
     expected = issue_head(tree, repo.slug)
     first = next((node for node in ready_work_units(tree, dag)
@@ -1573,6 +1572,23 @@ def commit_paths(
     return result
 
 
+def publish_timing() -> list[str]:
+    subprocess.run(["ai-review-ci", "timing-publish", "."], stdout=sys.stderr, check=True)
+    published = set(
+        git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", TIMING).split("\0")
+    )
+    records = sorted(
+        path.as_posix()
+        for path in Path(TIMING).rglob("*.jsonl")
+        if path.is_file()
+        and not path.name.startswith(".")
+        and path.as_posix() not in published
+    )
+    if records:
+        git("add", "-f", "--", *records)
+    return records
+
+
 def commit_unit(run: str, step: str, message: str) -> dict:
     binding_path = RUNS / run / "binding.json"
     if not binding_path.is_file():
@@ -1600,7 +1616,9 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     ]
     if undeclared:
         trailers.append(f"Spec-Kit-Undeclared: {', '.join(undeclared)}")
-    result = commit_paths(body + "\n\n" + "\n".join(trailers) + "\n", paths)
+    result = commit_paths(
+        body + "\n\n" + "\n".join(trailers) + "\n", [*paths, *publish_timing()]
+    )
     with (RUNS / run / "units.jsonl").open("a") as ledger:
         ledger.write(
             json.dumps(
@@ -2074,7 +2092,9 @@ def execute(operation: str) -> None:
                     f"Write the commit message of the split in {message_path}, then: speckit-flow resume {run}"
                 )
             trailers = f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\nSpec-Kit-Replaces: {', '.join(split['replaces'])}\n"
-            result = commit_paths(message + trailers, split["paths"])
+            result = commit_paths(
+                message + trailers, [*split["paths"], *publish_timing()]
+            )
             message_path.unlink()
             print(
                 json.dumps(
@@ -2119,7 +2139,9 @@ def execute(operation: str) -> None:
                 message_path.read_text().strip()
                 + f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
             )
-            result = commit_paths(message, paths, run if validating else None)
+            result = commit_paths(
+                message, [*paths, *publish_timing()], run if validating else None
+            )
             message_path.unlink()
             listing.unlink()
             print(json.dumps(result))
@@ -2136,6 +2158,7 @@ def execute(operation: str) -> None:
                 "Write the commit message in the native run's commit-message.txt."
             )
         message += f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
+        publish_timing()
         result = commit_index(message)
         message_path.unlink()
         print(json.dumps(result))

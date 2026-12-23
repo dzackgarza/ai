@@ -47,7 +47,7 @@ WORKFLOW_DIGESTS = {
     "hourly-github-implementation": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator": "e8a29f2ad36443dadb155dcd5df35f0a8f18d27560715615053c35d09ee6629c",
-    "owner-sdd": "ddc336daa76f81b6bdeb72d7e06e4c8e09f2e30a5dcfdb50477c3ee85bd7a272",
+    "owner-sdd": "457e50163a4d87a581272d81e58bcaa1f06516a756308e5e2500833af19d89c8",
     "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
@@ -1360,8 +1360,6 @@ def artifact_head(artifacts: list[str], bindings: dict, feature: str, task: str)
     live = [row for row in records if (row["checkout"], row["run_id"]) not in replaced]
     corrections = {row["artifact"]: row for row in live if row.get("correction") and row["status"] == "completed"}
     done = {row["artifact"] for row in live if row["status"] == "completed" and not row.get("correction")}
-    # Validate the historical prefix first. Reviewed amendments re-open
-    # individual children in place, ahead of any previously unstarted work.
     accepted = {row["artifact"] for row in records if row["status"] == "completed"}
     review = research_review()
     pending = review.ordered_head([(path, path in accepted) for path in artifacts])
@@ -1963,8 +1961,6 @@ def require_run_order(state: dict) -> None:
         workflow = state["workflow_id"]
         step = state.get("current_step_id") or ""
         if workflow == "owner-sdd":
-            # The child replaces the parent's old IDs while it waits. The
-            # receipt gate verifies that exact published replacement below.
             if "await-decomposition" in step.split(":"):
                 return
             path = run_directory(run) / "binding.json"
@@ -1972,8 +1968,6 @@ def require_run_order(state: dict) -> None:
                 bound = json.loads(path.read_text())
                 inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]))
             elif inputs.get("decompositions"):
-                # The committed unit was consumed. Bind re-resolves the
-                # replacement head before any further execution can land.
                 return
         if workflow == "decompose" and "git-push-write-tasks" in step.split(":"):
             return
@@ -1995,8 +1989,6 @@ def latest_ended(open_runs: list[tuple[str, dict]], matches: Callable[[dict], bo
 
 
 def readiness(repository: str, project: dict) -> dict:
-    # One malformed tree, missing object or inaccessible mirror must not
-    # discard valid allocations in every other repository.
     try:
         return project_readiness(repository, project)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, SystemExit) as error:
@@ -2541,9 +2533,6 @@ def main() -> None:
             parser.error("--check takes a repository and no holder.")
         if not args.check and (args.repository is None) != (args.holder is None):
             parser.error("allocate takes a repository and --holder together, or neither.")
-        # Serialize the cycle's compare-and-claim, including different
-        # repositories writing the same allocation index. The snapshot is
-        # immutable. The index itself is atomically replaced.
         with args.lanes.open("rb") as snapshot:
             fcntl.flock(snapshot, fcntl.LOCK_EX)
             if args.check:

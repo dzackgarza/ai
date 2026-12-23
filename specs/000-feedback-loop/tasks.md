@@ -80,7 +80,7 @@ Paths: spec-kit/workflows/git-stage.py, spec-kit/workflows/README.md, spec-kit/w
 
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
-- [ ] T004 id = "T004"
+- [x] T004 id = "T004"
     order = 4
     prerequisites = ["T001", "T005"]
     requirements = []

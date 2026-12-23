@@ -2,10 +2,10 @@
   "adapters": {
     "scripts/openmath-cycle-reap": "5cbd4c90ecb16be629d07b2ef1a4389da9a4d22b51935abaab4eb53a0a2e8be8",
     "scripts/openmath-lanes": "1064862bb7190266cf598aa8f77541b3d5c6bb321e831a5e62f289ff0409d10c",
-    "scripts/speckit-flow": "07dce6715956a0e470f76f163f046125831686d9d6a3caf3689c9795d87ba9bc",
+    "scripts/speckit-flow": "1ef8bdce76469db220c48c20feec916145403ca6dbff738c55183943170efd0b",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
-    "spec-kit/workflows/git-stage.py": "d53525584774140bc1bb896efa4ad3582f9fc47f7dc1d809108a2b7ea22e9442",
+    "spec-kit/workflows/git-stage.py": "bd27cde0f5b8bca3741522dac6bdb5215d238c359f7a46be73405b1efaccb882",
     "spec-kit/workflows/openmath-cycle.py": "bcdea14cc611ac70cf772cc2b85d373802f271489f79942c26639d7ac5ab29b8",
     "spec-kit/workflows/research-review.py": "9bc23ea056156859a84069071b0adf3ee41dddb92025c66584774e1c7af79905",
     "spec-kit/workflows/task_graph.py": "ddb7850b58f104eca3150e687a74ab4353e082aca4bf064d3908af93d83035bc"
@@ -113,7 +113,7 @@
     "hourly-github-implementation.yml": "9adf9fffba3e92c0478ac327944e0f72df68673cb973ac247b029d899cf68546",
     "mathematical-monograph.yml": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator.yml": "e8a29f2ad36443dadb155dcd5df35f0a8f18d27560715615053c35d09ee6629c",
-    "owner-sdd.yml": "ddc336daa76f81b6bdeb72d7e06e4c8e09f2e30a5dcfdb50477c3ee85bd7a272",
+    "owner-sdd.yml": "457e50163a4d87a581272d81e58bcaa1f06516a756308e5e2500833af19d89c8",
     "research-plan.yml": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task.yml": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review.yml": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
@@ -124,7 +124,7 @@
     "writing.yml": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
   },
   "sections": {
-    "scripts/speckit-flow": "91a02908b1c9cbaa6422bb5a4056d8e7ca2bfd6ced29c31801516399a224527a",
+    "scripts/speckit-flow": "409a9b3a9ca2ae35ab6a0d38dfe8c120338cef60da35bf28fd5f8bb97a1ace19",
     "spec-kit/workflows/openmath-cycle.py": "0560c4394e50d1d8e09a7b56972de19769a9512b881feb4f23e51fcf117acde9",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -141,7 +141,7 @@
     "Definitions/HourlyGithubImplementation.lean": "c717e8ed44ac43888156f950335aaee9b7d3dd608d9a1acdb67aa06aeaf9e4f4",
     "Definitions/MathematicalMonograph.lean": "65d6cd769db374ce9126f986c2efe419d60e4294c3307a68199b6bc29eca4757",
     "Definitions/OpenmathOrchestrator.lean": "b2f575f13ab8b21d69ccabb863334c732a7b67ce2baf7de57b1cba64b45d2f5d",
-    "Definitions/OwnerSdd.lean": "f01d54b7ddecdd1b6386f5973e93e4c0751efe1f37ecd6977a67d180ed57e5ec",
+    "Definitions/OwnerSdd.lean": "d53a69fd6c77ab93ca5fdb909178a7d0558820fb00e0533df8b3380722d04255",
     "Definitions/ResearchPlan.lean": "69eb1a49bc9a6303cdb4dff41307bb44aac4fc1e58e598849087a6fa4e88b177",
     "Definitions/ResearchTask.lean": "5dfcc97e3b3a03f330678bf17a28feace26ddb9a1ac3be160fd6c3e7994d1a17",
     "Definitions/Review.lean": "ebd40254f9a6a7d0a6192c01801e96a165759fda063e9e48754f54e739c45431",
