@@ -94,7 +94,7 @@ pydantic.
 
 | Phase | Work | Acceptance |
 | --- | --- | --- |
-| 3. Decisions | The `flow` executable target, with `Cli` pinned. `flow decide NAME` reads JSON and prints JSON for the 13 SAME decisions. The Python callers call it. | `Ordered.python`, `Recovery.python`, `Supervision.python`, `Cycle.python`, `ordered_head.py` and the generated policy sections are deleted. |
+| 3. Decisions | `flow decide NAME` reads one JSON line and prints `{ok}` or `{error}`. It serves `ordered-head`, `authorized`, `delivered`, `can-resume` and `matches-epoch`; the Python callers reach them through `flow.py`. The remaining SAME decisions follow the same route. | `Cycle.python` is deleted: `account_cycle` and its `allowed` table become one `flow` decision that the `cycle-action-evidence` step of `openmath-orchestrator` calls. No Lean definition emits Python text. |
 | 4. Boundary | Typed records with derived JSON codecs for run state, lane index, commission, task document, operation contract and provider inventory. The Lean models take these records. | Each record decodes the fixtures under `scripts/tests/fixtures`; a malformed fixture gives a typed fault. The six conflicts above are settled. |
 | 5. Programs | Port each program in the order of the graph. One program is one unit. | See below. |
 | 6. Steps | `Shell.run : String` becomes a typed call of a `flow` command with typed arguments. `Instruction.code` keeps the command. | No definition holds a program string, a heredoc or a blob hash. |
@@ -116,6 +116,17 @@ Acceptance for each program of phase 5:
   an unreachable exhaustion and a start that the commission check refuses (#175)
   in `speckit-flow`.
 - The behaviour tests of the program run against `flow` and pass.
+
+## Delivery of the executable
+
+`flow` is the `lean_exe` target of [lakefile.toml](lakefile.toml). Each host builds it with
+`lake build flow`: `just install-speckit-flow` on a development host, `scripts/production-sync`
+on rack when the binary is absent or `formal/` changed, and [check.sh](check.sh) in CI before
+its Python tests. `flow.py` reads the binary at `formal/.lake/build/bin/flow`. A fixture that
+copies a partial tree links that binary.
+
+One call of `flow decide` takes about 0.2 s, most of it start-up. A decision that a Python
+loop calls once per lane stays slow until phase 5 moves the loop into Lean.
 
 ## Constraints
 
