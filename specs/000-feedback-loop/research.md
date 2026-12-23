@@ -300,6 +300,13 @@ work reaches the applicable stage. Incremental builds, static analysis and lints
 by global QC, come before any full build. Where a full build is absolutely necessary,
 recorded times decide whether the local machine or the complete CI run is quicker.
 
+Of 187 direct pushes after which the same session looked at CI, 78 had no local check
+command since the last push, 72 followed a commit that the agent declared trivial
+(`SPECKIT_TRIVIAL=1`), and 6 skipped the hooks with `--no-verify`. The groups overlap, and
+the counts come from command text, so they are approximate. The commit hook refuses a
+commit with no open Spec Kit run, but it accepts the declaration without a check. The
+hooks usually ran, but the shared recipes check only syntax.
+
 [ai#199](https://github.com/dzackgarza/ai/issues/199) holds the full evidence and the
 expected behaviour.
 
