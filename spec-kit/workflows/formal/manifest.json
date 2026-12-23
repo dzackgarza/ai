@@ -2,10 +2,10 @@
   "adapters": {
     "scripts/openmath-cycle-reap": "5cbd4c90ecb16be629d07b2ef1a4389da9a4d22b51935abaab4eb53a0a2e8be8",
     "scripts/openmath-lanes": "1064862bb7190266cf598aa8f77541b3d5c6bb321e831a5e62f289ff0409d10c",
-    "scripts/speckit-flow": "1ef8bdce76469db220c48c20feec916145403ca6dbff738c55183943170efd0b",
+    "scripts/speckit-flow": "1dc8cbd71e0bc69dc510f37867a8a0ae663c482af77b3674a12e1e3311ea4822",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
-    "spec-kit/workflows/git-stage.py": "5c608163f8d1f2153fe4832fcbc285b57fee8f9f6fc1e4f73382785a5475c6cc",
+    "spec-kit/workflows/git-stage.py": "90400f899f539dc0162adad6fc6e9884794bc9e79343c3323fda07243dcf3b8c",
     "spec-kit/workflows/openmath-cycle.py": "bcdea14cc611ac70cf772cc2b85d373802f271489f79942c26639d7ac5ab29b8",
     "spec-kit/workflows/research-review.py": "9bc23ea056156859a84069071b0adf3ee41dddb92025c66584774e1c7af79905",
     "spec-kit/workflows/task_graph.py": "ddb7850b58f104eca3150e687a74ab4353e082aca4bf064d3908af93d83035bc"

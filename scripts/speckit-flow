@@ -1540,15 +1540,20 @@ def shown(repo: Path, path: str) -> bytes | None:
     return None if result.returncode else result.stdout
 
 
-def ready_tasks(repo: Path, feature: str) -> list[str] | Stop:
+def git_stage_module():
     loader = importlib.util.spec_from_file_location("git_stage", DEFINITIONS / "git-stage.py")
     stage = importlib.util.module_from_spec(loader)
     sys.modules["git_stage"] = stage
     loader.loader.exec_module(stage)
+    return stage
+
+
+def ready_tasks(repo: Path, feature: str, candidate: str | None = None) -> list[str] | Stop:
+    stage = git_stage_module()
     here = Path.cwd()
     os.chdir(repo)
     try:
-        documents = stage.task_documents("HEAD", f"{feature}/tasks.md")
+        documents = stage.task_documents("HEAD", f"{feature}/tasks.md", candidate)
     except ValueError as error:
         return stop(str(error))
     finally:
@@ -1883,6 +1888,17 @@ def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
     if text is None:
         raise SystemExit(f"{feature} has no committed task list. Reconcile the assigned plan.")
     tasks = scope.split(",")
+    candidate = None
+    if inputs.get("returned") and not set(tasks) & set(review.task_states(text)):
+        stage = git_stage_module()
+        candidate = stage.tick((Path.cwd() / feature / "tasks.md").read_text().strip(), set(tasks), " ")
+        try:
+            returned = stage.returned_unit(text.decode().strip(), candidate)
+        except ValueError as error:
+            raise SystemExit(str(error)) from error
+        if returned.get("returned") != inputs["returned"]:
+            raise SystemExit(f"{feature}/tasks.md changed outside the returned unit {scope}")
+        text = candidate.encode()
     boxes = review.task_states(text)
     finishing = bool(step) and all(boxes.get(task) for task in tasks) and (
         step_name(step) in {"complete-task", "complete-mathematical-task", "verify-completion", "verify-git-task-completion", "verify-external-task-completion",
@@ -1895,7 +1911,7 @@ def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
         if finishing:
             return
         if b"<!-- itree-task-document:v1:start -->" in text:
-            ready = ready_tasks(Path.cwd(), feature)
+            ready = ready_tasks(Path.cwd(), feature, candidate)
             if isinstance(ready, Stop):
                 raise SystemExit(ready.fields["reason"])
             if ready != [scope]:
@@ -1966,7 +1982,7 @@ def require_run_order(state: dict) -> None:
             path = run_directory(run) / "binding.json"
             if path.is_file():
                 bound = json.loads(path.read_text())
-                inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]))
+                inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]), returned=bound.get("returned", ""))
             elif inputs.get("decompositions"):
                 return
         if workflow == "decompose" and "git-push-write-tasks" in step.split(":"):
@@ -3159,7 +3175,7 @@ def main() -> None:
                     decomposition_unit(args.run_id)
                 if matches[0]["id"] == "execute" and state["workflow_id"] == "owner-sdd" and saved_inputs.get("task_ids") and args.result in {"executed", "task_done"}:
                     bound = json.loads((run_directory(args.run_id) / "binding.json").read_text())
-                    source = subprocess.check_output(["git", "show", f"HEAD:{saved_inputs['feature_directory']}/tasks.md"], text=True)
+                    source = subprocess.check_output(["git", "show", f"HEAD:{bound['feature']}/tasks.md"], text=True)
                     pending = set(re.findall(r"(?m)^- \[ \] \**(T[0-9]+[a-z]?)\b", source)) & set(saved_inputs["task_ids"].split(","))
                     expected = "task_done" if pending - set(bound["tasks"]) else "executed"
                     if args.result != expected:

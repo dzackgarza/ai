@@ -26,6 +26,7 @@ TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
 BOX = re.compile(r"- \[([ xX])\] \**(T\d+[a-z]?)\b")
 END = "<!-- itree-task-document:v1:end -->"
+ORDER = re.compile(r"^([ \t]+order = )(\d+)$", re.MULTILINE)
 
 
 class PlanWorkflow(StrEnum):
@@ -1130,17 +1131,41 @@ def decomposition_write(run: str) -> dict:
     return {**json.loads(result.stdout), "paths": staged}
 
 
+def return_point(text: str) -> int:
+    offset = 0
+    heading = None
+    for line in text.splitlines(keepends=True):
+        if UNIT.fullmatch(line.rstrip("\r\n")):
+            heading = offset
+        elif heading is not None and (box := BOX.match(line)) and box[1] == " ":
+            return heading
+        offset += len(line)
+    return text.find(END)
+
+
 def returned_unit(head: str, candidate: str) -> dict:
     if candidate == head:
         return {}
-    prefix, marker, suffix = head.partition(END)
-    if marker and candidate.startswith(prefix) and candidate.endswith(marker + suffix):
-        addition = candidate[len(prefix) : -len(marker + suffix)]
-        extra = units(addition)
-        if len(extra) == 1 and set(extra[0]["tasks"]) == unchecked(addition):
+    point = return_point(head)
+    known = {unit["unit"] for unit in units(head)}
+    extra = [unit for unit in units(candidate) if unit["unit"] not in known]
+    if point >= 0 and len(extra) == 1:
+        prefix = head[:point]
+        suffix = ORDER.sub(
+            lambda match: f"{match[1]}{int(match[2]) + len(extra[0]['tasks'])}",
+            head[point:],
+        )
+        addition = candidate[point : len(candidate) - len(suffix)]
+        if (
+            candidate == prefix + addition + suffix
+            and len(units(addition)) == 1
+            and set(extra[0]["tasks"]) == unchecked(addition)
+        ):
             return {"returned": hashlib.sha256(addition.encode()).hexdigest()}
     raise ValueError(
-        "Only a new unchecked unit may be inserted before the itree end marker."
+        "Only a new unchecked unit may be inserted, immediately before the first "
+        "unfinished unit or, when every unit is finished, before the itree end "
+        "marker, with the order of each later task increased by its task count."
     )
 
 
@@ -1232,7 +1257,10 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
             f"A binding is open in {binding}. Commit its unit before the next binding."
         )
     base = git("rev-parse", "HEAD")
-    returned = returned_unit(git("show", f"{base}:{path}"), text)
+    committed = git("show", f"{base}:{path}")
+    returned = returned_unit(committed, text)
+    existing = units(committed)
+    inserted = next((unit for unit in planned if unit not in existing), None)
     graph = task_graph(run, str(path), base, text)
     if not graph["ready"]:
         raise ValueError(
@@ -1248,7 +1276,7 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         selected = set(scope.split(","))
         if returned and not (selected & unchecked(git("show", f"{base}:{path}"))):
             returned_to_scope = True
-            ready = [unit for unit in ready if unit == planned[-1]]
+            ready = [unit for unit in ready if unit == inserted]
         else:
             ready = [unit for unit in ready if set(unit["tasks"]) <= selected]
         if not ready:
@@ -1275,7 +1303,7 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
                 "The blocked intake must bind the exact previously assigned unit of its owning issue."
             )
         (RUNS / run / "feature").write_text(str(path.parent) + "\n")
-    if returned and unit != planned[-1]:
+    if returned and unit != inserted:
         raise ValueError(
             f"Complete the ready unit {unit['unit']} before adding another unit."
         )

@@ -166,7 +166,8 @@ List order breaks ties. Every prerequisite outside the unit must be checked
 in `HEAD`. The commit repeats this check. If no unit is ready, the command
 names unfinished prerequisites and leaves the run unbound. Have the owning
 run land the provider, then bind again. A review can return work by inserting
-one unchecked unit before the end marker. Bind it before editing. Once the
+one unchecked unit immediately before the first unfinished unit, or before
+the end marker when every unit is finished. Bind it before editing. Once the
 run's assigned tasks are checked, the commission that admitted them admits
 this returned unit.
 
