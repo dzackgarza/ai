@@ -5,6 +5,7 @@ import Disk
 import Hourly
 import Lanes
 import Collect
+import Decide
 import Orchestrator
 import Tasks
 import Discharge
@@ -146,8 +147,9 @@ def register : List Finding := [
     "Repair stays attached to the head. Repeated failure escalates scope. Correct causal diagnosis is external.",
     [``OpenMath.Recovery.no_other_task, ``OpenMath.Recovery.necessary_producer, ``OpenMath.Supervision.repeated_failure_escalates]⟩,
   ⟨41, "A wait or refusal cannot emit an executable action.",
-    "A held selection emits no commission. A wait return can record only a pause.",
-    [``OpenMath.Recovery.no_wait_command, ``OpenMath.Cycle.no_wait_delivery]⟩,
+    "A held selection emits no commission. A wait return can record only a pause. A wait that the orchestrator emits carries only the identifying fields of its subject.",
+    [``OpenMath.Recovery.no_wait_command, ``OpenMath.Cycle.no_wait_delivery,
+     ``OpenMath.Decide.subject_identifiers]⟩,
   ⟨42, "Allocation state must reflect the actual holder and the actual result.",
     "Selection binds a live holder. Credit separately requires actual delivery evidence. A repository with two lanes of one identity admits no lane.",
     [``OpenMath.Recovery.assigned_first, ``OpenMath.Recovery.service_iff,

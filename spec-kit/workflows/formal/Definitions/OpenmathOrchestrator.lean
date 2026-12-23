@@ -70,7 +70,7 @@ def workflow : Workflow := {
       env := [
         ("RUN", "{{ context.run_id }}")
       ],
-      run := "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" decide \".specify/workflows/runs/$RUN\""
+      run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator decide \".specify/workflows/runs/$RUN\""
     },
     .branch "lane-actions" (condition! "{{ steps.select-lane.output.data.has_commands == 'yes' }}") [
       .gate "act" {

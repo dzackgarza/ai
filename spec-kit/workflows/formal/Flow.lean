@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Collect
+import Decide
 import Cycle
 import Disk
 import Hourly
@@ -54,22 +55,21 @@ def canResume (input : Json) : Except String Json := do
   let r ← fromJson? (α := Resumption) input
   return toJson (Recovery.canResume r.assigned r.ownInput r.external r.unresolved)
 
-def projection (record : Json) : Supervision.Projection := fun field =>
-  match record.getObjVal? field.key with
-  | .ok .null => some none
-  | .ok (.str value) => some (some value)
-  | _ => none
-
 def matchesEpoch (input : Json) : Except String Json := do
   let expected ← input.getObjVal? "expected"
   let actual ← input.getObjVal? "actual"
-  return toJson (Supervision.matchesEpoch (projection expected) (projection actual))
+  return toJson (Supervision.matchesEpoch (Decide.projection expected) (Decide.projection actual))
 
 def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
    ("account-cycle", Cycle.account),
-  ("admitted-lane", fun input =>
+  ("ordered-decisions", fun input => .ok (Json.mkObj (Decide.orderedDecisions (Wire.get input "observed")
+     (Wire.get input "answers") (Wire.get input "attempts") (Wire.text (Wire.get input "run"))))),
+   ("effect-enabled", fun input => .ok (toJson (Decide.effectEnabled (Wire.get input "need")
+     (Wire.get input "observed") (Wire.rows (Wire.get input "fleet")) (Wire.get input "native")
+     (Wire.truthy (Wire.get input "limited")) (Wire.text (Wire.get input "expected"))))),
+   ("admitted-lane", fun input =>
      .ok (match Collect.admitted (Wire.get input "repository") (Wire.rows (Wire.get input "lanes")) with
        | .ok lane => Json.arr #[lane, ""]
        | .error reason => Json.arr #[.null, reason])),
@@ -132,7 +132,7 @@ def main : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
-  | "orchestrator" :: arguments => OpenMath.Collect.main arguments
+  | "orchestrator" :: arguments => OpenMath.Decide.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

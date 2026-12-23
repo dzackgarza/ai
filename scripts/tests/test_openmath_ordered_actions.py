@@ -74,7 +74,8 @@ def recorded(name, run):
 
 
 def operations(observed, answers=None):
-    decisions = policy.ordered_decisions(observed, answers or {}, {}, Path("test"))
+    decisions = policy.flow.decide("ordered-decisions", {
+        "observed": observed, "answers": answers or {}, "attempts": {}, "run": "test"})
     for decision in decisions.values():
         if decision["kind"] == "wait":
             assert not set(decision) & {"chat", "command", "line", "work", "fresh", "pick"}
@@ -206,7 +207,9 @@ class PolicyTest(unittest.TestCase):
                  "active_swarms": [], "live": True, "state": "Idle", "queue": []}]
         native = {".": [row.copy() for row in observed["lanes"]]}
         def enabled():
-            return policy.effect_enabled(decision, observed, rows, native, False, "one")
+            return policy.flow.decide("effect-enabled", {
+                "need": decision, "observed": observed, "fleet": rows, "native": native,
+                "limited": False, "expected": "one"})
         self.assertTrue(enabled())
         for field in ("work_unit", "step", "updated", "holder", "state", "block", "workflow", "run_id"):
             current = native["."][0]
@@ -242,12 +245,12 @@ class PolicyTest(unittest.TestCase):
             prior = root / "prior"
             (prior / "receipts").mkdir(parents=True)
             (prior / "plan.json").write_text(json.dumps({"decisions": {"one": decision}}))
-            base = str(policy.receipt_file(prior, "one"))
+            base = str(prior / "receipts" / "one.json")
             for status, outcome in (("3", "skipped"), ("0", "queued"), ("0", "delivered")):
                 Path(base + ".exit").write_text(status)
                 Path(base + ".out").write_text(json.dumps({"chat": decision["ref"],
                                                             "outcome": outcome, "message_id": "m"}))
-                self.assertEqual(bool(policy.attempts_before(root / "next")), outcome == "delivered")
+                self.assertEqual(bool(recorded("attempts", root / "next")), outcome == "delivered")
 
     def test_unconfirmed_command_requires_same_cycle_exact_reconciliation(self):
         observed = fleet(PROJECT, OTHER)
@@ -257,7 +260,7 @@ class PolicyTest(unittest.TestCase):
             prior = root / "previous"
             (prior / "receipts").mkdir(parents=True)
             (prior / "plan.json").write_text(json.dumps({"decisions": {"one": need}}))
-            base = str(policy.receipt_file(prior, "one"))
+            base = str(prior / "receipts" / "one.json")
             Path(base + ".exit").write_text("0")
             Path(base + ".out").write_text(json.dumps({"outcome": "queued", "message_id": "original"}))
             observed["pending_receipts"] = recorded("pending", root / "current")
@@ -268,13 +271,13 @@ class PolicyTest(unittest.TestCase):
             self.assertEqual(result["one"]["work_unit"], HEAD)
             self.assertEqual(result["one"]["holder"], "a")
             ticket = repair["pending"]
-            self.assertFalse(policy.reconciled(ticket, {"outcome": "done", "evidence": "note"}))
+            self.assertFalse(policy.flow.decide("reconciled", {"pending": ticket, "result": {"outcome": "done", "evidence": "note"}}))
             provider = {**ticket, "outcome": "delivered", "chat": need["ref"]}
             for field in ("key", "cycle", "repository", "message_id", "chat", "command_sha256"):
                 result = {"outcome": "done", "evidence": "log", "provider_result": {**provider, field: "other"}}
-                self.assertFalse(policy.reconciled(ticket, result))
+                self.assertFalse(policy.flow.decide("reconciled", {"pending": ticket, "result": result}))
             resolved = {"outcome": "done", "evidence": "log", "provider_result": provider}
-            self.assertTrue(policy.reconciled(ticket, resolved))
+            self.assertTrue(policy.flow.decide("reconciled", {"pending": ticket, "result": resolved}))
             host = root / "host"
             host.mkdir()
             (host / "plan.json").write_text(json.dumps({"decisions": {"repair": repair}}))
