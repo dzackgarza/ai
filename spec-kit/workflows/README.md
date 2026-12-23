@@ -2575,7 +2575,9 @@ manifest. Both launch paths check the selected definition's digest before
 admission. A change to the compiler, rules or generated sections requires
 regeneration. Use the Lean version in [lean-toolchain](formal/lean-toolchain)
 and the Python environment of the installed Spec Kit fork. Set `LEAN_BIN`
-to the Lean executable when a local wrapper shadows elan.
+to the Lean executable when a local wrapper shadows elan. [formal](formal) is a
+Lake package: the build runs `lake build` and `lake env lean` with the `lake`
+that is beside that Lean executable.
 
 ## Offline replay
 

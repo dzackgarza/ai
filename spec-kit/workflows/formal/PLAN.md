@@ -96,9 +96,9 @@ the Lean function takes the stricter behaviour.
 
 | Phase | Work | Acceptance |
 | --- | --- | --- |
-| 1. Package | `lakefile.toml` with one library and the `flow` executable; `Cli` pinned. `just` recipes and CI call `lake build`. | `lake build` checks every module that `build.py` compiles today; the per-file loop in `build.py` is deleted. |
+| 1. Package | `lakefile.toml` with one library; `build.py` calls `lake build`. | `lake build` checks every module that `build.py` compiled; the per-file loop in `build.py` is deleted. |
 | 2. Reduce | Delete the duplicates and dead code of the table above in Python. | Each listed definition has one location; the existing tests pass. |
-| 3. Decisions | `flow decide NAME` reads JSON and prints JSON for the 13 SAME decisions. The Python callers call it. | `Ordered.python`, `Recovery.python`, `Supervision.python`, `Cycle.python`, `ordered_head.py` and the generated policy sections are deleted. |
+| 3. Decisions | The `flow` executable target, with `Cli` pinned. `flow decide NAME` reads JSON and prints JSON for the 13 SAME decisions. The Python callers call it. | `Ordered.python`, `Recovery.python`, `Supervision.python`, `Cycle.python`, `ordered_head.py` and the generated policy sections are deleted. |
 | 4. Boundary | Typed records with derived JSON codecs for run state, lane index, commission, task document, operation contract and provider inventory. The Lean models take these records. | Each record decodes the fixtures under `scripts/tests/fixtures`; a malformed fixture gives a typed fault. The six conflicts above are settled. |
 | 5. Programs | Port each program in the order of the graph. One program is one unit. | See below. |
 | 6. Steps | `Shell.run : String` becomes a typed call of a `flow` command with typed arguments. `Instruction.code` keeps the command. | No definition holds a program string, a heredoc or a blob hash. |
