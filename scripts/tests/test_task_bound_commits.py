@@ -272,17 +272,6 @@ class TaskBoundCommitTest(unittest.TestCase):
                 ],
             )
         )
-        ahead = self.workspace / "specs/011-returned-ahead"
-        ahead.mkdir()
-        (ahead / "tasks.md").write_text(
-            task_document(
-                11,
-                [
-                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
-                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
-                ],
-            )
-        )
         self.git("add", "specs", "justfile", "Makefile", "source.c")
         self.git("commit", "-q", "-m", "Plan the fixture feature")
         self.git("push", "-q", "origin", "main")
@@ -1369,8 +1358,23 @@ class TaskBoundCommitTest(unittest.TestCase):
 
     def test_returned_unit_precedes_unfinished_units(self):
         feature = "specs/011-returned-ahead"
-        run = self.native_run(feature, task_ids="T000")
         path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                11,
+                [
+                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+                ],
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the returned-ahead feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(feature, task_ids="T000")
         returned = (
             task_document(
                 11, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
@@ -1378,10 +1382,12 @@ class TaskBoundCommitTest(unittest.TestCase):
             .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
             .split("<!-- itree-task-document:v1:end", 1)[0]
             .replace("### Unit 1: T010", "### Unit 3: T010")
-            .replace("order = 0", "order = 2")
+            .replace("order = 0", "order = 1")
         )
+        later = path.read_text().index("### Unit 2: T009")
+        text = path.read_text()
         path.write_text(
-            path.read_text().replace("### Unit 2: T009", returned + "### Unit 2: T009")
+            text[:later] + returned + text[later:].replace("order = 1", "order = 2")
         )
         self.commission_for_feature(feature, tasks=("T000",))
         result, unit = self.flow("bind", run.name)
