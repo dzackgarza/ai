@@ -15,8 +15,6 @@ directionality) versus categorical equivalence (fails; preserves it)."
 **Preferred:** expand into prose or a definition that states the
 distinction.
 
-**In the literature.** [arXiv:1407.0848, PDF p. 14](https://arxiv.org/pdf/1407.0848#page=14) — “a generator matrix of $C$ (i.e. a matrix whose rows form a basis of $C$)” settles the row convention before using the columns. The parenthesis is useful because transposing the convention changes which vectors enter the construction.
-
 ## `PAR-2`: Smuggled theorem or equivalence
 
 "(equivalently, $X$)", an "iff" asserted in a parenthesis, often over
@@ -59,8 +57,6 @@ below)."
 A parenthetical that only announces future explanation, motivation, or
 emphasis is padding (`PAR-5`). Move its mathematical content into the
 main sentence or delete it.
-
-**In the literature.** [Stacks, Tag 01S2](https://stacks.math.columbia.edu/tag/01S2) requires that the base change “is injective (on underlying topological spaces).” The parenthesis fixes the level of the assertion. Deleting it invites a reading in terms of scheme-valued points, which would require a monomorphism.
 
 ## `PAR-5`: Padding or tangent
 

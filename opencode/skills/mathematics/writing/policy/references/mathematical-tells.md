@@ -153,8 +153,6 @@ forgetting structure.
 membership by prose, restrict a construction to its stated domain, and display
 a set-valued invariant as a map from $\pi_0$.
 
-**In the literature.** [Stacks, Tag 001C](https://stacks.math.columbia.edu/tag/001C) — “We say $F$ is faithful if for any objects $x, y \in \mathop{\mathrm{Ob}}\nolimits (\mathcal{A})$ the map” leads into a display with both Hom sets. The sentence ends “is injective.” The predicate applies to each map on morphisms. A claim about injectivity on objects would have a different subject (SYM-5).
-
 ## `MA-12`: Named maps referred to by count
 
 Standard maps with standard names — the associator $\alpha$, the left unitor
@@ -353,8 +351,6 @@ $0\to\operatorname{rad}(b)\to M\xrightarrow{b^\sharp}\operatorname{Hom}_R(M,W)$
 (`DEF-39`)"; "$\partial(q)=0$ in $\operatorname{Val}(b)$" — the
 zeroed map named at each use, its type recoverable from the notation
 (`PR-74`, `NOT-1`).
-
-**In the literature.** [Debarre and Voisin, p. 4](https://arxiv.org/pdf/0904.3974v2#page=4) describe “the set of $6$-dimensional vector subspaces of $V_{10}$ on which $\sigma$ vanishes identically.” For $W\in\operatorname{Gr}(6,V_{10})$ the assertion is $\sigma|_W=0$ in $\bigwedge^3 W^\vee$. The same ambient $3$-form also defines a hyperplane section on the Grassmannian of $3$-planes. The dimension specifies which locus the sentence defines.
 
 ## `MA-18`: Categorical vocabulary is not reasoning in the category
 

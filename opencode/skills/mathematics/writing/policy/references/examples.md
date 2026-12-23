@@ -50,8 +50,6 @@ $\Cl(L)=\{[L_1],\dots,[L_h]\}$ and
 $\operatorname{SpinGen}(L)=\{\{[L_1],\dots\},\dots\}$ [@CS99, Ch.
 15]" with a genus whose spinor genera are not all singletons.
 
-**In the literature.** [Shimada, p. 2](https://arxiv.org/pdf/2502.11025v2#page=2) indexes configurations of smooth rational curves by the Dynkin type of their dual graph. The phrase “non-ordered pairs of disjoint smooth rational curves” for $2A_1$ translates both the number of vertices and the absence of an edge. The adjacent $A_2$ example keeps two vertices and changes the incidence.
-
 ## `EX-2`: An example is an example, not a proposition
 
 ### Yes/no example: an indefinite lattice with infinitely many isometries
@@ -84,8 +82,6 @@ category, not a theorem. State the definition, then give the example in an
 example block. Reserve proposition blocks for statements that say more
 than the definition, and give each one the proof or citation that the
 house's proof obligation requires.
-
-**In the literature.** [Stacks, Tag 0019](https://stacks.math.columbia.edu/tag/0019) — “A group $G$ gives rise to a groupoid with a single object $x$” starts a numbered example. Multiplication supplies composition and inversion explains why this category is a groupoid. Keep the general definition usable for many objects (DEF-28).
 
 ## `EX-3`: A non-exhaustive list is an example, never a classification theorem
 

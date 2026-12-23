@@ -76,42 +76,23 @@ curl -s -H "Authorization: Bearer $OPENMATH_OS_API_KEY" \
 
 ## Key delivery to the background service
 
-The shared background server (`opencode serve --service`) reads provider
-keys from its startup environment, not from each attached client. If the
-server is started without the key, the provider rejects calls even when the
-client's shell has a valid key. A restart from a direnv-enabled shell was
-only a temporary remedy: another client can start the next server without it.
+A session on the background service (`opencode serve --service`) reads provider
+keys from the service process environment, which the service keeps from its
+start. A key added to `~/.envrc` after the service started is absent until the
+service restarts. Until then this provider fails with
 
-**Required installation and startup contract.** The existing OpenCode
-configuration installation (`just install`, specifically its
-`_link-opencode-home` recipe) must synchronize `OPENMATH_OS_API_KEY` from the
-authorized home direnv environment into OpenCode's native private
-`~/.config/opencode/service.json` environment map. OpenCode's native
-auto-start uses that map regardless of the initiating client's environment
-([2.5.1 service configuration](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/services/service-config.ts),
-[launcher](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/client/src/service-contender.ts)).
-Keep `~/.envrc` as the authoritative secret source. Update only that
-environment entry in the Git-ignored, mode-0600 native file, atomically;
-preserve unrelated fields, including the service password. Do not put the
-key in command arguments, logs, tracked configuration or the timer. The
-native setter takes a literal argument and stops the running service, so
-the installer updates the native file without invoking that setter.
+```
+a team's models are called with one of its API keys (`nuc_ak_...`)
+```
 
-If the home direnv file exists, evaluate it with the caller's provider
-variable unset; fail without changing the native config if authorization
-or evaluation fails. An authorized file with no key removes only the
-managed environment entry. An installation with no home direnv file does
-not provision the key or require an OpenMath account. Refresh the existing
-configuration after changing the key; the change applies at the next
-natural service start. Do not restart an active service to apply it.
+That message is the provider's reply to a missing or wrong bearer token: an
+unauthenticated `curl` returns the same body. `opencode run --standalone` starts
+a private server that inherits the calling shell's direnv environment, so it
+succeeds while the shared service fails. Restart the service from a direnv shell
+so the new process inherits the key:
 
-**Acceptance.** The existing `just test-opencode-service-credentials`
-regression must pass unchanged: an ordinary OpenCode client with no
-credential in its environment auto-starts its service and completes an
-authenticated HTTP provider call, preserving unrelated service settings.
-On rack, deployment is not verified until the actual shared daemon
-starts afresh with the authorized key and the unchanged
-`openmath-cycle.timer` / flock-guarded `openmath-cycle.service` makes
-authenticated calls and completes its original native cycle. Preserve
-active work if a fresh start cannot safely occur. Do not add a driver
-or alter the timer or production command.
+```bash
+direnv exec . opencode service restart
+```
+
+`~/.envrc` reaches the repo environment through `source_up` in `.envrc`.

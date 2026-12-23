@@ -20,8 +20,6 @@ Delete the judgement or replace it with the fact that gives it value, and state 
 A causal sentence is not filler merely because it contains “because” or “so”: “Apply monotone convergence to partial sums to interchange $\sum$ and $\int$” is review content, whereas “Monotone convergence matters because it is useful for series” is not.
 That distinction is made by reading the mathematics, never by a phrase-matching rewrite.
 
-**In the literature.** [Green and Tao, Theorem 1.1](https://arxiv.org/pdf/math/0404188v6#page=2) state “The prime numbers contain infinitely many arithmetic progressions of length $k$ for all $k$.” The next theorem allows a subset of the primes of positive relative upper density. The change of hypothesis shows the strength of the second result.
-
 ## `PROSE-02`: Address the mathematics, not an imagined assignment
 
 **Banned:** “You are asked to define a scheme.”
@@ -55,8 +53,6 @@ A quoted problem statement keeps the voice of its source.
 They are not mathematical referents.
 Page order changes when text is split, reordered, transcluded, or rendered in another context.
 Name the object, map, hypothesis, or claim that the reader must use, and link the named theorem, block, or page (`XREF-1`); if no such relation exists, remove the signpost.
-
-**In the literature.** [Alexeev, Engel, Garza and Schaffler, Theorem 1.1](https://arxiv.org/pdf/2312.03638v2#page=2) describe the indexing of the semifans by “one for each 0-cusp” and specify the direction of comparison by “it is dominated by a toroidal compactification”. In an account of this result, the toroidal compactification maps to the normalization of the KSBA compactification. Saying only that the two compactifications are related loses the direction and the normalization.
 
 ## `PROSE-04`: Do the mathematics instead of describing the document
 
@@ -152,8 +148,6 @@ A conversational construction such as “is what licenses”, “is what allows�
 The notation is justified by a precise theorem; naming only the notational payoff hides the object, map, and equality that the theorem controls.
 State the theorem — what is well-defined, and in what sense — then let the notational convention follow as a consequence.
 A standard text may explain that a theorem permits a notational shorthand; it does not define the theorem as that shorthand's justification.
-
-**In the literature.** [Stacks, Tag 001Z](https://stacks.math.columbia.edu/tag/001Z) — “Then the morphism $x' := x \times _ y y' \to y'$ is representable also.” The conclusion names the projection and its target. ‘Representability is stable under base change’ can now serve as a short reference to the statement.
 
 ## `PROSE-10`: Separate construction from verification
 

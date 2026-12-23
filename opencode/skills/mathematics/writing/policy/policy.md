@@ -422,7 +422,6 @@ in code order.
 | Family | Codes | Governs | File |
 | --- | --- | --- | --- |
 | Authorial stance | `STANCE-*` | The relationship that copy sets up with readers, authors, and institutions. | [authorial-stance](references/authorial-stance.md) |
-| Research questions | `STANCE-22` | From a result to a consequence, expectation or open question, with examples from arXiv. | [Questions and conjectures](references/authorial-stance.md#stance-22-follow-a-result-with-a-mathematical-question) |
 | Prose | `PROSE-*` | Sentences that spend attention on an imagined teaching situation instead of mathematics. | [prose](references/prose.md) |
 | Resource descriptions | `RESOURCE-*`, `PROVENANCE-*` | Resource pages, bibliographic annotations, and source claims. | [resource-descriptions](references/resource-descriptions.md) |
 | Precision | `PRECISION-*` | Prose that stands in for a definition, scope, object, or universal property. | [precision](references/precision.md) |

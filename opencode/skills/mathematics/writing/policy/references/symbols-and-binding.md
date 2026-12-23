@@ -65,8 +65,6 @@ is spanned by a vector" in a theorem that does not bind $V$.
 definition of the form, and "Let $(W,S)$ be irreducible and parabolic
 with form $b$ on $V$ (@def:coxeter-form)." opening the theorem.
 
-**In the literature.** [Stacks, Tag 001G](https://stacks.math.columbia.edu/tag/001G) — “Given a category $\mathcal{C}$ and an object $X\in \mathop{\mathrm{Ob}}\nolimits (\mathcal{C})$” fixes the target before introducing the slice. In $Y\to X$ only $Y$ and the arrow vary.
-
 ## `SYM-2`: Data referenced by role instead of by declaration
 
 A passage refers to "the multiplication", "the unit", "the associator", or
@@ -85,8 +83,6 @@ is.
 the corresponding bilinear map $A\times A\to A$ is the multiplication."
 Declare the map, then name its role.
 
-**In the literature.** [Stacks, Tag 0022](https://stacks.math.columbia.edu/tag/0022) — “Let $a : F \to G$ and $b : H \to G$ be transformations of functors.” The formula for the pullback at $X$ uses $a_X$ and $b_X$. Naming the transformations lets the reader recover the two maps of sets in that formula.
-
 ## `SYM-3`: A tensor symbol has neither a bound monoidal structure nor an explicit base
 
 A bare tensor symbol $\otimes$ is meaningful only after the monoidal product itself has been bound as constituent data, e.g. by a tuple $(\mathcal C,\otimes,\mathbf 1)$ (with any further associator, unitors, or braiding also named). In module, lattice, sheaf, or algebra contexts there is no such implicit binding: the base ring or structure sheaf is part of the type and must appear in every tensor expression.
@@ -96,8 +92,6 @@ Thus write $M\otimes_RN$, $L\otimes_{\mathbb Z}\mathbb Q$, $\mathcal L\otimes_{\
 **Banned:** "$M\otimes N$" in $\mathbf{Mod}_R$; "$L\otimes\mathbb Q$" for an integral lattice; "$\mathcal L^{\otimes 2}$" for a line bundle on $X$; "$(f\otimes f)^*$" in an $R$-linear module category.
 
 **Preferred:** "$M\otimes_RN$"; "$L\otimes_{\mathbb Z}\mathbb Q$"; "$\mathcal L^{\otimes_{\mathcal O_X}2}$"; "$(f\otimes_Rf)^*$". Bare $\otimes$ is reserved for passages that first bind the monoidal structure itself, such as "let $(\mathcal C,\otimes,\mathbf1)$ be a monoidal category."
-
-**In the literature.** [Stacks, Tag 00DM](https://stacks.math.columbia.edu/tag/00DM) — “We define the tensor algebra of $M$ over $R$ to be the noncommutative $R$-algebra” introduces $\mathrm T_R(M)$. The degree-zero term is $R$ itself. The subscript specifies both the scalars of the tensor powers and the base of the algebra.
 
 ## `SYM-4`: A symbol overloaded within one passage
 
@@ -173,8 +167,6 @@ differential."
 "the adjunction $(F,G,\eta,\epsilon)$"; "the chain complex
 $(C_\bullet,d)$." Name the structure the same way it was defined.
 
-**In the literature.** [arXiv:2008.11237, PDF p. 1](https://arxiv.org/pdf/2008.11237#page=1) — “Usually we denote a $G$-graded ring $(R,(R_g)_{g\in G})$ just by $R$.” The preceding definition specifies the direct sum and the multiplication law. The following condition $u(R_g)\subseteq S_g$ shows exactly which structure morphisms preserve despite the abbreviation.
-
 ## `SYM-8`: A mathematical object named by a prose qualifier instead of by its type
 
 A mathematical object is named by a bare noun qualified by a prepositional
@@ -207,8 +199,6 @@ passage."
 **Preferred:** "$\mathbf{LMod}_A$ and $\mathbf{RMod}_A$" or
 consistently "$A\text{-}\mathbf{Mod}$ and $\mathbf{Mod}\text{-}A$." Choose
 one convention for sidedness and use it uniformly in the passage.
-
-**In the literature.** [Stacks, Tag 003B](https://stacks.math.columbia.edu/tag/003B) tests a monomorphism on “every pair of morphisms $a,b:W\to X$” and an epimorphism on “every pair of morphisms $a,b:Y\to W$”. Keeping $f:X\to Y$ and the test object $W$ fixed makes the reversal visible in $f\circ a=f\circ b$ and $a\circ f=b\circ f$.
 
 ## `SYM-10`: Strict identity versus canonical equivalence
 
@@ -457,5 +447,3 @@ hyperbolic plane $\iota\colon U\injects S$ through $v$, by
 @prop:unimodular-splits, and $U^{\perp_S}\injects
 v^{\perp_S}\twoheadrightarrow\qty{v^{\perp_S}}^{\mathrm{nd}}$ is an
 isomorphism".
-
-**In the literature.** [Stacks, Tag 01I1](https://stacks.math.columbia.edu/tag/01I1) gives the map from morphisms $X\to Y$ to ring maps $\Gamma(Y,\mathcal O_Y)\to\Gamma(X,\mathcal O_X)$, “which maps $f$ to $f^\sharp$ (on global sections)”. Pullback determines this direction for any morphism of locally ringed spaces. Affineness of $Y$ enters when constructing the inverse.

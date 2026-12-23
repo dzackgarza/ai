@@ -13,8 +13,6 @@ The tell is stylistic; the defect is that a definition was not written or an obj
 Vibe adjectives and impressive qualifiers sound technical while leaving the defining conditions unknown.
 Use the standard term and state its definition; the definition is the work.
 
-**In the literature.** [Stacks, Tag 001R](https://stacks.math.columbia.edu/tag/001R) — “If a product exists it is unique up to unique isomorphism.” Both occurrences of ‘unique’ do work. For two products there is precisely one isomorphism commuting with the projections. Omitting compatibility would allow arbitrary automorphisms of the product object.
-
 ## `PRECISION-02`: Replace vague qualifiers with exact scope
 
 ### Yes/no example: evenness does not supply unimodularity
@@ -37,8 +35,6 @@ signature $1$. Source: live Zettlr annotation
 
 Words such as “essentially”, “basically”, “morally”, “roughly”, and “in some sense” hide the hypothesis or weaken a claim without saying how.
 State the exact scope, or name a genuine approximation such as “up to isomorphism” or “to first order”.
-
-**In the literature.** [Kapustin and Saulina, p. 5](https://arxiv.org/pdf/1008.0654v2#page=5) state that “the signature of an even unimodular lattice is divisible by 8.” Their signature is the integer $p-q$. In the tuple convention of `TERM-14` the conclusion reads $p-q\equiv0\pmod 8$. The change of convention affects how the conclusion is written. Dropping unimodularity would change its truth.
 
 ## `PRECISION-03`: Name objects instead of using empty collective nouns
 

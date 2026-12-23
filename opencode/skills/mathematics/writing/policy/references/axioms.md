@@ -20,8 +20,6 @@ each component and each axiom; the axioms are commutative diagrams, and a
 definition either draws them or cites the exact reference where they are
 written.
 
-**In the literature.** [Stacks, Tag 0014](https://stacks.math.columbia.edu/tag/0014) — “These data are to satisfy the following rules” separates the sets and composition law from the axioms. The first rule quantifies over objects and gives both unit equations. In particular, existence of an identity is an axiom here, its uniqueness a consequence.
-
 ## `AX-2`: An axiom described by shape instead of by equation
 
 "The hexagon conditions", "the pentagon axiom", "the triangle identities" —
@@ -36,8 +34,6 @@ $\alpha$."
 **Preferred:** draw the two hexagon diagrams, or write the equations they
 commute. The name "hexagon" may appear as a label; it may not substitute
 for the diagram.
-
-**In the literature.** [Boudes, Mazza and Tortora de Falco, p. 51](https://arxiv.org/pdf/1206.6504v2#page=51) take $f:A\to B$ and $g:B\to A$ with unit $\eta$ and counit $\varepsilon$ “satisfying the so-called triangle identities (or zig-zag identities)” and immediately give $(\varepsilon\circ f)\ast(f\circ\eta)=f$ and $(g\circ\varepsilon)\ast(\eta\circ g)=g$. Here $f$ and $g$ on the right denote identity $2$-cells. The two equations specify which whiskering of the unit composes with which whiskering of the counit.
 
 ## `AX-3`: "relating" an axiom to its components without stating the relation
 

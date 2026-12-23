@@ -61,8 +61,6 @@ is [@Vin85, Theorem 2.1]; the arithmeticity result is [@Nik80, Prop.
 definition block of $\chi_L$ carrying the citation to the source that
 defines the discriminant character, and no remark about storage.
 
-**In the literature.** [Allcock and Dolgachev, p. 17](https://arxiv.org/pdf/1809.07819v1#page=17) identify the calculation they are comparing with their Theorem 4.4 by specifying “the Enriques surface arising from a general Sylvester non-degenerate cubic surface [12, Theorem 1.2].” The locator belongs to Shimada’s calculation of $\operatorname{Aut}(S)$. Moving it past the ensuing comparison of methods would obscure whose result it supports.
-
 ## `CITE-5`: Attribution belongs to the statement, not appended to it
 
 Provenance is metadata of the theorem or definition it belongs to, not
@@ -83,8 +81,6 @@ and Morrison for this."
 ([@MM99, Theorem 4.2]) :::" — and the proof either present or omitted
 per the house's proof obligation (`SEC-6`); provenance claims in the
 statement's metadata, never in trailing prose.
-
-**In the literature.** [arXiv:1805.04568, PDF p. 1](https://arxiv.org/pdf/1805.04568#page=1) — “Conjecture 1.1. (Huneke and Wiegand [32, 4.6])” attaches the names and locator directly to the statement. Even when quoting the surrounding paper, retain the attribution to the authors of the conjecture (CITE-10).
 
 ## `CITE-6`: Hypotheses are stated in the block, never delegated to a citation
 
@@ -116,8 +112,6 @@ and the rank-versus-length inequality at each prime, transcribed from
 $g(L)=1$" with the citation at the claim; the admissibility conditions
 of the classification theorem listed in the block, the citation after
 them.
-
-**In the literature.** [Stacks, Tag 0038](https://stacks.math.columbia.edu/tag/0038) — “Let $u$ be a left adjoint to $v$ as in Definition 4.24.1.” The reference supplies the convention. The first assertion separately assumes the indicated colimit exists in the source. Adjointness supplies preservation, not existence in the source.
 
 ## `CITE-7`: A citation defines no symbol and supplies no construction
 

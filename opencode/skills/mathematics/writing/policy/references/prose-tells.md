@@ -245,8 +245,6 @@ $\mathbb{E}_1$-equivalence $R\simeq R^{\mathrm{op}}$ when it is induced
 by an anti-automorphism." Name the data and the classification; do not
 paraphrase existence of structure as English about notation.
 
-**In the literature.** [arXiv:2206.02586, PDF p. 1](https://arxiv.org/pdf/2206.02586#page=1) — “A $Q$-manifold is a graded manifold equipped with a vector field $Q$ of degree $1$ satisfying $Q^2=0$.” The vector field is chosen. Its degree and square constrain the choice. The footnote illustrates the wording, while DEF-29 governs placement in a monograph.
-
 ## `PR-17`: Negating a strawman premise about notation
 
 A precise negative existence statement — "there is no canonical
@@ -331,8 +329,6 @@ $(A,B)$-bimodule therefore has forgetful functors …"
 $(A,B)$-bimodule is … It has forgetful functors …" State the definition;
 state its data. Use "therefore" only for an actual entailment.
 
-**In the literature.** [Stacks, Tag 001Y](https://stacks.math.columbia.edu/tag/001Y) — “As $g$ and $f$ are representable, we obtain commutative diagrams” introduces two successive pullbacks. Given $t\to z$, first pull $g$ back to $t$, then pull $f$ back along $y\times_z t\to y$. This explains the order of the hypotheses in the proof.
-
 ## `PR-20`: "Identifies conventions" with no mathematical content
 
 A passage states that an identity or equivalence "identifies $X$ and $Y$
@@ -369,8 +365,6 @@ $\bigoplus_{i\in I}R\twoheadrightarrow M$." Over an ordinary ring: "An
 $R$-module $M$ is finitely generated if there exist $n\ge0$ and a
 surjective $R$-linear map $R^n\to M$." Bind $M$, state the
 quantifiers, and do not double the surjectivity marker.
-
-**In the literature.** [Stacks, Tag 0018](https://stacks.math.columbia.edu/tag/0018) — “A groupoid is a category where every morphism is an isomorphism.” The noun gives the ambient structure and the relative clause supplies the entire extra condition. No choice of inverses occurs in the definition (DEF-24).
 
 ## `PR-22`: "Some … is …" for $\exists$
 
@@ -594,8 +588,6 @@ $\bigoplus_{i\in I}R\twoheadrightarrow M$"; "For the pullback squares
 exhibiting $X\times_Y 1$ in {#def-pullback}." Write $\forall$/$\exists$
 and the hypothesis list; do not use "a"/"either"/"relevant"/"some"
 standing for them.
-
-**In the literature.** [Stacks, Tag 0039](https://stacks.math.columbia.edu/tag/0039) — “If $\mathcal{C}$ has finite colimits, then $u$ is right exact.” The preceding line fixes $u$ as the left adjoint. The conditional names both the required colimits and the precise consequence for that functor (PR-30).
 
 ## `PR-30`: Indefinite "a conclusion" with no proposition is unfalsifiable
 
@@ -1098,8 +1090,6 @@ operations" (PR-38) on each use.
 and "$\operatorname{Bil}_{R,W}(M):=\operatorname{Hom}_R(M\otimes_R M,W)$."
 Never re-describe bilinearity in prose once the tensor classifies it.
 
-**In the literature.** [Stacks, Tag 00CV](https://stacks.math.columbia.edu/tag/00CV) — “Then there exists a pair $(T, g)$ where $T$ is an $R$-module, and $g : M \times N \to T$ an $R$-bilinear mapping” introduces the universal pair. After constructing it, use the corresponding linear map $M\otimes_R N\to P$. The distinction explains when the Cartesian product belongs in the formula (SYM-3).
-
 ## `PR-41`: "Pullback … defines a presheaf $\mathbf{Mod}_R^{\mathrm{op}}\to\mathbf{Mod}_R$" is incoherent — pullback is not a presheaf, and one $f^*$ is not a functor
 
 Unwrapping the abstract $(f\otimes_R f)^*$ as $f^*b(x,y)=b(fx,fy)$ is
@@ -1146,8 +1136,6 @@ elements, $(f^*b)(x,y)=b(f(x),f(y))$." Name on objects, on morphisms with
 domain/codomain, and the element unwrapping; do not say a pullback or a
 single $f^*$ "defines" the presheaf/functor.
 
-**In the literature.** [Stacks, Tag 001O](https://stacks.math.columbia.edu/tag/001O) — “It is called the representable presheaf associated to $U$.” The example first gives the action on arrows. For $f:X\to Y$, precomposition sends $g:Y\to U$ to $gf:X\to U$. This determines which way restriction goes.
-
 ## `PR-42`: Hand-waving a functor without naming types, domains, codomains, and referents
 
 The general form behind PR-41, PR-30/PR-31, PR-37, and SYM-4–11: a
@@ -1176,8 +1164,6 @@ assignments with types.
 stably) and otherwise say "$\mathbf{Mod}_R$-valued presheaf" / "functor
 $\mathbf{Mod}_R^{\mathrm{op}}\to\mathbf{Mod}_R$" with the enrichment
 from {#thm-mod-closed} named when needed.
-
-**In the literature.** [Stacks, Tag 001B](https://stacks.math.columbia.edu/tag/001B) — “$F(\phi \circ \psi ) = F(\phi ) \circ F(\psi )$ for a composable pair $(\phi , \psi )$” follows the maps on objects and morphisms. The qualification states precisely when the equation makes sense. The identity equation is still needed.
 
 ## `PR-43`: Element-wise $b(x,y)=b(y,x)$, $b(x,x)=0$, $q(rx)=r^2q(x)$ for $b\circ\tau=b$, $b\circ\Delta=0$ — concrete shadow for the categorical diagram
 
@@ -1979,8 +1965,6 @@ with no $e$.
 
 **Preferred:** "Let $((M,e),b)$ be framed, $e\colon R^n\xrightarrow{\sim}M$.
 Put $G_e(b):=e^*b\in M_n(W)$."
-
-**In the literature.** [arXiv:2110.06783, PDF p. 9](https://arxiv.org/pdf/2110.06783#page=9) — “the Gram matrix with respect to this basis is not invertible even over the field $\mathbb R$” occurs in Example 3.3. In the stated basis the rows are $(1,\sqrt2)$ and $(\sqrt2,2)$. They are proportional over $\mathbb R$, yet no nonzero integral combination vanishes. The example needs both the basis and the scalar domain (PR-59, PR-61).
 
 ## `PR-59`: Without an explicit ordered basis / generating set, $\operatorname{Gram}(b)$ is well-defined only up to $\operatorname{GL}_n(R)$-congruence
 
@@ -2793,8 +2777,6 @@ classes."
 proposition that the second implies the first, and the Coxeter system
 that satisfies the first and not the second.
 
-**In the literature.** [arXiv:1808.04290, PDF p. 13](https://arxiv.org/pdf/1808.04290#page=13) — “If $n = 2$ then any $N \geq \lceil 1/c\rceil$ suffices” is followed by the bound on the number of disjoint sets of measure at least $c$. The estimate explains the threshold. Calling this a small case would lose the argument.
-
 ## `PR-75`: Display mathematics earns display status
 
 ### Yes/no example: a declaration stays in its sentence
@@ -2908,8 +2890,6 @@ inline in a sentence.
 **Preferred:** the sequence displayed, and the sentence referring to
 it by its label.
 
-**In the literature.** [Stacks, Tag 01KH](https://stacks.math.columbia.edu/tag/01KH) — “This is the unique morphism of schemes such that $\text{pr}_1 \circ \Delta_{X/S} = \text{id}_X$ and $\text{pr}_2 \circ \Delta_{X/S} = \text{id}_X$” follows a display giving the diagonal’s type. The display fixes the relative product. The equations distinguish the diagonal among arrows to that product.
-
 ## `PR-76`: Do not verbalize what the notation already states
 
 A decorated arrow is a statement. $\iota\colon S\hookrightarrow M$
@@ -2982,8 +2962,6 @@ subobject"; "orthogonal-complement subobject"; "underlying morphism";
 symmetric $b$"; "$\radic(M)\injects M$"; "$U(f)$"; the sentence on the
 common underlying module deleted, the two forms defined on
 $A_L^\sharp$ by their displays.
-
-**In the literature.** [Stacks, Tag 00DF](https://stacks.math.columbia.edu/tag/00DF) follows the exact sequence obtained by tensoring with “In other words, the functor $-\otimes_R N$ is right exact”. The reformulation identifies a property of the functor quantified over all such sequences. A second recital of the displayed arrows would add nothing.
 
 ## `PR-77`: A map and its defining condition are one unit
 
@@ -3122,10 +3100,6 @@ f&\longmapsto f,
 "and $0\to U\xrightarrow{\iota}M\to\langle w\rangle_\bZ\to0$ is
 exact"; the same two-line form for $\gamma_M$ and for $\Delta_M$.
 
-**In the literature.** [Stacks, Tag 001P](https://stacks.math.columbia.edu/tag/001P) introduces the Yoneda map with “given any contravariant functor $F$ and any object $U$ of $\mathcal C$ we have a natural bijection”. The source puts the signature and the assignment together. In the local layout the same map reads
-$$\begin{aligned}\operatorname{Mor}_{\mathrm{PSh}(\mathcal C)}(h_U,F)&\longrightarrow F(U),\\ s&\longmapsto s_U(\mathrm{id}_U).\end{aligned}$$
-The assignment specifies both the component and the element at which to evaluate it.
-
 ## `PR-78`: Logical relations in logical vocabulary; objects are not agents
 
 Propositions relate by implication, equivalence, and instantiation,
@@ -3155,8 +3129,6 @@ asked of the morphism".
 **Preferred:** "(2) implies (3)" or "(3) follows from (2) by …",
 whichever the proof shows; "the morphism is invertible" as a
 hypothesis, or "the morphism is an isomorphism" as the conclusion.
-
-**In the literature.** [Stacks, Tag 002C](https://stacks.math.columbia.edu/tag/002C) — “for every object $y$ of $\mathcal{C}$ there is exactly one morphism $x \to y$” puts uniqueness inside the universal quantifier. In symbols, $\forall y,\ \exists! f:x\to y$. Moving the existential quantifier outside would leave its target unbound.
 
 ## `PR-79`: A sentence about the definitions is not a statement about the objects
 

@@ -20,16 +20,12 @@ direct sum give the different monoidal structures $(R\text{-}\mathbf{Mod},
 ring, state the bimodule, left-module, or right-module setting. A ring is a
 group under addition, not under multiplication.
 
-**In the literature.** [arXiv:1808.02262, PDF p. 3](https://arxiv.org/pdf/1808.02262#page=3) — “For an order $O\subseteq O_K$ we fix an integral basis $\omega_1,\ldots,\omega_d$” distinguishes the order from the chosen coordinates. ‘Fix’ binds the basis for subsequent formulas. It makes no claim that the basis is canonical.
-
 ## `STR-3`: State every hypothesis
 
 A theorem states every object property, characteristic restriction, limit
 assumption, flatness assumption, and equality of named morphisms used in its
 conclusion. If a construction uses a basis, embedding, section, presentation,
 or other witness, name that witness in the construction.
-
-**In the literature.** [Stacks, Tag 01IQ](https://stacks.math.columbia.edu/tag/01IQ) states “Let $f:Y\to X$ be an immersion of schemes. Then $f$ is a closed immersion if and only if $f(Y)\subset X$ is a closed subset.” The first sentence is essential. The structure morphism $\mathbb P^1_k\to\operatorname{Spec}k$ has closed image and is not an immersion.
 
 ## `STR-4`: Strict equality versus specified natural equivalence for a factorization
 
@@ -50,8 +46,6 @@ $\alpha\colon F\simeq G\circ H$." If the $1$-categorical strict case is
 meant, state it as the truncation "$F=G\circ H$ on the nose, i.e.
 $\alpha=\operatorname{id}$ in $\mathbf{Cat}_1$," not as an alternative to
 the $\infty$-categorical structure.
-
-**In the literature.** [Stacks, Tag 001J](https://stacks.math.columbia.edu/tag/001J) — “the compositions $F \circ G$ and $G \circ F$ are isomorphic to the identity functors” specifies the strength of the comparison. Replacing both isomorphisms by equalities asks for an inverse functor in the strict sense (SYM-10, NOT-2).
 
 ## `STR-5`: Set containment never stands for categorical structure
 
@@ -100,8 +94,6 @@ Observed in `dzackgarza/research`,
 
 **Preferred:** "Let $\iota\colon S\injects L$ be a monomorphism in
 $\mathbf{Lat}_\bZ$."
-
-**In the literature.** [Stacks, Tag 001D](https://stacks.math.columbia.edu/tag/001D) — “source, target and composition in $\mathcal{A}$ agree with those of $\mathcal{B}$” adds compatibility to the two subset conditions. Object inclusion alone does not specify which arrows appear or how they compose.
 
 ## `STR-6`: Existence prose is a point of the construction object
 

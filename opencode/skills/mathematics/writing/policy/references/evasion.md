@@ -48,8 +48,6 @@ used where an exact statement is owed.
 **Preferred:** state it exactly, or, if a genuine approximation is meant,
 name the sense ("up to isomorphism", "to first order").
 
-**In the literature.** [Ma, p. 2](https://arxiv.org/pdf/0812.4132v2#page=2) writes “Roughly speaking, the number $\#\mathrm{FM}^d(S)$ is expressed as a sum of certain ‘masses’ of the genera of some Lorentzian lattices.” The previous sentence cites the formula. Here its shape explains the connection to counting cusps. In a calculation of the number itself the genera and weights would be indispensable.
-
 ## `EV-5`: Universal construction left in prose
 
 A construction defined by a pullback, pushout, or another universal square is
@@ -62,8 +60,6 @@ $f\colon X\to B$."
 it cartesian or cocartesian, and name the resulting object and structure
 morphism in the diagram. The prose may state the universal property after
 the diagram; it never replaces the diagram.
-
-**In the literature.** [Stacks, Tag 001S](https://stacks.math.columbia.edu/tag/001S) — “together with morphisms $p\in \mathop{\mathrm{Mor}}\nolimits _{\mathcal C}(x \times y, x)$ and $q\in \mathop{\mathrm{Mor}}\nolimits _{\mathcal C}(x \times y, y)$” specifies the projections. The universal property produces an arrow *into* the product from a pair with common source. A general arrow out of it need not be a projection.
 
 ## `EV-6`: "Data" for a mathematical object
 

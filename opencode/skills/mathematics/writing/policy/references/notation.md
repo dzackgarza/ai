@@ -29,8 +29,6 @@ groups $G$.
 
 **Preferred:** "$L^{\langle I\rangle}$", or "$\ker(I-\id_L)$".
 
-**In the literature.** [Stacks, Tag 002D](https://stacks.math.columbia.edu/tag/002D) begins “A diagram in $\mathcal C$ is simply a functor $M:\mathcal I\to\mathcal C$.” The next lines distinguish the index $i$, the object $M_i$ and the morphism $M(\phi):M_i\to M_{i'}$. The declaration fixes the meaning of the subscript throughout the limit construction.
-
 ## `NOT-2`: Typed equality symbols
 
 Literal equality ($=$), isomorphism ($\cong$), and equivalence ($\simeq$) are
@@ -86,8 +84,6 @@ including every unit the document includes from elsewhere. Within a single
 passage the constraint is tighter (`SYM-4`). Nonstandard notation is
 introduced at its defining occurrence, after the standard construction it
 abbreviates has been stated.
-
-**In the literature.** [Stacks, Tag 001H](https://stacks.math.columbia.edu/tag/001H) — “the category of objects under $X$, denoted $X/\mathcal{C}$” puts the fixed source on the left. Compare $\mathcal{C}/X$ for arrows to $X$. The changed order records a change in variance.
 
 ## `NOT-4`: Standard names
 
@@ -406,8 +402,6 @@ the defining inclusion of the primitive-embedding subobject".
 a subset of $\Hom_{\mathbf{Lat}_R}(L,M)$ and faithfulness of $U$ is
 stated at $U$'s definition; otherwise the one sentence that states the
 fact the later text uses, with no symbol attached.
-
-**In the literature.** [arXiv:2005.07054, PDF p. 13](https://arxiv.org/pdf/2005.07054#page=13) — “Define a rational map” leads directly to the source, target and five coordinates. The displayed map can be evaluated without first inventing a name for it. Keep ‘rational’ until regularity has been established (NOT-5).
 
 ## `NOT-11`: A graded functor is used as the functor, not by extracted components
 

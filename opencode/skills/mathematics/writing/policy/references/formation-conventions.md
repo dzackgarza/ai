@@ -33,8 +33,6 @@ For a simplicial category, use the homotopy coherent nerve ([Kerodon
 `00KS`](https://kerodon.net/tag/00KS)); on an ordinary category with discrete
 mapping spaces it agrees with the ordinary nerve.
 
-**In the literature.** [Lurie, Higher Topos Theory, §1.1.2](https://arxiv.org/pdf/math/0608040v4#page=19) defines the set of $n$-simplices of the nerve as “the set of all functors $[n]\to\mathcal C$” and then gives the chain of $n$ composable arrows. For a $2$-simplex $(f,g)$ the middle face is $g\circ f$. This specifies how the nerve records composition.
-
 ## `FORM-6`: Truncation
 
 Set-level and groupoid-level constructions are not interchangeable. Apply
@@ -169,8 +167,6 @@ modules at the corners; "$U_{\mathrm{mod}}$ applied to $0\to L^G\perp
 L_G\xrightarrow{j_G}L\to\operatorname{coker}(j_G)\to0$ is exact, and
 $\operatorname{coker}(j_G)$ is finite".
 
-**In the literature.** [Stacks, Tag 00D5](https://stacks.math.columbia.edu/tag/00D5) states “The colimit of the system $(M_i,\mu_{ij})$ is the quotient $R$-module $(\bigoplus_{i\in I}M_i)/Q$” and gives the generators $\iota_i(x_i)-\iota_j(\mu_{ij}(x_i))$ of $Q$. The submodule imposes compatibility with the transition maps. A quotient of the disjoint union as sets would still need a rule for adding classes from different stages.
-
 ## `FORM-12`: Hom-objects, functors, and non-linear maps keep their ambient category
 
 A Hom-object carries the structure its category gives it:
@@ -212,8 +208,6 @@ is the subobject on which $\operatorname{coker}(Uf)$ is torsion-free"
 forgetful functor and $\Delta_M\colon U(M)\to U(M\otimes_RM)$,
 $x\mapsto x\otimes x$, the natural diagonal of underlying sets", with
 $q_b:=U(b)\circ\Delta_M$ — the map in the category where it is a map.
-
-**In the literature.** [Stacks, Tag 001N](https://stacks.math.columbia.edu/tag/001N) — “A contravariant functor $F$ from $\mathcal{C}$ to $\mathcal{S}$ is a functor $\mathcal{C}^{opp}\to \mathcal{S}$.” The opposite category places variance in the type. The target still specifies the kind of object each value is.
 
 ## `FORM-13`: "Underlying" names a forgetful functor, and only a named one
 

@@ -8,8 +8,6 @@ cartesian or cocartesian. Name the resulting object and structure morphism in
 the diagram. The prose may state the universal property after the diagram; it
 never replaces the diagram.
 
-**In the literature.** [Stacks, Tag 001U](https://stacks.math.columbia.edu/tag/001U) draws the projection square and then enlarges it by a test object $w$. The words “with $f\circ\alpha=g\circ\beta$ there is a unique $\gamma\in\operatorname{Mor}_{\mathcal C}(w,x\times_y z)$” explain the dashed arrow. The first diagram states $f\circ p=g\circ q$. The second shows exactly which arrow is forced by that compatibility.
-
 ## `DIA-2`: Every arrow is typed
 
 Every arrow in an authored diagram is labeled with the functor, natural
@@ -34,8 +32,6 @@ and both functors, drawn with the document's one shared adjunction diagram.
 A comparison between functors is a natural transformation or another
 specified 2-cell. A morphism between objects is a morphism in the stated
 category.
-
-**In the literature.** [Stacks, Tag 001I](https://stacks.math.columbia.edu/tag/001I) — “for every morphism $\phi : x \to y$ of $\mathcal{A}$ the following diagram is commutative” follows the type of each component. The two paths give $G(\phi)t_x=t_yF(\phi)$. The quantifier makes one square express naturality for all arrows (DIA-2).
 
 ## `DIA-6`: Landing in a subcategory is a factorization
 
@@ -167,8 +163,6 @@ characterizing $h$ drawn as `L \arrow[r]` with no label.
 whose composite is $b_L(v,-)$; the square with $\gamma$ horizontal and
 $\bar\varphi_M$, $\bar\varphi_N$ vertical; the top arrow labelled
 $j^\#$.
-
-**In the literature.** [Stacks, Tag 0026](https://stacks.math.columbia.edu/tag/0026) — “with $\alpha \circ f = \beta \circ g$ there is a unique $\gamma \in \mathop{\mathrm{Mor}}\nolimits _{\mathcal C}(x\amalg _ y z, w)$” gives the map out of the pushout. The first square gives the cocone. The second diagram shows which triangles determine $\gamma$.
 
 ## `DIA-8`: A diagram is authored in the accepted source form, with its metadata where the renderer reads it
 
