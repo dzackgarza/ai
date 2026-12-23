@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["pydantic>=2"]
+# dependencies = ["pydantic>=2", "pyyaml>=6"]
 # ///
 from __future__ import annotations
 
@@ -25,6 +25,7 @@ from collections.abc import Callable, Iterator
 from typing import TypeVar
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
+import yaml
 
 from lean_actions import (
     AcceptedStatementReview, CheckedProofResult, CheckedReduction, ComparatorInputs, Decomposition, GateChoice,
@@ -38,7 +39,6 @@ ResultModel = TypeVar("ResultModel", bound=BaseModel)
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
-PROSE_WORKFLOWS = {"writing", "source-transfer", "mathematical-monograph"}
 EXHAUSTION_STEPS = {
     "analysis-not-complete-failure", "design-not-complete-failure",
     "delivery-not-complete-failure", "writing-not-complete-failure",
@@ -46,7 +46,6 @@ EXHAUSTION_STEPS = {
     "cycle-not-reconciled-failure", "task-planning-flaw-failure",
     "decomposition-not-complete-failure", "proposition-not-settled-failure",
     "floor-not-met-failure",
-    "source-transfer-not-complete-failure", "mathematical-monograph-not-complete-failure",
 }
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
@@ -451,7 +450,61 @@ def lock(*, allocate=False, start: argparse.Namespace | None = None) -> Iterator
 
 
 FEATURE_UNIT = re.compile(r"(specs/[^:]+):(T[0-9]+(?:,T[0-9]+)*)(?::(.+))?")
-REFUSABLE = {"research-task", "research-plan"} | PROSE_WORKFLOWS
+REFUSABLE = {"research-task", "research-plan", "writing"}
+
+
+def blocked_legacy_writing_intake(predecessor: dict) -> bool:
+    if (
+        predecessor["workflow_id"] != "writing"
+        or predecessor["status"] != "paused"
+        or predecessor.get("current_step_id") != "intake"
+    ):
+        return False
+    gate = predecessor.get("gate") or {}
+    if gate.get("options") != ["draft", "review", "reject"] or gate.get("choice") != "reject":
+        return False
+    run_id = predecessor["run_id"]
+    recorded = run_state(run_id)
+    if (
+        set(recorded.step_results) != {"intake"}
+        or recorded.step_results["intake"].status != "paused"
+        or recorded.inputs.get("supersedes")
+        or not recorded.inputs.get("block_reason")
+        or any(value for key, value in recorded.inputs.items() if key.endswith("_result"))
+    ):
+        return False
+    return definition(run_id)["workflow"]["version"] == "2.0.0"
+
+
+def unworked_transfer_predecessor(predecessor: dict, holder: str) -> bool:
+    if not blocked_legacy_writing_intake(predecessor):
+        return False
+    run_id = predecessor["run_id"]
+    if "work" in read_work_context(run_id)["missing"]:
+        return False
+    installed = yaml.safe_load(WORKFLOWS["writing"].read_text())
+    intake = installed["steps"][0]
+    if intake["id"] != "intake" or "transfer" not in intake["options"]:
+        return False
+    directory = run_directory(run_id)
+    owner = directory / "holder"
+    if not holder or not owner.is_file() or owner.read_text().strip() != holder:
+        return False
+    match = FEATURE_UNIT.fullmatch(run_inputs(run_id)["work_unit"])
+    if not match or not match[3]:
+        return False
+    artifact = Path(match[3])
+    if artifact.is_absolute() or ".." in artifact.parts or artifact.as_posix() != match[3]:
+        return False
+    if subprocess.run(
+        ["git", "--literal-pathspecs", "ls-files", "--error-unmatch", "--", match[3]],
+        capture_output=True,
+    ).returncode:
+        return False
+    return not subprocess.check_output(
+        ["git", "--literal-pathspecs", "status", "--porcelain", "--untracked-files=all", "--", match[3]],
+        text=True,
+    ).strip()
 
 
 def unit_scope(inputs: dict) -> tuple[str, str]:
@@ -635,9 +688,9 @@ def publish_lanes() -> None:
     ]
     for state in states:
         match = FEATURE_UNIT.fullmatch(state["inputs"]["work_unit"])
-        if state["workflow_id"] in PROSE_WORKFLOWS and match and match[3]:
+        if state["workflow_id"] == "writing" and match and match[3]:
             bindings.append({
-                "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": match[1], "tasks": match[2],
+                "run_id": state["run_id"], "workflow": "writing", "feature": match[1], "tasks": match[2],
                 "artifact": match[3], "status": state["status"],
             })
     refused = Path(".specify/workflows/refused.json")
@@ -806,42 +859,38 @@ def feature_action(repository: str, issue: dict, lanes: dict, bindings: dict) ->
         return stop(f"{feature}/tasks.md at the head of {repository} has no unchecked task")
     task = pending[0]
     plan_text = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/plan.md"], text=True)
-    prose_workflows = sorted(workflow for workflow in PROSE_WORKFLOWS if f"`{workflow}` workflow" in plan_text)
-    if len(prose_workflows) > 1:
-        return stop(f"{feature}/plan.md names multiple prose workflows for its artifacts: {', '.join(prose_workflows)}")
-    per_artifact = bool(prose_workflows)
-    workflow = prose_workflows[0] if per_artifact else ""
+    per_artifact = "`writing` workflow" in plan_text
     extensions = EXTENSIONS.search(plan_text)
     if per_artifact and not extensions:
-        return stop(f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow and names no public source extensions")
+        return stop(f"{feature}/plan.md delivers each artifact with the `writing` workflow and names no public source extensions")
     artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")) if extensions else ())
     if isinstance(artifacts, Stop):
         return artifacts
     if per_artifact and not artifacts:
         return stop(
-            f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow, and {task} names no artifact range "
+            f"{feature}/plan.md delivers each artifact with the `writing` workflow, and {task} names no artifact range "
             "`from A through B inclusive at BASE`"
         )
     if artifacts and not per_artifact:
-        return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
+        return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no `writing` workflow for its artifacts")
     if artifacts:
         covered = {
             record["artifact"] for record in runs.values()
-            if record["workflow"] in PROSE_WORKFLOWS and record["tasks"] == task and record["status"] == "completed"
+            if record["workflow"] == "writing" and record["tasks"] == task and record["status"] == "completed"
         }
         remaining = [path for path in artifacts if path not in covered]
         if not remaining:
-            return stop(f"each artifact of {task} of {feature} has a completed prose run, and {task} is not checked")
-        action = {"kind": workflow, "checkout": ".", "task": task, "artifact": remaining[0]}
+            return stop(f"each artifact of {task} of {feature} has a completed writing run, and {task} is not checked")
+        action = {"kind": "writing", "checkout": ".", "task": task, "artifact": remaining[0]}
         unit = f"{feature}:{task}:{remaining[0]}"
-        superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit and entry["workflow"] in PROSE_WORKFLOWS)
+        superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit)
         if superseded:
-            action.update(kind=superseded[1]["workflow"], checkout=superseded[0], supersede=superseded[1]["run_id"])
-        refused = refused_start(refusals, unit, start_binding(action["kind"], None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
+            action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
+        refused = refused_start(refusals, unit, start_binding("writing", None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
         return refused or {"feature": feature, "action": action}
     domains: dict[str, list[str]] = {}
     for run_id, record in sorted(runs.items()):
-        if record["workflow"] not in PROSE_WORKFLOWS:
+        if record["workflow"] != "writing":
             domains.setdefault(record["domain"], []).append(run_id)
     if not domains:
         return stop(f"no run of {feature} records a domain")
@@ -920,9 +969,9 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
     action = entry["action"]
     if action["kind"] == "hand":
         command = ["speckit-flow", "next", action["run_id"], "--holder", holder]
-    elif action["kind"] in PROSE_WORKFLOWS:
+    elif action["kind"] == "writing":
         command = [
-            "speckit-flow", "start", "--workflow", action["kind"], *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            "speckit-flow", "start", "--workflow", "writing", *(["--supersede", action["supersede"]] if "supersede" in action else []),
             "--holder", holder, f"{entry['feature']}:{action['task']}:{action['artifact']}",
         ]
     else:
@@ -1077,12 +1126,12 @@ def main() -> None:
         "--workflow",
         choices=sorted(WORKFLOWS),
         default="owner-sdd",
-        help="Shared workflow to run: owner-sdd for code, tests, configuration and tooling; source-transfer for source transformations; mathematical-monograph for mathematical monograph authoring; writing for other drafts and reviews. Default: owner-sdd.",
+        help="Shared workflow to run: owner-sdd for code, tests, configuration and tooling; writing for prose. Default: owner-sdd.",
     )
     start.add_argument(
         "--supersede",
         metavar="RUN_ID",
-        help="Move an explicitly reassigned unfinished work unit to the selected native graph, retaining its predecessor's evidence.",
+        help="Move an explicitly reassigned unfinished work unit to the selected native graph, retaining its predecessor's evidence. A work-free blocked writing 2.0.0 intake can recover to writing transfer with its original holder and unchanged tracked source.",
     )
     start.add_argument("--feature", help="Actual Spec Kit feature directory.")
     start.add_argument("--tasks", help="Exact ordered comma-separated task IDs assigned by the existing allocator.")
@@ -1408,13 +1457,18 @@ def main() -> None:
                     identity = work_identity(run_inputs(args.supersede)["work_unit"])
             if args.supersede:
                 predecessor = current(args.supersede)
-                if args.workflow in PROSE_WORKFLOWS | {"owner-sdd", "decompose"}:
+                if args.workflow in {"writing", "owner-sdd", "decompose"}:
                     if work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                         raise SystemExit("Use the predecessor's original work-unit identity.")
                     if not (
                         predecessor["workflow_id"] == args.workflow
                         and predecessor["status"] == "failed"
                         and predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                    ) and not (
+                        args.workflow == predecessor["workflow_id"] == "writing" and (
+                            args.supersede in successors
+                            or unworked_transfer_predecessor(predecessor, args.holder)
+                        )
                     ):
                         raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
                 elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator", "disk-repair"}:
@@ -1642,6 +1696,14 @@ def main() -> None:
                     raise SystemExit(
                         "This stage is blocked. Record the actual resolution with speckit-flow unblock before advancing."
                     )
+                if (
+                    state["workflow_id"] == "writing"
+                    and gate["step_id"] == "intake"
+                    and args.result not in {"transfer", "reject"}
+                    and saved_inputs.get("supersedes")
+                    and blocked_legacy_writing_intake(current(saved_inputs["supersedes"]))
+                ):
+                    raise SystemExit("A recovered work-free legacy writing intake must select transfer.")
                 if args.result not in gate["options"]:
                     raise SystemExit(
                         f"Invalid result; expected one of {gate['options']}."
