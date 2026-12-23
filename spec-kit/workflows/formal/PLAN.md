@@ -117,6 +117,10 @@ Acceptance for each program of phase 5:
 
 `Occurrence.lean` owns the decisions on a delegated operation (`initial`, `persistedDecision`, `migration`) and the seal of an operation contract; `flow occurrence` exposes them. `scripts/native_operations.py` keeps only the record classes that `scripts/repository-issue-cycle-reap` and `scripts/speckit-flow` construct, and its decision and seal functions call `flow occurrence`. The file is deleted when those two callers move.
 
+## Repository issue cycle
+
+`Reap.lean` is the repository issue cycle program: `flow reap OPERATION` with the operations `reap`, `wake`, `inventory-legacy`, `stop-dispatch-legacy`, `retire-legacy` and `assert-migrated`. It reads the OpenCode server through `curl`, and takes its decisions from `Occurrence.lean`. `scripts/repository-issue-cycle-reap` is a forwarder to it, because `dotfiles/systemd/repository-issue-cycle.service` and the tests name that path.
+
 ## Frozen runs
 
 A run executes the copy of its workflow definition that it froze at its start. A helper path that such a copy names must stay executable until every run that names it has ended. `scripts/systemic_investigation.py` is therefore a forwarder to `flow investigation`: the open systemic-investigation runs call that path. Before a helper is deleted, search the `workflow.yml` of every run directory that is not completed or aborted for its name.

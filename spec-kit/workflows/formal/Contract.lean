@@ -371,14 +371,19 @@ def observedOperation : Schema :=
       need "occurrence" occurrence, need "kind" string, need "status" (among ["running"]),
       need "operation" command, need "elapsed_seconds" (.integer 0)])) .null]
 
+def whole : Schema := .integer (-9223372036854775808)
+
+def jobRecord : Schema :=
+  .record "NativeJobRecord" false [need "id" string, need "sessionID" session,
+    preset "childSessionID" (.optional session) .null, need "kind" string, need "status" string,
+    need "time" (.record "NativeJobTime" false [need "started" whole])]
+
 def persistedObservation : Schema :=
   .refine (.record "PersistedOperationObservation" true [preset "persisted" (.optional persisted) .null,
     preset "holder" (.optional session) .null, preset "parent" (.optional session) .null, need "turn" turn,
     preset "attempted" (.optional (.record "AttemptedNativeOperation" true [need "session_id" session,
       need "run" runId, need "occurrence" occurrence, need "operation" command])) .null,
-    preset "job" (.optional (.record "NativeJobRecord" false [need "id" string, need "sessionID" session,
-      preset "childSessionID" (.optional session) .null, need "kind" string, need "status" string,
-      need "time" (.record "NativeJobTime" false [need "started" (.integer (-9223372036854775808))])])) .null,
+    preset "job" (.optional jobRecord) .null,
     preset "elapsed_seconds" (.optional (.integer 0)) .null]) fun record =>
     if (get record "job" == .null) != (get record "elapsed_seconds" == .null) then
       some "A job observation needs its elapsed seconds"
