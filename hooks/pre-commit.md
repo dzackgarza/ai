@@ -17,5 +17,5 @@ Every commit removes all code comments from each changed file. Keep design ratio
 - A commit is one complete task. Do not commit partial progress. No undecided untracked files.
 - The only red commit is the planned failing regression of a defect, which the workflow makes at `red_verified`.
 - The commit runs the acceptance that planning assigned to this task boundary. When it fails, continue the task; do not change the acceptance. When the task does not land after a large effort, stop: a new planning agent divides it.
-- Keep hooks active. Repair a wrong hook at its owner; do not bypass it or run its recipes by hand.
+- Keep hooks active. Repair a wrong hook at its owner; do not bypass it or run its recipes by hand. A documentation-only change is the exception (`AGENTS.global.md`, *Git delivery*).
 - The commit message body carries the reasoning: what changed and why, what was ruled out, what evidence settled it.
