@@ -35,9 +35,18 @@ class CoordinationFulfilmentTest(unittest.TestCase):
                 }
             )
         )
+        watch = home / "coordinator/scripts/commitment-watch"
+        watch.parent.mkdir(parents=True)
+        report = "Commitment watch last checked 2026-12-16T12:00:00Z (0m ago).\nOpen commitments:\nRecorded drops:\nDriverless commissions now:\n\n"
+        watch.write_text(f"import json\nprint(json.dumps({{'report': {report!r}}}))\n")
+        host = home / "bin/hostname"
+        host.parent.mkdir()
+        host.write_text("#!/bin/sh\necho racknerd-dd7c4e1\n")
+        host.chmod(0o755)
         self.env = {
             **os.environ,
             "HOME": str(home),
+            "PATH": f"{host.parent}{os.pathsep}{os.environ['PATH']}",
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null",
             "SPECIFY_INIT_DIR": str(self.workspace),
