@@ -317,7 +317,9 @@ Until 22 October the shared `test-commit` ran formatting and type checks, and
 check of Python, Sage, JSON and TOML, with no reason in its message. Neither
 content is the target. The commit loop has a time budget, and any reasonable check that
 fits it can run if it guides the work toward correct and maintainable code. Full mypy on
-each commit fails that second condition. The transcripts
+each commit fails that second condition. The October change was an over-correction:
+its purpose was fast feedback, but it kept only the speed and removed the feedback. An
+invented rule then recorded that result as the intended scope. The transcripts
 searched do not show who decided it.
 
 A push only to move work between the two machines is necessary for few repositories. Of the
