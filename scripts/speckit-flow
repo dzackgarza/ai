@@ -500,8 +500,6 @@ def proof_publication(state: NativeRun) -> PublicationResult:
     return owner_publication(project, checked.source_revision)
 
 
-
-
 def count_attempt(state: NativeRun) -> dict:
     budget = int(state.inputs["attempt_budget"])
     ledger = run_directory(state.run_id) / "attempts.txt"
@@ -580,27 +578,6 @@ def systemic_adapter():
     return module
 
 
-def investigation_commission_validates(run_id: str, identity: str, workflow: str) -> bool:
-    adapter = systemic_adapter()
-    run_dir = Path(".specify/workflows/runs") / run_id
-    if (run_dir / "invalidation.json").exists():
-        return False
-    commission_path = run_dir / "commission.json"
-    if not commission_path.is_file():
-        return False
-    try:
-        sealed = adapter.SealedCommission.model_validate_json(commission_path.read_text())
-        adapter.validate_commission_for(
-            sealed,
-            issue=adapter.IssueId.parse(identity),
-            repair_workflow=adapter.WorkflowId(workflow),
-            checkout=adapter.CheckoutPath(Path.cwd().resolve()),
-        )
-    except (OSError, ValueError):
-        return False
-    return True
-
-
 _NATIVE_ADAPTER = None
 _DESTINATION: str | None = None
 _DESTINATION_KNOWN = False
@@ -623,25 +600,27 @@ def native_adapter():
     return module
 
 
-def remote_slug(url: str) -> str | None:
-    match = re.fullmatch(r"(?:https?://(?:[^/@]+@)?github\.com/|ssh://(?:[^/@]+@)?github\.com/|[^/@]+@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?", url.strip())
-    return match[1].lower() if match else None
+def remote_slug(url: str) -> str:
+    return git_stage_module().remote_slug(url)
 
 
-_ORIGIN_SLUG: str | None = None
-_ORIGIN_SLUG_KNOWN = False
+def derived_issue(identity: str, feature: str | None) -> str | None:
+    return git_stage_module().derived_issue(identity, feature)
 
 
-def origin_slug() -> str | None:
-    global _ORIGIN_SLUG, _ORIGIN_SLUG_KNOWN
-    if _ORIGIN_SLUG_KNOWN:
-        return _ORIGIN_SLUG
-    _ORIGIN_SLUG_KNOWN = True
-    result = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
-    if result.returncode:
-        return None
-    _ORIGIN_SLUG = remote_slug(result.stdout)
-    return _ORIGIN_SLUG
+def commission_matches(commission: dict, *, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, derived: str | None) -> bool:
+    return git_stage_module().commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived)
+
+
+def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str], list[str]]:
+    return git_stage_module().find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, seal=sealed_commission)
+
+
+def require_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, attempted: str) -> dict:
+    try:
+        return git_stage_module().require_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, attempted=attempted, seal=sealed_commission)
+    except ValueError as refusal:
+        raise SystemExit(str(refusal))
 
 
 def destination_remote() -> str | None:
@@ -711,19 +690,6 @@ def require_native_main(attempted: str, applies: Callable[[], bool]) -> None:
         raise SystemExit(f"Refused {attempted}: native-main preflight requires HEAD on main (found {branch or 'detached HEAD'}).")
 
 
-def derived_issue(identity: str, feature: str | None) -> str | None:
-    if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity):
-        return identity
-    directory = feature or (identity if identity.startswith("specs/") and ":" not in identity else None)
-    if directory:
-        path = Path(directory) / "tasks.md"
-        if path.is_file():
-            match = re.search(r"github\.com/([\w.-]+/[\w.-]+)/issues/([1-9][0-9]*)", path.read_text()[:4000])
-            if match:
-                return f"{match[1].lower()}#{int(match[2])}"
-    return None
-
-
 def sealed_commission(directory: Path) -> dict | None:
     if (directory / "invalidation.json").exists():
         return None
@@ -738,131 +704,6 @@ def sealed_commission(directory: Path) -> dict | None:
             return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return sealed
-
-
-def commission_matches(commission: dict, *, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, derived: str | None, investigation_work_unit: str | None = None) -> bool:
-    if commission.get("repair_workflow") != workflow or commission.get("enforcement") != "pending":
-        return False
-    try:
-        if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
-            return False
-    except OSError:
-        return False
-    repository = str(commission.get("repository", "")).lower()
-    expected_repository = derived.split("#", 1)[0] if derived else origin_slug()
-    if expected_repository and repository != expected_repository:
-        return False
-    assignment = commission.get("assignment") or {}
-    if feature and assignment.get("feature") and assignment["feature"] != feature:
-        return False
-    if tasks and assignment.get("tasks") and not set(tasks) <= set(assignment["tasks"]):
-        return False
-    delivery = commission.get("delivery") or {}
-    destination = destination_remote()
-    if destination:
-        if delivery.get("kind") != "native-main" or delivery.get("remote") != destination:
-            return False
-    elif delivery.get("kind") != "existing-workflow-delivery" or delivery.get("workflow") != workflow:
-        return False
-    if investigation_work_unit is not None and investigation_work_unit == identity:
-        return True
-    if derived and commission.get("issue") == derived:
-        return True
-    if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity) and commission.get("issue") == identity:
-        return True
-    route = commission.get("route") or {}
-    if route.get("kind") == "start":
-        if route.get("workflow") and route["workflow"] != workflow:
-            return False
-        if route.get("work_unit") is not None and route.get("work_unit") in {value for value in (identity, derived, feature) if value}:
-            return True
-        if feature and route.get("feature") == feature:
-            return True
-    return bool(route.get("kind") == "next" and run_id and route.get("run") == run_id)
-
-
-def commissioned_tasks(runs: Path, run_id: str | None, tasks: tuple) -> tuple:
-    """Map tasks that a consumed, published decomposition introduced back to the commissioned tasks they replace."""
-    if not run_id or not tasks or not (runs / run_id / "state.json").is_file():
-        return tasks
-    origin: dict[str, tuple] = {}
-    consumed = json.loads((runs / run_id / "state.json").read_text()).get("inputs", {}).get("decompositions", "")
-    for child_id in (value for value in consumed.split(",") if value):
-        try:
-            child = json.loads((runs / child_id / "state.json").read_text())
-        except (OSError, ValueError):
-            continue
-        published = ((child.get("step_results", {}).get("git-commit-write-tasks") or {}).get("output") or {}).get("data") or {}
-        split = published.get("split") if "skipped" in published else published
-        if (
-            child.get("workflow_id") != "decompose"
-            or child.get("status") != "completed"
-            or child.get("inputs", {}).get("parent_run") != run_id
-            or not split
-            or not split.get("replacements")
-        ):
-            continue
-        root = tuple(dict.fromkeys(item for task in child["inputs"]["task_ids"].split(",") for item in origin.get(task, (task,))))
-        for task in split["replacements"]:
-            origin[task] = root
-    return tuple(dict.fromkeys(item for task in tasks for item in origin.get(task, (task,))))
-
-
-def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str], list[str]]:
-    derived = derived_issue(identity, feature)
-    runs_dir = Path(".specify/workflows/runs")
-    tasks = commissioned_tasks(runs_dir, run_id, tasks)
-    if not runs_dir.is_dir():
-        return None, [], []
-    states = []
-    for path in sorted(runs_dir.glob("*/state.json")):
-        try:
-            states.append(json.loads(path.read_text()))
-        except (OSError, ValueError):
-            continue
-    superseded = {state.get("inputs", {}).get("supersedes") for state in states}
-    unsealed: list[str] = []
-    occupied: list[str] = []
-    matching: dict | None = None
-    for state in states:
-        if state.get("workflow_id") != INVESTIGATION_WORKFLOW or state.get("status") == "aborted" or state.get("run_id") in superseded:
-            continue
-        run_id_value = state["run_id"]
-        work_unit = work_identity(state.get("inputs", {}).get("work_unit", ""))
-        sealed = sealed_commission(runs_dir / run_id_value)
-        if state.get("status") == "completed":
-            repair = next((candidate for candidate in states if candidate.get("run_id") == run_id), None)
-            if sealed is None or repair is None or repair.get("status") in {"completed", "aborted"} or run_id in superseded:
-                continue
-            admitted = any(
-                result.get("status") == "completed"
-                and ((result.get("output") or {}).get("data") or {}).get("commission_sha256") == sealed["sha256"]
-                for result in repair.get("step_results", {}).values()
-            )
-            if not admitted:
-                continue
-        commission = sealed["commission"] if sealed else {}
-        route = commission.get("route") or {}
-        keys = {value for value in (identity, derived, feature) if value}
-        if work_unit in keys or commission.get("issue") in keys or route.get("work_unit") in keys or (run_id and route.get("run") == run_id):
-            (occupied if sealed else unsealed).append(run_id_value)
-        if matching is None and sealed is not None and commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived, investigation_work_unit=work_unit):
-            matching = sealed
-    return matching, unsealed, occupied
-
-
-def require_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, attempted: str) -> dict:
-    sealed, unsealed, occupied = find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id)
-    if sealed is None:
-        derived = derived_issue(identity, feature)
-        if unsealed:
-            route = f"speckit-flow next {unsealed[0]}"
-        elif occupied:
-            route = f"speckit-flow start --workflow systemic-investigation {identity}"
-        else:
-            route = f"speckit-flow start --workflow systemic-investigation {derived or identity}"
-        raise SystemExit(f"Refused {attempted}: no matching valid commission admits {workflow} for {identity}. Continue with {route}.")
     return sealed
 
 
@@ -1541,6 +1382,8 @@ def shown(repo: Path, path: str) -> bytes | None:
 
 
 def git_stage_module():
+    if "git_stage" in sys.modules:
+        return sys.modules["git_stage"]
     loader = importlib.util.spec_from_file_location("git_stage", DEFINITIONS / "git-stage.py")
     stage = importlib.util.module_from_spec(loader)
     sys.modules["git_stage"] = stage

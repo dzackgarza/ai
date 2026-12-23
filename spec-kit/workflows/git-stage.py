@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -241,7 +242,10 @@ def commission_matches(
         or commission.get("enforcement") != "pending"
     ):
         return False
-    if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+    try:
+        if Path(str(commission.get("checkout", ""))).resolve() != Path.cwd().resolve():
+            return False
+    except OSError:
         return False
     repository = str(commission.get("repository", "")).lower()
     expected_repository = derived.split("#", 1)[0] if derived else origin_slug()
@@ -335,6 +339,7 @@ def find_matching_commission(
     feature: str | None,
     tasks: tuple,
     run_id: str | None,
+    seal: Callable[[Path], dict | None] = sealed_commission,
 ) -> tuple[dict | None, list[str], list[str]]:
     derived = derived_issue(identity, feature)
     tasks = commissioned_tasks(RUNS, run_id, tasks)
@@ -359,7 +364,7 @@ def find_matching_commission(
             continue
         candidate = state["run_id"]
         work_unit = normalized_identity(state.get("inputs", {}).get("work_unit", ""))
-        sealed = sealed_commission(RUNS / candidate)
+        sealed = seal(RUNS / candidate)
         if state.get("status") == "completed":
             repair = next(
                 (item for item in states if item.get("run_id") == run_id), None
@@ -417,6 +422,7 @@ def require_commission(
     tasks: tuple,
     run_id: str | None,
     attempted: str,
+    seal: Callable[[Path], dict | None] = sealed_commission,
 ) -> dict:
     sealed, unsealed, occupied = find_matching_commission(
         workflow=workflow,
@@ -424,6 +430,7 @@ def require_commission(
         feature=feature,
         tasks=tasks,
         run_id=run_id,
+        seal=seal,
     )
     if sealed is None:
         derived = derived_issue(identity, feature)

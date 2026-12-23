@@ -391,10 +391,6 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertIsInstance(adverse, si.AdverseCausalAssessment)
             self.assertEqual(adverse.verdict, "repair")
             self.assertEqual(adverse.request_sha256.root, sha)
-            with self.assertRaises(ValueError):
-                si.resolve_causal_admission(unsettled, adverse)
-            with self.assertRaises(ValueError):
-                si.resolve_causal_admission(unsettled)
             (request_dir / "receipt.json").write_text(
                 json.dumps(
                     {
@@ -417,7 +413,6 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertEqual(accepted.conclusion, claim)
             self.assertEqual(accepted.owner, owner)
             self.assertEqual(accepted.review_run.root, review_run)
-            self.assertEqual(si.resolve_causal_admission(unsettled, accepted), accepted)
 
     def test_commission_is_owner_bound_and_review_user_isolated(self):
         claim = si.PermissionAdmittedAction(agent="orchestrator", action="question")

@@ -18,7 +18,6 @@ from native_operations import (
     AcceptedCausalAssessment,
     AdmissionCounterevidence,
     AdverseCausalAssessment,
-    CausalAdmission,
     CausalClaim,
     CheckoutPath,
     Contract,
@@ -206,21 +205,6 @@ ObservationDecisionAdapter: TypeAdapter[ObservationDecision] = TypeAdapter(
 AssessmentAdapter: TypeAdapter[AcceptedCausalAssessment | AdverseCausalAssessment] = (
     TypeAdapter(AcceptedCausalAssessment | AdverseCausalAssessment)
 )
-
-
-def resolve_causal_admission(
-    decision: ObservationDecision,
-    assessment: AcceptedCausalAssessment | AdverseCausalAssessment | None = None,
-) -> CausalAdmission:
-    if isinstance(decision, (F1MechanicalMatch, F2MechanicalMatch)):
-        return decision
-    if assessment is None:
-        raise ValueError(
-            "Predicate-unsettled causation needs an independent assessment"
-        )
-    if isinstance(assessment, AdverseCausalAssessment):
-        raise ValueError("An adverse causal assessment cannot support a commission")
-    return assessment
 
 
 def causal_request_sha256(data: bytes) -> Sha256:

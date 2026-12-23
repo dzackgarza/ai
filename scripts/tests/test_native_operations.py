@@ -245,38 +245,6 @@ class NativeOperationTypeTest(unittest.TestCase):
             ),
         )
         self.assertEqual(commission.enforcement, "pending")
-        admitted = no.validate_commission_binding(
-            commission,
-            issue="dzackgarza/ai#141",
-            repair_workflow="owner-sdd",
-            checkout=Path("/tmp/systemic-fixture"),
-            feature="specs/001-fixture",
-            tasks=("T001",),
-            route_work_unit="dzackgarza/ai#141",
-            expected_delivery_kind="native-main",
-        )
-        self.assertEqual(admitted, commission)
-        for changes in (
-            {"issue": "dzackgarza/ai#142"},
-            {"repair_workflow": "writing"},
-            {"checkout": Path("/tmp/systemic-other")},
-            {"feature": "specs/002-other"},
-            {"tasks": ("T002",)},
-            {"route_work_unit": "dzackgarza/ai#999"},
-            {"expected_delivery_kind": "existing-workflow-delivery"},
-        ):
-            arguments = {
-                "issue": "dzackgarza/ai#141",
-                "repair_workflow": "owner-sdd",
-                "checkout": Path("/tmp/systemic-fixture"),
-                "feature": "specs/001-fixture",
-                "tasks": ("T001",),
-                "route_work_unit": "dzackgarza/ai#141",
-                "expected_delivery_kind": "native-main",
-            }
-            arguments.update(changes)
-            with self.assertRaises(ValueError):
-                no.validate_commission_binding(commission, **arguments)
 
     def test_initial_contract_is_required_and_reaches_worker(self):
         import tempfile
