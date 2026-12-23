@@ -114,11 +114,9 @@ items, and not a status. The user reads only the last message of a turn, so that
 message states the outcome and anything only the user can do, without pointers to
 earlier messages. The two hooks act on different replies:
 
-- `unfinished-work` fires on a reply that names open work, including a question for
-  the owner that a governing document already decides. Its prompt tells the
+- `unfinished-work` fires on a reply that names open work. Its prompt tells the
   agent to do that work, then to write that last message.
-- `process-narration` fires on a reply that reports on the work, including progress
-  and what other agents were told or are doing. Its prompt tells
+- `process-narration` fires on a reply that reports on the work. Its prompt tells
   the agent to do the open work and to write the report again as that last message.
 
 Each hook continues a turn one time. Claude Code and Codex set `stop_hook_active`

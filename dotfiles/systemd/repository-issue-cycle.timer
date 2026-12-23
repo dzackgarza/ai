@@ -1,9 +1,0 @@
-[Unit]
-Description=Start a repository orchestration cycle every hour
-
-[Timer]
-OnCalendar=hourly
-Persistent=false
-
-[Install]
-WantedBy=timers.target

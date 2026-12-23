@@ -1,9 +1,0 @@
-[Unit]
-Description=One repository orchestration cycle in a new OpenCode session
-
-[Service]
-Type=oneshot
-WorkingDirectory=/home/dzack/ai
-ExecStart=/usr/bin/flock -n /home/dzack/.local/state/repository-issue-orchestrator/cycle.lock /home/dzack/ai/scripts/repository-issue-cycle-reap wake --repository dzackgarza/ai --checkout /home/dzack/ai
-StandardOutput=append:/home/dzack/.local/state/repository-issue-orchestrator/cycle.log
-StandardError=append:/home/dzack/.local/state/repository-issue-orchestrator/cycle.log

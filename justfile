@@ -34,7 +34,6 @@ tmux_powerline_config := dotfiles_dir / "tmux-powerline" / "config.sh"
 tmux_powerline_theme := dotfiles_dir / "tmux-powerline" / "themes" / "my-theme.sh"
 tmux_restore_agents_dir := dotfiles_dir / "tmux-restore" / "agents"
 tmux_systemd_dir := dotfiles_dir / "systemd"
-openmath_host := "racknerd-dd7c4e1"
 tmux_bin_dir := dotfiles_dir / "bin"
 
 
@@ -61,10 +60,6 @@ test-tmux-opencode-restore:
 test-fallback-runtime:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback_runtime.py" RateLimitFallbackRuntimeTest.test_recovered_session_uses_ordered_whitelist
 
-[doc("Exercise one OpenCode installation-layout case.")]
-test-opencode-install-layout case="OpenCodeInstallLayoutTest.test_ensemble_state_moves_to_local_state":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_rate_limit_fallback.py" {{ case }}
-
 [doc("Verify credential delivery on native OpenCode background service auto-start.")]
 test-opencode-service-credentials:
     @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/opencode/scripts/tests/test_opencode_service_startup.py"
@@ -88,398 +83,17 @@ _test-skill-cli:
 
 [doc("Check staged syntax and task-directory layout without builds or network access.")]
 [private]
-test-commit: check-plan-task-dirs test-native-unit-acceptance
+test-commit: check-plan-task-dirs
     @ai-review-ci local-check --scope staged
 
+[doc("Rebuild the OpenCode config and check outgoing syntax without rerunning the vault tests.")]
 [private]
-test-native-unit-acceptance:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [[ "${SPECKIT_GIT_STEP:-}" == "git-commit-execute" ]] || exit 0
-    message_file="${SPECKIT_COMMIT_MESSAGE_FILE:-}"
-    [[ "$message_file" == /* && -f "$message_file" ]] || {
-        printf 'Native execution has no valid commit message file\n' >&2; exit 1;
-    }
-    [[ "${SPECKIT_GIT_RUN:-}" =~ ^[a-f0-9-]+$ ]] || {
-        printf 'Native execution has no valid run identity\n' >&2; exit 1;
-    }
-    binding=".specify/workflows/runs/$SPECKIT_GIT_RUN/binding.json"
-    tasks=$(sed -n 's/^Spec-Kit-Tasks: //p' "$message_file")
-    if [[ -z "$tasks" && ! -f "$binding" ]]; then
-        state=".specify/workflows/runs/$SPECKIT_GIT_RUN/state.json"
-        if [[ -f "$state" ]]; then
-            owner=$(jq -r '.inputs.work_unit' "$state")
-            if [[ "$owner" == "dzackgarza/ai#128" ]]; then
-                just _accept-shared-host-repair
-            fi
-        fi
-        exit 0
-    fi
-    [[ -n "$tasks" ]] || {
-        printf 'Bound execution has no Spec-Kit-Tasks trailer\n' >&2; exit 1;
-    }
-    [[ -f "$binding" ]] || { printf 'Missing native bound unit\n' >&2; exit 1; }
-    expected=$(jq -er '.tasks | join(", ")' "$binding")
-    [[ "$tasks" == "$expected" ]] || {
-        printf 'Commit task trailer differs from bound unit\n' >&2; exit 1;
-    }
-    [[ $(sed -n 's/^Spec-Kit-Run: //p' "$message_file") == "$SPECKIT_GIT_RUN" ]] || {
-        printf 'Commit run trailer differs from native run\n' >&2; exit 1;
-    }
-    step=$(sed -n 's/^Spec-Kit-Step: //p' "$message_file")
-    [[ "$step" == "$SPECKIT_GIT_STEP" || "$step" == *":$SPECKIT_GIT_STEP" ]] || {
-        printf 'Commit step trailer differs from native execution\n' >&2; exit 1;
-    }
-    acceptance=$(sed -n 's/^Spec-Kit-Acceptance: //p' "$message_file")
-    if [[ -n "$acceptance" ]]; then
-        case "$acceptance" in
-            shared-host-repair) just _accept-shared-host-repair ;;
-            *) printf 'Unknown fixed acceptance %s\n' "$acceptance" >&2; exit 1 ;;
-        esac
-        exit 0
-    fi
-    feature=$(jq -er '.feature' "$binding")
-    if [[ "$feature" == "specs/000-feedback-loop" ]]; then
-        case "$tasks" in
-            T004) just _accept-000-t004 ;;
-            T011) just _accept-000-t011 ;;
-        esac
-        exit 0
-    fi
-    [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
-    case "$tasks" in
-        T001) just _accept-049-t001 ;;
-        T002) just _accept-049-t002 ;;
-        T003) just _accept-049-t003 ;;
-        T004) just _accept-049-t004 ;;
-        T005) just _accept-049-t005 ;;
-        T006) just _accept-049-t006 ;;
-        T007) just _accept-049-t007 ;;
-        T008) just _accept-049-t008 ;;
-        T010) just _accept-049-t010 ;;
-        *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
-    esac
-
-[private]
-_accept-000-t004:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T004-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case cut-publishes-finalized-runs just test-native-timing-publication NativeTimingPublicationTest.test_cut_publishes_finalized_runs
-    run_case cut-includes-other-run-and-worktree-records just test-native-timing-publication NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records
-    run_case listed-paths-exclude-published-records just test-native-timing-publication NativeTimingPublicationTest.test_listed_paths_exclude_published_records
-    run_case post-cut-hook-records-stay-pending just test-native-timing-publication NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending
-    run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
-    run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
-    run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
-    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
-    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
-    run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
-    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
-    run_case native-failure-output just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
-
-[private]
-_accept-000-t011:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T011-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case cut-publishes-finalized-runs just test-native-timing-publication NativeTimingPublicationTest.test_cut_publishes_finalized_runs
-    run_case cut-includes-other-run-and-worktree-records just test-native-timing-publication NativeTimingPublicationTest.test_cut_includes_other_run_and_worktree_records
-    run_case listed-paths-exclude-published-records just test-native-timing-publication NativeTimingPublicationTest.test_listed_paths_exclude_published_records
-    run_case post-cut-hook-records-stay-pending just test-native-timing-publication NativeTimingPublicationTest.test_post_cut_hook_records_stay_pending
-    run_case next-checkpoint-publishes-prior-hook-records just test-native-timing-publication NativeTimingPublicationTest.test_next_checkpoint_publishes_prior_hook_records
-    run_case trivial-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_trivial_commit_publishes_none
-    run_case commit-step-without-commit-publishes-none just test-native-timing-publication NativeTimingPublicationTest.test_commit_step_without_commit_publishes_none
-    run_case ignored-records-are-published just test-native-timing-publication NativeTimingPublicationTest.test_ignored_records_are_published
-    run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
-    run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
-    run_case published-head-skips-the-push just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_published_head_skips_the_push
-    run_case outgoing-commit-pushes-through-the-hook just test-file scripts/tests/test_native_push_without_outgoing.py NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook
-
-[private]
-_accept-shared-host-repair:
-    #!/usr/bin/env python3
-    import subprocess
-    import sys
-    import unittest
-    sys.path.insert(0, "scripts/tests")
-    from test_reclaim import ReclaimTest
-    from test_install_delivered_source import InstallDeliveredSourceTest
-
-    for recipe, suite in (("test-reclaim", ReclaimTest), ("test-install-delivered-source", InstallDeliveredSourceTest)):
-        for name in unittest.defaultTestLoader.getTestCaseNames(suite):
-            command = ["just", recipe, f"{suite.__name__}.{name}"]
-            print(*command, flush=True)
-            subprocess.run(command, check=True)
-
-[private]
-_accept-049-t001:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T001-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case f1-and-f2 just test-systemic-investigation SystemicInvestigationTest.test_f1_and_f2_mechanical_admission
-    run_case false-decisive-label just test-systemic-investigation SystemicInvestigationTest.test_false_decisive_label_requires_adverse_independent_assessment
-    run_case commission-isolation just test-systemic-investigation SystemicInvestigationTest.test_commission_is_owner_bound_and_review_user_isolated
-    run_case same-issue-association just test-systemic-investigation SystemicInvestigationTest.test_same_issue_investigation_repair_association
-    run_case strict-models just test-native-operations NativeOperationTypeTest.test_strict_models_reject_illegal_states
-    run_case commit-message just test-task-bound-commits TaskBoundCommitTest.test_commit_message_file_selects_and_blocks_native_unit_acceptance
-
-[private]
-_accept-049-t002:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T002-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case frozen-guards just test-task-bound-commits TaskBoundCommitTest.test_uncommissioned_frozen_execute_guards_are_atomic
-    run_case no-plan-route just test-task-bound-commits TaskBoundCommitTest.test_assignment_routes_no_plan_investigation_then_reviewed_repair
-    run_case commission-admits just test-native-operations NativeOperationTypeTest.test_commission_admits_before_verify_enforcement
-    run_case initial-contract just test-native-operations NativeOperationTypeTest.test_initial_contract_is_required_and_reaches_worker
-    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
-    run_case focused-preparation just test-task-bound-commits TaskBoundCommitTest.test_focused_preparation_returns_to_the_bound_unit_before_commit
-    run_case bind-cross-feature just test-task-bound-commits TaskBoundCommitTest.test_bind_respects_cross_feature_prerequisites
-    run_case landed-provider just test-task-bound-commits TaskBoundCommitTest.test_only_a_landed_provider_releases_cutover
-    run_case commit-rechecks just test-task-bound-commits TaskBoundCommitTest.test_commit_rechecks_the_provider
-    run_case grouped-returned just test-task-bound-commits TaskBoundCommitTest.test_grouped_returned_work
-    run_case bind-decomposition just test-task-bound-commits TaskBoundCommitTest.test_bind_after_consumed_decomposition
-    run_case explicit-checkpoint just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
-    run_case suffixed-planner just test-task-bound-commits TaskBoundCommitTest.test_suffixed_planner_task_binds_in_declared_order
-    run_case route-without-tasks just test-task-bound-commits TaskBoundCommitTest.test_route_without_task_list_has_no_binding
-    run_case convergence-audit just test-speckit-recovery OwnerWorkflowGateTest.test_convergence_reaches_audit_gate_without_codex_cli
-    run_case unit-lands-peer just test-speckit-recovery OwnerWorkflowGateTest.test_unit_lands_when_another_writer_publishes_first
-    run_case ordered-units just test-speckit-recovery OwnerWorkflowGateTest.test_workflow_commits_and_pushes_each_task_unit_in_order
-    run_case exhausted-writing just test-speckit-recovery OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor
-    run_case landed-waits just test-speckit-recovery OwnerWorkflowGateTest.test_landed_task_unit_waits_for_the_next_unit
-    run_case too-large just test-speckit-recovery OwnerWorkflowGateTest.test_too_large_unit_stops_implementation_until_its_decomposition_completes
-    run_case planning-flaw just test-speckit-recovery OwnerWorkflowGateTest.test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor
-    run_case native-retry-gate just test-speckit-recovery OwnerWorkflowGateTest.test_native_start_and_next_return_the_retry_gate
-    run_case research-fixed-task just test-research-task-workflow ResearchTaskWorkflowTest.test_fixed_task_review_recovery_and_publication
-    run_case research-frozen-result just test-research-task-workflow ResearchTaskWorkflowTest.test_frozen_result_consumer_recovers_completed_native_review
-    run_case research-external-delivery just test-research-task-workflow ResearchTaskWorkflowTest.test_external_delivery_requires_independent_acceptance
-    run_case research-obstruction just test-research-task-workflow ResearchTaskWorkflowTest.test_obstruction_returns_to_scouting_without_using_an_attempt
-    run_case research-statement-required just test-research-task-workflow ResearchTaskWorkflowTest.test_mathematical_proof_requires_completed_statement_workflow
-    run_case research-feature-change just test-research-task-workflow ResearchTaskWorkflowTest.test_changed_bound_feature_artifact_returns_to_planning
-    run_case research-planner-reviews just test-research-task-workflow ResearchTaskWorkflowTest.test_planner_reviews_and_publication
-    run_case research-planning-rejections just test-research-task-workflow ResearchTaskWorkflowTest.test_planning_rejections_require_the_affected_independent_review
-    run_case repository-assignment just test-repository-assignment
-
-[private]
-_accept-049-t003:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T003-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case native-main-preflight just test-task-bound-commits TaskBoundCommitTest.test_native_main_preflight_precedes_mutation
-    run_case isolated-branch-start just test-task-bound-commits TaskBoundCommitTest.test_isolated_branch_start_is_refused_and_preserves_local_main
-    run_case native-reclaim just test-reclaim ReclaimTest.test_native_main_reclaim_requires_every_delivery_revision
-    run_case non-native-reclaim just test-reclaim ReclaimTest.test_non_native_reclaim_retains_remote_branch_rule
-    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
-
-[private]
-_accept-049-t004:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T004-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case effective-permissions just test-orchestrator-permissions OrchestratorPermissionTest.test_effective_permissions_and_real_denied_operations
-
-[private]
-_accept-049-t005:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T005-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case compliant just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_compliant_orientation_and_in_bound_operations_are_preserved
-    run_case continued-activity just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_continued_activity_exhaustion_recovers_same_occurrence
-    run_case idle-silence just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_idle_silence_exhaustion_skips_interrupt_and_recovers
-    run_case unknown-owner just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_unknown_owner_and_strict_api_failures_preserve
-    run_case same-bound-wrong-command just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_same_bound_wrong_command_is_reclaimed
-    run_case finished-idle-inbound just test-native-operations NativeOperationTypeTest.test_finished_idle_and_inbound_are_distinct_outcomes
-    run_case same-bound-wrong-operation just test-native-operations NativeOperationTypeTest.test_same_bound_wrong_operation_is_not_preserved
-
-[private]
-_accept-049-t006:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T006-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case selected-intake just test-repository-issue-cycle RepositoryIssueCycleTest.test_selected_intake_and_no_session_empty
-    run_case legacy-migration just test-repository-issue-cycle RepositoryIssueCycleTest.test_two_legacy_roots_migrate_before_timer_enablement
-    run_case attended-preserved just test-repository-issue-cycle RepositoryIssueCycleTest.test_attended_unrelated_active_work_is_preserved
-
-[private]
-_accept-049-t007:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T007-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case filtered-states just test-openmath-orchestrator OpenMathOrchestratorTest.test_filtered_states_take_native_reconciliation_actions
-    run_case concrete-action just test-openmath-orchestrator OpenMathOrchestratorTest.test_cycle_requires_concrete_action_before_pause
-    run_case forty-gib just test-openmath-orchestrator OpenMathOrchestratorTest.test_ordinary_write_at_forty_gib_is_not_capacity_blocked
-    run_case empty-preflight just test-openmath-cycle-reap OpenMathCycleReapTest.test_empty_preflight_creates_no_session_or_cycle
-    run_case independent-lanes just test-openmath-allocate AllocateTest.test_independent_work_continues_during_environment_failure
-    run_case operation-fit just test-openmath-orchestrator OpenMathOrchestratorTest.test_operation_fit_failure_routes_to_environment_owner_without_worker_disk_gate
-    run_case refused-recorded just test-openmath-allocate AllocateTest.test_a_refused_start_is_recorded_in_the_lane_index
-    run_case refused-not-allocated just test-openmath-allocate AllocateTest.test_a_refused_start_is_not_allocated_again
-    run_case full-orchestrator just test-openmath-orchestrator
-    run_case stuck-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_stuck_lane_gets_recovery_instead_of_crashing_selection
-    run_case holderless-recovery just test-file scripts/tests/test_openmath_orchestrator.py OpenMathOrchestratorTest.test_a_holderless_stuck_lane_recovers_through_the_selected_idle_chat
-    run_case orchestrator-model just check-orchestrator-model
-
-[private]
-_accept-049-t010: _accept-049-t007
-
-[private]
-_accept-049-t008:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
-    mkdir -p "$log_dir"
-    run_case() {
-        local name="$1"
-        shift
-        local log="$log_dir/T008-$name.log"
-        printf 'command:' > "$log"
-        printf ' %q' "$@" >> "$log"
-        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
-        local started="$SECONDS" status=0
-        "$@" >> "$log" 2>&1 || status="$?"
-        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
-        cat "$log"
-        [[ "$status" == 0 ]] || exit "$status"
-    }
-    run_case installer just test-install-delivered-source
-    run_case operational just test-systemic-operational SystemicOperationalAcceptanceTest.test_original_f1_to_f5_consumers
-
-[doc("Validate the publishing checkout's OpenCode config without writing it, then check outgoing syntax.")]
-[private]
-test-push:
-    @"{{ opencode_dir }}/.venv/bin/python" -B "{{ justfile_directory() }}/opencode/scripts/build_config.py" --check
+test-push: build-config
     @ai-review-ci local-check --scope push
 
 [doc("Build configuration and run complete documentation and skill validation in CI.")]
 [private]
 test-ci: build check-plan-task-dirs test
-    @just --justfile {{ justfile() }} _accept-shared-host-repair
     @python3 ~/ai-review-ci/scripts/ci-triage.py docs-and-configs --caller-check python-lint lint-python --caller-check typescript-lint lint-js --caller-check python-types mypy
 
 [doc("Install all symlinks and environment variables")]
@@ -487,13 +101,6 @@ test-ci: build check-plan-task-dirs test
 install:
     #!/usr/bin/env bash
     set -euo pipefail
-
-    if python3 "{{ justfile_directory() }}/scripts/install-delivered-source" "{{ repo }}"; then
-        exit 0
-    else
-        result=$?
-        [[ "$result" == 3 ]] || exit "$result"
-    fi
 
     echo "Verifying repository targets..."
     for target in "{{ agents_md }}" "{{ skills_dir }}" \
@@ -528,41 +135,16 @@ install:
     for agent_script in "{{ tmux_restore_agents_dir }}"/*.sh; do
         [ -f "$agent_script" ] && ln -snf "$agent_script" "{{ home }}/.config/tmux-restore/agents/$(basename "$agent_script")"
     done
-    mkdir -p "{{ home }}/.config/systemd/user" "{{ home }}/.local/bin" "{{ home }}/.local/libexec"
+    mkdir -p "{{ home }}/.config/systemd/user" "{{ home }}/.local/bin"
     ln -snf "{{ tmux_bin_dir }}/tmr" "{{ home }}/.local/bin/tmr"
-    ln -snf "{{ repo }}/home-justfile" "{{ home }}/justfile"
-    ln -snf "{{ repo }}/scripts/worker-scratch-clean" "{{ home }}/.local/libexec/worker-scratch-clean"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.service" "{{ home }}/.config/systemd/user/tmux-autosave.service"
     ln -snf "{{ tmux_systemd_dir }}/tmux-autosave.timer" "{{ home }}/.config/systemd/user/tmux-autosave.timer"
-    ln -snf "{{ tmux_systemd_dir }}/home-clean.service" "{{ home }}/.config/systemd/user/home-clean.service"
-    ln -snf "{{ tmux_systemd_dir }}/home-clean.timer" "{{ home }}/.config/systemd/user/home-clean.timer"
-    ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.service" "{{ home }}/.config/systemd/user/worker-scratch-clean.service"
-    ln -snf "{{ tmux_systemd_dir }}/worker-scratch-clean.timer" "{{ home }}/.config/systemd/user/worker-scratch-clean.timer"
     ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.service" "{{ home }}/.config/systemd/user/openmath-cycle.service"
-    if [ "$(hostname)" = "{{ openmath_host }}" ]; then
-        ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
-    fi
-    ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.service" "{{ home }}/.config/systemd/user/repository-issue-cycle.service"
-    ln -snf "{{ tmux_systemd_dir }}/repository-issue-cycle.timer" "{{ home }}/.config/systemd/user/repository-issue-cycle.timer"
+    ln -snf "{{ tmux_systemd_dir }}/openmath-cycle.timer" "{{ home }}/.config/systemd/user/openmath-cycle.timer"
     if command -v systemctl >/dev/null 2>&1 && systemctl --user status >/dev/null 2>&1; then
-        migration_receipt="{{ justfile_directory() }}/.specify/workflows/runs/1012aa27/assert-migrated-receipt.json"
-        enable_repository_timer=true
-        if systemctl --user is-enabled repository-issue-cycle.timer >/dev/null 2>&1; then
-            :
-        elif ! jq -e '.decision == "enable-general-timer" and .old_roots_inactive_and_archived == true and .unfinished_owned_automations == 0 and .returns_consumed_or_replacements_live == true and .attended_unrelated_active_work_preserved == true and .source_preserved == true' "$migration_receipt" >/dev/null 2>&1; then
-            echo "Withholding repository-issue-cycle.timer enablement without assert-migrated receipt: $migration_receipt" >&2
-            enable_repository_timer=false
-        fi
         systemctl --user daemon-reload
-        systemctl --user enable --now home-clean.timer
-        systemctl --user enable --now worker-scratch-clean.timer
         systemctl --user enable --now tmux-autosave.timer
-        if [ "$(hostname)" = "{{ openmath_host }}" ]; then
-            systemctl --user enable --now openmath-cycle.timer
-        fi
-        if [ "$enable_repository_timer" = true ]; then
-            systemctl --user enable --now repository-issue-cycle.timer
-        fi
+        systemctl --user enable --now openmath-cycle.timer
     fi
     mkdir -p "{{ home }}/.cc-safety-net/rules"
     for rb_dir in "{{ dotfiles_dir }}/cc-safety-net/rules"/*/; do
@@ -642,8 +224,6 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
-    python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
-    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow)
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
@@ -695,102 +275,29 @@ setup-openmath-os:
 
 [doc("Exercise recovery through the native workflow CLI.")]
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [[ "{{ case }}" == "OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor" ]]; then
-        uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
-    else
-        timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
-    fi
-
-[doc("Exercise the native scoped installation boundary in a disposable checkout, or one exact case.")]
-test-install-delivered-source case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_install_delivered_source.py" {{ case }}
-
-[doc("Exercise the publication config validation boundary with a foreign primary checkout.")]
-test-publication-config-boundary:
-    @PYTHONDONTWRITEBYTECODE=1 ai-test-focus --runner pytest --python "{{ opencode_dir }}/.venv/bin/python" --file "{{ justfile_directory() }}/scripts/tests/test_publication_config_boundary.py"
+    python3 "{{ repo }}/scripts/tests/test_owner_sdd_gate_options.py" {{ case }}
 
 [doc("Exercise native task-bound commits or one exact case.")]
 test-task-bound-commits case="":
-    @timeout --signal=TERM --kill-after=5s 180s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" {{ case }}
-
-[doc("Exercise native Git publication of timing records or one exact case.")]
-test-native-timing-publication case="":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/spec-kit/workflows/test_native_timing_publication.py" {{ case }}
-
-[doc("Exercise native staged conflict resolution or one exact case in a disposable enrolled repository.")]
-test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_resolution_resumes_native_push":
-    @timeout --signal=TERM --kill-after=5s 750s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_native_conflict_resolution.py" {{ case }}
-
-[doc("Exercise systemic causal admission, commissions and same-issue association, or one exact case.")]
-test-systemic-investigation case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_systemic_investigation.py {{ case }}
-
-[doc("Exercise strict native operation models, or one exact case.")]
-test-native-operations case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_native_operations.py {{ case }}
-
-[doc("Exercise the original F1-F5 operational consumers against delivered artifacts, or one exact case.")]
-test-systemic-operational case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python tests/test_systemic_operational.py {{ case }}
-
-[doc("Exercise effective Orchestrator permissions and real denied operations, or one exact case.")]
-test-orchestrator-permissions case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_orchestrator_permissions.py {{ case }}
-
-[doc("Exercise the repository issue cycle reaper, or one exact case.")]
-test-repository-issue-cycle-reap case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_repository_issue_cycle_reap.py {{ case }}
-
-[doc("Exercise the repository issue cycle wake and legacy migration, or one exact case.")]
-test-repository-issue-cycle case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python tests/test_repository_issue_cycle.py {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" {{ case }}
 
 [doc("Exercise assignment through native binding, Git publication, and final acceptance in a disposable repository.")]
 test-repository-assignment:
-    @timeout --signal=TERM --kill-after=5s 120s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ justfile_directory() }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
+    @timeout --signal=TERM --kill-after=5s 120s python3 "{{ repo }}/scripts/tests/test_task_bound_commits.py" TaskBoundCommitTest.test_assignment_finds_work_outside_the_waiting_feature
 
 [doc("Exercise assigned research task binding, review recovery and publication.")]
 test-research-task-workflow case="":
-    @timeout --signal=TERM --kill-after=5s 450s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_research_task_workflow.py" {{ case }}
+    python3 "{{ repo }}/scripts/tests/test_research_task_workflow.py" {{ case }}
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":
-    @timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_orchestrator.py" {{ case }}
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_orchestrator.py {{ case }}
 
 [doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
 test-openmath-allocate case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_allocate.py" {{ case }}
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_openmath_allocate.py {{ case }}
 
-[doc("Install the managed trash launcher in a disposable home against a stub uv.")]
-test-install-managed-trash case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run python "{{ justfile_directory() }}/scripts/tests/test_install_managed_trash.py" {{ case }}
-
-[doc("Exercise the OpenMath cycle reaper and its pre-session preflight, or one exact case.")]
-test-openmath-cycle-reap case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_cycle_reap.py" {{ case }}
-
-[doc("Compile the Lean catalogue, prove its obligations, and regenerate the shared native definitions and dispatch declarations.")]
-generate-workflows:
-    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" generate
-
-[doc("Check an offline JSON workflow trace on stdin with the Lean transition kernel.")]
-replay-workflow:
-    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" replay
-
-[doc("Check all authored definitions, Lean certificates, native parser round trips and generated files.")]
-check-workflow-definitions:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
-    "$parser" "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" check
-
-[doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
-check-workflow-proofs: check-allocator-model check-orchestrator-model
-    @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh"
-
-[doc("Model-check the allocator with TLC: Allocator and Independent pass; each other config is a witness that the property fails without its mechanism.")]
+[doc("Model-check the allocator with TLC: Allocator passes; each other config is a witness that the property fails without its mechanism.")]
 check-allocator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -800,11 +307,11 @@ check-allocator-model:
         curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
     fi
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
-    cd "{{ justfile_directory() }}/spec-kit/workflows/allocator"
+    cd "{{ repo }}/spec-kit/workflows/allocator"
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Allocator:0 Independent:0 NoRefusalRecord:12 NoTaskHold:12 NoPrerequisites:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
+    for row in Allocator:0 NoRefusalRecord:12 UnitHold:12 NoStartedMark:12 NoStatementGate:12 NoStatementSuccessor:13; do
         IFS=: read -r cfg expected <<< "$row"
         code=0
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
@@ -817,49 +324,13 @@ check-allocator-model:
     done
     exit $status
 
-[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator Prerequisite and Research pass; negative controls must fail.")]
-check-orchestrator-model:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
-    if [ ! -f "$jar" ]; then
-        mkdir -p "$(dirname "$jar")"
-        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-    fi
-    echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
-    cd "{{ justfile_directory() }}/spec-kit/workflows/openmath-cycle"
-    meta=$(mktemp -d)
-    trap 'trash "$meta"' EXIT
-    status=0
-    for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
-        IFS=: read -r cfg expected <<< "$row"
-        code=0
-        started=$SECONDS
-        java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
-            -metadir "$meta/$cfg" -config "$cfg.cfg" Orchestrator.tla > "$meta/$cfg.txt" 2>&1 || code=$?
-        echo "$cfg: exit $code, expected $expected, $((SECONDS - started))s"
-        if [ "$code" != "$expected" ]; then
-            cat "$meta/$cfg.txt"
-            status=1
-        fi
-    done
-    exit $status
-
-[doc("Run one Python test file, or one case of it, within 60 seconds.")]
-test-file file case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 python "{{ file }}" {{ case }}
-
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}
 
-[doc("Check the urgent x important boxing of measured work items.")]
-test-urgency-boxes case="":
-    @timeout --signal=TERM --kill-after=5s 60s python3 "{{ justfile_directory() }}/scripts/tests/test_urgency_boxes.py" {{ case }}
-
 [doc("Check that reclaim removes only worktrees that are clean, pushed and have no open run.")]
 test-reclaim case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_reclaim.py" {{ case }}
+    cd "{{ repo }}/scripts" && uv run --project . python tests/test_reclaim.py {{ case }}
 
 [doc("Check the Lean reduction guard of a proof run against its fixture project.")]
 test-lean-reduction:
@@ -898,64 +369,12 @@ _link-opencode-home:
     test -d "{{ opencode_dir }}"
     mkdir -p "{{ home }}/.config"
     config="{{ opencode_home }}"
-    state_source="$config"
     if [[ -e "$config" && ! -L "$config" ]]; then
         backup=$(mktemp -d "$config.bak.XXXXXXXX")
         mv -- "$config" "$backup/opencode"
         printf 'Preserved previous OpenCode configuration at %s\n' "$backup/opencode"
-        state_source="$backup/opencode"
     fi
     ln -snfT "{{ opencode_dir }}" "$config"
-    printf 'Ensemble state source: %s\n' "$state_source"
-    just --justfile {{ justfile() }} _install-opencode-ensemble-state "$state_source"
-
-[positional-arguments]
-[private]
-_install-opencode-ensemble-state source_home:
-    #!/usr/bin/env python3
-    from __future__ import annotations
-    import os
-    import sqlite3
-    import sys
-    import tempfile
-    from contextlib import closing
-    from pathlib import Path
-
-    config = Path.home() / ".config" / "opencode"
-    local_state = Path.home() / ".local" / "state" / "opencode"
-    source_dir = Path(sys.argv[1])
-    source_db = source_dir / "ensemble.db"
-    local_db = local_state / "ensemble.db"
-    schema_sql = (
-        "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name"
-    )
-    local_state.mkdir(parents=True, exist_ok=True)
-
-    if local_db.exists():
-        with closing(sqlite3.connect(local_db)) as current:
-            assert current.execute("PRAGMA quick_check").fetchone()[0] == "ok", local_db
-    elif source_db.is_file():
-        with tempfile.TemporaryDirectory(dir=local_state) as staging:
-            copied_db = Path(staging) / "ensemble.db"
-            with closing(sqlite3.connect(source_db)) as source:
-                schema = source.execute(schema_sql).fetchall()
-                with closing(sqlite3.connect(copied_db)) as copied:
-                    source.backup(copied)
-                    copied.commit()
-            with closing(sqlite3.connect(copied_db)) as reopened:
-                assert reopened.execute("PRAGMA quick_check").fetchone()[0] == "ok", copied_db
-                assert reopened.execute(schema_sql).fetchall() == schema, source_db
-            os.replace(copied_db, local_db)
-
-    for suffix in ("ensemble.db", "ensemble.db-wal", "ensemble.db-shm"):
-        entry = config / suffix
-        if entry.is_dir() and not entry.is_symlink():
-            raise ValueError(f"Directory occupies {entry}")
-        if entry.exists() or entry.is_symlink():
-            entry.unlink()
-        entry.symlink_to(local_state / suffix)
-        assert entry.resolve() == local_state / suffix, entry
-        print(f"{entry} -> {local_state / suffix}")
 
 [private]
 install-rate-limit-fallback: _link-opencode-home

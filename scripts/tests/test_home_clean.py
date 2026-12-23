@@ -5,9 +5,7 @@ import json
 import os
 import pwd
 import shutil
-import socket
 import subprocess
-import sys
 import tarfile
 import tempfile
 import time
@@ -111,38 +109,6 @@ class SageCleanupTest(unittest.TestCase):
             self.assertIn(f"worktree {recent}\n", registrations)
             self.assertIn(f"worktree {locked}\n", registrations)
             subprocess.run([*git, "show-ref", "--verify", "refs/heads/stale"], check=True)
-
-    def test_home_recipe_expires_unlisted_temporary_names(self) -> None:
-        project = Path(__file__).resolve().parents[2]
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            scratch = root / "tmp"
-            scratch.mkdir()
-            stale = scratch / "cos-challenge-AbCdEf"
-            profile = scratch / "org.chromium.Chromium.live"
-            served = scratch / "tmux-test"
-            fresh = scratch / "cos-challenge-fresh"
-            for tree in (stale, profile, served, fresh):
-                tree.mkdir()
-                (tree / "state").write_text("scratch")
-            listener = socket.socket(socket.AF_UNIX)
-            listener.bind(str(served / "default"))
-            old = time.time() - 2 * 86400
-            for tree in (stale, profile, served):
-                for path in (*tree.iterdir(), tree):
-                    os.utime(path, (old, old))
-            browser = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", f"--user-data-dir={profile}"])
-            try:
-                env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
-                subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"], env=env, check=True)
-            finally:
-                browser.kill()
-                browser.wait()
-                listener.close()
-            self.assertFalse(stale.exists())
-            self.assertTrue(profile.exists())
-            self.assertTrue(served.exists())
-            self.assertTrue(fresh.exists())
 
     def test_home_recipe_clears_container_owned_build(self) -> None:
         project = Path(__file__).resolve().parents[2]

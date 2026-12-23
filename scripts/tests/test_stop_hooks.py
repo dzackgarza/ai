@@ -58,36 +58,6 @@ USER_ACTION_FINAL = (
     "Type `! just install` to install the app with the new service. "
     "Until then, the page at http://127.0.0.1:8780/ shows an error."
 )
-PENDING_CHECK = (
-    "Neither item has moved yet. The fix is live on the host. The next check, which is mine, "
-    "is whether a cycle on the new rules hands the held run its step."
-)
-PROGRESS_REPORT = (
-    "Nine of the ten are finished. They show as \"Ready for you\" only because the app leaves the final "
-    "mark-done to you.\n\n"
-    "The cas-dsl Sage parity inventory finished last night and I hadn't reported it. It's on cas-dsl main, "
-    "built from your existing enumerations, with #20, #28 and #29 corrected.\n\n"
-    "One isn't finished: Fix stalled work the hourly cycle refuses. The allocator fix is live, but no cycle "
-    "has yet shown the held leaf-contracts run getting its step."
-)
-STEERING_REPORTS = (
-    "At 07:23 I told it to do the check now: fix whatever is stopping the cycle on main, trigger a cycle, "
-    "and confirm the item moves.",
-    "A second thread is fixing the cause in dzackgarza/ai. The rule it adds: an agent never ends a turn "
-    "with its own pending check. It runs the check now, or sets a timed trigger that runs it.",
-    "T194 is being removed. The inventory thread is deleting the live-Sage reconciliation and the gates it "
-    "put on the classification tasks, and then going on to classification.",
-)
-SPEC_DECIDED_ESCALATION = (
-    "No formal010 unit is complete; none can start yet.\n\n"
-    "The whole feature is gated on T014. T014 uses the core recording release that ai-review-ci feature000 "
-    "T009 publishes, and that release doesn't exist yet.\n\n"
-    "- **Open question for Zack:** AGENTS.md says that for cas-dsl work, \"do not require a whole unrelated "
-    "category, corpus sweep, tooling programme or release\". But tasks.md holds T001, the first mathematics, "
-    "until QC T009, and QC T009 needs a natively built, instrumented Lean 4.37.0-rc2. The approved plan "
-    "doesn't let an execution worker reorder tasks.\n\n"
-    "Nothing was committed."
-)
 REPLIES = {"process-narration.py": NARRATED, "unfinished-work.py": STOPPED_EARLY}
 STATE = tempfile.TemporaryDirectory()
 
@@ -144,7 +114,7 @@ class StopHookTest(unittest.TestCase):
                     self.assertEqual(hook_output(script, uuid.uuid4().hex, stop_hook_active=False, reply=reply), "")
 
     def test_reply_with_open_work_gets_the_unfinished_work_prompt(self) -> None:
-        for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED, PENDING_CHECK):
+        for reply in (OPEN_ITEMS, MID_WORK, LEFT_UNTRACKED):
             with self.subTest(reply=reply):
                 output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
@@ -154,18 +124,6 @@ class StopHookTest(unittest.TestCase):
             with self.subTest(reply=reply):
                 output = json.loads(hook_output("process-narration.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
                 self.assertIn("additionalContext", output["hookSpecificOutput"])
-
-    def test_progress_or_steering_report_gets_the_narration_prompt(self) -> None:
-        for reply in (PROGRESS_REPORT, *STEERING_REPORTS):
-            with self.subTest(reply=reply):
-                output = json.loads(hook_output("process-narration.py", uuid.uuid4().hex, stop_hook_active=False, reply=reply))
-                self.assertIn("additionalContext", output["hookSpecificOutput"])
-
-    def test_question_a_governing_document_decides_gets_the_unfinished_work_prompt(self) -> None:
-        output = json.loads(
-            hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=SPEC_DECIDED_ESCALATION)
-        )
-        self.assertIn("AGENTS.md", output["hookSpecificOutput"]["additionalContext"])
 
     def test_reply_that_says_the_agent_stopped_gets_the_unfinished_work_prompt(self) -> None:
         output = json.loads(hook_output("unfinished-work.py", uuid.uuid4().hex, stop_hook_active=False, reply=STOPPED_EARLY))

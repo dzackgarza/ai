@@ -2,9 +2,9 @@ schema_version: '1.0'
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.1.1
-  description: Mathematical statement and definition work releases an independently reviewed, native-checked and
-    published proposition to a separate proof workflow; other domains retain existing planning.
+  version: 3.0.3
+  description: Mathematical statement and definition work releases an independently reviewed, native-checked
+    and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -92,9 +92,9 @@ inputs:
 steps:
 - id: mathematical-statement-route
   type: if
-  condition: '{{ inputs.domain == ''mathematical-research'' or inputs.domain == ''lean-formalization'' or inputs.domain
-    == ''mathematical-computation'' or inputs.domain == ''qual-corpus'' or inputs.domain == ''lattice-records''
-    or inputs.domain == ''research-contract'' }}'
+  condition: '{{ inputs.domain == ''mathematical-research'' or inputs.domain == ''lean-formalization''
+    or inputs.domain == ''mathematical-computation'' or inputs.domain == ''qual-corpus'' or inputs.domain
+    == ''lattice-records'' or inputs.domain == ''research-contract'' }}'
   then:
   - id: capture-mathematical-plan
     type: shell
@@ -102,23 +102,24 @@ steps:
     timeout: 120
     output_format: json
     env:
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_PLAN: '{{ inputs.plan_revision }}'
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_ROLE: planner
       REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-      REVIEW_TASKS: '{{ inputs.task_ids }}'
       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-    run: |-
-      set -eu
+      REVIEW_ROLE: planner
+      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+      REVIEW_DOMAIN: '{{ inputs.domain }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+      REVIEW_TASKS: '{{ inputs.task_ids }}'
+      REVIEW_PLAN: '{{ inputs.plan_revision }}'
+    run: 'set -eu
+
 
       helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
-      printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"
+
+      printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"'
   - id: bind-lean-statement
     type: shell
     strict: true
@@ -126,19 +127,20 @@ steps:
     output_format: json
     env:
       NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: |-
-      set -eu
-      "$HOME/ai/scripts/speckit-flow" statement-inputs "$NATIVE_RUN_ID"
-  - steps:
+    run: 'set -eu
+
+      "$HOME/ai/scripts/speckit-flow" statement-inputs "$NATIVE_RUN_ID"'
+  - id: statement-fidelity
+    type: do-while
+    condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
+    max_iterations: 5
+    steps:
     - id: formalize-statement
       type: gate
       verdict_input: formalize_statement_result
       message: |-
         Start by opening the assigned primary statement and the bound Lean project. Work on the first
-        missing definition or declaration now. Keep this gate open while working on your own definitions
-        or awaiting an assigned construction. A native block disables the child's binding and verification.
-        Use it only for a genuine external obstacle. Define local prerequisites in the statement module
-        yourself. Delegate only to a separate importable module. Before delegating, record it in this run's
+        missing definition or declaration now. Before delegating a construction, record it in this run's
         premises.json under constructions, keyed by fully qualified declaration. Give module, source locator
         (source), complete Lean type (type) and exact consuming expression (consumer). Use an empty object
         for constructions only when nothing was delegated. Preserve the assignments when recording premises.
@@ -185,44 +187,43 @@ steps:
       timeout: 120
       output_format: json
       env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_ROLE: planner
         REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
+        REVIEW_ROLE: planner
+        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+        REVIEW_DOMAIN: '{{ inputs.domain }}'
+        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        REVIEW_TASKS: '{{ inputs.task_ids }}'
+        REVIEW_PLAN: '{{ inputs.plan_revision }}'
+      run: 'set -eu
+
 
         helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - freeze "$REVIEW_RUN_ID"
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - freeze "$REVIEW_RUN_ID"'
     - id: check-lean-statement
       type: shell
       strict: true
       timeout: 600
       output_format: json
       env:
-        LEAN_MODULE: '{{ steps.bind-lean-statement.output.data.statement_module }}'
-        LEAN_PROJECT: '{{ steps.bind-lean-statement.output.data.project }}'
-        LEAN_PROPOSITION: '{{ steps.bind-lean-statement.output.data.proposition }}'
         NATIVE_RUN_ID: '{{ context.run_id }}'
+        LEAN_PROJECT: '{{ steps.bind-lean-statement.output.data.project }}'
+        LEAN_MODULE: '{{ steps.bind-lean-statement.output.data.statement_module }}'
+        LEAN_PROPOSITION: '{{ steps.bind-lean-statement.output.data.proposition }}'
       run: |-
         set -eu
         "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE" --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"
-        PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
-        import json, os, runpy, subprocess
+        python3 - <<'PYTHON'
+        import json, os, subprocess
         from pathlib import Path
         parent = os.environ["NATIVE_RUN_ID"]
         project = Path(os.environ["LEAN_PROJECT"])
         runs = Path(".specify/workflows/runs")
-        rejected = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))["rejected_self_reference"]
-        parents = {parent: json.loads((runs / parent / "state.json").read_text())}
         assigned = json.loads((runs / parent / "premises.json").read_text())["constructions"]
         if not isinstance(assigned, dict):
             raise SystemExit("Expected the constructions keyed by declaration")
@@ -230,8 +231,6 @@ steps:
         for path in runs.glob("*/state.json"):
             child = json.loads(path.read_text())
             if child["workflow_id"] != "statement-construction" or not child["inputs"]["work_unit"].startswith("construction:" + parent + ":"):
-                continue
-            if rejected(child, parents):
                 continue
             if child["status"] != "completed":
                 raise SystemExit("Finish the assigned construction " + child["run_id"])
@@ -272,61 +271,64 @@ steps:
       timeout: 600
       output_format: json
       env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_ROLE: planner
         REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
-        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
+        REVIEW_ROLE: planner
+        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+        REVIEW_DOMAIN: '{{ inputs.domain }}'
+        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        REVIEW_TASKS: '{{ inputs.task_ids }}'
+        REVIEW_PLAN: '{{ inputs.plan_revision }}'
+        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
+        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
+      run: 'set -eu
+
 
         helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - premises "$REVIEW_RUN_ID"
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - premises "$REVIEW_RUN_ID"'
     - id: prepare-statement-review
       type: shell
       strict: true
       timeout: 120
       output_format: json
       env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_ROLE: planner
         REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
-        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
+        REVIEW_ROLE: planner
+        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+        REVIEW_DOMAIN: '{{ inputs.domain }}'
+        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        REVIEW_TASKS: '{{ inputs.task_ids }}'
+        REVIEW_PLAN: '{{ inputs.plan_revision }}'
+        REVIEW_ORIGINAL_SHA: '{{ steps.retain-statement-request.output.data.sha256 }}'
+        REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-plan.output.data.workflow_revision }}'
+      run: 'set -eu
+
 
         helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID" statement
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID"
+        statement'
     - id: await-statement-review
       type: gate
       verdict_input: await_statement_review_result
-      message: 'The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}. A fresh independent
-        reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this
-        command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-statement-review.output.data.directory
-        }} review:{{ steps.prepare-statement-review.output.data.directory }} . Do not state the task, your reasoning
+      message: 'The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}.
+        A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow start
+        --workflow review --request {{ steps.prepare-statement-review.output.data.directory }} review:{{
+        steps.prepare-statement-review.output.data.directory }} . Do not state the task, your reasoning
         or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-        and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the
-        verdict; you do not choose it. The review compares P, its definitions and premises.json with the original
-        assignment and its sources; it does no proof work.'
+        and receipt.json into that directory. Advance received when receipt.json exists. The next step
+        reads the verdict; you do not choose it. The review compares P, its definitions and premises.json
+        with the original assignment and its sources; it does no proof work.'
       options:
       - reviewed
       - reject
@@ -337,30 +339,27 @@ steps:
       timeout: 120
       output_format: json
       env:
-        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-        REVIEW_DIRECTORY: '{{ steps.prepare-statement-review.output.data.directory }}'
-        REVIEW_DOMAIN: '{{ inputs.domain }}'
-        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-        REVIEW_PHASE: statement
-        REVIEW_PLAN: '{{ inputs.plan_revision }}'
-        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-        REVIEW_REQUEST_SHA: '{{ steps.prepare-statement-review.output.data.request_sha256 }}'
-        REVIEW_ROLE: planner
         REVIEW_RUN_ID: '{{ context.run_id }}'
-        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-        REVIEW_TASKS: '{{ inputs.task_ids }}'
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-      run: |-
-        set -eu
+        REVIEW_ROLE: planner
+        REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+        REVIEW_DOMAIN: '{{ inputs.domain }}'
+        REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+        REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+        REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+        REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+        REVIEW_TASKS: '{{ inputs.task_ids }}'
+        REVIEW_PLAN: '{{ inputs.plan_revision }}'
+        REVIEW_DIRECTORY: '{{ steps.prepare-statement-review.output.data.directory }}'
+        REVIEW_REQUEST_SHA: '{{ steps.prepare-statement-review.output.data.request_sha256 }}'
+        REVIEW_PHASE: statement
+      run: 'set -eu
+
 
         helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
 
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"
-    id: statement-fidelity
-    type: do-while
-    condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
-    max_iterations: 5
+
+        printf ''%s\n'' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"'
   - id: require-reviewed-statement
     type: if
     condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
@@ -368,26 +367,21 @@ steps:
     - id: statement-not-accepted
       type: shell
       strict: true
-      run: printf '%s\n' 'The original mathematical statement has not passed independent fidelity review' >&2; exit
-        1
+      run: printf '%s\n' 'The original mathematical statement has not passed independent fidelity review'
+        >&2; exit 1
   - id: publish-statement
     type: gate
     verdict_input: publish_statement_result
-    message: Publish the exact independently reviewed Lean statement and its owned source dependencies at the lean-categories
-      owner on origin/main. Preserve the reviewed proposition and definitions. Commit the actual source and project
-      inputs, including the actual dependency manifest, and publish through the repository's authorized contribution
-      path. Apply the Literature Links publication procedure to the source units and definitions just accepted by
-      statement review. Publish their correspondence annotations at their existing mathematical owner, with the
-      actual committed Lean revision and no claim that an unproved P is proved. Apply Research preservation in AGENTS.global.md
-      and the runbook Durable context and attributable work to the established source findings, definition comparisons
-      and mathematical obstructions from this assignment. Preserve them in their maintained source owners, not solely
-      in the issue or private run. Do not substitute a status document or a review receipt for the Lean source.
-      The next native step recompiles committed source privately, compares its export with the reviewed proposition
-      and verifies actual main reachability. The completed producer's reviewed exports will be the unchanged input
-      to the separate proof/disproof workflow. Write proof.json in .specify/workflows/runs/{{ context.run_id }}/
-      with exactly two strings, solution_module (the Lean module in this project where the proof author will define
-      theorem result for P or Not P) and budget (the permitted number of submitted candidates, 1 through 20). Preserve
-      the original assignment. If validation fails, correct that file and resume this run.
+    message: Publish the exact independently reviewed Lean statement and its owned source dependencies
+      at the lean-categories owner on origin/main. Preserve the reviewed proposition and definitions.
+      Commit the actual source and project inputs, including the actual dependency manifest, and publish
+      through the repository's authorized contribution path. Apply the Literature Links publication procedure
+      to the source units and definitions just accepted by statement review. Publish their correspondence
+      annotations at their existing mathematical owner, with the actual committed Lean revision and no
+      claim that an unproved P is proved. Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work to the established source findings, definition comparisons and mathematical obstructions from this assignment. Preserve them in their maintained source owners, not solely in the issue or private run. Do not substitute a status document or a review receipt for
+      the Lean source. The next native step recompiles committed source privately, compares its export
+      with the reviewed proposition and verifies actual main reachability. The completed producer's reviewed
+      exports will be the unchanged input to the separate proof/disproof workflow.
     options:
     - submitted
     - reject
@@ -399,17 +393,9 @@ steps:
     output_format: json
     env:
       NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: |-
-      set -eu
-      "$HOME/ai/scripts/speckit-flow" statement-publication "$NATIVE_RUN_ID"
-  - id: record-proof-assignment
-    type: shell
-    strict: true
-    timeout: 120
-    output_format: json
-    env:
-      NATIVE_RUN_ID: '{{ context.run_id }}'
-    run: '"$HOME/ai/scripts/speckit-flow" proof-assignment "$NATIVE_RUN_ID"'
+    run: 'set -eu
+
+      "$HOME/ai/scripts/speckit-flow" statement-publication "$NATIVE_RUN_ID"'
   else:
   - id: capture-baseline
     type: shell
@@ -417,29 +403,31 @@ steps:
     timeout: 120
     output_format: json
     env:
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_ROLE: planner
       REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-    run: |-
-      set -eu
+      REVIEW_ROLE: planner
+      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+      REVIEW_DOMAIN: '{{ inputs.domain }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+    run: 'set -eu
+
       helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-      python3 -c "$helper" capture "$REVIEW_RUN_ID"
+
+      python3 -c "$helper" capture "$REVIEW_RUN_ID"'
   - id: intake
     type: gate
     verdict_input: intake_result
-    message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read the separately
-      authorized original planning assignment, actual constitution, existing spec, plan, tasks, task order, issue
-      and primary sources; record the original request and source locators in private request.md before editing.
-      Preserve predecessor evidence and all original requirements. If existing approved tasks are ready, the allocator
-      uses them directly rather than assigning planning. Planning changes only its assigned artifacts and existing
-      ordering authority. Set SPECIFY_FEATURE_DIRECTORY to the bound feature_directory and SPECIFY_FEATURE_NO_PERSIST=1
-      for every native planning command; never let the active feature pointer choose a different feature.
+    message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read
+      the separately authorized original planning assignment, actual constitution, existing spec, plan,
+      tasks, task order, issue and primary sources; record the original request and source locators in
+      private request.md before editing. Preserve predecessor evidence and all original requirements.
+      If existing approved tasks are ready, the allocator uses them directly rather than assigning planning.
+      Planning changes only its assigned artifacts and existing ordering authority. Set SPECIFY_FEATURE_DIRECTORY
+      to the bound feature_directory and SPECIFY_FEATURE_NO_PERSIST=1 for every native planning command;
+      never let the active feature pointer choose a different feature.
     options:
     - grounded
     - reject
@@ -450,34 +438,51 @@ steps:
     timeout: 120
     output_format: json
     env:
-      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-      REVIEW_DOMAIN: '{{ inputs.domain }}'
-      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-      REVIEW_ROLE: planner
       REVIEW_RUN_ID: '{{ context.run_id }}'
-      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-    run: |-
-      set -eu
+      REVIEW_ROLE: planner
+      REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+      REVIEW_DOMAIN: '{{ inputs.domain }}'
+      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+      REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+      REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+      REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+    run: 'set -eu
+
       helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-      python3 -c "$helper" freeze "$REVIEW_RUN_ID"
-  - steps:
-    - steps:
+
+      python3 -c "$helper" freeze "$REVIEW_RUN_ID"'
+  - id: planning-loop
+    type: do-while
+    condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+      == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+      == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
+      == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
+      == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
+      == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
+    max_iterations: 5
+    steps:
+    - id: design-loop
+      type: do-while
+      condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+        == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+        == ''accepted'')) }}'
+      max_iterations: 5
+      steps:
       - id: design
         type: gate
         verdict_input: design_result
-        message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Read the
-          original owner requirement, source authority, applicable domain planning standard and existing accepted
-          design. For new/changed design perform the actual source/ordinary-use/prior-art and mathematical design
-          work in the feature's research/design artifacts. Retain a sound unchanged previously reviewed design with
-          its actual review locator; do not redo it for a task-only repair. An outstanding redesign or repair_design
-          verdict, or a design-review repair finding, invalidates prior acceptance of that design. Correct the actual
-          design and submit it for independent review; retained does not release a rejected design. No product implementation.
-          Record only attributable commits, in history order, one SHA per line in this native run's commits.txt
-          (empty only for an evidence-only deliverable). Record exact source and check locators in work.md. Commit
-          the actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence
+        message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}).
+          Read the original owner requirement, source authority, applicable domain planning standard and
+          existing accepted design. For new/changed design perform the actual source/ordinary-use/prior-art
+          and mathematical design work in the feature's research/design artifacts. Retain a sound unchanged
+          previously reviewed design with its actual review locator; do not redo it for a task-only repair.
+          An outstanding redesign or repair_design verdict, or a design-review repair finding, invalidates
+          prior acceptance of that design. Correct the actual design and submit it for independent review;
+          retained does not release a rejected design. No product implementation. Record only attributable
+          commits, in history order, one SHA per line in this native run's commits.txt (empty only for
+          an evidence-only deliverable). Record exact source and check locators in work.md. Commit the
+          actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence
           and actual checkpoints.
         options:
         - retained
@@ -486,8 +491,8 @@ steps:
         on_reject: retry
       - id: review-new-design
         type: if
-        condition: '{{ steps.design.output.choice == ''submitted'' or steps.review-design.output.data.verdict ==
-          ''repair'' or steps.review-spec.output.data.verdict == ''redesign'' or steps.review-plan.output.data.verdict
+        condition: '{{ steps.design.output.choice == ''submitted'' or steps.review-design.output.data.verdict
+          == ''repair'' or steps.review-spec.output.data.verdict == ''redesign'' or steps.review-plan.output.data.verdict
           == ''repair_design'' }}'
         then:
         - id: prepare-design-review
@@ -496,31 +501,32 @@ steps:
           timeout: 120
           output_format: json
           env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_ROLE: planner
             REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
+            REVIEW_ROLE: planner
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
             helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" prepare "$REVIEW_RUN_ID" design
+
+            python3 -c "$helper" prepare "$REVIEW_RUN_ID" design'
         - id: await-design-review
           type: gate
           verdict_input: await_design_review_result
-          message: 'The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}. A fresh
-            independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout.
-            Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-design-review.output.data.directory
-            }} review:{{ steps.prepare-design-review.output.data.directory }} . Do not state the task, your reasoning
-            or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-            and receipt.json into that directory. Advance received when receipt.json exists. The next step reads
-            the verdict; you do not choose it.'
+          message: 'The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}.
+            A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow
+            start --workflow review --request {{ steps.prepare-design-review.output.data.directory }}
+            review:{{ steps.prepare-design-review.output.data.directory }} . Do not state the task, your
+            reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
+            verdict.json and receipt.json into that directory. Advance received when receipt.json exists.
+            The next step reads the verdict; you do not choose it.'
           options:
           - received
           - reject
@@ -531,49 +537,52 @@ steps:
           timeout: 120
           output_format: json
           env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DIRECTORY: '{{ steps.prepare-design-review.output.data.directory }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_PHASE: design
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_REQUEST_SHA: '{{ steps.prepare-design-review.output.data.request_sha256 }}'
-            REVIEW_ROLE: planner
             REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
+            REVIEW_ROLE: planner
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-design-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-design-review.output.data.request_sha256 }}'
+            REVIEW_PHASE: design
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
             helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" consume "$REVIEW_DIRECTORY"
-      id: design-loop
-      type: do-while
-      condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
-        == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
-        == ''accepted'')) }}'
-      max_iterations: 5
+
+            python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
     - id: design-is-ready
       type: if
-      condition: '{{ ((steps.review-new-design.output.condition_result == false and steps.design.output.choice ==
-        ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
+      condition: '{{ ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
+        == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
         == ''accepted'')) }}'
       then:
-      - steps:
+      - id: spec-loop
+        type: do-while
+        condition: '{{ not ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
+          == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
+          == ''accepted'')) and not (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
+          == ''redesign'') }}'
+        max_iterations: 5
+        steps:
         - id: specify
           type: gate
           verdict_input: specify_result
-          message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Run speckit-specify
-            for the actual authorized feature against the accepted design, including its requirements checklist.
-            Preserve the exact mathematical or ordinary user-facing behavior, original acceptance and IDs. Retain
-            unchanged previously independently approved specification with actual review locator; if prior findings
-            require specification repair, perform it. A repaired design or an outstanding repair_spec, repair_design,
-            redesign or spec-review repair finding requires independent review of the affected specification; retained
-            does not release it. A new design requires actual design acceptance before specification. Record only
-            attributable commits, in history order, one SHA per line in this native run's commits.txt (empty only
-            for an evidence-only deliverable). Record exact source and check locators in work.md. Commit the actual
-            candidate before requesting review. Preserve unrelated dirty work, earlier accepted evidence and actual
-            checkpoints.
+          message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}).
+            Run speckit-specify for the actual authorized feature against the accepted design, including
+            its requirements checklist. Preserve the exact mathematical or ordinary user-facing behavior,
+            original acceptance and IDs. Retain unchanged previously independently approved specification
+            with actual review locator; if prior findings require specification repair, perform it. A
+            repaired design or an outstanding repair_spec, repair_design, redesign or spec-review repair
+            finding requires independent review of the affected specification; retained does not release
+            it. A new design requires actual design acceptance before specification. Record only attributable
+            commits, in history order, one SHA per line in this native run's commits.txt (empty only for
+            an evidence-only deliverable). Record exact source and check locators in work.md. Commit the
+            actual candidate before requesting review. Preserve unrelated dirty work, earlier accepted
+            evidence and actual checkpoints.
           options:
           - retained
           - submitted
@@ -592,31 +601,32 @@ steps:
             timeout: 120
             output_format: json
             env:
-              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-              REVIEW_DOMAIN: '{{ inputs.domain }}'
-              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-              REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
-              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-              REVIEW_ROLE: planner
               REVIEW_RUN_ID: '{{ context.run_id }}'
-              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-              REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-            run: |-
-              set -eu
+              REVIEW_ROLE: planner
+              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+              REVIEW_DOMAIN: '{{ inputs.domain }}'
+              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+              REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+              REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+            run: 'set -eu
+
               helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-              python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec
+
+              python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec'
           - id: await-spec-review
             type: gate
             verdict_input: await_spec_review_result
-            message: 'The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}. A fresh
-              independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout.
-              Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-spec-review.output.data.directory
-              }} review:{{ steps.prepare-spec-review.output.data.directory }} . Do not state the task, your reasoning
-              or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-              and receipt.json into that directory. Advance received when receipt.json exists. The next step reads
-              the verdict; you do not choose it.'
+            message: 'The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}.
+              A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow
+              start --workflow review --request {{ steps.prepare-spec-review.output.data.directory }}
+              review:{{ steps.prepare-spec-review.output.data.directory }} . Do not state the task, your
+              reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
+              verdict.json and receipt.json into that directory. Advance received when receipt.json exists.
+              The next step reads the verdict; you do not choose it.'
             options:
             - received
             - reject
@@ -627,29 +637,23 @@ steps:
             timeout: 120
             output_format: json
             env:
-              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-              REVIEW_DIRECTORY: '{{ steps.prepare-spec-review.output.data.directory }}'
-              REVIEW_DOMAIN: '{{ inputs.domain }}'
-              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-              REVIEW_PHASE: spec
-              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-              REVIEW_REQUEST_SHA: '{{ steps.prepare-spec-review.output.data.request_sha256 }}'
-              REVIEW_ROLE: planner
               REVIEW_RUN_ID: '{{ context.run_id }}'
-              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-            run: |-
-              set -eu
+              REVIEW_ROLE: planner
+              REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+              REVIEW_DOMAIN: '{{ inputs.domain }}'
+              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+              REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+              REVIEW_DIRECTORY: '{{ steps.prepare-spec-review.output.data.directory }}'
+              REVIEW_REQUEST_SHA: '{{ steps.prepare-spec-review.output.data.request_sha256 }}'
+              REVIEW_PHASE: spec
+              REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+              REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+            run: 'set -eu
+
               helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-              python3 -c "$helper" consume "$REVIEW_DIRECTORY"
-        id: spec-loop
-        type: do-while
-        condition: '{{ not ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
-          == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-          == ''accepted'')) and not (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-          == ''redesign'') }}'
-        max_iterations: 5
+
+              python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
       - id: spec-is-ready
         type: if
         condition: '{{ ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
@@ -659,20 +663,21 @@ steps:
         - id: prepare-tasks
           type: gate
           verdict_input: prepare_tasks_result
-          message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Apply only
-            the relevant native speckit-plan, speckit-checklist, speckit-tasks and speckit-analyze commands and
-            required hooks. Repair the affected artifact and its dependent planning artifacts; do not regenerate
-            accepted research/spec/plan on a task-order-only finding. Write exact mathematical or product tasks,
-            source locators, actual prerequisites, prescribed method or scoped investigation, focused proof and
-            full acceptance at their actual feature and ordering owner. Do not invent another queue or order. Do
-            not author implementation or solve the future research task. Record only attributable commits, in history
-            order, one SHA per line in this native run's commits.txt (empty only for an evidence-only deliverable).
-            Record exact source and check locators in work.md. Commit the actual candidate before requesting review.
-            Preserve unrelated dirty work, earlier accepted evidence and actual checkpoints. Before a changed plan,
-            apply the global before_plan Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md;
-            apply the same command after changed tasks at after_tasks. Reuse unchanged actual hook evidence. Read
-            the shared native hook rules and actual project hooks. A task-only correction must preserve previously
-            accepted design and specification.
+          message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}).
+            Apply only the relevant native speckit-plan, speckit-checklist, speckit-tasks and speckit-analyze
+            commands and required hooks. Repair the affected artifact and its dependent planning artifacts;
+            do not regenerate accepted research/spec/plan on a task-order-only finding. Write exact mathematical
+            or product tasks, source locators, actual prerequisites, prescribed method or scoped investigation,
+            focused proof and full acceptance at their actual feature and ordering owner. Do not invent
+            another queue or order. Do not author implementation or solve the future research task. Record
+            only attributable commits, in history order, one SHA per line in this native run's commits.txt
+            (empty only for an evidence-only deliverable). Record exact source and check locators in work.md.
+            Commit the actual candidate before requesting review. Preserve unrelated dirty work, earlier
+            accepted evidence and actual checkpoints. Before a changed plan, apply the global before_plan
+            Frontier command ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md;
+            apply the same command after changed tasks at after_tasks. Reuse unchanged actual hook evidence.
+            Read the shared native hook rules and actual project hooks. A task-only correction must preserve
+            previously accepted design and specification.
           options:
           - submitted
           - reject
@@ -683,31 +688,32 @@ steps:
           timeout: 120
           output_format: json
           env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_ROLE: planner
             REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
-            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
+            REVIEW_ROLE: planner
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_ORIGINAL_SHA: '{{ steps.freeze-request.output.data.sha256 }}'
+            REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
             helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan
+
+            python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan'
         - id: await-plan-review
           type: gate
           verdict_input: await_plan_review_result
-          message: 'The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}. A fresh independent
-            reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give
-            it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-plan-review.output.data.directory
-            }} review:{{ steps.prepare-plan-review.output.data.directory }} . Do not state the task, your reasoning
-            or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json
-            and receipt.json into that directory. Advance received when receipt.json exists. The next step reads
-            the verdict; you do not choose it.'
+          message: 'The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}.
+            A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow
+            start --workflow review --request {{ steps.prepare-plan-review.output.data.directory }} review:{{
+            steps.prepare-plan-review.output.data.directory }} . Do not state the task, your reasoning
+            or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json,
+            verdict.json and receipt.json into that directory. Advance received when receipt.json exists.
+            The next step reads the verdict; you do not choose it.'
           options:
           - received
           - reject
@@ -718,34 +724,42 @@ steps:
           timeout: 120
           output_format: json
           env:
-            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-            REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
-            REVIEW_DOMAIN: '{{ inputs.domain }}'
-            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-            REVIEW_PHASE: plan
-            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-            REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
-            REVIEW_ROLE: planner
             REVIEW_RUN_ID: '{{ context.run_id }}'
-            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-          run: |-
-            set -eu
+            REVIEW_ROLE: planner
+            REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+            REVIEW_DOMAIN: '{{ inputs.domain }}'
+            REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+            REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+            REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
+            REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
+            REVIEW_PHASE: plan
+            REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+            REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+          run: 'set -eu
+
             helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" consume "$REVIEW_DIRECTORY"
+
+            python3 -c "$helper" consume "$REVIEW_DIRECTORY"'
         - id: plan-is-accepted
           type: if
           condition: '{{ steps.review-plan.output.data.verdict == ''accepted'' }}'
           then:
-          - steps:
+          - id: publish-plan-loop
+            type: do-while
+            condition: '{{ not (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified
+              == true) and not (steps.publish-plan.output.choice == ''repair_result'' or (steps.publish-plan.output.choice
+              == ''submitted'' and steps.verify-plan-publication.output.data.repair_result == true)) }}'
+            max_iterations: 5
+            steps:
             - id: publish-plan
               type: gate
               verdict_input: publish_plan_result
-              message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain }}). Publish
-                only the independently accepted planning contribution at the actual owner. Preserve accepted task
-                completion and unrelated work; do not implement the feature. Record actual published planning revision
-                and review locator. If reviewed source changed, return repair_result for affected review.
+              message: Separate authorized planner for {{ inputs.feature_directory }} ({{ inputs.domain
+                }}). Publish only the independently accepted planning contribution at the actual owner.
+                Preserve accepted task completion and unrelated work; do not implement the feature. Record
+                actual published planning revision and review locator. If reviewed source changed, return
+                repair_result for affected review.
               options:
               - submitted
               - repair_result
@@ -761,36 +775,22 @@ steps:
                 timeout: 120
                 output_format: json
                 env:
-                  REVIEW_ALLOCATION: '{{ inputs.allocation }}'
-                  REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
-                  REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
-                  REVIEW_DOMAIN: '{{ inputs.domain }}'
-                  REVIEW_FEATURE: '{{ inputs.feature_directory }}'
-                  REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
-                  REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
-                  REVIEW_ROLE: planner
                   REVIEW_RUN_ID: '{{ context.run_id }}'
-                  REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                   REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
-                run: |-
-                  set -eu
+                  REVIEW_ROLE: planner
+                  REVIEW_FEATURE: '{{ inputs.feature_directory }}'
+                  REVIEW_DOMAIN: '{{ inputs.domain }}'
+                  REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
+                  REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
+                  REVIEW_DIRECTORY: '{{ steps.prepare-plan-review.output.data.directory }}'
+                  REVIEW_REQUEST_SHA: '{{ steps.prepare-plan-review.output.data.request_sha256 }}'
+                  REVIEW_AUTHORITY: '{{ inputs.plan_authority }}'
+                  REVIEW_ALLOCATION: '{{ inputs.allocation }}'
+                run: 'set -eu
+
                   helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-                  python3 -c "$helper" published "$REVIEW_DIRECTORY"
-            id: publish-plan-loop
-            type: do-while
-            condition: '{{ not (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified
-              == true) and not (steps.publish-plan.output.choice == ''repair_result'' or (steps.publish-plan.output.choice
-              == ''submitted'' and steps.verify-plan-publication.output.data.repair_result == true)) }}'
-            max_iterations: 5
-    id: planning-loop
-    type: do-while
-    condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
-      == ''retained'') or (steps.review-new-design.output.condition_result == true and steps.review-design.output.data.verdict
-      == ''accepted'')) and ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
-      == ''retained'') or (steps.review-new-spec.output.condition_result == true and steps.review-spec.output.data.verdict
-      == ''accepted'')) and steps.review-plan.output.data.verdict == ''accepted'' and (steps.publish-plan.output.choice
-      == ''submitted'' and steps.verify-plan-publication.output.data.verified == true)) }}'
-    max_iterations: 5
+
+                  python3 -c "$helper" published "$REVIEW_DIRECTORY"'
   - id: planning-not-delivered
     type: if
     condition: '{{ not (((steps.review-new-design.output.condition_result == false and steps.design.output.choice
@@ -803,4 +803,5 @@ steps:
     - id: planning-not-delivered-failure
       type: shell
       strict: true
-      run: printf '%s\n' 'Original planning obligation is not independently accepted and published' >&2; exit 1
+      run: printf '%s\n' 'Original planning obligation is not independently accepted and published' >&2;
+        exit 1

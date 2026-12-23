@@ -26,7 +26,8 @@ requirement. "Lightweight" tools that produce garbage on math are not acceptable
 | --- | --- | --- |
 | **1** | **Mistral OCR** (via [[reading-pdfs/SKILL|reading-pdfs]] skill) | **Default** — API-based, handles tables, math, scanned docs, multi-column. Check [[reading-pdfs/SKILL|reading-pdfs]] skill. |
 | **2** | **marker-pdf** | High-quality local fallback when Mistral API is unavailable. Handles math, equations, OCR, complex layouts. ~5GB install (negligible for a research system). |
-| **3** | **pymupdf** | **Garbage on math.** Only for trivial text-only PDFs where nothing else is available and equations are not needed. |
+| **3** | **Managed recipes** (`~/pdf-extraction` [[justfile/SKILL|justfile]]) | Docling / MinerU with managed environments. When neither Mistral API nor marker-pdf are suitable. |
+| **4** | **pymupdf** | **Garbage on math.** Only for trivial text-only PDFs where nothing else is available and equations are not needed. |
 
 * * *
 
@@ -63,7 +64,19 @@ complex tables, reading order. pymupdf produces garbage on all of these. The ~5G
 install is a one-time cost for correct extraction, which is the only acceptable outcome
 for research documents.
 
-### 3. Last resort: pymupdf (text-only PDFs only)
+### 3. Fallback: managed local recipes
+
+Use the managed recipes in `~/pdf-extraction` for docling/mineru extraction:
+
+```bash
+just -f ~/pdf-extraction/justfile -d ~/pdf-extraction docling document.pdf
+just -f ~/pdf-extraction/justfile -d ~/pdf-extraction mineru document.pdf
+```
+
+These manage their own environments via `uv sync`. Do not create a separate venv or
+install dependencies manually.
+
+### 4. Last resort: pymupdf (text-only PDFs only)
 
 Only when the document is purely text (no equations, no tables, no scanned pages) and
 none of the above options are available:
@@ -91,9 +104,10 @@ extract equations or LaTeX.
   scanned documents.
 
 - **Ad-hoc OCR pipelines** — do not build your own tesseract/pytesseract/pdf2image
-  pipeline. Use Mistral OCR or marker-pdf instead.
+  pipeline. Use marker-pdf or the managed recipes instead.
 
-- **Installing extraction tools manually** — use `uvx` for one-shot tools.
+- **Installing extraction tools manually** — use `uvx` for one-shot tools or the
+  `~/pdf-extraction` [[justfile/SKILL|justfile]] for managed extraction.
 
 * * *
 

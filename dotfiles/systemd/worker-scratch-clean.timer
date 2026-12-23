@@ -1,9 +1,0 @@
-[Unit]
-Description=Check one-shot worker directories hourly
-
-[Timer]
-OnCalendar=hourly
-Persistent=true
-
-[Install]
-WantedBy=timers.target

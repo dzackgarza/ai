@@ -3,11 +3,6 @@ set -euo pipefail
 
 export PATH="$HOME/.local/bin:$PATH"
 export UV_TOOL_BIN_DIR="$HOME/.local/bin"
-research_image="${OPENMATH_RESEARCH_IMAGE:-launchers}"
-case "$research_image" in
-    launchers|job) ;;
-    *) printf 'OPENMATH_RESEARCH_IMAGE must be launchers or job, not %s\n' "$research_image" >&2; exit 1 ;;
-esac
 mkdir -p "$HOME/.local/bin" "$HOME/gitclones"
 
 sync_repo() {
@@ -39,10 +34,6 @@ fi
 if ! command -v just >/dev/null; then
     uv tool install 'rust-just==1.46.0'
 fi
-
-# disk-repair moves disposable files with trash and empties them with trash-empty; the
-# orchestrator's provider check expects this launcher and version in ~/.local/bin.
-"$(dirname "${BASH_SOURCE[0]}")/install-managed-trash"
 
 if ! command -v gh >/dev/null; then
     python3 - "$HOME/.local/bin/gh" <<'PYTHON'
@@ -115,9 +106,7 @@ REPO="$HOME/ai" just -f "$ai/justfile" _install-skill-cli
 REPO="$HOME/ai" just -f "$ai/justfile" install-speckit-flow
 uv tool install --force "$HOME/gitclones/itree"
 uv tool install --force "$HOME/ai-review-ci"
-if [[ "$research_image" == launchers ]]; then
-    python3 "$HOME/gitclones/sage/docker/sage-image.py" install-launchers
-fi
+python3 "$HOME/gitclones/sage/docker/sage-image.py" install-launchers
 
 mkdir -p "$HOME/.agents" "$HOME/.config/agents"
 ln -sfnT "$ai/AGENTS.global.md" "$HOME/.agents/AGENTS.md"
@@ -132,12 +121,8 @@ specify --version
 speckit-flow --help >/dev/null
 itree --help >/dev/null
 ai-review-ci --help >/dev/null
-test "$("$HOME/.local/bin/trash" --version)" = 0.23.11.10
-trash-empty --version >/dev/null
 for skill in speckit-plan speckit-converge frontier-simplify frontier-simplify-audit frontier-simplify-review test-guidelines policy-index; do
     test -r "$(skill-cli get "$skill")"
 done
 printf 'OpenMath OS commands installed in %s. Read %s/AGENTS.global.md.\n' "$HOME/.local/bin" "$ai"
-if [[ "$research_image" == launchers ]]; then
-    python3 "$HOME/gitclones/sage/docker/sage-image.py" info >/dev/null
-fi
+python3 "$HOME/gitclones/sage/docker/sage-image.py" info >/dev/null

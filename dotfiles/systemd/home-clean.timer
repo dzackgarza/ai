@@ -1,9 +1,0 @@
-[Unit]
-Description=Run home and Sage cleanup daily
-
-[Timer]
-OnCalendar=*-*-* 04:05:00 UTC
-Persistent=true
-
-[Install]
-WantedBy=timers.target

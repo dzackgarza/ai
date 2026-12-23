@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import fcntl
-import glob
 import json
 import os
 import pwd
@@ -14,50 +13,22 @@ import sys
 import tarfile
 import tempfile
 import time
-from contextlib import contextmanager
 from pathlib import Path
 
 home = Path.home()
 uid = os.getuid()
-account_home = home == Path(pwd.getpwuid(uid).pw_dir)
 before = shutil.disk_usage(home).free
 sage = sys.argv[1:] == ["--sage"]
-failures = []
-
-
-def failed(candidate, error):
-    failures.append(candidate)
-    print(f"{candidate}: {error}", file=sys.stderr, flush=True)
-
-
-@contextmanager
-def operation(candidate):
-    try:
-        yield
-    except (OSError, subprocess.CalledProcessError) as error:
-        failed(candidate, error)
-
-
 if not sage:
-    for helper in (["worker-scratch-clean", "shm-clean"] if account_home else ["worker-scratch-clean"]):
-        with operation(helper):
-            subprocess.run([sys.executable, Path(__file__).with_name(helper)], check=True)
+    subprocess.run([sys.executable, Path(__file__).with_name("worker-scratch-clean")], check=True)
+    subprocess.run([sys.executable, Path(__file__).with_name("shm-clean")], check=True)
 scratch = Path(tempfile.gettempdir())
 cutoff = time.time() - 86400
 active = set()
-mounts = {
-    Path(os.fsdecode(line.split()[4]).replace("\\040", " ").replace("\\011", "\t")
-         .replace("\\012", "\n").replace("\\134", "\\"))
-    for line in Path("/proc/self/mountinfo").read_bytes().splitlines()
-}
 for proc in Path("/proc").glob("[0-9]*"):
     try:
         if proc.stat().st_uid != uid:
             continue
-        for arg in (proc / "cmdline").read_bytes().split(b"\0"):
-            value = arg[arg.find(b"=") + 1:] if arg.startswith(b"-") else arg
-            if value.startswith(b"/"):
-                active.add(Path(os.fsdecode(value)))
         for link in [proc / "cwd", proc / "exe", *(proc / "fd").iterdir()]:
             try:
                 active.add(Path(os.readlink(link)))
@@ -72,106 +43,6 @@ for proc in Path("/proc").glob("[0-9]*"):
     except PermissionError:
         if sage:
             raise
-
-
-def protected(path):
-    return any(ref == path or path in ref.parents for ref in active | mounts)
-
-
-def children_of(directory):
-    with operation(directory):
-        if directory.is_dir():
-            yield from directory.iterdir()
-
-
-def reclaim_home_trash(repos):
-    from trashcli.fstab.volume_listing import NoVolumesListing
-    from trashcli.parse_trashinfo.parse_path import parse_path
-    from trashcli.rm.main import RealRmFileSystemReader, RmCmd
-
-    data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
-    trash = data / "Trash"
-    info = trash / "info"
-    files = trash / "files"
-    if not info.is_dir():
-        return
-    for folder in (trash, info, files):
-        if folder.resolve(strict=True) != folder or folder.stat().st_uid != uid:
-            raise OSError(f"Invalid home Trash directory {folder}")
-
-    groups = {}
-    for record in info.iterdir():
-        if record.suffix != ".trashinfo":
-            continue
-        with operation(record):
-            if not stat.S_ISREG(record.lstat().st_mode) or record.stat().st_uid != uid:
-                raise OSError("Invalid Trash record")
-            raw = record.read_text()
-            if len(re.findall(r"^Path=", raw, re.M)) != 1:
-                raise OSError("Invalid Trash location")
-            original = Path(parse_path(raw))
-            if not original.is_absolute() or ".." in original.parts:
-                raise OSError("Invalid original path")
-            groups.setdefault(original, []).append(record)
-
-    def snapshot(original, records):
-        result = {}
-        for record in records:
-            payload = files / record.stem
-            if protected(payload) or protected(original) or protected(record):
-                return None
-            if record.is_symlink() or parse_path(record.read_text()) != str(original):
-                raise OSError(f"Changed Trash record {record}")
-            if not stat.S_ISDIR(payload.lstat().st_mode):
-                return None
-            pending = [record, payload]
-            while pending:
-                entry = pending.pop()
-                item = entry.lstat()
-                if item.st_uid != uid or item.st_dev != home.stat().st_dev:
-                    return None
-                if stat.S_ISDIR(item.st_mode):
-                    if entry.name in {".git", ".venv", ".specify"}:
-                        return None
-                    pending.extend(entry.iterdir())
-                elif not stat.S_ISREG(item.st_mode) or item.st_nlink != 1:
-                    return None
-                elif entry != record and entry.suffix not in {".bin", ".olean", ".ilean", ".o", ".pyc"}:
-                    return None
-                result[entry] = (item.st_ino, item.st_ctime_ns, item.st_blocks)
-            busy = subprocess.run(["lsof", "-t", "+D", payload], capture_output=True)
-            if busy.stderr or busy.returncode not in (0, 1):
-                raise OSError(f"Cannot inspect {payload}: {os.fsdecode(busy.stderr)}")
-            if busy.stdout or busy.returncode == 0:
-                return None
-        return result
-
-    class SelectedRecords(RealRmFileSystemReader):
-        def entries_if_dir_exists(self, path):
-            if Path(path) != info:
-                raise OSError(f"Unexpected Trash location {path}")
-            return [entry.name for entry in records]
-
-    for original, records in groups.items():
-        repo = original.parent.parent
-        if original.parent.name != ".scratch" or repo not in repos:
-            continue
-        with operation(original):
-            if not (repo / ".git").exists() or original.resolve() != original:
-                continue
-            if subprocess.check_output(["git", "-C", repo, "ls-files", "--", original.relative_to(repo)]):
-                continue
-            initial = snapshot(original, records)
-            if initial is None:
-                continue
-            command = RmCmd(dict(os.environ, XDG_DATA_HOME=str(data)), os.getuid,
-                            NoVolumesListing(), sys.stderr, SelectedRecords())
-            if snapshot(original, records) != initial:
-                raise OSError("Trash eligibility changed")
-            command.run(["trash-rm", glob.escape(str(original))], uid)
-            if command.exit_code or any(os.path.lexists(path) for path in initial):
-                raise OSError("Trash erasure incomplete")
-            print(f"Reclaimed {sum(item[2] for item in initial.values()) * 512} allocated bytes from {original}")
 
 
 def matches_review_archive(tree, archive):
@@ -258,23 +129,8 @@ def expired_tree(path):
                     return False
                 if name == ".git" and entry != path / ".git" and name in files:
                     return False
-    except OSError as error:
-        failed(path, error)
+    except OSError:
         return False
-    return True
-
-
-def disposable_entry(path):
-    info = path.lstat()
-    if stat.S_ISREG(info.st_mode):
-        return True
-    if not stat.S_ISDIR(info.st_mode) or not expired_tree(path):
-        return False
-    for base, directories, files in os.walk(path):
-        for name in directories + files:
-            mode = (Path(base) / name).lstat().st_mode
-            if name == ".git" or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
-                return False
     return True
 
 
@@ -283,9 +139,8 @@ def worktree_registration(path):
         ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-dir"],
         capture_output=True,
     )
-    result.check_returncode()
-    if len(result.stdout.splitlines()) != 2:
-        raise OSError(f"Invalid worktree registration for {path}")
+    if result.returncode != 0 or len(result.stdout.splitlines()) != 2:
+        return None
     common, registration = map(Path, map(os.fsdecode, result.stdout.splitlines()))
     if (registration.parent != common / "worktrees" or registration.resolve() != registration
             or registration.stat().st_dev != home.stat().st_dev or registration.stat().st_uid != uid):
@@ -304,24 +159,22 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
         if (path.is_symlink() or path.resolve() != path or path.stat().st_uid != uid
                 or path.stat().st_dev != home.stat().st_dev):
             return
-        if protected(path):
+        if any(item == path or path in item.parents for item in active):
             print(f"Kept {path} (in use)")
             return
         if not sage:
             probe = ["lsof", "-t", "+D", path] if path.is_dir() else ["lsof", "-t", path]
             used = subprocess.run(probe, capture_output=True)
-            if used.stderr or used.returncode not in (0, 1):
-                raise OSError(f"Cannot inspect {path}: {os.fsdecode(used.stderr)}")
-            if used.returncode == 0 or used.stdout:
+            if used.returncode != 1 or used.stderr:
+                print(f"Skipping busy or unreadable path {path}")
                 return
         subprocess.run(["trash", "--trash-dir", disposable, "--", path], check=True)
 
     def discard_worktree(path):
         try:
             record = worktree_registration(path)
-        except OSError as error:
-            failed(path, error)
-            return
+        except OSError:
+            record = None
         if record is not None:
             registration, identity = record
             if (registration / "locked").exists():
@@ -349,8 +202,7 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                         return
                 if ".git" in files:
                     linked.append(Path(base))
-        except OSError as error:
-            failed(path, error)
+        except OSError:
             return
         for tree in reversed(linked):
             if not any(other != tree and tree in other.parents and other.exists() for other in linked):
@@ -361,256 +213,225 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
     for relative in (".npm/_cacache", ".npm/_prebuilds", ".nvm/.cache",
                      ".yarn/berry/metadata", ".dartServer/.analysis-driver",
                      ".cache/go-build", ".cache/pip", ".electron-gyp", ".local/share/pnpm/store/v3/files"):
-        with operation(relative):
-            path = home / relative
-            if not sage and path.is_dir():
-                discard(path)
+        path = home / relative
+        if not sage and path.is_dir():
+            discard(path)
 
     versions = home / ".local/share/claude/versions"
-    with operation(versions):
-        selected = (home / ".local/bin/claude").resolve()
-        if selected.is_file() and selected.parent == versions and re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", selected.name):
-            selected_version = tuple(map(int, selected.name.split(".")))
-            for binary in versions.iterdir():
-                with operation(binary):
-                    if (re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", binary.name)
-                            and binary.is_file() and tuple(map(int, binary.name.split("."))) < selected_version
-                            and binary.stat().st_mtime < cutoff):
-                        discard(binary)
+    selected = (home / ".local/bin/claude").resolve()
+    if selected.is_file() and selected.parent == versions and re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", selected.name):
+        selected_version = tuple(map(int, selected.name.split(".")))
+        for binary in versions.iterdir():
+            if (re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", binary.name)
+                    and binary.is_file() and tuple(map(int, binary.name.split("."))) < selected_version
+                    and binary.stat().st_mtime < cutoff):
+                discard(binary)
 
     for path in scratch.iterdir():
-        with operation(path):
-            if path.is_symlink() or path.stat().st_uid != uid or path.stat().st_mtime >= cutoff:
-                continue
-            if sage and path.is_file() and path.name.startswith("tmp.") and path.stat().st_size < 16*2**20:
-                with path.open("rb") as f:
-                    if not f.read(256).lstrip().startswith(b"{"):
-                        continue
-                try:
-                    data = json.loads(path.read_bytes())
-                except (ValueError, UnicodeError):
+        if path.is_symlink() or path.stat().st_uid != uid or path.stat().st_mtime >= cutoff:
+            continue
+        if sage and path.is_file() and path.name.startswith("tmp.") and path.stat().st_size < 16*2**20:
+            with path.open("rb") as f:
+                if not f.read(256).lstrip().startswith(b"{"):
                     continue
-                if isinstance(data, dict) and isinstance(data.get("importArts"), dict) and isinstance(data.get("dynlibs"), list):
-                    discard(path)
-            if sage and path.is_dir() and path.name.startswith(("sage_", "jl_", "gaptempdir")) and not any(path.iterdir()):
+            try:
+                data = json.loads(path.read_bytes())
+            except (ValueError, UnicodeError):
+                continue
+            if isinstance(data, dict) and isinstance(data.get("importArts"), dict) and isinstance(data.get("dynlibs"), list):
                 discard(path)
-            if path.is_dir() and path.name.startswith(("pr-review-", "spec-audit-")) and expired_tree(path):
-                discard_scratch(path)
-            if not sage and path.exists() and disposable_entry(path):
-                discard(path)
+        if sage and path.is_dir() and path.name.startswith(("sage_", "jl_", "gaptempdir")) and not any(path.iterdir()):
+            discard(path)
+        if path.is_dir() and path.name.startswith(("pr-review-", "spec-audit-")) and expired_tree(path):
+            discard_scratch(path)
     if sage:
         downloads = Path(os.environ["ELAN_HOME"]) / "tmp"
         if downloads.is_dir() and downloads.resolve() == downloads:
             for path in downloads.iterdir():
-                with operation(path):
-                    if (not re.fullmatch(r"[a-z0-9]{16}_file", path.name) or path.is_symlink()
-                            or not path.is_file() or path.stat().st_mtime >= cutoff):
-                        continue
-                    with path.open("rb") as stream:
-                        compressed = stream.read(4) == bytes.fromhex("28 b5 2f fd")
-                    if compressed:
-                        discard(path)
+                if (not re.fullmatch(r"[a-z0-9]{16}_file", path.name) or path.is_symlink()
+                        or not path.is_file() or path.stat().st_mtime >= cutoff):
+                    continue
+                with path.open("rb") as stream:
+                    compressed = stream.read(4) == bytes.fromhex("28 b5 2f fd")
+                if compressed:
+                    discard(path)
 
     for folder in (scratch / "opencode", *scratch.glob("spec-audit-*"), *scratch.glob("pr-review-*")):
-        with operation(folder):
-            if not folder.is_dir() or folder.resolve() != folder or folder.stat().st_uid != uid:
+        if not folder.is_dir() or folder.resolve() != folder or folder.stat().st_uid != uid:
+            continue
+        if any(item == folder or folder in item.parents for item in active):
+            continue
+        for project in folder.iterdir():
+            venv = project / ".venv"
+            config = venv / "pyvenv.cfg"
+            if (project.resolve() == project and not (project / ".git").exists() and config.is_file()
+                    and not config.is_symlink() and config.stat().st_mtime < cutoff
+                    and "uv = " in config.read_text() and (venv / "bin/activate").is_file()
+                    and all(entry.name in {"bin", "include", "lib", "lib64", "share", "pyvenv.cfg",
+                                           ".gitignore", "CACHEDIR.TAG", ".lock"} for entry in venv.iterdir())):
+                discard(venv)
+            if (project.is_dir() and project.stat().st_mtime < cutoff
+                    and matches_review_archive(project, folder / (project.name + ".tar.gz"))):
+                discard(project)
+        for path in folder.glob("*.json"):
+            if path.is_symlink() or path.stat().st_mtime >= cutoff or path.stat().st_size > 32*2**20:
                 continue
-            if any(item == folder or folder in item.parents for item in active):
+            try:
+                snapshot = json.loads(path.read_bytes())
+            except (ValueError, UnicodeError):
                 continue
-            for project in folder.iterdir():
-                with operation(project):
-                    venv = project / ".venv"
-                    config = venv / "pyvenv.cfg"
-                    if (project.resolve() == project and not (project / ".git").exists() and config.is_file()
-                            and not config.is_symlink() and config.stat().st_mtime < cutoff
-                            and "uv = " in config.read_text() and (venv / "bin/activate").is_file()
-                            and all(entry.name in {"bin", "include", "lib", "lib64", "share", "pyvenv.cfg",
-                                                   ".gitignore", "CACHEDIR.TAG", ".lock"} for entry in venv.iterdir())):
-                        discard(venv)
-                    if (project.is_dir() and project.stat().st_mtime < cutoff
-                            and matches_review_archive(project, folder / (project.name + ".tar.gz"))):
-                        discard(project)
-            for path in folder.glob("*.json"):
-                with operation(path):
-                    if path.is_symlink() or path.stat().st_mtime >= cutoff or path.stat().st_size > 32*2**20:
-                        continue
-                    try:
-                        snapshot = json.loads(path.read_bytes())
-                    except (ValueError, UnicodeError):
-                        continue
-                    if (isinstance(snapshot, dict) and isinstance(snapshot.get("tree"), list)
-                            and str(snapshot.get("url", "")).startswith("https://api.github.com/repos/")
-                            and re.fullmatch("[0-9a-f]{40}", str(snapshot.get("sha", "")))):
-                        discard(path)
+            if (isinstance(snapshot, dict) and isinstance(snapshot.get("tree"), list)
+                    and str(snapshot.get("url", "")).startswith("https://api.github.com/repos/")
+                    and re.fullmatch("[0-9a-f]{40}", str(snapshot.get("sha", "")))):
+                discard(path)
     cron_log = scratch / "opencode/openmath-orchestrator-cron.log"
-    with operation(cron_log):
-        if cron_log.is_file() and cron_log.stat().st_mtime < cutoff:
-            discard(cron_log)
+    if cron_log.is_file() and cron_log.stat().st_mtime < cutoff:
+        discard(cron_log)
 
     pytest_root = scratch / f"pytest-of-{pwd.getpwuid(uid).pw_name}"
-    with operation(pytest_root):
-        if pytest_root.is_dir() and not pytest_root.is_symlink() and pytest_root.stat().st_uid == uid:
-            for run in pytest_root.iterdir():
-                with operation(run):
-                    if (re.fullmatch(r"pytest-[0-9]+", run.name) and run.is_dir()
-                            and not run.is_symlink() and expired_tree(run)):
-                        discard(run)
+    if pytest_root.is_dir() and not pytest_root.is_symlink() and pytest_root.stat().st_uid == uid:
+        for run in pytest_root.iterdir():
+            if (re.fullmatch(r"pytest-[0-9]+", run.name) and run.is_dir()
+                    and not run.is_symlink() and expired_tree(run)):
+                discard(run)
 
     for directory, children, files in os.walk(scratch):
-        with operation(directory):
-            path = Path(directory)
-            if re.fullmatch(r"\.clean-[a-z0-9_]{8}", path.name) and "files" in children:
+        path = Path(directory)
+        if re.fullmatch(r"\.clean-[a-z0-9_]{8}", path.name) and "files" in children:
+            children.clear()
+            continue
+        if path == scratch:
+            continue
+        marker = path / ".git"
+        bare = ".git" not in children and "HEAD" in files and "objects" in children and "refs" in children
+        if bare or ".git" in children or ".git" in files:
+            gitdir = path if bare else marker
+            if path.resolve() == path and not gitdir.is_symlink() and expired_tree(path):
+                if gitdir.is_file():
+                    discard_worktree(path)
+                elif gitdir.is_dir():
+                    result = subprocess.run(["git", "--git-dir", gitdir, "rev-parse", "--is-bare-repository"],
+                                            capture_output=True)
+                    registrations = gitdir / "worktrees"
+                    if (result.returncode == 0 and (not bare or result.stdout.strip() == b"true")
+                            and not (registrations.is_dir() and any(registrations.iterdir()))):
+                        discard(path)
+            if not path.exists():
                 children.clear()
                 continue
-            if path == scratch:
-                continue
-            marker = path / ".git"
-            bare = ".git" not in children and "HEAD" in files and "objects" in children and "refs" in children
-            if bare or ".git" in children or ".git" in files:
-                gitdir = path if bare else marker
-                if path.resolve() == path and not gitdir.is_symlink() and expired_tree(path):
-                    if gitdir.is_file():
-                        discard_worktree(path)
-                    elif gitdir.is_dir():
-                        result = subprocess.run(["git", "--git-dir", gitdir, "rev-parse", "--is-bare-repository"],
-                                                capture_output=True)
-                        registrations = gitdir / "worktrees"
-                        if (result.returncode == 0 and (not bare or result.stdout.strip() == b"true")
-                                and not (registrations.is_dir() and any(registrations.iterdir()))):
-                            discard(path)
-                if not path.exists():
-                    children.clear()
-                    continue
-            if ".git" in children:
-                children.remove(".git")
+        if ".git" in children:
+            children.remove(".git")
 
     checkouts = home / "gitclones"
     volumes = home / ".local/share/docker/volumes"
     sage_sources = [volumes / volume / "_data" for volume in ("sage-repos", "sage-tree")]
     repos = {home / "ai", home / "ai-review-ci"}
-    for path in children_of(checkouts):
-        with operation(path):
-            if stat.S_ISDIR(path.stat().st_mode):
-                repos.add(path.resolve(strict=True))
+    if checkouts.is_dir():
+        repos.update(path.resolve() for path in checkouts.iterdir() if path.is_dir())
+    if checkouts.is_dir():
+        for path in checkouts.iterdir():
             if re.fullmatch(r"hourly-issue-.+-[0-9]+-[0-9]{8}", path.name):
                 discard_scratch(path)
     for volume in sage_sources:
-        for path in children_of(volume):
-            with operation(path):
-                if (path / ".scratch").is_dir():
-                    repos.add(path)
-    if not sage:
-        with operation("home Trash"):
-            reclaim_home_trash(repos)
+        if volume.is_dir():
+            repos.update(path for path in volume.iterdir() if (path / ".scratch").is_dir())
     for repo in sorted(repos):
-        with operation(repo):
-            if not repo.is_dir() or repo.stat().st_dev != home.stat().st_dev or not (repo / ".git").exists():
+        if not repo.is_dir() or repo.stat().st_dev != home.stat().st_dev or not (repo / ".git").exists():
+            continue
+        folder = repo / ".scratch"
+        if folder.is_dir() and folder.resolve() == folder:
+            for entry in folder.iterdir():
+                if entry.is_dir():
+                    discard_scratch(entry)
+                elif entry.is_file():
+                    discard(entry)
+            if not any(folder.iterdir()):
+                discard(folder)
+        trees = subprocess.check_output(["git", "-C", repo, "worktree", "list", "--porcelain", "-z"])
+        paths = [Path(os.fsdecode(field[9:])) for field in trees.split(b"\0") if field.startswith(b"worktree ")]
+        for tree in paths:
+            if not tree.is_dir() or tree.stat().st_dev != home.stat().st_dev:
                 continue
-            folder = repo / ".scratch"
-            if folder.is_dir() and folder.resolve() == folder:
-                for entry in folder.iterdir():
-                    with operation(entry):
-                        if entry.is_dir():
-                            discard_scratch(entry)
-                        elif entry.is_file():
-                            discard(entry)
-                if not any(folder.iterdir()):
-                    discard(folder)
-            trees = subprocess.check_output(["git", "-C", repo, "worktree", "list", "--porcelain", "-z"])
-            paths = [Path(os.fsdecode(field[9:])) for field in trees.split(b"\0") if field.startswith(b"worktree ")]
-            for tree in paths:
-                with operation(tree):
-                    if not tree.is_dir() or tree.stat().st_dev != home.stat().st_dev:
+            in_sage_volume = any(tree.resolve().is_relative_to(root) for root in sage_sources)
+            for base, dirs, _ in os.walk(tree):
+                if Path(base) != tree and (Path(base) / ".git").exists():
+                    dirs.clear()
+                    continue
+                names = set(dirs) & {".mypy_cache", ".ruff_cache", ".pytest_cache"}
+                dirs[:] = [d for d in dirs if d not in names and d not in
+                           (".git", ".lake", ".venv", "node_modules", "target", "__pycache__")]
+                for name in names:
+                    path = Path(base) / name
+                    tag = path / "CACHEDIR.TAG"
+                    if path.is_symlink() or not tag.is_file() or tag.is_symlink():
                         continue
-                    in_sage_volume = any(tree.resolve().is_relative_to(root) for root in sage_sources)
-                    for base, dirs, _ in os.walk(tree):
-                        if Path(base) != tree and (Path(base) / ".git").exists():
-                            dirs.clear()
-                            continue
-                        names = set(dirs) & {".mypy_cache", ".ruff_cache", ".pytest_cache"}
-                        dirs[:] = [d for d in dirs if d not in names and d not in
-                                   (".git", ".lake", ".venv", "node_modules", "target", "__pycache__")]
-                        for name in names:
-                            with operation(Path(base) / name):
-                                path = Path(base) / name
-                                tag = path / "CACHEDIR.TAG"
-                                if path.is_symlink() or not tag.is_file() or tag.is_symlink():
-                                    continue
-                                with tag.open("rb") as stream:
-                                    signature = stream.read(43)
-                                if signature != b"Signature: 8a477f597d28d172789f06886806bc55":
-                                    continue
-                                if in_sage_volume and recently_used_cache(path):
-                                    continue
-                                tracked = subprocess.check_output(["git", "-C", tree, "ls-files", "--", path.relative_to(tree)])
-                                if not tracked:
-                                    discard(path)
+                    with tag.open("rb") as stream:
+                        signature = stream.read(43)
+                    if signature != b"Signature: 8a477f597d28d172789f06886806bc55":
+                        continue
+                    if in_sage_volume and recently_used_cache(path):
+                        continue
+                    tracked = subprocess.check_output(["git", "-C", tree, "ls-files", "--", path.relative_to(tree)])
+                    if not tracked:
+                        discard(path)
 
     tsx = Path(tempfile.gettempdir()) / f"tsx-{uid}"
-    with operation(tsx):
-        if tsx.is_dir() and not tsx.is_symlink() and tsx.stat().st_uid == uid:
-            modules = [p for p in tsx.iterdir() if re.fullmatch(r"[0-9]+-[0-9a-f]{40}", p.name)
-                       and p.is_file() and not p.is_symlink() and p.stat().st_uid == uid
-                       and p.stat().st_mtime < cutoff and p not in active]
-            for start in range(0, len(modules), 128):
-                with operation(tsx):
-                    subprocess.run(["trash", "--trash-dir", disposable, "--", *modules[start:start + 128]], check=True)
-    with operation(disposable):
-        empty = ["trash-empty", "--trash-dir", disposable, "-f"]
-        rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
-        if not sage and account_home and rootless_pid.is_file():
-            pid = rootless_pid.read_text().strip()
-            empty = ["nsenter", "--target", pid, "--user", "--", *empty]
-        subprocess.run(empty, check=True)
+    if tsx.is_dir() and not tsx.is_symlink() and tsx.stat().st_uid == uid:
+        modules = [p for p in tsx.iterdir() if re.fullmatch(r"[0-9]+-[0-9a-f]{40}", p.name)
+                   and p.is_file() and not p.is_symlink() and p.stat().st_uid == uid
+                   and p.stat().st_mtime < cutoff and p not in active]
+        for start in range(0, len(modules), 128):
+            subprocess.run(["trash", "--trash-dir", disposable, "--", *modules[start:start + 128]], check=True)
+    empty = ["trash-empty", "--trash-dir", disposable, "-f"]
+    rootless_pid = Path(f"/run/user/{uid}/dockerd-rootless/child_pid")
+    if not sage and rootless_pid.is_file():
+        pid = rootless_pid.read_text().strip()
+        empty = ["nsenter", "--target", pid, "--user", "--", *empty]
+    subprocess.run(empty, check=True)
 
 if sage:
     for repo in sorted(Path("/repos").iterdir()):
-        with operation(repo):
-            if repo.is_symlink() or (repo / ".git").is_symlink() or not (repo / ".git").is_dir():
-                continue
-            git = ["git", "-C", repo, "-c", "pack.threads=1"]
-            counts = subprocess.check_output([*git, "count-objects", "-v"], text=True)
-            objects = dict(line.split(": ", 1) for line in counts.splitlines())
-            if int(objects["size"]) * 1024 >= shutil.disk_usage(repo).free:
-                print(f"Insufficient space to pack loose objects in {repo}", flush=True)
-                continue
-            subprocess.run([*git, "maintenance", "run", "--auto", "--task=loose-objects"], check=True)
-            subprocess.run([*git, "prune-packed"], check=True)
+        if repo.is_symlink() or (repo / ".git").is_symlink() or not (repo / ".git").is_dir():
+            continue
+        git = ["git", "-C", repo, "-c", "pack.threads=1"]
+        counts = subprocess.check_output([*git, "count-objects", "-v"], text=True)
+        objects = dict(line.split(": ", 1) for line in counts.splitlines())
+        if int(objects["size"]) * 1024 >= shutil.disk_usage(repo).free:
+            print(f"Insufficient space to pack loose objects in {repo}", flush=True)
+            continue
+        subprocess.run([*git, "maintenance", "run", "--auto", "--task=loose-objects"], check=True)
+        subprocess.run([*git, "prune-packed"], check=True)
 
-with operation("pnpm"):
-    if not sage and account_home and shutil.which("pnpm"):
-        subprocess.run(["pnpm", "store", "prune"], check=True)
+if not sage and shutil.which("pnpm"):
+    subprocess.run(["pnpm", "store", "prune"], check=True)
 
-with operation("uv"):
-    if shutil.which("uv"):
-        uv_cache = Path(os.fsdecode(subprocess.check_output(["uv", "cache", "dir"]).strip()))
-        lock = uv_cache / ".lock"
-        try:
-            if lock.is_file():
-                with lock.open("rb") as handle:
-                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            subprocess.run(["uv", "cache", "prune"], check=True)
-        except BlockingIOError:
-            print(f"Busy uv cache: {uv_cache}", flush=True)
+if shutil.which("uv"):
+    uv_cache = Path(os.fsdecode(subprocess.check_output(["uv", "cache", "dir"]).strip()))
+    lock = uv_cache / ".lock"
+    try:
+        if lock.is_file():
+            with lock.open("rb") as handle:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        subprocess.run(["uv", "cache", "prune"], check=True)
+    except BlockingIOError:
+        print(f"Busy uv cache: {uv_cache}", flush=True)
 docker = home / "bin/docker"
-with operation(docker):
-    if not sage and docker.is_file():
-        endpoint = f"unix:///run/user/{uid}/docker.sock"
-        if Path(f"/run/user/{uid}/docker.sock").is_socket():
-            client = [docker, "--host", endpoint]
-            running = subprocess.check_output([*client, "ps", "--filter", "name=^/sage-research$", "-q"]).strip()
-            if running:
-                with tempfile.TemporaryDirectory(prefix=".clean-tools-", dir=home) as tools:
-                    library = Path("/usr/lib/python3/dist-packages/trashcli")
-                    shutil.copytree(library, Path(tools) / "trashcli")
-                    for tool in ("trash", "trash-empty"):
-                        entry = Path(tools) / tool
-                        body = Path(shutil.which(tool)).read_bytes().split(b"\n", 1)[1]
-                        entry.write_bytes(b"#!/sage/.venv/bin/python\n" + body)
-                        entry.chmod(0o700)
-                    subprocess.run([*client, "exec", "-e", f"PYTHONPATH={tools}",
-                                    "-e", f"PATH={tools}:/sage/.venv/bin:/usr/local/bin:/usr/bin:/bin",
-                                    running, "/sage/.venv/bin/python", Path(__file__).resolve(), "--sage"], check=True)
+if not sage and docker.is_file():
+    endpoint = f"unix:///run/user/{uid}/docker.sock"
+    if Path(f"/run/user/{uid}/docker.sock").is_socket():
+        client = [docker, "--host", endpoint]
+        running = subprocess.check_output([*client, "ps", "--filter", "name=^/sage-research$", "-q"]).strip()
+        if running:
+            with tempfile.TemporaryDirectory(prefix=".clean-tools-", dir=home) as tools:
+                library = Path("/usr/lib/python3/dist-packages/trashcli")
+                shutil.copytree(library, Path(tools) / "trashcli")
+                for tool in ("trash", "trash-empty"):
+                    entry = Path(tools) / tool
+                    body = Path(shutil.which(tool)).read_bytes().split(b"\n", 1)[1]
+                    entry.write_bytes(b"#!/sage/.venv/bin/python\n" + body)
+                    entry.chmod(0o700)
+                subprocess.run([*client, "exec", "-e", f"PYTHONPATH={tools}",
+                                "-e", f"PATH={tools}:/sage/.venv/bin:/usr/local/bin:/usr/bin:/bin",
+                                running, "/sage/.venv/bin/python", Path(__file__).resolve(), "--sage"], check=True)
 after = shutil.disk_usage(home).free
 print(f"Free disk space: {after / 2**30:.2f} GiB (change {(after-before) / 2**30:+.2f} GiB)")
-sys.exit(int(bool(failures)))

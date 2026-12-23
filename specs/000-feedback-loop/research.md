@@ -65,61 +65,6 @@ is introduced.
 
 The official [pytest hook API](https://docs.pytest.org/en/stable/reference/reference.html) exposes the setup, call and teardown reports; its fixture hooks expose fixture boundaries. The existing QC plugin uses that runner-owned reporting surface. [Bun's reporters](https://bun.sh/docs/test/reporters) expose native JUnit results and test start/end events, with documented limits; the shared profile must retain actual reported context and add required observations at the existing execution boundary. Neither source justifies inventing unobserved child durations. [GitHub's artifact retention policy](https://docs.github.com/en/organizations/managing-organization-settings/configuring-the-retention-period-for-github-actions-artifacts-and-logs-in-your-organization) confirms that hosted artifacts expire. They can transfer records, while the owner's explicit repository-carried history requirement determines durable publication. These primary interfaces were inspected on 2026-12-12; the future implementer must bind each caller's actual pinned version.
 
-## Native-Git publication of timing records
-
-Decision (run 6c605cca *Product design*, design review 3 accepted): in a repository whose workflow owns its Git
-checkpoints (`speckit.nativeGit`), the native checkpoint commit carries every finalized pending record in the
-clone's pending stores at its evidence cut, whichever run, worktree or hook produced it, beside the submitted paths
-and `tasks.md`. The agent lists only its own paths; observations made by that commit's own hooks stay pending for
-the next checkpoint; a trivial commit (`SPECKIT_TRIVIAL=1`) is not a checkpoint and carries none. If finalization
-fails, the commit step fails, the pending records stay in place, and `speckit-flow resume` retries the step. AI
-T004 implements this in `git-stage.py` and amends the runbook *Native Git checkpoints* rule that the commit holds
-exactly the listed files and `tasks.md`.
-
-Mechanism (run 492d2e1b *Product design*, design review 1 accepted): the native commit step runs the installed
-released CLI `ai-review-ci timing-publish <repository root>` (ai-review-ci `timing.publish`, which moves each finalized
-run of the cut into `records/timing/` and stages nothing) immediately before it builds the commit, then adds to the submitted paths
-every record file under `records/timing/` that `HEAD` does not track: each `*.jsonl` file there, excluding QC's
-dot-prefixed temporary names. It stages them with `git add -f`, because ignore rules must not drop history: ai's own
-`.gitignore` ignores `*.jsonl` (spec review 1 H1), and in Git an ignored file is neither listed as untracked nor added
-by a plain `git add`. A forced add needs no exception in each enrolled repository's ignore rules, and a tracked file
-is no longer subject to them. semantic-release/git does the same for its release commit:
-[`git add --force`](https://github.com/semantic-release/git/blob/02bb3f2af7dfa87448c29a79489781c067141d24/lib/git.js#L29),
-and its README (line 114) states that a file matching `assets` "will be included even if it also has a match in
-`.gitignore`". It never stages a deletion or an edit of a published record. Adding every new path, not only the files this call wrote, recovers files that an
-earlier failed attempt (a partial finalization failure or a failed commit gate) already moved out of the pending
-stores. This holds for every commit operation of the native step: task units, scoped checkpoints, split commit paths
-and the index fallback. A commit step that makes no commit of its own (a scoped checkpoint with no listing and no
-message, or an index fallback with nothing staged) publishes nothing, so no commit ever holds only records; those
-records wait for the next commit. Pushes and other steps publish nothing. Record files staged by a commit step that then fails stay staged, as the
-submitted paths do, and `speckit-flow resume` commits them. A missing `ai-review-ci` fails the step; no
-fallback skips publication. Paths under `records/timing/` are never undeclared and never refused by unit ownership.
-Measured: one call on an empty store takes 0.3–0.5 s.
-
-Grounds: US4 requires publication "without another test run or an additional archive action"; FR-008 enters
-records into normal authorized publication at the recorded evidence cut with no recorder commit; the runbook says
-"The workflow, not the worker, owns the commit and push"; AGENTS.global.md puts commits and pushes behind the
-workflow and its hooks. The checkpoint is therefore the existing publication act, and nobody performs a separate
-"publish timing" task.
-
-Precedent: timing tools write ordinary files and whoever owns the commit includes them.
-[pytest-split](https://github.com/jerry-git/pytest-split/blob/19abca7cc357247632cf033e0f38314339a63fb3/README.md)
-(lines 36–52) writes `.test_durations`, which the user commits;
-[pytest-benchmark](https://github.com/ionelmc/pytest-benchmark/blob/97c52d8e0de0ac4f307e35716f723bf0376d63d2/docs/usage.rst)
-(lines 123–167) autosaves per-run JSON under its storage path and is silent on version control, which is left to
-the user (inferred from that silence);
-[asv](https://github.com/airspeed-velocity/asv/blob/1f9db13755820bf3d7b7fbfc0f76f7fe0af4aa68/docs/source/using.rst)
-(lines 317–330, 354–382) keeps per-machine JSON results that the user stores and publishes by an explicit act.
-Where a workflow owns the commit, it includes generated files by pattern:
-[semantic-release/git `assets`](https://github.com/semantic-release/git/blob/02bb3f2af7dfa87448c29a79489781c067141d24/README.md)
-("Files to include in the release commit"). No hook adds files to a commit: the native step refuses a file that a
-commit hook adds, as the pre-commit convention does.
-
-Rejected: the agent listing record files in `commit-paths.txt` (an added error-prone step in every unit of every
-enrolled repository, and a forgotten listing leaves history pending against FR-006); a separate records commit after each checkpoint (doubled commits and gate runs with no
-need); a commit hook that adds records (refused by the native step); Git notes or a separate branch (contradicts
-FR-006/FR-008, tracked files under `records/timing/`).
-
 ## Priority and complete owner result
 
 Independent feedback engineering is front-loaded with the first real slice under
@@ -133,8 +78,7 @@ This is not an existing complete publication route.
 
 AI T001 publishes the complete contract. Separate QC T009 supplies the shared
 recorder/publication interface with full acceptance for the selected Lean/Lake,
-Python/Sage and GAP/libgap paths after T001/T002/T003/T006/T008 and AI T004, the
-native checkpoint publication of a repository with `speckit.nativeGit`. Actual core consumers
+Python/Sage and GAP/libgap paths after T001/T002/T003/T006/T008. Actual core consumers
 require that exact release before their first feedback invocation, including
 preparation, build, fixture construction, primitive/map continuations and nested
 service work. Producer acceptance uses existing independent native fixture callers,
@@ -185,7 +129,7 @@ already exists. The rows identify each earliest local adoption and its subsequen
 
 | Receiving task | Required task-entry obligation |
 | --- | --- |
-| [lean-categories feature010 T014][formal-tasks] | Consume QC T009 and complete local recording/reader/publication adoption at the existing real Lean caller before its own first preparation/build/check; mathematical T001 has no recording prerequisite (lean-categories 849c451, CAS core prerequisite rule); its checks made after T014 lands record through it. T015 separately produces the early resident capability. Completed CAS T180 independently fixes and qualifies the C11 source after T168/T009; T179 then supplies the initialized current operation; the later T013 qualification consumes it before final CAS T171. |
+| [lean-categories feature010 T014][formal-tasks] | Consume QC T009 and complete local recording/reader/publication adoption at the existing real Lean caller before its own first preparation/build/check; mathematical T001 consumes that release for its actual first source-bound check. T015 separately produces the early resident capability. Completed CAS T180 independently fixes and qualifies the C11 source after T168/T009; T179 then supplies the initialized current operation; the later T013 qualification consumes it before final CAS T171. |
 | [cas-dsl feature001 T160][cas-tasks] | Own the first native Lean test-file delegation and local recorder/context/reader/publication adoption before its initial preparation/build/check. Establish the compatible Lean/Mathlib tuple and exercise actual public finite interfaces. T171 retains the complete current-consumer demonstration. |
 | [lean-cas-dsl-leaf-contracts feature001 T036][contract-tasks] | A separately allocated contract implementer adopts published AI T001/QC T009 using the already compatible T022 baseline. Run its own first setup/build/check through the released outer-command interface; integrate the actual existing harness, hooks, CI, reader and finite-cut durable publication before T001/T002 and core002 T001/T007. |
 | [lean-cas-dsl-leaf-contracts feature001 T001/T002][contract-tasks] | Source recovery/reconciliation consumes the actual T036 local adoption, not only an external tuple. Preserve each original task's full evidence and acceptance; the finite prerequisite does not complete unrelated full-domain work. |
@@ -214,7 +158,7 @@ issue link completes implementation.
 [issue]: https://github.com/dzackgarza/ai/issues/84
 
 [contract-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/blob/main/specs/001-released-contract-v2/tasks.md
-[formal-tasks]: https://github.com/dzackgarza/lean-categories/blob/849c45170331c6b10e51c5e58a447dede08eacbb/specs/010-public-api-functorial-transport/tasks.md
+[formal-tasks]: https://github.com/dzackgarza/lean-categories/blob/6f1f63dd0114287dd933871ff403c3d5da673ffa/specs/010-public-api-functorial-transport/tasks.md
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md
 [leaf-feedback-tasks]: https://github.com/dzackgarza/lean-cas-dsl-leaves/blob/main/specs/000-feedback-loop/tasks.md
 
@@ -247,110 +191,3 @@ The native Lean [specification at 0be4607d](https://github.com/dzackgarza/lean4/
 ## Prepared native Rust execution before its first source-owner use
 
 The independently accepted [QC T012 design](https://github.com/dzackgarza/ai-review-ci/blob/942737a01b85a7fb92adcc47d34b2aa3534965c2/specs/000-feedback-loop/research.md) and independently accepted [affected specification](https://github.com/dzackgarza/ai-review-ci/blob/64de95a002f6703efccd551028d6e661c811ae52/specs/000-feedback-loop/spec.md) own the complete later interface. The actual receiving task source is55445ebcafa7b810de454460566b86a4a53d59df. T012 and Cargo001 T001–T004 form one complete cross-owner qualification unit after published QC T002/T011 and CAS T172, with separate implementers and no QC T005 prerequisite. It extends the existing focused owner with prepared native-libtest execution and validation-only modes, preserving the qualified executable/selector/native-result identity and complete first-use constituent observations. Validation-only checks captured native reports and does not create or substitute for live constituent measurements. Actual native execution time retains its source meaning; dispatch is not an invented body-start timestamp, and interrupted unmatched work has no invented duration. Required fixture/nested observations use the same released T002 reader and sink. The [actual Cargo receiving tasks](https://github.com/dzackgarza/cargo/blob/a52a3b360ad3a2040b283a7e2d9428da1fc6f86c/specs/001-native-build-observations/tasks.md) participate in that same complete qualification: install shared live ingress, native test-support hooks and producer sources before their first affected invocation, and retain every task's full acceptance and the complete joint matrix. They preserve distinct producer/driver/prepared-harness identities, mandatory native Make/jobserver cases, complete centrally source-qualified valid native feature/CI coverage without caller opt-out or failure fallback, and full archive acceptance. Cargo T005 then supplies QC T005. T012 and this later Rust path remain part of complete QC T010; neither becomes a core T172 prerequisite. Exact flags, normalization and implementation remain with their existing owners.
-
-## Observed feedback cost in agent sessions, 23 November to 24 December 2026
-
-### Evidence and method
-
-The sources are the Claude Code, Codex and OpenCode transcripts of two hosts
-(2,238 JSONL files and one OpenCode database, 186,880 tool calls) and the GitHub
-Actions history of 128 repositories (7,839 runs). A regular expression on the
-command text put each call in a class, and each wait took the class of the call
-before it. The worst sessions were then read in time order.
-
-### Time totals
-
-Hours are summed over parallel sessions. Laptop suspends inflate a wait; the
-lower CI figure removes every interval in which the host recorded no call.
-
-| Class | Hours |
-| --- | --- |
-| Model generation | 377 |
-| CI watching | 66 to 80 |
-| Tests, lint and builds, with their waits | 79, suspends not removed |
-| Commit and push calls, with their waits | 40 to 49 |
-| Identical check repeated with no edit between | 0.14 |
-
-Of 84 CI waits longer than five minutes, 83 had no other tool call in the same
-session (30.3 of 30.4 hours). Ten sessions hold 64% of the CI waiting.
-
-### CI used as the first feedback loop
-
-Agents push to find out if a change works and then block on the remote run. CI is a
-reasonable feedback loop only as the last tier, after `test-commit` and `test-push` are
-clear, and only when it ends in 10 to 20 minutes at most, stops quickly on any error
-and keeps detailed, durable logs. It is useful there only as a source of much feedback
-data from one run (artifacts, screenshots, walkthrough videos, logs, timing data, lint
-and compilation output). The data is stored, and the agent looks up only the parts that
-it needs. A pass or fail result alone is not feedback. From 22 October to
-24 December the shared `test-commit` and `test-push` recipes checked only syntax, so CI was
-the first tier that tested a change unless the repository added checks to them.
-
-In `sage` on 4 December, one session waited for CI seven times in a row, 32 to 59
-minutes each. It had reproduced the first failure in the local container in about one
-minute and had a fix ten minutes after it read the failure.
-
-Agents also do not batch. 1,012 of 3,404 push runs were still in progress when a
-newer push started the same workflow. Of 2,492 pushed tip commits (`sage` excluded),
-1,247 changed documentation only.
-
-Agents do not follow the tiers, and nothing stops them: they can start a full build, a
-full suite or a CI run at any stage. The long loops need a lock that opens only when the
-work reaches the applicable stage. Incremental builds, static analysis and lints, owned
-by global QC, come before any full build. Where a full build is absolutely necessary,
-recorded times decide whether the local machine or the complete CI run is quicker.
-
-Of 187 direct pushes after which the same session looked at CI, 78 had no local check
-command since the last push, 72 followed a commit that the agent declared trivial
-(`SPECKIT_TRIVIAL=1`), and 6 skipped the hooks with `--no-verify`. The groups overlap, and
-the counts come from command text, so they are approximate. The commit hook refuses a
-commit with no open Spec Kit run, but it accepts the declaration without a check. The
-hooks usually ran, but the shared recipes checked only syntax at that time.
-
-`SPECKIT_TRIVIAL=1` was on 739 of 1,657 commit commands since 2 December (documentation
-commits and repeated attempts included). 57 sessions with four or more made 618 of them.
-Of 110 with a visible size, 96 changed 50 lines or fewer, so repetition shows the abuse
-and the size of one commit does not.
-
-Until 22 October the shared `test-commit` ran formatting and type checks, and
-`test-push` added the test suite. `ai-review-ci` commit `a7f55e3` reduced both to a syntax
-check of Python, Sage, JSON and TOML, with no reason in its message. Neither
-content is the target. The commit loop has a time budget, and any reasonable check that
-fits it can run if it guides the work toward correct and maintainable code. Full mypy on
-each commit fails that second condition. The October change was an over-correction:
-its purpose was fast feedback, but it kept only the speed and removed the feedback. An
-invented rule then recorded that result as the intended scope. The transcripts
-searched do not show who decided it.
-
-The recipes now report the defects that a change introduces and, at push, run the tests that
-use the changed files, within 60 seconds. A linter rule group is not a safe selection for
-such a gate: Biome's `correctness` group enables the rules of single frameworks and rules
-that need installed packages, and it reported more than 1,000 false findings in 150 files
-of one repository. Try a new gate rule on real files of the consumer repositories before it
-goes live.
-
-A push only to move work between the two machines is necessary for few repositories. Of the
-37 in the clone directories of both, 20 are shared through Dropbox. The other 17 have
-separate clones, because each machine has its own container volumes. Five of those had Git
-activity on both machines in December (Git reflog dates on 24 December).
-
-[ai#199](https://github.com/dzackgarza/ai/issues/199) holds the full evidence and the
-expected behaviour.
-
-### Mechanisms seen in the transcripts
-
-| Mechanism | Example |
-| --- | --- |
-| CI used in place of a local command that takes seconds | `math-pdf-reader`, 24 December: an agent learned of one ESLint error and one format error from a 48-minute run |
-| CI used as a probe | `math-pdf-reader`, 26 November: four pushes of about 40 minutes each for one test-teardown defect, two of them only to add output |
-| Waiting for an event that cannot occur | `gh run list --commit` with a short SHA returns nothing: 60 minutes, while CI had passed. A path filter excluded the changed file: about 20 minutes |
-| Full gate on prose | `math-flashcards`, 4 December: commits of specification text each ran desktop and browser scenarios, 141 to 549 s; some failed on unrelated tests |
-| Full-tree check after a single edit | `sage-stubs`, 9 December: about 20 full-tree type checks in 3 hours, no commit |
-| Review rounds on prose that do not converge | `math-flashcards`, 4 December: 44, 29, 31, …, 34, 18, 22, 17 findings over ten rounds |
-| Checks slowed by the agents' own load | Median sampled load 10 and 90th percentile 22 on 12 CPUs; one story took 60 s under load and 4.7 s without it |
-
-### Limits
-
-The classes are approximate. The documentation-only count uses the tip commit of a push.
-The `research` run history is capped at 1,000 runs. Browser-chat transcripts were
-not read. Time lost to load was not separated from the time of the checks.

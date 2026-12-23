@@ -11,7 +11,7 @@ repository's `justfile` and test files.
 This is the one specification of how a change to this repository is exercised
 while it is being made, and the only one that states timing.
 
-## Current state (measured at 9b1a011; FR-005 and FR-006 notes read at ai b586cbd and ai-review-ci f26b379)
+## Current state (measured at 9b1a011)
 
 Focused recipes (public unless marked), one per tested area:
 
@@ -89,18 +89,13 @@ matter; a workflow run on that commit fails.
   workflow, and `test` covers only the skill CLI tests and
   `test_rate_limit_fallback.py` among the test files.*
 - **FR-005**: Each focused run MUST keep a durable log and timing record
-  (Logging, Timing history). *Current state: not met. `test-skill-cli`,
-  through `ai-test-focus`, keeps a pending whole-run log and JUnit report
-  under the Git common directory, with no separate setup or fixture
-  observations and no published history; the other recipes print to the
-  terminal only and are not recorded. Owners: ai-review-ci feature000 T008
-  for the focused record, then AI T002 after ai-review-ci feature000 T010.*
+  (Logging, Timing history). *Current state: met only for `test-skill-cli`,
+  through `ai-test-focus`, whose logs are kept under the Git common
+  directory; the other recipes print to the terminal only.*
 - **FR-006**: Timing history MUST ship with the repository (Timing history).
-  *Current state: not met. The shared contract is stated below and in the
-  runbook *Timing history*; the central implementation still keeps history
-  out of Git until its receiving tasks land (ai-review-ci feature000 T009
-  corrects its README and publication, and AI T004 publishes in each repository with `speckit.nativeGit`;
-  [#84](https://github.com/dzackgarza/ai/issues/84)).*
+  *Current state: not met. The conflict between this default and the
+  central implementation, which keeps history out of Git, is
+  [#84](https://github.com/dzackgarza/ai/issues/84).*
 
 ## Success Criteria
 
@@ -152,63 +147,6 @@ pytest-only coverage, a Git common directory alone, nor an expiring CI artifact 
   nested setup/construction. Missing measurements MUST remain missing, rather
   than being synthesized as zero or inferred from a parent timer.
 
-### Storage, retention, coverage and owners
-
-This is the one shared timing rule. The runbook *Timing history* default states it in brief and links here.
-
-- **Storage.** Finalized records are tracked JSONL files under `records/timing/` in the repository whose work
-  they measure. Before publication they wait in the existing pending stores: the Git common directory (the
-  `ai-test-focus` logs and the hook record `<git-common-dir>/ai-review-ci/timing/hooks.jsonl`) or the run
-  workspace (the caller's ignored worktree stores, such as `.ai-review-ci/python/pytest-history/` and
-  `.ai-review-ci/sage/pytest-history/`, and a CI job's workspace). Pending stores are not history; they enter `records/timing/` at the next authorized publication.
-  ai-review-ci feature000 T008 connects the focused and hook records, and T002 finalizes pending records into
-  per-run files. In a repository whose workflow owns its Git checkpoints (`speckit.nativeGit`), the
-  publication is the native checkpoint, which stages every finalized pending record of the clone's pending
-  stores at its evidence cut, whichever run, worktree or hook produced it, with the submitted paths, whether or not
-  the repository's ignore rules match them (AI T004; the
-  agent lists only its own paths, and the checkpoint's own hook observations wait for the next cut; a commit step
-  that makes no commit of its own publishes nothing). The
-  checkpoint is the existing publication act that US4 and FR-008 require, and the workflow owns it; the decision,
-  its precedents and the rejected alternatives are in [research *Native-Git publication of timing
-  records*](research.md#native-git-publication-of-timing-records); in any other repository it is the existing authorized workflow publication that
-  ai-review-ci feature000 T009 wires. CI artifacts only transfer records to that publication.
-- **Retention.** Published records are ordinary repository history: no expiry, pruning or rewriting.
-  Artifact expiry, an ignored directory or a Git common directory is not the retention policy.
-- **Coverage.** Every test, build step, setup, fixture, construction and nested computation that a feedback
-  run exercises, each as its own observation, in every profile (pytest, Lean/Lake, Cargo/libtest, shell and
-  other native runners) through that profile's native tool.
-- **Profile with no recorder.** It records nothing; no parent or synthetic timing stands in for it. Its
-  current-state row states "not recorded" and names the owner that adds the recorder. The owners are
-  ai-review-ci feature000 tasks: T003 Python, bun-python and Sage pytest; T004 Bun and Playwright; T005 the
-  Rust profile's focused, full-suite and CI work (after Cargo001 T005, whose producer it consumes); T006 Lean;
-  T007 docs-and-configs, qc-tooling and shared preparation/build paths; T008 hook and focused records; T012
-  the prepared native-libtest focused route, with Cargo001 T001–T004; T010 the complete matrix of every
-  remaining profile. In this repository, AI T002 integrates the `justfile`, `scripts/` and `opencode/`
-  recipes after QC T010. A focused recipe that runs through `ai-test-focus` is recorded by QC T008 and
-  published through AI T004, this repository's native checkpoint, before AI T002; the [feature024](../024-evaluator-workspace-boundary/tasks.md)
-  demonstration recipe (its T003) runs that way, so its T004 and T006 qualify real records before AI T002.
-- **Restricted implementer view.** The implementer and evaluator views of this history are owned by
-  [feature024 T002](../024-evaluator-workspace-boundary/tasks.md): two views of this one history, with no
-  second history and no removed evidence. This rule does not decide either view.
-- **Implementers.** ai-review-ci [feature000][qc-tasks] T001–T012 build the shared recorder, reader and
-  publication against this rule (table below); in a repository with `speckit.nativeGit` the publication is
-  AI T004, and QC T009 hands that tuple to the core adopters. Its README text "Keep timing history out of Git" (ai-review-ci
-  `f26b379`, README *Pytest timing history*) is the pre-contract implementation state, which QC T009 replaces.
-
-Terms: a *pending* record is an observation not yet published; the *evidence cut* is the finite set of
-finalized records that one authorized publication carries; a later observation, including one made by that
-publication's own hooks, stays pending for the next cut. *Unfinished* is an operation with no observed terminal;
-it has no duration.
-
-Rationale and prior art: established timing histories keep plain result files with machine and environment
-context beside the code and compare two revisions with a reader, with no service. [asv](https://asv.readthedocs.io/en/stable/using.html)
-stores results "as JSON files in the directory `results/$MACHINE`" and compares two revisions with
-`asv compare`; [pytest-benchmark](https://pytest-benchmark.readthedocs.io/en/latest/usage.html) saves runs as
-`STORAGE-PATH/counter_NAME.json` under the default `file://./.benchmarks` and compares them with
-`--benchmark-compare`. Neither tool commits its files: asv leaves storage to the user, and pytest-benchmark's
-usage documentation is silent on version control (so keeping the files is, by inference, the user's own commit);
-here the existing authorized publication commits them, because recorders never commit (FR-008).
-
 ### Actual measurement boundary
 
 The complete shared QC T011 adapter MUST observe each actual descendant command of the selected prepared
@@ -247,54 +185,42 @@ threshold.
 
 ### Priority and separate implementers
 
-These receiving tasks complete independent feedback engineering alongside core development; their cross-repository order
-is the [checked dependency graph](timing-dependencies.dot). The existing [#16](https://github.com/dzackgarza/cas-dsl/issues/16)
-feedback obligation is front-loaded with the first real slice. The shared contract (AI T001), AI T004 (the
-publication of a repository with `speckit.nativeGit`) and QC T009 provide the complete recorder/publication
-mechanism for the actual Lean/Lake and Python/Sage/libgap paths, and each core adopter (contract001 T036,
-leaves089 T001, formal010 T014 and CAS160) records through it from its first core feedback invocation. Contract001
-T003 and leaves000 T001 retain their later full harness/adapter acceptance. The first-run coverage includes all
-exercised preparation, builds, fixtures, construction, returned-map continuations and nested service/engine work.
-The existing out-of-Git hook timer is not this capability. QC T010 retains the complete all-profile matrix; AI
-T002–T003 and the full downstream integrations remain due.
+These receiving tasks complete independent feedback engineering and may proceed alongside core development under
+their actual producer prerequisites. The existing [#16](https://github.com/dzackgarza/cas-dsl/issues/16)
+feedback obligation is front-loaded with the first real slice. The shared contract (AI T001) and QC T009 provide
+the complete recorder/publication mechanism for the actual Lean/Lake and Python/Sage/libgap paths before the
+first core feedback invocation. Contract001 T036 adopts it using the existing compatible T022 baseline before
+its own first check and before contract001 T001/T002 or contract002 T001/T007. Leaves089 T001, formal010 T014
+and CAS160 own initial local adoption; formal T001 uses T014; T013 uses the early T015 resident producer and completed CAS T179 current-consumer operation after the frozen T168 baseline, genuine T009 source edit and independently fixed C11 source qualified by CAS T180. Contract001 T003 and leaves000 T001 retain their later full
+harness/adapter acceptance. The first-run coverage includes all exercised preparation, builds, fixtures,
+construction, returned-map continuations and nested service/engine work. The existing out-of-Git hook timer is
+not this capability. QC T010 retains the complete all-profile matrix; AI T002–T003 and the full downstream
+integrations remain due without making unselected adapters prerequisites of [T172][cas-gate].
 
 | Owner | Receiving tasks | Consumed result |
 | --- | --- | --- |
 | `ai`, this feature | T001 | Complete shared history contract and exact existing owner boundary |
-| `ai`, this feature | T004 | Native checkpoint publication of finalized records in every repository with `speckit.nativeGit` |
-| `ai-review-ci`, [feature000][qc-tasks] | T009 | Complete shared publication and current-core profile capability for the first core feedback |
-| `ai-review-ci`, [feature000][qc-tasks] | Complete T011 | Native descendant lifecycle and input identity for the Lean001 and Cargo001 producers |
-| `ai-review-ci` and `cargo`, [feature000][qc-tasks] T012 plus Cargo001 T001–T004 | One complete cross-owner qualification, with separate implementers | Install required live ingress, native hooks and producer sources before first affected invocation; complete every task only after its full acceptance and the complete joint native matrix |
+| `ai-review-ci`, [feature000][qc-tasks] | T001/T002/T003/T006/T008 → T009 | Complete shared publication and current-core profile capability before first core feedback |
+| `ai-review-ci`, [feature000][qc-tasks] | Complete T011, after T002 | Publish native descendant lifecycle and input identity before Lean001 source bootstrap; Cargo001 reuses it after CAS T172 |
+| `ai-review-ci` and `cargo`, [feature000][qc-tasks] T012 plus Cargo001 T001–T004 | One complete cross-owner qualification after published QC T002/T011 and CAS T172, with separate implementers | Install required live ingress, native hooks and producer sources before first affected invocation; complete every task only after its full acceptance and the complete joint native matrix |
 | `ai-review-ci`, [feature000][qc-tasks] | All T001–T012 | Every remaining native profile and complete original caller matrix |
 | `ai`, this feature | T002–T003 | This repository's own recipe integration, coherent guidance and verified shared handoff |
 | `lean-cas-dsl-leaves`, [feature000 T003][leaves-tasks] | Separate leaf implementer | Apply the published shared implementation to its original feedback timing requirement |
 | `lean-cas-dsl-leaf-contracts`, [feature001 T035][contract-tasks] | Separate contract implementer | Reuse the published shared recorder and durable history after its existing T003 harness; raw local captures alone do not satisfy publication |
-| `cas-dsl`, [feature001 T056][cas-tasks] | Separate CAS implementer | Complete downstream feedback/CI integration |
+| `cas-dsl`, [feature001 T056][cas-tasks] | Separate CAS implementer | Complete downstream feedback/CI integration after the receiving tasks and leaf task close |
 
-The initial native Lean archive MUST use the [corrected Linux construction and publication route](https://github.com/dzackgarza/lean4/blob/8f7f807f30abea7b536b277f4cf32fd6b0a5ba87/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication): the complete producer prepares each ON root's actual native dependencies; T005 retains full FR009 acceptance and T006 qualifies the exact final stage2. T007 installs/archives that qualified output, verifies its exact remote source tag and downloaded asset bytes, and passes fresh-client compiler/Mathlib/library/CLI checks. Preserve the complete native suite and no-replacement release identities; a repository-wide immutable-release setting, later Cargo or unqualified other-platform work is not a prerequisite.
+The initial native Lean archive MUST use the [corrected Linux construction and publication route](https://github.com/dzackgarza/lean4/blob/8f7f807f30abea7b536b277f4cf32fd6b0a5ba87/specs/001-native-build-observations/research.md#initial-linux-archive-construction-and-publication): the complete producer prepares each ON root's actual native dependencies; T011 completes the reserved-tag policy source after T001 and before coupled T002–T005, while T005 retains full FR009 acceptance before T006 qualifies the exact final stage2. T007 installs/archives that qualified output, verifies its exact remote source tag and downloaded asset bytes, and passes fresh-client compiler/Mathlib/library/CLI checks. Preserve the complete native suite and no-replacement release identities; a repository-wide immutable-release setting, later Cargo or unqualified other-platform work is not a prerequisite.
 
 The later Rust path uses the same `ai-test-focus` owner under the [prepared native-libtest contract][prepared-libtest]. Public execution accepts `--runner libtest --file <repo-local.rs> --case <literal-native-name> --prepared-executable <absolute-binary> --prepared-executable-sha256 <expected-digest>`. The file supplies provenance; native exact selection uses the literal full case name. Verify the prepared executable digest and retain the existing focused lock, native output/result and bound without preparing a harness or producer. Acceptance requires exactly one matching nonignored native dispatch/terminal plus a complete consistent suite/process result; missing, malformed, empty, multiple, ignored-only or wrong-case reports fail. Preserve native expected-panic classification.
 
-The mutually exclusive report-only mode uses the same runner/file/case arguments with `--check-libtest-report <captured-native-report> --native-status <actual-status>`; it rejects execution-only inputs and performs no preparation, launch or history ingestion. Existing private Rust/CI owners retain their own execution policy and register the same live native source before invocation, then use this pure check for designated single-case acceptance. Public execution also attaches before invocation. Complete QC T012 includes actual native case execution time separately from suite duration/dispatch and real owned setup/nested observations through the same T002 reader from its first exercise. Dispatch is not body entry; missing terminals have no invented duration, and validation cannot backfill missing measurements. A real latched fixture exposes dispatch and completed setup/nested observations before terminal; native case duration is checked afterward, with native outcomes distinct from recording failure. T012 and Cargo001 T001–T004 form one complete cross-owner qualification unit with separate implementers. The required shared live ingress, Cargo test-support hooks and native producer sources are installed before their first affected invocation, including C01; no constituent task is complete before its full acceptance and the whole joint matrix pass. Preserve the centrally source-qualified complete valid native feature/CI coverage, without caller opt-out or failure fallback. Cargo T005 release supplies QC T005.
+The mutually exclusive report-only mode uses the same runner/file/case arguments with `--check-libtest-report <captured-native-report> --native-status <actual-status>`; it rejects execution-only inputs and performs no preparation, launch or history ingestion. Existing private Rust/CI owners retain their own execution policy and register the same live native source before invocation, then use this pure check for designated single-case acceptance. Public execution also attaches before invocation. Complete QC T012 includes actual native case execution time separately from suite duration/dispatch and real owned setup/nested observations through the same T002 reader from its first exercise. Dispatch is not body entry; missing terminals have no invented duration, and validation cannot backfill missing measurements. A real latched fixture exposes dispatch and completed setup/nested observations before terminal; native case duration is checked afterward, with native outcomes distinct from recording failure. T012 and Cargo001 T001–T004 form one complete cross-owner qualification unit after published QC T002/T011 and CAS T172, with separate implementers. The required shared live ingress, Cargo test-support hooks and native producer sources are installed before their first affected invocation, including C01; no constituent task is complete before its full acceptance and the whole joint matrix pass. Preserve the centrally source-qualified complete valid native feature/CI coverage, without caller opt-out or failure fallback. Cargo T005 release follows this complete unit and supplies QC T005; QC T005 is not an input to the unit.
 
 The coordinator dispatches a separate implementer in each owner repository; an ai task does not authorize QC or leaf implementation.
-Each core adopter's receiving task MUST list, in its own `prerequisites`, a local routing task for AI T004 and, outside
-ai-review-ci, one for the QC T009 tuple, so that the receiving task is not ready before its first core feedback
-invocation can record and publish. A routing task names its provider's owning issue URL
-([ai#84](https://github.com/dzackgarza/ai/issues/84), [ai-review-ci#573](https://github.com/dzackgarza/ai-review-ci/issues/573))
-in its unit heading or description, is listed by its bare local ID, and is accepted on the provider's delivered result
-on its owner's main; ai-review-ci T014 in QC T009's prerequisites is the finished example. AI T006 requests the
-amendment by a comment on each receiving feature's owning issue (lean-cas-dsl-leaves#11 and #10, lean-categories#264,
-lean-cas-dsl-leaf-contracts#1, cas-dsl#2), naming the receiving task list's sentence that keeps cross-repository
-prerequisites in prose, which the amendment changes for these two providers (any other prerequisite kept in prose stays
-with that owner's own planning), and hands the five comment locations to the coordinator, which dispatches each
-owner's planner; that planner lands the amendment through that owner's planning route, and the ai implementer edits no
-other repository's task list. AI T006 is accepted on those
-owner revisions.
 T003 independently qualifies and publishes the complete AI/QC interface and history tuple, then hands it to the receiving implementers.
 Leaves000 T003 and Contract001 T035 complete their actual integrations using that published tuple; CAS T056 consumes both completed results.
 The entire timing slice requires those real implementations and evidence; neither a link nor T003 alone closes it or unrelated FR-001–FR-004.
 
+[cas-gate]: https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md#core-transport-gate
 [cas-tasks]: https://github.com/dzackgarza/cas-dsl/blob/79cb604f48e51bfaa63f9d0f5bfda7f3d347e395/specs/001-categorical-research-language/tasks.md
 [prepared-libtest]: https://github.com/dzackgarza/ai-review-ci/blob/64de95a002f6703efccd551028d6e661c811ae52/specs/002-qc-contract/spec.md#planned-prepared-libtest-interface-after-the-core-gate
 [qc-tasks]: https://github.com/dzackgarza/ai-review-ci/blob/55445ebcafa7b810de454460566b86a4a53d59df/specs/000-feedback-loop/tasks.md

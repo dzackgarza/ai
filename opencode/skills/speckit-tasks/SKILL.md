@@ -97,8 +97,7 @@ user-story phases below apply to software assignments.
    - If contracts/ exists: Map interface contracts to user stories
    - If research.md exists: Extract decisions for setup tasks
    - Generate tasks organized by user story (see Task Generation Rules below)
-   - Record prerequisites for each task, including work in other features, in its `prerequisites` field
-   - Turn every need into a task: data, an install, a tool or connector, a review, a missing specification or work in another repository that no task meets yet becomes a task that addresses it, listed as a prerequisite (see Task Generation Rules)
+   - Record prerequisites for each task, including work in other features
    - Create parallel execution examples per user story
    - Validate task completeness (each user story has all needed tasks, independently testable)
 
@@ -175,22 +174,7 @@ together. For `owner-sdd`, use the itree v1 format in the shared runbook,
 Use `### Unit <n>: <task IDs>`, then `Paths: <path or glob>, ...`, then each
 complete task record with its checkbox. Keep labels and file
 paths in the description. Give each task explicit prerequisites. Use qualified
-references across features. The `prerequisites` field is the only statement of
-order; a description or acceptance states no order or wait of its own. A need
-that no task meets yet (data, an install, a tool or connector, a review, a missing
-specification, work in another repository) is a task that addresses it. Work in
-another repository is a local task that files or links the receiving feature in that
-repository's issue tree and is accepted on that feature's delivered result. A version
-difference between sources is a reconciliation task, not a condition on using them.
-Acceptance uses the evidence that decides the question: where documented source, a
-published interface or the code decides it, a task adds no runtime, live-install,
-service or version gate, and no task exists only to run such a gate. Acceptance that
-depends on an event (a CI run, a scheduled cycle, a deploy) makes causing the event part
-of the task and bounds the check by the event's known duration.
-Never write a task as something that waits for, or cannot proceed without, something
-the plan could address. See the runbook,
-[Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints).
-The first ready unit in list order binds. Each
+references across features. The first ready unit in list order binds. Each
 task names its acceptance check and the private `just` recipe that runs it at the unit's
 commit. Each milestone names the same for its push. The implementing agent cannot change
 these and cannot commit; write them so that a unit lands whole. See `AGENTS.global.md`,

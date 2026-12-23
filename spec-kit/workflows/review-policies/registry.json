@@ -595,26 +595,6 @@
       "question": "Does each reader-facing text, corpus output or record that the task requires state exactly the proposition that the native check accepted?",
       "source": "native-proof-check.json, accepted-statement.json and the delivered artifacts",
       "on_fail": "repair"
-    },
-    {
-      "id": "CAU-01",
-      "title": "Causal premises, eliminations, conclusion and owner",
-      "phases": [
-        "causal"
-      ],
-      "domains": [
-        "mathematical-research",
-        "lean-formalization",
-        "mathematical-computation",
-        "qual-corpus",
-        "lattice-records",
-        "research-contract",
-        "research-infrastructure",
-        "software"
-      ],
-      "question": "Do the observable premises, live rival explanations, predictions, discriminating observations and eliminations in causal-record.json support the conclusion and structural owner in request.json, with every cited evidence locator read and no contradicted or symptom-only owner?",
-      "source": "causal-record.json and request.json in the review directory, with each cited evidence locator",
-      "on_fail": "repair"
     }
   ]
 }

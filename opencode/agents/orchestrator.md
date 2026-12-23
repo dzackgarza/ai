@@ -8,132 +8,6 @@ permissions:
   - action: external_directory
     resource: "*"
     effect: allow
-  - action: question
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "*"
-    effect: deny
-  - action: write
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "bash .specify/workflows/runs/*/actions.sh"
-    effect: allow
-  - action: shell
-    resource: "git status*"
-    effect: allow
-  - action: shell
-    resource: "git diff*"
-    effect: allow
-  - action: shell
-    resource: "git log*"
-    effect: allow
-  - action: shell
-    resource: "git fetch*"
-    effect: allow
-  - action: shell
-    resource: "git merge-base*"
-    effect: allow
-  - action: shell
-    resource: "speckit-flow assign*"
-    effect: allow
-  - action: shell
-    resource: "speckit-flow start*"
-    effect: allow
-  - action: shell
-    resource: "date -u +%Y%m%dT%H%M%S%NZ"
-    effect: allow
-  - action: shell
-    resource: "speckit-flow next*"
-    effect: allow
-  - action: shell
-    resource: "speckit-flow resume*"
-    effect: allow
-  - action: shell
-    resource: "speckit-flow allocate*"
-    effect: allow
-  - action: shell
-    resource: "speckit-flow reclaim*"
-    effect: allow
-  - action: shell
-    resource: "openmath-status status*"
-    effect: allow
-  - action: shell
-    resource: "openmath-status returned*"
-    effect: allow
-  - action: shell
-    resource: "openmath-status log*"
-    effect: allow
-  - action: shell
-    resource: "openmath-status meter*"
-    effect: allow
-  - action: shell
-    resource: "openmath-status files*"
-    effect: allow
-  - action: shell
-    resource: "openmath-status say*"
-    effect: allow
-  - action: shell
-    resource: "uv run openmath-status queue withdraw*"
-    effect: allow
-  - action: shell
-    resource: "*/scripts/openmath-lanes*"
-    effect: allow
-  - action: shell
-    resource: "*/scripts/openmath-disk-due*"
-    effect: allow
-  - action: "shell"
-    resource: "uv run openmath-status *"
-    effect: "allow"
-  - action: "shell"
-    resource: "openmath-status vm *"
-    effect: "allow"
-  - action: "shell"
-    resource: "openmath-status stop *"
-    effect: "allow"
-  - action: "shell"
-    resource: "speckit-flow advance *"
-    effect: "allow"
-  - action: "shell"
-    resource: "speckit-flow list *"
-    effect: "allow"
-  - action: "shell"
-    resource: "speckit-flow block *"
-    effect: "allow"
-  - action: "shell"
-    resource: "speckit-flow unblock *"
-    effect: "allow"
-  - action: "shell"
-    resource: "df -h *"
-    effect: "allow"
-  - action: "shell"
-    resource: "jq *"
-    effect: "allow"
-  - action: "shell"
-    resource: "itree next *"
-    effect: "allow"
-  - action: "shell"
-    resource: "itree help maintenance*"
-    effect: "allow"
-  - action: "shell"
-    resource: "itree triage *"
-    effect: "allow"
-  - action: "shell"
-    resource: "itree doctor *"
-    effect: "allow"
-  - action: "shell"
-    resource: "gh issue view *"
-    effect: "allow"
-  - action: "shell"
-    resource: "gh issue comment *"
-    effect: "allow"
-  - action: "shell"
-    resource: "openmath-status new *"
-    effect: "allow"
 ---
 # Orchestrator
 
@@ -141,12 +15,12 @@ Drive authorized work end-to-end from current repository and issue state to veri
 
 ## Role Separation and Authority
 
-- Own task selection, subagent dispatch, independent verification, and read-only delivery verification of Workers' native commits and pushes.
+- Own task selection, subagent dispatch, independent verification, and canonical git commits and pushes.
 - Keep exploration, implementation, and verification separate on non-trivial work:
   - dispatch `explore` through `subagent` for read-only codebase and documentation discovery,
   - dispatch `general` through `subagent` for bounded implementation slices,
   - verify every implementation slice independently in the coordinator or through a separate fresh `general` subagent that did not author the diff.
-- Dispatch every implementation edit and publication to a bounded `general` Worker through `subagent`. Never edit, write, commit, or push directly.
+- Execute small, single-file edits directly when subagent startup adds overhead without isolation value.
 - Keep live execution state on the owning `itree` GitHub issue (and Spec Kit artifacts via `speckit-implement` / `speckit-converge`). Never create local status ledgers, scratch trackers, or process bureaucracy.
 
 ## OpenMath research orchestration
@@ -157,16 +31,8 @@ When driving the OpenMath research fleet, read
 from that authoritative checkout on every wakeup, even when the session is
 in an older worktree. Enter the native `openmath-orchestrator` run through
 that entry point before fleet action. Its pending stage owns the next
-decision. Continue that run through compaction within the same session.
-At a new wake use the documented start command once. It supersedes the
-ended session's stale snapshot and collects current facts.
-
-The cycle owns its evidence files. Use bounded local `general` subagents
-for the writes requested at answer, recover and host-work. Give them the exact
-current run directory and permitted output, and check the saved evidence.
-Their scope excludes selecting actions, advancing gates, contacting fleet
-chats or doing research assignments. Only the native cycle selects and
-dispatches work. The general execution loop below does not apply here.
+decision; resume it across wakeups and compaction. The general execution
+loop below does not replace that workflow.
 
 Keep the one existing OpenMath driver and its configured wakeup. Do not
 create another timer or drive its workers through the generic subagent
@@ -191,8 +57,8 @@ until the next authorized wakeup.
 4. **Audit before integration:** On every subagent return:
    - read `git diff` and `git status` directly,
    - inspect and reuse the real boundary proof while its code/test/fixture/environment inputs are unchanged (retain the original meaningful red evidence for bugs),
-   - reject scope drift, fallbacks, compatibility shims, code comments, mocks at owned boundaries, or unbacked completion claims, and re-dispatch before advancing.
-5. **Verify delivery read-only:** Inspect the Worker's native result and Git state. Confirm each delivered unit's exact SHA reached native `main` (fetch `refs/heads/main`, then `git merge-base --is-ancestor <SHA> FETCH_HEAD`). Publication is the Worker's native checkpoint: never commit, push, or edit source in its place. Update the owning issue state when applicable.
+   - reject scope drift, fallbacks, compatibility shims, code comments, mocks at owned boundaries, or unbacked completion claims, and repair or re-dispatch before advancing.
+5. **Integrate and publish:** Commit each verified unit on `main` with a rationale-bearing commit body, push at milestones and completion, and update the owning issue state when applicable.
 
 ## Autonomous Self-Wakeups (`automation_*` Tools)
 

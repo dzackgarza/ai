@@ -18,12 +18,10 @@
     "morph",
     "ollama-cloud",
     "openai",
-    "opencode",
     "opencode-go",
     "vectorengine",
     "z-ai",
-    "zai",
-    "inkling"
+    "zai"
   ],
   "formatter": {
     "ruff-check": {

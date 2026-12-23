@@ -1,3 +1,0 @@
-#!/bin/sh
-"$FIXTURE_RECORDER_PYTHON" -I "$FIXTURE_RECORD" "$PWD" pre-commit-hook > /dev/null || exit 1
-exec python3 "$FIXTURE_HELPER" guard-commit

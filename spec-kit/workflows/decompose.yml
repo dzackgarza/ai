@@ -2,10 +2,9 @@ schema_version: '1.0'
 workflow:
   id: decompose
   name: Decomposition of a task that did not land
-  version: 1.2.0
-  description: A fresh planner diagnoses why one unit of an implementing run did not land and replaces it with independently
-    committable subtasks whose acceptances together yield the original acceptance; the unit is a task unit of a
-    task list, or the whole work of a run on a route without a task list, whose subtasks form a new task list
+  version: 1.1.0
+  description: A fresh planner diagnoses why one task unit of an implementing run did not land and replaces it
+    with independently committable subtasks whose acceptances together yield the original acceptance
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -20,11 +19,11 @@ inputs:
   feature_directory:
     type: string
     required: true
-    prompt: Repository-relative feature directory whose tasks.md holds the unit, or receives the new task list of
-      a whole work unit
+    prompt: Repository-relative feature directory whose tasks.md holds the unit
   task_ids:
     type: string
-    default: ''
+    required: true
+    prompt: Comma-separated task IDs of the unit that did not land
   block_reason:
     type: string
     default: ''
@@ -44,25 +43,28 @@ inputs:
     type: string
     default: ''
 steps:
-- steps:
+- id: decomposition-loop
+  type: do-while
+  condition: '{{ steps.review-decomposition.output.choice != ''accepted'' }}'
+  max_iterations: 3
+  steps:
   - id: plan-decomposition
     type: gate
     verdict_input: plan_decomposition_result
-    message: 'A unit did not land in implementing run {{ inputs.parent_run }}: unit {{ inputs.task_ids }} of {{
-      inputs.feature_directory }}/tasks.md or, when no task IDs are bound, the whole work of that run, which has
-      no task list; then the decomposition creates {{ inputs.feature_directory }}/tasks.md. The agent that attempted
-      the unit does not plan its decomposition, and neither does the agent that coordinates this run. Use the running
-      agent''s native subagent mechanism to give the planning to a fresh agent that did not attempt the unit. Its
-      whole prompt is the Decomposition planner prompt of ~/ai/spec-kit/workflows/README.md with the repository
-      path, this run''s id, the implementing run''s id, the feature directory and the task IDs (the word unit when
-      no task IDs are bound) filled in. State no diagnosis, no proposed split and no conclusion to it. On a pass
-      after a review that returned repair, list under the prompt only the paths of the earlier review reports. Wait
-      for its completed answer. The planner writes decomposition.md in this run''s directory and returns one result,
-      which you submit unchanged: decomposed when it holds subtasks and the argument that their acceptances yield
-      the original acceptance, planning_flaw when it holds evidence that the original acceptance cannot stand as
-      written. The planner edits no task list, specification, plan or acceptance, and no code. If inputs.supersedes
-      names an exhausted predecessor ({{ inputs.supersedes }}), list the paths of its decomposition.md and review
-      reports under the prompt as well. Use speckit-flow block only for an unmet external dependency.'
+    message: 'Unit {{ inputs.task_ids }} of {{ inputs.feature_directory }}/tasks.md did not land in implementing run
+      {{ inputs.parent_run }}. The agent that attempted the unit does not plan its decomposition, and neither does
+      the agent that coordinates this run. Use the running agent''s native subagent mechanism to give the planning
+      to a fresh agent that did not attempt the unit. Its whole prompt is the Decomposition planner prompt of
+      ~/ai/spec-kit/workflows/README.md with the repository path, this run''s id, the implementing run''s id, the
+      feature directory and the task IDs filled in. State no diagnosis, no proposed split and no conclusion to
+      it. On a pass after a review that returned repair, list under the prompt only the paths of the earlier review
+      reports. Wait for its completed answer. The planner writes decomposition.md in this run''s directory and
+      returns one result, which you submit unchanged: decomposed when it holds subtasks and the argument that
+      their acceptances yield the original acceptance, planning_flaw when it holds evidence that the original
+      acceptance cannot stand as written. The planner edits no task list, specification, plan or acceptance, and
+      no code. If inputs.supersedes names an exhausted predecessor ({{ inputs.supersedes }}), list the paths of
+      its decomposition.md and review reports under the prompt as well. Use speckit-flow block only for an unmet
+      external dependency.'
     options:
     - decomposed
     - planning_flaw
@@ -71,27 +73,22 @@ steps:
   - id: review-decomposition
     type: gate
     verdict_input: review_decomposition_result
-    message: 'Unit {{ inputs.task_ids }} of {{ inputs.feature_directory }}/tasks.md, or, when no task IDs are bound,
-      the whole work of run {{ inputs.parent_run }}. Obtain an actual review of decomposition.md from a fresh independent
-      reviewer that neither attempted the unit nor planned the decomposition. Its whole prompt is the Decomposition
-      reviewer prompt of ~/ai/spec-kit/workflows/README.md with the repository path, this run''s id, the implementing
-      run''s id, the feature directory and the task IDs (the word unit when no task IDs are bound) filled in. Do
-      not summarize the decomposition or state a conclusion to it. Wait for its completed answer, save the report
-      as review-N.md in this run''s directory (N counts the reviews of this run from 1), and submit its verdict
-      unchanged: accepted or repair. The review covers the planner''s result whichever it is: for decomposed, the
-      diagnosis, each subtask and the composition argument; for planning_flaw, whether the evidence shows that the
-      acceptance cannot stand. repair returns the run to planning with the report. A third repair ends this run
-      without a decomposition. Missing, incomplete or stale review cannot pass; use speckit-flow block only for
-      a review capability that is actually unavailable.'
+    message: 'Unit {{ inputs.task_ids }} of {{ inputs.feature_directory }}/tasks.md. Obtain an actual review of
+      decomposition.md from a fresh independent reviewer that neither attempted the unit nor planned the decomposition. Its whole
+      prompt is the Decomposition reviewer prompt of ~/ai/spec-kit/workflows/README.md with the repository path,
+      this run''s id, the implementing run''s id, the feature directory and the task IDs filled in. Do not summarize
+      the decomposition or state a conclusion to it. Wait for its completed answer, save the report as review-N.md
+      in this run''s directory (N counts the reviews of this run from 1), and submit its verdict unchanged: accepted
+      or repair. The review covers the planner''s result whichever it is: for decomposed, the diagnosis, each subtask
+      and the composition argument; for planning_flaw, whether the evidence shows that the acceptance cannot stand.
+      repair returns the run to planning with the report. A third repair ends this run without a decomposition.
+      Missing, incomplete or stale review cannot pass; use speckit-flow block only for a review capability that
+      is actually unavailable.'
     options:
     - accepted
     - repair
     - reject
     on_reject: retry
-  id: decomposition-loop
-  type: do-while
-  condition: '{{ steps.review-decomposition.output.choice != ''accepted'' }}'
-  max_iterations: 3
 - id: decomposition-not-complete
   type: if
   condition: '{{ steps.review-decomposition.output.choice != ''accepted'' }}'
@@ -108,20 +105,18 @@ steps:
     type: gate
     verdict_input: write_tasks_result
     message: 'Write the reviewed subtasks of decomposition.md into {{ inputs.feature_directory }}/tasks.md in place
-      of unit {{ inputs.task_ids }}, at the position of that unit and in the reviewed order. When no task IDs are
-      bound, the run has no task list: create {{ inputs.feature_directory }}/tasks.md holding only the reviewed
-      subtasks in the reviewed order, with the acceptance of the whole work, word for word as decomposition.md states
-      it, as the acceptance of the last subtask. Use the task format of speckit-tasks. Copy each subtask word for
-      word from the reviewed text: its ID, its paths, its prerequisites, its acceptance check and the private just
-      recipe that runs it. Each subtask is one commit unit. Keep the acceptance of the original unit word for word
-      in the task list as the acceptance of the last subtask, in addition to that subtask''s own check, so the original
-      acceptance is still checked when the group completes. Use itree v1 records. Retain incoming prerequisites,
-      update order fields and redirect every reference to a replaced ID to the last subtask, including qualified
-      references in other local task lists. Preserve every other task, its relative order, specification, plan and
-      acceptance. Stage only affected task lists; confirm with git diff --cached --name-only that nothing else is
-      staged, and leave the implementer''s partial work unstaged in the working tree. Write the commit message to
-      commit-message.txt in this run''s directory: the unit, the diagnosed difficulty and the subtask IDs. Do not
-      commit or push: the workflow does. Then select written.'
+      of unit {{ inputs.task_ids }}, at the position of that unit and in the reviewed order. Use the task format
+      of speckit-tasks. Copy each subtask word for word from the reviewed text: its ID, its paths, its prerequisites,
+      its acceptance check and the private just recipe that runs it. Each subtask is one commit unit. Keep the
+      acceptance of the original unit word for word in the task list as the acceptance of the last subtask, in
+      addition to that subtask''s own check, so the original acceptance is still checked when the group completes.
+      Use itree v1 records. Retain incoming prerequisites, update order fields and redirect every reference
+      to a replaced ID to the last subtask, including qualified references in other local task lists.
+      Preserve every other task, its relative order, specification, plan and acceptance. Stage only affected task lists;
+      confirm with git diff --cached --name-only that nothing else is staged, and leave the implementer''s partial
+      work unstaged in the working tree. Write the commit message to commit-message.txt in this run''s directory:
+      the unit, the diagnosed difficulty and the subtask IDs. Do not commit or push: the workflow does. Then select
+      written.'
     options:
     - written
     - reject
@@ -141,7 +136,6 @@ steps:
     - id: git-push-write-tasks
       type: shell
       strict: true
-      timeout: 3600
       output_format: json
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'

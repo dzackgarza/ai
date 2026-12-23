@@ -76,49 +76,42 @@ curl -s -H "Authorization: Bearer $OPENMATH_OS_API_KEY" \
 
 ## Key delivery to the background service
 
-An ordinary `opencode api` client, including the timer's cleanup step, starts
-the shared daemon when it is absent. [OpenCode run](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/commands/handlers/run.ts#L10)
-reuses that daemon or starts a [private server](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/services/server-connection.ts#L51-L59).
-Neither client needs a key. Both native launch paths must supply
-`OPENMATH_OS_API_KEY` before spawning the server.
+The shared background server (`opencode serve --service`) reads provider
+keys from its startup environment, not from each attached client. If the
+server is started without the key, the provider rejects calls even when the
+client's shell has a valid key. A restart from a direnv-enabled shell was
+only a temporary remedy: another client can start the next server without it.
 
-On rack, provision the CLI from the pinned [OpenCode 2.5.1 source](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/client/src/service-contender.ts#L19-L29)
-with the launch change maintained in this repository. At the native spawn
-boundary use [direnv exec](https://direnv.net/man/direnv.1.html) on the
-authorized home directory with the caller's key unset. Pass only that
-variable from the evaluation into the service environment. Preserve
-unrelated service settings. An unauthorized or failed evaluation must not
-supply a stale key or disclose output. A home without a direnv file needs
-no OpenMath account. Rotation takes effect at the next natural start.
+**Required installation and startup contract.** The existing OpenCode
+configuration installation (`just install`, specifically its
+`_link-opencode-home` recipe) must synchronize `OPENMATH_OS_API_KEY` from the
+authorized home direnv environment into OpenCode's native private
+`~/.config/opencode/service.json` environment map. OpenCode's native
+auto-start uses that map regardless of the initiating client's environment
+([2.5.1 service configuration](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/cli/src/services/service-config.ts),
+[launcher](https://github.com/anomalyco/opencode/blob/d98c6c183c72d0f9aa66108721b2a27c04936df2/packages/client/src/service-contender.ts)).
+Keep `~/.envrc` as the authoritative secret source. Update only that
+environment entry in the Git-ignored, mode-0600 native file, atomically;
+preserve unrelated fields, including the service password. Do not put the
+key in command arguments, logs, tracked configuration or the timer. The
+native setter takes a literal argument and stops the running service, so
+the installer updates the native file without invoking that setter.
 
-Use the provider's [named environment variable](https://opencode.ai/docs/cli/providers/#environment)
-for authentication and the same name for catalog validation. Resolving a
-literal option would put the value into serializable settings. Keep
-`~/.envrc` as the only persistent secret source. Never put a value in
-arguments, logs, a service map, generated configuration or another store.
-A timer export misses other launchers. Location plugins initialize after
-spawn. A replacement shell command misses clients using the absolute binary.
+If the home direnv file exists, evaluate it with the caller's provider
+variable unset; fail without changing the native config if authorization
+or evaluation fails. An authorized file with no key removes only the
+managed environment entry. An installation with no home direnv file does
+not provision the key or require an OpenMath account. Refresh the existing
+configuration after changing the key; the change applies at the next
+natural service start. Do not restart an active service to apply it.
 
-Run `opencode/scripts/maintenance/install-openmath-launcher` on Linux x64.
-It can also accept the path to an isolated build of the same release with
-the repository patch applied. It tests the exact executable before replacing
-the installed file. The original HTTP regression exercises private startup.
-The shared-service test uses a separate home and port and checks the initial
-environment of the daemon launched by the API client.
-
-Build the existing channel, version and full application with pinned
-dependencies in isolation. Test before atomic installation at the existing
-executable path. Preserve the old executable for rollback and leave all
-active processes, unit files, locks and schedules intact. Reapply and
-verify the launcher change on upgrades.
-
-**Acceptance.** Use a synthetic credential to verify the child environment
-at spawn, including absence, failed authorization and rotation. Verify that
-the value does not appear in saved configuration, logs, stored state or
-public settings. The unchanged `just test-opencode-service-credentials` must
-pass with the delivered binary. An ordinary client without credentials must
-start the background service automatically, receive the authenticated HTTP
-response and preserve unrelated settings. On rack observe a fresh natural
-service start and authenticated completion of the unchanged flock-guarded
-timer cycle, then verify continued autonomous research progress. Never
-interrupt active work to force a fresh start.
+**Acceptance.** The existing `just test-opencode-service-credentials`
+regression must pass unchanged: an ordinary OpenCode client with no
+credential in its environment auto-starts its service and completes an
+authenticated HTTP provider call, preserving unrelated service settings.
+On rack, deployment is not verified until the actual shared daemon
+starts afresh with the authorized key and the unchanged
+`openmath-cycle.timer` / flock-guarded `openmath-cycle.service` makes
+authenticated calls and completes its original native cycle. Preserve
+active work if a fresh start cannot safely occur. Do not add a driver
+or alter the timer or production command.

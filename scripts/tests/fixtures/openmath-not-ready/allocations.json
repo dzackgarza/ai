@@ -1,7 +1,0 @@
-{
-  "dzackgarza/lean-categories": {
-    "state": "not_ready",
-    "issue": "https://github.com/dzackgarza/lean-categories/issues/30",
-    "reason": "specs/005-catalogue-foundation-and-release/tasks.md states its order in an Execution order section, not in list order"
-  }
-}

@@ -10,54 +10,6 @@ decks, motion studies, component explorations, or visual option boards.
 This skill covers design process and taste: how to scope a brief, gather context,
 produce variants, define a visual system, and verify a rendered artifact.
 
-## Screens for the owner
-
-Most screens on this machine have one reader: the owner. The owner asked for the
-screen, owns the accounts and data behind it, and sees it every day. The usual habits
-of interface design serve someone else, a stranger who meets the screen for the first
-time. That is why a title, a legend, a product name or a friendly empty state does not
-feel like a choice while you add it. It is one.
-
-1. Write one sentence: what the owner decides or does after a look at this screen.
-2. Start from an empty surface. Add the marks that the sentence needs, in the owner's
-   own shorthand. Do not start from the fields that a source returns and remove some.
-3. Render it. Cover each word, number and mark in turn, and make the decision from
-   what is left. If you still can, delete the covered item. "It identifies the screen"
-   and "the source returns it" are not decisions.
-
-Three cases, from different screens:
-
-| Decision | The agent built | The decision needs |
-| --- | --- | --- |
-| Which plan can take work now, and when does an empty one return? | Title "usage limits"; "Claude Console API credit (Ultra)"; "promotion total"; "429 rate limited" | A ring for each limit; `ANT API`, `ANT W`; money left; days to the reset; "no data" |
-| What is next today? | "Nothing scheduled, enjoy the free time" | An empty day |
-| Is the machine healthy? | Volume, media and weather controls beside the gauges | The gauges and the processes |
-
-The words in these cases are not a list to check against. The next screen will fail in
-words that no case contains. The cover test finds those; a list does not.
-
-### Values on a screen for the owner
-
-- **Choose the quantity that the owner acts on, not the one that is easy to measure.** A
-  request time to a server is easy to sample and changes no decision. The speed of the
-  connection does.
-- **Measure what the label says.** Compare the value with another tool on the same machine
-  before delivery. A CPU gauge that added up processes showed half of the load in the bar.
-- **Give the age of a reading, not its clock time.** "4m ago" cannot be read as the current
-  time.
-- **Take a new reading when its subject changes.** A timer alone keeps the speed of the old
-  network on the screen after a move to a new one. Until the new reading arrives, do not
-  show the old value as current.
-- **Graph a quantity whose course matters** (swap, connection speed), over a period in which
-  it changes, and put the period in the label. A graph of the last few seconds says nothing.
-- **Colour by what is bad for this quantity.** A full disk is bad and a full battery is good.
-- **Show a value once on a panel.** Leave out constants of the machine, such as the number of
-  cores.
-- **Put no destructive action on a tap.** A screen that is always visible gets stray clicks;
-  a process list there is for reading.
-
-A screen for other people is different: a public site has readers who need the title.
-
 ## Visual Verification (Mandatory)
 
 Any work that implies something renders or looks correct — web pages, HTML, CSS or

@@ -1,7 +1,5 @@
 # Diagrams (`DIA-*`)
 
-When writing figures for the shared Pandoc toolchain, follow [TikZ figure policy](https://github.com/dzackgarza/pandoc-config/blob/main/POLICY_INDEX.md#tikz-figures).
-
 
 ## `DIA-1`: Draw the square
 

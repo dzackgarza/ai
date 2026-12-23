@@ -64,7 +64,13 @@ steps:
   - ready
   - reject
   on_reject: retry
-- steps:
+- id: attempts
+  type: do-while
+  condition: '{{ steps.select.output.choice == ''selected'' and (steps.bind.output.data.ready != true or (steps.bind.output.data.ready
+    == true and steps.retain.output.choice == ''deferred'' and (steps.prepare.output.choice == ''blocked'' or (steps.prepare.output.choice
+    == ''prepared'' and steps.execute.output.choice == ''blocked'')))) }}'
+  max_iterations: 100
+  steps:
   - id: select
     type: gate
     verdict_input: select_result
@@ -98,7 +104,7 @@ steps:
       output_format: json
       env:
         HOURLY_RUN_ID: '{{ context.run_id }}'
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" hourly bind "$HOURLY_RUN_ID"'
+      run: python3 "$HOME/ai/spec-kit/workflows/hourly-implementation.py" bind "$HOURLY_RUN_ID"
     - id: invalid-binding
       type: if
       condition: '{{ steps.bind.output.data.ready != true }}'
@@ -139,7 +145,12 @@ steps:
         type: if
         condition: '{{ steps.prepare.output.choice == ''prepared'' }}'
         then:
-        - steps:
+        - id: submission-loop
+          type: do-while
+          condition: '{{ steps.execute.output.choice == ''submitted'' and steps.verify-publication.output.data.verified
+            != true }}'
+          max_iterations: 10
+          steps:
           - id: execute
             type: gate
             verdict_input: execute_result
@@ -177,7 +188,7 @@ steps:
               output_format: json
               env:
                 HOURLY_RUN_ID: '{{ context.run_id }}'
-              run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" hourly verify "$HOURLY_RUN_ID"'
+              run: python3 "$HOME/ai/spec-kit/workflows/hourly-implementation.py" verify "$HOURLY_RUN_ID"
             - id: invalid-delivery
               type: if
               condition: '{{ steps.verify-publication.output.data.verified != true }}'
@@ -193,11 +204,6 @@ steps:
                 - retry
                 - reject
                 on_reject: retry
-          id: submission-loop
-          type: do-while
-          condition: '{{ steps.execute.output.choice == ''submitted'' and steps.verify-publication.output.data.verified
-            != true }}'
-          max_iterations: 10
       - id: defer-blocked
         type: if
         condition: '{{ steps.prepare.output.choice == ''blocked'' or (steps.prepare.output.choice == ''prepared''
@@ -223,7 +229,7 @@ steps:
           output_format: json
           env:
             HOURLY_RUN_ID: '{{ context.run_id }}'
-          run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" hourly defer "$HOURLY_RUN_ID"'
+          run: python3 "$HOME/ai/spec-kit/workflows/hourly-implementation.py" defer "$HOURLY_RUN_ID"
       - id: settle-delivery
         type: if
         condition: '{{ steps.prepare.output.choice == ''prepared'' and steps.execute.output.choice == ''submitted''
@@ -243,12 +249,6 @@ steps:
           - cleaned
           - reject
           on_reject: retry
-  id: attempts
-  type: do-while
-  condition: '{{ steps.select.output.choice == ''selected'' and (steps.bind.output.data.ready != true or (steps.bind.output.data.ready
-    == true and steps.retain.output.choice == ''deferred'' and (steps.prepare.output.choice == ''blocked'' or (steps.prepare.output.choice
-    == ''prepared'' and steps.execute.output.choice == ''blocked'')))) }}'
-  max_iterations: 100
 - id: incomplete
   type: if
   condition: '{{ not (steps.select.output.choice == ''selected'' and steps.bind.output.data.ready == true and steps.prepare.output.choice

@@ -1,15 +1,12 @@
 import json
 import os
-import re
 import shutil
 import subprocess
 import unittest
 import tempfile
 from pathlib import Path
 
-from test_task_bound_commits import fixture_commission, task_document
-
-REPOSITORY = Path(__file__).resolve().parents[2]
+from test_task_bound_commits import task_document
 
 
 class OwnerWorkflowGateTest(unittest.TestCase):
@@ -40,29 +37,17 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         tools = self.workspace / "native-tools"
         tools.mkdir()
         for name in ("speckit-flow", "specify", "uv", "python3", "git", "sh", "bash"):
-            if name == "speckit-flow":
-                executable = REPOSITORY / "scripts/speckit-flow"
-                self.assertTrue(executable.is_file(), executable)
-            else:
-                found = shutil.which(name)
-                self.assertIsNotNone(
-                    found, f"Required native command is unavailable: {name}"
-                )
-                executable = Path(found).resolve()
-            (tools / name).symlink_to(executable)
+            executable = shutil.which(name)
+            self.assertIsNotNone(
+                executable, f"Required native command is unavailable: {name}"
+            )
+            (tools / name).symlink_to(Path(executable).resolve())
         env = {
             **os.environ,
             "PATH": str(tools),
             "SPECIFY_INIT_DIR": str(self.workspace),
         }
-        env.pop("GIT_INDEX_FILE", None)
-        env.pop("SPECKIT_GIT_RUN", None)
-        env.pop("SPECKIT_GIT_STEP", None)
-        env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
         self.assertIsNone(shutil.which("codex", path=env["PATH"]))
-        self.commission(
-            "fixture native subagent contribution review", "owner-sdd", env=env
-        )
         started = subprocess.run(
             ["speckit-flow", "start", "fixture native subagent contribution review"],
             cwd=self.workspace,
@@ -100,8 +85,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(state["execution_state"], "ready", state)
         self.assertIn("audit-contribution", state["gate"]["step_id"].split(":"), state)
         self.assertEqual(
-            set(state["gate"]["options"]),
-            {"aligned", "findings_applied", "tasks_appended", "reject"},
+            set(state["gate"]["options"]), {"aligned", "findings_applied", "tasks_appended", "reject"}
         )
 
     def test_exhausted_writing_run_requires_linked_successor(self):
@@ -112,217 +96,68 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         ):
             with self.subTest(workflow=workflow):
                 identity = f"repair a {workflow} manuscript"
-                self.commission(identity, workflow)
                 result, state = self.flow("start", "--workflow", workflow, identity)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 predecessor = state["run_id"]
                 run = self.workspace / ".specify/workflows/runs" / predecessor
                 original = (run / "workflow.yml").read_bytes()
-                (run / "request.md").write_text(
-                    "Original acceptance: correct the manuscript.\n"
-                )
+                (run / "request.md").write_text("Original acceptance: correct the manuscript.\n")
                 for verdict in (*preamble, *(["written", "tasks_appended"] * 10)):
-                    result, state = self.flow(
-                        "advance", predecessor, state["occurrence_id"], verdict
-                    )
+                    result, state = self.flow("advance", predecessor, state["occurrence_id"], verdict)
                 self.assertEqual((result.returncode, state["status"]), (1, "failed"))
-                self.assertEqual(
-                    state["current_step_id"], f"{workflow}-not-complete-failure"
-                )
+                self.assertEqual(state["current_step_id"], f"{workflow}-not-complete-failure")
                 result, state = self.flow("start", "--workflow", workflow, identity)
                 self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
                 other = "source-transfer" if workflow == "writing" else "writing"
-                result, _ = self.flow(
-                    "start", "--workflow", other, "--supersede", predecessor, identity
-                )
+                result, _ = self.flow("start", "--workflow", other, "--supersede", predecessor, identity)
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                result, successor = self.flow(
-                    "start",
-                    "--workflow",
-                    workflow,
-                    "--supersede",
-                    predecessor,
-                    identity,
-                )
+                result, successor = self.flow("start", "--workflow", workflow, "--supersede", predecessor, identity)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(successor["supersedes"], predecessor)
                 self.assertNotEqual(successor["run_id"], predecessor)
                 result, recovered = self.flow("next", predecessor)
                 self.assertEqual(recovered["run_id"], successor["run_id"])
-                result, recovered = self.flow(
-                    "start",
-                    "--workflow",
-                    workflow,
-                    "--supersede",
-                    predecessor,
-                    identity,
-                )
+                result, recovered = self.flow("start", "--workflow", workflow, "--supersede", predecessor, identity)
                 self.assertEqual(recovered["run_id"], successor["run_id"])
-                self.assertEqual(
-                    (run / "request.md").read_text(),
-                    "Original acceptance: correct the manuscript.\n",
-                )
+                self.assertEqual((run / "request.md").read_text(), "Original acceptance: correct the manuscript.\n")
                 self.assertEqual((run / "workflow.yml").read_bytes(), original)
 
-    def test_a_writing_run_at_intake_passes_to_the_workflow_its_intake_names(self):
-        identity = "transfer a supplied manuscript"
-        investigation = self.commission(identity, "writing")
-        result, state = self.flow("start", "--workflow", "writing", identity)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        predecessor = state["run_id"]
-        result, state = self.flow(
-            "advance", predecessor, state["occurrence_id"], "reject"
-        )
-        self.assertEqual(
-            (state["status"], state["current_step_id"]), ("paused", "intake")
-        )
-        self.commission(identity, "source-transfer", investigation=investigation)
-        result, successor = self.flow(
-            "start",
-            "--workflow",
-            "source-transfer",
-            "--supersede",
-            predecessor,
-            identity,
-        )
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(
-            (successor["workflow_id"], successor["supersedes"]),
-            ("source-transfer", predecessor),
-        )
-        result, recovered = self.flow("next", predecessor)
-        self.assertEqual(recovered["run_id"], successor["run_id"])
-
-    def commission(self, identity, workflow, env=None, investigation=None):
-        issue = (
-            identity
-            if re.fullmatch(r"[a-z0-9_.-]+/[a-z0-9_.-]+#[1-9][0-9]*", identity)
-            else "dzackgarza/fixture#1"
-        )
-        if investigation is None:
-            result, started = self.flow(
-                "start", "--workflow", "systemic-investigation", identity, env=env
-            )
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            investigation = started["run_id"]
-        remote = subprocess.run(
-            ["git", "remote", "get-url", "origin"],
-            cwd=self.workspace,
-            capture_output=True,
-            text=True,
-        )
-        slug_match = re.search(
-            r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$", remote.stdout.strip()
-        )
-        native_git = (
-            subprocess.run(
-                ["git", "config", "--get", "--bool", "speckit.nativeGit"],
-                cwd=self.workspace,
-                capture_output=True,
-                text=True,
-            ).stdout.strip()
-            == "true"
-        )
-        if (
-            slug_match
-            and slug_match[1].lower().startswith("dzackgarza/")
-            and native_git
-        ):
-            delivery = {
-                "kind": "native-main",
-                "remote": "origin",
-                "ref": "refs/heads/main",
-            }
-        else:
-            delivery = {"kind": "existing-workflow-delivery", "workflow": workflow}
-        sealed = fixture_commission(
-            investigation_run=investigation,
-            issue=issue,
-            workflow=workflow,
-            checkout=self.workspace.resolve(),
-            route={
-                "kind": "start",
-                "workflow": workflow,
-                "work_unit": issue,
-                "feature": None,
-                "tasks": [],
-            },
-            delivery=delivery,
-        )
-        directory = self.workspace / ".specify/workflows/runs" / investigation
-        (directory / "commission.json").write_text(
-            json.dumps(sealed, sort_keys=True) + "\n"
-        )
-        (directory / "invalidation.json").unlink(missing_ok=True)
-        return investigation
-
     def flow(self, *args, env=None):
-        merged = {**os.environ, **(env or {})}
-        merged["PATH"] = f"{REPOSITORY / 'scripts'}:{merged.get('PATH', '')}"
-        merged.pop("GIT_INDEX_FILE", None)
-        merged.pop("SPECKIT_GIT_RUN", None)
-        merged.pop("SPECKIT_GIT_STEP", None)
-        merged.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
         result = subprocess.run(
-            ["speckit-flow", *args],
-            cwd=self.workspace,
-            env=merged,
-            capture_output=True,
-            text=True,
-            timeout=30,
+            ["speckit-flow", *args], cwd=self.workspace, env=env,
+            capture_output=True, text=True, timeout=30,
         )
         return result, json.loads(result.stdout) if result.stdout.strip() else None
 
     def git(self, *args, env=None):
-        if env is None:
-            env = {**os.environ}
-            env.pop("GIT_INDEX_FILE", None)
-            env.pop("SPECKIT_GIT_RUN", None)
-            env.pop("SPECKIT_GIT_STEP", None)
-            env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
         return subprocess.run(
-            ["git", *args],
-            cwd=self.workspace,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
+            ["git", *args], cwd=self.workspace, env=env,
+            capture_output=True, text=True, check=True,
         ).stdout.strip()
 
     def enrolled_feature(self):
         hosted = self.workspace.parent / (self.workspace.name + "-hosted.git")
-        subprocess.run(
-            ["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True
-        )
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True)
         self.addCleanup(shutil.rmtree, hosted)
         transport = self.workspace / ".git/hosted-transport"
         transport.write_text(
-            '#!/bin/sh\ncase "$*" in\n'
+            "#!/bin/sh\ncase \"$*\" in\n"
             f"*git-receive-pack*) exec git-receive-pack '{hosted}';;\n"
             f"*) exec git-upload-pack '{hosted}';;\nesac\n"
         )
         transport.chmod(0o755)
         env = {
-            **os.environ,
-            "GIT_SSH_COMMAND": str(transport),
-            "GIT_AUTHOR_NAME": "fixture",
-            "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
-            "GIT_COMMITTER_NAME": "fixture",
-            "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
+            **os.environ, "GIT_SSH_COMMAND": str(transport),
+            "GIT_AUTHOR_NAME": "fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
+            "GIT_COMMITTER_NAME": "fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
         }
-        env.pop("GIT_INDEX_FILE", None)
-        env.pop("SPECKIT_GIT_RUN", None)
-        env.pop("SPECKIT_GIT_STEP", None)
-        env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
         self.git("symbolic-ref", "HEAD", "refs/heads/main")
         self.git("remote", "add", "origin", "git@github.com:dzackgarza/fixture.git")
         self.git("config", "speckit.nativeGit", "true")
         self.git("config", "core.hooksPath", ".git/hooks")
         (self.workspace / ".git/info/exclude").write_text(".specify/\n")
         hook = self.workspace / ".git/hooks/pre-commit"
-        hook.write_text(
-            "#!/bin/sh\n! git diff --cached --name-only | grep -qx rejected.txt\n"
-        )
+        hook.write_text("#!/bin/sh\n! git diff --cached --name-only | grep -qx rejected.txt\n")
         hook.chmod(0o755)
         feature = self.workspace / "specs/001-fixture"
         feature.mkdir(parents=True)
@@ -339,31 +174,15 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         for workflow, preamble, outcome, comparison in (
             ("owner-sdd", ("source",), "executed", "converge"),
             ("writing", ("draft", "skills_read"), "written", "compare"),
-            (
-                "source-transfer",
-                ("transfer", "skills_read", "source_read"),
-                "written",
-                "compare-source",
-            ),
-            (
-                "mathematical-monograph",
-                ("author", "skills_read"),
-                "written",
-                "check-monograph",
-            ),
+            ("source-transfer", ("transfer", "skills_read", "source_read"), "written", "compare-source"),
+            ("mathematical-monograph", ("author", "skills_read"), "written", "check-monograph"),
         ):
             with self.subTest(workflow=workflow):
-                identity = f"publish a completed {workflow} unit"
-                self.commission(identity, workflow, env=env)
-                result, state = self.flow(
-                    "start", "--workflow", workflow, identity, env=env
-                )
+                result, state = self.flow("start", "--workflow", workflow, f"publish a completed {workflow} unit", env=env)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 run_id = state["run_id"]
                 for verdict in preamble:
-                    result, state = self.flow(
-                        "advance", run_id, state["occurrence_id"], verdict, env=env
-                    )
+                    result, state = self.flow("advance", run_id, state["occurrence_id"], verdict, env=env)
                     self.assertEqual(result.returncode, 0, result.stderr)
                 reference = f"references-{workflow}.md"
                 with tempfile.TemporaryDirectory() as peer:
@@ -373,58 +192,37 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                     self.git("-C", peer, "add", reference)
                     self.git("-C", peer, "commit", "-qm", "Correct references", env=env)
                     self.git("-C", peer, "push", "-q", "origin", "main", env=env)
-                guard = (
-                    Path(__file__).resolve().parents[2]
-                    / "spec-kit/workflows/git-stage.py"
-                )
+                guard = Path(__file__).resolve().parents[2] / "spec-kit/workflows/git-stage.py"
                 hook = self.workspace / ".git/hooks/pre-push"
-                hook.write_text(
-                    f'#!/bin/sh\ncat > .git/push-refs\nexec python3 "{guard}" guard-push "$2" .git/push-refs\n'
-                )
+                hook.write_text(f'#!/bin/sh\ncat > .git/push-refs\nexec python3 "{guard}" guard-push "$2" .git/push-refs\n')
                 hook.chmod(0o755)
                 article = f"article-{workflow}.md"
                 (self.workspace / article).write_text("Completed article\n")
                 self.git("add", article)
                 run = self.workspace / ".specify/workflows/runs" / run_id
                 (run / "commit-message.txt").write_text("Complete the article\n")
-                result, state = self.flow(
-                    "advance", run_id, state["occurrence_id"], outcome, env=env
-                )
+                result, state = self.flow("advance", run_id, state["occurrence_id"], outcome, env=env)
                 if result.returncode:
                     failure = json.loads((run / "state.json").read_text())
-                    self.fail(
-                        str(failure["step_results"].get(failure["current_step_id"]))
-                        + result.stderr
-                    )
+                    self.fail(str(failure["step_results"].get(failure["current_step_id"])) + result.stderr)
                 self.assertIn(comparison, state["gate"]["step_id"].split(":"))
-                self.assertEqual(
-                    self.git("--git-dir", str(hosted), "show", f"main:{article}"),
-                    "Completed article",
-                )
-                self.assertEqual(
-                    self.git("--git-dir", str(hosted), "show", f"main:{reference}"),
-                    "Revised references",
-                )
+                self.assertEqual(self.git("--git-dir", str(hosted), "show", f"main:{article}"), "Completed article")
+                self.assertEqual(self.git("--git-dir", str(hosted), "show", f"main:{reference}"), "Revised references")
 
     def test_workflow_commits_and_pushes_each_task_unit_in_order(self):
         env, hosted, _ = self.enrolled_feature()
-        self.commission("fixture task units", "owner-sdd", env=env)
         result, state = self.flow("start", "fixture task units", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
         run = self.workspace / ".specify/workflows/runs" / run_id
-        result, state = self.flow(
-            "advance", run_id, state["occurrence_id"], "source", env=env
-        )
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "source", env=env)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
 
         (self.workspace / "rejected.txt").write_text("fails the commit check\n")
         self.git("add", "rejected.txt")
         (run / "commit-message.txt").write_text("T001 Write first.txt\n")
         planned = self.git("rev-parse", "HEAD")
-        result, state = self.flow(
-            "advance", run_id, state["occurrence_id"], "task_done", env=env
-        )
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "task_done", env=env)
         self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
         self.assertEqual(state["current_step_id"], "git-commit-execute")
         self.assertEqual(self.git("rev-parse", "HEAD"), planned)
@@ -434,39 +232,29 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         first = self.git("rev-parse", "HEAD")
         self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
-        self.assertEqual(
-            self.git("show", "--format=", "--name-only", first), "first.txt"
-        )
+        self.assertEqual(self.git("show", "--format=", "--name-only", first), "first.txt")
         self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), first)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
 
         (self.workspace / "second.txt").write_text("second\n")
         self.git("add", "second.txt")
         (run / "commit-message.txt").write_text("T002 Write second.txt\n")
-        result, state = self.flow(
-            "advance", run_id, state["occurrence_id"], "executed", env=env
-        )
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "executed", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
         self.assertEqual(
             self.git("log", "--format=%s", f"{planned}..HEAD").splitlines(),
             ["T002 Write second.txt", "T001 Write first.txt"],
         )
-        self.assertEqual(
-            self.git("--git-dir", str(hosted), "rev-parse", "main"),
-            self.git("rev-parse", "HEAD"),
-        )
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), self.git("rev-parse", "HEAD"))
 
     def test_landed_task_unit_waits_for_the_next_unit(self):
         env, hosted, _ = self.enrolled_feature()
-        self.commission("fixture landed unit", "owner-sdd", env=env)
         result, state = self.flow("start", "fixture landed unit", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
         run = self.workspace / ".specify/workflows/runs" / run_id
-        result, state = self.flow(
-            "advance", run_id, state["occurrence_id"], "source", env=env
-        )
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "source", env=env)
         first_gate = state["occurrence_id"]
         planned = self.git("rev-parse", "HEAD")
 
@@ -478,176 +266,79 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
         self.assertNotEqual(state["occurrence_id"], first_gate)
         self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
-        self.assertEqual(
-            self.git("--git-dir", str(hosted), "rev-parse", "main"),
-            self.git("rev-parse", "HEAD"),
-        )
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), self.git("rev-parse", "HEAD"))
 
-    def test_too_large_work_unit_without_a_task_list_gets_a_new_task_list(self):
-        env, hosted, _ = self.enrolled_feature()
-        self.commission("fixture too large unit", "owner-sdd", env=env)
+    def test_too_large_unit_stops_implementation_until_its_decomposition_completes(self):
+        env, hosted, feature = self.enrolled_feature()
         result, state = self.flow("start", "fixture too large unit", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
         run = self.workspace / ".specify/workflows/runs" / run_id
-        result, state = self.flow(
-            "advance", run_id, state["occurrence_id"], "source", env=env
-        )
-        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        executing = state["occurrence_id"]
-        result, _ = self.flow("advance", run_id, executing, "task_too_large", env=env)
-        self.assertIn("too-large-unit.md", result.stderr)
-        (run / "too-large-unit.md").write_text(
-            "The whole source correction did not land: two approaches failed.\n"
-        )
-        result, state = self.flow(
-            "advance", run_id, executing, "task_too_large", env=env
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for verdict in ("source", "task_too_large"):
+            result, state = self.flow("advance", run_id, state["occurrence_id"], verdict, env=env)
         self.assertIn("await-decomposition", state["gate"]["step_id"].split(":"), state)
         waiting = state["occurrence_id"]
         planned = self.git("rev-parse", "HEAD")
         result, _ = self.flow("advance", run_id, waiting, "decomposed", env=env)
         self.assertNotEqual(result.returncode, 0)
-        start = ("start", "--workflow", "decompose", "--parent", run_id)
-        result, _ = self.flow(
-            *start, "--feature", "specs/001-fixture", "decompose", env=env
-        )
-        self.assertIn("specs/001-fixture/tasks.md exists", result.stderr)
-        result, _ = self.flow(
-            *start, "--feature", "specs/002-split", "--tasks", "T002", "decompose",
-            env=env,
-        )
-        self.assertIn("without --tasks", result.stderr)
-        result, planning = self.flow(
-            *start, "--feature", "specs/002-split", "decompose", env=env
-        )
+        bind = ("start", "--workflow", "decompose", "--parent", run_id,
+                "--feature", "specs/001-fixture", "--tasks", "T002", "decompose")
+        result, _ = self.flow(*bind, env=env)
+        self.assertIn("no report of the unit", result.stderr)
+        (run / "too-large-T002.md").write_text("T002 did not land: two approaches failed.\n")
+        result, planning = self.flow(*bind, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         decomposition = planning["run_id"]
-        result, _ = self.flow(
-            "advance", run_id, waiting, "decomposed", "--decomposition", decomposition,
-            env=env,
-        )
+        result, _ = self.flow("advance", run_id, waiting, "decomposed", "--decomposition", decomposition, env=env)
         self.assertNotEqual(result.returncode, 0)
 
         for verdict in ("decomposed", "accepted"):
-            result, planning = self.flow(
-                "advance", decomposition, planning["occurrence_id"], verdict, env=env
-            )
+            result, planning = self.flow("advance", decomposition, planning["occurrence_id"], verdict, env=env)
         self.assertIn("write-tasks", planning["gate"]["step_id"].split(":"), planning)
-        split = self.workspace / "specs/002-split"
-        split.mkdir()
-        (split / "tasks.md").write_text(
-            task_document(
-                1,
-                [
-                    ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
-                    (
-                        "T002",
-                        " ",
-                        "second.txt",
-                        ["T001"],
-                        "Write second.txt",
-                        "Read the corrected source",
-                    ),
-                ],
-            )
-        )
+        (feature / "tasks.md").write_text(task_document(1, [
+            ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
+            ("T003", " ", "second.txt", ["T001"], "Write the header of second.txt", "Read the header"),
+            ("T004", " ", "second.txt", ["T003"], "Write the body of second.txt", "Read all of second.txt"),
+        ]))
         self.git("add", "specs")
-        directory = self.workspace / ".specify/workflows/runs" / decomposition
-        (directory / "commit-message.txt").write_text(
-            "Divide the source correction into T001 and T002\n"
+        (self.workspace / ".specify/workflows/runs" / decomposition / "commit-message.txt").write_text(
+            "Replace T002 with T003 and T004\n"
         )
-        (directory / "decomposition.md").write_text(
-            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
-        )
-        result, planning = self.flow(
-            "advance", decomposition, planning["occurrence_id"], "written", env=env
-        )
-        self.assertEqual(
-            (result.returncode, planning["status"]), (0, "completed"), planning
-        )
-        created = self.git("rev-parse", "HEAD")
+        result, planning = self.flow("advance", decomposition, planning["occurrence_id"], "written", env=env)
+        self.assertEqual((result.returncode, planning["status"]), (0, "completed"), planning)
+        replaced = self.git("rev-parse", "HEAD")
         self.assertEqual(self.git("rev-parse", "HEAD^"), planned)
-        self.assertEqual(
-            self.git("show", "--format=", "--name-only", created),
-            "specs/002-split/tasks.md",
-        )
-        self.assertEqual(
-            self.git("--git-dir", str(hosted), "rev-parse", "main"), created
-        )
+        self.assertEqual(self.git("show", "--format=", "--name-only", replaced), "specs/001-fixture/tasks.md")
+        self.assertEqual(self.git("--git-dir", str(hosted), "rev-parse", "main"), replaced)
 
-        result, state = self.flow(
-            "advance", run_id, waiting, "decomposed", "--decomposition", decomposition,
-            env=env,
-        )
+        result, state = self.flow("advance", run_id, waiting, "decomposed", "--decomposition", decomposition, env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
-        inputs = json.loads((run / "state.json").read_text())["inputs"]
-        self.assertEqual(
-            (inputs["feature_directory"], inputs["task_ids"]),
-            ("specs/002-split", "T001,T002"),
-        )
-        result, _ = self.flow("bind", run_id, env=env)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        bound = json.loads((run / "binding.json").read_text())
-        self.assertEqual(
-            (bound["feature"], bound["tasks"]), ("specs/002-split", ["T001"])
-        )
 
-    def test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor(
-        self,
-    ):
+    def test_reviewed_planning_flaw_ends_the_implementing_run_for_a_revise_successor(self):
+        feature = self.workspace / "specs/001-fixture"
+        feature.mkdir(parents=True)
+        (feature / "tasks.md").write_text("- [ ] T001 Meet an acceptance that cannot hold\n")
         identity = "fixture unreachable acceptance"
-        self.commission(identity, "owner-sdd")
         result, state = self.flow("start", identity)
         self.assertEqual(result.returncode, 0, result.stderr)
         run_id = state["run_id"]
-        run = self.workspace / ".specify/workflows/runs" / run_id
-        (run / "too-large-unit.md").write_text(
-            "The work did not land: its acceptance contradicts itself.\n"
-        )
         for verdict in ("source", "task_too_large"):
-            result, state = self.flow(
-                "advance", run_id, state["occurrence_id"], verdict
-            )
-        self.assertIn("await-decomposition", state["gate"]["step_id"].split(":"), state)
+            result, state = self.flow("advance", run_id, state["occurrence_id"], verdict)
+        run = self.workspace / ".specify/workflows/runs" / run_id
+        (run / "too-large-T001.md").write_text("T001 did not land: its acceptance contradicts itself.\n")
         result, planning = self.flow(
-            "start",
-            "--workflow",
-            "decompose",
-            "--parent",
-            run_id,
-            "--feature",
-            "specs/001-fixture",
-            "decompose",
+            "start", "--workflow", "decompose", "--parent", run_id,
+            "--feature", "specs/001-fixture", "--tasks", "T001", "decompose",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         for verdict in ("planning_flaw", "accepted"):
-            result, planning = self.flow(
-                "advance", planning["run_id"], planning["occurrence_id"], verdict
-            )
-        self.assertEqual(
-            (result.returncode, planning["status"]), (0, "completed"), planning
-        )
-        self.assertFalse((self.workspace / "specs/001-fixture/tasks.md").exists())
-        result, _ = self.flow(
-            "advance",
-            run_id,
-            state["occurrence_id"],
-            "decomposed",
-            "--decomposition",
-            planning["run_id"],
-        )
+            result, planning = self.flow("advance", planning["run_id"], planning["occurrence_id"], verdict)
+        self.assertEqual((result.returncode, planning["status"]), (0, "completed"), planning)
+        self.assertEqual((feature / "tasks.md").read_text(), "- [ ] T001 Meet an acceptance that cannot hold\n")
+        result, _ = self.flow("advance", run_id, state["occurrence_id"], "decomposed", "--decomposition", planning["run_id"])
         self.assertNotEqual(result.returncode, 0)
-        result, state = self.flow(
-            "advance",
-            run_id,
-            state["occurrence_id"],
-            "planning_flaw",
-            "--decomposition",
-            planning["run_id"],
-        )
+        result, state = self.flow("advance", run_id, state["occurrence_id"], "planning_flaw", "--decomposition", planning["run_id"])
         self.assertEqual((result.returncode, state["status"]), (1, "failed"), state)
         self.assertEqual(state["current_step_id"], "task-planning-flaw-failure")
         result, successor = self.flow("start", "--supersede", run_id, identity)
@@ -656,24 +347,17 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("intake", successor["gate"]["step_id"].split(":"), successor)
 
     def test_hourly_reselects_after_invalid_assignment_without_completing(self):
-        home = self.workspace / "home"
-        home.mkdir()
-        (home / "ai").symlink_to(REPOSITORY)
-
         def invoke(*args):
-            return self.flow(*args, env={"HOME": str(home)})
+            result = subprocess.run(
+                ["speckit-flow", *args], cwd=self.workspace,
+                capture_output=True, text=True, timeout=30,
+            )
+            return result, json.loads(result.stdout)
 
-        result, state = invoke(
-            "start",
-            "--workflow",
-            "hourly-github-implementation",
-            "fixture hourly delivery",
-        )
+        result, state = invoke("start", "--workflow", "hourly-github-implementation", "fixture hourly delivery")
         self.assertEqual(result.returncode, 0, result.stderr)
         directory = self.workspace / ".specify/workflows/runs" / state["run_id"]
-        (directory / "request.md").write_text(
-            "Test-only assignment: complete one issue.\n"
-        )
+        (directory / "request.md").write_text("Test-only assignment: complete one issue.\n")
 
         def advance(stage, outcome):
             nonlocal state
@@ -682,9 +366,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 f"Occurrence: {state['occurrence_id']}\nOutcome: {outcome}\n"
                 "Test-only transition: no assignment or publication supplied.\n"
             )
-            result, state = invoke(
-                "advance", state["run_id"], state["occurrence_id"], outcome
-            )
+            result, state = invoke("advance", state["run_id"], state["occurrence_id"], outcome)
             return result
 
         self.assertEqual(advance("recover", "ready").returncode, 0)
@@ -699,10 +381,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
 
     def test_native_start_and_next_return_the_retry_gate(self):
         workspace = self.workspace
-        self.commission("fixture/project#827", "owner-sdd")
-        runner = str(REPOSITORY / "scripts/speckit-flow")
         completed = subprocess.run(
-            [runner, "start", "fixture/project#827"],
+            ["speckit-flow", "start", "fixture/project#827"],
             capture_output=True,
             text=True,
             check=False,
@@ -714,7 +394,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIsInstance(state["run_id"], str)
         self.assertEqual(state["status"], "paused")
         continued = subprocess.run(
-            [runner, "next", str(state["run_id"])],
+            ["speckit-flow", "next", str(state["run_id"])],
             capture_output=True,
             text=True,
             check=False,
@@ -726,7 +406,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("reject", current["gate"]["options"])
         completed = subprocess.run(
             [
-                runner,
+                "speckit-flow",
                 "advance",
                 state["run_id"],
                 current["occurrence_id"],

@@ -28,7 +28,7 @@ if not logger.handlers:
 logger.setLevel(logging.INFO)
 logger.propagate = False
 
-BASE_DIR = Path(__file__).resolve().parents[1]
+BASE_DIR = Path(os.path.expanduser("~/.config/opencode"))
 SKELETON_PATH = BASE_DIR / "configs" / "config_skeleton.json"
 PROVIDERS_DIR = BASE_DIR / "configs" / "providers"
 OUTPUT_PATH = BASE_DIR / "opencode.json"
@@ -385,12 +385,8 @@ def validate_openai_compatible_provider(
         return issues
 
     api_key = api_key_override
-    if api_key is None and ("apiKey" in options or provider_cfg.get("env")):
-        api_key = (
-            resolve_env_template(options["apiKey"])
-            if "apiKey" in options
-            else resolve_first_env(provider_cfg["env"])
-        )
+    if api_key is None and "apiKey" in options:
+        api_key = resolve_env_template(options["apiKey"])
         if not api_key:
             logger.warning(
                 "[yellow]%s: apiKey env var unset, falling back to models.dev"
@@ -729,8 +725,6 @@ def build_config(
     strict: bool = False,
     validate_only: bool = False,
     only_provider: str | None = None,
-    *,
-    check: bool = False,
 ) -> Path:
     config = load_config_sources()
 
@@ -739,19 +733,12 @@ def build_config(
         schema = fetch_config_schema(output)
         remove_model_enum(schema)
         validate_config_schema(output, schema)
-        if check:
-            logger.info(
-                "[green]Validated configuration from %s without writing[/green]",
-                BASE_DIR,
-                extra={"markup": True},
-            )
-        else:
-            _write_json(OUTPUT_PATH, output)
-            logger.info(
-                "[green]Validated and wrote %s[/green]",
-                OUTPUT_PATH,
-                extra={"markup": True},
-            )
+        _write_json(OUTPUT_PATH, output)
+        logger.info(
+            "[green]Validated and wrote %s[/green]",
+            OUTPUT_PATH,
+            extra={"markup": True},
+        )
 
     issues = validate_provider_partitions(config, only_provider=only_provider)
 
@@ -773,16 +760,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Build opencode.json and validate provider model partitions."
     )
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument(
+    parser.add_argument(
         "--validate-only",
         action="store_true",
         help="Skip schema fetch/write; only run provider partition validation.",
-    )
-    mode.add_argument(
-        "--check",
-        action="store_true",
-        help="Compile and validate the complete configuration without writing it.",
     )
     parser.add_argument(
         "--strict",
@@ -799,7 +780,6 @@ def main() -> None:
         strict=args.strict,
         validate_only=args.validate_only,
         only_provider=args.provider,
-        check=args.check,
     )
 
 

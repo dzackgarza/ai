@@ -177,7 +177,7 @@ Snapshot: 2026-11-25. Unknown-effort scoring made conservative and upper-anchor 
 | ---: | --- | --- | --- |
 | 100 | Frontier Anthropic and OpenAI | not whitelisted | anchor: Fable 5.2 (max) 64.77, GPT-6.2 Astra (max) 62.19 |
 | 60 | Kimi K3.1 Pro | `nvidia/moonshotai/kimi-k3.1-pro`, `openmathos/moonshotai/kimi-k3.1-pro` | AA v5.0.1 46.55. NVIDIA serves it slowly |
-| 54 | Muse Ember 1.1 | `opencode/muse-ember-1.1-free` | AA v5.0.1 40.76 (max). Upper-anchor quadratic mapping gives 54 instead of 63 |
+| 54 | Muse Ember 1.1 | `opencode/muse-ember-1.1-free`, `openrouter/meta/muse-ember-1.1:free` | AA v5.0.1 40.76 (max). Upper-anchor quadratic mapping gives 54 instead of 63 |
 | 50 | DeepSeek V4.1 Flash | `opencode/deepseek-v4.1-flash-free`, `openmathos/deepseek/deepseek-v4.1-flash`, `tokenharbor/deepseek-v4.1-flash:free` | anchor: AA v5.0.1 32.40 (1017, max) |
 | 47 | Inkling 2 Small | `nvidia/thinkingmachines/inkling-2-small`, `openmathos/thinkingmachines/inkling-2-small` | AA v5.0.1 30.68 |
 | 45 | MiniMax M3.1 Flash | `nvidia/minimaxai/minimax-m3.1-flash` | AA v5.0.1 29.06 |
@@ -193,5 +193,5 @@ Snapshot: 2026-11-25. Unknown-effort scoring made conservative and upper-anchor 
 | 35 | GLM 5.3 | `openmathos/z-ai/glm-5.3` | AA v5.0.1 23.11 (low; lowest measured configuration because served effort is unknown) |
 | 35 | Mistral Large 4 | `nvidia/mistralai/mistral-large-4-1t-a52b`, `openmathos/mistralai/mistral-large-4-0` | AA v5.0.1 23.08 (medium; lowest measured configuration because served effort is unknown) |
 | 26 | Beam | `kilo/reflection/beam-contributor` | AA v5.0.1 17.66. Vendor claims (Terminal-Bench 2.1 80.1, SWE-bench Pro 66.1) are not confirmed |
-| 11 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 8 OpenRouter free chat models after the retired OpenRouter Ember route is excluded. Mean of their scores: Flint 1.1 24 (no AA row or independent board; step 5.3: vendor Terminal-Bench 2.1 64.5, between Qwen3.7 Plus at 52.81 (23) and Beam's vendor 80.1, which AA measured at 17.66 (26)); on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0. Total 89; 89/8 = 11.125, rounded to 11 |
+| 16 | OpenRouter Free router | `openrouter/openrouter/free` | picks at random from the 9 OpenRouter free chat models. Mean of their scores: Muse Ember 1.1 54, Flint 1.1 24 (no AA row or independent board; step 5.3: vendor Terminal-Bench 2.1 64.5, between Qwen3.7 Plus at 52.81 (23) and Beam's vendor 80.1, which AA measured at 17.66 (26)); on AA v5.0.1 Nemotron 3.5 Super VL 20, Nemotron 3 Ultra 17, LFM3 1.7B 8, Nemotron 3.5 Lightning 7, Gemma 4 31B 5; bridged from v4.3.2 Gemma 4 26B A4B 8, Nemotron 3 Nano Omni 0 |
 | 17 | MiMo V2.5 | `tokenharbor/mimo-v2.5:free` | AA v4.3.2 21.82, bridged 12.1 |

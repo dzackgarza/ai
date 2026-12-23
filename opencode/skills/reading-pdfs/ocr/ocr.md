@@ -41,7 +41,8 @@ formulas); only the comparison tells which.
 
 These are not routes, whatever a recipe, guide or older instruction says:
 
-- Kaggle GPU jobs. The repository that ran them, `dzackgarza/pdf-extraction`, is archived.
+- Kaggle GPU jobs, including the `kaggle-*` recipes in `~/pdf-extraction/justfile`. The
+  Kaggle MinerU route has been dead for months.
 - A local MinerU install.
 - `pdftotext`, PyMuPDF, or any read of the PDF's own text layer. On mathematical text
   they lose formulas and reading order.
@@ -147,7 +148,7 @@ that separation:
 
 - Original PDFs belong under `~/pdfs` or [[zotero/SKILL|Zotero]] storage, not in
   agent/code repos.
-- Extraction artifacts belong beside the PDF under `~/pdfs` or at the relevant
+- Extraction artifacts belong under `~/pdf-extraction` outputs or the relevant
   [[zotero/SKILL|Zotero]] attachment path, not in Git LFS.
 - When [[zotero/SKILL|Zotero]] already has a PDF, resolve the local attachment path via
   the [[zotero/SKILL|zotero]] skill (running desktop local API) before downloading a

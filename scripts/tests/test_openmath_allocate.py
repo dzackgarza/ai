@@ -33,7 +33,7 @@ STATEMENT_INPUTS = {
     "proposition": "CobleResearch.OneNodeBoundary.boundedness",
 }
 COMPLETED, EXHAUSTED, HELD = "1c0e5a11", "2e7ba5ed", "3a9d41c2"
-PREFIX = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{} && "
+PREFIX = "git -C ~/ai pull -q --ff-only && cd ~/repo/{} && "
 FIRST_UNCOVERED = "corpus/collections/SRC-AGX-VARIETIES-PROBLEMS/P-AGXVARDENSEOPEN.md"
 
 
@@ -49,14 +49,10 @@ class AllocateTest(unittest.TestCase):
         (shared / "scripts").mkdir(parents=True)
         (shared / "spec-kit/workflows").mkdir(parents=True)
         self.runner = shared / "scripts/speckit-flow"
-        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py", "commission_digest.py"):
+        for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for name in (
             "research-review.py",
-            "git-stage.py",
-            "flow.py",
-            "pyproject.toml",
-            "uv.lock",
             "research-task.yml",
             "research-plan.yml",
             "writing.yml",
@@ -67,9 +63,6 @@ class AllocateTest(unittest.TestCase):
                 source / "spec-kit/workflows" / name,
                 shared / "spec-kit/workflows" / name,
             )
-        binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
-        binary.parent.mkdir(parents=True)
-        binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
         self.key = self.home / ".local/state/speckit-review/authority"
         self.key.parent.mkdir(parents=True)
         subprocess.run(
@@ -93,13 +86,6 @@ class AllocateTest(unittest.TestCase):
             ).strip(),
         }
         self.env.pop("SPECIFY_INIT_DIR", None)
-        for name in (
-            "GIT_INDEX_FILE",
-            "SPECKIT_GIT_RUN",
-            "SPECKIT_GIT_STEP",
-            "SPECKIT_COMMIT_MESSAGE_FILE",
-        ):
-            self.env.pop(name, None)
         (self.home / "bin").mkdir()
         self.answers = {"itree": {}, "gh": {}}
         self.cycle = self.home / "cycle"
@@ -107,14 +93,6 @@ class AllocateTest(unittest.TestCase):
         self.snapshot = self.cycle / "openmath-lanes.json"
 
     def answer(self, program, arguments, path):
-        if program == "itree" and arguments[0] == "next":
-            issue = json.loads(path.read_text())
-            tree = self.home / (arguments[1].replace("/", "-") + "-tree.json")
-            tree.write_text(json.dumps({
-                "issue": {"id": 1, "title": "Assigned work", "state": "open", **issue},
-                "children": [],
-            }))
-            self.answers[program][json.dumps(["tree", arguments[1], "--json"])] = str(tree)
         self.answers[program][json.dumps(arguments)] = str(path)
         stub = self.home / "bin" / program
         stub.write_text(
@@ -171,12 +149,11 @@ class AllocateTest(unittest.TestCase):
         )
         return checkout
 
-    def sage(self, tasks=FIXTURES / "allocate/tasks.md", acceptance=lambda body: body):
+    def sage(self):
         files = {
             f"{SAGE_FEATURE}/{name}": (FIXTURES / "allocate" / name).read_text()
-            for name in ("spec.md", "plan.md")
+            for name in ("spec.md", "plan.md", "tasks.md")
         }
-        files[f"{SAGE_FEATURE}/tasks.md"] = tasks.read_text()
         files["AGENTS.md"] = (FIXTURES / "allocate/AGENTS.md").read_text()
         files[".specify/memory/constitution.md"] = (
             FIXTURES / "allocate/constitution.md"
@@ -191,24 +168,9 @@ class AllocateTest(unittest.TestCase):
         self.publish_origin(approved, origin)
         comments = self.home / "sage-comments.ndjson"
         comments.write_text(
-            "".join(
-                json.dumps(
-                    {
-                        **comment,
-                        "body": acceptance(comment["body"])
-                        if comment["html_url"] == SAGE_AUTHORITY
-                        else comment["body"],
-                    }
-                )
-                + "\n"
-                for comment in map(
-                    json.loads,
-                    (FIXTURES / "allocate/comments.ndjson")
-                    .read_text()
-                    .replace(SAGE_REVISION, self.plan)
-                    .splitlines(),
-                )
-            )
+            (FIXTURES / "allocate/comments.ndjson")
+            .read_text()
+            .replace(SAGE_REVISION, self.plan)
         )
         self.answer(
             "itree", ["next", SAGE, "--json"], FIXTURES / "allocate/itree-next.json"
@@ -385,7 +347,7 @@ class AllocateTest(unittest.TestCase):
             },
         )
 
-    def test_an_open_run_of_the_first_candidate_holds_the_only_start(self):
+    def test_an_open_run_of_a_later_task_holds_the_feature(self):
         self.sage()
         self.run_record(
             self.checkout,
@@ -400,7 +362,7 @@ class AllocateTest(unittest.TestCase):
             HELD,
             "paused",
             "execute-task",
-            "T002",
+            "T003",
             "research-infrastructure",
             holder="chat-b",
         )
@@ -408,15 +370,14 @@ class AllocateTest(unittest.TestCase):
         self.allocate()
         entry = self.allocations()[SAGE]
         self.assertEqual(
-            (entry["state"], entry["reason"], entry["held_by"]),
+            (entry["state"], entry["held_by"]),
             (
                 "not_ready",
-                f"an open run holds {SAGE_FEATURE}:T002",
                 [
                     {
                         "checkout": ".",
                         "run_id": HELD,
-                        "work_unit": f"{SAGE_FEATURE}:T002",
+                        "work_unit": f"{SAGE_FEATURE}:T003",
                         "state": "paused",
                         "holder": "chat-b",
                     }
@@ -427,171 +388,7 @@ class AllocateTest(unittest.TestCase):
         refused = self.allocate(SAGE, "--holder", "chat-a", ok=False)
         self.assertEqual((refused.returncode, refused.stdout), (1, ""), refused.stderr)
 
-    def independent_tasks(self):
-        tasks = self.home / "independent-tasks.md"
-        tasks.write_text(
-            (FIXTURES / "allocate/tasks.md")
-            .read_text()
-            .replace("**After:** T001–T002.", "**After:** T001.")
-        )
-        self.sage(tasks)
-        self.run_record(
-            self.checkout,
-            COMPLETED,
-            "completed",
-            "complete-task",
-            "T001",
-            "research-infrastructure",
-        )
-
-    def test_refused_head_prevents_later_independent_start(self):
-        self.independent_tasks()
-        self.refuse_task_start("research-infrastructure")
-        self.publish(SAGE, self.checkout)
-        self.allocate()
-        entry = self.allocations()[SAGE]
-        self.assertEqual(entry["state"], "not_ready", entry)
-        self.assertEqual(entry["head"]["task"], "T002")
-        self.assertIn("refused", entry)
-        self.assertNotIn("action", entry)
-        self.assertNotEqual(self.allocate(SAGE, "--holder", "chat-a", ok=False).returncode, 0)
-
-    def test_held_head_prevents_later_independent_start(self):
-        self.independent_tasks()
-        self.run_record(
-            self.checkout,
-            HELD,
-            "paused",
-            "execute-task",
-            "T002",
-            "research-infrastructure",
-            holder="chat-b",
-        )
-        self.publish(SAGE, self.checkout)
-        self.allocate()
-        entry = self.allocations()[SAGE]
-        self.assertEqual(entry["state"], "not_ready", entry)
-        self.assertEqual(entry["head"]["task"], "T002")
-        self.assertIn("held_by", entry)
-        self.assertNotIn("action", entry)
-        self.assertNotEqual(self.allocate(SAGE, "--holder", "chat-a", ok=False).returncode, 0)
-
-    def unplanned_issue(self, lanes):
-        repository = "dzackgarza/sage-extensions"
-        issue = "https://github.com/dzackgarza/sage-extensions/issues/288"
-        approved, origin = self.repository(
-            repository,
-            "main",
-            {
-                "specs/001-cas-native-prerequisites/spec.md": "Authority: [#1](https://github.com/dzackgarza/sage-extensions/issues/1)\n",
-                "specs/001-cas-native-prerequisites/tasks.md": "- [ ] T001 Prerequisite\n",
-            },
-        )
-        self.publish_origin(approved, origin)
-        selected = self.home / "selected.json"
-        selected.write_text(json.dumps({"number": 288, "html_url": issue}))
-        self.answer("itree", ["next", repository, "--json"], selected)
-        self.snapshot.write_text(
-            json.dumps(
-                {
-                    repository: {
-                        "chats": [],
-                        "lanes": lanes,
-                        "bindings": {},
-                        "reclaim": None,
-                        "disk": None,
-                    }
-                }
-            )
-        )
-        self.allocate()
-        return repository, issue, self.allocations()[repository]
-
-    def test_an_issue_that_no_feature_owns_starts_its_owner_workflow(self):
-        repository, issue, entry = self.unplanned_issue({})
-        self.assertEqual(
-            entry,
-            {
-                "state": "ready",
-                "issue": issue,
-                "head": {"issue": issue, "feature": "", "task": "", "artifact": "", "run_ids": []},
-                "action": {"kind": "issue", "checkout": "."},
-            },
-        )
-        line = self.allocate(repository, "--holder", "chat-a").stdout
-        self.assertEqual(
-            line.strip(),
-            PREFIX.format(".")
-            + "speckit-flow start --workflow owner-sdd --commission-first --holder chat-a 'dzackgarza/sage-extensions#288'",
-        )
-        self.assertEqual(self.allocations()[repository]["started"], "chat-a")
-
-    def test_an_open_run_of_an_issue_that_no_feature_owns_holds_it(self):
-        run = {
-            "feature": "",
-            "run_id": "fd103498",
-            "state": "stalled",
-            "status": "paused",
-            "step": "isolate-root-cause",
-            "tasks": "",
-            "holder": "chat-b",
-            "updated": "2026-12-18T10:10:00+00:00",
-            "work_unit": "dzackgarza/sage-extensions#288",
-            "workflow": "systemic-investigation",
-        }
-        repository, issue, entry = self.unplanned_issue({".scratch/lane": [run]})
-        self.assertEqual(
-            entry,
-            {
-                "state": "not_ready",
-                "issue": issue,
-                "head": {"issue": issue, "feature": "", "task": "", "artifact": "", "run_ids": ["fd103498"]},
-                "reason": "an open run holds dzackgarza/sage-extensions#288",
-                "held_by": [
-                    {
-                        "checkout": ".scratch/lane",
-                        "run_id": "fd103498",
-                        "work_unit": "dzackgarza/sage-extensions#288",
-                        "state": "stalled",
-                        "holder": "chat-b",
-                    }
-                ],
-            },
-        )
-
-    def test_a_feature_with_no_run_takes_its_domain_from_the_planning_acceptance(
-        self,
-    ):
-        self.sage(
-            acceptance=lambda body: body + "\n\nDomain: `research-infrastructure`\n"
-        )
-        (self.checkout / ".specify/workflows/runs").mkdir(parents=True)
-        self.publish(SAGE, self.checkout)
-        self.allocate()
-        entry = self.allocations()[SAGE]
-        self.assertEqual(entry["state"], "ready", entry)
-        self.assertEqual(
-            (entry["action"]["task"], entry["action"]["domain"]),
-            ("T002", "research-infrastructure"),
-            entry,
-        )
-
-    def test_a_missing_planning_acceptance_is_named_before_a_missing_domain(self):
-        self.sage(acceptance=lambda body: body.replace("— ACCEPT", "— pending"))
-        (self.checkout / ".specify/workflows/runs").mkdir(parents=True)
-        self.publish(SAGE, self.checkout)
-        self.allocate()
-        entry = self.allocations()[SAGE]
-        self.assertEqual(
-            (entry["state"], entry["reason"]),
-            (
-                "not_ready",
-                f"{SAGE_ISSUE} has no comment with the heading Independent planning review — ACCEPT",
-            ),
-            entry,
-        )
-
-    def test_missing_current_plan_requires_reconciliation_before_handoff(self):
+    def test_branch_only_accepted_plan_retains_its_native_run(self):
         repository = "dzackgarza/lean-categories"
         feature = "specs/001-catalogue-inputs-for-the-cas"
         issue = "https://github.com/dzackgarza/lean-categories/issues/248"
@@ -670,12 +467,25 @@ class AllocateTest(unittest.TestCase):
         self.publish(repository, checkout)
         self.allocate()
         entry = self.allocations()[repository]
-        self.assertEqual((entry["state"], entry["repair"]), ("not_ready", "planning"))
-        self.assertNotIn("action", entry)
-        self.assertEqual(entry["head"]["run_ids"], [])
+        self.assertEqual(entry["state"], "ready", entry)
+        self.assertEqual(
+            entry["action"],
+            {
+                "kind": "hand",
+                "run_id": run_id,
+                "checkout": ".scratch/wt248-native-recovery",
+            },
+        )
+        line = self.allocate(repository, "--holder", "chat-a").stdout
+        self.assertEqual(
+            line.strip(),
+            PREFIX.format(".scratch/wt248-native-recovery")
+            + f"speckit-flow next {run_id} --holder chat-a",
+        )
 
-    def lean_categories(self):
+    def test_owning_order_sources_select_the_existing_feature_holds(self):
         fixture = FIXTURES / "allocate-order"
+        self.snapshot.write_bytes((fixture / "openmath-lanes.json").read_bytes())
         lean = "dzackgarza/lean-categories"
         first = "specs/001-catalogue-inputs-for-the-cas"
         fifth = "specs/005-catalogue-foundation-and-release"
@@ -705,66 +515,15 @@ class AllocateTest(unittest.TestCase):
             )
         )
         self.answer("itree", ["next", lean, "--json"], selected)
-
-    def test_a_late_checked_task_requires_repair_before_any_handoff(self):
-        self.lean_categories()
-        lean = "dzackgarza/lean-categories"
-        first = "specs/001-catalogue-inputs-for-the-cas"
-
-        def unheld(run_id, task):
-            return {
-                "feature": first,
-                "run_id": run_id,
-                "state": "paused",
-                "status": "paused",
-                "step": "execute-task",
-                "tasks": task,
-                "updated": "2026-12-01T00:00:00+00:00",
-                "work_unit": f"{first}:{task}",
-                "workflow": "research-task",
-            }
-
-        lanes = {".": [unheld("49a00349", "T349"), unheld("64a00364", "T364")]}
-        self.snapshot.write_text(
-            json.dumps(
-                {
-                    lean: {
-                        "chats": [],
-                        "lanes": lanes,
-                        "bindings": {},
-                        "reclaim": None,
-                        "disk": None,
-                    }
-                }
-            )
-        )
-        self.allocate()
-        entry = self.allocations()[lean]
-        self.assertEqual((entry["state"], entry["repair"]), ("not_ready", "planning"))
-        self.assertIn("Checked after an unfinished task", entry["reason"])
-        self.assertNotIn("action", entry)
-
-    def test_historical_holes_and_conflicting_assignments_require_repair(self):
-        fixture = FIXTURES / "allocate-order"
-        self.snapshot.write_bytes((fixture / "openmath-lanes.json").read_bytes())
-        self.lean_categories()
-        lean = "dzackgarza/lean-categories"
-        first = "specs/001-catalogue-inputs-for-the-cas"
         leaf = "dzackgarza/lean-cas-dsl-leaf-contracts"
         feature = "specs/001-released-contract-v2"
-        leaf_tasks = self.home / "leaf-tasks.md"
-        leaf_tasks.write_text(
-            "# Tasks: Released contract, protocol 2\n\n"
-            "## Execution order\n\n"
-            "- [ ] T005 Implement the typed manifest.\n"
-        )
         approved, origin = self.repository(
             leaf,
             "main",
             {
                 f"{feature}/spec.md": "Authority: [#1](https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1)\n",
                 f"{feature}/plan.md": "# Accepted plan\n",
-                f"{feature}/tasks.md": leaf_tasks.read_text(),
+                f"{feature}/tasks.md": (fixture / "leaf-001-tasks.md").read_text(),
             },
         )
         self.publish_origin(approved, origin)
@@ -780,57 +539,49 @@ class AllocateTest(unittest.TestCase):
         self.answer("itree", ["next", leaf, "--json"], selected)
         self.allocate()
         entries = self.allocations()
-        for repository in (lean, leaf):
-            entry = entries[repository]
-            self.assertEqual((entry["state"], entry["repair"]), ("not_ready", "planning"), entry)
-            self.assertNotIn("action", entry)
-        self.assertIn("Checked after an unfinished task", entries[lean]["reason"])
-        self.assertIn(f"{feature}:T005", entries[leaf]["reason"])
-
-    def test_an_itree_diagnostic_on_stdout_is_the_tree_error_reason(self):
-        forest = FIXTURES / "allocate-tree/itree-next-forest.txt"
-        stub = self.home / "bin/itree"
-        stub.write_text(
-            "#!/usr/bin/env python3\nimport sys\n"
-            f"sys.stdout.write(open({str(forest)!r}).read())\nsys.exit(2)\n"
-        )
-        stub.chmod(0o755)
-        lean = "dzackgarza/lean-categories"
-        self.snapshot.write_text(
-            json.dumps(
-                {
-                    lean: {
-                        "chats": [],
-                        "lanes": {},
-                        "bindings": {},
-                        "reclaim": None,
-                        "disk": None,
-                    }
-                }
-            )
-        )
-        self.allocate()
+        captured = json.loads((fixture / "openmath-lanes.json").read_text())
+        lean_run = captured[lean]["lanes"][".scratch/wt248-native-recovery"][0]
         self.assertEqual(
-            self.allocations()[lean],
-            {"state": "tree_error", "reason": forest.read_text().strip()},
+            entries[lean],
+            {
+                "state": "not_ready",
+                "issue": "https://github.com/dzackgarza/lean-categories/issues/248",
+                "reason": f"an open run holds {first}",
+                "held_by": [
+                    {
+                        "checkout": ".scratch/wt248-native-recovery",
+                        **{
+                            key: lean_run[key]
+                            for key in (
+                                "run_id",
+                                "work_unit",
+                                "state",
+                                "holder",
+                                "block",
+                            )
+                        },
+                    }
+                ],
+            },
         )
-
-    def test_itree_rejects_a_prerequisite_after_the_unit_that_needs_it(self):
-        self.sage(FIXTURES / "allocate-order/sage-ready-tasks.md")
-        self.run_record(
-            self.checkout,
-            COMPLETED,
-            "completed",
-            "complete-task",
-            "T001",
-            "research-infrastructure",
+        leaf_run = captured[leaf]["lanes"][".scratch/plan"][0]
+        self.assertEqual(
+            entries[leaf],
+            {
+                "state": "not_ready",
+                "issue": "https://github.com/dzackgarza/lean-cas-dsl-leaf-contracts/issues/1",
+                "reason": f"an open run holds {feature}",
+                "held_by": [
+                    {
+                        "checkout": ".scratch/plan",
+                        **{
+                            key: leaf_run[key]
+                            for key in ("run_id", "work_unit", "state", "holder")
+                        },
+                    }
+                ],
+            },
         )
-        self.publish(SAGE, self.checkout)
-        self.allocate()
-        entry = self.allocations()[SAGE]
-        self.assertEqual((entry["state"], entry["repair"]), ("not_ready", "planning"))
-        self.assertIn("Execution order cycle", entry["reason"])
-        self.assertNotIn("action", entry)
 
     def test_a_cycle_starts_a_feature_once(self):
         self.sage()
@@ -902,7 +653,7 @@ class AllocateTest(unittest.TestCase):
             )
         )
 
-    def refuse_task_start(self, domain):
+    def refuse_mathematical_start(self):
         self.integrate(self.checkout)
         refused = self.command(
             self.runner,
@@ -916,7 +667,7 @@ class AllocateTest(unittest.TestCase):
             "--plan-revision",
             self.plan,
             "--domain",
-            domain,
+            "qual-corpus",
             "--authority",
             SAGE_AUTHORITY,
             "--allocation",
@@ -940,7 +691,7 @@ class AllocateTest(unittest.TestCase):
             "T001",
             "qual-corpus",
         )
-        reason = self.refuse_task_start("qual-corpus")
+        reason = self.refuse_mathematical_start()
         self.command(self.runner, "lanes", cwd=self.checkout)
         lanes = json.loads(
             (self.checkout / ".specify/workflows/lanes.json").read_text()
@@ -1008,112 +759,6 @@ class AllocateTest(unittest.TestCase):
             ("not_ready", STATEMENT_CHECKOUT, f"{RESEARCH_FEATURE}:T001", reason),
             entry,
         )
-        runs = statement_checkout / ".specify/workflows/runs"
-        replacement = json.loads((runs / STATEMENT / "state.json").read_text())
-        replacement["run_id"] = COMPLETED
-        replacement["inputs"]["supersedes"] = STATEMENT
-        (runs / COMPLETED).mkdir()
-        (runs / COMPLETED / "state.json").write_text(json.dumps(replacement))
-        self.cycle = self.home / "replacement"
-        self.cycle.mkdir()
-        self.snapshot = self.cycle / "openmath-lanes.json"
-        self.publish(RESEARCH, checkout)
-        self.allocate()
-        entry = self.allocations()[RESEARCH]
-        self.assertEqual(entry["state"], "ready", entry)
-        self.assertEqual(entry["action"]["statement_run"], COMPLETED, entry)
-
-    def test_independent_work_continues_during_environment_failure(self):
-        self.sage()
-        self.run_record(
-            self.checkout,
-            COMPLETED,
-            "completed",
-            "complete-task",
-            "T001",
-            "qual-corpus",
-        )
-        reason = self.refuse_task_start("qual-corpus")
-        self.publish(SAGE, self.checkout)
-        sage_snapshot = json.loads(self.snapshot.read_text())[SAGE]
-        second = "dzackgarza/sage-extensions"
-        second_issue = f"https://github.com/{second}/issues/24"
-
-        def second_text(name):
-            return (
-                (FIXTURES / "allocate" / name)
-                .read_text()
-                .replace("dzackgarza/sage/issues/23", f"{second}/issues/24")
-                .replace("[#23]", "[#24]")
-            )
-
-        files = {
-            f"{SAGE_FEATURE}/{name}": second_text(name)
-            for name in ("spec.md", "plan.md", "tasks.md")
-        }
-        files["AGENTS.md"] = (FIXTURES / "allocate/AGENTS.md").read_text()
-        files[".specify/memory/constitution.md"] = (
-            FIXTURES / "allocate/constitution.md"
-        ).read_text()
-        approved, origin = self.repository(second, "develop", files)
-        plan = self.command("git", "rev-parse", "HEAD", cwd=approved).stdout.strip()
-        tasks = approved / SAGE_FEATURE / "tasks.md"
-        tasks.write_text(tasks.read_text().replace("- [ ] T001 ", "- [x] T001 "))
-        self.command("git", "commit", "-qam", "Complete T001", cwd=approved)
-        self.publish_origin(approved, origin)
-        comments = self.home / "second-comments.ndjson"
-        comments.write_text(
-            (FIXTURES / "allocate/comments.ndjson")
-            .read_text()
-            .replace(SAGE_REVISION, plan)
-            .replace("dzackgarza/sage/issues/23", f"{second}/issues/24")
-        )
-        selected = self.home / "second-selected.json"
-        selected.write_text(json.dumps({"number": 24, "html_url": second_issue}))
-        self.answer("itree", ["next", second, "--json"], selected)
-        self.answer(
-            "gh",
-            [
-                "api",
-                "--paginate",
-                f"repos/{second}/issues/24/comments",
-                "--jq",
-                ".[] | {html_url, created_at, body}",
-            ],
-            comments,
-        )
-        checkout = self.worker(second)
-        self.plan = plan
-        self.run_record(
-            checkout,
-            COMPLETED,
-            "completed",
-            "complete-task",
-            "T001",
-            "research-infrastructure",
-        )
-        self.publish(second, checkout)
-        second_snapshot = json.loads(self.snapshot.read_text())[second]
-        self.snapshot.write_text(
-            json.dumps({SAGE: sage_snapshot, second: second_snapshot})
-        )
-        self.allocate()
-        entries = self.allocations()
-        refused = entries[SAGE]
-        self.assertEqual(
-            (
-                refused["state"],
-                refused["refused"]["checkout"],
-                refused["refused"]["work_unit"],
-                refused["refused"]["block"],
-            ),
-            ("not_ready", ".", f"{SAGE_FEATURE}:T002", reason),
-            refused,
-        )
-        self.assertEqual(entries[second]["state"], "ready", entries[second])
-        line = self.allocate(second, "--holder", "chat-a").stdout
-        self.assertTrue(line.startswith(PREFIX.format(".")), line)
-        self.assertIn(f"{SAGE_FEATURE}:T002", line, line)
 
     def research(self):
         files = {
@@ -1248,48 +893,6 @@ class AllocateTest(unittest.TestCase):
                 },
             },
         )
-
-    def test_a_producer_in_another_checkout_cannot_compete_for_the_same_proof(self):
-        checkout = self.research()
-        self.completed_statement_run(checkout, recorded=True)
-        directory = Path(".specify/workflows/runs")
-        original = checkout / STATEMENT_CHECKOUT / directory / STATEMENT / "state.json"
-        second = json.loads(original.read_text())
-        second["run_id"] = COMPLETED
-        copy = checkout / directory / COMPLETED
-        copy.mkdir(parents=True)
-        (copy / "state.json").write_text(json.dumps(second))
-        self.publish(RESEARCH, checkout)
-        self.allocate()
-        entry = self.allocations()[RESEARCH]
-        self.assertEqual(entry["state"], "not_ready", entry)
-        for producer in (STATEMENT, COMPLETED):
-            self.assertIn(producer, json.dumps(entry))
-
-    def test_the_receiver_rejects_changes_to_a_recorded_assignment(self):
-        checkout = self.research()
-        self.completed_statement_run(checkout, recorded=True)
-        producer = checkout / STATEMENT_CHECKOUT
-        self.integrate(producer)
-        self.publish(RESEARCH, checkout)
-        self.allocate()
-        line = self.allocate(RESEARCH, "--holder", "chat-a").stdout
-        command = shlex.split(line.removeprefix(PREFIX.format(STATEMENT_CHECKOUT)))
-        self.assertEqual(command[0], "speckit-flow")
-        for flag, value in (
-            ("--solution-module", SOLUTION_MODULE + "Other"),
-            ("--budget", "7"),
-        ):
-            with self.subTest(flag=flag):
-                args = command[1:]
-                args[args.index(flag) + 1] = value
-                refused = self.command(self.runner, *args, cwd=producer, ok=False)
-                self.assertNotEqual(refused.returncode, 0, refused)
-                self.assertIn("solution module and budget must equal", refused.stderr)
-                self.assertEqual(
-                    [p.name for p in (producer / ".specify/workflows/runs").iterdir()],
-                    [STATEMENT],
-                )
 
     def test_a_statement_run_without_its_proof_assignment_does_not_start_the_task(self):
         checkout = self.research()

@@ -23,23 +23,12 @@ for proc in Path("/proc").glob("[0-9]*"):
         continue
 
 
-mounted = set()
-for line in Path("/proc/self/mountinfo").read_text().splitlines():
-    target = line.split()[4]
-    target = target.replace("\\040", " ").replace("\\011", "\t").replace("\\012", "\n").replace("\\134", "\\")
-    mounted.add(Path(target))
-
-
 def expired(path: Path) -> bool:
     try:
         entries = [path, *path.rglob("*")] if path.is_dir() and not path.is_symlink() else [path]
         return all(entry.lstat().st_mtime < cutoff for entry in entries)
-    except OSError:
+    except (FileNotFoundError, PermissionError):
         return False
-
-
-def in_use(path: Path) -> bool:
-    return any(item == path or path in item.parents for item in active)
 
 
 trash = shm / f".Trash-{uid}"
@@ -52,15 +41,13 @@ for path in shm.iterdir():
     info = path.lstat()
     if path == trash or stat.S_ISLNK(info.st_mode) or info.st_uid != uid:
         continue
-    if path in mounted:
-        continue
-    if in_use(path):
+    if any(item == path or path in item.parents for item in active):
         print(f"Kept {path} (in use)")
-    elif expired(path):
-        stale.append(path)
         continue
-    if path.is_dir():
-        stale.extend(child for child in path.iterdir() if not in_use(child) and child not in mounted and expired(child))
+    if expired(path):
+        stale.append(path)
+    elif path.is_dir():
+        stale.extend(child for child in path.iterdir() if child not in active and expired(child))
 for start in range(0, len(stale), 128):
     subprocess.run(["trash", "--trash-dir", trash, "--", *stale[start:start + 128]], check=True)
 if stale:

@@ -17,11 +17,9 @@ import shlex
 import shutil
 import subprocess
 import sys
-import tempfile
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from functools import cache
 from pathlib import Path
 from collections.abc import Callable, Iterator
 from typing import TypeVar
@@ -30,7 +28,7 @@ from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from lean_actions import (
     AcceptedStatementReview, CheckedProofResult, CheckedReduction, ComparatorInputs, Decomposition, GateChoice,
-    MathAssignment, NativeRun, PreparedReview, ProofAssignment, ProofBinding,
+    MathAssignment, NativeRun, PreparedReview, ProofBinding,
     ProofExport, PublicationResult, ReadyResult, ReviewedStatement, ShellOutput,
     StatementBinding, StatementDefinition, StatementReviewRecord, check_reduction, compare_proof,
 )
@@ -39,39 +37,17 @@ from lean_statement import ComparatorConfiguration, LeanName, StatementArtifacts
 ResultModel = TypeVar("ResultModel", bound=BaseModel)
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
-WORKFLOW_DIGESTS = {
-    "coordinate-workstream": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
-    "decompose": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
-    "disk-repair": "bdf1da9e72145a1b9a38edc6bfeddde968906b697b7d6a8b1a64dae2dc313701",
-    "drive-agent": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
-    "hourly-github-implementation": "a544874111019259b3113ef10dc1fd1b8d92f4604afe1b3cab089ad66695020e",
-    "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
-    "openmath-orchestrator": "9b20a3546f7b06c0400257aec92a58b2b72862fbf96cacdb68a30eba230f8636",
-    "owner-sdd": "e2a3035aa2ffc09f922514ff0374551d1b8ca79b1042223a7519940ca01d5c32",
-    "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
-    "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
-    "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
-    "source-transfer": "e4e4f930cb400c19f38f370c4eb0a7e19a6660e2418a106af0dddaf71723b173",
-    "statement-construction": "e90b4eff889440a98409c47526568cffa68a652fda40e7e2565f4da975d19667",
-    "systemic-investigation": "0ee75e934060c7916090962bd1d2d9a1dc7508b3ff737c2aa73b52f9073c6553",
-    "workflow-design": "b4d53a44c40a547f6835b4ad1668f748e83dc34001c5e57ebf5c71ff71ec08bd",
-    "writing": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
+WORKFLOWS = {path.stem: path for path in DEFINITIONS.glob("*.yml")}
+PROSE_WORKFLOWS = {"writing", "source-transfer", "mathematical-monograph"}
+EXHAUSTION_STEPS = {
+    "analysis-not-complete-failure", "design-not-complete-failure",
+    "delivery-not-complete-failure", "writing-not-complete-failure",
+    "task-not-complete-failure", "planning-not-delivered-failure",
+    "cycle-not-reconciled-failure", "task-planning-flaw-failure",
+    "decomposition-not-complete-failure", "proposition-not-settled-failure",
+    "floor-not-met-failure",
+    "source-transfer-not-complete-failure", "mathematical-monograph-not-complete-failure",
 }
-WORKFLOW_PARAMETERS = {}
-PROSE_WORKFLOWS = {"mathematical-monograph", "source-transfer", "writing"}
-GUARDED_STEPS = {
-    "mathematical-monograph": {"check-monograph", "deliver", "develop-subject", "independent-review"},
-    "owner-sdd": {"audit-contribution", "converge", "deliver", "execute"},
-    "research-task": {"await-delivery-review", "await-mathematical-delivery-review", "await-result-review", "complete-mathematical-task", "complete-task", "deliver-mathematical-obligations", "deliver-task", "diagnose-attempt", "execute-task", "falsify", "publish-mathematical-proof", "scout", "solve-mathematical-task"},
-    "source-transfer": {"compare-source", "deliver", "independent-review", "transfer"},
-    "workflow-design": {"bind", "evaluate", "implement", "reconsider"},
-    "writing": {"compare", "deliver", "independent-review", "write"},
-}
-EXHAUSTION_STEPS = {"decomposition-not-complete-failure", "delivery-not-complete-failure", "design-not-complete-failure", "floor-not-met-failure", "mathematical-monograph-not-complete-failure", "planning-not-delivered-failure", "proposition-not-settled-failure", "source-transfer-not-complete-failure", "task-not-complete-failure", "task-planning-flaw-failure", "writing-not-complete-failure"}
-WORKFLOWS = {name: DEFINITIONS / (name + ".yml") for name in WORKFLOW_DIGESTS}
-IMPLEMENTATION_WORKFLOWS = set(GUARDED_STEPS)
-INVESTIGATION_WORKFLOW = "systemic-investigation"
-EXHAUSTION_STEPS.update({"analysis-not-complete-failure", "cycle-not-reconciled-failure"})
 RETIRED = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
     "qual-corpus", "lattice-records", "research-contract", "research-infrastructure",
@@ -84,30 +60,6 @@ ASSIGNMENT_INPUTS = (
     "work_unit", "feature_directory", "task_ids", "plan_revision", "domain",
     "plan_authority", "allocation",
 )
-
-
-def workflow_parameters(workflow: str, values: list[str]) -> dict[str, str]:
-    fields = WORKFLOW_PARAMETERS.get(workflow, {})
-    supplied = {}
-    for raw in values:
-        key, separator, value = raw.partition("=")
-        if not separator or key not in fields or key in supplied:
-            raise SystemExit(f"Expected a declared, unique --param NAME=VALUE for {workflow} (got {key}).")
-        supplied[key] = value
-    for key, spec in fields.items():
-        value = supplied.setdefault(key, spec.get("default", ""))
-        if spec.get("required") and not value.strip():
-            raise SystemExit(f"{workflow} requires --param {key}=VALUE.")
-        if "enum" in spec and value not in spec["enum"]:
-            raise SystemExit(f"Invalid {key} for {workflow}. Choose from {spec['enum']}.")
-    return supplied
-
-
-def checked_definition(workflow: str) -> Path:
-    source = WORKFLOWS[workflow]
-    if not source.is_file() or hashlib.sha256(source.read_bytes()).hexdigest() != WORKFLOW_DIGESTS[workflow]:
-        raise SystemExit(f"{workflow} differs from its compiled Lean definition. Run just generate-workflows in ~/ai.")
-    return source
 
 
 def native(*args: str) -> dict:
@@ -213,63 +165,6 @@ def statement_inputs(state: NativeRun) -> StatementBinding:
     )
 
 
-def separate_construction(binding: StatementBinding, module: str, name: str) -> bool:
-    return module != binding.statement_module and name != binding.proposition
-
-
-def rejected_self_reference(child: dict, parents: dict[str, dict]) -> bool:
-    """Before admission was checked at start, even an impossible request created a run.
-    Keep the failed receipt. It never bound a child and earns no publication credit.
-    """
-    if (child["workflow_id"] != "statement-construction" or child["status"] != "failed"
-            or child.get("current_step_id") != "bind-parent" or set(child["step_results"]) != {"bind-parent"}):
-        return False
-    step = child["step_results"]["bind-parent"]
-    if step.get("type") != "shell" or step.get("status") != "failed":
-        return False
-    match = re.fullmatch(r"construction:([a-f0-9-]+):([^:]+):([^:]+)", child["inputs"]["work_unit"])
-    if not match:
-        return False
-    parent = parents.get(match[1])
-    if not parent or parent["workflow_id"] != "research-plan":
-        return False
-    try:
-        binding = completed_shell(NativeRun.model_validate(parent), "bind-lean-statement", StatementBinding)
-    except (KeyError, ValidationError, SystemExit):
-        return False
-    return parent["run_id"] == match[1] and not separate_construction(binding, match[2], match[3])
-
-
-def construction_assignment(unit: str) -> dict:
-    pieces = unit.split(":")
-    if len(pieces) != 4 or pieces[0] != "construction":
-        raise SystemExit("Expected construction:PARENT:Module:Declaration")
-    _, parent, module, name = pieces
-    lean_name(module)
-    lean_name(name)
-    state = run_state(parent)
-    binding = statement_inputs(state)
-    directory = run_directory(parent)
-    record = json.loads((directory / "state.json").read_text())
-    steps = record["current_step_id"].split(":")
-    if (state.run_id != parent or state.inputs.get("block_reason") or (directory / "block").is_file()
-        or not ((state.status == "paused" and "formalize-statement" in steps)
-                or (state.status == "failed" and "check-lean-statement" in steps))
-        or not separate_construction(binding, module, name)):
-        raise SystemExit("A construction belongs to a live statement gate and has its own module and declaration")
-    if completed_shell(state, "bind-lean-statement", StatementBinding) != binding:
-        raise SystemExit("Parent assignment changed")
-    try:
-        assignment = json.loads((directory / "premises.json").read_text())["constructions"][name]
-    except (OSError, KeyError, TypeError, ValueError) as error:
-        raise SystemExit(f"Missing construction assignment for {name} in {parent}") from error
-    if (not isinstance(assignment, dict) or assignment.get("module") != module or
-            any(not isinstance(assignment.get(k), str) or not assignment[k].strip() for k in ("source", "type", "consumer"))):
-        raise SystemExit("The statement planner must bind the module, source, Lean type and consuming expression")
-    return {"parent": parent, "module": module, "name": name, "target": binding.proposition,
-            "project": str(binding.project), "assignment": assignment}
-
-
 def reviewed_statement(state: NativeRun) -> ReviewedStatement:
     source = statement_inputs(state)
     if completed_shell(state, "bind-lean-statement", StatementBinding) != source:
@@ -303,34 +198,10 @@ def reviewed_statement(state: NativeRun) -> ReviewedStatement:
     return ReviewedStatement(statement=statement, publication=review.publication)
 
 
-def proof_assignment(state: NativeRun) -> ProofAssignment:
-    if state.workflow_id != "research-plan" or state.inputs.get("domain") not in MATHEMATICAL_DOMAINS:
-        raise SystemExit("Only a mathematical statement producer assigns its proof.")
-    completed_shell(state, "verify-statement-publication", PublicationResult)
-    try:
-        return ProofAssignment.model_validate_json((run_directory(state.run_id) / "proof.json").read_text())
-    except (OSError, ValidationError) as error:
-        raise SystemExit(f"Invalid proof.json for {state.run_id}: {error}") from error
-
-
-def recorded_assignment(state: NativeRun) -> ProofAssignment:
-    try:
-        return completed_shell(state, "record-proof-assignment", ProofAssignment)
-    except (KeyError, ValidationError) as error:
-        raise SystemExit(f"The statement run {state.run_id} lacks a valid proof assignment.") from error
-
-
-def statement_output(run_id: str, assignment: MathAssignment, proof: ProofAssignment) -> ReviewedStatement:
+def statement_output(run_id: str, assignment: MathAssignment) -> ReviewedStatement:
     state = run_state(run_id)
     if state.workflow_id != "research-plan" or state.status != "completed":
         raise SystemExit("Mathematical proof requires a completed statement workflow.")
-    if state.run_id != run_id:
-        raise SystemExit("The statement run identifier changed.")
-    if any(json.loads(path.read_text())["inputs"].get("supersedes") == run_id
-           for path in run_directory(run_id).parent.glob("*/state.json")):
-        raise SystemExit("The statement run has been superseded.")
-    if recorded_assignment(state) != proof:
-        raise SystemExit("The solution module and budget must equal the completed statement run’s proof assignment.")
     source = statement_inputs(state)
     if (source.binding.feature_directory, source.binding.task_ids, source.binding.plan_revision, source.binding.domain) != (assignment.feature_directory, assignment.task_ids, assignment.plan_revision, assignment.domain):
         raise SystemExit("The completed statement workflow belongs to a different assigned task or approved revision.")
@@ -359,9 +230,7 @@ def proof_inputs(state: NativeRun) -> ProofBinding:
         if not ready.ready:
             raise SystemExit("The approved task allocation changed: " + ready.reason)
     assignment = MathAssignment.model_validate_json(json.dumps({key: inputs[key] for key in ASSIGNMENT_INPUTS}))
-    reviewed = statement_output(inputs["statement_run"], assignment, ProofAssignment(
-        solution_module=inputs["solution_module"], budget=inputs["attempt_budget"],
-    ))
+    reviewed = statement_output(inputs["statement_run"], assignment)
     statement = reviewed.statement
     result = ProofBinding(
         project=statement.project, statement_module=statement.statement_module,
@@ -500,6 +369,8 @@ def proof_publication(state: NativeRun) -> PublicationResult:
     return owner_publication(project, checked.source_revision)
 
 
+
+
 def count_attempt(state: NativeRun) -> dict:
     budget = int(state.inputs["attempt_budget"])
     ledger = run_directory(state.run_id) / "attempts.txt"
@@ -527,32 +398,6 @@ def retired_mathematical_task(state: dict) -> bool:
     )
 
 
-def legacy_statement(state: dict, inputs: dict) -> bool:
-    if state["workflow_id"] != "research-plan" or inputs.get("domain") not in MATHEMATICAL_DOMAINS:
-        return False
-    run_id = state["run_id"]
-    directory = run_directory(run_id)
-    if inputs.get("block_reason") or (directory / "block").exists() or state["status"] in {"running", "pending"}:
-        return False
-    if not (directory / "workflow.yml").is_file():
-        return False
-    try:
-        steps = definition(run_id)["steps"]
-    except (SystemExit, KeyError):
-        return False
-    route = next((step for step in steps if step.get("id") == "mathematical-statement-route"), {})
-    body = route.get("then", [])
-    if [step.get("id") for step in body] != [
-        "capture-mathematical-plan", "bind-lean-statement", "statement-fidelity",
-        "require-reviewed-statement", "publish-statement", "verify-statement-publication",
-    ]:
-        return False
-    return [step.get("id") for step in body[2].get("steps", [])] == [
-        "formalize-statement", "retain-statement-request", "check-lean-statement", "check-premises",
-        "prepare-statement-review", "await-statement-review", "review-statement",
-    ]
-
-
 def work_identity(value: str) -> str:
     value = value.strip()
     if not value:
@@ -563,280 +408,6 @@ def work_identity(value: str) -> str:
     if match:
         return f"{match[1].lower()}#{int(match[2])}"
     return value
-
-
-_NATIVE_ADAPTER = None
-_DESTINATION: str | None = None
-_DESTINATION_KNOWN = False
-
-
-def native_adapter():
-    global _NATIVE_ADAPTER
-    if _NATIVE_ADAPTER is not None:
-        return _NATIVE_ADAPTER
-    path = Path(__file__).resolve().parent / "native_operations.py"
-    if not path.is_file():
-        raise SystemExit("The native operations adapter is missing beside speckit-flow.")
-    spec = importlib.util.spec_from_file_location("native_operations", path)
-    if spec is None or spec.loader is None:
-        raise SystemExit("The native operations adapter cannot be loaded.")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    _NATIVE_ADAPTER = module
-    return module
-
-
-def remote_slug(url: str) -> str:
-    return git_stage_module().remote_slug(url)
-
-
-def derived_issue(identity: str, feature: str | None) -> str | None:
-    return git_stage_module().derived_issue(identity, feature)
-
-
-def commission_matches(commission: dict, *, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, derived: str | None) -> bool:
-    return git_stage_module().commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived)
-
-
-def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str], list[str]]:
-    return git_stage_module().find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, seal=sealed_commission)
-
-
-def require_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, attempted: str) -> dict:
-    try:
-        return git_stage_module().require_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, attempted=attempted, seal=sealed_commission)
-    except ValueError as refusal:
-        raise SystemExit(str(refusal))
-
-
-def destination_remote() -> str | None:
-    global _DESTINATION, _DESTINATION_KNOWN
-    if _DESTINATION_KNOWN:
-        return _DESTINATION
-    _DESTINATION_KNOWN = True
-    remotes = subprocess.run(["git", "remote"], capture_output=True, text=True).stdout.splitlines()
-    owned = []
-    for name in remotes:
-        url = subprocess.run(["git", "remote", "get-url", "--push", name], capture_output=True, text=True).stdout
-        if remote_slug(url) == "dzackgarza/chat-on-steroids":
-            owned.append(name)
-    if len(owned) == 1:
-        _DESTINATION = owned[0]
-        return _DESTINATION
-    if owned:
-        return None
-    native_git = subprocess.run(["git", "config", "--get", "--bool", "speckit.nativeGit"], capture_output=True, text=True).stdout.strip() == "true"
-    if native_git:
-        owned = []
-        for name in remotes:
-            url = subprocess.run(["git", "remote", "get-url", "--push", name], capture_output=True, text=True).stdout
-            slug = remote_slug(url)
-            if slug and slug.startswith("dzackgarza/"):
-                owned.append(name)
-        if len(owned) == 1:
-            _DESTINATION = owned[0]
-    return _DESTINATION
-
-
-def current_branch() -> str:
-    return subprocess.run(["git", "symbolic-ref", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-
-
-def workflow_text_has_native_git_steps(text: str) -> bool:
-    return bool(re.search(r'git-stage\.py"?\s+(?:commit|push)\b', text))
-
-
-def graph_has_native_git_steps(value: dict | list) -> bool:
-    if isinstance(value, dict):
-        run = value.get("run")
-        if value.get("type") == "shell" and isinstance(run, str) and re.search(r'git-stage\.py"?\s+(?:commit|push)\b', run):
-            return True
-        return any(graph_has_native_git_steps(item) for item in value.values() if isinstance(item, dict | list))
-    return any(graph_has_native_git_steps(item) for item in value if isinstance(item, dict | list))
-
-
-def run_native_main_applies(run_id: str) -> bool:
-    if destination_remote() is None:
-        return False
-    frozen = run_directory(run_id) / "workflow.yml"
-    if frozen.is_file():
-        return workflow_text_has_native_git_steps(frozen.read_text())
-    return graph_has_native_git_steps(definition(run_id).get("steps", []))
-
-
-def workflow_native_main_applies(workflow: str) -> bool:
-    return destination_remote() is not None and workflow_text_has_native_git_steps(WORKFLOWS[workflow].read_text())
-
-
-def require_native_main(attempted: str, applies: Callable[[], bool]) -> None:
-    branch = current_branch()
-    if branch == "main":
-        return
-    if applies():
-        raise SystemExit(f"Refused {attempted}: native-main preflight requires HEAD on main (found {branch or 'detached HEAD'}).")
-
-
-def sealed_commission(directory: Path) -> dict | None:
-    if (directory / "invalidation.json").exists():
-        return None
-    path = directory / "commission.json"
-    if not path.is_file():
-        return None
-    checked = subprocess.run(
-        [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "investigation", "sealed", str(path)],
-        capture_output=True, text=True,
-    )
-    if checked.returncode:
-        return None
-    return json.loads(path.read_text())
-
-
-def step_tail(step_id: str) -> str:
-    return step_id.rsplit(":", 1)[-1] if step_id else ""
-
-
-def intake_choice(state: dict) -> str | None:
-    try:
-        results = run_state(state["run_id"]).step_results
-    except (OSError, ValueError):
-        return None
-    step = results.get("intake")
-    if step is None or not isinstance(step.output, dict):
-        return None
-    choice = step.output.get("choice")
-    return choice if isinstance(choice, str) else None
-
-
-def is_guarded(workflow: str, step_id: str, state: dict | None = None) -> bool:
-    if workflow not in GUARDED_STEPS or step_tail(step_id) not in GUARDED_STEPS[workflow]:
-        return False
-    if workflow == "writing" and state is not None and intake_choice(state) == "review":
-        return False
-    return True
-
-
-def run_commission_context(run_id: str, state: dict) -> tuple[str, str, str | None, tuple]:
-    inputs = run_inputs(run_id)
-    identity = work_identity(inputs["work_unit"])
-    binding: dict = {}
-    binding_path = run_directory(run_id) / "binding.json"
-    if binding_path.is_file():
-        binding = json.loads(binding_path.read_text())
-    feature = inputs.get("feature_directory") or binding.get("feature") or (identity.split(":", 1)[0] if identity.startswith("specs/") else None)
-    tasks = tuple(value for value in (inputs.get("task_ids") or "").split(",") if value) or tuple(binding.get("tasks") or ())
-    return state["workflow_id"], identity, feature, tasks
-
-
-def feature_paths(feature: str, tasks: tuple) -> list[str]:
-    path = Path(feature) / "tasks.md"
-    if not path.is_file():
-        return []
-    units: list[tuple[tuple, list[str]]] = []
-    current_tasks: tuple = ()
-    current_paths: list[str] = []
-    for line in path.read_text().splitlines():
-        heading = re.match(r"### Unit \S+: (.+)", line)
-        if heading:
-            if current_tasks:
-                units.append((current_tasks, current_paths))
-            current_tasks = tuple(part.strip() for part in heading[1].split(","))
-            current_paths = []
-        elif line.startswith("Paths:") and not current_paths:
-            current_paths = [part.strip() for part in line.removeprefix("Paths:").split(",") if part.strip()]
-    if current_tasks:
-        units.append((current_tasks, current_paths))
-    for unit_tasks, paths in units:
-        if tasks and set(unit_tasks) == set(tasks):
-            return paths
-    return units[0][1] if units else []
-
-
-def delegation_contract(state: dict, holder: str, sealed: dict):
-    adapter = native_adapter()
-    run_id = state["run_id"]
-    workflow, identity, feature, tasks = run_commission_context(run_id, state)
-    assignment = sealed["commission"].get("assignment") or {}
-    if not feature:
-        feature = assignment.get("feature")
-    binding: dict = {}
-    binding_path = run_directory(run_id) / "binding.json"
-    if binding_path.is_file():
-        binding = json.loads(binding_path.read_text())
-    paths = list(binding.get("paths") or [])
-    if not paths and feature:
-        paths = feature_paths(feature, tasks)
-    if not paths and feature:
-        paths = [feature]
-    gate = state.get("gate")
-    occurrence_str = occurrence(gate) if gate else (state.get("current_step_id") or "intake")
-    if not paths:
-        raise SystemExit(f"Refused holder delegation for {run_id}: operation contract required (missing assigned paths, owner surface, exact advance, expected result, bound or result log for {workflow}).")
-    first = str(paths[0])
-    owner_surface = first[: -len("/**")] if first.endswith("/**") else first.split("*", 1)[0].rstrip("/")
-    if not owner_surface:
-        owner_surface = feature or first
-    options = list((gate or {}).get("options") or [])
-    argv = ("speckit-flow", "advance", run_id, occurrence_str, "<one of gate.options>") if gate else ("speckit-flow", "resume", run_id)
-    expected = ("one of " + ", ".join(options)) if options else "resumed"
-    command = adapter.NativeCommand(
-        argv=argv,
-        expected_result=adapter.EvidenceLocator(expected),
-        result_log=adapter.EvidenceLocator(f".specify/workflows/runs/{run_id}/state.json"),
-        bound=adapter.ProcessBound(seconds=60, source="focused-default"),
-    )
-    try:
-        return adapter.build_initial_operation_contract(
-            work_type=workflow,
-            run=run_id,
-            occurrence=occurrence_str,
-            holder=holder,
-            checkout=Path.cwd().resolve(),
-            orientation_receipt=f".specify/workflows/runs/{run_id}/work.md",
-            owner_surface=owner_surface,
-            assigned_paths=tuple(paths),
-            advance=command,
-            commission_sha256=sealed["sha256"],
-            recovery_run=run_id,
-        )
-    except ValueError as refusal:
-        raise SystemExit(f"Refused holder delegation for {run_id}: operation contract required: {refusal}") from refusal
-
-
-def corrective_contract(run_id: str, state: dict, sealed: dict) -> None:
-    path = run_directory(run_id) / "operation-contract.json"
-    if not path.is_file() or state.get("status") != "failed":
-        return
-    step = state.get("current_step_id") or ""
-    if not (step_tail(step).startswith("git-commit-") or step_tail(step).startswith("git-push-")):
-        return
-    adapter = native_adapter()
-    try:
-        existing = adapter.load_operation_contract(path)
-    except (OSError, ValueError):
-        return
-    if existing.contract.kind == "corrective-implementation":
-        return
-    command = adapter.NativeCommand(
-        argv=("speckit-flow", "resume", run_id),
-        expected_result=adapter.EvidenceLocator("resumed"),
-        result_log=adapter.EvidenceLocator(f".specify/workflows/runs/{run_id}/state.json"),
-        bound=adapter.ProcessBound(seconds=60, source="focused-default"),
-    )
-    contract = adapter.build_corrective_operation_contract(
-        work_type=existing.contract.work_type,
-        run=existing.contract.run,
-        occurrence=existing.contract.occurrence,
-        holder=existing.contract.holder,
-        checkout=Path.cwd().resolve(),
-        owner_surface=existing.contract.owner_surface,
-        assigned_paths=existing.contract.assigned_paths,
-        advance_or_resume=command,
-        commission_sha256=sealed["sha256"],
-        recovery=adapter.ResumeRoute(run=adapter.RunId(run_id)),
-        prior_failure=f".specify/workflows/runs/{run_id}/state.json",
-    )
-    adapter.persist_operation_contract(path, contract)
 
 
 def definition(run_id: str) -> dict:
@@ -879,45 +450,7 @@ def lock(*, allocate=False, start: argparse.Namespace | None = None) -> Iterator
             publish_lanes()
 
 
-CONNECTOR = "chat-on-steroids"
-
-
-def connector_hosted() -> bool:
-    package = Path("package.json")
-    if not package.is_file() or json.loads(package.read_text()).get("name") != CONNECTOR:
-        return False
-    hosted = f"{CONNECTOR}.service" in Path("/proc/self/cgroup").read_text().strip().split("/")
-    pid = os.getpid()
-    while pid and not hosted:
-        name, _, fields = Path(f"/proc/{pid}/stat").read_text().partition("(")[2].rpartition(")")
-        hosted = name == CONNECTOR[:15]
-        pid = int(fields.split()[1])
-    return hosted
-
-
-def supervise(run_id: str) -> int:
-    stamp = f"{datetime.now(UTC):%Y%m%dT%H%M%S}-{os.getpid()}"
-    directory = run_directory(run_id) / "service"
-    directory.mkdir(exist_ok=True)
-    out, err, status = (directory / f"{stamp}.{kind}" for kind in ("out", "err", "status"))
-    out.touch()
-    err.touch()
-    command = [
-        "/bin/sh", "-c", '"$@"; code=$?; echo "$code" > "$0"; exit "$code"', str(status),
-        sys.executable, str(Path(__file__).resolve()), *sys.argv[1:],
-    ]
-    service = subprocess.run([
-        "systemd-run", "--user", "--quiet", "--collect", "--wait", f"--unit=speckit-flow-{run_id}-{stamp}",
-        f"--working-directory={Path.cwd()}", f"--property=StandardOutput=file:{out}", f"--property=StandardError=file:{err}",
-        *(f"--setenv={name}" for name in os.environ if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name)),
-        "--", *(argument.replace("$", "$$") for argument in command),
-    ], check=False)
-    sys.stdout.write(out.read_text())
-    sys.stderr.write(err.read_text())
-    return service.returncode
-
-
-FEATURE_UNIT = re.compile(r"(specs/[^:]+):(T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*)(?::(.+))?")
+FEATURE_UNIT = re.compile(r"(specs/[^:]+):(T[0-9]+(?:,T[0-9]+)*)(?::(.+))?")
 REFUSABLE = {"research-task", "research-plan"} | PROSE_WORKFLOWS
 
 
@@ -929,10 +462,10 @@ def unit_scope(inputs: dict) -> tuple[str, str]:
     )
 
 
-def start_binding(workflow: str, plan_revision: str | None, domain: str | None, authority: str | None, supersede: str | None, statement_run: str | None = None) -> dict:
+def start_binding(workflow: str, plan_revision: str | None, domain: str | None, authority: str | None, supersede: str | None) -> dict:
     return {
         "workflow": workflow, "plan_revision": plan_revision or "", "domain": domain or "",
-        "authority": authority or "", "supersede": supersede or "", "statement_run": statement_run or "",
+        "authority": authority or "", "supersede": supersede or "",
     }
 
 
@@ -952,7 +485,7 @@ def record_refusal(args: argparse.Namespace, reason: str) -> None:
     refused = json.loads(path.read_text()) if path.is_file() else {}
     refused[identity] = {
         "workflow": args.workflow, "feature": feature, "tasks": tasks,
-        "binding": start_binding(args.workflow, args.plan_revision, args.domain, args.authority, args.supersede, args.statement_run),
+        "binding": start_binding(args.workflow, args.plan_revision, args.domain, args.authority, args.supersede),
         "reason": reason, "time": datetime.now(UTC).isoformat(timespec="seconds"),
     }
     path.write_text(json.dumps(refused, indent=1, sort_keys=True) + "\n")
@@ -978,20 +511,6 @@ def step_name(step_id: str) -> str:
     return parts[1] if len(parts) == 3 else step_id
 
 
-def parent_run_id(entry: dict) -> str:
-    if entry.get("parent_run_id"):
-        return entry["parent_run_id"]
-    if entry["workflow"] == "review":
-        parts = Path(entry.get("request", "")).parts
-        if len(parts) >= 3 and parts[-2] == "reviews":
-            return parts[-3]
-    if entry["workflow"] == "statement-construction":
-        match = re.fullmatch(r"construction:([^:]+):[^:]+:[^:]+", entry["work_unit"])
-        if match:
-            return match[1]
-    return ""
-
-
 def lane(state: dict, reviews: dict[Path, str]) -> dict:
     inputs = state["inputs"]
     step = state.get("current_step_id") or ""
@@ -1001,9 +520,6 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
         "tasks": unit_scope(inputs)[1], "feature": unit_scope(inputs)[0], "status": state["status"], "step": step,
         "state": "paused",
     }
-    parent = parent_run_id({**entry, "request": inputs.get("request", ""), "parent_run_id": inputs.get("parent_run")})
-    if parent:
-        entry["parent_run_id"] = parent
     directory = Path(".specify/workflows/runs") / state["run_id"]
     entry["updated"] = datetime.fromtimestamp((directory / "state.json").stat().st_mtime, UTC).isoformat(timespec="seconds")
     if (directory / "holder").is_file():
@@ -1059,99 +575,15 @@ def private(root: Path, common: Path, name: str) -> Path:
     return path
 
 
-def collect_published_revisions(value: dict | list, revisions: list[str]) -> None:
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if key == "published" and isinstance(item, str):
-                revisions.append(item)
-            elif isinstance(item, dict | list):
-                collect_published_revisions(item, revisions)
-    else:
-        for item in value:
-            if isinstance(item, dict | list):
-                collect_published_revisions(item, revisions)
-
-
-def delivery_revisions(directory: Path, state: dict) -> list[str]:
-    revisions: list[str] = []
-    ledger = directory / "units.jsonl"
-    if ledger.is_file():
-        for line in ledger.read_text().splitlines():
-            if not line.strip():
-                continue
-            try:
-                row = json.loads(line)
-            except ValueError:
-                revisions.append("")
-                continue
-            sha = row.get("sha") if isinstance(row, dict) else None
-            revisions.append(sha if isinstance(sha, str) else "")
-    published: list[str] = []
-    collect_published_revisions(state.get("step_results", {}), published)
-    return revisions + published
-
-
-def native_main_reclaim_reason(worktree: Path) -> str | None:
-    remote = destination_remote()
-    if remote is None:
-        return None
-    runs = worktree / ".specify/workflows/runs"
-    if not runs.is_dir():
-        return None
-    required: list[str] = []
-    governed = False
-    for record in sorted(runs.glob("*/state.json")):
-        state = json.loads(record.read_text())
-        if state.get("status") != "completed":
-            continue
-        frozen = record.parent / "workflow.yml"
-        revisions = delivery_revisions(record.parent, state)
-        if revisions or (frozen.is_file() and workflow_text_has_native_git_steps(frozen.read_text())):
-            governed = True
-            required.extend(revisions)
-    if not governed:
-        return None
-    head = subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    revisions = list(dict.fromkeys([head, *required]))
-    for revision in revisions:
-        if not re.fullmatch(r"[0-9a-f]{40}", revision) or subprocess.run(["git", "-C", str(worktree), "cat-file", "-e", f"{revision}^{{commit}}"], capture_output=True, text=True).returncode:
-            return "a required delivery revision is unresolved"
-    if subprocess.run(["git", "-C", str(worktree), "fetch", "--no-tags", remote, "refs/heads/main"], capture_output=True, text=True).returncode:
-        return "fetching the owned native main failed"
-    main = subprocess.run(["git", "-C", str(worktree), "rev-parse", "FETCH_HEAD"], capture_output=True, text=True).stdout.strip()
-    if not re.fullmatch(r"[0-9a-f]{40}", main):
-        return "a required delivery revision is unresolved"
-    for revision in revisions:
-        if subprocess.run(["git", "-C", str(worktree), "merge-base", "--is-ancestor", revision, main], capture_output=True, text=True).returncode:
-            return "its delivered revisions are not on the fetched native main"
-    return ""
-
-
 def held(worktree: Path) -> str:
     if Path.cwd().is_relative_to(worktree):
         return "this command runs in it"
-    required, released = set(), set()
     for record in sorted(worktree.glob("**/.specify/workflows/runs/*/state.json")):
         state = json.loads(record.read_text())
         if state["status"] != "completed":
             return f"run {state['run_id']} is {state['status']}"
-        source = state.get("inputs", {})
-        if state.get("workflow_id") not in {"research-plan", "research-task"} or source.get("domain") not in MATHEMATICAL_DOMAINS:
-            continue
-        scope = (record.parent.parent, source["feature_directory"], source["task_ids"], source["domain"])
-        if state["workflow_id"] == "research-plan":
-            required.add((*scope, source["plan_revision"], state["run_id"]))
-            if source.get("supersedes"):
-                released.add((*scope, source["plan_revision"], source["supersedes"]))
-        elif state["workflow_id"] == "research-task" and source.get("statement_run"):
-            released.add((*scope, source["plan_revision"], source["statement_run"]))
-    if pending := required - released:
-        return f"statement {min(pending)[-1]} is retained for its proof"
     if subprocess.check_output(["git", "status", "--porcelain"], cwd=worktree, text=True).strip():
         return "it has uncommitted or untracked files"
-    governed = native_main_reclaim_reason(worktree)
-    if governed is not None:
-        return governed
     if not subprocess.check_output(["git", "branch", "-r", "--contains", "HEAD"], cwd=worktree, text=True).strip():
         return "its HEAD is on no remote branch"
     return ""
@@ -1176,65 +608,6 @@ def reclaim() -> dict:
     return report
 
 
-def research_binding(state: dict) -> dict:
-    inputs = state["inputs"]
-    record = {
-        "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": inputs["feature_directory"],
-        "tasks": inputs.get("task_ids", ""), "domain": inputs["domain"], "supersedes": inputs.get("supersedes", ""),
-        "plan_revision": inputs.get("plan_revision", ""), "status": state["status"],
-    }
-    if state["workflow_id"] == "research-plan" and inputs["domain"] in MATHEMATICAL_DOMAINS:
-        record.update({key: inputs.get(key, "") for key in ("work_unit", "lean_project", "statement_module", "proposition")})
-        record["authority"] = inputs.get("plan_authority", "")
-        if state["step_results"].get("record-proof-assignment", {}).get("status") == "completed":
-            try:
-                record.update(recorded_assignment(NativeRun.model_validate(state)).model_dump())
-            except (SystemExit, ValidationError) as error:
-                record["assignment_error"] = str(error)
-        elif state["status"] == "completed" and legacy_statement(state, inputs):
-            record["legacy_statement"] = True
-    return record
-
-
-def authorizes_correction(commission: dict, workflow: str, unit: str, predecessor: str) -> bool:
-    """A fresh reviewed finding must identify the exact completed artifact."""
-    match = FEATURE_UNIT.fullmatch(unit)
-    if not match or not match[3] or workflow not in PROSE_WORKFLOWS:
-        return False
-    admission = commission["admission"]
-    route = commission["route"]
-    assignment = commission["assignment"]
-    evidence = f".specify/workflows/runs/{predecessor}/state.json"
-    return (
-        admission.get("kind") == "accepted-independent-assessment"
-        and admission.get("review_status") == "completed"
-        and evidence in admission["evidence"] and evidence in commission["evidence"]
-        and route["kind"] == "start" and route["work_unit"] == unit and route["workflow"] == workflow
-        and assignment.get("feature") == match[1] and list(assignment.get("tasks") or ()) == match[2].split(",")
-        and commission_matches(commission, workflow=workflow, identity=unit, feature=match[1],
-                               tasks=tuple(match[2].split(",")), run_id=None, derived=derived_issue(unit, match[1]))
-    )
-
-
-def artifact_head(artifacts: list[str], bindings: dict, feature: str, task: str) -> tuple[str | None, dict | None]:
-    """A reopened child retains its place until its exact successor completes."""
-    records = [dict(row, checkout=path) for path, rows in bindings.items() for row in rows
-               if row["feature"] == feature and row["tasks"] == task and row["workflow"] in PROSE_WORKFLOWS]
-    replaced = {(row["checkout"], row["supersedes"]) for row in records if row.get("supersedes")}
-    live = [row for row in records if (row["checkout"], row["run_id"]) not in replaced]
-    corrections = {row["artifact"]: row for row in live if row.get("correction") and row["status"] == "completed"}
-    done = {row["artifact"] for row in live if row["status"] == "completed" and not row.get("correction")}
-    accepted = {row["artifact"] for row in records if row["status"] == "completed"}
-    review = research_review()
-    pending = review.decide("ordered-head", [(path, path in accepted) for path in artifacts])
-    reopened = [(path, False) for path in artifacts if path in accepted and path not in done]
-    for path in corrections:
-        if path not in artifacts or sum(row["artifact"] == path for row in live) != 1:
-            raise ValueError(f"Conflicting owners for correction of {feature}:{task}:{path}")
-    artifact = review.decide("ordered-head", reopened) or pending
-    return artifact, corrections.get(artifact)
-
-
 def publish_lanes() -> None:
     root = index_root()
     common = Path(subprocess.check_output(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=root, text=True).strip())
@@ -1244,36 +617,29 @@ def publish_lanes() -> None:
         Path(state["inputs"]["request"]).resolve(): "failed" if state["status"] == "failed" else "running"
         for state in states if state["workflow_id"] == "review" and state["status"] != "completed"
     }
-    parents = {s["run_id"]: s for s in states if s["workflow_id"] == "research-plan"}
     runs = [
         lane(state, reviews) for state in states
         if state["status"] != "completed" and state["run_id"] not in superseded and state["workflow_id"] in WORKFLOWS
-        and not rejected_self_reference(state, parents)
     ]
     retired = {entry["run_id"] for entry in runs if entry["state"] == "retired_workflow"}
     for entry in runs:
-        if entry["workflow"] == "review" and parent_run_id(entry) in retired:
+        if entry["workflow"] == "review" and Path(entry["request"]).parts[-3] in retired:
             entry["state"] = "retired_workflow"
-    bindings = [research_binding(state)
+    bindings = [
+        {
+            "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": state["inputs"]["feature_directory"],
+            "tasks": state["inputs"].get("task_ids", ""), "domain": state["inputs"]["domain"],
+            "plan_revision": state["inputs"].get("plan_revision", ""), "status": state["status"],
+        }
         for state in states if state["workflow_id"] in {"research-task", "research-plan"} and state["inputs"].get("feature_directory")
-    ]
-    commissions = [
-        sealed for state in states if state["workflow_id"] == INVESTIGATION_WORKFLOW
-        and state["status"] not in {"completed", "aborted"} and state["run_id"] not in superseded
-        and (sealed := sealed_commission(run_directory(state["run_id"])))
     ]
     for state in states:
         match = FEATURE_UNIT.fullmatch(state["inputs"]["work_unit"])
         if state["workflow_id"] in PROSE_WORKFLOWS and match and match[3]:
             bindings.append({
                 "run_id": state["run_id"], "workflow": state["workflow_id"], "feature": match[1], "tasks": match[2],
-                "artifact": match[3], "status": state["status"], "supersedes": state["inputs"].get("supersedes", ""),
+                "artifact": match[3], "status": state["status"],
             })
-            if state["status"] == "completed" and state["run_id"] not in superseded:
-                for sealed in commissions:
-                    if authorizes_correction(sealed["commission"], state["workflow_id"], match[0], state["run_id"]):
-                        bindings[-1]["correction"] = sealed["sha256"]
-                        break
     refused = Path(".specify/workflows/refused.json")
     for identity, refusal in (json.loads(refused.read_text()) if refused.is_file() else {}).items():
         if any(
@@ -1307,11 +673,10 @@ class Stop:
     fields: dict
 
 
-def stop(reason: str, **fields: dict | list | str) -> Stop:
+def stop(reason: str, **fields: dict | list) -> Stop:
     return Stop({"reason": reason, **fields})
 
 
-@cache
 def research_review():
     loader = importlib.util.spec_from_file_location("research_review", DEFINITIONS / "research-review.py")
     module = importlib.util.module_from_spec(loader)
@@ -1334,7 +699,7 @@ def plan_refusal(review, repository: Path, feature: str, task: str, plan: str) -
     here = Path.cwd()
     os.chdir(repository)
     try:
-        return review.plan_check({"feature": feature, "plan_revision": plan, "tasks": task.split(",")}, revision=review.head())
+        return review.plan_check({"feature": feature, "plan_revision": plan, "tasks": [task]}, revision=review.head())
     finally:
         os.chdir(here)
 
@@ -1347,7 +712,7 @@ EXTENSIONS = re.compile(r"public source extensions ((?:\.[A-Za-z0-9]+)(?:, \.[A-
 
 
 def artifact_range(repo: Path, task_list: bytes, task: str, extensions: tuple[str, ...]) -> list[str] | Stop:
-    line = re.search(rf"(?m)^[ \t]*- \[[ xX]\] \**{task}\b.*$", task_list.decode())
+    line = re.search(rf"(?m)^[ \t]*- \[[ xX]\] {task}\b.*$", task_list.decode())
     assert line, f"{task} is a task of the list that task_states read"
     bounds = ARTIFACT_RANGE.search(line[0])
     if not bounds:
@@ -1381,7 +746,7 @@ def acceptance(repository: str, issue: dict) -> dict | Stop:
 
 def refused_start(refusals: list[dict], work_unit: str, binding: dict, accepted: Callable[[], dict | Stop]) -> Stop | None:
     for refusal in refusals:
-        if refusal["work_unit"] != work_unit or {"statement_run": "", **refusal["binding"]} != binding:
+        if refusal["work_unit"] != work_unit or refusal["binding"] != binding:
             continue
         comment = accepted()
         if isinstance(comment, Stop):
@@ -1394,135 +759,7 @@ def refused_start(refusals: list[dict], work_unit: str, binding: dict, accepted:
     return None
 
 
-AFTER = re.compile(r"\*\*After(?::\*\*|\*\*:)\s*(.*?)(?=\*\*|$)", re.DOTALL)
-DOMAIN = re.compile(r"(?m)^Domain: `([^`]+)`$")
-AUTHORITY = re.compile(r"(?m)^Authority:\s*\[#([0-9]+)\]\((https://github\.com/[^)\s]+/issues/[0-9]+)\)")
-
-
-def shown(repo: Path, path: str) -> bytes | None:
-    result = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{path}"], capture_output=True)
-    return None if result.returncode else result.stdout
-
-
-def git_stage_module():
-    if "git_stage" in sys.modules:
-        return sys.modules["git_stage"]
-    loader = importlib.util.spec_from_file_location("git_stage", DEFINITIONS / "git-stage.py")
-    stage = importlib.util.module_from_spec(loader)
-    sys.modules["git_stage"] = stage
-    loader.loader.exec_module(stage)
-    return stage
-
-
-def ready_tasks(repo: Path, feature: str, candidate: str | None = None) -> list[str] | Stop:
-    stage = git_stage_module()
-    here = Path.cwd()
-    os.chdir(repo)
-    try:
-        documents = stage.task_documents("HEAD", f"{feature}/tasks.md", candidate)
-    except ValueError as error:
-        return stop(str(error))
-    finally:
-        os.chdir(here)
-    with tempfile.TemporaryDirectory() as temporary:
-        result = subprocess.run(
-            [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "tasks"],
-            input=json.dumps({"target": f"{feature}/tasks.md", "documents": documents, "output": f"{temporary}/dependencies.dot"}),
-            capture_output=True, text=True,
-        )
-    if result.returncode:
-        return stop(f"{feature}/tasks.md at HEAD: {result.stderr.strip() or result.returncode}")
-    graph = json.loads(result.stdout)
-    if not graph["ready"]:
-        return stop(f"{feature}/tasks.md at HEAD has no ready unit: " + "; ".join(graph["waiting"]))
-    return [",".join(unit["tasks"]) for unit in graph["ready"]]
-
-
-def run_holds(open_runs: list[tuple[str, dict]]) -> tuple[list[tuple[str, dict]], list[dict]]:
-    now = datetime.now(UTC)
-    unheld = [
-        (checkout, entry) for checkout, entry in open_runs
-        if entry["state"] in {"paused", "review_issued"} and "holder" not in entry
-        and now - datetime.fromisoformat(entry["updated"]) > UNHELD_AFTER
-    ]
-    held = [
-        {"checkout": checkout, **{key: entry[key] for key in ("run_id", "work_unit", "state", "holder", "block") if entry.get(key)}}
-        for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld
-    ]
-    return unheld, held
-
-
-def unmet_after(task_list: bytes, boxes: dict[str, bool], task: str) -> set[str]:
-    text = task_list.decode()
-    block = re.search(
-        rf"(?ms)^[ \t]*- \[[ xX]\] \**{task}\b.*?(?=^[ \t]*- \[[ xX]\] \**T[0-9]+[a-z]?\b|\Z)",
-        text,
-    )
-    assert block, f"{task} is a task of the list that task_states read"
-    marker = AFTER.search(block[0])
-    if not marker:
-        return set()
-    review = research_review()
-    required = {value for span in review.TASK_SPAN.finditer(marker[1]) for value in review.span_ids(span)}
-    if not required:
-        earlier = list(boxes)[:list(boxes).index(task)]
-        return {candidate for candidate in earlier if not boxes[candidate]}
-    return {candidate for candidate in required if not boxes.get(candidate, False)}
-
-
-def active_roots(entries: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
-    return [(path, row) for path, row in entries if row["state"] not in ENDED and not parent_run_id(row)]
-
-
-def recover_head(head: dict, entries: list[tuple[str, dict]], lanes: dict, identity: str) -> dict | Stop | None:
-    """Bind recovery to one exact root and its same-checkout descendants."""
-    roots = active_roots(entries)
-    if not roots:
-        return None
-    if len(roots) != 1:
-        return stop(f"Competing assignments for {identity}", repair="planning")
-    checkout, root = roots[0]
-    branch = [root]
-    while True:
-        children = [row for row in lanes[checkout] if row["status"] != "refused"
-                    and row["state"] not in ENDED and parent_run_id(row) == branch[-1]["run_id"]]
-        if not children:
-            break
-        if len(children) != 1 or children[0]["run_id"] in {row["run_id"] for row in branch}:
-            return stop(f"Conflicting subordinate runs for {identity}", repair="planning")
-        branch.append(children[0])
-    ids = {row["run_id"] for row in branch}
-    if any(row["run_id"] in ids for path, listed in lanes.items() if path != checkout for row in listed):
-        return stop(f"Multiple checkouts claim one run of {identity}", repair="planning")
-    head["run_ids"] = sorted(ids)
-    if len(branch) > 1:
-        head["parents"] = {row["run_id"]: parent_run_id(row) for row in branch[1:]}
-    unheld, held = run_holds([(checkout, row) for row in branch])
-    if held or len(branch) > 1:
-        return stop(f"an open run holds {identity}", held_by=held)
-    return {"action": {"kind": "hand", "run_id": unheld[0][1]["run_id"], "checkout": checkout}}
-
-
-def issue_action(issue: dict, lanes: dict, head: dict) -> dict | Stop:
-    identity = work_identity(issue["html_url"])
-    entries = [
-        (checkout, entry) for checkout, listed in lanes.items() for entry in listed
-        if entry["status"] != "refused" and work_identity(entry["work_unit"]) == identity
-    ]
-    recovery = recover_head(head, entries, lanes, identity)
-    if recovery:
-        return recovery
-    if any(row["status"] != "refused" and row["state"] not in ENDED and row.get("tasks")
-           for rows in lanes.values() for row in rows):
-        return stop(f"Reconcile existing feature work before opening {identity}", repair="planning")
-    action = {"kind": "issue", "checkout": "."}
-    superseded = latest_ended(entries, lambda entry: entry["workflow"] == "owner-sdd")
-    if superseded:
-        action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
-    return {"action": action}
-
-
-def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes, list[str], str | None] | Stop:
+def feature_action(repository: str, issue: dict, lanes: dict, bindings: dict) -> dict | Stop:
     url = issue["html_url"]
     repo = mirror(repository)
     found = subprocess.run(
@@ -1533,349 +770,107 @@ def owning_feature(repository: str, issue: dict) -> tuple[dict, Path, str, bytes
         raise SystemExit(found.stderr)
     matches = [row.removeprefix("HEAD:").split(":", 1) for row in found.stdout.splitlines()]
     features = sorted({Path(path).parent.as_posix() for path, line in matches if line.startswith("Authority:")})
-    if len(features) > 1:
+    if len(features) != 1:
         return stop(f"{len(features)} spec.md files at the head of {repository} have an Authority line for {url}: {features}")
-    if not features:
-        return issue, repo, "", b"", [], None
     feature = features[0]
     task_list = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/tasks.md"])
-    review = research_review()
-    rows = review.execution_order(feature, task_list, lambda path: shown(repo, path))
-    key = review.decide("ordered-head", rows)
-    if not key:
-        return stop(f"The governing order of {feature} has no unchecked task for open issue {url}", repair="planning")
-    owner, selected = key.rsplit(":", 1)
-    order = [name.rsplit(":", 1)[1] for name, _ in rows if name.rsplit(":", 1)[0] == owner]
-    if owner == feature:
-        return issue, repo, feature, task_list, order, selected
-    authority = AUTHORITY.search((shown(repo, f"{owner}/spec.md") or b"").decode())
-    if not authority:
-        return stop(f"{owner}/spec.md at the head of {repository} has no Authority line, and {owner} owns {selected}, the first unchecked task of the repository-wide order")
-    owning = {"number": int(authority[1]), "html_url": authority[2]}
-    return owning, repo, owner, shown(repo, f"{owner}/tasks.md"), order, selected
-
-
-def mathematical_action(
-    repository: str, issue: dict, feature: str, task: str, revision: str, domain: str, authority: str,
-    open_runs: list[tuple[str, dict]], refusals: list[dict], bindings: dict, accepted: dict,
-) -> dict | Stop:
-    unit = f"{feature}:{task}"
-    indexed = {}
-    for checkout, records in bindings.items():
-        replaced = {r["supersedes"] for r in records if r.get("supersedes")}
-        for row in records:
-            if (row["run_id"] not in replaced and row["feature"] == feature
-                    and row["tasks"] == task and row.get("domain") == domain):
-                indexed[checkout, row["run_id"]] = row
-    producers = [
-        {"checkout": checkout, **{k: v for k, v in r.items() if k != "supersedes" or v}}
-        for (checkout, _), r in indexed.items()
-        if r["workflow"] == "research-plan" and r["plan_revision"] == revision
-    ]
-
-    def unavailable(reason: str) -> Stop:
-        return stop(f"{unit} at {revision}: {reason}", statement_runs=producers)
-
-    completed = [r for r in producers if r["status"] == "completed"]
-    if len(completed) > 1:
-        return unavailable("ambiguous completed statement producers")
-    ended, previous = [], []
-    for checkout, entry in open_runs:
-        if entry["tasks"] != task or entry["workflow"] not in {"research-task", "research-plan"}:
-            continue
-        row = indexed.get((checkout, entry["run_id"]))
-        if not row or row["workflow"] != entry["workflow"]:
-            return unavailable(f"cannot bind {entry['run_id']} in {checkout} to this ordered assignment")
-        if row["workflow"] == "research-plan":
-            if row["plan_revision"] == revision and entry["state"] == "retired_workflow":
-                ended.append((entry["updated"], dict(row, checkout=checkout)))
-            continue
-        unsettled = entry["state"] == "unsettled" and row["plan_revision"] != revision
-        retired = entry["state"] == "retired_workflow" and row["plan_revision"] == revision
-        if not (unsettled or retired):
-            return stop(f"{entry['run_id']} holds {unit} at {revision}", held_by=[dict(entry, checkout=checkout)])
-        previous.append((entry["updated"], checkout, row["run_id"]))
-    action = {"task": task, "plan_revision": revision, "domain": domain, "authority": authority}
-    if completed and not completed[0].get("legacy_statement"):
-        producer = completed[0]
-        try:
-            proof = ProofAssignment(solution_module=producer.get("solution_module"), budget=producer.get("budget"))
-        except ValidationError:
-            return unavailable(f"{producer['run_id']} has no valid proof assignment")
-        action.update(kind="start", checkout=producer["checkout"], statement_run=producer["run_id"], **proof.model_dump())
-        if previous:
-            if len({p[1] for p in previous} | {producer["checkout"]}) != 1:
-                return unavailable("proof predecessor and statement require different checkouts")
-            previous.sort(reverse=True)
-            if len(previous) > 1 and previous[0][0] == previous[1][0]:
-                return unavailable("ambiguous proof predecessors")
-            action["supersede"] = previous[0][2]
-        workflow = "research-task"
-    elif completed or ended:
-        ended.sort(key=lambda pair: pair[0], reverse=True)
-        if (completed and ended) or (len(ended) > 1 and ended[0][0] == ended[1][0]):
-            return unavailable("ambiguous statement predecessors")
-        producer = completed[0] if completed else ended[0][1]
-        required = ("checkout", "work_unit", "authority", "lean_project", "statement_module", "proposition")
-        if not all(producer.get(key) for key in required):
-            return unavailable(f"missing producer inputs for {producer['run_id']}")
-        action.update(kind="statement", supersede=producer["run_id"], **{k: producer[k] for k in required})
-        unit, workflow = producer["work_unit"], "research-plan"
-    else:
-        binding = start_binding("research-task", revision, domain, authority, None)
-        return refused_start(refusals, unit, binding, lambda: accepted) or unavailable("no eligible statement producer")
-    binding = start_binding(workflow, revision, domain, action["authority"], action.get("supersede"), action.get("statement_run"))
-    return refused_start(refusals, unit, binding, lambda: accepted) or {"feature": feature, "action": action}
-
-
-def feature_action(
-    repository: str, issue: dict, repo: Path, feature: str, task_list: bytes,
-    order: list[str], selected: str | None, lanes: dict, bindings: dict, head: dict,
-) -> dict | Stop:
-    if not feature:
-        return issue_action(issue, lanes, head)
+    if re.search(rb"(?im)^#+ .*execution order", task_list):
+        return stop(f"{feature}/tasks.md states its order in an Execution order section, not in list order")
     review = research_review()
     boxes = review.task_states(task_list)
-    if not selected or review.decide("ordered-head", [(name, boxes[name]) for name in order]) != selected:
-        return stop(f"Ambiguous first unfinished task in {feature}", repair="planning")
-    task = selected
-    if b"<!-- itree-task-document:v1:start -->" in task_list:
-        ready = ready_tasks(repo, feature)
-        if isinstance(ready, Stop):
-            return stop(ready.fields["reason"], repair="planning")
-        if len(ready) != 1 or ready[0].split(",")[0] != selected:
-            return stop(f"{feature}:{selected} is not the first ready commit unit", repair="planning")
-        task = ready[0]
-        head["task"] = task
-    elif missing := unmet_after(task_list, boxes, selected):
-        return stop(f"{feature}:{selected} requires {', '.join(sorted(missing))}", repair="planning")
+    order = list(boxes)
     runs = {record["run_id"]: record for records in bindings.values() for record in records if record["feature"] == feature}
     entries = [(checkout, entry) for checkout, listed in lanes.items() for entry in listed if entry["feature"] == feature]
+    open_runs = [(checkout, entry) for checkout, entry in entries if entry["status"] != "refused"]
     refusals = [{"checkout": checkout, **entry} for checkout, entry in entries if entry["status"] == "refused"]
-    open_runs = [(checkout, entry) for checkout, entry in entries
-                 if entry["status"] != "refused" and entry["tasks"] == task]
-    unit = f"{feature}:{task}"
-    if any(row["status"] != "refused" and row["state"] not in ENDED and not parent_run_id(row)
-           and (not row["tasks"] or selected in row["tasks"].split(",") and row["tasks"] != task)
-           for _, row in entries):
-        return stop(f"Reconcile the existing assignment before admitting {unit}", repair="planning")
+    now = datetime.now(UTC)
+    unheld = [
+        (checkout, entry) for checkout, entry in open_runs
+        if entry["state"] in {"paused", "review_issued"} and "holder" not in entry
+        and now - datetime.fromisoformat(entry["updated"]) > UNHELD_AFTER
+    ]
+    held = [
+        {"checkout": checkout, **{key: entry[key] for key in ("run_id", "work_unit", "state", "holder", "block") if entry.get(key)}}
+        for checkout, entry in open_runs if entry["state"] not in ENDED and (checkout, entry) not in unheld
+    ]
+    if held:
+        return stop(f"an open run holds {feature}", held_by=held)
+    if unheld:
+        def position(entry: dict) -> int:
+            first = entry["tasks"].split(",")[0]
+            return order.index(first) if first in order else len(order)
+        checkout, entry = min(unheld, key=lambda pair: position(pair[1]))
+        return {"feature": feature, "action": {"kind": "hand", "run_id": entry["run_id"], "checkout": checkout}}
+    pending = [task for task, done in boxes.items() if not done]
+    if not pending:
+        return stop(f"{feature}/tasks.md at the head of {repository} has no unchecked task")
+    task = pending[0]
     plan_text = subprocess.check_output(["git", "-C", str(repo), "show", f"HEAD:{feature}/plan.md"], text=True)
     prose_workflows = sorted(workflow for workflow in PROSE_WORKFLOWS if f"`{workflow}` workflow" in plan_text)
     if len(prose_workflows) > 1:
         return stop(f"{feature}/plan.md names multiple prose workflows for its artifacts: {', '.join(prose_workflows)}")
+    per_artifact = bool(prose_workflows)
+    workflow = prose_workflows[0] if per_artifact else ""
     extensions = EXTENSIONS.search(plan_text)
-    if prose_workflows:
-        workflow = prose_workflows[0]
-        if not extensions or task != selected:
-            return stop(f"{feature}/plan.md must name public source extensions and one task per artifact range")
-        artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")))
-        if isinstance(artifacts, Stop):
-            return artifacts
-        if not artifacts:
-            return stop(f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow, and {task} names no artifact range")
-        artifact, correction = artifact_head(artifacts, bindings, feature, task)
-        if not artifact:
+    if per_artifact and not extensions:
+        return stop(f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow and names no public source extensions")
+    artifacts = artifact_range(repo, task_list, task, tuple(extensions[1].split(", ")) if extensions else ())
+    if isinstance(artifacts, Stop):
+        return artifacts
+    if per_artifact and not artifacts:
+        return stop(
+            f"{feature}/plan.md delivers each artifact with the `{workflow}` workflow, and {task} names no artifact range "
+            "`from A through B inclusive at BASE`"
+        )
+    if artifacts and not per_artifact:
+        return stop(f"{task} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
+    if artifacts:
+        covered = {
+            record["artifact"] for record in runs.values()
+            if record["workflow"] in PROSE_WORKFLOWS and record["tasks"] == task and record["status"] == "completed"
+        }
+        remaining = [path for path in artifacts if path not in covered]
+        if not remaining:
             return stop(f"each artifact of {task} of {feature} has a completed prose run, and {task} is not checked")
-        head["artifact"] = artifact
-        unit += f":{artifact}"
-        open_runs = [(path, row) for path, row in open_runs if row["work_unit"] == unit]
-        recovery = recover_head(head, open_runs, lanes, unit)
-        if recovery:
-            return recovery if isinstance(recovery, Stop) else {"feature": feature, **recovery}
-        action = {"kind": workflow, "checkout": ".", "task": task, "artifact": artifact}
-        superseded = latest_ended(open_runs, lambda entry: entry["workflow"] in PROSE_WORKFLOWS)
-        if correction:
-            action.update(kind=correction["workflow"], checkout=correction["checkout"],
-                          supersede=correction["run_id"], correction=correction["correction"])
-        elif superseded:
+        action = {"kind": workflow, "checkout": ".", "task": task, "artifact": remaining[0]}
+        unit = f"{feature}:{task}:{remaining[0]}"
+        superseded = latest_ended(open_runs, lambda entry: entry["work_unit"] == unit and entry["workflow"] in PROSE_WORKFLOWS)
+        if superseded:
             action.update(kind=superseded[1]["workflow"], checkout=superseded[0], supersede=superseded[1]["run_id"])
         refused = refused_start(refusals, unit, start_binding(action["kind"], None, None, None, action.get("supersede")), lambda: acceptance(repository, issue))
         return refused or {"feature": feature, "action": action}
-    accepted = acceptance(repository, issue)
-    if isinstance(accepted, Stop):
-        return accepted
     domains: dict[str, list[str]] = {}
     for run_id, record in sorted(runs.items()):
         if record["workflow"] not in PROSE_WORKFLOWS:
             domains.setdefault(record["domain"], []).append(run_id)
-    if len(domains) > 1:
+    if not domains:
+        return stop(f"no run of {feature} records a domain")
+    if len(domains) != 1:
         return stop(f"the runs of {feature} record {len(domains)} domains", domains=domains)
-    domain = next(iter(domains)) if domains else ""
+    domain = next(iter(domains))
+    accepted = acceptance(repository, issue)
+    if isinstance(accepted, Stop):
+        return accepted
     authority = accepted["html_url"]
-    if not domain:
-        recorded = DOMAIN.search(accepted["body"])
-        if not recorded:
-            return stop(f"{authority} has no line Domain: `D`")
-        domain = recorded[1]
     revision = REVIEWED.search(accepted["body"])
     if not revision:
         return stop(f"{authority} has no line Reviewed revision: `SHA`")
-    for member in task.split(","):
-        artifacts = artifact_range(repo, task_list, member, ())
-        if isinstance(artifacts, Stop):
-            return artifacts
-        if artifacts:
-            return stop(f"{member} of {feature} has an artifact range, and {feature}/plan.md names no prose workflow for its artifacts")
     refusal = plan_refusal(review, repo, feature, task, revision[1])
     if refusal:
-        return stop(f"plan check of {unit} at {revision[1]}: {refusal}", repair="planning")
-    recoverable = []
-    for checkout, row in active_roots(open_runs):
-        if row["state"] == "unsettled" and domain in MATHEMATICAL_DOMAINS:
-            continue
-        matching = [record for record in bindings.get(checkout, []) if record["run_id"] == row["run_id"]]
-        if len(matching) != 1 or (
-            matching[0]["feature"], matching[0]["tasks"], matching[0]["workflow"], matching[0]["plan_revision"]
-        ) != (feature, task, row["workflow"], revision[1]):
-            return stop(f"Reconcile {row['run_id']} with the approved assignment {unit} at {revision[1]}", repair="planning")
-        recoverable.append((checkout, row))
-    recovery = recover_head(head, recoverable, lanes, unit)
-    if recovery:
-        return recovery if isinstance(recovery, Stop) else {"feature": feature, **recovery}
-    if domain in MATHEMATICAL_DOMAINS:
-        return mathematical_action(repository, issue, feature, task, revision[1], domain, authority, open_runs, refusals, bindings, accepted)
+        return stop(f"plan check of {feature}:{task} at {revision[1]}: {refusal}")
     action = {"kind": "start", "checkout": ".", "task": task, "plan_revision": revision[1], "domain": domain, "authority": authority}
-    superseded = latest_ended(open_runs, lambda entry: entry["workflow"] == "research-task")
+    superseded = latest_ended(open_runs, lambda entry: task in entry["tasks"].split(","))
     if superseded:
         action.update(checkout=superseded[0], supersede=superseded[1]["run_id"])
-    refused = refused_start(refusals, unit, start_binding("research-task", revision[1], domain, authority, action.get("supersede")), lambda: accepted)
-    return refused or {"feature": feature, "action": action}
-
-
-def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
-    """Check committed order at the receiving boundary, including direct recovery."""
-    feature, scope = unit_scope(inputs)
-    if not feature or not scope or workflow not in REFUSABLE | {"owner-sdd", "decompose"}:
-        return
-    if not re.fullmatch(r"specs/[^/:]+", feature):
-        raise SystemExit(f"Invalid owning feature {feature}")
-    review = research_review()
-    text = shown(Path.cwd(), f"{feature}/tasks.md")
-    if text is None:
-        raise SystemExit(f"{feature} has no committed task list. Reconcile the assigned plan.")
-    tasks = scope.split(",")
-    candidate = None
-    if inputs.get("returned") and not set(tasks) & set(review.task_states(text)):
-        stage = git_stage_module()
-        candidate = stage.tick((Path.cwd() / feature / "tasks.md").read_text().strip(), set(tasks), " ")
-        try:
-            returned = stage.returned_unit(text.decode().strip(), candidate)
-        except ValueError as error:
-            raise SystemExit(str(error)) from error
-        if returned.get("returned") != inputs["returned"]:
-            raise SystemExit(f"{feature}/tasks.md changed outside the returned unit {scope}")
-        text = candidate.encode()
-    if inputs.get("delivered") and all(review.task_states(text).get(task) for task in tasks):
-        candidate = git_stage_module().tick(text.decode().strip(), set(tasks), " ")
-        text = candidate.encode()
-    boxes = review.task_states(text)
-    landed = set(tasks) | set(inputs.get("landed", ()))
-    if landed - set(tasks) and all(boxes.get(task) for task in landed):
-        tasks = [task for task in boxes if task in landed]
-    finishing = bool(step) and all(boxes.get(task) for task in tasks) and (
-        step_name(step) in {"complete-task", "complete-mathematical-task", "verify-completion", "verify-git-task-completion", "verify-external-task-completion",
-                            "converge", "audit-contribution", "deliver"}
-    )
-    try:
-        reason = review.assignment_error(feature, tasks, text, lambda name: shown(Path.cwd(), name), finishing)
-        if reason:
-            raise SystemExit(reason)
-        if finishing:
-            return
-        if b"<!-- itree-task-document:v1:start -->" in text:
-            ready = ready_tasks(Path.cwd(), feature, candidate)
-            if isinstance(ready, Stop):
-                raise SystemExit(ready.fields["reason"])
-            if ready != [scope]:
-                raise SystemExit(f"Bind exactly the first unfinished committed unit {ready}")
-        elif len(tasks) != 1:
-            raise SystemExit("An ungrouped task list authorizes exactly one task.")
-        elif missing := unmet_after(text, boxes, tasks[0]):
-            raise SystemExit(f"{feature}:{tasks[0]} requires {', '.join(sorted(missing))}")
-        if workflow in PROSE_WORKFLOWS:
-            match = FEATURE_UNIT.fullmatch(inputs["work_unit"])
-            if not match or not match[3]:
-                raise SystemExit("An artifact assignment requires its exact path.")
-            plan = (shown(Path.cwd(), f"{feature}/plan.md") or b"").decode()
-            extensions = EXTENSIONS.search(plan)
-            if not extensions:
-                raise SystemExit(f"No artifact extensions in {feature}/plan.md")
-            artifacts = artifact_range(Path.cwd(), text, scope, tuple(extensions[1].split(", ")))
-            if isinstance(artifacts, Stop):
-                raise SystemExit(artifacts.fields["reason"])
-            path = index_root() / ".specify/workflows/bindings.json"
-            records = json.loads(path.read_text()) if path.exists() else {}
-            artifact, correction = artifact_head(artifacts, records, feature, scope)
-            if correction and inputs.get("supersedes") != correction["run_id"]:
-                raise SystemExit("Use the reviewed correction of this exact completed artifact.")
-            if match[3] != artifact:
-                raise SystemExit("The artifact is not the first unfinished path of the assigned task.")
-        if step and step_name(step) != "await-plan" and inputs.get("plan_revision") and workflow in {"research-task", "research-plan"}:
-            refusal = plan_refusal(review, Path.cwd(), feature, scope, inputs["plan_revision"])
-            if refusal:
-                raise SystemExit(f"Reconcile {feature}:{scope} with its approved plan. {refusal}")
-    except ValueError as error:
-        raise SystemExit(f"Reconcile {feature} with its planning owner. {error}") from error
-
-
-def decomposition_unit(parent: str) -> tuple[str, str] | None:
-    """Both ends of the handoff require this same committed, reported unit; None is the whole work of a run without a task list."""
-    directory = run_directory(parent)
-    binding_path = directory / "binding.json"
-    if not binding_path.is_file():
-        state = json.loads((directory / "state.json").read_text())
-        route = ((state["step_results"].get("intake") or {}).get("output") or {}).get("choice")
-        if state["inputs"].get("task_ids") or route in git_stage_module().TASK_ROUTES:
-            raise SystemExit("Bind the first unfinished committed unit before requesting decomposition.")
-        report = directory / "too-large-unit.md"
-        if not report.is_file() or not report.read_text().strip():
-            raise SystemExit(f"Record the failed work unit and its evidence in {report} before requesting decomposition.")
-        return None
-    bound = json.loads(binding_path.read_text())
-    feature, task_ids = bound["feature"], ",".join(bound["tasks"])
-    if not re.fullmatch(r"specs/[^/:]+", feature) or not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", task_ids):
-        raise SystemExit("The bound unit has no valid feature and task identifiers.")
-    report = directory / f"too-large-{task_ids}.md"
-    if not report.is_file() or not report.read_text().strip():
-        raise SystemExit(f"Record the failed unit and its evidence in {report} before requesting decomposition.")
-    path = Path(feature) / "tasks.md"
-    if not path.is_file() or path.read_bytes() != shown(Path.cwd(), str(path)):
-        raise SystemExit(f"Reconcile the local task list with the committed unit in {path}.")
-    require_local_order("decompose", {"work_unit": f"{feature}:{task_ids}"})
-    return feature, task_ids
-
-
-def require_run_order(state: dict) -> None:
-    visited = set()
-    while state["status"] not in {"completed", "aborted"}:
-        run = state["run_id"]
-        if run in visited:
-            raise SystemExit("Cyclic parent chain in the native assignment.")
-        visited.add(run)
-        inputs = run_inputs(run)
-        workflow = state["workflow_id"]
-        step = state.get("current_step_id") or ""
-        if workflow == "owner-sdd":
-            if "await-decomposition" in step.split(":"):
-                return
-            path = run_directory(run) / "binding.json"
-            if path.is_file():
-                bound = json.loads(path.read_text())
-                inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]), returned=bound.get("returned", ""),
-                              delivered=destination_remote() is None and bool({"execute", "git-commit-execute"} & set(step.split(":"))))
-            elif inputs.get("decompositions"):
-                return
-            ledger = run_directory(run) / "units.jsonl"
-            if ledger.is_file():
-                rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
-                inputs = dict(inputs, landed=[task for row in rows for task in row["tasks"]])
-        if workflow == "decompose" and "git-push-write-tasks" in step.split(":"):
-            return
-        require_local_order(workflow, inputs, step)
-        parent = parent_run_id(dict(inputs, workflow=workflow, parent_run_id=inputs.get("parent_run")))
-        if not parent:
-            return
-        state = json.loads((run_directory(parent) / "state.json").read_text())
+    refused = refused_start(refusals, f"{feature}:{task}", start_binding("research-task", revision[1], domain, authority, action.get("supersede")), lambda: accepted)
+    if refused:
+        return refused
+    if domain in MATHEMATICAL_DOMAINS:
+        return stop(
+            f"{feature} has the mathematical domain {domain}; no artifact states its "
+            "--lean-project, --statement-module, --proposition, --solution-module and --budget"
+        )
+    return {"feature": feature, "action": action}
 
 
 def latest_ended(open_runs: list[tuple[str, dict]], matches: Callable[[dict], bool]) -> tuple[str, dict] | None:
@@ -1883,94 +878,22 @@ def latest_ended(open_runs: list[tuple[str, dict]], matches: Callable[[dict], bo
         ((checkout, entry) for checkout, entry in open_runs if entry["state"] in ENDED and matches(entry)),
         key=lambda pair: pair[1]["updated"],
     )
-    if len(ended) > 1 and ended[-2][1]["updated"] == ended[-1][1]["updated"]:
-        raise ValueError(f"Ambiguous predecessors of {ended[-1][1]['work_unit']}")
     return ended[-1] if ended else None
 
 
 def readiness(repository: str, project: dict) -> dict:
-    try:
-        return project_readiness(repository, project)
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, SystemExit) as error:
-        return {"state": "not_ready", "repair": "planning", "reason": f"{repository}: {error}"}
-
-
-def issue_head(repository: str) -> str | None:
-    tree = subprocess.run(["itree", "tree", repository, "--json"], capture_output=True, text=True, timeout=60)
-    if tree.returncode:
-        raise ValueError(tree.stderr.strip() or tree.stdout.strip() or "Unable to read the ordered issue tree")
-    result = subprocess.run(
-        [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "tasks"],
-        input=json.dumps({"tree": json.loads(tree.stdout), "repository": repository}), timeout=60,
-        capture_output=True, text=True,
-    )
-    if result.returncode:
-        raise ValueError(result.stderr.strip() or "Unable to validate issue order")
-    return json.loads(result.stdout)
-
-
-def project_readiness(repository: str, project: dict) -> dict:
-    missing = {k: msg for k, msg in project.get("observation_errors", {}).items()
-               if k in {"chats", "lanes", "bindings"}}
-    if missing:
-        return {"state": "no_index", "repair": "observation",
-                "reason": f"Restore and read the original provider observations for {repository}: {missing}"}
     if project["lanes"] is None or project["bindings"] is None:
         return {"state": "no_index", "reason": f"the snapshot has no lanes or no bindings of {repository}"}
-    listed = subprocess.run(["itree", "next", repository, "--json"], capture_output=True, text=True, timeout=60)
+    listed = subprocess.run(["itree", "next", repository, "--json"], capture_output=True, text=True)
     if listed.returncode:
-        reason = "\n".join(part for part in (listed.stderr.strip(), listed.stdout.strip()) if part)
-        return {"state": "tree_error", "reason": reason or f"itree next {repository} exited {listed.returncode} without a diagnostic"}
+        return {"state": "tree_error", "reason": listed.stderr.strip()}
     issue = json.loads(listed.stdout)
-    expected = issue_head(repository)
-    if (issue or {}).get("html_url") != expected:
-        return {
-            "state": "not_ready", "repair": "planning",
-            **({"issue": expected} if expected else {}),
-            "reason": f"Reconcile the first unfinished issue {expected} with itree next {(issue or {}).get('html_url')}. "
-                      "Inspect blockers, pending closing PRs and issue ownership.",
-        }
     if not issue:
-        result = {"state": "not_ready", "reason": "itree next names no open work unit"}
-        if any(row["workflow"] != "disk-repair" and not (
-                row["workflow"] == "systemic-investigation"
-                and re.fullmatch(r"prerequisite:.*:vm-disk:.*", row["work_unit"])
-        ) for listed in project["lanes"].values() for row in listed):
-            result.update(repair="planning", reason="itree next names no open work unit but outstanding runs remain")
-        return result
-    if work_identity(issue["html_url"]) != f"{repository.casefold()}#{issue['number']}":
-        return {"state": "tree_error", "reason": f"The selected issue does not belong to {repository}"}
-    owned = owning_feature(repository, issue)
-    if isinstance(owned, Stop):
-        return {"state": "not_ready", "issue": issue["html_url"], "repair": "planning", **owned.fields}
-    issue, _, feature, _, _, selected = owned
-    if work_identity(issue["html_url"]) != f"{repository.casefold()}#{issue['number']}":
-        return {"state": "tree_error", "reason": f"The governing authority does not belong to {repository}"}
-    head = {"issue": issue["html_url"], "feature": feature, "task": selected or "", "artifact": "", "run_ids": []}
-    action = feature_action(repository, *owned, project["lanes"], project["bindings"], head)
+        return {"state": "not_ready", "reason": "itree next names no open work unit"}
+    action = feature_action(repository, issue, project["lanes"], project["bindings"])
     if isinstance(action, Stop):
-        fields = dict(action.fields)
-        if not head["run_ids"] and "refused" not in fields:
-            fields["repair"] = "planning"
-        return {"state": "not_ready", "issue": issue["html_url"], "head": head, **fields}
-    return {"state": "ready", "issue": issue["html_url"], "head": head, **action}
-
-
-def save_allocations(target: Path, allocations: dict) -> None:
-    with tempfile.NamedTemporaryFile(dir=target.parent, mode="w", delete=False) as pending:
-        pending.write(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
-    Path(pending.name).replace(target)
-
-
-def allocate_check(snapshot: Path, repository: str) -> None:
-    target = snapshot.parent / "allocations.json"
-    entry = json.loads(target.read_text()).get(repository)
-    project = json.loads(snapshot.read_text()).get(repository)
-    if not entry or project is None:
-        raise SystemExit(f"No captured allocation and project for {repository}.")
-    entry.pop("started", None)
-    if readiness(repository, project) != entry:
-        raise SystemExit(f"The governing order, assignment or availability changed for {repository}. Reconcile the current head.")
+        return {"state": "not_ready", "issue": issue["html_url"], **action.fields}
+    return {"state": "ready", "issue": issue["html_url"], **action}
 
 
 def allocate_cycle(snapshot: Path) -> None:
@@ -1980,7 +903,7 @@ def allocate_cycle(snapshot: Path) -> None:
     projects = json.loads(snapshot.read_text())
     with ProcessPoolExecutor() as pool:
         allocations = dict(zip(projects, pool.map(readiness, projects, projects.values())))
-    save_allocations(target, allocations)
+    target.write_text(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
     print(target.read_text(), end="")
 
 
@@ -1993,29 +916,10 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
     if entry["state"] != "ready":
         raise SystemExit(f"{repository} is {entry['state']}: {entry['reason']}")
     if "started" in entry:
-        unit = entry.get("feature") or work_identity(entry["issue"])
-        raise SystemExit(f"This cycle gave {unit} of {repository} to {entry['started']}.")
-    if not holder.strip() or holder.strip() == "@CHAT@":
-        raise SystemExit("Supply the actual holder for this allocation.")
-    allocate_check(snapshot, repository)
+        raise SystemExit(f"This cycle gave {entry['feature']} of {repository} to {entry['started']}.")
     action = entry["action"]
-    head = entry["head"]
-    if action["kind"] == "hand" and action["run_id"] not in head["run_ids"]:
-        raise SystemExit("The chosen run does not own the current assignment.")
-    if action["kind"] != "hand" and (
-        head["run_ids"] or head["feature"] != entry.get("feature", "")
-        or head["task"] != action.get("task", "") or head["artifact"] != action.get("artifact", "")
-    ):
-        raise SystemExit("The start does not match the first unfinished assignment.")
     if action["kind"] == "hand":
         command = ["speckit-flow", "next", action["run_id"], "--holder", holder]
-    elif action["kind"] == "issue":
-        command = [
-            "speckit-flow", "start", "--workflow", "owner-sdd",
-            *(["--supersede", action["supersede"]] if "supersede" in action else []),
-            *([] if "supersede" in action else ["--commission-first"]),
-            "--holder", holder, work_identity(entry["issue"]),
-        ]
     elif action["kind"] in PROSE_WORKFLOWS:
         command = [
             "speckit-flow", "start", "--workflow", action["kind"], *(["--supersede", action["supersede"]] if "supersede" in action else []),
@@ -2023,94 +927,31 @@ def allocate_start(snapshot: Path, repository: str, holder: str) -> None:
         ]
     else:
         feature, task = entry["feature"], action["task"]
-        planner = action["kind"] == "statement"
-        role, workflow = ("planner", "research-plan") if planner else ("task", "research-task")
-        work_unit = action["work_unit"] if planner else f"{feature}:{task}"
-        inputs = []
-        if planner:
-            inputs = ["--lean-project", action["lean_project"], "--statement-module", action["statement_module"],
-                      "--proposition", action["proposition"]]
-        elif action["domain"] in MATHEMATICAL_DOMAINS:
-            inputs = ["--statement-run", action["statement_run"], "--solution-module", action["solution_module"],
-                      "--budget", action["budget"]]
+        work_unit = f"{feature}:{task}"
         allocation = subprocess.check_output([
-            sys.executable, str(DEFINITIONS / "research-review.py"), "authorize", repository, role, work_unit,
+            sys.executable, str(DEFINITIONS / "research-review.py"), "authorize", repository, "task", work_unit,
             feature, action["domain"], action["authority"], task, action["plan_revision"],
         ], text=True).strip()
         command = [
-            "speckit-flow", "start", "--workflow", workflow, "--feature", feature, "--tasks", task,
+            "speckit-flow", "start", "--workflow", "research-task", "--feature", feature, "--tasks", task,
             "--plan-revision", action["plan_revision"], "--domain", action["domain"], "--authority", action["authority"],
-            "--allocation", allocation, *inputs, *(["--supersede", action["supersede"]] if "supersede" in action else []),
+            "--allocation", allocation, *(["--supersede", action["supersede"]] if "supersede" in action else []),
             "--holder", holder, work_unit,
         ]
     entry["started"] = holder
-    save_allocations(target, allocations)
-    print(f"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{shlex.quote(action['checkout'])} && {shlex.join(command)}")
+    target.write_text(json.dumps(allocations, indent=1, ensure_ascii=False) + "\n")
+    print(f"git -C ~/ai pull -q --ff-only && cd ~/repo/{shlex.quote(action['checkout'])} && {shlex.join(command)}")
 
 
 def retired_graph(state: dict, inputs: dict) -> bool:
-    return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or legacy_statement(state, inputs) or (
-        state["workflow_id"] == "openmath-orchestrator" and "answer_result" not in inputs
+    return state["workflow_id"] in RETIRED or retired_mathematical_task(state) or (
+        state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in inputs
     )
 
 
 def occurrence(gate: dict) -> str:
     return "/".join(
         [*(str(part) for part in gate.get("scope_path", [])), gate["step_id"]]
-    )
-
-
-RECEIPT_OUTCOMES = ("received", "reviewed")
-
-
-def other_copies(run_id: str) -> list[str]:
-    """State files of the run in the other checkouts that the lane index lists."""
-    root = index_root()
-    index = root / ".specify/workflows/lanes.json"
-    checkouts = set(json.loads(index.read_text())) if index.is_file() else set()
-    here = run_directory(run_id) / "state.json"
-    return sorted(
-        f"{checkout} ({json.loads(copy.read_text())['status']})"
-        for checkout in checkouts | {"."}
-        if (copy := (root / checkout / ".specify/workflows/runs" / run_id / "state.json").resolve()).is_file()
-        and copy != here.resolve()
-    )
-
-
-def receipt_advance(run_id: str, state: dict) -> argparse.Namespace:
-    """The advance that a review gate's message prescribes once its review issued receipt.json.
-
-    The gate takes no judgment: the consumer step after it reads and checks the verdict.
-    """
-    gate = state.get("gate") or {}
-    step = (gate.get("step_id") or "").split(":")[-1]
-    if state["status"] != "paused" or not step.startswith("await-") or not step.endswith("-review"):
-        raise SystemExit(
-            f"Run {run_id} is {state['status']} at {state.get('current_step_id')}; receive takes a run paused at its review gate."
-        )
-    copies = other_copies(run_id)
-    if copies:
-        raise SystemExit(f"Run {run_id} also has state in {', '.join(copies)}; a run lives in one checkout, so reconcile the copies before receiving its review.")
-    outcomes = [option for option in gate.get("options") or [] if option in RECEIPT_OUTCOMES]
-    if len(outcomes) != 1:
-        raise SystemExit(f"The gate {gate['step_id']} of run {run_id} has no single receipt outcome among {gate.get('options')}.")
-    prepare = "prepare-" + step.removeprefix("await-")
-    results = json.loads((run_directory(run_id) / "state.json").read_text())["step_results"]
-    prepared = [
-        Path(result["output"]["data"]["directory"]) for key, result in results.items()
-        if key.split(":")[-1] == prepare and result["status"] == "completed"
-    ]
-    if not prepared:
-        raise SystemExit(f"Run {run_id} has no completed {prepare} step for its gate {gate['step_id']}.")
-    directory = max(prepared, key=lambda path: (path / "request.json").stat().st_mtime if (path / "request.json").is_file() else 0)
-    if not (directory / "receipt.json").is_file():
-        raise SystemExit(
-            f"{directory}/receipt.json does not exist: the review of {directory} has not issued its receipt. "
-            f"Start it with speckit-flow start --workflow review --request {directory} review:{directory}"
-        )
-    return argparse.Namespace(
-        command="advance", run_id=run_id, occurrence_id=occurrence(gate), result=outcomes[0],
-        plan_revision=None, authority=None, allocation=None, decomposition=None, paths=None, message=None,
     )
 
 
@@ -2157,52 +998,11 @@ def require_work_context(run_id: str, current_occurrence: str, outcome: str) -> 
 
 def describe(state: dict, *, include_context: bool = False, holder: str = "") -> dict:
     run_id = state["run_id"]
-    contract_info: dict | None = None
     if holder:
-        require_run_order(state)
-        require_native_main(f"speckit-flow next {run_id} --holder {holder}", lambda: run_native_main_applies(run_id))
         directory = run_directory(run_id)
-        gate_now = state.get("gate") or {}
-        guarded_now = is_guarded(state["workflow_id"], gate_now.get("step_id", ""), state) or (
-            state.get("status") == "failed"
-            and step_tail(state.get("current_step_id") or "") in GUARDED_STEPS.get(state["workflow_id"], set())
-        )
-        if state["workflow_id"] in IMPLEMENTATION_WORKFLOWS and guarded_now:
-            workflow, identity, feature, tasks = run_commission_context(run_id, state)
-            sealed = require_commission(
-                workflow=workflow,
-                identity=identity,
-                feature=feature,
-                tasks=tasks,
-                run_id=run_id,
-                attempted=f"speckit-flow next {run_id} --holder {holder}",
-            )
-            contract = delegation_contract(state, holder, sealed)
-            adapter = native_adapter()
-            contract_path = directory / "operation-contract.json"
-            digest = None
-            if contract_path.is_file():
-                existing = adapter.load_operation_contract(contract_path)
-                if (
-                    existing.contract.run == contract.run
-                    and existing.contract.occurrence == contract.occurrence
-                    and existing.contract.holder == contract.holder
-                    and existing.contract.commission_sha256 == contract.commission_sha256
-                ):
-                    contract = existing.contract
-                    digest = existing.sha256
-            if digest is None:
-                digest = adapter.persist_operation_contract(contract_path, contract)
-            contract_info = {
-                "sha256": digest.root,
-                "locator": str(contract_path),
-                "contract": contract.model_dump(mode="json"),
-            }
         (directory / "holder").write_text(holder + "\n")
         (directory / "handed").write_text(f"{handovers(directory) + 1}\n")
         state["assignment"] = ASSIGNMENT.format(holder=holder)
-        if contract_info is not None:
-            state["assignment"] += f" Operation contract {contract_info['locator']} sha256:{contract_info['sha256']}."
     gate = state.get("gate")
     inputs = run_inputs(run_id)
     state["work_unit"] = inputs["work_unit"]
@@ -2218,13 +1018,6 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
     if include_context and "work" not in context["missing"]:
         context["current_work"] = Path(context["work"]).read_text()
     state["resume_context"] = context
-    unit = run_directory(run_id) / "binding.json"
-    if unit.is_file():
-        state["bound_unit"] = json.loads(unit.read_text())
-    if state["status"] == "failed":
-        failed = json.loads((run_directory(run_id) / "state.json").read_text())["step_results"].get(state["current_step_id"], {})
-        if failed.get("type") == "shell" and isinstance(failed.get("output"), dict):
-            state["failure_output"] = failed["output"]
     block_reason = inputs.get("block_reason", "")
     state["execution_state"] = (
         ("ready" if gate else "engine_paused")
@@ -2268,20 +1061,6 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
                 " Resolve ambiguity autonomously, with your best judgement, from existing evidence; do not invoke interactive questioning."
             )
 
-    if contract_info is not None:
-        state["operation_contract"] = contract_info
-    elif not holder:
-        contract_path = run_directory(run_id) / "operation-contract.json"
-        if contract_path.is_file():
-            try:
-                persisted = native_adapter().load_operation_contract(contract_path)
-                state["operation_contract"] = {
-                    "sha256": persisted.sha256.root,
-                    "locator": str(contract_path),
-                    "contract": persisted.contract.model_dump(mode="json"),
-                }
-            except (OSError, ValueError):
-                pass
     return state
 
 
@@ -2319,11 +1098,7 @@ def main() -> None:
     start.add_argument("--parent", metavar="RUN_ID", help="Decomposition: implementing owner-sdd run that waits at await-decomposition.")
     start.add_argument("--budget", help="Proof phase: the number of submitted candidates that the run may check before it ends unsettled.")
     start.add_argument("--request", help="Review: the frozen review directory that an author's run prepared in this checkout.")
-    start.add_argument("--param", action="append", default=[], metavar="NAME=VALUE",
-                       help="Bind a workflow input declared in the Lean definition.")
     start.add_argument("--holder", default="", help="Chat or agent that works on this run; the lane index reports it.")
-    start.add_argument("--commission-first", action="store_true",
-                       help="For an allocated owner unit, enter its investigation when no commission admits a fresh start.")
     start.add_argument("work_unit")
     listing = commands.add_parser(
         "list", help="List the open runs of every shared workflow in the current project."
@@ -2340,9 +1115,8 @@ def main() -> None:
     )
     allocator.add_argument("--lanes", type=Path, required=True, help="The cycle's openmath-lanes snapshot.")
     allocator.add_argument("repository", nargs="?", help="OWNER/REPO whose ready entry starts now.")
-    allocator.add_argument("--check", action="store_true", help="Re-read the governing order and check the captured allocation without claiming it.")
     allocator.add_argument("--holder", help="The idle chat that receives the printed line.")
-    assignment = commands.add_parser("assign", help="Resolve the first unfinished assignment in live itree order.")
+    assignment = commands.add_parser("assign", help="Find the first available planned task in live itree order.")
     assignment.add_argument("repository", metavar="OWNER/REPO")
     assignment.add_argument("--busy", action="append", default=[], metavar="FEATURE", help="Exclude an occupied or owner-paused feature or exact FEATURE:TASKS for this query.")
     commands.add_parser(
@@ -2355,11 +1129,6 @@ def main() -> None:
     )
     inspect.add_argument("run_id")
     inspect.add_argument("--holder", default="", help="Chat or agent that now works on this run; the lane index reports it.")
-    received = commands.add_parser(
-        "receive",
-        help="Advance a run paused at its review gate with the gate's receipt outcome, once its frozen review directory holds receipt.json.",
-    )
-    received.add_argument("run_id")
     advance = commands.add_parser(
         "advance",
         help="Record the completed current occurrence and stop at the next stage.",
@@ -2395,12 +1164,7 @@ def main() -> None:
         help="Resume a failed or interrupted native engine step without submitting a stage verdict.",
     )
     recover.add_argument("run_id")
-    for checkpoint in (advance, recover):
-        checkpoint.add_argument("--path", dest="paths", action="append", metavar="FILE",
-                                help="Stage this explicit changed file for the native task checkpoint (repeatable).")
-        checkpoint.add_argument("--message", help="Commit message for explicit checkpoint paths.")
     for name, help_text in (
-        ("proof-assignment", "Validate the published statement producer's proof.json."),
         ("statement-inputs", "Validate the native statement workflow's mathematical assignment."),
         ("proof-inputs", "Validate a completed statement output before native proof work."),
         ("proof-config", "Prepare the native comparator configuration for the submitted proof."),
@@ -2427,49 +1191,21 @@ def main() -> None:
         os.environ["SPECIFY_INIT_DIR"] = str(Path.cwd())
     if args.command not in {"lanes", "reclaim", "allocate"} and (not Path(".specify").is_dir() or Path(".specify").is_symlink()):
         raise SystemExit("Run from the root of an initialized Spec Kit project.")
-    if args.command in {"advance", "resume"} and (run_directory(args.run_id) / "state.json").is_file() and connector_hosted():
-        raise SystemExit(supervise(args.run_id))
 
     if args.command == "allocate":
-        if args.check and (not args.repository or args.holder is not None):
-            parser.error("--check takes a repository and no holder.")
-        if not args.check and (args.repository is None) != (args.holder is None):
+        if (args.repository is None) != (args.holder is None):
             parser.error("allocate takes a repository and --holder together, or neither.")
-        with args.lanes.open("rb") as snapshot:
-            fcntl.flock(snapshot, fcntl.LOCK_EX)
-            if args.check:
-                allocate_check(args.lanes, args.repository)
-            elif args.repository:
-                allocate_start(args.lanes, args.repository, args.holder)
-            else:
-                allocate_cycle(args.lanes)
+        if args.repository:
+            allocate_start(args.lanes, args.repository, args.holder)
+        else:
+            allocate_cycle(args.lanes)
         return
     if args.command == "assign":
         os.environ.pop("VIRTUAL_ENV", None)
         os.execvp("uv", ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
                          str(DEFINITIONS / "git-stage.py"), "assign", args.repository, *args.busy])
     if args.command == "bind":
-        bound_state = json.loads((run_directory(args.run_id) / "state.json").read_text())
-        if bound_state.get("workflow_id") in IMPLEMENTATION_WORKFLOWS:
-            workflow, identity, feature, tasks = run_commission_context(args.run_id, bound_state)
-            tasks = tuple(value for value in (run_inputs(args.run_id).get("task_ids") or "").split(",") if value)
-            if args.feature:
-                feature = args.feature
-            if args.tasks:
-                tasks = tuple(args.tasks.split(","))
-            require_commission(
-                workflow=workflow,
-                identity=identity,
-                feature=feature,
-                tasks=tasks,
-                run_id=args.run_id,
-                attempted=f"speckit-flow bind {args.run_id}",
-            )
-        command = ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""]
-        if args.tasks:
-            with lock():
-                raise SystemExit(subprocess.run(command).returncode)
-        os.execvp("python3", command)
+        os.execvp("python3", ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""])
     if args.command == "check-proof":
         if not args.attempt:
             result = compare_proof(proof_export(run_state(args.run_id)), args.report)
@@ -2514,16 +1250,16 @@ def main() -> None:
         except (SystemExit, subprocess.CalledProcessError, ValidationError, FileNotFoundError) as rejection:
             print(json.dumps({"checked": False, "reason": str(rejection)}))
         return
-    if args.command in {"proof-assignment", "statement-inputs", "proof-inputs", "proof-config", "proof-export", "statement-publication", "proof-publication"}:
+    if args.command in {"statement-inputs", "proof-inputs", "proof-config", "proof-export", "statement-publication", "proof-publication"}:
         actions = {
-            "proof-assignment": proof_assignment, "statement-inputs": statement_inputs, "proof-inputs": proof_inputs,
+            "statement-inputs": statement_inputs, "proof-inputs": proof_inputs,
             "proof-config": proof_config, "proof-export": proof_export,
             "statement-publication": statement_publication, "proof-publication": proof_publication,
         }
         print(actions[args.command](run_state(args.run_id)).model_dump_json(by_alias=True))
         return
 
-    with lock(allocate=args.command == "start" and args.workflow in REFUSABLE | {"owner-sdd", "decompose"}, start=args if args.command == "start" else None):
+    with lock(allocate=args.command == "start" and args.workflow == "research-task", start=args if args.command == "start" else None):
         runs = native("status")["runs"]
         shared_runs = [
             r for r in runs if r["workflow_id"] in WORKFLOWS or r["workflow_id"] in RETIRED
@@ -2552,12 +1288,6 @@ def main() -> None:
                 output({"runs": summaries})
                 return
             identity = work_identity(args.work_unit)
-            if args.workflow == "owner-sdd":
-                exact = re.fullmatch(r"(specs/[^/:]+):(T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*)", identity)
-                if exact:
-                    if (args.feature or exact[1], args.tasks or exact[2]) != exact.groups():
-                        raise SystemExit("Use the exact task scope of the native assignment.")
-                    args.feature, args.tasks = exact.groups()
             binding = {
                 key: value for key, value in {
                     "feature_directory": args.feature,
@@ -2582,13 +1312,11 @@ def main() -> None:
                     required.update({"statement_run", "solution_module", "attempt_budget"})
                     if not args.statement_run or not args.solution_module:
                         raise SystemExit("Mathematical proof requires --statement-run for a completed statement workflow and --solution-module.")
-                    try:
-                        proof = ProofAssignment(solution_module=args.solution_module, budget=args.budget)
-                    except ValidationError as error:
-                        raise SystemExit("Mathematical proof requires --solution-module and --budget from 1 to 20.") from error
+                    if not args.budget or not re.fullmatch(r"[1-9]|1[0-9]|20", args.budget):
+                        raise SystemExit("Mathematical proof requires --budget, a whole number of checked candidates from 1 to 20.")
                 if set(binding) != required or not args.authority.strip():
                     raise SystemExit("Bind the assigned task with --feature, --tasks, --plan-revision, --domain, --authority and --allocation.")
-                if not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks):
+                if not re.fullmatch(r"T[0-9]+(?:,T[0-9]+)*", args.tasks):
                     raise SystemExit("Use exact ordered Spec Kit task IDs.")
                 if len(args.tasks.split(",")) != len(set(args.tasks.split(","))):
                     raise SystemExit("Assigned task IDs must be distinct.")
@@ -2599,10 +1327,11 @@ def main() -> None:
                     raise SystemExit("Use a repository-relative native feature directory.")
                 identity = f"{args.feature}:{args.tasks}"
                 if args.domain in MATHEMATICAL_DOMAINS:
+                    lean_name(args.solution_module)
                     statement_output(args.statement_run, MathAssignment.model_validate_json(json.dumps({
                         "work_unit": identity,
                         **{key: binding[key] for key in ASSIGNMENT_INPUTS if key != "work_unit"},
-                    })), proof)
+                    })))
             elif args.workflow == "owner-sdd" and binding:
                 if set(binding) != {"feature_directory", "task_ids"} or not re.fullmatch(r"specs/[^/:]+", args.feature or "") or not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks or ""):
                     raise SystemExit("Bind one planned owner-sdd unit with --feature and --tasks.")
@@ -2622,52 +1351,30 @@ def main() -> None:
                     supplied = StatementDefinition.model_validate_json(json.dumps({"work_unit": identity, **binding}))
                     lean_project(supplied.lean_project)
             elif args.workflow == "decompose":
-                if set(binding) - {"task_ids"} != {"parent_run", "feature_directory"}:
-                    raise SystemExit("Bind the decomposition with --parent, --feature and, for a unit of a task list, --tasks.")
-                if args.tasks is not None and not re.fullmatch(r"T[0-9]+[a-z]?(?:,T[0-9]+[a-z]?)*", args.tasks):
+                if set(binding) != {"parent_run", "feature_directory", "task_ids"}:
+                    raise SystemExit("Bind the decomposition with --parent, --feature and --tasks.")
+                if not re.fullmatch(r"T[0-9]+(?:,T[0-9]+)*", args.tasks):
                     raise SystemExit("Use exact ordered Spec Kit task IDs.")
                 parent = current(args.parent)
                 if parent["workflow_id"] != "owner-sdd" or parent["status"] != "paused" or "await-decomposition" not in (parent.get("gate") or {}).get("step_id", "").split(":"):
                     raise SystemExit("A decomposition belongs to an owner-sdd run that waits at await-decomposition.")
-                unit = decomposition_unit(args.parent)
-                if unit is None:
-                    if args.tasks is not None or not re.fullmatch(r"specs/[^/:]+", args.feature):
-                        raise SystemExit("The waiting run has no task list. Name only the new feature directory that receives it: --feature specs/NAME, without --tasks.")
-                    if (Path(args.feature) / "tasks.md").exists() or shown(Path.cwd(), f"{args.feature}/tasks.md") is not None:
-                        raise SystemExit(f"{args.feature}/tasks.md exists. The decomposition of a run without a task list creates a new task list.")
-                elif unit != (args.feature, args.tasks):
-                    raise SystemExit("A decomposition must retain the waiting owner's exact unit.")
-                identity = f"decompose:{args.parent}:{args.tasks or 'unit'}"
+                report = run_directory(args.parent) / f"too-large-{args.tasks}.md"
+                if not report.is_file() or not report.read_text().strip():
+                    raise SystemExit(f"The implementing run has no report of the unit that did not land: {report}")
+                if not (Path(args.feature) / "tasks.md").is_file():
+                    raise SystemExit("Use the feature directory whose tasks.md holds the unit.")
+                task_list = (Path(args.feature) / "tasks.md").read_text()
+                absent = [task for task in args.tasks.split(",") if not re.search(rf"\b{task}\b", task_list)]
+                if absent:
+                    raise SystemExit(f"The feature's task list has no {', '.join(absent)}.")
+                identity = f"decompose:{args.parent}:{args.tasks}"
             elif args.workflow == "review":
                 if set(binding) != {"request"} or not (Path(args.request) / "request.json").is_file():
                     raise SystemExit("Bind a review with --request REVIEW_DIRECTORY, the directory that holds request.json.")
-                digest = hashlib.sha256((Path(args.request) / "request.json").read_bytes()).hexdigest()
-                identity = f"{identity}@{digest}"
             elif binding:
                 raise SystemExit("Feature/task binding options belong to the research planning/execution and decomposition workflows.")
-            require_local_order(args.workflow, dict(binding, work_unit=identity, supersedes=args.supersede))
-            parameters = workflow_parameters(args.workflow, args.param)
-            if parameters.keys() & binding.keys():
-                raise SystemExit("A public parameter duplicates a bound input.")
-            binding.update(parameters)
             native_inputs = [part for key, value in binding.items() for part in ("--input", f"{key}={value}")]
             active_graphs = [r for r in shared_runs if r["run_id"] not in successors]
-            if args.commission_first:
-                if args.workflow != "owner-sdd" or binding or args.supersede or not args.holder:
-                    raise SystemExit("--commission-first requires a fresh owner-sdd allocation with a holder.")
-                admitted, _, _ = find_matching_commission(
-                    workflow=args.workflow, identity=identity, feature=None, tasks=(), run_id=None
-                )
-                occupied = any(
-                    row["status"] not in {"completed", "aborted"}
-                    and (not admitted or row["workflow_id"] != INVESTIGATION_WORKFLOW)
-                    and work_identity(run_inputs(row["run_id"])["work_unit"]) == identity
-                    for row in active_graphs
-                )
-                if occupied:
-                    raise SystemExit("An open run now owns this allocation. Use its current lane and holder.")
-                if admitted is None:
-                    args.workflow = INVESTIGATION_WORKFLOW
             if args.workflow == "research-task":
                 entries = subprocess.check_output(["git", "worktree", "list", "--porcelain", "-z"]).split(b"\0")
                 for raw in entries:
@@ -2716,33 +1423,7 @@ def main() -> None:
                 if args.workflow in PROSE_WORKFLOWS | {"owner-sdd", "decompose"}:
                     if work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                         raise SystemExit("Use the predecessor's original work-unit identity.")
-                    recorded = json.loads((run_directory(args.supersede) / "state.json").read_text())
-                    write = (recorded.get("step_results") or {}).get("git-commit-write-tasks") or {}
-                    unpublished = (
-                        args.workflow == "decompose"
-                        and predecessor["workflow_id"] == "decompose"
-                        and predecessor["status"] == "completed"
-                        and recorded["step_results"]["plan-decomposition"]["output"]["choice"] == "decomposed"
-                        and ((write.get("output") or {}).get("data") or {}).get("commit") is None
-                        and "skipped" not in ((write.get("output") or {}).get("data") or {})
-                    )
-                    unselected = (
-                        {predecessor["workflow_id"], args.workflow} <= PROSE_WORKFLOWS
-                        and predecessor["workflow_id"] != args.workflow
-                        and predecessor["status"] == "paused"
-                        and predecessor.get("current_step_id") == "intake"
-                        and set(recorded.get("step_results") or {}) <= {"intake"}
-                    )
-                    correction = False
-                    if args.workflow in PROSE_WORKFLOWS and predecessor["status"] == "completed" and predecessor["workflow_id"] == args.workflow:
-                        match = FEATURE_UNIT.fullmatch(identity)
-                        if match and match[3]:
-                            sealed = require_commission(
-                                workflow=args.workflow, identity=identity, feature=match[1], tasks=tuple(match[2].split(",")),
-                                run_id=None, attempted=f"correct completed {args.supersede}",
-                            )
-                            correction = authorizes_correction(sealed["commission"], args.workflow, identity, args.supersede)
-                    if not unpublished and not unselected and not correction and not (
+                    if not (
                         predecessor["workflow_id"] == args.workflow
                         and predecessor["status"] == "failed"
                         and predecessor.get("current_step_id") in EXHAUSTION_STEPS
@@ -2752,12 +1433,6 @@ def main() -> None:
                     raise SystemExit("Explicit reassignment requires a repaired research workflow or exhausted general graph.")
                 if args.workflow == "openmath-orchestrator" and work_identity(run_inputs(args.supersede)["work_unit"]) != identity:
                     raise SystemExit("Use the predecessor's original cycle identity.")
-                if predecessor["workflow_id"] == "research-plan" and run_inputs(args.supersede).get("domain") in MATHEMATICAL_DOMAINS:
-                    previous = run_inputs(args.supersede)
-                    if (args.workflow != "research-plan" or identity != previous["work_unit"]
-                            or any(previous.get(k) != v for k, v in binding.items() if k != "allocation")
-                            or not legacy_statement(predecessor, previous)):
-                        raise SystemExit("A statement successor requires the original retired producer and its unchanged assignment.")
                 if predecessor["workflow_id"] == "research-task":
                     previous = run_inputs(args.supersede)
                     if previous.get("domain") in MATHEMATICAL_DOMAINS:
@@ -2783,39 +1458,19 @@ def main() -> None:
                     existing = current(target)
                     if existing["workflow_id"] != args.workflow or any(run_inputs(target).get(k) != v for k, v in binding.items()):
                         raise SystemExit("A different successor already owns this work unit.")
-                    if args.workflow in IMPLEMENTATION_WORKFLOWS:
-                        require_commission(
-                            workflow=args.workflow,
-                            identity=identity,
-                            feature=args.feature or (identity.split(":", 1)[0] if identity.startswith("specs/") else None),
-                            tasks=tuple(args.tasks.split(",")) if args.tasks else (),
-                            run_id=target,
-                            attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
-                        )
                     output(describe(existing, include_context=True, holder=args.holder))
                     return
                 if predecessor["status"] not in {"paused", "failed", "completed", "aborted"}:
                     raise SystemExit("The predecessor must be stopped before reassignment.")
                 if any(
                     r["run_id"] != args.supersede
-                    and r["workflow_id"] != INVESTIGATION_WORKFLOW
                     and r["status"] not in {"completed", "aborted"}
                     and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
                     for r in active_graphs
                 ):
                     raise SystemExit("A second live run owns this work unit; reconcile it first.")
-                if args.workflow in IMPLEMENTATION_WORKFLOWS:
-                    require_commission(
-                        workflow=args.workflow,
-                        identity=identity,
-                        feature=args.feature or (identity.split(":", 1)[0] if identity.startswith("specs/") else None),
-                        tasks=tuple(args.tasks.split(",")) if args.tasks else (),
-                        run_id=None,
-                        attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
-                    )
-                require_native_main(f"speckit-flow start --workflow {args.workflow} {identity}", lambda: workflow_native_main_applies(args.workflow))
                 state = native(
-                    "run", str(checked_definition(args.workflow)),
+                    "run", str(WORKFLOWS[args.workflow]),
                     "--input", f"work_unit={identity}",
                     "--input", f"supersedes={args.supersede}",
                     *native_inputs,
@@ -2829,69 +1484,14 @@ def main() -> None:
                 and r["status"] not in {"completed", "aborted"}
                 and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
             ]
-
-            def refuse_active(rows, detail):
+            if other_active:
                 ids = ", ".join(
-                    f"{r['run_id']} ({r['workflow_id']})" for r in rows
+                    f"{r['run_id']} ({r['workflow_id']})" for r in other_active
                 )
                 raise SystemExit(
-                    f"An existing native run owns {identity}: {ids}. {detail}"
-                )
-
-            same_identity_active = [
-                r
-                for r in active_graphs
-                if r["status"] not in {"completed", "aborted"}
-                and work_identity(run_inputs(r["run_id"])["work_unit"]) == identity
-            ]
-            investigations = [
-                r
-                for r in same_identity_active
-                if r["workflow_id"] == INVESTIGATION_WORKFLOW
-            ]
-            implementations = [
-                r
-                for r in same_identity_active
-                if r["workflow_id"] in IMPLEMENTATION_WORKFLOWS
-            ]
-            if args.workflow == INVESTIGATION_WORKFLOW:
-                unrelated = [
-                    r
-                    for r in same_identity_active
-                    if r["workflow_id"]
-                    not in IMPLEMENTATION_WORKFLOWS | {INVESTIGATION_WORKFLOW}
-                ]
-                if len(implementations) > 1:
-                    refuse_active(
-                        implementations,
-                        "Competing implementation owners already hold this work unit; "
-                        "reconcile them before starting its investigation.",
-                    )
-                if unrelated:
-                    refuse_active(
-                        unrelated,
-                        "Recover it with speckit-flow next RUN_ID; do not restart it "
-                        "under another workflow.",
-                    )
-            elif args.workflow in IMPLEMENTATION_WORKFLOWS:
-                if len(investigations) > 1:
-                    refuse_active(
-                        investigations,
-                        "Duplicate systemic investigations already hold this work unit; "
-                        "reconcile them before implementation.",
-                    )
-                competing = [r for r in other_active if r not in investigations]
-                if competing:
-                    refuse_active(
-                        competing,
-                        "Recover it with speckit-flow next RUN_ID; do not restart it "
-                        "under another workflow.",
-                    )
-            elif other_active:
-                refuse_active(
-                    other_active,
+                    f"An existing native run owns {identity}: {ids}. "
                     "Recover it with speckit-flow next RUN_ID; do not restart it "
-                    "under another workflow.",
+                    "under another workflow."
                 )
             matches = [
                 r
@@ -2902,7 +1502,7 @@ def main() -> None:
             unfinished = [
                 r for r in matches if r["status"] not in {"completed", "aborted"}
             ]
-            if unfinished or args.workflow == INVESTIGATION_WORKFLOW:
+            if unfinished:
                 matches = unfinished
                 continuing = [
                     r for r in unfinished
@@ -2915,36 +1515,22 @@ def main() -> None:
                 raise SystemExit(
                     "Multiple existing runs for this work unit; inspect their evidence and select the authoritative run ID."
                 )
-            if args.workflow in IMPLEMENTATION_WORKFLOWS:
-                require_commission(
-                    workflow=args.workflow,
-                    identity=identity,
-                    feature=args.feature or (identity.split(":", 1)[0] if identity.startswith("specs/") else None),
-                    tasks=tuple(args.tasks.split(",")) if args.tasks else (),
-                    run_id=matches[0]["run_id"] if matches else None,
-                    attempted=f"speckit-flow start --workflow {args.workflow} {identity}",
-                )
             if matches:
                 existing = matches[0]["run_id"]
-                if legacy_statement(current(existing), run_inputs(existing)):
-                    raise SystemExit(f"Statement run {existing} is retired. Supersede it under its original assignment.")
                 if retired_mathematical_task(current(existing)):
                     raise SystemExit(f"Mathematical run {existing} is retired. Use --supersede with the same assignment and a completed statement workflow.")
                 if any(run_inputs(existing).get(k) != v for k, v in binding.items()):
                     raise SystemExit(f"Existing run {existing} has a different binding. Resume it at its actual native stage.")
                 output(describe(current(existing), include_context=True, holder=args.holder))
                 return
-            require_native_main(f"speckit-flow start --workflow {args.workflow} {identity}", lambda: workflow_native_main_applies(args.workflow))
             if args.workflow == "owner-sdd" and binding:
                 subprocess.run(["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
                                 str(DEFINITIONS / "git-stage.py"), "admit-unit",
-                                derived_issue(work_identity(args.work_unit), args.feature) or work_identity(args.work_unit), args.feature, args.tasks],
+                                work_identity(args.work_unit), args.feature, args.tasks],
                                check=True, env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"})
-            if args.workflow == "statement-construction":
-                construction_assignment(identity)
             state = native(
                 "run",
-                str(checked_definition(args.workflow)),
+                str(WORKFLOWS[args.workflow]),
                 "--input",
                 f"work_unit={identity}",
                 *native_inputs,
@@ -2964,59 +1550,11 @@ def main() -> None:
         if args.command == "next":
             output(describe(state, include_context=True, holder=args.holder))
             return
-        if args.command in {"receive", "resume", "advance", "unblock"}:
-            require_run_order(state)
-        if args.command == "receive":
-            args = receipt_advance(args.run_id, state)
-        if args.command == "resume":
-            require_native_main(f"speckit-flow resume {args.run_id}", lambda: run_native_main_applies(args.run_id))
-        if args.command in {"advance", "resume"} and state["workflow_id"] in IMPLEMENTATION_WORKFLOWS:
-            workflow, identity, feature, tasks = run_commission_context(args.run_id, state)
-            gate_now = state.get("gate") or {}
-            if args.command == "advance" and is_guarded(workflow, gate_now.get("step_id", ""), state):
-                require_commission(
-                    workflow=workflow,
-                    identity=identity,
-                    feature=feature,
-                    tasks=tasks,
-                    run_id=args.run_id,
-                    attempted=f"speckit-flow advance {args.run_id} {args.occurrence_id} {args.result}",
-                )
-            elif args.command == "resume":
-                step_now = state.get("current_step_id") or ""
-                resume_guarded = is_guarded(workflow, gate_now.get("step_id", ""), state) or step_tail(step_now) in GUARDED_STEPS.get(workflow, set()) or any(part in step_now.split(":") for part in ("execute", "scout", "execute-task", "transfer", "write", "develop-subject", "implement", "prepare-focused", "git-commit-execute", "git-push-execute"))
-                if resume_guarded:
-                    sealed = require_commission(
-                        workflow=workflow,
-                        identity=identity,
-                        feature=feature,
-                        tasks=tasks,
-                        run_id=args.run_id,
-                        attempted=f"speckit-flow resume {args.run_id}",
-                    )
-                    corrective_contract(args.run_id, state, sealed)
-        if os.environ.get("SPECKIT_IMPLEMENTATION_ONLY") == "1":
-            step = (state["current_step_id"] or "").split(":")
-            commit = "git-commit-execute" in step
-            push = "git-push-execute" in step
-            paths = getattr(args, "paths", None)
-            message = getattr(args, "message", None)
-            allowed = state["workflow_id"] == "owner-sdd" and (
-                (args.command == "advance" and state["status"] == "paused"
-                 and "execute" in step and args.result in {"task_done", "executed"}
-                 and paths and message)
-                or (args.command == "resume" and state["status"] == "failed"
-                    and ((commit and paths and message) or (push and not paths and not message)))
-            )
-            if not allowed:
-                raise SystemExit("This implementation worker may submit its task or retry its commit/push only. Report other gates or host-tool failures to the driver.")
         if state["workflow_id"] in RETIRED:
             raise SystemExit("This obsolete workflow is preserved as historical evidence. Use the authorized successor with its exact task binding.")
-        if legacy_statement(state, run_inputs(args.run_id)):
-            raise SystemExit("This statement run lacks proof assignment. Use its authorized statement successor.")
         if retired_mathematical_task(state):
             raise SystemExit("This mathematical task has a retired planning-return route. Start its authorized one-way successor with a completed statement workflow; do not resume it.")
-        if state["workflow_id"] == "openmath-orchestrator" and "answer_result" not in run_inputs(args.run_id):
+        if state["workflow_id"] == "openmath-orchestrator" and "publish_index_result" not in run_inputs(args.run_id):
             raise SystemExit("This cycle uses an earlier graph; preserve it and start its successor with --supersede.")
         if args.command == "block" and state["workflow_id"] == "openmath-orchestrator":
             raise SystemExit("A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, and advance the cycle.")
@@ -3063,11 +1601,9 @@ def main() -> None:
                 raise SystemExit("Cannot resolve the pending native gate uniquely.")
             verdict = matches[0]["verdict_input"]
             if args.command == "advance":
-                if matches[0]["id"] == "execute" and state["workflow_id"] == "owner-sdd" and args.result == "task_too_large":
-                    decomposition_unit(args.run_id)
                 if matches[0]["id"] == "execute" and state["workflow_id"] == "owner-sdd" and saved_inputs.get("task_ids") and args.result in {"executed", "task_done"}:
                     bound = json.loads((run_directory(args.run_id) / "binding.json").read_text())
-                    source = subprocess.check_output(["git", "show", f"HEAD:{bound['feature']}/tasks.md"], text=True)
+                    source = subprocess.check_output(["git", "show", f"HEAD:{saved_inputs['feature_directory']}/tasks.md"], text=True)
                     pending = set(re.findall(r"(?m)^- \[ \] \**(T[0-9]+[a-z]?)\b", source)) & set(saved_inputs["task_ids"].split(","))
                     expected = "task_done" if pending - set(bound["tasks"]) else "executed"
                     if args.result != expected:
@@ -3092,20 +1628,6 @@ def main() -> None:
                         or decomposition["step_results"]["plan-decomposition"]["output"]["choice"] != args.result
                     ):
                         raise SystemExit("Implementation continues only on a completed decomposition run of this run with the same result.")
-                    binding_path = run_directory(args.run_id) / "binding.json"
-                    if binding_path.is_file():
-                        unit = json.loads(binding_path.read_text())
-                        if decomposition["inputs"]["feature_directory"] != unit["feature"] or decomposition["inputs"].get("task_ids", "").split(",") != unit["tasks"]:
-                            raise SystemExit(f"Decomposition {args.decomposition} is of {decomposition['inputs']['feature_directory']} {decomposition['inputs'].get('task_ids', '')}, not the stopped unit {unit['feature']} {','.join(unit['tasks'])}.")
-                    elif decomposition["inputs"].get("task_ids"):
-                        raise SystemExit(f"Decomposition {args.decomposition} is of {decomposition['inputs']['task_ids']}, not the whole work unit of {args.run_id}.")
-                    if args.result == "decomposed":
-                        published = ((decomposition["step_results"].get("git-commit-write-tasks") or {}).get("output") or {}).get("data") or {}
-                        split = published.get("split") if "skipped" in published else published
-                        if not split or not split.get("replacements") or ("skipped" not in published and not published.get("commit")):
-                            raise SystemExit(f"Decomposition {args.decomposition} completed without publishing its reviewed split. Start its successor: speckit-flow start --workflow decompose --supersede {args.decomposition} --parent {args.run_id} --feature {decomposition['inputs']['feature_directory']}{' --tasks ' + decomposition['inputs']['task_ids'] if decomposition['inputs'].get('task_ids') else ''} decompose")
-                        if "skipped" not in published and subprocess.run(["git", "merge-base", "--is-ancestor", published["commit"], "HEAD"]).returncode:
-                            raise SystemExit(f"The split commit {published['commit']} of {args.decomposition} is not in HEAD.")
                     inputs["decompositions"] = ",".join([*consumed, args.decomposition])
                     if saved_inputs.get("task_ids") and args.result == "decomposed":
                         bound = json.loads((run_directory(args.run_id) / "binding.json").read_text())
@@ -3118,13 +1640,8 @@ def main() -> None:
                         replacements = [task for task in new if task not in old]
                         if not replacements or set(bound["tasks"]) & set(new):
                             raise SystemExit("The reviewed replacement units have not replaced the bound tasks.")
-                        if replacements != split["replacements"]:
-                            raise SystemExit(f"HEAD replaces {','.join(bound['tasks'])} with {','.join(replacements)}; decomposition {args.decomposition} published {','.join(split['replacements'])}.")
                         scope = (set(saved_inputs["task_ids"].split(",")) - set(bound["tasks"])) | set(replacements)
                         inputs["task_ids"] = ",".join(task for task in new if task in scope)
-                    elif args.result == "decomposed":
-                        inputs["feature_directory"] = decomposition["inputs"]["feature_directory"]
-                        inputs["task_ids"] = ",".join(split["replacements"])
 
                 elif args.decomposition is not None:
                     raise SystemExit("Only the await-decomposition gate consumes a decomposition run.")
@@ -3181,17 +1698,6 @@ def main() -> None:
             raise SystemExit(
                 "Only a failed or interrupted engine step may be resumed without a stage verdict."
             )
-        if getattr(args, "paths", None) is not None or getattr(args, "message", None) is not None:
-            if not args.paths or not args.message:
-                raise SystemExit("Use --path FILE (repeatable) together with --message.")
-            if args.command == "advance" and args.result not in {"task_done", "executed"}:
-                raise SystemExit("Checkpoint paths require a task completion verdict.")
-            prepared = subprocess.run(
-                ["python3", str(DEFINITIONS / "git-stage.py"), "stage-unit", args.run_id,
-                 args.message, *args.paths]
-            )
-            if prepared.returncode:
-                raise SystemExit(prepared.returncode)
         options = [
             part
             for name, value in inputs.items()

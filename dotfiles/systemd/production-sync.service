@@ -1,7 +1,0 @@
-[Unit]
-Description=Fast-forward production checkouts to origin/main
-
-[Service]
-Type=oneshot
-Environment=PATH=/home/dzack/.local/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/dzack/ai/scripts/production-sync

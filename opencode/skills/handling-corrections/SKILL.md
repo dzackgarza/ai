@@ -24,18 +24,6 @@ description: "Use when the user corrects you and the next action is ambiguous, n
   visible, or touches work of unknown provenance. Present only the evidence the user
   needs, then stop for the decision.
 
-## A correction names a systemic cause
-
-A correction from the owner identifies a defect in the procedure that produced the
-behaviour, never a one-off. Fix it at that procedure's owner: the skill, runbook,
-specification or check that let the behaviour through, with an executable check where
-the owning specification calls for one, and repair the instance with it. A note in
-session memory, an instruction to one thread, or a ban on the offending wording is not
-the fix. When the owner says a constraint was never theirs, remove it from the artifact
-and fix what let it in; its provenance is not a question to put to the owner. Do not
-commission a look-back audit for other constraints the owner "really" meant: no agent
-holds the owner's full discussion history.
-
 ## Corrections are forward edits
 
 The next edit moves forward from the current state. Reverting is wrong in three ways:
@@ -65,8 +53,6 @@ A complaint about narration answered with a paragraph of narration, or a complai
 agreement answered with "you're right, and…", restarts the behaviour inside the
 acknowledgement. Asked why a report contained a phantom item, the answer is one clause: it
 should not have been there. Do not claim a durable fix inside the turn that made the error.
-A correction is answered with the answer to what was asked; the fix, the rules added and
-how agents were steered stay out of the reply.
 
 ## Expected states are not emergencies
 
@@ -77,8 +63,7 @@ as a problem, check what the plan says the repository should look like now.
 ## Anti-laundering
 
 When the user or a review says the work is incomplete, the valid responses are: complete
-the work, falsify the requirement with evidence, or report a real blocker. A need that a
-task can address is not a blocker; it is a task. Issue edits,
+the work, falsify the requirement with evidence, or report a real blocker. Issue edits,
 labels, resolved review threads, scope notes, TODOs, and "accurately labeled partial"
 corrections are not progress on the objective. "Remaining" means everything the original
 completion standard requires minus what artifacts prove complete.
@@ -89,19 +74,6 @@ Every "why" is a research task: read the transcripts, docs, and code, then answe
 evidence. Do not act on your own answer unless the same message requested a concrete safe
 action. If the user supplied the answer and the action together, act without an
 artificial pause.
-
-Check the premise of the question before you answer. The owner can misread an artifact, and
-agreement with a false premise is a false answer. Asked why a widget shows the current time,
-when the value is the time of the last reading, the answer is that fact. The misreading can
-show that the label is unclear; then repair the label. An agent that agreed instead deleted
-the value, its refresh button and the requirement in the specification. A "why" question
-never authorizes the removal of a feature or a requirement.
-
-## An instruction covers the surfaces that it names
-
-"Move X into the widget" says where X goes. If the place that would lose X is not named,
-keep X there and say that it is still shown there. An agent that read "move" as permission
-also removed the value from the desktop bar, which nobody had mentioned.
 
 ## Never produce
 

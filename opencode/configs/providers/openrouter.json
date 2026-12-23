@@ -2,11 +2,15 @@
   "name": "OpenRouter",
   "models": {
     "openrouter/free": {
-      "name": "[11] OpenRouter Free router"
+      "name": "[16] OpenRouter Free router"
+    },
+    "meta/muse-ember-1.1:free": {
+      "name": "[54] Muse Ember 1.1"
     }
   },
   "whitelist": [
-    "openrouter/free"
+    "openrouter/free",
+    "meta/muse-ember-1.1:free"
   ],
   "blacklist": [
     "01-ai/yi-1.5-34b-chat",

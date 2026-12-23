@@ -9,7 +9,6 @@ import base64
 import hashlib
 import json
 import os
-import posixpath
 import re
 import shutil
 import subprocess
@@ -19,22 +18,19 @@ import uuid
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flow import decide
-
 if TYPE_CHECKING:
     from lean_statement import StatementArtifacts
 
 NAMESPACE = "speckit-research-review"
 SIGNER = "speckit-research-review"
 KEY = Path.home() / ".local/state/speckit-review/authority"
-PHASES = {"design", "spec", "plan", "statement", "result", "delivery", "causal"}
+PHASES = {"design", "spec", "plan", "statement", "result", "delivery"}
 MATHEMATICAL_DOMAINS = {
     "mathematical-research", "lean-formalization", "mathematical-computation",
     "qual-corpus", "lattice-records", "research-contract",
 }
 SHA = re.compile(r"[0-9a-f]{40}")
-TASK = re.compile(rb"(?m)^([ \t]*- \[)([ xX])(\] \**(T[0-9]+[a-z]?)\b)")
+TASK = re.compile(rb"(?m)^([ \t]*- \[)([ xX])(\] (T[0-9]+)(?=[ \t\r\n]|$))")
 
 
 def require(condition, message):
@@ -119,78 +115,6 @@ def task_states(text):
     return states
 
 
-REPOSITORY_ORDER = re.compile(r"(?im)^\s*Use the \[[^]\n]*repository-wide[^]\n]*\]\(([^)#\s]+)")
-ORDER_ROW = re.compile(r"(?m)^\|[^|\n]*\|\s*\[[^]\n]*\]\(([^)#\s]+)\)\s*\|([^|\n]*)\|\s*$")
-TASK_SPAN = re.compile(r"\bT([0-9]+[a-z]?)(?:\s*[–-]\s*T?([0-9]+[a-z]?))?\b")
-
-
-def span_ids(span):
-    first, last = span.groups()
-    if not last:
-        return ["T" + first]
-    if not first.isdigit() or not last.isdigit() or int(last) < int(first):
-        raise ValueError(f"Invalid task range {span[0]}")
-    return [f"T{number:0{len(first)}d}" for number in range(int(first), int(last) + 1)]
-
-
-def execution_order(feature, task_list, read):
-    """Resolve completion in the owning list, with any linked order taking precedence."""
-    sources = REPOSITORY_ORDER.findall(task_list.decode())
-    boxes = {feature: task_states(task_list)}
-    if not sources:
-        return [(f"{feature}:{task}", done) for task, done in boxes[feature].items()]
-    if len(sources) != 1:
-        raise ValueError(f"{feature}/tasks.md must name exactly one repository-wide order")
-    source = posixpath.normpath(posixpath.join(feature, sources[0]))
-    if not source.startswith("specs/"):
-        raise ValueError(f"Invalid repository-wide order path {source}")
-    text = read(source)
-    if text is None:
-        raise ValueError(f"{feature}/tasks.md names the missing repository-wide order {source}")
-    order = []
-    for row in ORDER_ROW.finditer(text.decode()):
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(source), row[1]))
-        if not re.fullmatch(r"specs/[^/]+/tasks\.md", target):
-            raise ValueError(f"{source} has an invalid owning task list {target}")
-        owner = posixpath.dirname(target)
-        if owner not in boxes:
-            listed = read(target)
-            if listed is None:
-                raise ValueError(f"{source} refers to the missing task list {target}")
-            boxes[owner] = task_states(listed)
-        spans = list(TASK_SPAN.finditer(row[2]))
-        if not spans or TASK_SPAN.sub("", row[2]).strip(" ,;`\t"):
-            raise ValueError(f"{source} has an invalid order row for {owner}: {row[2]}")
-        for span in spans:
-            for task in span_ids(span):
-                if task not in boxes[owner]:
-                    raise ValueError(f"{source} orders {owner}:{task}, absent from {target}")
-                order.append((f"{owner}:{task}", boxes[owner][task]))
-    if not order:
-        raise ValueError(f"{source} has no row of the repository-wide execution order")
-    omitted = {f"{owner}:{task}" for owner, states in boxes.items() for task, done in states.items() if not done} - {
-        key for key, _ in order
-    }
-    if omitted:
-        raise ValueError(f"{source} omits unfinished tasks: {', '.join(sorted(omitted))}")
-    return order
-
-
-def assignment_error(feature, tasks, current, read, completed=False):
-    try:
-        rows = execution_order(feature, current, read)
-        decide("ordered-head", rows)
-        expected = [f"{feature}:{task}" for task in tasks]
-        prior = [(key, False if completed and key in expected else done) for key, done in rows]
-        first = decide("ordered-head", prior)
-        pending = [key for key, done in prior if not done]
-        if not expected or first != expected[0] or pending[:len(expected)] != expected:
-            return f"The first unfinished assignment is {first}, not {expected}"
-    except ValueError as error:
-        return str(error)
-    return ""
-
-
 def normalize_tasks(text, ids=None):
     normalized = TASK.sub(lambda m: m[1] + b" " + m[3], text)
     if ids is None:
@@ -223,7 +147,7 @@ def authorize(repository, role, work_unit, feature, domain, authority, tasks="",
     b = {"repository": repository.lower(), "role": role, "work_unit": work_unit, "feature": repo_path(feature), "domain": domain, "authority": authority}
     if role == "task" or domain in MATHEMATICAL_DOMAINS:
         ids = tasks.split(",")
-        require(ids and len(ids) == len(set(ids)) and all(re.fullmatch(r"T[0-9]+[a-z]?", t) for t in ids), "Invalid assigned task identities")
+        require(ids and len(ids) == len(set(ids)) and all(re.fullmatch(r"T[0-9]+", t) for t in ids), "Invalid assigned task identities")
         require(SHA.fullmatch(plan), "Invalid assigned planning revision")
         if role == "task":
             require(work_unit == feature + ":" + tasks, "Invalid assigned task identity")
@@ -250,7 +174,7 @@ def binding():
     require(b["role"] in {"planner", "task"} and b["authority"].strip(), "Unknown assigned role or absent authority")
     if b["role"] == "task" or b["domain"] in MATHEMATICAL_DOMAINS:
         ids = os.environ["REVIEW_TASKS"].split(",")
-        require(ids and len(ids) == len(set(ids)) and all(re.fullmatch(r"T[0-9]+[a-z]?", t) for t in ids), "Invalid assigned task identities")
+        require(ids and len(ids) == len(set(ids)) and all(re.fullmatch(r"T[0-9]+", t) for t in ids), "Invalid assigned task identities")
         b.update(tasks=ids, plan_revision=commit(os.environ["REVIEW_PLAN"]))
         if b["role"] == "task":
             require(b["work_unit"] == b["feature"] + ":" + ",".join(ids), "Task identity differs from native binding")
@@ -284,9 +208,7 @@ def plan_check(b, revision=None, completed=False):
     now = task_states(current)
     if any(now.get(t) != completed for t in b["tasks"]):
         return "Assigned task checkbox is not in the required state"
-    def read(name):
-        return blob(revision, name) if revision else Path(name).read_bytes()
-    return assignment_error(feature, b["tasks"], current, read, completed)
+    return ""
 
 
 def capture(run_id):
