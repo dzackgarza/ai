@@ -13,11 +13,13 @@ the prose workflows instruct the coordinating agent to obtain independent review
 
 ## Mandatory scope and initialization
 
-Every repository uses these workflows. Apply the global instructions' trivial-task
-and workflow-definition exceptions before starting a run. Other authorized work
+Every repository uses these workflows. Apply the global instructions' exceptions
+for recipes, hooks and checks, for trivial tasks and for workflow definitions before starting a run. Other authorized work
 enters through `speckit-flow` before carrying out the assignment. This includes new and
 existing features, bug repairs, research, refactoring, review and convergence
-work, diagnosis, documentation, and policy or configuration edits. A trivial
+work, diagnosis, documentation, and policy edits. A change to a justfile, a Git hook,
+a CI workflow, a linter or QC configuration, or their scripts and tests takes no run,
+at any size. A trivial
 task, as the global instructions define it, takes no run and no reviewer; its
 commit declares it with `SPECKIT_TRIVIAL=1 git commit`. Select the research
 programme workflow for an assignment in the mathematical programme before
