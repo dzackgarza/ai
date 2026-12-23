@@ -317,6 +317,11 @@ Until 22 October the shared `test-commit` ran formatting and type checks, and
 check of Python, Sage, JSON and TOML, with no reason in its message. The transcripts
 searched do not show who decided it.
 
+A push only to move work between the two machines is necessary for few repositories. Of the
+37 in the clone directories of both, 20 are shared through Dropbox. The other 17 have
+separate clones, because each machine has its own container volumes. Five of those had Git
+activity on both machines in December (Git reflog dates on 24 December).
+
 [ai#199](https://github.com/dzackgarza/ai/issues/199) holds the full evidence and the
 expected behaviour.
 
