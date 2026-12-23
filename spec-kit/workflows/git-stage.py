@@ -20,20 +20,44 @@ def git(*args: str, input: str | None = None) -> str:
     return subprocess.check_output(["git", *args], input=input, text=True).strip()
 
 
+def current_ref() -> str:
+    return git("symbolic-ref", "HEAD")
+
+
 def remote_slug(url: str) -> str:
-    match = re.fullmatch(r"(?:https?://(?:[^/@]+@)?github\.com/|ssh://(?:[^/@]+@)?github\.com/|[^/@]+@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?", url)
+    match = re.fullmatch(
+        r"(?:https?://(?:[^/@]+@)?github\.com/|ssh://(?:[^/@]+@)?github\.com/|[^/@]+@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?",
+        url,
+    )
     return match[1].lower() if match else ""
 
 
 def destination() -> str | None:
     remotes = git("remote").splitlines()
-    owned = [name for name in remotes if remote_slug(git("remote", "get-url", "--push", name)) == TARGET]
+    owned = [
+        name
+        for name in remotes
+        if remote_slug(git("remote", "get-url", "--push", name)) == TARGET
+    ]
     if owned:
         if len(owned) != 1:
             raise ValueError("Select the one owned push remote.")
         return owned[0]
-    if subprocess.run(["git", "config", "--get", "--bool", "speckit.nativeGit"], capture_output=True, text=True).stdout.strip() == "true":
-        owned = [name for name in remotes if remote_slug(git("remote", "get-url", "--push", name)).startswith("dzackgarza/")]
+    if (
+        subprocess.run(
+            ["git", "config", "--get", "--bool", "speckit.nativeGit"],
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        == "true"
+    ):
+        owned = [
+            name
+            for name in remotes
+            if remote_slug(git("remote", "get-url", "--push", name)).startswith(
+                "dzackgarza/"
+            )
+        ]
         if len(owned) != 1:
             raise ValueError("Native Git requires exactly one owned push remote.")
         return owned[0]
@@ -44,11 +68,27 @@ def active_stage(operation: str) -> tuple[str, str]:
     run = os.environ.get("SPECKIT_GIT_RUN", "")
     step = os.environ.get("SPECKIT_GIT_STEP", "")
     if not re.fullmatch(r"[a-f0-9-]+", run) or not step.startswith(f"git-{operation}-"):
-        raise ValueError("Use the current native Spec Kit workflow stage, not raw git or a trivial declaration.")
+        raise ValueError(
+            "Use the current native Spec Kit workflow stage, not raw git or a trivial declaration."
+        )
     state = json.loads((RUNS / run / "state.json").read_text())
     current = state.get("current_step_id", "")
-    if state.get("run_id") != run or state.get("workflow_id") not in {"owner-sdd", "writing", "source-transfer", "mathematical-monograph", "decompose"} or state.get("status") != "running" or step not in current.split(":"):
-        raise ValueError(f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}.")
+    if (
+        state.get("run_id") != run
+        or state.get("workflow_id")
+        not in {
+            "owner-sdd",
+            "writing",
+            "source-transfer",
+            "mathematical-monograph",
+            "decompose",
+        }
+        or state.get("status") != "running"
+        or step not in current.split(":")
+    ):
+        raise ValueError(
+            f"Native workflow {run} is not executing {step}; its state is {state.get('status')} at {current}."
+        )
     return run, current
 
 
@@ -57,26 +97,49 @@ def units(text: str) -> list[dict]:
     for line in text.splitlines():
         heading = UNIT.fullmatch(line)
         if heading:
-            found.append({"unit": heading[1], "tasks": re.findall(r"T\d+[a-z]?", heading[2]), "paths": []})
+            found.append(
+                {
+                    "unit": heading[1],
+                    "tasks": re.findall(r"T\d+[a-z]?", heading[2]),
+                    "paths": [],
+                }
+            )
         elif found and line.startswith("Paths:") and not found[-1]["paths"]:
-            found[-1]["paths"] = [path.strip() for path in line.removeprefix("Paths:").split(",") if path.strip()]
+            found[-1]["paths"] = [
+                path.strip()
+                for path in line.removeprefix("Paths:").split(",")
+                if path.strip()
+            ]
     return found
 
 
 def unchecked(text: str) -> set[str]:
-    return {box[2] for box in map(BOX.match, text.splitlines()) if box and box[1] == " "}
+    return {
+        box[2] for box in map(BOX.match, text.splitlines()) if box and box[1] == " "
+    }
 
 
 def staged_matching(patterns: list[str]) -> set[str]:
     if not patterns:
         return set()
-    return set(git("diff", "--cached", "--name-only", "--no-renames", "--", *(f":(glob){pattern}" for pattern in patterns)).splitlines())
+    return set(
+        git(
+            "diff",
+            "--cached",
+            "--name-only",
+            "--no-renames",
+            "--",
+            *(f":(glob){pattern}" for pattern in patterns),
+        ).splitlines()
+    )
 
 
 def task_list(run: str, state: dict, supplied: str | None) -> Path:
     route = state["step_results"].get("intake", {}).get("output", {}).get("choice")
     if route not in TASK_ROUTES:
-        raise ValueError(f"Run {run} is on the {route} route, which has no task list and needs no binding.")
+        raise ValueError(
+            f"Run {run} is on the {route} route, which has no task list and needs no binding."
+        )
     record = RUNS / run / "feature"
     if supplied:
         record.write_text(supplied + "\n")
@@ -84,7 +147,9 @@ def task_list(run: str, state: dict, supplied: str | None) -> Path:
     if not unit.is_absolute() and (unit / "tasks.md").is_file():
         return unit / "tasks.md"
     if not record.is_file():
-        raise ValueError(f"Run {run} names no feature directory. Supply it: speckit-flow bind {run} --feature FEATURE_DIRECTORY")
+        raise ValueError(
+            f"Run {run} names no feature directory. Supply it: speckit-flow bind {run} --feature FEATURE_DIRECTORY"
+        )
     path = Path(record.read_text().strip()) / "tasks.md"
     if not path.is_file():
         raise ValueError(f"Run {run} has no task list: {path} does not exist.")
@@ -95,13 +160,17 @@ def bind(run: str, supplied: str | None) -> None:
     state = json.loads((RUNS / run / "state.json").read_text())
     binding = RUNS / run / "binding.json"
     if binding.exists():
-        raise ValueError(f"A binding is open in {binding}. Commit its unit before the next binding.")
+        raise ValueError(
+            f"A binding is open in {binding}. Commit its unit before the next binding."
+        )
     path = task_list(run, state, supplied)
     text = path.read_text()
     open_tasks = unchecked(text)
     unit = next((unit for unit in units(text) if open_tasks & set(unit["tasks"])), None)
     if unit is None:
-        raise ValueError(f"{path} has no '### Unit N: TASKS' heading with an unchecked task.")
+        raise ValueError(
+            f"{path} has no '### Unit N: TASKS' heading with an unchecked task."
+        )
     record = {**unit, "base_sha": git("rev-parse", "HEAD"), "feature": str(path.parent)}
     binding.write_text(json.dumps(record) + "\n")
     print(json.dumps(record))
@@ -119,23 +188,35 @@ def tick(text: str, tasks: set[str], mark: str) -> str:
 def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
     listing = RUNS / run / "commit-paths.txt"
     if not listing.is_file():
-        raise ValueError(f"Write the files of unit {binding['unit']}, one per line, in {listing}, then: speckit-flow resume {run}")
-    listed = sorted({line.strip() for line in listing.read_text().splitlines() if line.strip()})
+        raise ValueError(
+            f"Write the files of unit {binding['unit']}, one per line, in {listing}, then: speckit-flow resume {run}"
+        )
+    listed = sorted(
+        {line.strip() for line in listing.read_text().splitlines() if line.strip()}
+    )
     tasks_path = f"{binding['feature']}/tasks.md"
     bound = set(binding["tasks"])
     head = git("show", f"HEAD:{tasks_path}")
     staged_tasks = git("show", f":{tasks_path}")
     expected = tick(staged_tasks, bound, " ")
     appended = expected.removeprefix(head)
-    if expected != head and not (expected.startswith(head) and [unit["unit"] for unit in units(appended)] == [binding["unit"]] and binding["unit"] not in [unit["unit"] for unit in units(head)]):
-        raise ValueError(f"The staged {tasks_path} changes more than the boxes of {', '.join(binding['tasks'])}.")
+    if expected != head and not (
+        expected.startswith(head)
+        and [unit["unit"] for unit in units(appended)] == [binding["unit"]]
+        and binding["unit"] not in [unit["unit"] for unit in units(head)]
+    ):
+        raise ValueError(
+            f"The staged {tasks_path} changes more than the boxes of {', '.join(binding['tasks'])}."
+        )
     left = sorted(bound & unchecked(staged_tasks))
     if left:
         raise ValueError(f"The staged {tasks_path} does not check {', '.join(left)}.")
     staged = set(git("diff", "--cached", "--name-only", "--no-renames").splitlines())
     for path in listed:
         if path not in staged:
-            raise ValueError(f"{path} is listed in {listing.name} and has no staged change.")
+            raise ValueError(
+                f"{path} is listed in {listing.name} and has no staged change."
+            )
     own = staged_matching(binding["paths"])
     open_tasks = unchecked(head)
     owners = {path: [] for path in listed}
@@ -143,93 +224,206 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
         for path in staged_matching(unit["paths"]) & set(listed):
             owners[path].append(unit)
     for path in listed:
-        if path not in own and owners[path] and all(open_tasks & set(unit["tasks"]) for unit in owners[path]):
-            raise ValueError(f"{path} belongs to unit {', '.join(unit['unit'] for unit in owners[path])}, which has not landed. Remove it from {listing.name} and unstage it.")
-    return list(dict.fromkeys([*listed, tasks_path])), [path for path in listed if not owners[path]]
+        if (
+            path not in own
+            and owners[path]
+            and all(open_tasks & set(unit["tasks"]) for unit in owners[path])
+        ):
+            raise ValueError(
+                f"{path} belongs to unit {', '.join(unit['unit'] for unit in owners[path])}, which has not landed. Remove it from {listing.name} and unstage it."
+            )
+    return list(dict.fromkeys([*listed, tasks_path])), [
+        path for path in listed if not owners[path]
+    ]
 
 
 def commit_unit(run: str, step: str, message: str) -> dict:
     binding_path = RUNS / run / "binding.json"
     if not binding_path.is_file():
-        raise ValueError(f"No unit is bound. Run speckit-flow bind {run}, then speckit-flow resume {run}.")
+        raise ValueError(
+            f"No unit is bound. Run speckit-flow bind {run}, then speckit-flow resume {run}."
+        )
     binding = json.loads(binding_path.read_text())
     paths, undeclared = unit_paths(run, binding)
     body = message
-    trailers = [f"Spec-Kit-Run: {run}", f"Spec-Kit-Step: {step}", f"Spec-Kit-Tasks: {', '.join(binding['tasks'])}"]
+    trailers = [
+        f"Spec-Kit-Run: {run}",
+        f"Spec-Kit-Step: {step}",
+        f"Spec-Kit-Tasks: {', '.join(binding['tasks'])}",
+    ]
     if undeclared:
         trailers.append(f"Spec-Kit-Undeclared: {', '.join(undeclared)}")
     index = Path(git("rev-parse", "--git-path", "speckit-unit-index")).resolve()
     env = {**os.environ, "GIT_INDEX_FILE": str(index)}
-    raw = git("diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "--", *paths).split("\0")
-    entries = "".join(f"{meta.split()[1]} {meta.split()[3]}\t{path}\n" for meta, path in zip(raw[0::2], raw[1::2]))
+    raw = git(
+        "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "-z", "--", *paths
+    ).split("\0")
+    entries = "".join(
+        f"{meta.split()[1]} {meta.split()[3]}\t{path}\n"
+        for meta, path in zip(raw[0::2], raw[1::2])
+    )
     try:
         subprocess.run(["git", "read-tree", "HEAD"], env=env, check=True)
-        subprocess.run(["git", "update-index", "--index-info"], input=entries, text=True, env=env, check=True)
+        subprocess.run(
+            ["git", "update-index", "--index-info"],
+            input=entries,
+            text=True,
+            env=env,
+            check=True,
+        )
         parent = git("rev-parse", "HEAD")
-        tree = subprocess.check_output(["git", "write-tree"], env=env, text=True).strip()
-        subprocess.run(["git", "commit", "-F", "-"], input=body + "\n\n" + "\n".join(trailers) + "\n", text=True, env=env, stdout=sys.stderr, check=True)
+        tree = subprocess.check_output(
+            ["git", "write-tree"], env=env, text=True
+        ).strip()
+        subprocess.run(
+            ["git", "commit", "-F", "-"],
+            input=body + "\n\n" + "\n".join(trailers) + "\n",
+            text=True,
+            env=env,
+            stdout=sys.stderr,
+            check=True,
+        )
     finally:
         index.unlink(missing_ok=True)
     revision = git("rev-parse", "HEAD")
-    if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:
+    if (
+        git("show", "-s", "--format=%T", revision) != tree
+        or git("show", "-s", "--format=%P", revision) != parent
+    ):
         raise ValueError("The committed tree or parent changed during the operation.")
     with (RUNS / run / "units.jsonl").open("a") as ledger:
-        ledger.write(json.dumps({"unit": binding["unit"], "tasks": binding["tasks"], "sha": revision}) + "\n")
+        ledger.write(
+            json.dumps(
+                {"unit": binding["unit"], "tasks": binding["tasks"], "sha": revision}
+            )
+            + "\n"
+        )
     binding_path.unlink()
     (RUNS / run / "commit-paths.txt").unlink()
-    return {"commit": revision, "tree": tree, "parent": parent, "unit": binding["unit"], "tasks": binding["tasks"]}
+    return {
+        "commit": revision,
+        "tree": tree,
+        "parent": parent,
+        "unit": binding["unit"],
+        "tasks": binding["tasks"],
+    }
 
 
 def merge_incoming(url: str) -> None:
+    ref = current_ref()
     git("fetch", url, "refs/heads/main")
     head = git("rev-parse", "HEAD")
     target = git("rev-parse", "FETCH_HEAD")
-    if subprocess.run(["git", "merge-base", "--is-ancestor", target, head]).returncode == 0:
+    if (
+        subprocess.run(["git", "merge-base", "--is-ancestor", target, head]).returncode
+        == 0
+    ):
         return
     if subprocess.run(["git", "merge-base", "--is-ancestor", head, target]).returncode:
-        merged = subprocess.run(["git", "merge-tree", "--write-tree", head, target], capture_output=True, text=True)
+        merged = subprocess.run(
+            ["git", "merge-tree", "--write-tree", head, target],
+            capture_output=True,
+            text=True,
+        )
         if merged.returncode:
-            raise ValueError(f"The remote main {target} conflicts with {head}:\n{merged.stdout}")
-        target = git("commit-tree", merged.stdout.split()[0], "-p", head, "-p", target, "-m", "Merge remote main")
-    subprocess.run(["git", "read-tree", "-m", "-u", head, target], stdout=sys.stderr, check=True)
-    git("update-ref", "-m", "speckit: merge remote main", "refs/heads/main", target, head)
+            raise ValueError(
+                f"The remote main {target} conflicts with {head}:\n{merged.stdout}"
+            )
+        target = git(
+            "commit-tree",
+            merged.stdout.split()[0],
+            "-p",
+            head,
+            "-p",
+            target,
+            "-m",
+            "Merge remote main",
+        )
+    subprocess.run(
+        ["git", "read-tree", "-m", "-u", head, target], stdout=sys.stderr, check=True
+    )
+    git(
+        "update-ref",
+        "-m",
+        "speckit: merge remote main",
+        ref,
+        target,
+        head,
+    )
 
 
 def own_work(paths: list[str]) -> bool:
-    return os.environ.get("SPECKIT_TRIVIAL") == "1" or bool(paths) and all(path.startswith(DEFINITIONS) for path in paths)
+    return (
+        os.environ.get("SPECKIT_TRIVIAL") == "1"
+        or bool(paths)
+        and all(path.startswith(DEFINITIONS) for path in paths)
+    )
 
 
 def guard_commit() -> None:
     if destination() is None and not os.environ.get("SPECKIT_GIT_RUN"):
         return
-    if not os.environ.get("SPECKIT_GIT_RUN") and own_work(git("diff", "--cached", "--name-only", "--no-renames").splitlines()):
+    if not os.environ.get("SPECKIT_GIT_RUN") and own_work(
+        git("diff", "--cached", "--name-only", "--no-renames").splitlines()
+    ):
         return
     active_stage("commit")
-    if git("symbolic-ref", "--short", "HEAD") != "main":
-        raise ValueError("Native workflow checkpoints belong on main.")
+    current_ref()
 
 
 def guard_push(url: str, refs: Path) -> None:
-    if remote_slug(url) != TARGET and destination() is None and not os.environ.get("SPECKIT_GIT_RUN"):
+    if (
+        remote_slug(url) != TARGET
+        and destination() is None
+        and not os.environ.get("SPECKIT_GIT_RUN")
+    ):
         return
     rows = [line.split() for line in refs.read_text().splitlines() if line]
     if not rows:
         return
     if not os.environ.get("SPECKIT_GIT_RUN"):
-        commits = [commit for _, new, _, old in rows if set(new) != {"0"}
-                   for commit in git("rev-list", new, *([f"^{old}"] if set(old) != {"0"} else [])).splitlines()]
-        if os.environ.get("SPECKIT_TRIVIAL") == "1" or commits and all(own_work(git("diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", commit).splitlines()) for commit in commits):
+        commits = [
+            commit
+            for _, new, _, old in rows
+            if set(new) != {"0"}
+            for commit in git(
+                "rev-list", new, *([f"^{old}"] if set(old) != {"0"} else [])
+            ).splitlines()
+        ]
+        if (
+            os.environ.get("SPECKIT_TRIVIAL") == "1"
+            or commits
+            and all(
+                own_work(
+                    git(
+                        "diff-tree",
+                        "--no-commit-id",
+                        "--name-only",
+                        "-r",
+                        "--no-renames",
+                        commit,
+                    ).splitlines()
+                )
+                for commit in commits
+            )
+        ):
             return
-        raise ValueError("This push holds commits that no native step made. Push a trivial task's commits with: SPECKIT_TRIVIAL=1 git push")
+        raise ValueError(
+            "This push holds commits that no native step made. Push a trivial task's commits with: SPECKIT_TRIVIAL=1 git push"
+        )
     active_stage("push")
     remote = destination()
     if not remote or url != git("remote", "get-url", "--push", remote):
-        raise ValueError("The push destination differs from the workflow's owned remote.")
+        raise ValueError(
+            "The push destination differs from the workflow's owned remote."
+        )
     if len(rows) != 1 or len(rows[0]) != 4:
         raise ValueError("Native publication updates one main ref.")
     _, new, ref, old = rows[0]
     if ref != "refs/heads/main" or new != git("rev-parse", "HEAD") or set(old) == {"0"}:
-        raise ValueError("Native publication must advance the existing main ref to the current revision.")
+        raise ValueError(
+            "Native publication must advance the existing main ref to the current revision."
+        )
     subprocess.run(["git", "merge-base", "--is-ancestor", old, new], check=True)
 
 
@@ -241,15 +435,20 @@ def execute(operation: str) -> None:
     run, step = active_stage(operation)
     url = git("remote", "get-url", "--push", remote)
     os.environ["SPECKIT_GIT_REMOTE_URL"] = url
-    if git("symbolic-ref", "--short", "HEAD") != "main":
-        raise ValueError("Use main for native Git operations.")
+    current_ref()
     if operation == "commit":
         message_path = RUNS / run / "commit-message.txt"
         state = json.loads((RUNS / run / "state.json").read_text())
-        if "git-commit-execute" in step.split(":") and state["step_results"].get("intake", {}).get("output", {}).get("choice") in TASK_ROUTES:
+        if (
+            "git-commit-execute" in step.split(":")
+            and state["step_results"].get("intake", {}).get("output", {}).get("choice")
+            in TASK_ROUTES
+        ):
             message = message_path.read_text().strip() if message_path.is_file() else ""
             if not message:
-                raise ValueError(f"Write the commit message of the bound unit in {message_path}, then: speckit-flow resume {run}")
+                raise ValueError(
+                    f"Write the commit message of the bound unit in {message_path}, then: speckit-flow resume {run}"
+                )
             result = commit_unit(run, step, message)
             message_path.unlink()
             print(json.dumps(result))
@@ -262,22 +461,41 @@ def execute(operation: str) -> None:
             raise ValueError("Cannot read the staged changes.")
         message = message_path.read_text().strip()
         if not message:
-            raise ValueError("Write the commit message in the native run's commit-message.txt.")
+            raise ValueError(
+                "Write the commit message in the native run's commit-message.txt."
+            )
         parent = git("rev-parse", "HEAD")
         tree = git("write-tree")
         message += f"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
-        subprocess.run(["git", "commit", "-F", "-"], input=message, text=True, stdout=sys.stderr, check=True)
+        subprocess.run(
+            ["git", "commit", "-F", "-"],
+            input=message,
+            text=True,
+            stdout=sys.stderr,
+            check=True,
+        )
         revision = git("rev-parse", "HEAD")
-        if git("show", "-s", "--format=%T", revision) != tree or git("show", "-s", "--format=%P", revision) != parent:
-            raise ValueError("The committed tree or parent changed during the operation.")
+        if (
+            git("show", "-s", "--format=%T", revision) != tree
+            or git("show", "-s", "--format=%P", revision) != parent
+        ):
+            raise ValueError(
+                "The committed tree or parent changed during the operation."
+            )
         message_path.unlink()
         print(json.dumps({"commit": revision, "tree": tree, "parent": parent}))
     else:
         merge_incoming(url)
         revision = git("rev-parse", "HEAD")
-        subprocess.run(["git", "push", remote, "HEAD:refs/heads/main"], stdout=sys.stderr, check=True)
+        subprocess.run(
+            ["git", "push", remote, "HEAD:refs/heads/main"],
+            stdout=sys.stderr,
+            check=True,
+        )
         git("fetch", url, "refs/heads/main")
-        subprocess.run(["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"], check=True)
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"], check=True
+        )
         print(json.dumps({"published": revision}))
 
 
@@ -297,8 +515,10 @@ if __name__ == "__main__":
             raise ValueError("Unknown native Git operation.")
     except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as error:
         print(f"Spec Kit Git gate refused: {error}", file=sys.stderr)
-        print("Read AGENTS.md, 'Workflow-owned Git checkpoints' (chat-on-steroids), "
-              "and ~/ai/spec-kit/workflows/README.md#native-git-checkpoints. "
-              "Inspect the existing run with speckit-flow next RUN_ID; do not bypass the hook.",
-              file=sys.stderr)
+        print(
+            "Read AGENTS.md, 'Workflow-owned Git checkpoints' (chat-on-steroids), "
+            "and ~/ai/spec-kit/workflows/README.md#native-git-checkpoints. "
+            "Inspect the existing run with speckit-flow next RUN_ID; do not bypass the hook.",
+            file=sys.stderr,
+        )
         sys.exit(1)

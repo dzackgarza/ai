@@ -772,18 +772,18 @@ repository, `ready` with the feature and its action, or `not_ready`,
 `tree_error` or `no_index` with the reason. It refuses a second run in a
 cycle. `speckit-flow allocate --lanes SNAPSHOT OWNER/REPO --holder CHAT`
 prints the command line of a `ready` entry, records `started`, and exits 1
-with the reason for any other entry. Each field has one source:
+with the reason for any other entry. Before default-branch feature discovery, a matching live native binding supplies the existing run's feature, checkout, task order, approved plan revision and authority. The allocator verifies that plan commit on its published non-default refs, the feature's Authority line and task list at that revision, then continues that run in its actual checkout. An ordinary paused run uses `next`; an incompatible accepted result occurrence uses a same-binding start with `--supersede`. A completed result review is recovered by a successor only through the explicit predecessor link with identical binding. It preserves the frozen request and candidate, skips another implementation and result review, and retains publication and exact completion checks. Changed or unrelated evidence cannot substitute. Each field has one source:
 
 | Field | Source |
 | --- | --- |
 | Unit | `itree next OWNER/REPO --json` |
-| Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue |
+| Feature | For a new task without such a binding, the one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue |
 | Readiness | The lane entries whose `feature` is the feature, refused starts excluded; [Allocator.tla](allocator/Allocator.tla) models which hold the feature and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
 | Task | The first unchecked task of the feature's `tasks.md` at the head, in list order; a task list with a heading that contains `execution order`, in any case, has no list order |
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
-| Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
-| Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
+| Authority | The live binding's planning authority; for a new task, the newest issue comment with the heading `### Independent planning review — ACCEPT` |
+| Plan revision | The live binding's approved plan revision, verified on its published refs; for a new task, its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
 | Domain | The one `domain` of the feature's runs in `bindings.json` |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
