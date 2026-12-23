@@ -1,3 +1,4 @@
+import Recovery
 import Wire
 
 open Lean
@@ -114,6 +115,57 @@ theorem silent {answers : List (String × Json)} {question : Json}
   by_cases none : ((answers.lookup (text (get question "id"))).getD .null == .null) = true
   · exact none
   · simp [none] at ok
+
+def named (ref : Json) : Bool :=
+  ["team", "project", "session"].all fun key => located (get ref key)
+
+def exact (need ref : Json) : Bool :=
+  named ref && if get need "kind" == .str "new" then
+      ["team", "project"].all (fun key => get ref key == get (get need "ref") key)
+        && !(rows (get need "sessions")).contains (get ref "session")
+    else ref == get need "ref"
+
+def confirms (need : Json) (status : String) (receipt : Json) : Bool :=
+  Recovery.delivered
+    ([Json.str "send", .str "recover", .str "start", .str "new"].contains (get need "kind"))
+    (status == "0") (exact need (get receipt "chat"))
+    (get receipt "outcome" == .str "delivered") (located (get receipt "message_id"))
+
+def confirmedReceipt (input : Json) : Json :=
+  match Json.parse (text (get input "output")) with
+  | .ok receipt => if confirms (get input "need") (text (get input "status")) receipt then receipt else .null
+  | .error _ => .null
+
+def evident : Json → Bool
+  | .str evidence => !blank evidence
+  | .null => false
+  | _ => true
+
+def reconciled (pending result : Json) : Bool :=
+  get result "outcome" == .str "done" && evident (get result "evidence")
+    && ["cycle", "key", "repository", "command_sha256"].all
+      (fun key => get pending key == get (get result "provider_result") key)
+    && (!truthy (get pending "message_id")
+      || get pending "message_id" == get (get result "provider_result") "message_id")
+    && confirms pending "0" (get result "provider_result")
+
+theorem confirmed {need : Json} {status : String} {receipt : Json}
+    (ok : confirms need status receipt = true) :
+    status = "0" ∧ exact need (get receipt "chat") = true
+      ∧ (get receipt "outcome" == .str "delivered") = true
+      ∧ located (get receipt "message_id") = true := by
+  obtain ⟨_, success, holder, received, message⟩ := Recovery.delivery_iff.mp ok
+  exact ⟨by simpa using success, holder, received, message⟩
+
+theorem exact_named {need ref : Json} (ok : exact need ref = true) : named ref = true := by
+  simp only [exact, Bool.and_eq_true] at ok
+  exact ok.1
+
+theorem reconciled_confirmed {pending result : Json} (ok : reconciled pending result = true) :
+    confirms pending "0" (get result "provider_result") = true
+      ∧ (get result "outcome" == .str "done") = true := by
+  simp only [reconciled, Bool.and_eq_true] at ok
+  exact ⟨ok.2, ok.1.1.1.1⟩
 
 def provider (args : Array String) : IO String := do
   let out ← IO.Process.output { cmd := "openmath-status", args }

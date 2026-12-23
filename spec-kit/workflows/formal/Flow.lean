@@ -68,7 +68,10 @@ def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
    ("account-cycle", Cycle.account),
-  ("condition", fun clause => .ok (Json.str (Orchestrator.condition clause)))]
+  ("condition", fun clause => .ok (Json.str (Orchestrator.condition clause))),
+   ("confirmed-receipt", fun input => .ok (Orchestrator.confirmedReceipt input)),
+   ("reconciled", fun input =>
+     .ok (toJson (Orchestrator.reconciled (Wire.get input "pending") (Wire.get input "result"))))]
 
 def accountCycle (root : System.FilePath) : IO UInt32 := do
   let read := fun (name : String) => do IO.ofExcept (Json.parse (← IO.FS.readFile (root / name)))

@@ -41,13 +41,6 @@ def authorized(head: str, subject: str, busy: bool, queued: bool, limited: bool,
     })
 
 
-def delivery(eligible: bool, success: bool, exact_holder: bool, delivered: bool, message: bool) -> bool:
-    return flow.decide("delivered", {
-        "eligible": bool(eligible), "success": bool(success), "exactHolder": bool(exact_holder),
-        "received": bool(delivered), "message": bool(message),
-    })
-
-
 def can_resume(assigned: bool, own_input: bool, external: bool, unresolved: bool) -> bool:
     return flow.decide("can-resume", {
         "assigned": bool(assigned), "ownInput": bool(own_input),
@@ -645,29 +638,9 @@ def valid_ref(ref: Record | None, session: str) -> bool:
 
 
 def confirmed_receipt(need: Need, status: str, output: str) -> Record | None:
-    """Process exit or planned service alone cannot establish delivery."""
-    try:
-        receipt = json.loads(output)
-    except (ValueError, TypeError):
-        return None
-    if not isinstance(receipt, dict):
-        return None
-    ref, message = receipt.get("chat"), receipt.get("message_id")
-    exact = (isinstance(ref, dict) and ref == need.get("ref")
-             and all(isinstance(ref.get(k), str) and ref[k].strip()
-                     for k in ("team", "project", "session")))
-    if need.get("kind") == "new":
-        expected = need.get("ref") or {}
-        exact = (isinstance(ref, dict)
-                 and all(isinstance(ref.get(k), str) and ref[k].strip()
-                         for k in ("team", "project", "session"))
-                 and all(ref[k] == expected.get(k) for k in ("team", "project"))
-                 and ref["session"] not in (need.get("sessions") or []))
-    if delivery(need.get("kind") in {"send", "recover", "start", "new"},
-                status == "0", exact, receipt.get("outcome") == "delivered",
-                isinstance(message, str) and bool(message.strip())):
-        return receipt
-    return None
+    return flow.decide(
+        "confirmed-receipt", {"need": need, "status": status, "output": output}
+    )
 
 
 def read_receipt(run: Path, key: str, decision: Need) -> Record | None:
@@ -680,17 +653,7 @@ def read_receipt(run: Path, key: str, decision: Need) -> Record | None:
 
 
 def reconciled(pending: Record, result: Record) -> bool:
-    """A host note cannot settle a different operation or an unknown delivery."""
-    confirmation = result.get("provider_result")
-    if (result.get("outcome") != "done" or not str(result.get("evidence", "")).strip()
-            or not isinstance(confirmation, dict)
-            or any(pending[k] != confirmation.get(k)
-                   for k in ("cycle", "key", "repository", "command_sha256"))):
-        return False
-    message = confirmation.get("message_id")
-    if pending.get("message_id") and pending["message_id"] != message:
-        return False
-    return confirmed_receipt(pending, "0", json.dumps(confirmation)) is not None
+    return flow.decide("reconciled", {"pending": pending, "result": result})
 
 
 def confirmed_log(ticket: Record, result: Record, rows: list[Record]) -> bool:

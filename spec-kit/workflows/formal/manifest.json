@@ -6,11 +6,11 @@
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
     "spec-kit/workflows/git-stage.py": "9bc977ddc985d5fe80035e9f2b199daba236ef04c9b9c68d48fcc15fc420a049",
     "spec-kit/workflows/itree_records.py": "53328c9629e0d23e3f09864f153ac932c4bcd6c68695541bc71ef417770cb543",
-    "spec-kit/workflows/openmath-cycle.py": "db7b96724ccb2809ba0ba8f58464cb7d947f699fa22daae1717c9fb324e46bfd",
+    "spec-kit/workflows/openmath-cycle.py": "90134dda3c59e5286c25849fd8c8cfc84d5c509e974e3f4e9b18f880aaa40a38",
     "spec-kit/workflows/research-review.py": "e399067c61a9c59ecf5f6c42465b9d5ff227c97b4d8eeb9c77566710fef9ac74"
   },
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "156edac4580286f210066d744bfb41b68da4c4b95d791041ded3658210780aa4",
+    "spec-kit/workflows/formal/Assurance.md": "d83dc64dcd0da0931f37efe9f10d891865776ef529fae4bf9d47f2b2650492ad",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
@@ -127,7 +127,7 @@
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "fdb6959ced05476d1860e19ca7e994b51a1b9fec697a737ef5038e79b1867554",
+    "Assurance.lean": "572d21f103968be083235437a231e9678d2243049565f099357a9adc8940b114",
     "Author.lean": "10b8d6b7b30d0528649ae7f7aa8575af1b5099e5cdb6b390fa43c0577ad6163e",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
@@ -187,7 +187,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "4ae1cf6bf954cb7231973d5ac295f1c840874615824c2cb4bc0fe892597d7b4f",
+    "Flow.lean": "0fe8b86243a397b1e8d82cc01a9750cd259f1e1608463693ef8b56154ee52030",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
@@ -199,7 +199,7 @@
     "Machine.lean": "9550b47a05f5082ae5c0a948548237ef270c85337089e124c7927642aa8fb128",
     "Management.lean": "8ed6d6771b8d0c7244c03c60beebd3b33e0f0c812fef22e210b2a7b610f3375e",
     "Obligations.lean": "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
-    "Orchestrator.lean": "ce2c744ca5657eda3d0c0e5567cf3b7066c0c6620786f12be2d40c76b928c20f",
+    "Orchestrator.lean": "95180dddd26672bbd9527c5299b82741c10d34d9c2f5261f0acd2f080ea8528b",
     "Ordered.lean": "6f9185c68264960d5e75ad1459e35bfc236c17b774e423472030900cd2996ddd",
     "Progress.lean": "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Recovery.lean": "a57801e1a07297ce057c27d1f839089b0f664534d2957b51ca313ca885c6f22b",
