@@ -189,7 +189,8 @@ _accept-000-t004:
     run_case fresh-checkout-reads-published-records just test-native-timing-publication NativeTimingPublicationTest.test_fresh_checkout_reads_published_records
     run_case finalization-failure-keeps-pending just test-native-timing-publication NativeTimingPublicationTest.test_finalization_failure_keeps_pending
     run_case tests-workflow-installs-ai-review-ci grep -F 'uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2' .github/workflows/tests.yml
-    run_case task-bound-commits just test-task-bound-commits
+    run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+    run_case native-failure-output just test-task-bound-commits TaskBoundCommitTest.test_explicit_checkpoint_inputs_and_native_failure_output
 
 [private]
 _accept-shared-host-repair:
