@@ -926,7 +926,8 @@ the last three returns to execution, and `delivery-not-complete` fails the run
 after 10 passes without verified delivery. The gate messages state the
 obligations of each stage.
 
-**Loop bound procedure.** A run that failed at a loop bound retains its work
+**Loop bound procedure.** A run that failed at a loop bound, or whose native
+step failed again at two consecutive resumes (state `stuck`), retains its work
 unit and evidence. After diagnosing and correcting the cause of
 nonconvergence, explicitly continue the same assignment with
 `speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
@@ -1791,6 +1792,7 @@ runs.
 | `blocked` | A stage or a failed step of the run has a recorded blocker, or the driver refused a start of the work unit (`run_id` null, `status` `refused`). |
 | `failed` | A native step failed, and the run does not wait for a review. |
 | `exhausted` | The run ended at its graph's exhaustion step; its work unit needs a successor run (`--supersede`). |
+| `stuck` | One native step failed again at two or more consecutive resumes; after the cause is corrected, its work unit needs a successor run (`--supersede`). |
 | `unsettled` | A proof run used its budget and did not settle its proposition. |
 | `retired_workflow` | The run uses a retired graph; its task needs a successor run. |
 

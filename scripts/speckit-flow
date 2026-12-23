@@ -978,6 +978,11 @@ def handovers(directory: Path) -> int:
     return 0
 
 
+def repeats_failure(directory: Path) -> bool:
+    repeats = directory / "failed-resumes"
+    return repeats.is_file() and int(repeats.read_text()) >= HANDOVERS
+
+
 def step_name(step_id: str) -> str:
     parts = step_id.split(":")
     return parts[1] if len(parts) == 3 else step_id
@@ -1041,7 +1046,7 @@ def lane(state: dict, reviews: dict[Path, str]) -> dict:
             entry["state"] = "unsettled"
         elif name in EXHAUSTION_STEPS:
             entry["state"] = "exhausted"
-        elif (directory / "failed-resumes").is_file() and int((directory / "failed-resumes").read_text()) >= HANDOVERS:
+        elif repeats_failure(directory):
             entry["state"] = "stuck"
         else:
             entry["state"] = "failed"
@@ -2749,7 +2754,10 @@ def main() -> None:
                     if not unpublished and not unselected and not correction and not (
                         predecessor["workflow_id"] == args.workflow
                         and predecessor["status"] == "failed"
-                        and predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                        and (
+                            predecessor.get("current_step_id") in EXHAUSTION_STEPS
+                            or repeats_failure(run_directory(args.supersede))
+                        )
                     ):
                         raise SystemExit("A general workflow successor requires exhaustion of the same native graph.")
                 elif args.workflow not in {"research-task", "research-plan", "openmath-orchestrator", "disk-repair"}:

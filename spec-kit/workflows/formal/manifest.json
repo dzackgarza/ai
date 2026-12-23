@@ -1,7 +1,7 @@
 {
   "adapters": {
     "scripts/openmath-cycle-reap": "a34a79775e60a806fdc95cf0b8cdc27afec1a2340c707cb939a102f723173b11",
-    "scripts/speckit-flow": "2360f764cfa00e347e9d6e83fd24f8c6c7be6877939bc0bbc50fbda66c37a0d6",
+    "scripts/speckit-flow": "b02261a063a458e7dda1d1273e26e90cc10e610b7606ac86bd77e9c4ab490cbc",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
     "spec-kit/workflows/git-stage.py": "135664552466efa6e1f63c4e50849c781c4760fb4657c3f7b99357143c725097",
