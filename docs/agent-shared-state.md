@@ -33,7 +33,10 @@ relational database supplies all three with standard parts.
 
 - **Live state goes in one transactional store.** This covers claims, owners,
   status and dependencies. Constraints and transactions give the write checks
-  that PatchBoard tests. control-plane#29 is this change.
+  that PatchBoard tests. control-plane#29 specifies the database for
+  workstreams, assignments and executions. It does not yet cover claims,
+  findings or handoffs. [#195](https://github.com/dzackgarza/ai/issues/195)
+  requires that part.
 - **Memory is not a communication channel.** An agent that must know what
   another agent did, claimed or found queries the central store.
 - **The `agent-memory` tool does not justify its upkeep.** Its search wraps
