@@ -675,6 +675,11 @@ class ReclaimTest(unittest.TestCase):
         print(f"native mount pid={process.pid} remote={remote} cache={cache}")
         return mount, cache
 
+    def require_rack_tools(self):
+        installed = Path.home() / ".local/state/rack-remote-container-probe-20261208/tools"
+        if not (installed / "usr/bin/squashfuse_ll").is_file():
+            self.skipTest(f"The image mount needs the rack container tools in {installed}.")
+
     def prepare_paths(self, name):
         state = self.home / ".local/state"
         directory = state / "rack-working-set-cloud-storage-20261209"
@@ -724,6 +729,7 @@ class ReclaimTest(unittest.TestCase):
         return result.returncode
 
     def mount_archive(self, mount):
+        self.require_rack_tools()
         mount.mkdir()
         return self.start_mount_process(
             [self.home / ".local/state/rack-remote-container-probe-20261208/tools/usr/bin/squashfuse_ll",
@@ -732,6 +738,7 @@ class ReclaimTest(unittest.TestCase):
         )
 
     def test_prepare_tree_verified_generation_is_an_idempotent_noop(self):
+        self.require_rack_tools()
         name = "shared-mathlib-fixture"
         directory = self.prepare_paths(name)
         content = self.stage.read_bytes()
@@ -814,6 +821,7 @@ class ReclaimTest(unittest.TestCase):
         self.assertFalse(self.probe.is_mount())
 
     def test_prepare_tree_retains_generation_after_remote_inspection_failure(self):
+        self.require_rack_tools()
         name = "shared-mathlib-inspection"
         directory = self.prepare_paths(name)
         content = self.stage.read_bytes()
