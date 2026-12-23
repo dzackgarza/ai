@@ -1441,6 +1441,66 @@ class TaskBoundCommitTest(unittest.TestCase):
         trailers = self.git("show", "-s", "--format=%(trailers:only)", "HEAD")
         self.assertIn("Spec-Kit-Undeclared: other.txt\n", trailers + "\n")
 
+    def test_push_check_correction_reaches_the_published_unit(self):
+        feature = "specs/013-push-correction"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                14, [("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt")]
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the push-correction feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        hook = self.workspace / ".git/hooks/pre-push"
+        hook.write_text(
+            hook.read_text().replace(
+                "exec python3",
+                'git show HEAD:lint/a.txt 2>/dev/null | grep -q unnormalized && exit 1\nexec python3',
+            )
+        )
+        run = self.native_run(feature)
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lint = self.workspace / "lint/a.txt"
+        lint.parent.mkdir()
+        lint.write_text("unnormalized\n")
+        self.git("add", "lint/a.txt")
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(path))
+        (run / "commit-paths.txt").write_text("lint/a.txt\n")
+        (run / "commit-message.txt").write_text("Land T001 in the push-correction feature\n")
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertNotEqual(result.returncode, 0, state)
+        unit = self.git("rev-parse", "HEAD")
+        lint.write_text("normalized\n")
+        self.git("add", "lint/a.txt")
+        (self.workspace / "other.txt").write_text("another agent\n")
+        self.git("add", "other.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        published = self.git("ls-remote", "origin", "refs/heads/main").split()[0]
+        self.assertEqual(self.git("show", f"{published}:lint/a.txt"), "normalized")
+        self.git("merge-base", "--is-ancestor", unit, published)
+        trailers = self.git("show", "-s", "--format=%(trailers:only)", published)
+        self.assertIn(f"Spec-Kit-Run: {run.name}\n", trailers + "\n")
+        self.assertIn("Spec-Kit-Tasks: T001\n", trailers + "\n")
+        rows = [
+            json.loads(line)
+            for line in (run / "units.jsonl").read_text().splitlines()
+            if line.strip()
+        ]
+        self.assertEqual(
+            [(row["tasks"], row["sha"]) for row in rows],
+            [(["T001"], unit), (["T001"], published)],
+        )
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+
     def test_blocked_exact_assignment_cannot_rebind_to_a_later_unit(self):
         feature = "specs/003-preparation"
         run = self.native_run(feature)
