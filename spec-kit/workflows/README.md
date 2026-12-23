@@ -2152,6 +2152,17 @@ the failure. Neither preparation nor its failure is a focused test run or
 red assertion. Continue with the unchanged public focused selector and its
 original red/post-fix limits and milestone acceptance.
 
+A route without a task list has no unit declaration: the bug route's
+`reproduce` gate, and the `execute` gate of the bug, source, research,
+design-source and diagnose routes. There `prepare_focused` runs the
+repository's private recipe `_prepare-test`, with no arguments, as the
+justfile at `HEAD` defines it. A repository whose public focused recipe needs
+a prepared environment defines that recipe. The step uses the same 300-second
+budget and `focused-preparation.jsonl`, fails loudly when the committed
+justfile has no `_prepare-test`, and returns to the gate that requested it
+before any commit. So a fresh clone prepares before its red proof. A planned
+route still prepares only from its bound unit's declaration.
+
 Preparation runs only when its real inputs change. Use development binaries and native
 incremental builds for local proof; verify installed/release artifacts at the required
 delivery boundary. Commit/push hooks run their declared bounded checks once and state
