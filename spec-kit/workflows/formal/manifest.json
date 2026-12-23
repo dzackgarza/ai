@@ -1,10 +1,10 @@
 {
   "adapters": {
     "scripts/openmath-cycle-reap": "217fee194cfd2295d9900a1f54134047c2ea5a8989381c1a6806de2c9ffa9ffe",
-    "scripts/speckit-flow": "54db02b39f119dacd6c6e6cb1fd47044bc3a9fade5f89a3e3806532a7c80b0c9",
+    "scripts/speckit-flow": "553df434e5aa3d863615719aff9dfbe250c13fb29c32a1100573b8b721f24dc4",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
-    "spec-kit/workflows/git-stage.py": "9bc977ddc985d5fe80035e9f2b199daba236ef04c9b9c68d48fcc15fc420a049",
+    "spec-kit/workflows/git-stage.py": "135664552466efa6e1f63c4e50849c781c4760fb4657c3f7b99357143c725097",
     "spec-kit/workflows/itree_records.py": "53328c9629e0d23e3f09864f153ac932c4bcd6c68695541bc71ef417770cb543",
     "spec-kit/workflows/openmath-cycle.py": "4bdd662ab5341c112e6d1c8539337be6396fbcc30f5986f97bb22228d2454dca",
     "spec-kit/workflows/research-review.py": "e399067c61a9c59ecf5f6c42465b9d5ff227c97b4d8eeb9c77566710fef9ac74"
@@ -105,13 +105,13 @@
   },
   "native": {
     "coordinate-workstream.yml": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
-    "decompose.yml": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
+    "decompose.yml": "dd394f729132dbbba82a7c660d8a2e9b1fa5d3ed1a565b303ae06dc1447526b7",
     "disk-repair.yml": "bdf1da9e72145a1b9a38edc6bfeddde968906b697b7d6a8b1a64dae2dc313701",
     "drive-agent.yml": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
     "hourly-github-implementation.yml": "a544874111019259b3113ef10dc1fd1b8d92f4604afe1b3cab089ad66695020e",
     "mathematical-monograph.yml": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator.yml": "9b20a3546f7b06c0400257aec92a58b2b72862fbf96cacdb68a30eba230f8636",
-    "owner-sdd.yml": "e2a3035aa2ffc09f922514ff0374551d1b8ca79b1042223a7519940ca01d5c32",
+    "owner-sdd.yml": "1f0dc18e4495e23ab3fe5deb3ce904a88012b62628a90bb0e6707dae42fa319b",
     "research-plan.yml": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task.yml": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review.yml": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
@@ -122,7 +122,7 @@
     "writing.yml": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
   },
   "sections": {
-    "scripts/speckit-flow": "d3e69a9f5dca241413b7edee0ce5a7c1a7532d0b30f5618787e3b59b7f742cc9",
+    "scripts/speckit-flow": "bbe9b4ee6b4e41a63f5e62d88b39f4326bc8b9b7a0161bcb9ba791f946632050",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
@@ -135,13 +135,13 @@
     "Cycle.lean": "b36829287f3ef32f72553d51b933d5140d0e0952ee0c332c61e3e222764a2417",
     "Decide.lean": "24988b3c64fc4252879254b40b3da178003ad51223998ee6354e9382e6b2e6e0",
     "Definitions/CoordinateWorkstream.lean": "110501f968b05ed9fec861d7cbc533ef736b3cd96b9c7b4c289f9c94d435ac4f",
-    "Definitions/Decompose.lean": "4af2016b26655078fbca1745d846046318164eae923e6e8c563246e3d4cbea4a",
+    "Definitions/Decompose.lean": "85407d66ac07115f9a607b24b46a0a10052693db7417434580c10737e839219d",
     "Definitions/DiskRepair.lean": "c12b543c8adbc19a1d1a76cd6c416826c71bf26583579d42160a34f8372a04d5",
     "Definitions/DriveAgent.lean": "ad711d6a99be5b68158d6aa54902507c1bf009a629d4139d030e106d88435f62",
     "Definitions/HourlyGithubImplementation.lean": "fa307a68db8fddc516d68bf1c3f4ded63bf6c465984097c55c0189f4c07db6a0",
     "Definitions/MathematicalMonograph.lean": "65d6cd769db374ce9126f986c2efe419d60e4294c3307a68199b6bc29eca4757",
     "Definitions/OpenmathOrchestrator.lean": "d76e087e1c38e5a114be0cca63a817c394073a9085378652e9b3100f85d46426",
-    "Definitions/OwnerSdd.lean": "a5cb179519cd53a30e506dabed9cc1596cd061e158f3d357556c96423a74638b",
+    "Definitions/OwnerSdd.lean": "5920ddf83152e0aba9487b9b140c7b723aa10fe67e093b65116a61e5b9e3dacc",
     "Definitions/ResearchPlan.lean": "69eb1a49bc9a6303cdb4dff41307bb44aac4fc1e58e598849087a6fa4e88b177",
     "Definitions/ResearchTask.lean": "5dfcc97e3b3a03f330678bf17a28feace26ddb9a1ac3be160fd6c3e7994d1a17",
     "Definitions/Review.lean": "ebd40254f9a6a7d0a6192c01801e96a165759fda063e9e48754f54e739c45431",

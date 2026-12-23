@@ -546,15 +546,18 @@ steps:
         justify added mechanisms by actual shortfalls or binding constraints, and do not make an optional optimization
         a prerequisite for a sufficient baseline. Check each proposed unit and its acceptance against the repository''s
         actual execution order as directed in the runbook''s Execution order check. Correct ordering defects at
-        their source on repair. Persist the plan. For an unchanged valid plan with no pending edits, submit retained.
-        Otherwise stage the plan and submit planned. Decide every open question yourself, with your best judgement,
-        from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. Before
-        planning, execute the global before_plan hook by reading and applying the shared Frontier Simplify extension
-        at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md. Use its actual
-        instructions in the current agent, even if the project has no local extensions registry. Reuse the result
-        for unchanged relevant inputs if a native local registration already executed it. Behaviour comes first:
-        write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that
-        the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).'
+        their source on repair. Finish all planning now: write each specification, interface and milestone that
+        the work needs in every repository of the owner, and leave no decision and no planning task for implementation
+        (runbook, Constitution defaults, Complete planning). Persist the plan. For an unchanged valid plan with
+        no pending edits, submit retained. Otherwise stage the plan and submit planned. Decide every open question
+        yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for
+        an unmet external dependency. Before planning, execute the global before_plan hook by reading and applying
+        the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
+        Use its actual instructions in the current agent, even if the project has no local extensions registry.
+        Reuse the result for unchanged relevant inputs if a native local registration already executed it. Behaviour
+        comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening
+        item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order
+        of development).'
       options:
       - planned
       - retained
@@ -666,12 +669,14 @@ steps:
       to other local features, and give roots an empty list. Preserve all acceptance obligations. When the work
       unit is not the feature directory, write its repository-relative directory to feature in this run before advancing.
       Write each committable unit as a heading `### Unit <n>: <task IDs>`, then a line `Paths: <path or glob>, ...`
-      that names what the unit changes, then the unit''s task checkboxes (runbook, Native Git checkpoints). Where
-      the planned focused selector needs a separate build or dependency preparation, declare its exact Focused preparation
-      recipe in the unit before implementation (runbook, Focused feedback and evidence reuse). Decide every open
-      question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block
-      only for an unmet external dependency. After producing the tasks, execute the global after_tasks hook from
-      the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
+      that names what the unit changes, then the unit''s task checkboxes. Put each unit below its milestone heading
+      `## Milestone <version>.<n>: <name>` with its Deliverable, Inspect and Acceptance lines, and give each unit
+      a `Budget: <hours>h` line; the commit of a new task list refuses a list without them (runbook, Native Git
+      checkpoints). Where the planned focused selector needs a separate build or dependency preparation, declare
+      its exact Focused preparation recipe in the unit before implementation (runbook, Focused feedback and evidence
+      reuse). Decide every open question yourself, with your best judgement, from evidence and existing contracts.
+      Use speckit-flow block only for an unmet external dependency. After producing the tasks, execute the global
+      after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md.
       Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs.
       Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or
       hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults,
@@ -846,7 +851,8 @@ steps:
         type: gate
         verdict_input: execute_result
         message: 'Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. This gate lands one
-          committable unit per pass; the workflow commits and pushes each unit before the next begins. For feature/revise/plan/checklist/tasks/analyze,
+          committable unit per pass; the workflow commits each unit before the next begins, and it pushes when the
+          unit completes its milestone or the work assigned to this run. For feature/revise/plan/checklist/tasks/analyze,
           the unit is the exact ready unit of an assigned task scope ({{ inputs.task_ids }}), or otherwise the first
           ready unit in the assigned feature under the checked itree prerequisites. It is one task or the tasks
           that planning grouped into one commit. Before the first edit, run speckit-flow bind RUN_ID; it prints
@@ -865,30 +871,30 @@ steps:
           binds and lands the units of that task scope as above. When the commit or push step of the workflow fails,
           the run stops at that step: read the complete log, correct the same unit, stage the correction, and run
           speckit-flow resume RUN_ID, which runs the step again. Do not begin another unit, and do not weaken or
-          bypass the check. A unit that does not land after a large effort (at least two materially different approaches
-          failed against its acceptance or its commit checks) is too large: a unit of a task list, or the whole
-          work of a route without one. Do not divide it yourself. Write too-large-TASKS.md in the run directory,
-          where TASKS is the task IDs of the unit joined by commas, or too-large-unit.md for the whole work of a
-          run without a task list: the unit and its acceptance word for word, each approach that you tried, the
-          path of each failure log, and the exact step at which the work stops. Unstage the unit''s paths and keep
-          the work in the working tree. Before selecting task_too_large for a unit of a task list, verify the retained
-          binding, the report and the exact first assigned task in the committed and checked-out FEATURE_DIRECTORY/tasks.md.
-          If either copy is missing or differs from the binding, restore the authorized task list through its owner
-          and recheck the same unit before leaving execute. For bug, repair the root cause only after the recorded
-          red proof, then rerun the unchanged regression; if intake established a prior repair, verify it instead.
-          For research, carry out the framed investigation/proof/computation. For design-source, finish and verify
-          only the reviewed, authorized design/specification artifact; never implement it. For source, edit the
-          governing source or specifically requested artifact directly; use relevant spec skills only for the requested
-          artifacts, with no invented feature artifacts or unauthorized product implementation. For diagnose, reproduce
-          and diagnose only; do not repair or make unauthorized changes. Whenever an observed defect requires a
-          correction, its real failing regression is its own unit, committed before the fix (except direct instruction/policy
-          source edits as provided by governing rules). Persist the evidence of the unit before you advance. Decide
-          every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow
-          block only for an unmet external dependency. On a return from contribution alignment, correct each actual
-          outstanding violation at its owner, preserve original requirements, and reverify the corrected result.
-          Do not substitute a policy amendment, waiver, new audit document or reduced acceptance for remediation.
-          For implementation/convergence work, execute the global before_implement hook from the shared Frontier
-          Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
+          bypass the check. A unit is too large when its declared budget runs out before it lands (speckit-flow
+          next then shows over_budget), or when at least two materially different approaches failed against its
+          acceptance or its commit checks: a unit of a task list, or the whole work of a route without one. Do not
+          divide it yourself. Write too-large-TASKS.md in the run directory, where TASKS is the task IDs of the
+          unit joined by commas, or too-large-unit.md for the whole work of a run without a task list: the unit
+          and its acceptance word for word, each approach that you tried, the path of each failure log, and the
+          exact step at which the work stops. Unstage the unit''s paths and keep the work in the working tree. Before
+          selecting task_too_large for a unit of a task list, verify the retained binding, the report and the exact
+          first assigned task in the committed and checked-out FEATURE_DIRECTORY/tasks.md. If either copy is missing
+          or differs from the binding, restore the authorized task list through its owner and recheck the same unit
+          before leaving execute. For bug, repair the root cause only after the recorded red proof, then rerun the
+          unchanged regression; if intake established a prior repair, verify it instead. For research, carry out
+          the framed investigation/proof/computation. For design-source, finish and verify only the reviewed, authorized
+          design/specification artifact; never implement it. For source, edit the governing source or specifically
+          requested artifact directly; use relevant spec skills only for the requested artifacts, with no invented
+          feature artifacts or unauthorized product implementation. For diagnose, reproduce and diagnose only; do
+          not repair or make unauthorized changes. Whenever an observed defect requires a correction, its real failing
+          regression is its own unit, committed before the fix (except direct instruction/policy source edits as
+          provided by governing rules). Persist the evidence of the unit before you advance. Decide every open question
+          yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only
+          for an unmet external dependency. On a return from contribution alignment, correct each actual outstanding
+          violation at its owner, preserve original requirements, and reverify the corrected result. Do not substitute
+          a policy amendment, waiver, new audit document or reduced acceptance for remediation. For implementation/convergence
+          work, execute the global before_implement hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.audit.md
           at the corresponding stage, honoring its milestone/stall applicability. Use the global command even when
           no local extension is registered; reuse an already executed result for unchanged relevant inputs. Other
           mandatory project hooks still apply. Apply the focused-feedback and evidence-reuse procedure in the shared

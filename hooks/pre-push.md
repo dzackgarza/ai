@@ -3,7 +3,8 @@
 The push hook has run the checks that planning assigned to this milestone boundary. Do not repeat
 them by hand. Read their actual scope: a check establishes only what it tests.
 
-In native-Git repositories the workflow pushes to main when a unit lands.
+In native-Git repositories the workflow commits when a unit lands, and pushes to main
+when the unit completes its milestone or ends the run's assignment.
 Read the repository's `AGENTS.md` (for chat-on-steroids,
 **Workflow-owned Git checkpoints**) and [Native Git checkpoints](../spec-kit/workflows/README.md#native-git-checkpoints)
 for the stage, staging and publication rules. Do not retry a rejected native

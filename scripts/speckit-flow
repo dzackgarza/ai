@@ -41,13 +41,13 @@ ResultModel = TypeVar("ResultModel", bound=BaseModel)
 DEFINITIONS = Path(__file__).resolve().parents[1] / "spec-kit/workflows"
 WORKFLOW_DIGESTS = {
     "coordinate-workstream": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
-    "decompose": "312a40ea74f10ce340514499f0230ab9d653043d96b79ef70e32a65196cacd4d",
+    "decompose": "dd394f729132dbbba82a7c660d8a2e9b1fa5d3ed1a565b303ae06dc1447526b7",
     "disk-repair": "bdf1da9e72145a1b9a38edc6bfeddde968906b697b7d6a8b1a64dae2dc313701",
     "drive-agent": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
     "hourly-github-implementation": "a544874111019259b3113ef10dc1fd1b8d92f4604afe1b3cab089ad66695020e",
     "mathematical-monograph": "cc01b7ae14c2ed336b749e094c09a76dfa2578ed7a60edcfcdf05b8ff5c7058a",
     "openmath-orchestrator": "9b20a3546f7b06c0400257aec92a58b2b72862fbf96cacdb68a30eba230f8636",
-    "owner-sdd": "e2a3035aa2ffc09f922514ff0374551d1b8ca79b1042223a7519940ca01d5c32",
+    "owner-sdd": "1f0dc18e4495e23ab3fe5deb3ce904a88012b62628a90bb0e6707dae42fa319b",
     "research-plan": "1ac1e9bb7f10d83bad14731e3e4a131ae1ace397e96aa17e97ffe658f0f27099",
     "research-task": "b404fbdde8b1b80466b8e74ce516e57ff8c86d5413aff33cc15005545b86c616",
     "review": "b20738c534d1699fb4e78a5e9dd0c6cb4fd68d3e087508a22ea552e12e138578",
@@ -2221,6 +2221,14 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
     unit = run_directory(run_id) / "binding.json"
     if unit.is_file():
         state["bound_unit"] = json.loads(unit.read_text())
+        if budget := state["bound_unit"].get("budget"):
+            hours = (datetime.now(UTC).timestamp() - budget["bound_at"]) / 3600
+            if hours > budget["hours"]:
+                state["over_budget"] = {
+                    "hours_since_binding": round(hours, 1),
+                    "budget_hours": budget["hours"],
+                    "result": "task_too_large",
+                }
     if state["status"] == "failed":
         failed = json.loads((run_directory(run_id) / "state.json").read_text())["step_results"].get(state["current_step_id"], {})
         if failed.get("type") == "shell" and isinstance(failed.get("output"), dict):

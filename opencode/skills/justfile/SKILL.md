@@ -160,6 +160,8 @@ one-shot prompts. Apply them before adding any project-specific recipe.
    acceptance that the plan assigns to a task and to a milestone, and `test-ci` owns
    required broad QC. A planning agent writes these recipes and their hook wiring before
    implementation starts. Expose the project's focused runner. Keep preparation private.
+   When a shared recipe is wrong, fix it in the shared QC repository. Extend it in the
+   project only for what the project alone needs.
 5. **Implementation steps marked `[private]`** (see *Public vs private discipline*). Only a focused check of one file or one exact case is public.
 
 Canonical skeleton for a project under global QC:

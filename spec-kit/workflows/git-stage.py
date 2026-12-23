@@ -25,6 +25,12 @@ TIMING = "records/timing"
 DEFINITIONS = "spec-kit/workflows/"
 TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
 UNIT = re.compile(r"### Unit (\S+): (.+)")
+MILESTONE = re.compile(r"## Milestone (\S+): (.+)")
+MILESTONE_FIELDS = ("Deliverable", "Inspect", "Acceptance")
+BUDGET = re.compile(r"Budget: (\d+(?:\.\d+)?)h")
+UNIT_HOURS = 4
+MILESTONE_HOURS = 48
+BINDING_FIELDS = {"feature", "base_sha", "returned", "budget"}
 BOX = re.compile(r"- \[([ xX])\] \**(T\d+[a-z]?)\b")
 END = "<!-- itree-task-document:v1:end -->"
 ORDER = re.compile(r"^([ \t]+order = )(\d+)$", re.MULTILINE)
@@ -575,6 +581,75 @@ def units(text: str) -> list[dict]:
     return found
 
 
+def milestones(text: str) -> list[dict]:
+    found: list[dict] = []
+    loose: list[str] = []
+    unit = None
+    for line in text.splitlines():
+        if heading := MILESTONE.fullmatch(line):
+            if any(entry["milestone"] == heading[1] for entry in found):
+                raise ValueError(f"Repeated milestone {heading[1]}")
+            found.append({"milestone": heading[1], "name": heading[2], "budgets": {}})
+            unit = None
+        elif heading := UNIT.fullmatch(line):
+            unit = heading[1]
+            if found:
+                found[-1]["budgets"][unit] = 0.0
+            else:
+                loose.append(unit)
+        elif not found:
+            continue
+        elif unit is None:
+            field, _, value = line.partition(":")
+            if field in MILESTONE_FIELDS and value.strip():
+                found[-1][field.lower()] = value.strip()
+        elif budget := BUDGET.fullmatch(line):
+            found[-1]["budgets"][unit] = float(budget[1])
+    if found and loose:
+        raise ValueError(
+            f"Units {', '.join(loose)} are in no milestone. Put each unit below the heading of its milestone."
+        )
+    for milestone in found:
+        name, budgets = milestone["milestone"], milestone["budgets"]
+        missing = [field for field in MILESTONE_FIELDS if field.lower() not in milestone]
+        if missing:
+            raise ValueError(f"Milestone {name} does not declare {', '.join(missing)}.")
+        if not budgets:
+            raise ValueError(f"Milestone {name} has no unit.")
+        for member, hours in budgets.items():
+            if not 0 < hours <= UNIT_HOURS:
+                raise ValueError(
+                    f"Unit {member} needs a line `Budget: <hours>h` of at most {UNIT_HOURS}h of continuous work. "
+                    "Divide a larger unit into units that each land alone."
+                )
+        if sum(budgets.values()) > MILESTONE_HOURS:
+            raise ValueError(
+                f"Milestone {name} plans {sum(budgets.values()):g}h; a milestone holds at most {MILESTONE_HOURS}h of "
+                "continuous work. Divide it into milestones that each deliver a result that a person can inspect."
+            )
+    return found
+
+
+def unit_milestone(text: str, unit: str) -> dict | None:
+    return next((entry for entry in milestones(text) if unit in entry["budgets"]), None)
+
+
+def check_milestones(path: str, revision: str) -> None:
+    text = Path(path).read_text() if revision == "worktree" else git("show", f"{revision}:{path}")
+    landed = git("show", f"HEAD:{path}") if git("ls-tree", "HEAD", "--", path) else None
+    try:
+        declared = milestones(text)
+    except ValueError as error:
+        raise ValueError(f"{path}: {error}") from error
+    if not declared and units(text) and (
+        landed is None or any(map(MILESTONE.fullmatch, landed.splitlines()))
+    ):
+        raise ValueError(
+            f"{path} declares no milestone. Put each unit below a heading `## Milestone <version>.<n>: <name>` "
+            f"with the lines {', '.join(f'`{field}: ...`' for field in MILESTONE_FIELDS)}."
+        )
+
+
 def unchecked(text: str) -> set[str]:
     return {
         box[2] for box in map(BOX.match, text.splitlines()) if box and box[1] == " "
@@ -832,7 +907,7 @@ def assignment_owner(
             and {
                 k: v
                 for k, v in owner.binding.items()
-                if k not in {"feature", "base_sha", "returned"}
+                if k not in BINDING_FIELDS
             }
             != unit
         ):
@@ -1084,7 +1159,9 @@ def validate_plan(run: str, revision: str) -> dict:
             path = Path(state["inputs"]["feature_directory"]) / "tasks.md"
         case _:
             assert_never(workflow)
-    return task_graph(run, str(path), revision)
+    graph = task_graph(run, str(path), revision)
+    check_milestones(str(path), revision)
+    return graph
 
 
 def decomposition_write(run: str) -> dict:
@@ -1132,6 +1209,7 @@ def decomposition_write(run: str) -> dict:
     except ValueError as error:
         raise ValueError(f"{error} {resume}") from error
     task_graph(run, target, candidate)
+    check_milestones(target, candidate)
     return {**split, "paths": staged}
 
 
@@ -1165,6 +1243,7 @@ def returned_unit(head: str, candidate: str) -> dict:
             and len(units(addition)) == 1
             and set(extra[0]["tasks"]) == unchecked(addition)
         ):
+            milestones(candidate)
             return {"returned": hashlib.sha256(addition.encode()).hexdigest()}
     raise ValueError(
         "Only a new unchecked unit may be inserted, immediately before the first "
@@ -1311,7 +1390,19 @@ def bind(run: str, supplied: str | None, supplied_tasks: str | None = None) -> N
         raise ValueError(
             f"Complete the ready unit {unit['unit']} before adding another unit."
         )
-    record = {**unit, **returned, "base_sha": base, "feature": str(path.parent)}
+    milestone = unit_milestone(text, unit["unit"])
+    budget = (
+        {
+            "budget": {
+                "milestone": milestone["milestone"],
+                "hours": milestone["budgets"][unit["unit"]],
+                "bound_at": time.time(),
+            }
+        }
+        if milestone
+        else {}
+    )
+    record = {**unit, **returned, **budget, "base_sha": base, "feature": str(path.parent)}
     binding.write_text(json.dumps(record) + "\n")
     print(json.dumps(record))
 
@@ -1552,7 +1643,7 @@ def check_unit(
     selected = {
         key: value
         for key, value in binding.items()
-        if key not in {"feature", "base_sha", "returned"}
+        if key not in BINDING_FIELDS
     }
     if selected not in graph["ready"]:
         raise ValueError(
@@ -2044,6 +2135,9 @@ def merge_incoming(url: str, run: str, step: str) -> str | None:
 
 
 def recorded_unit(run: str, step: str, state: dict) -> str | None:
+    rows = landed_units(run)
+    if rows and step == "git-push-execute":
+        return rows[-1]["sha"]
     output = (
         state.get("step_results", {})
         .get(step.replace("git-push-", "git-commit-"), {})
@@ -2067,25 +2161,55 @@ def replacement_rows(run: str) -> list[str]:
     return [line for line in record.read_text().splitlines() if line.strip()]
 
 
-def declared_patterns(run: str, state: dict, unit: str) -> list[str]:
+def landed_units(run: str) -> list[dict]:
     ledger = RUNS / run / "units.jsonl"
     if not ledger.is_file():
         return []
-    rows = [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
-    names = [row["unit"] for row in rows if row["sha"] == unit]
+    return [json.loads(line) for line in ledger.read_text().splitlines() if line.strip()]
+
+
+def pushed_together(run: str, state: dict, unit: str) -> tuple[list[str], list[str]]:
+    rows = landed_units(run)
+    names = {row["unit"] for row in rows if row["sha"] == unit}
     _, _, feature, _ = run_context(run, state)
     if not names or feature is None:
-        return []
-    listed = units(git("show", f"{unit}:{feature}/tasks.md"))
-    return [path for entry in listed if entry["unit"] == names[0] for path in entry["paths"]]
+        return [unit], []
+    text = git("show", f"{unit}:{feature}/tasks.md")
+    milestone = unit_milestone(text, next(iter(names)))
+    if milestone:
+        names |= {row["unit"] for row in rows} & set(milestone["budgets"])
+    return (
+        [row["sha"] for row in rows if row["unit"] in names],
+        [path for entry in units(text) if entry["unit"] in names for path in entry["paths"]],
+    )
+
+
+def held_milestone(run: str, step: str) -> dict | None:
+    state = json.loads((RUNS / run / "state.json").read_text())
+    choice = state.get("step_results", {}).get("execute", {}).get("output", {}).get("choice")
+    rows = landed_units(run)
+    _, _, feature, _ = run_context(run, state)
+    if "git-push-execute" not in step.split(":") or choice != "task_done" or not rows or feature is None:
+        return None
+    text = git("show", f"HEAD:{feature}/tasks.md")
+    milestone = unit_milestone(text, rows[-1]["unit"])
+    if milestone is None:
+        return None
+    left = [
+        entry["unit"]
+        for entry in units(text)
+        if entry["unit"] in milestone["budgets"] and set(entry["tasks"]) & unchecked(text)
+    ]
+    return {"milestone": milestone["milestone"], "waits_for_units": left} if left else None
 
 
 def replace_unit(run: str, step: str) -> None:
     state = json.loads((RUNS / run / "state.json").read_text())
-    if (
-        state.get("step_results", {}).get(step, {}).get("status") != "failed"
-        or (RUNS / run / "merge-conflict.json").exists()
-    ):
+    attempt = RUNS / run / "push-attempt.json"
+    refused = state.get("step_results", {}).get(step, {}).get("status") == "failed" or (
+        attempt.is_file() and json.loads(attempt.read_text())["step"] == step
+    )
+    if not refused or (RUNS / run / "merge-conflict.json").exists():
         return
     unit = recorded_unit(run, step, state)
     staged = set(
@@ -2093,15 +2217,16 @@ def replace_unit(run: str, step: str) -> None:
     ) - {""}
     if unit is None or not staged:
         return
-    changed = set(
-        git(
+    commits, patterns = pushed_together(run, state, unit)
+    changed = {
+        path
+        for commit in commits
+        for path in git(
             "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "-z",
-            f"{unit}^", unit,
+            f"{commit}^", commit,
         ).split("\0")
-    ) - {""}
-    scoped = sorted(
-        staged & (changed | changed_matching(("--cached",), declared_patterns(run, state, unit)))
-    )
+    } - {""}
+    scoped = sorted(staged & (changed | changed_matching(("--cached",), patterns)))
     outside = sorted(staged - set(scoped))
     if outside:
         print(
@@ -2440,8 +2565,12 @@ def execute(operation: str) -> None:
         result = commit_index(message)
         message_path.unlink()
         print(json.dumps(result))
+    elif held := held_milestone(run, step):
+        print(json.dumps({"held": held}))
     else:
         replace_unit(run, step)
+        attempt = RUNS / run / "push-attempt.json"
+        attempt.write_text(json.dumps({"step": step}) + "\n")
         published = merge_incoming(url, run, step)
         if published is None:
             revision = git("rev-parse", "HEAD")
@@ -2463,6 +2592,7 @@ def execute(operation: str) -> None:
         subprocess.run(
             ["git", "merge-base", "--is-ancestor", revision, "FETCH_HEAD"], check=True
         )
+        attempt.unlink()
         print(json.dumps({"published": revision}))
 
 
