@@ -116,7 +116,8 @@ identifies its task IDs, prerequisites, acceptance checks and commit boundary;
 group tightly coupled tasks into one unit. `tasks.md` writes each unit as a
 heading `### Unit <n>: <task IDs>`, then a line `Paths: <path or glob>, ...`
 that names the files or Git `:(glob)` patterns that the unit changes, then the
-unit's task checkboxes. A worker implements and verifies
+unit's task checkboxes. Units stand below the milestone that they deliver
+([Milestones and budgets](#milestones-and-budgets)). A worker implements and verifies
 the assigned unit, stages only its attributable changes, and prepares the
 message. The workflow, not the worker, owns the commit and push and records
 the resulting revision. A defect has a separate failing-regression checkpoint
@@ -133,8 +134,13 @@ the file. Keep existing task IDs, descriptions, acceptance and evidence.
 # Tasks for [recording](https://github.com/dzackgarza/fixture/issues/12)
 
 <!-- itree-task-document:v1:start -->
+## Milestone v1.1: A recorded session survives a restart
+Deliverable: a recorder that keeps each live operation
+Inspect: just record-demo, stop the program, start it, read the receipt list
+Acceptance: just _test-recording
 ### Unit 1: T003
 Paths: recording/**
+Budget: 3h
 - [ ] T003 id = "T003"
     order = 0
     prerequisites = ["dzackgarza/fixture#8:T001"]
@@ -151,12 +157,16 @@ requires one local provider with the owning issue URL in its title.
 
 The `prerequisites` field is the only statement of order. Planning exists to
 turn every need of the work into work: a need that no task of the plan meets
-yet (data, an install, a tool or connector, a review, a missing
-specification, or work in another repository) is a task of the plan that
-addresses it, listed as a prerequisite of each task that needs it. Work in
-another repository is a local task that files the receiving feature in that
-repository, or links its existing feature, in the issue tree, and is accepted
-on that feature's delivered result; it is dispatched like any other task. A
+yet (data, an install, a tool or connector, a review, or implementation in
+another repository) is a task of the plan that addresses it, listed as a
+prerequisite of each task that needs it. A missing specification, interface
+or decision is not such a need: the planning stage writes it now, in the
+repository that owns it. Implementation in another of the owner's repositories
+is a local task that links directly to the milestone in that repository which
+this planning stage has specified in full, and is accepted on that milestone's
+delivered result; it is dispatched like any other task. No task asks its
+implementer to plan, specify or decide ([Constitution defaults](#constitution-defaults),
+**Complete planning**). A
 difference between versions of a source or a tool is a reconciliation task,
 never a condition on the work that uses the source. A plan never records such
 a need as something its tasks wait for or cannot do, in a field or in prose.
@@ -165,6 +175,42 @@ If the work unit is not a directory, write the repository-relative feature
 directory to the run's `feature` file before the tasks or analysis gate advances.
 Convert old lists during planning. Check the actual dependencies with the
 [execution order check](#execution-order-check).
+
+#### Milestones and budgets
+
+A new task list states its milestones. Each `## Milestone <version>.<n>:
+<result>` heading has three lines before its units:
+
+| Line | Content |
+| --- | --- |
+| `Deliverable:` | The usable result that exists when the milestone completes |
+| `Inspect:` | The command, URL or steps by which a person sees that result and compares it with the specification and the constitution |
+| `Acceptance:` | The private `just` recipe that runs at the milestone's push |
+
+Each unit has a `Budget: <hours>h` line: the continuous work that it may take.
+A unit is one task, or tasks so tightly coupled that they land together, and
+one commit.
+
+| Boundary | Largest budget | Check |
+| --- | --- | --- |
+| Unit | 4 hours | The commit hook runs the unit's acceptance; feedback is fast |
+| Milestone | 48 hours, summed over its units | The push hook runs the milestone's acceptance; CI adds broad evidence |
+
+The task publication refuses a list that breaks these rules. A list that was
+published with no milestones keeps its form until it is planned again.
+
+The order of milestones gives evidence early: the first ones prove the core
+and its central claims on a small real case, the next ones build what depends
+on it, and the long tail comes last. A milestone that a person cannot inspect,
+or one that shows nothing about the purpose of the work, is a planning defect.
+
+`speckit-flow next` reports `over_budget` when the bound unit has used more
+time than its budget. The implementer then submits `task_too_large`
+([Task decomposition](#task-decomposition)). An overrun of a milestone's total
+sends the rest of that milestone back to planning. Neither budget grows during
+execution.
+
+#### Publication of a unit
 
 The workflow validates the staged task graph before publication and the
 committed graph after analysis. It uses the locked itree reader and NetworkX
@@ -218,15 +264,19 @@ not yet landed declare. It lands a file that no unit declares with a
 `Spec-Kit-Undeclared:` trailer. `tasks.md` must equal `HEAD` with the bound
 boxes checked, or `HEAD` plus the bound unit's section. The commit carries
 `Spec-Kit-Tasks:` and appends the unit, its tasks and its SHA to `units.jsonl`.
-Then the graph pushes and returns to `execute` for the next unit. The agent receives
+When the unit completes its milestone, or the run's assignment ends, the graph
+pushes. Otherwise the push step reports the milestone and the units that it
+waits for, and pushes nothing. The graph then returns to `execute` for the next
+unit. The agent receives
 the results of the checks assigned to that boundary. A
 route with no task list (`bug`, `research`, `design-source`, `source`,
 `diagnose`) lands its work as one unit. When a commit or push step fails its
 checks, the run stops at that step; the worker corrects the same unit,
 stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
-step again. At a failed `git-push-execute`, the resume replaces the
-unpublished unit commit with one that holds the staged correction of the
-unit's paths, through the commit hook, before it merges and pushes (spec 002,
+step again. At a failed `git-push-execute`, the resume replaces the last
+unpublished unit commit with one that holds the staged correction, limited to
+the paths of the milestone's landed units, through the commit hook, before it
+merges and pushes (spec 002,
 Push-check correction). Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
@@ -241,7 +291,7 @@ to the driver; diagnostics remain unfiltered. The environment setting is
 separate from the editable-directory capability.
 
 A worker does not change the acceptance of a unit and does not divide a
-unit. A unit that does not land after a large effort goes to
+unit. A unit that does not land within its budget goes to
 [Task decomposition](#task-decomposition).
 
 The shared hook implementation and the workflow source must be installed
@@ -812,7 +862,13 @@ Read the original request in .specify/workflows/runs/RUN_ID/request.md and the
 rules, specification and source at its starting revision. Compare the current
 plan with that authority and the reviewed specification. Check that the proposed
 units deliver the requested behavior and that each can pass its acceptance
-checks when it lands. Apply "Execution order check" and "Review findings" in
+checks when it lands. Check that each milestone has a deliverable that a person
+can inspect and that shows the purpose of the work, that the budgets are
+realistic, and that planning is complete: no task plans, specifies or decides,
+in this repository or another, each cross-repository task links to a fully
+specified milestone, and nothing from the request is dropped rather than
+assigned to a version. Apply "Execution order check", "Milestones and budgets",
+"Complete planning" and "Review findings" in
 ~/ai/spec-kit/workflows/README.md. Derive the scope from the actual consumers
 and acceptance checks, including those outside FEATURE.
 Return the execution order evidence and findings table. Return repair for any
@@ -839,9 +895,10 @@ A missing provider, a cycle or a provider that cannot land in time is a
 holding finding in planning and at least HIGH in artifact analysis. A later
 issue naming the work does not make it available. Correct the order or unit
 boundaries at their owner, preserving the full acceptance and completed work.
-A missing provider is corrected by adding the task that provides it, in
-another repository through the routing task of
-[Native Git checkpoints](#native-git-checkpoints), never by a wait in prose.
+A missing provider is corrected by adding the task that provides it, never by
+a wait in prose. When another repository provides it, the correction specifies
+the milestone there and links the local task to it, as
+[Native Git checkpoints](#native-git-checkpoints) states.
 For `owner-sdd`, compare every required capability with the declared itree
 prerequisites. The graph check can only see edges the planner recorded.
 The converse holds too: each declared prerequisite names the capability that
@@ -879,8 +936,10 @@ reset an exhausted counter by inventing a new work-unit identity.
 
 ## Task decomposition
 
-A unit of a feature's task list that an implementer cannot land after a large
-effort is too large. The implementer does not divide it. At the `execute`
+A unit of a feature's task list that an implementer cannot land within its
+budget is too large. In a list with no budgets, a unit is too large when two
+materially different approaches did not land it. The implementer does not divide
+it. At the `execute`
 gate of [owner-sdd](owner-sdd.yml) it writes `too-large-TASKS.md` in the run
 directory (`TASKS` is the task IDs of the unit joined by commas): the unit
 and its acceptance word for word, each approach tried, the path of each
@@ -1004,7 +1063,7 @@ An acceptance that is only hard has no flaw. Return planning_flaw.
 Otherwise write the part Subtasks: an ordered list in the task format of
 speckit-tasks. Each subtask has:
 - a new ID that the task list does not use, and the words "from TASKS";
-- its exact paths and its prerequisites;
+- its exact paths, its prerequisites and its budget of at most 4 hours;
 - its acceptance: one check that passes or fails, and the private just
   recipe that runs it at the commit;
 - why it lands alone: with only this subtask and its prerequisites
@@ -1013,9 +1072,9 @@ speckit-tasks. Each subtask has:
   or the lemma that it proves.
 The cut follows the diagnosis. Several concerns give one subtask for each
 concern. An unproved prerequisite or a missing interface becomes the first
-subtask, with its own acceptance; when another repository owns it, that
-subtask files or links the receiving feature there and is accepted on its
-delivered result. A research unknown gives first a bounded
+subtask, with its own acceptance; when another repository owns it, write its
+specification and milestone there now, and make the subtask link to that
+milestone and accept its delivered result. A research unknown gives first a bounded
 investigation whose acceptance is a decided question with its evidence, and
 then the remainder with the original acceptance; when the remainder is still
 too large it is decomposed again after the investigation lands. The step at
@@ -1024,7 +1083,9 @@ first subtask removes its cause. Use the fewest subtasks that isolate the
 difficulty. A subtask is not "part 1" of the unit, a list of files, or the
 unit under a new name. No subtask adds a requirement that the unit did not
 have. The acceptance of the last subtask includes the original acceptance,
-word for word.
+word for word. When TASKS is the word unit, also write the milestone of the new
+task list: its heading and its Deliverable, Inspect and Acceptance lines, in
+the format of "Milestones and budgets" in this runbook, for the whole work.
 
 Then write the part Composition. Assume that the acceptance of every
 subtask holds. Derive the original acceptance clause by clause: for each
@@ -2392,9 +2453,12 @@ report or status that names a check the agent will make later, with no event
 that it started, fails review: the check is unfinished work.
 
 A need that a task can meet is never a blocker. Data, an install, a tool or
-connector, a review, a missing specification and work in any of the owner's
-repositories become tasks of the plan, as
-[Native Git checkpoints](#native-git-checkpoints) states; a review whose rack
+connector, a review and implementation in any of the owner's repositories
+become tasks of the plan, as
+[Native Git checkpoints](#native-git-checkpoints) states; a missing
+specification or decision is written in the planning stage, in the repository
+that owns it, from the specifications, issues, history and transcripts; a
+review whose rack
 route is unavailable takes the subagent route of
 [Reviewer invocation](#reviewer-invocation). A genuinely unmet external
 dependency, one that no task in the owner's repositories and no agent can
@@ -2488,6 +2552,47 @@ A Spec Kit constitution should normally include:
   timeout for the send is not a question until the send exists and has been seen to hang.
   This rule covers what the app does for its users. The timing of the feedback loop is a
   concern of work on the repository: see *Feedback-loop specification* and *Timing history*.
+- **Complete planning.** All planning ends before implementation starts, in every
+  repository of the owner that the work needs. Planning writes the interface, the
+  specification and the milestone in the repository that owns them, and links to them
+  directly. An implementation task never says to plan, specify or decide something, here or
+  elsewhere, and an implementer never declares a blocker for a missing specification. E.g.
+  "Agree the API with the storage repository" => the storage repository's specification
+  states the operation, its contract and its milestone, and the local task consumes that
+  milestone's result. Work in a repository that only consumes the core is limited to what
+  proves the core's contracts until those contracts are proved.
+- **Versions and milestones.** The roadmap is a sequence of versions (v1, v2, v3), each
+  divided into milestones, each divided into tasks. Write the complete specification first,
+  from the general concept and a survey of the existing systems, then assign each item to a
+  version. Version 1 is not the wish list: it proves the core, the separation of the parts
+  and the claims of the constitution on some real, nontrivial cases. An item that does not
+  fit moves to a later version; it is never dropped, and its assignment is recorded.
+- **General concept first.** Specify the most general notion that the domain has, then each
+  special case with only the operations that need its extra hypothesis. A survey of existing
+  implementations shows which operations are needed. It does not limit the definition to
+  what those implementations support.
+- **Separation by contract.** Agents with separate roles (specification or formalization,
+  core, extensions) work in separate sandboxes and meet only at a written contract. Each
+  part is a black box to the others: what one part needs from another is in the contract, so
+  that no implementer reads another part's code. The strongest agents plan the work and
+  build the core, the contracts and the tests first, until weaker agents can do the long
+  tail safely inside that structure.
+- **Honest partial coverage.** The contract lets an implementer declare the exact extent
+  that it covers and what is in progress. The uncovered remainder stays an open obligation
+  that the same or another implementer can meet. A static report lists the open
+  obligations. A gap that is known before the program runs is never first seen as a runtime
+  error.
+- **Tests as trust.** Trust between parts comes from an independent test suite, not from
+  code inspection or from the implementer's report. The planner writes the suite before the
+  implementation, from statements that are true in the domain itself and that a domain
+  expert can read as true. It covers many combinations of cases. It is only extended, never
+  changed to fit an implementation, and implementers cannot write to it. A false declaration
+  then shows in the test output. (`procedure-enforcement`, *Trust and independent
+  judgement*.)
+- **Requirements record.** The repository has a document of the owner's requirements,
+  examples and reasons, paraphrased, linked from the constitution. A requirement that the
+  owner states in a conversation enters it before the work continues, and each entry traces
+  to a specification clause and a task or a version.
 - **Platform scope.** Multiple platforms only when explicitly requested.
 - **Logging.** Detailed application logging from the start. Test runs produce durable logs
   you can review historically.

@@ -91,7 +91,11 @@ reviewable, and linked as the prerequisite source for tasks.
 
 
 If a plan leaves the implementer to decide the milestone, scope, dependency graph,
-acceptance criteria, or proof burden, the plan is not ready.
+acceptance criteria, or proof burden, the plan is not ready. The same holds when it sends
+the implementer to plan or specify something in another repository. All planning, in every
+repository of the owner that the work needs, ends before implementation starts
+([Constitution defaults](../../../spec-kit/workflows/README.md#constitution-defaults),
+*Complete planning*).
 
 ## Plan Tier and the Plan Tree
 

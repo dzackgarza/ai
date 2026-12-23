@@ -111,17 +111,18 @@ steps:
       of unit {{ inputs.task_ids }}, at the position of that unit and in the reviewed order. When no task IDs are
       bound, the run has no task list: create {{ inputs.feature_directory }}/tasks.md holding only the reviewed
       subtasks in the reviewed order, with the acceptance of the whole work, word for word as decomposition.md states
-      it, as the acceptance of the last subtask. Use the task format of speckit-tasks. Copy each subtask word for
-      word from the reviewed text: its ID, its paths, its prerequisites, its acceptance check and the private just
-      recipe that runs it. Each subtask is one commit unit. Keep the acceptance of the original unit word for word
-      in the task list as the acceptance of the last subtask, in addition to that subtask''s own check, so the original
-      acceptance is still checked when the group completes. Use itree v1 records. Retain incoming prerequisites,
-      update order fields and redirect every reference to a replaced ID to the last subtask, including qualified
-      references in other local task lists. Preserve every other task, its relative order, specification, plan and
-      acceptance. Stage only affected task lists; confirm with git diff --cached --name-only that nothing else is
-      staged, and leave the implementer''s partial work unstaged in the working tree. Write the commit message to
-      commit-message.txt in this run''s directory: the unit, the diagnosed difficulty and the subtask IDs. Do not
-      commit or push: the workflow does. Then select written.'
+      it, as the acceptance of the last subtask, below one milestone heading that states that work. Use the task
+      format of speckit-tasks. Copy each subtask word for word from the reviewed text: its ID, its paths, its budget,
+      its prerequisites, its acceptance check and the private just recipe that runs it. Each subtask is one commit
+      unit. Keep the acceptance of the original unit word for word in the task list as the acceptance of the last
+      subtask, in addition to that subtask''s own check, so the original acceptance is still checked when the group
+      completes. Use itree v1 records. Retain incoming prerequisites, update order fields and redirect every reference
+      to a replaced ID to the last subtask, including qualified references in other local task lists. Preserve every
+      other task, its relative order, specification, plan and acceptance. Stage only affected task lists; confirm
+      with git diff --cached --name-only that nothing else is staged, and leave the implementer''s partial work
+      unstaged in the working tree. Write the commit message to commit-message.txt in this run''s directory: the
+      unit, the diagnosed difficulty and the subtask IDs. Do not commit or push: the workflow does. Then select
+      written.'
     options:
     - written
     - reject

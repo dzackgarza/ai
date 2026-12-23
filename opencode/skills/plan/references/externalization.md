@@ -123,7 +123,7 @@ Before creating GitHub objects, the source plan must fix:
 - for a PR being opened now by the executing session: its claim set — the issues or
   subtree it closes or only references. Future work carries no claim sets; those are
   derived at pickup time (see PR Grouping above);
-- explicit non-goals and deferred work.
+- explicit non-goals, and the later version to which each deferred item is assigned.
 
 Do not let test IDs, commands, filenames, commits, labels, green checks, issue
 numbers, or artifact names stand in for obligations. They are evidence pointers
@@ -173,7 +173,8 @@ When scaffolding a project roadmap with the user, proceed top-down:
 2. Collect concrete end-to-end stories from real usage sessions.
 3. Cluster those stories into ordered roadmap branches.
 4. Cut milestone-sized subtrees by asking what smallest coherent delivery is useful.
-5. Drill into only the active or next milestone subtree.
+5. Specify every milestone subtree in full and assign each one to a version (v1, v2, ...).
+   Divide the milestones of the version to be implemented into tasks.
 6. Define feature/story nodes and proof obligations.
 7. Split only the parts that need implementation tracking.
 8. Create issues/sub-issues for the accepted tree.

@@ -49,6 +49,15 @@ def task_document(issue, rows):
     return "\n".join([*lines, "<!-- itree-task-document:v1:end -->", ""])
 
 
+def with_milestone(document, budget="2h"):
+    return re.sub(r"(?m)^(Paths: .+)$", rf"\1\nBudget: {budget}", document).replace(
+        "### Unit 1:",
+        "## Milestone v1.1: Read the files\nDeliverable: The written files\n"
+        "Inspect: cat first/a.txt\nAcceptance: just _milestone-one\n### Unit 1:",
+        1,
+    )
+
+
 def fixture_commission(
     *,
     investigation_run,
@@ -1290,6 +1299,142 @@ class TaskBoundCommitTest(unittest.TestCase):
                 self.assertIn(f"{feature}/tasks.md", check.stderr)
                 for task in affected:
                     self.assertIn(task, check.stderr)
+
+    def test_task_list_declares_inspectable_bounded_milestones(self):
+        feature = "specs/001-fixture"
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.native_run(feature)
+        path = self.workspace / feature / "tasks.md"
+
+        def validate(candidate):
+            path.write_text(candidate)
+            return subprocess.run(
+                ["python3", str(HELPER), "validate-tasks"],
+                cwd=self.workspace,
+                env={**self.env, "SPECKIT_GIT_RUN": run.name},
+                capture_output=True,
+                text=True,
+            )
+
+        planned = with_milestone(TASKS)
+        split = planned.replace(
+            "### Unit 2: T002",
+            "## Milestone v1.2: Read both\nDeliverable: Both files\n"
+            "Inspect: cat second.txt\nAcceptance: just _milestone-two\n### Unit 2: T002",
+        )
+        rows = [
+            (f"T{index:03}", " ", f"file{index}", [], "Write it", "Read it")
+            for index in range(1, 14)
+        ]
+        for candidate in (TASKS, planned, split):
+            check = validate(candidate)
+            self.assertEqual(check.returncode, 0, check.stderr)
+        for candidate, reason in (
+            (planned.replace("Inspect: cat first/a.txt\n", ""), "v1.1 does not declare Inspect"),
+            (planned.replace("Budget: 2h", "Budget: 9h", 1), "Unit 1 needs a line `Budget"),
+            (planned.replace("Budget: 2h\n", "", 1), "Unit 1 needs a line `Budget"),
+            (split.replace("Milestone v1.2", "Milestone v1.1"), "Repeated milestone v1.1"),
+            (
+                TASKS.replace("### Unit 2: T002", split.split("second.txt\n")[0].split("## ")[-1]),
+                "",
+            ),
+            (with_milestone(task_document(1, rows), "4h"), "plans 52h"),
+        ):
+            with self.subTest(reason=reason):
+                check = validate(candidate)
+                self.assertEqual(check.returncode, 1, check.stdout)
+                self.assertIn(reason, check.stderr)
+
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        path.write_text(planned)
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Declare the milestone")
+        self.assertIn("declares no milestone", validate(TASKS).stderr)
+        self.git("rm", "-q", "--cached", str(path))
+        self.git("commit", "-qm", "Withdraw the task list")
+        self.assertIn("declares no milestone", validate(TASKS).stderr)
+        self.assertEqual(validate(planned).returncode, 0)
+
+    def test_milestone_push_publishes_its_units_together(self):
+        feature = "specs/014-milestone"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            with_milestone(
+                task_document(
+                    15,
+                    [
+                        ("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt"),
+                        ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+                    ],
+                )
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the milestone feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        planned = self.git("rev-parse", "HEAD")
+        self.refuse_unnormalized_lint()
+        run = self.native_run(feature)
+
+        def land(task, name, text, verdict):
+            self.commission_for_feature(feature, tasks=(task,))
+            result, unit = self.flow("bind", run.name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual((unit["budget"]["milestone"], unit["budget"]["hours"]), ("v1.1", 2.0))
+            (self.workspace / name).parent.mkdir(exist_ok=True)
+            (self.workspace / name).write_text(text)
+            path.write_text(path.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
+            self.git("add", name, str(path))
+            (run / "commit-paths.txt").write_text(name + "\n")
+            (run / "commit-message.txt").write_text(f"Land {task}\n")
+            _, state = self.flow("next", run.name)
+            return self.flow("advance", run.name, state["occurrence_id"], verdict)
+
+        def hosted():
+            return self.git("--git-dir", str(self.hosted), "rev-parse", "main")
+
+        result, state = land("T001", "lint/a.txt", "unnormalized\n", "task_done")
+        self.assertEqual(result.returncode, 0, state)
+        first = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(first, planned)
+        self.assertEqual(hosted(), planned)
+
+        result, state = land("T002", "use.txt", "use\n", "executed")
+        self.assertEqual(state["current_step_id"], "git-push-execute", state)
+        self.assertEqual(hosted(), planned)
+
+        (self.workspace / "lint/a.txt").write_text("normalized\n")
+        self.git("add", "lint/a.txt")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, state)
+        self.assertEqual(hosted(), self.git("rev-parse", "HEAD"))
+        self.assertEqual(self.git("rev-parse", "HEAD^"), first)
+        self.assertEqual(self.git("show", "HEAD:lint/a.txt"), "normalized")
+
+    def test_bound_unit_over_its_budget_is_visible(self):
+        feature = "specs/001-fixture"
+        path = self.workspace / feature / "tasks.md"
+        path.write_text(with_milestone(TASKS))
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Declare the milestone")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(feature)
+        self.flow("bind", run.name)
+        _, state = self.flow("next", run.name)
+        self.assertNotIn("over_budget", state)
+        binding = json.loads((run / "binding.json").read_text())
+        binding["budget"]["bound_at"] -= 3 * 3600
+        (run / "binding.json").write_text(json.dumps(binding) + "\n")
+        _, state = self.flow("next", run.name)
+        self.assertEqual(
+            state["over_budget"],
+            {"hours_since_binding": 3.0, "budget_hours": 2.0, "result": "task_too_large"},
+        )
 
     def test_grouped_returned_work(self):
         feature = "specs/004-returned"

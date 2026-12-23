@@ -171,6 +171,21 @@ from drift more probable.
   shared account that has left the external facts. Each review state starts
   from a fresh context, reads the external record, and forms its account
   before it reads any other agent's account.
+- **Trust the tests, not the implementer.** No design stops an implementer from
+  making a false declaration. Where parties meet at a contract, trust comes from
+  an independent suite of statements that are true in the domain itself. The
+  suite is written before the implementation, covers many combinations of cases
+  and is only extended. A false declaration then fails in its output. The
+  parties are black boxes to each other: none reads another's code to decide
+  whether to trust it. (A review of an author's own contribution is a separate
+  guard and stays.)
+- **Test gaming is impossible by structure.** An implementer cannot write to the
+  tests, and does not see the code on the other side of the contract. A rule
+  that asks it not to game the tests is not a control.
+- **Partial work has an honest form.** The contract lets a party declare the
+  exact extent that it covers and what is in progress. The remainder stays a
+  visible open obligation that a static report lists. An implementer that must
+  choose between "complete" and nothing will claim "complete".
 
 ## Repair procedure
 

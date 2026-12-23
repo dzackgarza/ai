@@ -98,7 +98,8 @@ user-story phases below apply to software assignments.
    - If research.md exists: Extract decisions for setup tasks
    - Generate tasks organized by user story (see Task Generation Rules below)
    - Record prerequisites for each task, including work in other features, in its `prerequisites` field
-   - Turn every need into a task: data, an install, a tool or connector, a review, a missing specification or work in another repository that no task meets yet becomes a task that addresses it, listed as a prerequisite (see Task Generation Rules)
+   - Turn every need into a task: data, an install, a tool or connector, a review or implementation in another repository that no task meets yet becomes a task that addresses it, listed as a prerequisite. A missing specification or decision returns to planning and is written now, never made a task (see Task Generation Rules)
+   - Group the units into milestones, each with a deliverable that a person can inspect, and give each unit a budget
    - Create parallel execution examples per user story
    - Validate task completeness (each user story has all needed tasks, independently testable)
 
@@ -172,15 +173,21 @@ The tasks.md should be immediately executable - each task must be specific enoug
 **One unit is one commit.** A unit is one task, or tasks so tightly coupled that they land
 together. For `owner-sdd`, use the itree v1 format in the shared runbook,
 [Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints).
-Use `### Unit <n>: <task IDs>`, then `Paths: <path or glob>, ...`, then each
+Group the units below `## Milestone <version>.<n>: <result>` headings with their
+`Deliverable:`, `Inspect:` and `Acceptance:` lines
+([Milestones and budgets](../../../spec-kit/workflows/README.md#milestones-and-budgets)).
+Use `### Unit <n>: <task IDs>`, then `Paths: <path or glob>, ...`, then
+`Budget: <hours>h` (at most 4 for a unit and 48 for a milestone), then each
 complete task record with its checkbox. Keep labels and file
 paths in the description. Give each task explicit prerequisites. Use qualified
 references across features. The `prerequisites` field is the only statement of
 order; a description or acceptance states no order or wait of its own. A need
-that no task meets yet (data, an install, a tool or connector, a review, a missing
-specification, work in another repository) is a task that addresses it. Work in
-another repository is a local task that files or links the receiving feature in that
-repository's issue tree and is accepted on that feature's delivered result. A version
+that no task meets yet (data, an install, a tool or connector, a review, implementation
+in another repository) is a task that addresses it. A missing specification, interface or
+decision is never a task: write it now, in the repository that owns it. Implementation in
+another repository is a local task that links to a fully specified milestone there and is
+accepted on that milestone's delivered result. No task tells its implementer to plan,
+specify or decide. A version
 difference between sources is a reconciliation task, not a condition on using them.
 Acceptance uses the evidence that decides the question: where documented source, a
 published interface or the code decides it, a task adds no runtime, live-install,
@@ -192,13 +199,14 @@ the plan could address. See the runbook,
 [Native Git checkpoints](../../../spec-kit/workflows/README.md#native-git-checkpoints).
 The first ready unit in list order binds. Each
 task names its acceptance check and the private `just` recipe that runs it at the unit's
-commit. Each milestone names the same for its push. The implementing agent cannot change
+commit. Each milestone names the same for its push, which happens when its last unit
+lands. The implementing agent cannot change
 these and cannot commit; write them so that a unit lands whole. See `AGENTS.global.md`,
 *Git delivery*.
 
 **CRITICAL**: Tasks MUST be organized by user story to enable independent implementation and testing.
 
-**Tests are OPTIONAL**: Only generate test tasks if explicitly requested in the feature specification or if user requests TDD approach.
+**Acceptance tests come first**: planning writes the acceptance tests of each unit and milestone before implementation, and implementers do not change them (`AGENTS.global.md`, *Git delivery*). Generate further test tasks only if the feature specification or the user requests them.
 
 ### Checklist format for software outside owner-sdd
 

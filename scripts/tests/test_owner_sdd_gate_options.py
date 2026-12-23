@@ -7,7 +7,7 @@ import unittest
 import tempfile
 from pathlib import Path
 
-from test_task_bound_commits import fixture_commission, task_document
+from test_task_bound_commits import fixture_commission, task_document, with_milestone
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
@@ -538,7 +538,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         split = self.workspace / "specs/002-split"
         split.mkdir()
         (split / "tasks.md").write_text(
-            task_document(
+            with_milestone(task_document(
                 1,
                 [
                     ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
@@ -551,7 +551,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                         "Read the corrected source",
                     ),
                 ],
-            )
+            ))
         )
         self.git("add", "specs")
         directory = self.workspace / ".specify/workflows/runs" / decomposition

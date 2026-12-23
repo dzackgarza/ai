@@ -59,6 +59,7 @@ touch — that is the implementer's job and is no more auditable than the commit
 - Acceptance criteria:
 - Proof / verification:
 - Commit boundary:
+- Budget (hours):
 
 ## System-Level Validation
 - Real boundary checks:
@@ -89,4 +90,6 @@ the failing proof, confirm it fails for the intended reason, implement narrowly,
 same proof, then run the relevant system gate.
 
 Tasks should be assignment-sized: small enough for a focused implementation pass, but not
-so small that they track typing, file touching, classification, or environment trivia.
+so small that they track typing, file touching, classification, or environment trivia. A
+task is one commit and fits in a few hours, counted as continuous work. State its budget. A task that
+passes its budget is decomposed or planned again, not extended.

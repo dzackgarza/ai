@@ -20,13 +20,14 @@ work decomposition:
 
 ```markdown
 ## Milestones
-### <Milestone name>
+### <Version>.<n> <Milestone name>
 - Result:
+- How a person inspects it:
 - Dependencies:
 - Acceptance:
 - Verification:
 - Stop conditions:
-- Spawns child plan: <yes + intended child plan key, or no>
+- Child plan: <link to the completed child plan, or none>
 ```
 
 ## Milestones
@@ -41,11 +42,18 @@ story-shaped node bodies.
 
 A milestone must state:
 
-- the result that will exist at the end;
+- the usable result that will exist at the end, and how a person inspects it;
+- its version (v1, v2, ...);
 - what it blocks or depends on;
 - which work can happen in parallel;
 - how integration is verified;
 - what observable evidence proves it is complete.
+
+A milestone fits in two days and each of its tasks in a few hours, counted as continuous
+work ([Milestones and budgets](../../../../spec-kit/workflows/README.md#milestones-and-budgets)).
+Split a larger one. Put the milestones that prove the core and its central claims first and
+the long tail last. Version 1 is not a wish list. Work that does not fit a version moves to
+a later version; it is not dropped.
 
 Use a prototyping milestone when requirements depend on unknown library, runtime, UI, API,
 or proof behavior. A prototype must be additive, bounded, and tied to a promotion or
@@ -82,7 +90,9 @@ implementation could still satisfy is decoration, not direction; cut it or sharp
 Mark each milestone or phase too complex to expand inline as one that must spawn its own
 child plan at a closer-to-implementation tier. Do not expand it here. Record the intended
 child plan key so the tree link exists before the child is written. The roadmap stays the
-parent the child points back to.
+parent the child points back to. Write every child plan, in each repository of the owner that
+the work needs, before implementation starts. A child plan is never a task for an
+implementer.
 
 ## Altitude check (roadmap-specific)
 
