@@ -6,6 +6,7 @@ import Dispatch
 import Investigation
 import Occurrence
 import Reap
+import Driver
 import Cycle
 import Disk
 import Hourly
@@ -146,6 +147,7 @@ def main : List String → IO UInt32
   | "investigation" :: arguments => OpenMath.Investigation.main arguments
   | "occurrence" :: arguments => OpenMath.Occurrence.main arguments
   | "reap" :: arguments => OpenMath.Reap.main arguments
+  | "driver" :: arguments => OpenMath.Driver.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

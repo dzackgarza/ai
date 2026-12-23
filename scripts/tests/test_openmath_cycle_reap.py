@@ -1,7 +1,5 @@
-import ast
 import json
 import os
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -11,10 +9,12 @@ import unittest
 from datetime import UTC, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Self
 
 SCRIPT = Path(__file__).resolve().parents[1] / "openmath-cycle-reap"
 FLOW = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
+RESULTS_REPOSITORY, RESULTS_ISSUE = "dzackgarza/openmath-status", 7
 LANE_REPOSITORIES = ["valid", "timeout", "malformed", "unreadable", "new", "disk", "bad-chat", "ambiguous"]
 LANE_PROVIDER = f"""import json, sys
 from pathlib import Path
@@ -78,7 +78,7 @@ def executable(path: Path, body: str) -> Path:
     return path
 
 
-def meter(root: Path, week: float, reset_at: str) -> list[str]:
+def meter(root: Path, week: float, reset_at: str) -> Path:
     """The provider meter with one fixed reading, in the form `openmath-status meter` prints."""
     reading = {
         "captured_at": datetime.now(UTC).isoformat(),
@@ -99,14 +99,10 @@ def meter(root: Path, week: float, reset_at: str) -> list[str]:
         ],
     }
     (root / "meter.json").write_text(json.dumps(reading))
-    return [
-        str(
-            executable(
-                root / "openmath-status-meter",
-                f"print(open({str(root / 'meter.json')!r}).read())\n",
-            )
-        )
-    ]
+    return executable(
+        root / "openmath-status-meter",
+        f"print(open({str(root / 'meter.json')!r}).read())\n",
+    )
 
 
 def actionable_fleet(root: Path) -> tuple[Path, Path]:
@@ -130,6 +126,55 @@ def actionable_fleet(root: Path) -> tuple[Path, Path]:
         f"target.write_text({json.dumps(allocations)!r})\n",
     )
     return lanes, flow
+
+
+def driver(*argv: str, tools: Path | None = None) -> subprocess.CompletedProcess[str]:
+    env = dict(os.environ)
+    env["no_proxy"] = env["NO_PROXY"] = "127.0.0.1,localhost"
+    if tools is not None:
+        env["PATH"] = str(tools) + os.pathsep + env["PATH"]
+    return subprocess.run(
+        [str(FLOW), "driver", *argv], capture_output=True, text=True, timeout=120, env=env
+    )
+
+
+def wake(
+    settings: dict,
+    checkout: Path,
+    lanes: Path,
+    flow: Path,
+    state_dir: Path,
+    ai: Path,
+    github: "IssueCommentsServer | None" = None,
+) -> SimpleNamespace:
+    """Run one wake against stand-in commands, a token provider with a fixed token, and a results issue."""
+    root = state_dir.parent
+    tools = root / "tools"
+    tools.mkdir(exist_ok=True)
+    executable(tools / "gh", "print('fixture-token')\n")
+    argv = [
+        "wake",
+        "--checkout", str(checkout),
+        "--lanes-script", str(lanes),
+        "--speckit-flow", str(flow),
+        "--state-dir", str(state_dir),
+        "--ai-checkout", str(ai),
+        "--opencode", str(settings.get("opencode", root / "no-session")),
+        "--meter", str(settings.get("meter", root / "no-meter")),
+        "--results-repository", RESULTS_REPOSITORY,
+        "--results-issue", str(RESULTS_ISSUE),
+    ]
+    for name in ("session_limit", "command_limit"):
+        if name in settings:
+            argv += ["--" + name.replace("_", "-"), str(settings[name])]
+    if github is None:
+        with IssueCommentsServer(RESULTS_REPOSITORY, RESULTS_ISSUE) as unread:
+            done = driver(*argv, "--github-api", unread.url, tools=tools)
+    else:
+        done = driver(*argv, "--github-api", github.url, tools=tools)
+    if done.returncode != 0:
+        raise RuntimeError(done.stderr)
+    return SimpleNamespace(**json.loads(done.stdout))
 
 
 class IssueCommentsServer:
@@ -238,18 +283,6 @@ class IssueCommentsServer:
 
 
 class WakePolicyTest(unittest.TestCase):
-    """Exercise the decisions and journal in isolation, without loading command adapters."""
-
-    @classmethod
-    def setUpClass(cls):
-        names = {"record", "read_json", "attempt", "checkpoint", "clip_tail", "driver_allowed",
-                 "meter_result", "preflight_actionable", "assert_drained"}
-        tree = ast.parse(SCRIPT.read_text())
-        tree.body = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
-                     or isinstance(n, ast.FunctionDef) and n.name in names]
-        cls.policy = {"COMMAND_LIMIT": 300}
-        exec(compile(tree, str(SCRIPT), "exec"), cls.policy)
-
     def test_observation_failure_is_local_to_repository_and_file(self):
         with tempfile.TemporaryDirectory() as tools:
             executable(Path(tools) / "openmath-status", LANE_PROVIDER)
@@ -273,77 +306,29 @@ class WakePolicyTest(unittest.TestCase):
         for name in ("valid", "disk", "new"):
             self.assertEqual(observed["owner/" + name]["lanes"], {".": []})
 
-    def test_only_authorized_host_and_unit(self):
-        allowed = self.policy["driver_allowed"]
-        group = "0::/user.slice/openmath-cycle.service"
-        config = 'openmath_host := "rack"'
-        self.assertTrue(allowed("rack", config, group))
-        self.assertFalse(allowed("rack", config, "0::/user.slice/test.service"))
-        self.assertFalse(allowed("rack", config, group + "/test.scope"))
-        self.assertFalse(allowed("other", config, group))
-        self.assertFalse(allowed("rack", config + "\n" + config, group))
-
-    def test_open_repair_or_task_is_actionable_without_any_agent(self):
-        decide = self.policy["preflight_actionable"]
-        projects = {"one": {"lanes": {".": []}}}
-        quiet = {"state": "not_ready"}
-        self.assertFalse(decide(projects, {"one": quiet}))
-        for field in ("repair", "head", "issue", "held_by"):
-            self.assertTrue(decide(projects, {"one": {**quiet, field: "outstanding"}}))
-        for bad in ({}, {"two": quiet}, {"one": {"state": "unknown"}}):
-            with self.assertRaises(ValueError):
-                decide(projects, bad)
-
     def test_interrupted_and_failed_attempts_are_preserved(self):
-        begin = self.policy["attempt"]
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            _, ai = ai_checkouts(root)
+            state_dir = root / "preflight"
+            lanes = executable(root / "openmath-lanes", "import sys\nsys.exit('denied')\n")
+            flow = executable(root / "speckit-flow", "raise SystemExit(1)\n")
             with self.assertRaisesRegex(RuntimeError, "denied"):
-                with begin(root, "wake") as event:
-                    self.policy["checkpoint"](root, event, "meter")
-                    current = next((root / "wakes").glob("*.pending"))
-                    self.assertEqual(json.loads(current.read_text())["stage"], "meter")
-                    raise RuntimeError("denied")
-            history = root / "wakes"
+                wake({}, checkout, lanes, flow, state_dir, ai)
+            history = state_dir / "wakes"
             (history / "earlier.pending").write_text('{"outcome":"outstanding"}')
-            with begin(root, "drain") as event:
-                event["outcome"] = "drained"
+            cli = executable(root / "opencode", "print('{\"data\": []}')\n")
+            done = driver("drain", "--state-dir", str(state_dir), "--opencode", str(cli))
+            self.assertEqual(done.returncode, 0, done.stderr)
             rows = {item["outcome"]: item for path in history.glob("*.json")
                     for item in [json.loads(path.read_text())]}
             self.assertEqual(set(rows), {"failed", "interrupted", "drained"})
-            self.assertEqual(rows["failed"]["failure"], "denied")
-            self.assertEqual(rows["failed"]["stage"], "meter")
+            self.assertIn("denied", rows["failed"]["failure"])
+            self.assertEqual(rows["failed"]["stage"], "preflight")
             self.assertEqual(rows["interrupted"]["owner"], "engineer")
             self.assertFalse(list(history.glob("*.pending")))
-
-    def test_interrupt_does_not_prove_quiescence(self):
-        check = self.policy["assert_drained"]
-        owners = {"root", "child"}
-        check({"child": {"time": {"busy": 1, "idle": 2}}}, [], owners)
-        for sessions, automations in [
-            ({"child": {"time": {"busy": 3, "idle": 2}}}, []),
-            ({"new_child": {"time": {"busy": 1}}}, []),
-            ({"child": {}}, []),
-            ({}, [{"id": "auto", "sessionID": "child", "status": "paused"}]),
-        ]:
-            with self.assertRaises(RuntimeError):
-                check(sessions, automations, owners)
-
-    def test_measured_allowances_require_valid_evidence(self):
-        check = self.policy["meter_result"]
-        now = datetime(2026, 12, 18, tzinfo=UTC)
-        row = {"identifier": "OpenMath (7d)", "pct_used": 98}
-        reading = {"captured_at": now.isoformat(), "team": "team", "rows": [row]}
-        self.assertEqual(check(reading, now), "")
-        reset = (now + timedelta(hours=1)).isoformat()
-        exhausted = {"identifier": "budget", "pct_used": 100, "reset_at": reset}
-        self.assertIn(reset, check({**reading, "rows": [row, exhausted]}, now))
-        with self.assertRaises(ValueError):
-            check(reading, now + timedelta(hours=1))
-        for rows in ([], [row, row], [{**row, "pct_used": True}], [{**row, "pct_used": float("nan")}],
-                     [{**exhausted, "reset_at": None}]):
-            with self.assertRaises(ValueError):
-                check({**reading, "rows": rows}, now)
 
 
 class OpenMathCycleReapTest(unittest.TestCase):
@@ -414,9 +399,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
 """
                 )
                 cli.chmod(0o755)
-                reap = runpy.run_path(str(SCRIPT))["reap"]
-                reap.__globals__["OPENCODE"] = str(cli)
-                reap()
+                done = driver("reap", "--opencode", str(cli), "--state-dir", str(root / "preflight"))
+                self.assertEqual(done.returncode, 0, done.stderr)
                 calls = (root / "calls").read_text().splitlines()
                 self.assertEqual(
                     [call for call in calls if not call.startswith("GET ")],
@@ -478,15 +462,15 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "open(calls, 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
             )
             opencode.chmod(0o755)
-            namespace = runpy.run_path(str(SCRIPT))
-            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
-            namespace["wake"].__globals__["METER"] = meter(
+            settings = {}
+            settings["opencode"] = str(opencode)
+            settings["meter"] = meter(
                 root, 5.7, "2026-12-25T01:31:11Z"
             )
             snapshot_file.write_text(json.dumps(empty_snapshot))
             allocations_file.write_text(json.dumps(empty_allocations))
             _, ai = ai_checkouts(root)
-            report = namespace["wake"](checkout, lanes, flow, state_dir, ai)
+            report = wake(settings, checkout, lanes, flow, state_dir, ai)
             self.assertEqual(
                 (report.actionable, report.created_session, report.created_native_run),
                 (False, False, False),
@@ -514,7 +498,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             snapshot_file.write_text(json.dumps(actionable_snapshot))
             allocations_file.write_text(json.dumps(ready_allocations))
             calls.write_text("")
-            report = namespace["wake"](checkout, lanes, flow, state_dir, ai)
+            report = wake(settings, checkout, lanes, flow, state_dir, ai)
             self.assertEqual(
                 (report.actionable, report.created_session, report.created_native_run),
                 (True, True, False),
@@ -588,9 +572,9 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                     "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready'}}))\n"
                 )
                 flow.chmod(0o755)
-                namespace = runpy.run_path(str(SCRIPT))
-                report = namespace["wake"](
-                    checkout, lanes, flow, root / "preflight", ai
+                settings = {}
+                report = wake(
+                    settings, checkout, lanes, flow, root / "preflight", ai
                 )
                 head = git("rev-parse", "HEAD", cwd=ai)
                 if case in {"behind", "delivered"}:
@@ -628,9 +612,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         self.assertIn(
             "/home/dzack/ai/scripts/openmath-cycle-reap wake", service, service
         )
-        self.assertEqual(
-            runpy.run_path(str(SCRIPT))["AI_CHECKOUT"], Path("/home/dzack/ai")
-        )
 
     def test_each_wake_posts_its_result_where_it_can_be_read_off_the_host(self):
         """The cycle's allocations and step outcomes reach GitHub without anyone on the host.
@@ -643,7 +624,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         session, a wake posts every run that ended unshown, such as one left by a session before
         this version of the wake, so it appears without waiting for another cycle.
         """
-        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -823,24 +803,22 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "stem.with_name(stem.name + '.out').write_text('{\"outcome\": \"delivered\"}')\n"
             )
             opencode.chmod(0o755)
-            namespace = runpy.run_path(str(SCRIPT))
-            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
-            namespace["wake"].__globals__["METER"] = meter(
+            settings = {}
+            settings["opencode"] = str(opencode)
+            settings["meter"] = meter(
                 root, 5.7, "2026-12-25T01:31:11Z"
             )
-            publication = namespace["Publication"](
-                repository, issue, github.url, "fixture-token"
-            )
+            publication = github
             _, ai = ai_checkouts(root)
             state_dir = root / "preflight"
 
-            failed = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            failed = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertTrue(failed.published.startswith("failed: "), failed.published)
             self.assertEqual(github.comments, [])
 
-            first = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            first = wake(settings, checkout, lanes, flow, state_dir, ai, publication)
             self.assertEqual(len(github.comments), 2)
             self.assertEqual(first.published, github.comments[1]["html_url"])
             carried = github.comments[0]["body"]
@@ -871,7 +849,7 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             for hidden in ("0ld00000", "07he0000", "pr10r000", "c4c1e000"):
                 self.assertNotIn(hidden, body)
 
-            namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            wake(settings, checkout, lanes, flow, state_dir, ai, publication)
             self.assertEqual(len(github.comments), 3)
             self.assertIn("### Cycle run `c4c1e002`", github.comments[2]["body"])
             self.assertNotIn("c4c1e001", github.comments[2]["body"])
@@ -888,20 +866,17 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 }
             }
             allocations_file.write_text(json.dumps(quiet))
-            report = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            report = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertFalse(report.actionable)
             self.assertEqual(len(github.comments), 4)
             self.assertIn("Session: none started", github.comments[3]["body"])
-            report = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            report = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertEqual((report.published, len(github.comments)), ("unchanged", 4))
 
-        script = runpy.run_path(str(SCRIPT))
-        self.assertEqual(script["RESULTS_REPOSITORY"], repository)
-        self.assertGreater(script["RESULTS_ISSUE"], 0)
 
     def test_a_session_past_the_turn_limit_is_stopped_and_its_result_posted(self):
         """A cycle session ends within the turn limit, so its result posts and the next cycle can start.
@@ -912,7 +887,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         OpenCode API regardless of title or busy state, deletes their unfinished automations,
         preserves unrelated sessions, posts the result with how the session ended, and fails.
         """
-        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -1034,20 +1008,18 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "    print(json.dumps(data[request]))\n"
             )
             opencode.chmod(0o755)
-            namespace = runpy.run_path(str(SCRIPT))
-            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
-            namespace["wake"].__globals__["METER"] = meter(
+            settings = {}
+            settings["opencode"] = str(opencode)
+            settings["meter"] = meter(
                 root, 5.7, "2026-12-25T01:31:11Z"
             )
-            namespace["wake"].__globals__["SESSION_LIMIT"] = 2
-            publication = namespace["Publication"](
-                repository, issue, github.url, "fixture-token"
-            )
+            settings["session_limit"] = 2
+            publication = github
             _, ai = ai_checkouts(root)
             started = time.monotonic()
             with self.assertRaisesRegex(RuntimeError, "past the 2-second turn limit"):
-                namespace["wake"](
-                    checkout, lanes, flow, root / "preflight", ai, publication
+                wake(
+                    settings, checkout, lanes, flow, root / "preflight", ai, publication
                 )
             self.assertLess(time.monotonic() - started, 30)
             for pid in (root / "session.pids").read_text().split():
@@ -1073,7 +1045,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "Session: failed: ran past the 2-second turn limit",
                 github.comments[0]["body"],
             )
-            self.assertEqual(runpy.run_path(str(SCRIPT))["SESSION_LIMIT"], 60 * 60)
 
     def test_a_wake_whose_measurement_fails_posts_the_failure_once(self):
         """A wake that cannot measure the fleet still posts why, so a failing cycle is not silent.
@@ -1081,7 +1052,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         The failure is posted once; later wakes that fail the same way post nothing new, and the
         next wake that measures posts again.
         """
-        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -1100,15 +1070,13 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             flow = root / "speckit-flow"
             flow.write_text(f"#!{sys.executable} -IS\nraise SystemExit(1)\n")
             flow.chmod(0o755)
-            namespace = runpy.run_path(str(SCRIPT))
-            publication = namespace["Publication"](
-                repository, issue, github.url, "fixture-token"
-            )
+            settings = {}
+            publication = github
             _, ai = ai_checkouts(root)
             state_dir = root / "preflight"
             for _ in range(2):
                 with self.assertRaisesRegex(RuntimeError, "chat list request failed"):
-                    namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+                    wake(settings, checkout, lanes, flow, state_dir, ai, publication)
             self.assertEqual(len(github.comments), 1)
             body = github.comments[0]["body"]
             self.assertIn("Session: none started: the measurement failed:", body)
@@ -1125,8 +1093,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
                 "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready', 'reason': 'no ready unit'}}))\n"
             )
-            report = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            report = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertFalse(report.actionable)
             self.assertEqual(len(github.comments), 2)
@@ -1141,7 +1109,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         with the reset time, once, starts no session and returns; with the second it runs its
         session.
         """
-        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -1156,30 +1123,28 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 root / "opencode",
                 f"import sys\nopen({str(sessions)!r}, 'a').write(sys.argv[1] + '\\n')\n",
             )
-            namespace = runpy.run_path(str(SCRIPT))
-            namespace["wake"].__globals__["OPENCODE"] = str(opencode)
-            publication = namespace["Publication"](
-                repository, issue, github.url, "fixture-token"
-            )
+            settings = {}
+            settings["opencode"] = str(opencode)
+            publication = github
             _, ai = ai_checkouts(root)
             state_dir = root / "preflight"
 
-            namespace["wake"].__globals__["METER"] = meter(
+            settings["meter"] = meter(
                 root, 98.2, "2026-12-25T06:05:17Z"
             )
-            before = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            before = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertTrue(before.created_session, before)
             self.assertEqual(sessions.read_text().splitlines(), ["run"])
             self.assertEqual(len(github.comments), 1)
 
             reset = (datetime.now(UTC) + timedelta(days=7)).isoformat()
-            namespace["wake"].__globals__["METER"] = meter(
+            settings["meter"] = meter(
                 root, 100.0906967956, reset
             )
-            refused = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            refused = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertEqual(
                 (refused.actionable, refused.created_session), (True, False), refused
@@ -1192,17 +1157,17 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 f"the meter gives its reset as {reset}.",
                 github.comments[1]["body"],
             )
-            again = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            again = wake(settings, checkout, lanes, flow, state_dir, ai, publication)
             self.assertEqual(
                 (again.created_session, again.published, len(github.comments)),
                 (False, "unchanged", 2),
             )
             self.assertEqual(sessions.read_text().splitlines(), ["run"])
 
-            namespace["wake"].__globals__["METER"] = meter(
+            settings["meter"] = meter(
                 root, 0.1, "2026-12-25T17:47:08Z"
             )
-            after = namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+            after = wake(settings, checkout, lanes, flow, state_dir, ai, publication)
             self.assertTrue(after.created_session, after)
             self.assertEqual(sessions.read_text().splitlines(), ["run", "run"])
             self.assertIn("Session: ended.", github.comments[2]["body"])
@@ -1214,7 +1179,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         bound. The wake stops the command, fails, and posts the failure with the waiting
         process and the holder of the lock.
         """
-        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -1255,16 +1219,14 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.addCleanup(holder.wait)
             self.addCleanup(holder.kill)
             self.assertEqual(holder.stdout.readline(), "held\n")
-            namespace = runpy.run_path(str(SCRIPT))
-            namespace["wake"].__globals__["OPENCODE"] = str(root / "no-session")
-            namespace["wake"].__globals__["COMMAND_LIMIT"] = 2
-            publication = namespace["Publication"](
-                repository, issue, github.url, "fixture-token"
-            )
+            settings = {}
+            settings["opencode"] = str(root / "no-session")
+            settings["command_limit"] = 2
+            publication = github
             _, ai = ai_checkouts(root)
             with self.assertRaises(RuntimeError):
-                namespace["wake"](
-                    checkout, lanes, flow, root / "preflight", ai, publication
+                wake(
+                    settings, checkout, lanes, flow, root / "preflight", ai, publication
                 )
             self.assertIsNone(holder.poll())
             self.assertEqual(len(github.comments), 1)
@@ -1277,7 +1239,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 body,
             )
             self.assertIn("other-run-holding-the-lock", body)
-            self.assertEqual(runpy.run_path(str(SCRIPT))["COMMAND_LIMIT"], 300)
 
     def test_a_wake_does_not_run_uncommitted_source(self):
         """The wake runs the scripts of the ai checkout only as a revision holds them.
@@ -1286,7 +1247,6 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         the lane snapshot nor the allocation, starts no session, posts the edited path and
         fails. With the file as committed, it measures.
         """
-        os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost"
         repository, issue = "dzackgarza/openmath-status", 7
         with (
             tempfile.TemporaryDirectory() as directory,
@@ -1320,15 +1280,13 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             (ai / "scripts/speckit-flow").write_text(
                 committed_flow + "DISCOVERY_PRUNES = {'.git', '.specify'}\n"
             )
-            namespace = runpy.run_path(str(SCRIPT))
-            namespace["wake"].__globals__["OPENCODE"] = str(root / "no-session")
-            publication = namespace["Publication"](
-                repository, issue, github.url, "fixture-token"
-            )
+            settings = {}
+            settings["opencode"] = str(root / "no-session")
+            publication = github
             state_dir = root / "preflight"
             lanes, flow = ai / "scripts/openmath-lanes", ai / "scripts/speckit-flow"
             with self.assertRaises(RuntimeError):
-                namespace["wake"](checkout, lanes, flow, state_dir, ai, publication)
+                wake(settings, checkout, lanes, flow, state_dir, ai, publication)
             self.assertFalse(
                 calls.exists(), calls.read_text() if calls.exists() else ""
             )
@@ -1338,8 +1296,8 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
                 github.comments[0]["body"],
             )
             (ai / "scripts/speckit-flow").write_text(committed_flow)
-            report = namespace["wake"](
-                checkout, lanes, flow, state_dir, ai, publication
+            report = wake(
+                settings, checkout, lanes, flow, state_dir, ai, publication
             )
             self.assertFalse(report.actionable, report)
             self.assertEqual(
@@ -1382,24 +1340,24 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
         ordered = list(requests)
         cases = (
             (None, None, None),
-            (ordered[0], (0, "", ""), json.JSONDecodeError),
-            (ordered[1], (0, "not JSON", ""), json.JSONDecodeError),
+            (ordered[0], (0, "", ""), "returned malformed JSON"),
+            (ordered[1], (0, "not JSON", ""), "returned malformed JSON"),
             (
                 ordered[1],
                 (1, '{"_tag":"SessionNotFoundError"}', "HTTP 404 Not Found\n"),
-                subprocess.CalledProcessError,
+                "failed with exit 1",
             ),
             (
                 ordered[4],
                 (1, '{"_tag":"AutomationNotFoundError"}', "HTTP 404 Not Found\n"),
-                subprocess.CalledProcessError,
+                "failed with exit 1",
             ),
-            (ordered[7], (0, "", ""), json.JSONDecodeError),
-            (ordered[6], (0, "", ""), json.JSONDecodeError),
+            (ordered[7], (0, "", ""), "returned malformed JSON"),
+            (ordered[6], (0, "", ""), "returned malformed JSON"),
             (
                 ordered[6],
                 (1, '{"_tag":"SessionNotFoundError"}', "HTTP 404 Not Found\n"),
-                subprocess.CalledProcessError,
+                "failed with exit 1",
             ),
         )
         for failed_request, failed_response, error in cases:
@@ -1429,14 +1387,13 @@ sys.exit(status)
 """
                 )
                 cli.chmod(0o755)
-                reap = runpy.run_path(str(SCRIPT))["reap"]
-                reap.__globals__["OPENCODE"] = str(cli)
+                done = driver("reap", "--opencode", str(cli), "--state-dir", str(root / "preflight"))
                 if error is None:
-                    reap()
+                    self.assertEqual(done.returncode, 0, done.stderr)
                     expected = ordered
                 else:
-                    with self.assertRaises(error):
-                        reap()
+                    self.assertEqual(done.returncode, 1, done.stderr)
+                    self.assertIn(error, done.stderr)
                     expected = ordered[: ordered.index(failed_request) + 1]
                 self.assertEqual((root / "calls").read_text().splitlines(), expected)
 

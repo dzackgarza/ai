@@ -76,7 +76,7 @@ Reductions that remain:
 
 | Duplicate or dead code | Locations | Route |
 | --- | --- | --- |
-| Process, launch, descendant closure, automation stop | `openmath-cycle-reap`, `repository-issue-cycle-reap` | The two files share behaviour and one identical function (`clean_env`). They become one Lean module in phase 5. |
+| Process, launch, descendant closure, automation stop | `openmath-cycle-reap`, `repository-issue-cycle-reap` | Ported: `Driver.lean` and `Reap.lean`. `Driver.lean` imports the option parser, the clock and the model name from `Reap.lean`. |
 | Legacy migration for two hard-coded root sessions, about 460 lines | `repository-issue-cycle-reap` 886-1345 | Live code: `repository-issue-cycle.timer` waits for the `assert-migrated` receipt (`just` line 548). Delete it, unported, when that receipt exists. |
 | Issue-URL parsing | `task_graph.py`, `git-stage.py`, `speckit-flow`, `hourly-implementation.py`, `openmath-cycle.py` | One Lean parser in phase 4. |
 | Delegation-chain walk | `openmath-cycle.py` 338-368, `speckit-flow` | One Lean function in phase 5. |
@@ -119,7 +119,11 @@ Acceptance for each program of phase 5:
 
 ## Repository issue cycle
 
-`Reap.lean` is the repository issue cycle program: `flow reap OPERATION` with the operations `reap`, `wake`, `inventory-legacy`, `stop-dispatch-legacy`, `retire-legacy` and `assert-migrated`. It reads the OpenCode server through `curl`, and takes its decisions from `Occurrence.lean`. `scripts/repository-issue-cycle-reap` is a forwarder to it, because `dotfiles/systemd/repository-issue-cycle.service` and the tests name that path.
+`Reap.lean` is the repository issue cycle program: `flow reap OPERATION` with the operations `reap`, `wake`, `inventory-legacy`, `stop-dispatch-legacy`, `retire-legacy` and `assert-migrated`. It reads the OpenCode server through `curl`, and takes its decisions from `Occurrence.lean`. `scripts/repository-issue-cycle-reap` is a two-line shell launcher of it, because `dotfiles/systemd/repository-issue-cycle.service` and the tests name that path.
+
+## OpenMath cycle driver
+
+`Driver.lean` is the OpenMath cycle driver: `flow driver` drains the sessions that an earlier cycle left, and `flow driver wake` measures the fleet, starts the cycle session when the measurement is actionable, and posts the result to the cycle results issue. It holds the wake journal, the bounded commands with the process census, the fast-forward of the ai checkout, the meter decision and the publication. Its decisions are pure functions with theorems (`allowed_declared`, `unobserved_outstanding`, `held_outstanding`, `measured_fresh`, `drained_known`) and `#guard` cases in the same file; `scripts/tests/test_openmath_cycle_reap.py` runs the command against stand-in commands and a results issue with fixed data. External commands do the work that the Lean runtime has no call for: `git`, `curl`, `jq` (key order of a run record), `date` (ISO 8601 times), `stat`, `sync`, `kill` and `gh auth token`. `scripts/openmath-cycle-reap` is a two-line shell launcher of it, because the installed `openmath-cycle.service` and `scripts/install-delivered-source` name that path. The wake still calls `build.py verify` on the production checkout; that call moves when `build.py` goes.
 
 ## Frozen runs
 
@@ -127,8 +131,7 @@ A run executes the copy of its workflow definition that it froze at its start. A
 
 ## Contracts
 
-`Contract.lean` holds each strict record as a `Schema` value. `check` refuses an unknown field, fills the stated defaults and returns the record in one normal form; `canonical` gives the bytes that the commission digest covers. A derived `FromJson` codec accepts unknown fields and cannot fill a literal default, so the records are schema values and not derived codecs. `native_operations.py` still holds the Python copy of the same records for `speckit-flow` and `repository-issue-cycle-reap`; it goes when those programs move.
-
+`Contract.lean` holds each strict record as a `Schema` value. `check` refuses an unknown field, fills the stated defaults and returns the record in one normal form; `canonical` gives the bytes that the commission digest covers. A derived `FromJson` codec accepts unknown fields and cannot fill a literal default, so the records are schema values and not derived codecs.
 ## Open decision: the pinned review helper
 
 The research workflows (`research-plan`, `research-task`, `review`) do not call

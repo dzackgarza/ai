@@ -1731,7 +1731,7 @@ per-repository observation failure produces a repair disposition for that
 repository. Loss of the entire authoritative inventory precludes a claim
 of fleet completion. Empty preflight creates no session.
 
-The wake (`scripts/openmath-cycle-reap wake`) decides before each session
+The wake (`flow driver wake`, started as `scripts/openmath-cycle-reap wake`) decides before each session
 whether one starts, and posts the decision to the cycle results issue once for
 each distinct result:
 

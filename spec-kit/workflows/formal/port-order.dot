@@ -12,10 +12,8 @@ digraph port_order {
   lanes [label="scripts/openmath-lanes"];
   hourly [label="hourly-implementation.py"];
   review [label="research-review.py"];
-  native [label="scripts/native_operations.py"];
   git_stage [label="git-stage.py"];
   cycle [label="openmath-cycle.py"];
-  reap [label="scripts/openmath-cycle-reap"];
   flow [label="scripts/speckit-flow"];
   build [label="build.py"];
   monitor [label="Runtime monitor on the live record"];
@@ -27,21 +25,16 @@ digraph port_order {
   boundary -> lanes;
   boundary -> hourly;
   boundary -> review;
-  boundary -> native;
   lake -> command;
   task_graph -> git_stage;
   review -> git_stage;
-  native -> git_stage;
   lanes -> cycle;
   disk -> cycle;
-  cycle -> reap;
   git_stage -> flow;
   cycle -> flow;
-  native -> flow;
   hourly -> command;
   flow -> command;
   flow -> monitor;
-  reap -> monitor;
   command -> build;
   emitters -> build;
 }

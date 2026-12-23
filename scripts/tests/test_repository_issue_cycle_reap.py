@@ -236,7 +236,6 @@ def run_reaper(routes, checkout):
             env.pop(name, None)
         process = subprocess.run(
             [
-                sys.executable,
                 str(REAPER),
                 "--repository",
                 REPOSITORY,

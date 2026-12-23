@@ -230,7 +230,7 @@ def write_stub_bins(directory):
 
 def run_reaper(arguments, extra_env):
     return subprocess.run(
-        [sys.executable, str(REAPER), *arguments],
+        [str(REAPER), *arguments],
         capture_output=True,
         text=True,
         env=clean_env(extra_env),
