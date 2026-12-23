@@ -629,6 +629,14 @@ work and switching tasks matter. These are methods, not substitutes for
 actual prior art in the feature's domain. Owner-directed unconventional
 behavior remains a requirement, not an invitation to override the owner.
 
+When the owner is the only user, as for a widget, a dashboard or a private
+tool, "the user" in this procedure and in the reviewer prompts is the owner,
+not an ordinary user. The owner knows the accounts, plans and tools behind
+the screen. Apply *Screens for the owner* in the `design` skill: the
+specification names the decision that the screen serves and requires only
+what that decision needs. It does not require each field that a source
+returns, or a title.
+
 At `product-ideation` and `interaction-design`, write the reasoning in
 `product-design.md` in the private native run directory. Start with the
 recorded request and pre-change authority; keep these distinct from inferred
@@ -708,7 +716,10 @@ REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
 Read applicable pre-change project rules, relevant product behavior and skills.
 Before reading the author's design, independently write what the user is
 trying to accomplish, the concrete situation, the expected action/result and
-the simplest conventional design. Inspect and cite actual analogous examples;
+the simplest conventional design. If the owner is the only user, that user is
+the owner: apply the cover test of "Screens for the owner" in the design skill
+to each word and mark that the design puts on the screen, and report each one
+that the decision does not need. Inspect and cite actual analogous examples;
 use existing product context and independent external sources, not the author's
 account or your recollection alone. Use the Product design procedure in
 ~/ai/spec-kit/workflows/README.md. Now read the actual product-design.md and
@@ -746,7 +757,8 @@ REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
 Read the applicable pre-change authority, actual accepted design and its
 independent review, then the actual candidate specification or repair contract
 and any proposed governing-rule changes. Reconstruct the user goal and walk
-the specified behavior as an ordinary user or caller, checking the concrete
+the specified behavior as its actual user or caller (the owner, for a screen
+only the owner uses), checking the concrete
 outcome against the request, accepted design and real prior art. A spec must
 not replace the requested result with a weaker or later result, an unrelated
 prerequisite, an unnecessary step, a novel convention without justification,
