@@ -858,6 +858,14 @@ failure log and the exact step at which the work stops. It unstages the
 unit's paths and submits `task_too_large`. The run then waits at
 `await-decomposition`.
 
+The `bug`, `research`, `design-source`, `source` and `diagnose` routes of
+`owner-sdd` have no task list: the whole authorized work of the run is one
+unit. When that unit is too large, the implementer writes the same report as
+`too-large-unit.md` and submits `task_too_large`. Its decomposition creates
+the task list: the reviewed subtasks become a new `FEATURE/tasks.md`, and the
+waiting run then binds and lands them one unit at a time, as on a feature
+route.
+
 [decompose.yml](decompose.yml) models the decomposition: planning by a fresh
 agent, independent review of that planning, and the replacement of the unit
 in the task list, which the workflow commits and pushes. Start it from the
@@ -865,12 +873,18 @@ project root:
 
 ```sh
 speckit-flow start --workflow decompose --parent RUN_ID --feature FEATURE --tasks TASKS decompose
+speckit-flow start --workflow decompose --parent RUN_ID --feature specs/NAME decompose
 ```
 
-`speckit-flow` sets the identity of the run from `RUN_ID` and `TASKS`. It
-refuses the start unless `RUN_ID` is an `owner-sdd` run that waits at
-`await-decomposition`, the report exists and `FEATURE/tasks.md` holds each
-task ID. The coordinating agent holds the run and gives planning to a fresh non-author
+The second form is for a run without a task list: `specs/NAME` is a new
+feature directory that holds no `tasks.md`. `speckit-flow` sets the identity
+of the run from `RUN_ID` and `TASKS` (or `unit`). It refuses the start unless
+`RUN_ID` is an `owner-sdd` run that waits at `await-decomposition` and the
+report exists, and then either `FEATURE/tasks.md` holds each task ID of the
+run's binding, or the run has no task list and `specs/NAME/tasks.md` does not
+exist at `HEAD` or in the working tree. The commit of the split refuses a new
+task list unless every task in it is unfinished and named in the reviewed
+`decomposition.md`. The coordinating agent holds the run and gives planning to a fresh non-author
 planner and review to a separate fresh independent reviewer, each with its fixed prompt
 below and nothing else. The acceptance of the original unit does not change in
 this workflow.
@@ -885,7 +899,9 @@ speckit-flow advance RUN_ID OCCURRENCE_ID planning_flaw --decomposition DECOMPOS
 `speckit-flow` refuses each of these unless the named run is a completed
 `decompose` run of `RUN_ID` with that same result, and it accepts each
 decomposition run once. After `decomposed`, `execute` continues with the
-first subtask. `planning_flaw` is the reviewed finding that the acceptance of
+first subtask. For a run without a task list, `decomposed` also sets the
+run's `feature_directory` to `specs/NAME` and its `task_ids` to the new
+tasks, so `speckit-flow bind RUN_ID` binds the first of them. `planning_flaw` is the reviewed finding that the acceptance of
 the unit cannot stand as written. It ends the implementing run; continue the
 same work unit with `speckit-flow start --supersede RUN_ID WORK_UNIT` on the
 `revise` route, which returns it to product design and specification review.
@@ -896,20 +912,24 @@ reviews did not converge and continue it with
 ### Decomposition planner prompt
 
 The planner's whole prompt is this block, with `REPOSITORY`, `RUN_ID`,
-`PARENT_RUN`, `FEATURE` and `TASKS` filled in. On a pass after a review, the
+`PARENT_RUN`, `FEATURE` and `TASKS` filled in. For a run without a task list,
+`TASKS` is the word `unit`. On a pass after a review, the
 coordinator lists under it only the paths of the earlier review reports.
 
 ```text
 You are the planner of a decomposition in REPOSITORY, decomposition run
 RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not land in
-implementing run PARENT_RUN. You did not attempt the unit, and you do not
-implement it.
+implementing run PARENT_RUN. When TASKS is the word unit, the unit is the
+whole work of PARENT_RUN, which has no task list: its acceptance is the
+owner's request (and, for a bug, its recorded failing regression), and
+REPOSITORY/FEATURE/tasks.md does not exist yet; your subtasks become it. You
+did not attempt the unit, and you do not implement it.
 
 Read in full, in this order:
 1. the owner's request,
    REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md;
-2. the specification, plan and task list in REPOSITORY/FEATURE, and for the
-   unit its text, its prerequisites, its acceptance check and the recipe
+2. the specification, plan and task list in REPOSITORY/FEATURE, where they
+   exist, and for the unit its text, its prerequisites, its acceptance check and the recipe
    that runs that check;
 3. the implementer's report,
    REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md, every
@@ -998,12 +1018,15 @@ in. The coordinator states no summary and no conclusion to the reviewer.
 ```text
 You are the independent reviewer of a decomposition in REPOSITORY,
 decomposition run RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not
-land in implementing run PARENT_RUN. You did not attempt the unit and you
-did not plan its decomposition.
+land in implementing run PARENT_RUN. When TASKS is the word unit, the unit is
+the whole work of PARENT_RUN, which has no task list: its acceptance is the
+owner's request (and, for a bug, its recorded failing regression), and the
+subtasks become the new REPOSITORY/FEATURE/tasks.md. You did not attempt the
+unit and you did not plan its decomposition.
 
 Read in full first: the owner's request at
 REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md; the specification,
-plan and task list in REPOSITORY/FEATURE; the unit and its acceptance; the
+plan and task list in REPOSITORY/FEATURE, where they exist; the unit and its acceptance; the
 report REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md and
 every log that it names.
 

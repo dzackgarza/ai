@@ -107,8 +107,6 @@ def validate(target: str | None, documents: dict, output: str) -> dict:
                 raise ValueError(f"Completed {node} requires unfinished {dependency}")
     check_cycles(tasks, "Task")
     check_cycles(units, "Commit unit")
-    # Dependencies inconsistent with the authored order cannot be repaired
-    # by dispatching a later unit. Check the union for cross-feature cycles.
     for path, document in documents.items():
         order = [groups[f"{path}:{unit['tasks'][0]}"] for unit in document["units"]]
         units.add_edges_from(zip(order, order[1:]))
@@ -153,8 +151,15 @@ def replacement(target: str, documents: dict, base: dict, replaced: list[str], r
 
     if target not in documents:
         raise ValueError(f"The approved split does not change {target}.")
+    if not replaced:
+        if base[target].strip():
+            raise ValueError(f"{target} exists; the decomposition of a whole work unit creates a new task list.")
+        created = records(documents[target]["source"], target)
+        unreviewed = [task.id for task in created if task.id not in reviewed]
+        if not created or unreviewed or any(task.state == "complete" for task in created):
+            raise ValueError(f"{target} must hold only unfinished subtasks of the reviewed decomposition.md; unreviewed: {', '.join(unreviewed) or 'none'}.")
+        return {"replaces": [], "replacements": [task.id for task in created]}
     before = {task.id: task for task in records(base[target], target)}
-    # A list that predates itree records carries only checklist IDs; its tasks have no fields to preserve.
     legacy = {} if before else dict.fromkeys(re.findall(r"(?m)^- \[[ xX]\] \**(T[0-9]+[a-z]?)\b", base[target]))
     after = records(documents[target]["source"], target)
     after_ids = [task.id for task in after]
