@@ -314,7 +314,10 @@ and the size of one commit does not.
 
 Until 22 October the shared `test-commit` ran formatting and type checks, and
 `test-push` added the test suite. `ai-review-ci` commit `a7f55e3` reduced both to a syntax
-check of Python, Sage, JSON and TOML, with no reason in its message. The transcripts
+check of Python, Sage, JSON and TOML, with no reason in its message. Neither
+content is the target. The commit loop has a time budget, and any reasonable check that
+fits it can run if it guides the work toward correct and maintainable code. Full mypy on
+each commit fails that second condition. The transcripts
 searched do not show who decided it.
 
 A push only to move work between the two machines is necessary for few repositories. Of the
