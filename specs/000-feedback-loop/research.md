@@ -282,9 +282,7 @@ clear, and only when it ends in 10 to 20 minutes at most, stops quickly on any e
 and keeps detailed, durable logs. It is useful there only as a source of much feedback
 data from one run (artifacts, screenshots, walkthrough videos, logs, timing data, lint
 and compilation output). The data is stored, and the agent looks up only the parts that
-it needs and that its role permits: an implementer isolated under
-[ai#119](https://github.com/dzackgarza/ai/issues/119) sees no data that reveals the hidden
-tests. A pass or fail result alone is not feedback. The shared `test-commit` and
+it needs. A pass or fail result alone is not feedback. The shared `test-commit` and
 `test-push` recipes check only syntax, so CI is the first tier that tests a change unless
 the repository adds checks to them.
 
