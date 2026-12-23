@@ -293,6 +293,12 @@ Agents also do not batch. 1,012 of 3,404 push runs were still in progress when a
 newer push started the same workflow. Of 2,492 pushed tip commits (`sage` excluded),
 1,247 changed documentation only.
 
+Agents do not follow the tiers, and nothing stops them: they can start a full build, a
+full suite or a CI run at any stage. The long loops need a lock that opens only when the
+work reaches the applicable stage. Incremental builds, static analysis and lints, owned
+by global QC, come before any full build. Where a full build is absolutely necessary,
+recorded times decide whether the local machine or the complete CI run is quicker.
+
 [ai#199](https://github.com/dzackgarza/ai/issues/199) holds the full evidence and the
 expected behaviour.
 
