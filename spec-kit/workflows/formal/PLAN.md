@@ -113,6 +113,25 @@ Acceptance for each program of phase 5:
   in `speckit-flow`.
 - The behaviour tests of the program run against `flow` and pass.
 
+## Open decision: the pinned review helper
+
+The research workflows (`research-plan`, `research-task`, `review`) do not call
+`research-review.py` by path. Each step reads the helper from a Git blob that
+`scripts/pin-research-blobs` writes into the definition, so a frozen run always executes the
+helper of its own definition. A compiled `flow review` cannot be read from a blob. The port of
+`research-review.py` therefore changes how a run is bound to its helper, and that choice is
+the owner's. The frozen runs that exist keep their blob and are not affected by any choice.
+
+| Choice | A frozen run after a later change of the helper | Cost |
+| --- | --- | --- |
+| A. Definitions call the installed `flow review`, as every other workflow calls `flow` | Executes the new helper | None; the binding of run to helper is removed |
+| B. `flow review` takes the source digest that the definition records and refuses another | Stops with a digest refusal until it is restarted | One constant in the build and one check |
+| C. One binary for each source digest, built from the recorded revision when it is absent | Executes the helper of its own definition | A build cache keyed by digest and a build from a past revision on each host |
+
+Recommendation: C keeps the present property; A is the simplest and gives it up. Until the
+choice is made, `research-review.py` and the code of `speckit-flow` that imports it stay in
+Python, and the other programs continue.
+
 ## Delivery of the executable
 
 `flow` is the `lean_exe` target of [lakefile.toml](lakefile.toml). Each host builds it with
