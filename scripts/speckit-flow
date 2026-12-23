@@ -592,25 +592,38 @@ def oriented(receipt: str) -> dict:
     }
 
 
+TASK_ROUTES = {"feature", "revise", "plan", "checklist", "tasks", "analyze"}
+
+
+def stage_reading(name: str, payload: dict, directory: Path | None = None):
+    done = subprocess.run(
+        [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "stage", "read", name],
+        input=json.dumps(payload), capture_output=True, text=True, cwd=directory,
+    )
+    if done.returncode:
+        raise ValueError(done.stderr.strip())
+    return json.loads(done.stdout)
+
+
 def remote_slug(url: str) -> str:
-    return git_stage_module().remote_slug(url)
+    return stage_reading("remote-slug", {"url": url})
 
 
 def derived_issue(identity: str, feature: str | None) -> str | None:
-    return git_stage_module().derived_issue(identity, feature)
+    return stage_reading("derived-issue", {"identity": identity, "feature": feature})
 
 
 def commission_matches(commission: dict, *, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, derived: str | None) -> bool:
-    return git_stage_module().commission_matches(commission, workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, derived=derived)
+    return stage_reading("commission-matches", {"commission": commission, "workflow": workflow, "identity": identity, "feature": feature, "tasks": list(tasks), "run_id": run_id, "derived": derived})
 
 
 def find_matching_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None) -> tuple[dict | None, list[str], list[str]]:
-    return git_stage_module().find_matching_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, seal=sealed_commission)
+    return tuple(stage_reading("find-commission", {"workflow": workflow, "identity": identity, "feature": feature, "tasks": list(tasks), "run_id": run_id}))
 
 
 def require_commission(*, workflow: str, identity: str, feature: str | None, tasks: tuple, run_id: str | None, attempted: str) -> dict:
     try:
-        return git_stage_module().require_commission(workflow=workflow, identity=identity, feature=feature, tasks=tasks, run_id=run_id, attempted=attempted, seal=sealed_commission)
+        return stage_reading("require-commission", {"workflow": workflow, "identity": identity, "feature": feature, "tasks": list(tasks), "run_id": run_id, "attempted": attempted})
     except ValueError as refusal:
         raise SystemExit(str(refusal))
 
@@ -1409,26 +1422,11 @@ def shown(repo: Path, path: str) -> bytes | None:
     return None if result.returncode else result.stdout
 
 
-def git_stage_module():
-    if "git_stage" in sys.modules:
-        return sys.modules["git_stage"]
-    loader = importlib.util.spec_from_file_location("git_stage", DEFINITIONS / "git-stage.py")
-    stage = importlib.util.module_from_spec(loader)
-    sys.modules["git_stage"] = stage
-    loader.loader.exec_module(stage)
-    return stage
-
-
 def ready_tasks(repo: Path, feature: str, candidate: str | None = None) -> list[str] | Stop:
-    stage = git_stage_module()
-    here = Path.cwd()
-    os.chdir(repo)
     try:
-        documents = stage.task_documents("HEAD", f"{feature}/tasks.md", candidate)
+        documents = stage_reading("task-documents", {"revision": "HEAD", "wanted": f"{feature}/tasks.md", "candidate": candidate}, repo)
     except ValueError as error:
         return stop(str(error))
-    finally:
-        os.chdir(here)
     with tempfile.TemporaryDirectory() as temporary:
         result = subprocess.run(
             [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "tasks"],
@@ -1761,17 +1759,16 @@ def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
     tasks = scope.split(",")
     candidate = None
     if inputs.get("returned") and not set(tasks) & set(review.task_states(text)):
-        stage = git_stage_module()
-        candidate = stage.tick((Path.cwd() / feature / "tasks.md").read_text().strip(), set(tasks), " ")
+        candidate = stage_reading("tick", {"text": (Path.cwd() / feature / "tasks.md").read_text().strip(), "tasks": tasks, "mark": " "})
         try:
-            returned = stage.returned_unit(text.decode().strip(), candidate)
+            returned = stage_reading("returned-unit", {"head": text.decode().strip(), "candidate": candidate})
         except ValueError as error:
             raise SystemExit(str(error)) from error
         if returned.get("returned") != inputs["returned"]:
             raise SystemExit(f"{feature}/tasks.md changed outside the returned unit {scope}")
         text = candidate.encode()
     if inputs.get("delivered") and all(review.task_states(text).get(task) for task in tasks):
-        candidate = git_stage_module().tick(text.decode().strip(), set(tasks), " ")
+        candidate = stage_reading("tick", {"text": text.decode().strip(), "tasks": tasks, "mark": " "})
         text = candidate.encode()
     boxes = review.task_states(text)
     landed = set(tasks) | set(inputs.get("landed", ()))
@@ -1830,7 +1827,7 @@ def decomposition_unit(parent: str) -> tuple[str, str] | None:
     if not binding_path.is_file():
         state = json.loads((directory / "state.json").read_text())
         route = ((state["step_results"].get("intake") or {}).get("output") or {}).get("choice")
-        if state["inputs"].get("task_ids") or route in git_stage_module().TASK_ROUTES:
+        if state["inputs"].get("task_ids") or route in TASK_ROUTES:
             raise SystemExit("Bind the first unfinished committed unit before requesting decomposition.")
         report = directory / "too-large-unit.md"
         if not report.is_file() or not report.read_text().strip():
@@ -2450,8 +2447,7 @@ def main() -> None:
         return
     if args.command == "assign":
         os.environ.pop("VIRTUAL_ENV", None)
-        os.execvp("uv", ["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
-                         str(DEFINITIONS / "git-stage.py"), "assign", args.repository, *args.busy])
+        os.execv(DEFINITIONS / "formal/.lake/build/bin/flow", [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "stage", "assign", args.repository, *args.busy])
     if args.command == "bind":
         bound_state = json.loads((run_directory(args.run_id) / "state.json").read_text())
         if bound_state.get("workflow_id") in IMPLEMENTATION_WORKFLOWS:
@@ -2469,11 +2465,11 @@ def main() -> None:
                 run_id=args.run_id,
                 attempted=f"speckit-flow bind {args.run_id}",
             )
-        command = ["python3", str(DEFINITIONS / "git-stage.py"), "bind", args.run_id, args.feature or "", args.tasks or ""]
+        command = [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "stage", "bind", args.run_id, args.feature or "", args.tasks or ""]
         if args.tasks:
             with lock():
                 raise SystemExit(subprocess.run(command).returncode)
-        os.execvp("python3", command)
+        os.execv(command[0], command)
     if args.command == "check-proof":
         if not args.attempt:
             result = compare_proof(proof_export(run_state(args.run_id)), args.report)
@@ -2940,8 +2936,7 @@ def main() -> None:
                 return
             require_native_main(f"speckit-flow start --workflow {args.workflow} {identity}", lambda: workflow_native_main_applies(args.workflow))
             if args.workflow == "owner-sdd" and binding:
-                subprocess.run(["uv", "run", "--locked", "--project", str(DEFINITIONS), "python",
-                                str(DEFINITIONS / "git-stage.py"), "admit-unit",
+                subprocess.run([str(DEFINITIONS / "formal/.lake/build/bin/flow"), "stage", "admit-unit",
                                 derived_issue(work_identity(args.work_unit), args.feature) or work_identity(args.work_unit), args.feature, args.tasks],
                                check=True, env={k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"})
             if args.workflow == "statement-construction":
@@ -3191,7 +3186,7 @@ def main() -> None:
             if args.command == "advance" and args.result not in {"task_done", "executed"}:
                 raise SystemExit("Checkpoint paths require a task completion verdict.")
             prepared = subprocess.run(
-                ["python3", str(DEFINITIONS / "git-stage.py"), "stage-unit", args.run_id,
+                [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "stage", "stage-unit", args.run_id,
                  args.message, *args.paths]
             )
             if prepared.returncode:

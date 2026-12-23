@@ -28,6 +28,9 @@ class ReclaimTest(unittest.TestCase):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for name in ("systemic-investigation.yml", "git-stage.py"):
             shutil.copy2(source / "spec-kit/workflows" / name, shared / "spec-kit/workflows")
+        binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
+        binary.parent.mkdir(parents=True)
+        binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
         self.env = {
             **os.environ,
             "HOME": str(self.home),
