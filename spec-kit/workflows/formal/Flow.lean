@@ -67,7 +67,8 @@ def matchesEpoch (input : Json) : Except String Json := do
 def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
-   ("account-cycle", Cycle.account)]
+   ("account-cycle", Cycle.account),
+  ("condition", fun clause => .ok (Json.str (Orchestrator.condition clause)))]
 
 def accountCycle (root : System.FilePath) : IO UInt32 := do
   let read := fun (name : String) => do IO.ofExcept (Json.parse (← IO.FS.readFile (root / name)))

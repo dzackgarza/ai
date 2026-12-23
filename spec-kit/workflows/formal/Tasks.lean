@@ -70,9 +70,6 @@ def issues (title : String) : List String :=
       else none
     | _ => none
 
-def quoted (items : List String) : String :=
-  "[" ++ ", ".intercalate (items.map fun item => s!"'{item}'") ++ "]"
-
 def sweep (nodes : List String) (edges : List (String × String)) :
     Nat → Std.HashSet String → List String → List String
   | 0, _, out => out

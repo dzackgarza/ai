@@ -596,88 +596,20 @@ def collect(run: Path) -> None:
     )
 
 
-def applies(question: Question, answers: dict[str, Record]) -> bool:
-    when = question.get("when")
-    if not when:
-        return True
-    prior = answers.get(str(when["question"]))
-    if prior is None:
-        return False
-    return (
-        prior.get("value") in when["in"]
-        if "in" in when
-        else prior.get("value") == when["value"]
-    )
-
-
 def condition(when: dict[str, JsonValue]) -> str:
-    wanted = (
-        f"one of {json.dumps(when['in'])}"
-        if "in" in when
-        else json.dumps(when["value"])
-    )
-    return f"{when['question']} is {wanted}"
-
-
-def validate(questions: list[Question], answers: dict[str, Record]) -> list[str]:
-    known = {question["id"] for question in questions}
-    errors = [
-        f"{name} answers no question of this cycle"
-        for name in answers
-        if name not in known
-    ]
-    for question in questions:
-        answer = answers.get(question["id"])
-        if not applies(question, answers):
-            if answer is not None:
-                errors.append(
-                    f"{question['id']} applies only when {condition(question['when'])}"
-                )
-            continue
-        if not isinstance(answer, dict) or set(answer) != {"value", "evidence"}:
-            errors.append(f"{question['id']} needs an object with value and evidence")
-            continue
-        value, evidence = answer["value"], answer["evidence"]
-        if not isinstance(evidence, str) or not evidence.strip():
-            errors.append(f"{question['id']} needs an evidence locator")
-        kind = question["type"]
-        if kind == "bool" and not isinstance(value, bool):
-            errors.append(f"{question['id']} needs true or false")
-        if kind == "enum" and value not in question["options"]:
-            errors.append(f"{question['id']} needs one of {question['options']}")
-        if kind in {"locator", "text"} and (
-            not isinstance(value, str) or not value.strip()
-        ):
-            errors.append(f"{question['id']} needs a nonempty {kind}")
-    return errors
+    return str(flow.decide("condition", when))
 
 
 def validated_answers(run: Path, prefix: str = "") -> dict[str, Record]:
-    questions = read(run / f"{prefix}questions.json")
+    checked = subprocess.run(
+        [str(flow.FLOW), "orchestrator", "answers", str(run), prefix],
+        capture_output=True,
+        text=True,
+    )
+    if checked.returncode:
+        raise SystemExit(checked.stderr.strip())
     target = run / f"{prefix}answers.json"
-    parts = target.with_suffix(".d")
-    answers: dict[str, Record] = {}
-    paths = [target] if target.exists() else []
-    if parts.is_dir():
-        paths = sorted(parts.glob("*.json"))
-    for path in paths:
-        batch = read(path)
-        if not isinstance(batch, dict):
-            raise SystemExit(f"{path.name} needs an object keyed by question ID")
-        overlap = answers.keys() & batch.keys()
-        if overlap:
-            raise SystemExit(f"{path.name} repeats answers for {sorted(overlap)}")
-        answers.update(batch)
-    errors = validate(questions, answers)
-    if errors:
-        raise SystemExit("\n".join(errors))
-    if parts.is_dir():
-        target.write_text(json.dumps(answers, indent=1))
-    return answers
-
-
-def check_answers(run: Path) -> None:
-    print(json.dumps({"answered": len(validated_answers(run))}))
+    return read(target) if target.exists() else {}
 
 
 def value(answers: dict[str, Record], key: str, name: str) -> JsonValue:
@@ -2256,8 +2188,6 @@ def main(argv: list[str]) -> None:
         dispatch(run)
     elif operation == "collect":
         collect(run)
-    elif operation == "answers":
-        check_answers(run)
     elif operation == "decide":
         decide(run)
     elif operation in {"command-receipts", "receipts"}:

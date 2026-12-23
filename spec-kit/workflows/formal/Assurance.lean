@@ -319,8 +319,9 @@ def register : List Finding := [
     "Transmission, consumption and acceptance require separate matching observations.",
     [``OpenMath.Supervision.delivery_credit, ``OpenMath.Supervision.closure_requires_certificate, ``OpenMath.Discharge.service]⟩,
   ⟨98, "A checked model must constrain the operational decisions that caused the failure.",
-    "Lean guards constrain formal dispatch. Generated adapters require separate conformance checks.",
-    [``OpenMath.Recovery.authorized_iff, ``OpenMath.Recovery.delivery_iff, ``OpenMath.Supervision.exact_epoch, ``OpenMath.System.fenced_dispatch]⟩,
+    "Lean guards constrain formal dispatch. Generated adapters require separate conformance checks. Before the orchestrator decides, every question that applies has one answer with an evidence locator and a value of its declared type, no question that does not apply has an answer, and every answer names a question of the cycle.",
+    [``OpenMath.Recovery.authorized_iff, ``OpenMath.Recovery.delivery_iff, ``OpenMath.Supervision.exact_epoch, ``OpenMath.System.fenced_dispatch,
+     ``OpenMath.Orchestrator.judged, ``OpenMath.Orchestrator.answered, ``OpenMath.Orchestrator.silent, ``OpenMath.Orchestrator.known]⟩,
   ⟨99, "Progress must hold for each outstanding repository and task, rather than for some enabled action.",
     "Four adequate local rounds settle one ledger. Plan termination requires accepted steps and a finite refusal budget.",
     [``OpenMath.Supervision.no_starvation, ``OpenMath.Ordered.progress, ``OpenMath.Recovery.revisit_consumer]⟩]
