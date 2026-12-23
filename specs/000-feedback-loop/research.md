@@ -307,6 +307,16 @@ the counts come from command text, so they are approximate. The commit hook refu
 commit with no open Spec Kit run, but it accepts the declaration without a check. The
 hooks usually ran, but the shared recipes check only syntax.
 
+`SPECKIT_TRIVIAL=1` was on 739 of 1,657 commit commands since 2 December (documentation
+commits and repeated attempts included). 57 sessions with four or more made 618 of them.
+Of 110 with a visible size, 96 changed 50 lines or fewer, so repetition shows the abuse
+and the size of one commit does not.
+
+Until 22 October the shared `test-commit` ran formatting and type checks, and
+`test-push` added the test suite. `ai-review-ci` commit `a7f55e3` reduced both to a syntax
+check of Python, Sage, JSON and TOML, with no reason in its message. The transcripts
+searched do not show who decided it.
+
 [ai#199](https://github.com/dzackgarza/ai/issues/199) holds the full evidence and the
 expected behaviour.
 
