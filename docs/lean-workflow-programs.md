@@ -7,11 +7,14 @@ Captured 2026-12-23 against `main` at `9e75b247`. The plan that uses them is
 
 ## Finding
 
-The Lean toolchain and one small library cover the need. No effect system,
-transition-system framework or temporal-logic library is necessary, because the
-proved decision functions already exist in `spec-kit/workflows/formal` as pure
-functions. The missing part is an executable that reads observations, calls
-those functions and performs the effects.
+The Lean toolchain and one small library cover the library need. No effect
+system, transition-system framework or temporal-logic library is necessary: a
+pure decision function with a thin `IO` caller is enough. The libraries do not
+supply the decisions. A reading of every program against every Lean definition
+body found that Lean computes 13 of 325 decision points as the programs compute
+them, part of 109 and none of 203. The plan file holds the table for each
+program. Most of the work is therefore new Lean definitions and theorems over
+the records that the programs use, after the duplicated Python is deleted.
 
 ## Evidence
 
@@ -26,7 +29,7 @@ those functions and performs the effects.
 | Command-line parsing | [leanprover/lean4-cli](https://github.com/leanprover/lean4-cli) | Tag `v4.37.0` exists; no tag for 4.37.1 | Use, pinned to `v4.37.0` |
 | SHA-256 | [etheorem/LeanSha256](https://reservoir.lean-lang.org/@etheorem/LeanSha256) | Pure Lean, version 0.1.0, described as NIST CAVP-validated. Toolchain compatibility not checked | Use if it builds on 4.37.1; otherwise call `sha256sum` |
 | YAML | [nasa-jpl/L4YAML](https://nasa-jpl.github.io/L4YAML/) | Pure Lean YAML 1.2.2 | Not needed: the generated definitions can be written as JSON, which YAML 1.2 parsers read |
-| Transition systems with SMT and model checking | [verse-lab/veil](https://github.com/verse-lab/veil) | CAV 2025 | Not needed: `Control`, `Fleet`, `Ordered` and `Supervision` already hold the progress proofs |
+| Transition systems with SMT and model checking | [verse-lab/veil](https://github.com/verse-lab/veil) | CAV 2025 | Not adopted: `Control`, `Fleet`, `Ordered` and `Supervision` hold the progress proofs of the present models. Reconsider if the 203 new decisions need SMT automation |
 | Temporal logic | [LeanLTL](https://arxiv.org/abs/2507.01780), [verse-lab/lentil](https://reservoir.lean-lang.org/@verse-lab/lentil) | ITP 2025; port of coq-tla | Not needed, for the same reason |
 | Effects as data | [Verified-zkEVM/PolyFun](https://reservoir.lean-lang.org/@Verified-zkEVM/PolyFun), [palladin/lean-eff](https://github.com/palladin/lean-eff) | Free monads and interaction trees | Not needed: a pure decision function with a thin `IO` caller gives the same separation |
 | Past-time runtime monitor | [Causal Past Logic](https://arxiv.org/abs/2605.20923) | Lean 4 proof of monitor correctness; no repository found | Read before the monitor phase; `Replay.lean` is the local base |
