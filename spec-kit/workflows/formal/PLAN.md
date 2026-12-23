@@ -62,7 +62,7 @@ the port of the program:
 ## Method
 
 1. **Reduce first.** Delete duplicated and dead Python before any port, so that
-   each decision is ported once. Known cases are in the next table.
+   each decision is ported once. The cases that remain are in the next table.
 2. **One model, real data.** Each decision becomes one Lean function over the
    typed records of the boundary. A PARTIAL definition is extended; a NONE
    decision gets a definition and a theorem that states its governing property.
@@ -76,28 +76,24 @@ the port of the program:
 5. **Delete as you port.** A program is ported when its file is deleted and its
    callers use `flow`. No program runs in both languages after its unit lands.
 
-Reductions known now:
+Reductions that remain:
 
-| Duplicate or dead code | Locations |
-| --- | --- |
-| 59 identical top-level definitions | `systemic_investigation.py` 28-464, `native_operations.py` 23-412 |
-| Commission lookup and matching, 8 functions, with behaviour that differs in 6 | `speckit-flow` 626-868, `git-stage.py` 55-440 |
-| Process, launch, descendant closure, automation stop | `openmath-cycle-reap`, `repository-issue-cycle-reap` |
-| Legacy migration for two hard-coded root sessions, about 460 lines | `repository-issue-cycle-reap` 886-1345 |
-| Issue-URL parsing | `task_graph.py`, `git-stage.py`, `speckit-flow`, `hourly-implementation.py`, `openmath-cycle.py` |
-| Delegation-chain walk | `openmath-cycle.py` 338-368, `speckit-flow` 1611 |
-| No production caller | `investigation_commission_validates`, `validate_commission_binding`, `resolve_causal_admission`, `WorktreeDecision`, `WakeDecision` |
+| Duplicate or dead code | Locations | Route |
+| --- | --- | --- |
+| Process, launch, descendant closure, automation stop | `openmath-cycle-reap`, `repository-issue-cycle-reap` | The two files share behaviour and one identical function (`clean_env`). They become one Lean module in phase 5. |
+| Legacy migration for two hard-coded root sessions, about 460 lines | `repository-issue-cycle-reap` 886-1345 | Live code: `repository-issue-cycle.timer` waits for the `assert-migrated` receipt (`just` line 548). Delete it, unported, when that receipt exists. |
+| Issue-URL parsing | `task_graph.py`, `git-stage.py`, `speckit-flow`, `hourly-implementation.py`, `openmath-cycle.py` | One Lean parser in phase 4. |
+| Delegation-chain walk | `openmath-cycle.py` 338-368, `speckit-flow` | One Lean function in phase 5. |
 
-Where two copies differ in behaviour (for example `sealed_commission` checks
-schema and digest in `speckit-flow` and only the digest in `git-stage.py`),
-the Lean function takes the stricter behaviour.
+Where two copies differ in behaviour, the Lean function takes the stricter
+behaviour. The commission reader is the known case: `speckit-flow` checks schema
+and digest, and `git-stage.py` checks only the digest because it runs without
+pydantic.
 
 ## Phases
 
 | Phase | Work | Acceptance |
 | --- | --- | --- |
-| 1. Package | `lakefile.toml` with one library; `build.py` calls `lake build`. | `lake build` checks every module that `build.py` compiled; the per-file loop in `build.py` is deleted. |
-| 2. Reduce | Delete the duplicates and dead code of the table above in Python. | Each listed definition has one location; the existing tests pass. |
 | 3. Decisions | The `flow` executable target, with `Cli` pinned. `flow decide NAME` reads JSON and prints JSON for the 13 SAME decisions. The Python callers call it. | `Ordered.python`, `Recovery.python`, `Supervision.python`, `Cycle.python`, `ordered_head.py` and the generated policy sections are deleted. |
 | 4. Boundary | Typed records with derived JSON codecs for run state, lane index, commission, task document, operation contract and provider inventory. The Lean models take these records. | Each record decodes the fixtures under `scripts/tests/fixtures`; a malformed fixture gives a typed fault. The six conflicts above are settled. |
 | 5. Programs | Port each program in the order of the graph. One program is one unit. | See below. |

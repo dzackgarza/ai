@@ -86,9 +86,9 @@ def compile_sources(scratch, replay):
         p.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / key, p)
     library = tomllib.loads((ROOT / "lakefile.toml").read_text())["lean_lib"][0]
-    if set(library["roots"]) - {"Definitions", "Extensions"} | {"Regression"} != {p.stem for p in ROOT.glob("*.lean")}:
+    if set(library["roots"]) - {"Definitions", "Extensions"} | {"Regression", "Flow"} != {p.stem for p in ROOT.glob("*.lean")}:
         fail("Unregistered Lean proof module in formal/")
-    subprocess.run([lake, "build", library["name"]], cwd=scratch, check=True, stdout=sys.stderr)
+    subprocess.run([lake, "build", library["name"], "flow"], cwd=scratch, check=True, stdout=sys.stderr)
     script = scratch / "Main.lean"
     args = ",\n".join(f'  ("{m}", OpenMath.Definitions.{m}.workflow)' for m in mods)
     extra = ",\n".join(f'  ("{m}", OpenMath.Extensions.{m}.program)' for m in extensions)

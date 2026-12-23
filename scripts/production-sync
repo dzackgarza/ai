@@ -14,5 +14,11 @@ for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
     if [ "$before" != "$after" ] && git -C "$repo" diff --name-only "$before" "$after" | grep -q "^dotfiles/systemd/"; then
         systemctl --user daemon-reload
     fi
+    formal="$repo/spec-kit/workflows/formal"
+    if [ -f "$formal/lakefile.toml" ] && { [ ! -x "$formal/.lake/build/bin/flow" ] || git -C "$repo" diff --name-only "$before" "$after" | grep -q "^spec-kit/workflows/formal/"; }; then
+        if ! (cd "$formal" && lake build flow >&2); then
+            echo "production-sync: lake build flow failed in $formal" >&2; status=1
+        fi
+    fi
 done
 exit "$status"

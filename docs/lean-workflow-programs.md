@@ -39,19 +39,23 @@ the records that the programs use, after the duplicated Python is deleted.
 
 - Lean already emits Python source text for four decision procedures:
   `Ordered.python`, `Recovery.python`, `Supervision.python`, `Cycle.python`.
-- `scripts/speckit-flow` and `spec-kit/workflows/git-stage.py` each define
-  `remote_slug`, `origin_slug`, `derived_issue`, `sealed_commission`,
-  `commission_matches`, `commissioned_tasks`, `find_matching_commission` and
-  `require_commission`.
 - 34 shell steps of the definitions load a Python helper by Git blob hash and run
   it with `python3 -c`; 31 of them name blob `6c0191e7`, which is not a file of
   `HEAD`.
 - `scripts/speckit-flow` calls the Spec Kit engine at 8 sites. The engine stays
   the interpreter of the generated definitions.
-- The laptop has Lean 4.37.0-rc2 and no `tlapm`; `formal/lean-toolchain` names
-  4.37.1.
+- The laptop and rack run Lean through the `sage-research` container
+  (`sage-docker` launchers of `dzackgarza/ai-review-ci`). Its elan home is
+  root-owned and holds one toolchain, the Mathlib pin, now 4.37.0-rc2.
+  `formal/lean-toolchain` names that toolchain, so each host and CI build the
+  same package. When the container moves to a new pin, move
+  `formal/lean-toolchain` with it and regenerate.
+- An executable that Lake builds in the container links only glibc and runs on
+  the host. A trial `flow` that imports `Ordered` and `Lean.Data.Json` is 137 MB
+  and takes 0.18 s for one decision.
+- The laptop has no `tlapm`.
 
 ## Limits
 
-No candidate library was built against 4.37.1. Veil, LeanLTL, Lentil and PolyFun
+No candidate library was built against the pinned toolchain. Veil, LeanLTL, Lentil and PolyFun
 were judged from their descriptions, not from their sources.
