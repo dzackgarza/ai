@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 sys.path.insert(0, str(WORKFLOWS))
-from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy
+from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy, recorded
 
 
 def account_cycle(plan, facts, checked, work, returns):
@@ -129,7 +129,7 @@ class AccountingTest(unittest.TestCase):
                 path = root / str(n)
                 path.mkdir()
                 (path / "continuations.json").write_text(json.dumps(self.evaluate()))
-            self.facts["recurring"] = policy.recurring_obstacles(root / "new")
+            self.facts["recurring"] = recorded("recurring", root / "new")
             self.assertEqual(set(self.facts["recurring"]), {"one"})
             actions = operations(self.facts)
             self.assertEqual(actions["one"]["kind"], "work")

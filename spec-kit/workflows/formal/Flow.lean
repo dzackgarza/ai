@@ -1,4 +1,5 @@
 import Lean.Data.Json
+import Collect
 import Cycle
 import Disk
 import Hourly
@@ -68,7 +69,14 @@ def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
    ("account-cycle", Cycle.account),
-  ("condition", fun clause => .ok (Json.str (Orchestrator.condition clause))),
+  ("admitted-lane", fun input =>
+     .ok (match Collect.admitted (Wire.get input "repository") (Wire.rows (Wire.get input "lanes")) with
+       | .ok lane => Json.arr #[lane, ""]
+       | .error reason => Json.arr #[.null, reason])),
+   ("research-holder", fun lane => .ok (toJson (Collect.researchHolder lane))),
+   ("issue-slug", fun url => .ok (Json.str (Collect.issueSlug (Wire.text url)))),
+   ("render", fun questions => .ok (Json.str (Collect.render (Wire.rows questions)))),
+   ("active-questions", fun observed => .ok (Json.arr (Collect.activeQuestions observed).toArray)),
    ("confirmed-receipt", fun input => .ok (Orchestrator.confirmedReceipt (Wire.get input "need")
      (Wire.text (Wire.get input "status")) (Wire.text (Wire.get input "output")))),
    ("confirmed-log", fun input => .ok (toJson (Orchestrator.confirmedLog (Wire.get input "ticket")
@@ -124,7 +132,7 @@ def main : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
-  | "orchestrator" :: arguments => OpenMath.Orchestrator.main arguments
+  | "orchestrator" :: arguments => OpenMath.Collect.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

@@ -4,6 +4,7 @@ import Cycle
 import Disk
 import Hourly
 import Lanes
+import Collect
 import Orchestrator
 import Tasks
 import Discharge
@@ -24,8 +25,9 @@ def register : List Finding := [
     "Submission and recovery target the first outstanding item or its prerequisite.",
     [``OpenMath.Ordered.no_skip, ``OpenMath.Recovery.no_other_task, ``OpenMath.System.fenced_dispatch]⟩,
   ⟨2, "One repository admits one executing task and one responsible agent at a time.",
-    "One active assignment and one dispatch per canonical repository. Requires unique identities.",
-    [``OpenMath.Ordered.exclusive, ``OpenMath.Ordered.invariant, ``OpenMath.System.exclusive]⟩,
+    "One active assignment and one dispatch per canonical repository. Requires unique identities. The orchestrator asks no question about a lane whose holder is busy.",
+    [``OpenMath.Ordered.exclusive, ``OpenMath.Ordered.invariant, ``OpenMath.System.exclusive,
+     ``OpenMath.Collect.busy_unasked]⟩,
   ⟨3, "Every entry point respects the same sequence.",
     "All accepted system requests project to ordered submission. External entry points must use it.",
     [``OpenMath.System.projects, ``OpenMath.Ordered.no_skip, ``OpenMath.Discharge.advances]⟩,
@@ -147,8 +149,9 @@ def register : List Finding := [
     "A held selection emits no commission. A wait return can record only a pause.",
     [``OpenMath.Recovery.no_wait_command, ``OpenMath.Cycle.no_wait_delivery]⟩,
   ⟨42, "Allocation state must reflect the actual holder and the actual result.",
-    "Selection binds a live holder. Credit separately requires actual delivery evidence.",
-    [``OpenMath.Recovery.assigned_first, ``OpenMath.Recovery.service_iff]⟩,
+    "Selection binds a live holder. Credit separately requires actual delivery evidence. A repository with two lanes of one identity admits no lane.",
+    [``OpenMath.Recovery.assigned_first, ``OpenMath.Recovery.service_iff,
+     ``OpenMath.Collect.conflict_refuses]⟩,
   ⟨43, "Recheck eligibility at the point of effect and preserve skipped actions.",
     "A fresh snapshot gates action. An unverified operation cannot advance its queue. Atomic reads are external.",
     [``OpenMath.Recovery.recheck_iff, ``OpenMath.Recovery.still_due, ``OpenMath.Recovery.advance_iff, ``OpenMath.Supervision.exact_epoch]⟩,
@@ -299,8 +302,9 @@ def register : List Finding := [
     "Every open tick appends an outcome. Crash-safe persistence requires a durable adapter.",
     [``OpenMath.Supervision.immutable_history, ``OpenMath.Supervision.failure_ownership]⟩,
   ⟨91, "Every unresolved incident must retain an active accountable owner.",
-    "A rejected attempt retains the duty and assigns engineering repair. Owner availability is external.",
-    [``OpenMath.Supervision.failure_ownership, ``OpenMath.Supervision.no_abandonment]⟩,
+    "A rejected attempt retains the duty and assigns engineering repair. Owner availability is external. An obstacle is carried to the next cycle only when the cycle before recorded the same occurrence.",
+    [``OpenMath.Supervision.failure_ownership, ``OpenMath.Supervision.no_abandonment,
+     ``OpenMath.Collect.recurs_prior]⟩,
   ⟨92, "A supervisor must survive an interrupted or missed invocation.",
     "Missing repair feedback preserves the incident and target. Restart and invocation are external.",
     [``OpenMath.Supervision.missed_repair, ``OpenMath.Supervision.same_obligation]⟩,

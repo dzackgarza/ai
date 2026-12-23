@@ -68,6 +68,11 @@ def blocked(run="one", owner="planning"):
             {"pause": False, "resolved": False, "owner": owner, "operation": "repair binding"}.items()}
 
 
+def recorded(name, run):
+    return json.loads(subprocess.check_output(
+        [str(policy.flow.FLOW), "orchestrator", name, str(run)], text=True))
+
+
 def operations(observed, answers=None):
     decisions = policy.ordered_decisions(observed, answers or {}, {}, Path("test"))
     for decision in decisions.values():
@@ -95,7 +100,7 @@ class PolicyTest(unittest.TestCase):
             later.update(checkout="elsewhere", holder="a" if same else "b", state="blocked")
             if reverse:
                 observed["lanes"].reverse()
-            self.assertEqual(policy.active_questions(observed), [])
+            self.assertEqual(policy.flow.decide("active-questions", observed), [])
             for _ in range(3):
                 result = operations(observed)
                 self.assertEqual(active(result), {"one", "two"})
@@ -154,7 +159,7 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(active(initial), {key, "two"})
         self.assertIn(identity, initial[key]["command"])
         self.assertNotIn("T002", initial[key]["command"])
-        self.assertNotIn("onelater:owner", [q["id"] for q in policy.active_questions(observed)])
+        self.assertNotIn("onelater:owner", [q["id"] for q in policy.flow.decide("active-questions", observed)])
         observed["limited"] = True
         denied = operations(observed, answers)
         self.assertIn("wait", denied["one"]["wait"]["evidence"])
@@ -255,7 +260,7 @@ class PolicyTest(unittest.TestCase):
             base = str(policy.receipt_file(prior, "one"))
             Path(base + ".exit").write_text("0")
             Path(base + ".out").write_text(json.dumps({"outcome": "queued", "message_id": "original"}))
-            observed["pending_receipts"] = policy.pending_receipts(root / "current")
+            observed["pending_receipts"] = recorded("pending", root / "current")
             result = operations(observed)
             repair = result["repository:" + PROJECT]
             self.assertEqual(repair["kind"], "work")
@@ -274,7 +279,7 @@ class PolicyTest(unittest.TestCase):
             host.mkdir()
             (host / "plan.json").write_text(json.dumps({"decisions": {"repair": repair}}))
             (host / "work.json").write_text(json.dumps({"repair": resolved}))
-            self.assertTrue(policy.pending_receipts(root / "next"))
+            self.assertTrue(recorded("pending", root / "next"))
             logs = [{"id": "original", "kind": "user", "seq": 1, "text": "request"},
                     {"id": "original", "kind": "delivered", "seq": 2}]
             def logged(ticket, rows):
@@ -286,7 +291,7 @@ class PolicyTest(unittest.TestCase):
             self.assertFalse(logged(ticket, logs[:1]))
             self.assertFalse(logged({**ticket, "payload_sha256": "stale"}, logs))
             (host / "verified-deliveries.json").write_text(json.dumps({"repair": resolved}))
-            self.assertFalse(policy.pending_receipts(root / "next"))
+            self.assertFalse(recorded("pending", root / "next"))
 
     def test_queued_work_gets_reconciliation_without_replacement_or_withdrawal(self):
         observed = fleet(PROJECT, OTHER)
@@ -300,7 +305,7 @@ class PolicyTest(unittest.TestCase):
         observed = fleet(PROJECT)
         lane_ = observed["lanes"][0]
         lane_.update(state="review_pending", request="reviews/abc")
-        reviewer = next(q for q in policy.active_questions(observed) if q["id"] == "one:reviewer")
+        reviewer = next(q for q in policy.flow.decide("active-questions", observed) if q["id"] == "one:reviewer")
         self.assertEqual(reviewer["options"], ["b", "new"])
         self.assertEqual(operations(observed, {"one:reviewer": {"value": "a"}})["one"]["kind"], "work")
         self.assertIn("--holder b", operations(observed, {"one:reviewer": {"value": "b"}})["one"]["command"])

@@ -7,14 +7,12 @@ import shlex
 import subprocess
 import sys
 import tempfile
-from datetime import UTC, datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Literal, TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import flow
 
-FRESH = timedelta(hours=24)
 RESEARCH = {"research-plan", "research-task"}
 RESEARCH_GATES = {
     ("research-plan", "formalize-statement"),
@@ -26,7 +24,6 @@ RESEARCH_GATES = {
 MAINTENANCE = "disk-repair"
 PULL = "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash"
 
-REMEDIATION = ["none", "diagnosis-completed", "repair-verified"]
 SETTLED = {"unsettled", "retired_workflow", "exhausted"}
 
 Presence = Literal["none", "idle", "busy", "absent"]
@@ -97,500 +94,28 @@ def read(path: Path) -> JsonValue:
 
 
 def issue_slug(url: str) -> str:
-    parts = url.rstrip("/").split("/")
-    return f"{parts[-4]}/{parts[-3]}#{parts[-1]}"
+    return flow.decide("issue-slug", url)
 
 
 def project(repository: str) -> str:
     return repository.split("/", 1)[1]
 
 
-def lane_key(lane: Record) -> str:
-    return (
-        str(lane["run_id"])
-        if lane.get("run_id")
-        else "refused:" + str(lane["work_unit"])
-    )
-
-
-def facts(run: Path) -> Record:
-    fleet = read(run / "openmath-lanes.json")
-    plan = read(run / "allocations.json")
-    meter = read(run / "meter.json")
-    agents = [row["chat"] for row in read(run / "agents.json")]
-    limited = not meter["rows"] or any(row["pct_used"] >= 100 for row in meter["rows"])
-    capacity = "full" if limited else "free"
-    lanes = []
-    repositories = {}
-    for repository, record in fleet.items():
-        chats = {chat["chat"]: chat for chat in record["chats"]}
-        allocation = plan.get(repository, {})
-        repositories[repository] = {
-            "allocation": allocation.get("state"),
-            "issue": allocation.get("issue"),
-            "reason": allocation.get("reason", ""),
-            "head": allocation.get("head") or {},
-            "action": allocation.get("action") or {},
-            "repair": allocation.get("repair"),
-            "refused": allocation.get("refused"),
-            "held": bool(allocation.get("held_by")),
-            "started": "started" in allocation,
-            "indexed": record["lanes"] is not None,
-            "chats": [
-                {"chat": chat["chat"], "state": chat["state"], "queued": chat["queued"], "ref": chat.get("ref")}
-                for chat in record["chats"]
-            ],
-            "busy": any(chat["state"] == "busy" for chat in record["chats"]),
-        }
-        for checkout, entries in (record["lanes"] or {}).items():
-            for entry in entries:
-                holder = entry.get("holder")
-                chat = chats.get(holder) if holder else None
-                presence = (
-                    "none"
-                    if not holder
-                    else "absent"
-                    if chat is None
-                    else chat["state"]
-                )
-                updated = entry.get("updated")
-                lanes.append(
-                    {
-                        "key": "",
-                        "repository": repository,
-                        "checkout": checkout,
-                        "run_id": entry.get("run_id"),
-                        "workflow": entry["workflow"],
-                        "state": entry["state"],
-                        "step": entry.get("step"),
-                        "work_unit": entry.get("work_unit"),
-                        "feature": entry.get("feature"),
-                        "tasks": entry.get("tasks") or "",
-                        "parent_run_id": entry.get("parent_run_id") or repositories[repository]["head"].get(
-                            "parents", {}
-                        ).get(entry.get("run_id")),
-                        "holder": holder,
-                        "presence": presence,
-                        "queued": chat["queued"] if chat else [],
-                        "request": entry.get("request"),
-                        "block": entry.get("block", ""),
-                        "updated": updated,
-                    }
-                )
-    keys = [lane_key(lane) for lane in lanes]
-    for index, (lane, key) in enumerate(zip(lanes, keys)):
-        if keys.count(key) > 1:
-            lane["key"] = f"ambiguous:{index}:{key}"
-            repositories[lane["repository"]]["conflict"] = f"duplicate lane identity {key}"
-        else:
-            lane["key"] = key
-    return {
-        "capacity": capacity,
-        "limited": limited,
-        "agents": agents,
-        "lanes": lanes,
-        "repositories": repositories,
-    }
-
-
 def research_holder(lane: Record) -> bool:
-    return (
-        lane["state"] == "blocked"
-        and lane["presence"] == "idle"
-        and bool(lane["run_id"] and lane["holder"])
-        and not re.search(r"\bjob (j[a-z0-9]+)\b", lane.get("block") or "")
-        and (lane["workflow"], lane["step"]) in RESEARCH_GATES
-    )
-
-
-def lane_questions(lane: Record, repository: Record) -> list[Question]:
-    key, state, presence, workflow = (
-        lane["key"],
-        lane["state"],
-        lane["presence"],
-        lane["workflow"],
-    )
-    subject = f"{lane['repository']} {lane['checkout']} {key} ({workflow}, {state}, step {lane['step']})"
-    asked: list[Question] = []
-
-    def ask(
-        name: str,
-        kind: str,
-        text: str,
-        options: list[str] | None = None,
-        when: dict[str, JsonValue] | None = None,
-    ) -> None:
-        question: Question = {
-            "id": f"{key}:{name}",
-            "subject": subject,
-            "type": kind,
-            "ask": text,
-        }
-        if options:
-            question["options"] = options
-        if when:
-            question["when"] = when
-        asked.append(question)
-
-    def reviewer() -> None:
-        author = lane.get("author") if workflow == "review" else lane.get("holder")
-        idle = [
-            chat["chat"]
-            for chat in repository["chats"]
-            if chat["state"] == "idle" and author and chat["chat"] != author
-        ]
-        ask(
-            "reviewer",
-            "enum",
-            "Which listed idle chat of the project uses the reviewer model that the repository's standing rules name? Answer new when none does.",
-            idle + ["new"],
-        )
-        ask(
-            "model",
-            "text",
-            "Give the reviewer model that the repository's standing rules name.",
-            when={"question": f"{key}:reviewer", "value": "new"},
-        )
-
-    if workflow == MAINTENANCE and state != "blocked":
-        return asked
-    if presence == "busy" or state == "review_running":
-        return asked
-    if state == "blocked":
-        ask(
-            "pause",
-            "bool",
-            "Does the block record the owner's instruction to pause this run?",
-        )
-        ask(
-            "resolved",
-            "bool",
-            "Is the prerequisite that the block names available now?",
-            when={"question": f"{key}:pause", "value": False},
-        )
-        ask(
-            "owner",
-            "enum",
-            "Who must act? Choose assigned-researcher only if the missing result is the holder's own assigned work. Cite the assignment and the source showing an in-scope operation can proceed now. Missing authority, another owner's construction, publication, review, tool or job requires its actual owner."
-            if research_holder(lane) else "Who must act to make the prerequisite available?",
-            list(ROUTES) + (["assigned-researcher"] if research_holder(lane) else []),
-            when={"question": f"{key}:resolved", "value": False},
-        )
-        ask(
-            "operation",
-            "text",
-            "Name the exact operation that makes the prerequisite available.",
-            when={"question": f"{key}:resolved", "value": False},
-        )
-        return asked
-    if state in {"review_pending", "review_failed"}:
-        reviewer()
-        return asked
-    if state in {"paused", "review_issued", "stalled"} and presence != "idle":
-        if workflow == "review":
-            reviewer()
-        elif presence == "absent":
-            ask(
-                "current",
-                "bool",
-                "Is this run still the current work of its task, not superseded, retired or abandoned by its owning issue or tasks.md?",
-            )
-    return asked
+    return flow.decide("research-holder", lane)
 
 
 def admitted_lane(repository: Record, lanes: list[Record]) -> tuple[Record | None, str]:
-    """Resolve the allocation to exactly one native operation, never to an idle peer.
-
-    The allocator establishes task order. A run can delegate only along a
-    single explicit chain. Missing parents, forks, cycles and stale subjects
-    are reconciliation obligations, not a choice among the visible leaves.
-    """
-    state, head = repository["allocation"], repository.get("head") or {}
-    if repository.get("conflict"):
-        return None, repository["conflict"]
-    if state not in {"ready", "not_ready"} or repository.get("repair"):
-        return None, ""
-    issue = repository.get("issue")
-    if head and head.get("issue") != issue:
-        return None, "the allocated issue changed"
-    if state == "ready" and not (issue and head):
-        return None, "missing ordered allocation"
-    if repository["started"]:
-        return None, "a reserved start requires reconciliation against the actual receipt and lane"
-    ids = head.get("run_ids") or []
-    if ids:
-        candidates = {lane["run_id"]: lane for lane in lanes if lane["run_id"] in ids}
-        if len(candidates) != len(ids) or not all(ids):
-            return None, "an assigned run is missing or ambiguous"
-        children = {}
-        for lane in candidates.values():
-            parent = lane.get("parent_run_id") or ""
-            if parent in children or (parent and parent not in candidates):
-                return None, "conflicting assignments or a missing parent at the current task"
-            children[parent] = lane
-        current = children.get("")
-        if not current:
-            return None, "cyclic delegation"
-        count = 1
-        while True:
-            feature, task = head.get("feature"), head.get("task")
-            if (current.get("feature") and current["feature"] != feature
-                    or current.get("tasks") and current["tasks"] != task
-                    or not current.get("work_unit")):
-                return None, "the native assignment differs from the ordered task"
-            child = children.get(current["run_id"])
-            if not child:
-                break
-            if child["workflow"] == "review":
-                child = {**child, "author": current.get("holder")}
-            current = child
-            count += 1
-        if count != len(ids):
-            return None, "disconnected delegation"
-        return current, ""
-    refused = repository.get("refused")
-    if refused:
-        candidates = [lane for lane in lanes if not lane["run_id"]
-                      and lane["checkout"] == refused["checkout"]
-                      and lane["work_unit"] == refused["work_unit"]
-                      and lane["updated"] == refused["updated"]]
-        if len(candidates) != 1:
-            return None, "the refused start changed"
-        return candidates[0], ""
-    if state == "ready":
-        action = repository["action"]
-        if (not action or action["kind"] == "hand"
-                or (action.get("task") or "") != (head.get("task") or "")
-                or (action.get("artifact") or "") != (head.get("artifact") or "")):
-            return None, "the start does not match the first open task"
-    elif repository["held"]:
-        return None, "the held assignment lacks an ordered run"
-    elif issue:
-        identity = issue_slug(issue) + ":not-ready-allocation-remediation"
-        candidates = [lane for lane in lanes if lane.get("work_unit") == identity
-                      or str(lane.get("work_unit")).startswith(identity + ":")]
-        if len(candidates) > 1:
-            return None, "multiple allocation repairs are active"
-        if candidates:
-            return candidates[0], ""
-    return None, ""
+    lane, error = flow.decide("admitted-lane", {"repository": repository, "lanes": lanes})
+    return lane, error
 
 
 def local_lanes(observed: Record, name: str) -> list[Record]:
     return [lane for lane in observed["lanes"] if lane["repository"] == name]
 
 
-def active_questions(observed: Record) -> list[Question]:
-    questions = []
-    for name, repository in observed["repositories"].items():
-        lanes = local_lanes(observed, name)
-        active, error = admitted_lane(repository, lanes)
-        if (error or repository["busy"] or any(chat["queued"] for chat in repository["chats"])
-                or name in observed.get("pending_receipts", {})):
-            continue
-        if active:
-            questions += lane_questions(active, repository)
-            for owner in ROUTES:
-                identity = f"prerequisite:{owner}:{active['work_unit']}"
-                for lane in lanes:
-                    if lane.get("work_unit") != identity or lane["workflow"] != "systemic-investigation":
-                        continue
-                    for question in lane_questions(lane, repository):
-                        if "when" not in question and active["state"] == "blocked":
-                            question["when"] = {"question": active["key"] + ":owner", "value": owner}
-                        questions.append(question)
-        elif not repository.get("repair"):
-            questions += repository_questions(name, repository, lanes)
-            if not repository.get("issue"):
-                for lane in lanes:
-                    if lane["workflow"] == MAINTENANCE:
-                        questions += lane_questions(lane, repository)
-    return questions
-
-
-def repository_questions(
-    name: str, repository: Record, lanes: list[Record]
-) -> list[Question]:
-    if (
-        repository["allocation"] != "not_ready"
-        or repository["held"]
-        or not repository["issue"]
-    ):
-        return []
-    issue = issue_slug(repository["issue"])
-    if any(
-        lane["repository"] == name
-        and lane["work_unit"] == f"{issue}:not-ready-allocation-remediation"
-        for lane in lanes
-    ):
-        return []
-    subject = f"{name} allocation not_ready for {issue}: {repository['reason']}"
-    return [
-        {
-            "id": f"{name}:remediation",
-            "subject": subject,
-            "type": "enum",
-            "options": REMEDIATION,
-            "ask": f"What did the last completed run of {issue}:not-ready-allocation-remediation deliver? Answer none when no such run completed.",
-        },
-        {
-            "id": f"{name}:remediation-run",
-            "subject": subject,
-            "type": "locator",
-            "ask": "Give the run ID of that completed remediation run.",
-            "when": {"question": f"{name}:remediation", "value": "repair-verified"},
-        },
-        {
-            "id": f"{name}:remediation-owner",
-            "subject": subject,
-            "type": "text",
-            "ask": "Name the retained owner that the run's diagnosis.json records.",
-            "when": {"question": f"{name}:remediation", "value": "diagnosis-completed"},
-        },
-    ]
-
-
 def render(questions: list[Question]) -> str:
-    groups: dict[str, int] = {}
-    for question in questions:
-        name = question["subject"].split()[0]
-        groups[name] = groups.get(name, 0) + 1
-    if len(groups) > 1:
-        return "\n".join(f"- {name}: {count} questions" for name, count in groups.items())
-    rows = []
-    for question in questions:
-        options = (
-            f" One of: {', '.join(question['options'])}."
-            if question.get("options")
-            else ""
-        )
-        when = question.get("when")
-        only = f" Answer only when {condition(when)}." if when else ""
-        rows.append(
-            f"- `{question['id']}` ({question['type']}) {question['subject']}: {question['ask']}{options}{only}"
-        )
-    return "\n".join(rows)
-
-
-def maintenance_facts(fleet: Record, lanes: list[Record]) -> Record:
-    now = datetime.now(UTC)
-    repairs = [lane for lane in lanes if lane["workflow"] == MAINTENANCE]
-    times = [
-        datetime.fromisoformat(record["disk"]["time"])
-        for record in fleet.values()
-        if record.get("disk")
-    ]
-    measured = bool(times) and now - max(times) < FRESH
-    active = [
-        lane
-        for lane in repairs
-        if lane["state"]
-        in {"running", "review_pending", "review_running", "review_issued"}
-        or lane["presence"] == "busy"
-    ]
-    ready = [
-        lane
-        for lane in repairs
-        if lane["state"] == "paused"
-        and not lane["block"]
-        and lane["presence"] == "idle"
-        and not lane["queued"]
-    ]
-    candidates = []
-    if not measured and not repairs:
-        held = {lane["holder"] for lane in lanes if lane["holder"]}
-        roster = {
-            name: {
-                **record,
-                "chats": [
-                    chat
-                    for chat in record["chats"]
-                    if chat["state"] == "idle"
-                    and not chat["queued"]
-                    and chat["chat"] not in held
-                ],
-            }
-            for name, record in fleet.items()
-        }
-        with tempfile.NamedTemporaryFile("w", suffix=".json") as handle:
-            json.dump(roster, handle)
-            handle.flush()
-            printed = subprocess.check_output(
-                [str(Path.home() / "ai/scripts/openmath-disk-due"), handle.name],
-                text=True,
-            )
-        for line in printed.splitlines():
-            parts = shlex.split(line)
-            candidates.append({"target": parts[4], "line": parts[5]})
-    return {
-        "measured": measured,
-        "repairs": len(repairs),
-        "candidates": candidates,
-        "resume": ready[0]["key"] if len(ready) == 1 and not active else None,
-    }
-
-
-def maintenance_questions(maintenance: Record) -> list[Question]:
-    targets = [candidate["target"] for candidate in maintenance["candidates"]]
-    if len(targets) < 2:
-        return []
-    return [
-        {
-            "id": "maintenance:pass",
-            "subject": f"daily disk pass, candidates {', '.join(targets)}",
-            "type": "enum",
-            "options": targets,
-            "ask": "Which candidate's project owns, by its uid, the largest remaining disposable store in the newest disk measurement? Answer the first candidate when the VM is not under disk pressure.",
-        }
-    ]
-
-
-def recurring_obstacles(run: Path) -> dict[str, Record]:
-    """Carry unresolved obligations to their next decision, scoped by original occurrence."""
-    records = sorted((p for p in run.parent.glob("*/continuations.json") if p.parent != run),
-                     key=lambda p: p.stat().st_mtime_ns, reverse=True)
-    if len(records) < 2:
-        return {}
-    latest, previous = [read(p) for p in records[:2]]
-    repeated = {}
-    for key, row in latest.items():
-        prior = previous.get(key)
-        if not prior or not all(row.get(k) == prior.get(k) for k in
-                                ("repository", "run_id", "work_unit", "step", "updated", "outcome", "action")):
-            continue
-        detail = row["evidence"]
-        kind = (detail.get("wait") or detail).get("kind")
-        if (row["outcome"] in {"obstacle", "unresolved"}
-                or (row["outcome"] == "paused" and kind in {"uncertain", "no_chat", "dependency", "space"})):
-            repeated[key] = {k: row.get(k) for k in ("repository", "run_id", "work_unit", "step", "updated")}
-    return repeated
-
-
-def collect(run: Path) -> None:
-    observed = facts(run)
-    observed["pending_receipts"] = pending_receipts(run)
-    observed["recurring"] = recurring_obstacles(run)
-    observed["maintenance"] = maintenance_facts(
-        read(run / "openmath-lanes.json"), observed["lanes"]
-    )
-    questions = active_questions(observed)
-    questions += maintenance_questions(observed["maintenance"])
-    (run / "facts.json").write_text(json.dumps(observed, indent=1))
-    (run / "questions.json").write_text(json.dumps(questions, indent=1))
-    print(
-        json.dumps(
-            {
-                "ask": "yes" if questions else "no",
-                "asked": len(questions),
-                "capacity": observed["capacity"],
-                "questionnaire": render(questions),
-            }
-        )
-    )
-
-
-def condition(when: dict[str, JsonValue]) -> str:
-    return str(flow.decide("condition", when))
+    return flow.decide("render", questions)
 
 
 def validated_answers(run: Path, prefix: str = "") -> dict[str, Record]:
@@ -654,55 +179,6 @@ def read_receipt(run: Path, key: str, decision: Need) -> Record | None:
 
 def reconciled(pending: Record, result: Record) -> bool:
     return flow.decide("reconciled", {"pending": pending, "result": result})
-
-
-def pending_receipts(run: Path) -> dict[str, Record]:
-    """Keep unconfirmed commands fenced until the exact subject is resolved."""
-    pending = {}
-    results = {}
-    history = sorted(run.parent.glob("*/plan.json"), key=lambda p: p.stat().st_mtime_ns, reverse=True)
-    for path in history:
-        if path.parent == run:
-            continue
-        try:
-            plan = read(path)
-            checked = path.parent / "verified-deliveries.json"
-            work = read(checked) if checked.is_file() else {}
-        except (OSError, ValueError):
-            continue
-        for key, decision in plan.get("decisions", {}).items():
-            name = decision.get("repository")
-            if not name or name in pending:
-                continue
-            if decision.get("pending"):
-                ticket = decision["pending"]
-                results.setdefault((ticket["cycle"], ticket["key"]), work.get(key) or {})
-                continue
-            if not decision.get("command") or decision.get("kind") not in {"start", "new", "send"}:
-                continue
-            base = receipt_file(path.parent, key)
-            status = Path(str(base) + ".exit")
-            if status.is_file() and status.read_text(errors="replace").strip() == "3":
-                continue
-            if "ref" not in decision:
-                continue
-            if read_receipt(path.parent, key, decision):
-                continue
-            try:
-                message = read(Path(str(base) + ".out")).get("message_id")
-            except (OSError, ValueError, AttributeError):
-                message = None
-            ticket = {k: decision.get(k) for k in ("repository", "kind", "work_unit", "chat", "ref", "sessions")}
-            line = (decision.get("line") or "").replace("@CHAT@", decision.get("chat") or "")
-            payload = Path(str(base) + ".payload")
-            if payload.is_file():
-                line = payload.read_text()
-            ticket.update(cycle=path.parent.name, key=key, message_id=message,
-                          payload_sha256=hashlib.sha256(line.encode()).hexdigest() if line else None,
-                          command_sha256=hashlib.sha256(decision["command"].encode()).hexdigest())
-            if not reconciled(ticket, results.get((path.parent.name, key), {})):
-                pending[name] = ticket
-    return pending
 
 
 def attempts_before(run: Path) -> dict[str, list[Record]]:
@@ -2062,8 +1538,6 @@ def main(argv: list[str]) -> None:
         compose(run)
     elif operation == "dispatch":
         dispatch(run)
-    elif operation == "collect":
-        collect(run)
     elif operation == "decide":
         decide(run)
     else:

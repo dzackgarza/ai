@@ -41,7 +41,7 @@ def workflow : Workflow := {
         "openmath-status meter > \"$run/meter.json\"\n" ++
         "openmath-status vm agents --json > \"$run/agents.json\"\n" ++
         "openmath-status vm resources --json > \"$run/resources.json\"\n" ++
-        "python3 \"$HOME/ai/spec-kit/workflows/openmath-cycle.py\" collect \"$run\""
+        "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator collect \"$run\""
     },
     .branch "questionnaire" (condition! "{{ steps.collect.output.data.ask == 'yes' }}") [
       .gate "answer" {
