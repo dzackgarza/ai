@@ -48,7 +48,7 @@ steps:
   run: |-
     set -eu
     run=".specify/workflows/runs/$RUN"
-    [ -f "$run/openmath-lanes.json" ] || "$HOME/ai/scripts/openmath-lanes" > "$run/openmath-lanes.json"
+    [ -f "$run/openmath-lanes.json" ] || "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" lanes > "$run/openmath-lanes.json"
     [ -f "$run/allocations.json" ] || "$HOME/ai/scripts/speckit-flow" allocate --lanes "$run/openmath-lanes.json" > /dev/null
     openmath-status meter > "$run/meter.json"
     openmath-status vm agents --json > "$run/agents.json"

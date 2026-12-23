@@ -44,7 +44,6 @@ SCOPED = {
     'specs/049-systemic-issue-investigation/plan.md',
     'specs/049-systemic-issue-investigation/quickstart.md',
     'specs/049-systemic-issue-investigation/contracts/causal-admission.md',
-    'scripts/openmath-lanes',
     'specs/049-systemic-issue-investigation/spec.md',
     'specs/049-systemic-issue-investigation/tasks.md',
     'specs/049-systemic-issue-investigation/research.md',

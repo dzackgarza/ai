@@ -14,6 +14,35 @@ from pathlib import Path
 from typing import Self
 
 SCRIPT = Path(__file__).resolve().parents[1] / "openmath-cycle-reap"
+FLOW = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
+LANE_REPOSITORIES = ["valid", "timeout", "malformed", "unreadable", "new", "disk", "bad-chat", "ambiguous"]
+LANE_PROVIDER = f"""import json, sys
+from pathlib import Path
+listed = [{{"repository": {{"repository": "owner/" + name}}}} for name in {LANE_REPOSITORIES!r}]
+args = sys.argv[1:]
+if args == ["github", "list", "--json"]:
+    print(json.dumps(listed))
+elif args == ["status", "--json"]:
+    print(json.dumps([{{"repository": {{"repository": "owner/bad-chat"}}, "ref": {{}}}}]))
+elif args[:2] == ["files", "get"]:
+    name, key, target = args[2].split("/")[1], Path(args[3]).stem, Path(args[5])
+    if (name, key) == ("timeout", "lanes"):
+        sys.exit(124)
+    if (name, key) == ("unreadable", "bindings"):
+        sys.exit("disconnected")
+    if (name, key) == ("malformed", "lanes"):
+        target.write_text('{{".":[{{}}]}}')
+    elif (name, key) == ("ambiguous", "lanes"):
+        target.write_text('{{".":[],".":[]}}')
+    elif (name, key) == ("disk", "disk"):
+        target.write_text("not json")
+    elif key in ("lanes", "bindings") and (name, key) != ("new", "bindings"):
+        target.write_text('{{".":[]}}')
+    else:
+        sys.exit("no such file or directory")
+else:
+    sys.exit(f"unexpected provider request {{args}}")
+"""
 
 
 def git(*argv: str, cwd: Path) -> str:
@@ -221,56 +250,28 @@ class WakePolicyTest(unittest.TestCase):
         cls.policy = {"COMMAND_LIMIT": 300}
         exec(compile(tree, str(SCRIPT), "exec"), cls.policy)
 
-        lanes = SCRIPT.with_name("openmath-lanes")
-        tree = ast.parse(lanes.read_text())
-        names = {"collect", "observe", "unique_object", "read_index", "project_chats"}
-        tree.body = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom, ast.Assign))
-                     or isinstance(n, ast.FunctionDef) and n.name in names]
-        cls.lanes = {}
-        exec(compile(tree, str(lanes), "exec"), cls.lanes)
-
     def test_observation_failure_is_local_to_repository_and_file(self):
-        repos = ["valid", "timeout", "malformed", "unreadable", "new", "disk", "bad-chat"]
-        listed = [{"repository": {"repository": "owner/" + repo}} for repo in repos]
-        broken_chat = {"repository": listed[-1]["repository"], "ref": {}}
-        projects = self.lanes["project_chats"]([broken_chat], listed)
-
-        def read(repo, key):
-            if repo == "owner/timeout" and key == "lanes":
-                raise subprocess.TimeoutExpired("fixture", 1)
-            if repo == "owner/unreadable" and key == "bindings":
-                raise OSError("disconnected")
-            if repo == "owner/malformed" and key == "lanes":
-                return '{".":[{}]}'
-            if repo == "owner/new" and key == "bindings":
-                return None
-            if repo == "owner/disk" and key == "disk":
-                return "not json"
-            return '{".":[]}' if key in ("lanes", "bindings") else None
-
-        observed = self.lanes["collect"](projects, read)
-        self.assertEqual(set(observed), {"owner/" + repo for repo in repos})
+        with tempfile.TemporaryDirectory() as tools:
+            executable(Path(tools) / "openmath-status", LANE_PROVIDER)
+            done = subprocess.run(
+                [str(FLOW), "lanes"], capture_output=True, text=True, timeout=60,
+                env={**os.environ, "PATH": tools + os.pathsep + os.environ["PATH"]},
+            )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        observed = json.loads(done.stdout)
+        self.assertEqual(set(observed), {"owner/" + name for name in LANE_REPOSITORIES})
         self.assertNotIn("observation_errors", observed["owner/valid"])
-        for repo, key in (("timeout", "lanes"), ("unreadable", "bindings"),
-                          ("malformed", "lanes"), ("bad-chat", "chats")):
-            entry = observed["owner/" + repo]
+        for name, key in (("timeout", "lanes"), ("unreadable", "bindings"), ("malformed", "lanes"),
+                          ("bad-chat", "chats"), ("ambiguous", "lanes")):
+            entry = observed["owner/" + name]
             self.assertIsNone(entry["lanes"])
             self.assertIsNone(entry["bindings"])
             self.assertIn(key, entry["observation_errors"])
+        self.assertIn("duplicate JSON key", observed["owner/ambiguous"]["observation_errors"]["lanes"])
         self.assertIn("disk", observed["owner/disk"]["observation_errors"])
         self.assertIsNone(observed["owner/new"]["bindings"])
-        for repo in ("valid", "disk", "new"):
-            self.assertEqual(observed["owner/" + repo]["lanes"], {".": []})
-
-    def test_lane_observations_are_bounded_and_reject_ambiguous_keys(self):
-        with self.assertRaises(ValueError):
-            self.lanes["read_index"]("lanes", '{".":[],".":[]}')
-        tree = ast.parse(SCRIPT.with_name("openmath-lanes").read_text())
-        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)
-                 and ast.unparse(n.func) == "subprocess.run"]
-        self.assertTrue(calls)
-        for call in calls:
-            self.assertIn("timeout", {arg.arg for arg in call.keywords})
+        for name in ("valid", "disk", "new"):
+            self.assertEqual(observed["owner/" + name]["lanes"], {".": []})
 
     def test_only_authorized_host_and_unit(self):
         allowed = self.policy["driver_allowed"]

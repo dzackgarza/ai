@@ -255,7 +255,7 @@ def generate(out):
     for path, s in pieces.items():
         files[path] = path.read_text().replace(current_section(path), s, 1).encode()
     checked = [CYCLE, FLOW, NATIVE / "task_graph.py", NATIVE / "git-stage.py",
-               NATIVE / "research-review.py", REPO / "scripts/openmath-cycle-reap", REPO / "scripts/openmath-lanes",
+               NATIVE / "research-review.py", REPO / "scripts/openmath-cycle-reap",
                NATIVE / "allocator/Allocator.tla", NATIVE / "allocator/AllocatorProof.tla"]
     manifest = dict(sources=sources(),
                     adapters={p.relative_to(REPO).as_posix(): digest(files[p] if p in files else p.read_bytes())

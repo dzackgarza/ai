@@ -46,7 +46,7 @@ OPENCODE = str(PRODUCTION_CLIENT)
 MODEL = "openmathos/moonshotai/kimi-k3.1-pro"
 CHECKOUT = Path("/home/dzack/gitclones/openmath-status")
 AI_CHECKOUT = Path("/home/dzack/ai")
-LANES_SCRIPT = Path("/home/dzack/ai/scripts/openmath-lanes")
+LANES_SCRIPT = Path("/home/dzack/ai/spec-kit/workflows/formal/.lake/build/bin/flow")
 SPECKIT_FLOW = Path("/home/dzack/ai/scripts/speckit-flow")
 STATE_DIR = Path("/home/dzack/.local/state/openmath-orchestrator/preflight")
 GITHUB_API = "https://api.github.com"
@@ -756,7 +756,7 @@ def preflight(
 ) -> tuple[dict[str, LaneProject], dict[str, Allocation], Path, Path]:
     snapshot_path = state_dir / "openmath-lanes.json"
     snapshot_text = run_command(
-        [str(lanes_script)], cwd=checkout, timeout=COMMAND_LIMIT
+        [str(lanes_script), "lanes"], cwd=checkout, timeout=COMMAND_LIMIT
     )
     snapshot_path.write_text(
         snapshot_text if snapshot_text.endswith("\n") else snapshot_text + "\n",
@@ -1022,7 +1022,6 @@ def main() -> None:
         return
     if len(sys.argv) != 1:
         raise SystemExit("Expected wake or no arguments")
-    # ExecStartPre precedes the unit's flock, so take the same lock for cleanup.
     with (STATE_DIR.parent / "cycle.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with attempt(STATE_DIR, "drain") as event:

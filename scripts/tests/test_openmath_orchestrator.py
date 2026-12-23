@@ -199,9 +199,6 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "openmath-disk-due",
         ):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
-        # This fake provider has no issue tree. Compare its current allocation
-        # to the captured one for native effect preflight. Real recomputation
-        # is exercised separately in test_openmath_allocate.py.
         self.runner.rename(self.runner.with_name("native-driver"))
         self.runner.write_text(
             '#!/usr/bin/env python3\nimport json, os, sys\nfrom pathlib import Path\n'
@@ -357,7 +354,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         return self.advance(state, "acted")
 
     def test_snapshot_includes_connected_projects_without_chats(self):
-        source = Path(__file__).resolve().parents[1] / "openmath-lanes"
+        source = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
         provider = self.workspace / "openmath-status"
         repositories = {
             "dzackgarza/sage": ["chat-2fbb27da64"],
@@ -404,7 +401,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         )
         provider.chmod(0o755)
         self.env["PATH"] = str(self.workspace) + os.pathsep + self.env["PATH"]
-        snapshot = json.loads(self.command(source).stdout)
+        snapshot = json.loads(self.command(source, "lanes").stdout)
         self.assertEqual(set(snapshot), set(repositories))
         self.assertEqual(
             snapshot["dzackgarza/sage"]["chats"][0]["chat"], "chat-2fbb27da64"
@@ -417,8 +414,6 @@ class OpenMathOrchestratorTest(unittest.TestCase):
 
     def test_filtered_states_take_native_reconciliation_actions(self):
         data = fixture("630ee5f7")
-        # The archived allocator predates ordered bindings. No unbound run
-        # in the capture may be recovered merely because a holder is idle.
         _, plan = self.decide("cycle:630ee5f7", data)
         self.assertEqual(plan["recover"], [])
         projects = []

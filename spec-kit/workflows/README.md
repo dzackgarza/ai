@@ -1572,7 +1572,7 @@ written; `compose` computes each send or wait and its recovery.md;
 checks simultaneous decisions and fault traces. The full proof command
 includes that model. The driver reads lane state from the
 [lane index](#lane-index) of each project, one file per project;
-`~/ai/scripts/openmath-lanes` prints every project's chats, index, bindings and
+`flow lanes` prints every project's chats, index, bindings and
 reclaim report in one call. `speckit-flow allocate` then computes, once per
 cycle, which repository has a task to start and the exact line for it
 ([Binding an assignment](#binding-an-assignment)); the cycle sends that line

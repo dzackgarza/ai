@@ -3,6 +3,7 @@ import System
 import Cycle
 import Disk
 import Hourly
+import Lanes
 import Discharge
 import Handoffs
 
@@ -280,8 +281,9 @@ def register : List Finding := [
     "Wake authority expires with external ticks. Read timeouts and lock discipline are implementation duties.",
     [``OpenMath.Supervision.bounded_wake, ``OpenMath.Supervision.noninterference]⟩,
   ⟨87, "A failing observation cannot make the entire fleet unreachable.",
-    "Failed observation can be handled locally without altering another repository's action.",
-    [``OpenMath.Supervision.noninterference, ``OpenMath.Supervision.denied_has_owner]⟩,
+    "Failed observation can be handled locally without altering another repository's action. In the lane snapshot the entry of a repository depends only on its own file readings, and a failed required index withholds only that repository's lanes and bindings. A snapshot needs the fleet inventory: without it no repository is observed.",
+    [``OpenMath.Supervision.noninterference, ``OpenMath.Supervision.denied_has_owner, ``OpenMath.Lanes.isolation,
+     ``OpenMath.Lanes.failed_index_withholds, ``OpenMath.Lanes.withheld, ``OpenMath.Lanes.inventory_required]⟩,
   ⟨88, "The transport must preserve its declared output format.",
     "Diagnostics cannot affect structured parsing when supplied separately. Transport framing is external.",
     [``OpenMath.Supervision.separate_channels]⟩,

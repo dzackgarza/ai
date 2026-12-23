@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Print the disk-repair start line that each Open Math project is due, from one openmath-lanes snapshot.
 
-Argument: the JSON file that `openmath-lanes` printed in this cycle.
+Argument: the JSON file that `flow lanes` printed in this cycle.
 Output: one `uv run openmath-status say PROJECT/CHAT 'LINE'` command per project that has an
 idle chat and a lane index, no disk-repair run in progress, and no disk measurement from the
 last 24 hours. A disk-repair run that stopped is superseded in its own checkout.

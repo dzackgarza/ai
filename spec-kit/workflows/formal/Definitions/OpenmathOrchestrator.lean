@@ -36,7 +36,7 @@ def workflow : Workflow := {
       ],
       run := "set -eu\n" ++
         "run=\".specify/workflows/runs/$RUN\"\n" ++
-        "[ -f \"$run/openmath-lanes.json\" ] || \"$HOME/ai/scripts/openmath-lanes\" > \"$run/openmath-lanes.json\"\n" ++
+        "[ -f \"$run/openmath-lanes.json\" ] || \"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" lanes > \"$run/openmath-lanes.json\"\n" ++
         "[ -f \"$run/allocations.json\" ] || \"$HOME/ai/scripts/speckit-flow\" allocate --lanes \"$run/openmath-lanes.json\" > /dev/null\n" ++
         "openmath-status meter > \"$run/meter.json\"\n" ++
         "openmath-status vm agents --json > \"$run/agents.json\"\n" ++
