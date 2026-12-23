@@ -9,12 +9,9 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import native_operations as no
-
 SCRIPTS = Path(__file__).resolve().parents[1]
 REAPER = SCRIPTS / "repository-issue-cycle-reap"
+FLOW = SCRIPTS.parent / "spec-kit/workflows/formal/.lake/build/bin/flow"
 REPOSITORY = "dzackgarza/ai"
 ROOT = "ses_root000000001"
 HOLDER = "ses_holder000000001"
@@ -137,25 +134,41 @@ class FixtureHandler(BaseHTTPRequestHandler):
 def write_run(checkout):
     run_directory = checkout / ".specify" / "workflows" / "runs" / RUN
     run_directory.mkdir(parents=True)
-    contract = no.build_initial_operation_contract(
-        work_type="owner-sdd",
-        run=RUN,
-        occurrence="execute",
-        holder=HOLDER,
-        checkout=checkout,
-        orientation_receipt=f".specify/workflows/runs/{RUN}/work.md",
-        owner_surface="scripts",
-        assigned_paths=("scripts/native_operations.py",),
-        advance=no.NativeCommand(
-            argv=ADVANCE_ARGV,
-            expected_result=no.EvidenceLocator("execute"),
-            result_log=no.EvidenceLocator(f".specify/workflows/runs/{RUN}/state.json"),
-            bound=no.ProcessBound(seconds=60, source="focused-default"),
-        ),
-        commission_sha256="a" * 64,
-        recovery_run=RUN,
+    subprocess.run(
+        [str(FLOW), "occurrence", "persist", str(run_directory / "operation-contract.json")],
+        input=json.dumps(
+            {
+                "kind": "initial-implementation",
+                "work_type": "owner-sdd",
+                "run": RUN,
+                "occurrence": "execute",
+                "holder": HOLDER,
+                "checkout": str(checkout),
+                "orientation": {
+                    "receipt": f".specify/workflows/runs/{RUN}/work.md",
+                    "layout_inspected": True,
+                    "governing_documents_read": True,
+                    "markdown_paths_scanned": True,
+                    "unfamiliar_files_opened": True,
+                    "relevant_documents_read": True,
+                },
+                "owner_surface": "scripts",
+                "assigned_paths": ["scripts/native_operations.py"],
+                "advance": {
+                    "argv": list(ADVANCE_ARGV),
+                    "expected_result": "execute",
+                    "result_log": f".specify/workflows/runs/{RUN}/state.json",
+                    "bound": {"seconds": 60, "source": "focused-default"},
+                },
+                "commission_sha256": "a" * 64,
+                "recovery": {"kind": "next", "run": RUN},
+            }
+        )
+        + "\n",
+        text=True,
+        capture_output=True,
+        check=True,
     )
-    no.persist_operation_contract(run_directory / "operation-contract.json", contract)
     (run_directory / "holder").write_text(HOLDER + "\n", encoding="utf-8")
     return run_directory / "operation-contract.json"
 

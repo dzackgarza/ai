@@ -346,7 +346,6 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
             "commission_digest.py",
             "lean_actions.py",
             "lean_statement.py",
-            "native_operations.py",
         ):
             shutil.copy2(REPOSITORY / "scripts" / name, runtime / "scripts" / name)
         legacy = subprocess.check_output(

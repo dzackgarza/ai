@@ -115,7 +115,7 @@ Acceptance for each program of phase 5:
 
 ## Operation contracts
 
-`Occurrence.lean` owns the decisions on a delegated operation (`initial`, `persistedDecision`, `migration`) and the seal of an operation contract; `flow occurrence` exposes them. `scripts/native_operations.py` keeps only the record classes that `scripts/repository-issue-cycle-reap` and `scripts/speckit-flow` construct, and its decision and seal functions call `flow occurrence`. The file is deleted when those two callers move.
+`Occurrence.lean` owns the decisions on a delegated operation (`initial`, `persistedDecision`, `migration`) and the seal of an operation contract; `flow occurrence` exposes them. `scripts/speckit-flow` sends its contract records to `flow occurrence` as JSON, and `scripts/tests/test_operation_contract.py` checks the records and decisions through that command.
 
 ## Repository issue cycle
 

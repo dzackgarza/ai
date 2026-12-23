@@ -565,26 +565,31 @@ def work_identity(value: str) -> str:
     return value
 
 
-_NATIVE_ADAPTER = None
 _DESTINATION: str | None = None
 _DESTINATION_KNOWN = False
 
 
-def native_adapter():
-    global _NATIVE_ADAPTER
-    if _NATIVE_ADAPTER is not None:
-        return _NATIVE_ADAPTER
-    path = Path(__file__).resolve().parent / "native_operations.py"
-    if not path.is_file():
-        raise SystemExit("The native operations adapter is missing beside speckit-flow.")
-    spec = importlib.util.spec_from_file_location("native_operations", path)
-    if spec is None or spec.loader is None:
-        raise SystemExit("The native operations adapter cannot be loaded.")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    _NATIVE_ADAPTER = module
-    return module
+def operation_contract(arguments: list[str], payload: dict | None = None) -> dict:
+    done = subprocess.run(
+        [str(DEFINITIONS / "formal/.lake/build/bin/flow"), "occurrence", *arguments],
+        input=json.dumps(payload) + "\n",
+        capture_output=True,
+        text=True,
+    )
+    if done.returncode:
+        raise ValueError(done.stderr.strip())
+    return json.loads(done.stdout)
+
+
+def oriented(receipt: str) -> dict:
+    return {
+        "receipt": receipt,
+        "layout_inspected": True,
+        "governing_documents_read": True,
+        "markdown_paths_scanned": True,
+        "unfamiliar_files_opened": True,
+        "relevant_documents_read": True,
+    }
 
 
 def remote_slug(url: str) -> str:
@@ -752,8 +757,7 @@ def feature_paths(feature: str, tasks: tuple) -> list[str]:
     return units[0][1] if units else []
 
 
-def delegation_contract(state: dict, holder: str, sealed: dict):
-    adapter = native_adapter()
+def delegation_contract(state: dict, holder: str, sealed: dict) -> dict:
     run_id = state["run_id"]
     workflow, identity, feature, tasks = run_commission_context(run_id, state)
     assignment = sealed["commission"].get("assignment") or {}
@@ -779,25 +783,28 @@ def delegation_contract(state: dict, holder: str, sealed: dict):
     options = list((gate or {}).get("options") or [])
     argv = ("speckit-flow", "advance", run_id, occurrence_str, "<one of gate.options>") if gate else ("speckit-flow", "resume", run_id)
     expected = ("one of " + ", ".join(options)) if options else "resumed"
-    command = adapter.NativeCommand(
-        argv=argv,
-        expected_result=adapter.EvidenceLocator(expected),
-        result_log=adapter.EvidenceLocator(f".specify/workflows/runs/{run_id}/state.json"),
-        bound=adapter.ProcessBound(seconds=60, source="focused-default"),
-    )
     try:
-        return adapter.build_initial_operation_contract(
-            work_type=workflow,
-            run=run_id,
-            occurrence=occurrence_str,
-            holder=holder,
-            checkout=Path.cwd().resolve(),
-            orientation_receipt=f".specify/workflows/runs/{run_id}/work.md",
-            owner_surface=owner_surface,
-            assigned_paths=tuple(paths),
-            advance=command,
-            commission_sha256=sealed["sha256"],
-            recovery_run=run_id,
+        return operation_contract(
+            ["contract"],
+            {
+                "kind": "initial-implementation",
+                "work_type": workflow,
+                "run": run_id,
+                "occurrence": occurrence_str,
+                "holder": holder,
+                "checkout": str(Path.cwd().resolve()),
+                "orientation": oriented(f".specify/workflows/runs/{run_id}/work.md"),
+                "owner_surface": owner_surface,
+                "assigned_paths": paths,
+                "advance": {
+                    "argv": list(argv),
+                    "expected_result": expected,
+                    "result_log": f".specify/workflows/runs/{run_id}/state.json",
+                    "bound": {"seconds": 60, "source": "focused-default"},
+                },
+                "commission_sha256": sealed["sha256"],
+                "recovery": {"kind": "next", "run": run_id},
+            },
         )
     except ValueError as refusal:
         raise SystemExit(f"Refused holder delegation for {run_id}: operation contract required: {refusal}") from refusal
@@ -810,33 +817,31 @@ def corrective_contract(run_id: str, state: dict, sealed: dict) -> None:
     step = state.get("current_step_id") or ""
     if not (step_tail(step).startswith("git-commit-") or step_tail(step).startswith("git-push-")):
         return
-    adapter = native_adapter()
     try:
-        existing = adapter.load_operation_contract(path)
-    except (OSError, ValueError):
+        existing = operation_contract(["load", str(path)])["contract"]
+    except ValueError:
         return
-    if existing.contract.kind == "corrective-implementation":
+    if existing["kind"] == "corrective-implementation":
         return
-    command = adapter.NativeCommand(
-        argv=("speckit-flow", "resume", run_id),
-        expected_result=adapter.EvidenceLocator("resumed"),
-        result_log=adapter.EvidenceLocator(f".specify/workflows/runs/{run_id}/state.json"),
-        bound=adapter.ProcessBound(seconds=60, source="focused-default"),
+    failure = f".specify/workflows/runs/{run_id}/state.json"
+    operation_contract(
+        ["persist", str(path)],
+        {
+            **existing,
+            "kind": "corrective-implementation",
+            "checkout": str(Path.cwd().resolve()),
+            "orientation": oriented(failure),
+            "advance": {
+                "argv": ["speckit-flow", "resume", run_id],
+                "expected_result": "resumed",
+                "result_log": failure,
+                "bound": {"seconds": 60, "source": "focused-default"},
+            },
+            "commission_sha256": sealed["sha256"],
+            "recovery": {"kind": "resume", "run": run_id},
+            "prior_failure": failure,
+        },
     )
-    contract = adapter.build_corrective_operation_contract(
-        work_type=existing.contract.work_type,
-        run=existing.contract.run,
-        occurrence=existing.contract.occurrence,
-        holder=existing.contract.holder,
-        checkout=Path.cwd().resolve(),
-        owner_surface=existing.contract.owner_surface,
-        assigned_paths=existing.contract.assigned_paths,
-        advance_or_resume=command,
-        commission_sha256=sealed["sha256"],
-        recovery=adapter.ResumeRoute(run=adapter.RunId(run_id)),
-        prior_failure=f".specify/workflows/runs/{run_id}/state.json",
-    )
-    adapter.persist_operation_contract(path, contract)
 
 
 def definition(run_id: str) -> dict:
@@ -2178,26 +2183,19 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
                 attempted=f"speckit-flow next {run_id} --holder {holder}",
             )
             contract = delegation_contract(state, holder, sealed)
-            adapter = native_adapter()
             contract_path = directory / "operation-contract.json"
             digest = None
             if contract_path.is_file():
-                existing = adapter.load_operation_contract(contract_path)
-                if (
-                    existing.contract.run == contract.run
-                    and existing.contract.occurrence == contract.occurrence
-                    and existing.contract.holder == contract.holder
-                    and existing.contract.commission_sha256 == contract.commission_sha256
+                existing = operation_contract(["load", str(contract_path)])
+                if all(
+                    existing["contract"][field] == contract[field]
+                    for field in ("run", "occurrence", "holder", "commission_sha256")
                 ):
-                    contract = existing.contract
-                    digest = existing.sha256
+                    contract = existing["contract"]
+                    digest = existing["sha256"]
             if digest is None:
-                digest = adapter.persist_operation_contract(contract_path, contract)
-            contract_info = {
-                "sha256": digest.root,
-                "locator": str(contract_path),
-                "contract": contract.model_dump(mode="json"),
-            }
+                digest = operation_contract(["persist", str(contract_path)], contract)["sha256"]
+            contract_info = {"sha256": digest, "locator": str(contract_path), "contract": contract}
         (directory / "holder").write_text(holder + "\n")
         (directory / "handed").write_text(f"{handovers(directory) + 1}\n")
         state["assignment"] = ASSIGNMENT.format(holder=holder)
@@ -2274,13 +2272,11 @@ def describe(state: dict, *, include_context: bool = False, holder: str = "") ->
         contract_path = run_directory(run_id) / "operation-contract.json"
         if contract_path.is_file():
             try:
-                persisted = native_adapter().load_operation_contract(contract_path)
                 state["operation_contract"] = {
-                    "sha256": persisted.sha256.root,
+                    **operation_contract(["load", str(contract_path)]),
                     "locator": str(contract_path),
-                    "contract": persisted.contract.model_dump(mode="json"),
                 }
-            except (OSError, ValueError):
+            except ValueError:
                 pass
     return state
 

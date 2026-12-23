@@ -10,12 +10,9 @@ import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-import native_operations as no
-
 SCRIPTS = Path(__file__).resolve().parents[1]
 REAPER = SCRIPTS / "repository-issue-cycle-reap"
+FLOW = SCRIPTS.parent / "spec-kit/workflows/formal/.lake/build/bin/flow"
 REPOSITORY = "dzackgarza/ai"
 LEGACY_ROOT_1 = "ses_d87057280ffeX3NysMA50wKsMM"
 LEGACY_ROOT_2 = "ses_d86ada621ffeaIEjkiTTj5JilP"
@@ -254,27 +251,41 @@ def read_calls(calls_file):
 def write_run(checkout, run, holder, status="running"):
     run_directory = checkout / ".specify" / "workflows" / "runs" / run
     run_directory.mkdir(parents=True, exist_ok=True)
-    contract = no.build_initial_operation_contract(
-        work_type="owner-sdd",
-        run=run,
-        occurrence="execute",
-        holder=holder,
-        checkout=checkout,
-        orientation_receipt=f".specify/workflows/runs/{run}/work.md",
-        owner_surface="scripts",
-        assigned_paths=("scripts/native_operations.py",),
-        advance=no.NativeCommand(
-            argv=ADVANCE_ARGV
-            if run == RUN_ACTIVE
-            else ("speckit-flow", "advance", run, "execute", "execute"),
-            expected_result=no.EvidenceLocator("execute"),
-            result_log=no.EvidenceLocator(f".specify/workflows/runs/{run}/state.json"),
-            bound=no.ProcessBound(seconds=60, source="focused-default"),
-        ),
-        commission_sha256="a" * 64,
-        recovery_run=run,
+    subprocess.run(
+        [str(FLOW), "occurrence", "persist", str(run_directory / "operation-contract.json")],
+        input=json.dumps(
+            {
+                "kind": "initial-implementation",
+                "work_type": "owner-sdd",
+                "run": run,
+                "occurrence": "execute",
+                "holder": holder,
+                "checkout": str(checkout),
+                "orientation": {
+                    "receipt": f".specify/workflows/runs/{run}/work.md",
+                    "layout_inspected": True,
+                    "governing_documents_read": True,
+                    "markdown_paths_scanned": True,
+                    "unfamiliar_files_opened": True,
+                    "relevant_documents_read": True,
+                },
+                "owner_surface": "scripts",
+                "assigned_paths": ["scripts/native_operations.py"],
+                "advance": {
+                    "argv": list(ADVANCE_ARGV) if run == RUN_ACTIVE else ["speckit-flow", "advance", run, "execute", "execute"],
+                    "expected_result": "execute",
+                    "result_log": f".specify/workflows/runs/{run}/state.json",
+                    "bound": {"seconds": 60, "source": "focused-default"},
+                },
+                "commission_sha256": "a" * 64,
+                "recovery": {"kind": "next", "run": run},
+            }
+        )
+        + "\n",
+        text=True,
+        capture_output=True,
+        check=True,
     )
-    no.persist_operation_contract(run_directory / "operation-contract.json", contract)
     (run_directory / "holder").write_text(holder + "\n", encoding="utf-8")
     (run_directory / "state.json").write_text(
         json.dumps({"status": status}), encoding="utf-8"

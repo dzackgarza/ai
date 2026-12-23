@@ -263,7 +263,7 @@ _accept-049-t001:
     run_case false-decisive-label just test-systemic-investigation SystemicInvestigationTest.test_false_decisive_label_requires_adverse_independent_assessment
     run_case commission-isolation just test-systemic-investigation SystemicInvestigationTest.test_commission_is_owner_bound_and_review_user_isolated
     run_case same-issue-association just test-systemic-investigation SystemicInvestigationTest.test_same_issue_investigation_repair_association
-    run_case strict-models just test-native-operations NativeOperationTypeTest.test_strict_models_reject_illegal_states
+    run_case strict-models just test-operation-contract OperationContractTest.test_strict_records_refuse_illegal_states
     run_case commit-message just test-task-bound-commits TaskBoundCommitTest.test_commit_message_file_selects_and_blocks_native_unit_acceptance
 
 [private]
@@ -287,8 +287,8 @@ _accept-049-t002:
     }
     run_case frozen-guards just test-task-bound-commits TaskBoundCommitTest.test_uncommissioned_frozen_execute_guards_are_atomic
     run_case no-plan-route just test-task-bound-commits TaskBoundCommitTest.test_assignment_routes_no_plan_investigation_then_reviewed_repair
-    run_case commission-admits just test-native-operations NativeOperationTypeTest.test_commission_admits_before_verify_enforcement
-    run_case initial-contract just test-native-operations NativeOperationTypeTest.test_initial_contract_is_required_and_reaches_worker
+    run_case commission-admits just test-systemic-investigation SystemicInvestigationTest.test_commission_is_owner_bound_and_review_user_isolated
+    run_case initial-contract just test-operation-contract OperationContractTest.test_initial_contract_is_required_and_reaches_worker
     run_case two-units just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
     run_case focused-preparation just test-task-bound-commits TaskBoundCommitTest.test_focused_preparation_returns_to_the_bound_unit_before_commit
     run_case bind-cross-feature just test-task-bound-commits TaskBoundCommitTest.test_bind_respects_cross_feature_prerequisites
@@ -387,8 +387,8 @@ _accept-049-t005:
     run_case idle-silence just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_idle_silence_exhaustion_skips_interrupt_and_recovers
     run_case unknown-owner just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_unknown_owner_and_strict_api_failures_preserve
     run_case same-bound-wrong-command just test-repository-issue-cycle-reap RepositoryIssueCycleReapTest.test_same_bound_wrong_command_is_reclaimed
-    run_case finished-idle-inbound just test-native-operations NativeOperationTypeTest.test_finished_idle_and_inbound_are_distinct_outcomes
-    run_case same-bound-wrong-operation just test-native-operations NativeOperationTypeTest.test_same_bound_wrong_operation_is_not_preserved
+    run_case finished-idle-inbound just test-operation-contract OperationContractTest.test_finished_idle_and_inbound_are_distinct_outcomes
+    run_case same-bound-wrong-operation just test-operation-contract OperationContractTest.test_same_bound_wrong_operation_is_not_preserved
 
 [private]
 _accept-049-t006:
@@ -727,9 +727,9 @@ test-native-conflict-resolution case="NativeConflictResolutionTest.test_staged_r
 test-systemic-investigation case="":
     cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_systemic_investigation.py {{ case }}
 
-[doc("Exercise strict native operation models, or one exact case.")]
-test-native-operations case="":
-    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s uv run --project . python tests/test_native_operations.py {{ case }}
+[doc("Exercise the operation contract records and decisions of flow occurrence, or one exact case.")]
+test-operation-contract case="":
+    cd "{{ justfile_directory() }}/scripts" && timeout --signal=TERM --kill-after=5s 60s python3 tests/test_operation_contract.py {{ case }}
 
 [doc("Exercise the original F1-F5 operational consumers against delivered artifacts, or one exact case.")]
 test-systemic-operational case="":

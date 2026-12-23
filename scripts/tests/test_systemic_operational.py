@@ -17,12 +17,20 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import native_operations as no
+from test_systemic_investigation import (
+    CONFLICTING,
+    FLOW,
+    SESSION,
+    configuration,
+    harness_owner,
+    incident,
+    observe,
+    permission,
+)
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-SESSION = "ses_d87057280ffeX3NysMA50wKsMM"
 LEGACY_ROOTS = (SESSION, "ses_d86ada621ffeaIEjkiTTj5JilP")
 ENV_NAMES = (
     "GIT_INDEX_FILE",
@@ -73,114 +81,92 @@ def resolve(permissions, action, resource):
     return resolved
 
 
-def children(count):
-    return tuple(
-        no.CompletedChildResult(
-            locator=no.EvidenceLocator(f"outcome session {SESSION} child {index}"),
-            unprocessed=True,
-        )
-        for index in range(count)
+def decided(operation, record):
+    done = subprocess.run(
+        [str(FLOW), "occurrence", operation],
+        input=json.dumps(record) + "\n",
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=True,
+    )
+    return json.loads(done.stdout)
+
+
+def migration(roots, unfinished):
+    return decided(
+        "migration",
+        {
+            "roots": list(roots),
+            "old_roots_inactive_and_archived": True,
+            "returns_consumed_or_replacements_live": True,
+            "unfinished_owned_automations": unfinished,
+            "attended_unrelated_active_work_preserved": True,
+            "source_preserved": True,
+        },
     )
 
 
-def effective(agent, action, resolved):
-    return no.EffectiveAgent(
-        agent=agent,
-        action=action,
-        resolved=resolved,
-        matched_action="*",
-        later_matching_denials=(),
-    )
-
-
-def configuration(question_resolved="allow", edit_resolved="allow", general_resolved="deny"):
-    denials = ()
-    if question_resolved == "deny":
-        denials = (no.PermissionRule(action="question", resource="*", effect="deny"),)
-    return no.EffectiveConfiguration(
-        locator=no.EvidenceLocator("opencode debug agents effective permissions"),
-        orchestrator_question=no.EffectiveAgent(
-            agent="orchestrator",
-            action="question",
-            resolved=question_resolved,
-            matched_action="*",
-            later_matching_denials=denials,
-        ),
-        orchestrator_edit=effective("orchestrator", "edit", edit_resolved),
-        general_question=no.EffectiveAgent(
-            agent="general",
-            action="question",
-            resolved=general_resolved,
-            matched_action="question",
-            later_matching_denials=(),
-        ),
-    )
-
-
-def incident(action="question", incident_id="dzackgarza/ai#141-f1", child_count=6):
-    results = children(child_count)
-    return no.IncidentEvidence(
-        incident=no.StableWorkUnitId(incident_id),
-        invocation=no.ToolInvocation(
-            record_type="session_part",
-            session_id=no.SessionId(SESSION),
-            action=action,
-            locator=no.EvidenceLocator(f"session_part {action} invocation in {SESSION}"),
-        ),
-        outcome=no.ModalOutcome(
-            record_type="session_v2",
-            unattended=True,
-            modal=True,
-            completed_children=results,
-        ),
-        completed_child_results=results,
-    )
-
-
-def native_command(argv=("speckit-flow", "advance"), seconds=60):
-    return no.NativeCommand(
-        argv=argv,
-        expected_result=no.EvidenceLocator("expected stage result"),
-        result_log=no.EvidenceLocator("advance result log"),
-        bound=no.ProcessBound(seconds=seconds, source="focused-default"),
-    )
+def native_command(argv=("speckit-flow", "advance")):
+    return {
+        "argv": list(argv),
+        "expected_result": "expected stage result",
+        "result_log": "advance result log",
+        "bound": {"seconds": 60, "source": "focused-default"},
+    }
 
 
 def occurrence():
-    contract = no.InitialImplementationContract(
-        orientation=no.Orientation(
-            receipt=no.EvidenceLocator("orientation receipt"),
-            layout_inspected=True,
-            governing_documents_read=True,
-            markdown_paths_scanned=True,
-            unfamiliar_files_opened=True,
-            relevant_documents_read=True,
-        ),
-        owner_surface=no.RepositoryPath("scripts"),
-        assigned_paths=(no.RepositoryPath("scripts/speckit-flow"),),
-        advance=native_command(),
-    )
-    return no.NativeOccurrence(
-        run=no.RunId("abc123"),
-        occurrence=no.OccurrenceId("execute"),
-        holder=no.SessionId("ses_holder000000001"),
-        parent=no.SessionId("ses_parent000000001"),
-        checkout=no.CheckoutPath(Path("/tmp/systemic-fixture")),
-        operation=contract,
-        recovery=no.NextRoute(run=no.RunId("abc123")),
-    )
+    return {
+        "run": "abc123",
+        "occurrence": "execute",
+        "holder": "ses_holder000000001",
+        "parent": "ses_parent000000001",
+        "checkout": "/tmp/systemic-fixture",
+        "operation": {
+            "kind": "initial-implementation",
+            "orientation": {
+                "receipt": "orientation receipt",
+                "layout_inspected": True,
+                "governing_documents_read": True,
+                "markdown_paths_scanned": True,
+                "unfamiliar_files_opened": True,
+                "relevant_documents_read": True,
+            },
+            "owner_surface": "scripts",
+            "assigned_paths": ["scripts/speckit-flow"],
+            "advance": native_command(),
+        },
+        "recovery": {"kind": "next", "run": "abc123"},
+    }
 
 
-def turn(state="running", repeated=False):
-    return no.TurnObservation(
-        state=state,
-        orientation_complete=True,
-        owner_surface_inspected=True,
-        scoped_writes_used=1,
-        advance_attempted=False,
-        repeated_or_unrelated_activity=repeated,
-        result=None,
-        blocker=None,
+def initial(state="running", repeated=False, job=None):
+    place = occurrence()
+    return decided(
+        "initial",
+        {
+            "occurrence": place,
+            "turn": {
+                "state": state,
+                "orientation_complete": True,
+                "owner_surface_inspected": True,
+                "scoped_writes_used": 1,
+                "advance_attempted": False,
+                "repeated_or_unrelated_activity": repeated,
+            },
+            "actual_job": None
+            if job is None
+            else {
+                "session_id": place["holder"],
+                "run": place["run"],
+                "occurrence": place["occurrence"],
+                "kind": "native",
+                "status": "running",
+                "operation": job,
+                "elapsed_seconds": 10,
+            },
+        },
     )
 
 
@@ -203,33 +189,24 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             dir=str(scratch) if scratch.is_dir() else None,
         ) as temporary:
             root = Path(temporary)
-            claim_question = no.PermissionAdmittedAction(agent="orchestrator", action="question")
-            claim_edit = no.PermissionAdmittedAction(agent="orchestrator", action="edit")
-            owner = no.HarnessPermissionOwner()
-            f1 = no.observe_permission_admission(incident(), configuration(), claim_question, owner)
-            self.assertIsInstance(f1, no.F1MechanicalMatch)
-            self.assertEqual(f1.conclusion, claim_question)
-            denied_f1 = no.observe_permission_admission(
+            f1 = observe(incident(), configuration(), permission("question"), harness_owner())
+            self.assertEqual(f1["kind"], "f1-modal-question-permission")
+            self.assertEqual(f1["conclusion"], permission("question"))
+            denial = {"action": "question", "resource": "*", "effect": "deny"}
+            denied_f1 = observe(
                 incident(),
-                configuration(question_resolved="deny"),
-                claim_question,
-                owner,
+                configuration(question_resolved="deny", question_denials=[denial]),
+                permission("question"),
+                harness_owner(),
             )
-            self.assertEqual(denied_f1, no.PredicateUnsettled(reason="conflicting"))
-            f2 = no.observe_permission_admission(
-                incident(action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2),
-                configuration(),
-                claim_edit,
-                owner,
+            self.assertEqual(denied_f1, CONFLICTING)
+            edited = incident(action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2)
+            f2 = observe(edited, configuration(), permission("edit"), harness_owner())
+            self.assertEqual(f2["kind"], "f2-direct-edit-permission")
+            denied_f2 = observe(
+                edited, configuration(edit_resolved="deny"), permission("edit"), harness_owner()
             )
-            self.assertIsInstance(f2, no.F2MechanicalMatch)
-            denied_f2 = no.observe_permission_admission(
-                incident(action="edit", incident_id="dzackgarza/ai#141-f2", child_count=2),
-                configuration(edit_resolved="deny"),
-                claim_edit,
-                owner,
-            )
-            self.assertEqual(denied_f2, no.PredicateUnsettled(reason="conflicting"))
+            self.assertEqual(denied_f2, CONFLICTING)
 
             graph = yaml.safe_load((REPOSITORY / "spec-kit/workflows/systemic-investigation.yml").read_text())
             self.assertEqual(graph["workflow"]["id"], "systemic-investigation")
@@ -242,35 +219,10 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             ):
                 self.assertIn(step_id, graph_steps)
 
-            ready = no.evaluate_migration(
-                no.LegacyMigrationInventory(
-                    roots=(
-                        no.SessionId(LEGACY_ROOTS[0]),
-                        no.SessionId(LEGACY_ROOTS[1]),
-                    ),
-                    old_roots_inactive_and_archived=True,
-                    returns_consumed_or_replacements_live=True,
-                    unfinished_owned_automations=0,
-                    attended_unrelated_active_work_preserved=True,
-                    source_preserved=True,
-                )
-            )
-            self.assertIsInstance(ready, no.EnableGeneralTimer)
-            self.assertEqual(ready.kind, "enable-general-timer")
-            blocked = no.evaluate_migration(
-                no.LegacyMigrationInventory(
-                    roots=(
-                        no.SessionId(LEGACY_ROOTS[0]),
-                        no.SessionId(LEGACY_ROOTS[0]),
-                    ),
-                    old_roots_inactive_and_archived=True,
-                    returns_consumed_or_replacements_live=True,
-                    unfinished_owned_automations=1,
-                    attended_unrelated_active_work_preserved=True,
-                    source_preserved=True,
-                )
-            )
-            self.assertIsInstance(blocked, no.PreserveLegacyMigration)
+            ready = migration(LEGACY_ROOTS, 0)
+            self.assertEqual(ready, {"kind": "enable-general-timer"})
+            blocked = migration((LEGACY_ROOTS[0], LEGACY_ROOTS[0]), 1)
+            self.assertEqual(blocked["kind"], "preserve-legacy-migration")
 
             installer = load_module(
                 "install_delivered_source_operational",
@@ -294,36 +246,17 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             )
             self.assertTrue(delivered <= installer.SCOPED, sorted(delivered - installer.SCOPED))
 
-            occ = occurrence()
-            continued = no.evaluate_initial_implementation(no.OperationObservation(occurrence=occ, turn=turn(state="running", repeated=True)))
-            self.assertIsInstance(continued, no.ReclaimExhausted)
-            self.assertTrue(continued.interrupt_live_turn)
-            self.assertTrue(continued.preserve_source_and_native_evidence)
-            silent = no.evaluate_initial_implementation(no.OperationObservation(occurrence=occ, turn=turn(state="ended")))
-            self.assertIsInstance(silent, no.ReclaimExhausted)
-            self.assertFalse(silent.interrupt_live_turn)
-            exact_job = no.ActualJob(
-                session_id=occ.holder,
-                run=occ.run,
-                occurrence=occ.occurrence,
-                kind="native",
-                status="running",
-                operation=native_command(),
-                elapsed_seconds=10,
-            )
-            in_bound = no.evaluate_initial_implementation(no.OperationObservation(occurrence=occ, turn=turn(), actual_job=exact_job))
-            self.assertIsInstance(in_bound, no.PreserveInBound)
-            wrong_job = no.ActualJob(
-                session_id=occ.holder,
-                run=occ.run,
-                occurrence=occ.occurrence,
-                kind="native",
-                status="running",
-                operation=native_command(argv=("speckit-flow", "next")),
-                elapsed_seconds=10,
-            )
-            wrong = no.evaluate_initial_implementation(no.OperationObservation(occurrence=occ, turn=turn(), actual_job=wrong_job))
-            self.assertIsInstance(wrong, no.ReclaimExhausted)
+            continued = initial(state="running", repeated=True)
+            self.assertEqual(continued["kind"], "reclaim-exhausted")
+            self.assertTrue(continued["interrupt_live_turn"])
+            self.assertTrue(continued["preserve_source_and_native_evidence"])
+            silent = initial(state="ended")
+            self.assertEqual(silent["kind"], "reclaim-exhausted")
+            self.assertFalse(silent["interrupt_live_turn"])
+            in_bound = initial(job=native_command())
+            self.assertEqual(in_bound, {"kind": "preserve-in-bound"})
+            wrong = initial(job=native_command(argv=("speckit-flow", "next")))
+            self.assertEqual(wrong["kind"], "reclaim-exhausted")
 
             repo = root / "repo"
             repo.mkdir()
