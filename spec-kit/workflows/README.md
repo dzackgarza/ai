@@ -106,8 +106,7 @@ systemd user service before it takes the workflow lock. The service writes
 `service/STAMP.out`, `.err` and `.status` (the exit status) in the run directory,
 and an attached client prints that output and returns that status. After a lost
 client, run `speckit-flow next RUN_ID`: it waits on the lock and reads the true
-state. Commands from an external terminal, in other repositories, and on a host
-without a systemd user manager run directly.
+state. Commands from an external terminal and in other repositories run directly.
 
 The planning and task stages must partition the assignment into ordered,
 independently committable units in the existing Spec Kit task list. Each unit

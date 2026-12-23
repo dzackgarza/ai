@@ -899,7 +899,7 @@ CONNECTOR = "chat-on-steroids"
 
 def connector_hosted() -> bool:
     package = Path("package.json")
-    if not package.is_file() or json.loads(package.read_text()).get("name") != CONNECTOR or not shutil.which("systemd-run"):
+    if not package.is_file() or json.loads(package.read_text()).get("name") != CONNECTOR:
         return False
     hosted = f"{CONNECTOR}.service" in Path("/proc/self/cgroup").read_text().strip().split("/")
     pid = os.getpid()
@@ -907,9 +907,7 @@ def connector_hosted() -> bool:
         name, _, fields = Path(f"/proc/{pid}/stat").read_text().partition("(")[2].rpartition(")")
         hosted = name == CONNECTOR[:15]
         pid = int(fields.split()[1])
-    return hosted and not subprocess.run(
-        ["systemctl", "--user", "show", "--property=Version"], capture_output=True, check=False,
-    ).returncode
+    return hosted
 
 
 def supervise(run_id: str) -> int:
