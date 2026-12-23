@@ -55,8 +55,9 @@ for proc in Path("/proc").glob("[0-9]*"):
         if proc.stat().st_uid != uid:
             continue
         for arg in (proc / "cmdline").read_bytes().split(b"\0"):
-            if arg.startswith(b"/"):
-                active.add(Path(os.fsdecode(arg)))
+            value = arg[arg.find(b"=") + 1:] if arg.startswith(b"-") else arg
+            if value.startswith(b"/"):
+                active.add(Path(os.fsdecode(value)))
         for link in [proc / "cwd", proc / "exe", *(proc / "fd").iterdir()]:
             try:
                 active.add(Path(os.readlink(link)))
@@ -263,6 +264,20 @@ def expired_tree(path):
     return True
 
 
+def disposable_entry(path):
+    info = path.lstat()
+    if stat.S_ISREG(info.st_mode):
+        return True
+    if not stat.S_ISDIR(info.st_mode) or not expired_tree(path):
+        return False
+    for base, directories, files in os.walk(path):
+        for name in directories + files:
+            mode = (Path(base) / name).lstat().st_mode
+            if name == ".git" or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
+                return False
+    return True
+
+
 def worktree_registration(path):
     result = subprocess.run(
         ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir", "--git-dir"],
@@ -381,6 +396,8 @@ with tempfile.TemporaryDirectory(prefix=".clean-", dir=home) as disposable:
                 discard(path)
             if path.is_dir() and path.name.startswith(("pr-review-", "spec-audit-")) and expired_tree(path):
                 discard_scratch(path)
+            if not sage and path.exists() and disposable_entry(path):
+                discard(path)
     if sage:
         downloads = Path(os.environ["ELAN_HOME"]) / "tmp"
         if downloads.is_dir() and downloads.resolve() == downloads:

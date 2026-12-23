@@ -7,6 +7,7 @@ import pwd
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -130,7 +131,7 @@ class SageCleanupTest(unittest.TestCase):
             for tree in (stale, profile, served):
                 for path in (*tree.iterdir(), tree):
                     os.utime(path, (old, old))
-            browser = subprocess.Popen(["/bin/sleep", "60", f"--user-data-dir={profile}"])
+            browser = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", f"--user-data-dir={profile}"])
             try:
                 env = dict(os.environ, HOME=folder, TMPDIR=str(scratch), REPO=str(project), PATH="/usr/bin:/bin")
                 subprocess.run([shutil.which("just"), "-f", project / "home-justfile", "clean"], env=env, check=True)
