@@ -104,6 +104,21 @@ Paths: spec-kit/workflows/test_native_timing_publication.py, scripts/tests/test_
     goals = []
     description = "[US4] Apply the three holding findings of contribution audit 1 of run 492d2e1b (contribution-review-1.md in that run). H3: `spec-kit/workflows/test_native_timing_publication.py` and `scripts/tests/test_native_push_without_outgoing.py` stop writing Python and shell programs from string literals; the recorder program, the SSH transport and the pre-commit and pre-push hooks become tracked files under `scripts/tests/fixtures/native-git/`, which read the work tree, bare remote, helper, recorder interpreter and hook log from arguments or environment values, and every assertion stays unchanged. H2: `_accept-000-t004` no longer checks the text of `.github/workflows/tests.yml`; the T004 commit-gate clause that names that check is deleted at this run's audit checkpoint, where the task list may change existing unit text. H1: Tests run 51263727136 (`workflow_dispatch`, targets `test_task_bound_commits`, at 3cbe9a2a, which holds T004) is the evidence for the CI install line and the changed commit path; its result is read and recorded in that run's directory, and a failure is separated into environment and code causes and corrected at its owner. The runbook *Native Git checkpoints* says that the push hooks run when the step pushes, and debt.md records audit 1's debt rows. **Fixed checks**: the ten `NativeTimingPublicationTest` cases through `just test-native-timing-publication <case>` and `NativePushWithoutOutgoingTest.test_published_head_skips_the_push` and `NativePushWithoutOutgoingTest.test_outgoing_commit_pushes_through_the_hook` through `just test-file scripts/tests/test_native_push_without_outgoing.py <case>`. **Commit gate**: `just test-commit` (private), whose `test-native-unit-acceptance` runs the private recipe `_accept-000-t011`, which runs each of these twelve cases through those public recipes, in addition to this task's stated acceptance."
     acceptance = "The complete requirement in the description and the stated acceptance of its unit."
+### Unit 12: T012
+Paths: specs/000-feedback-loop/debt.md
+
+**Acceptance**: The failing `test_task_bound_commits` cases outside T004 have one open bug issue on dzackgarza/ai; dzackgarza/ai#181 carries a checked acceptance tasklist and stays closed as completed; debt.md holds audit 2's debt rows.
+
+**Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
+
+- [x] T012 id = "T012"
+    order = 6
+    prerequisites = ["T011"]
+    requirements = []
+    evidence = {"pending":"Workflow-owned result of this task's focused checks and complete stated acceptance at its commit."}
+    goals = []
+    description = "[US4] Apply the two holding findings of contribution audit 2 of run 492d2e1b (contribution-review-2.md in that run). F1: the `test_task_bound_commits` cases that fail on main for causes outside T004 (Tests run 51263727136, and the Tests run on main after the returned-unit and finishing-order repairs) get one bug issue on dzackgarza/ai under git-guidelines *Filing Issues*, naming each case, its observed failure, the commit whose rule it conflicts with, and the Tests run that shows it on main; the issue number is recorded in that run's converge.md. F2: dzackgarza/ai#181 states its required behaviour and acceptance as a tasklist, each item checked only with its evidence (red test 9beabae0, fix 5cb46f12, the Tests run on main that passes `test_magic_unit_paths_declare_their_files`), and is closed as completed so that the Issue completion workflow does not reopen it. debt.md corrects the justification of row T004-C1-D1 and records audit 2's debt findings N-D1 and N-D2. **Fixed checks**: the Issue completion run for ai#181 after its closure ends without reopening it; the bug issue is open with label `bug`. No private commit gate: the unit changes only debt.md and its task box."
+    acceptance = "The complete requirement in the description and the stated acceptance of its unit."
 ### Unit 3: T006
 Paths: (none in this repository)
 
@@ -112,7 +127,7 @@ Paths: (none in this repository)
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T006 id = "T006"
-    order = 6
+    order = 7
     prerequisites = ["T001"]
     requirements = []
     evidence = {"pending":"Owner revisions of the amended receiving tasks."}
@@ -128,7 +143,7 @@ Paths: (none in this repository)
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T007 id = "T007"
-    order = 7
+    order = 8
     prerequisites = ["T001", "T004"]
     requirements = []
     evidence = {"pending":"Published ai-review-ci feature000 T008/T009 release revision."}
@@ -144,7 +159,7 @@ Paths: (none in this repository)
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T008 id = "T008"
-    order = 8
+    order = 9
     prerequisites = ["T001", "T004"]
     requirements = []
     evidence = {"pending":"Published ai-review-ci feature000 T010 release revision."}
@@ -160,7 +175,7 @@ Paths: justfile, :(glob)scripts/**, :(glob)opencode/**, README.md, spec-kit/work
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T002 id = "T002"
-    order = 9
+    order = 10
     prerequisites = ["T001", "T004", "T008"]
     requirements = []
     evidence = {"pending":"Workflow-owned result of this task's focused check and complete stated acceptance at its commit."}
@@ -176,7 +191,7 @@ Paths: :(glob)records/timing/**, specs/000-feedback-loop/spec.md
 **Checkpoint**: run the existing private `just test-commit` gate before the workflow-owned commit, then `just test-push` before its publication. The focused acceptance below remains required; these gates do not replace it.
 
 - [ ] T003 id = "T003"
-    order = 10
+    order = 11
     prerequisites = ["T002"]
     requirements = []
     evidence = {"pending":"Workflow-owned result of this task's focused check and complete stated acceptance at its commit."}
