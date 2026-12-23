@@ -75,6 +75,7 @@ Problem → canonical system convention.
 | Interactive wizards / prompts | **gum.** Any interactive CLI prompt, confirmation, selection, spinner, or wizard — use `gum`. |
 | Search / filtering UX | **fzf.** Fuzzy search and interactive filtering of any list. |
 | User-facing desktop menus | **dmenu / rofi.** Launchers, quick-select menus, and desktop-issued prompts. |
+| Desktop app built from one of the owner's repositories | **Self-updating launcher.** The menu entry runs a launcher in the checkout. The launcher compares a source fingerprint with the last build, rebuilds when they differ, and then starts the app (example: `scripts/desktop/zettlr-pandoc-boot` in Zettlr-pandoc-mathjax). A static installed copy is a defect. Installing or reinstalling is never a manual step, an owner action, or a blocker. |
 | Desktop widgets | **ags.** Bars, panels, system tray, and persistent desktop widgets. |
 | JS-based projects | **bun.** Runtime and package execution for any JavaScript/TypeScript project. |
 | JS dependency management | **pnpm.** Never `npm`. Install deps and run scripts via `pnpm`. |
