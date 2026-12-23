@@ -1780,6 +1780,9 @@ def require_local_order(workflow: str, inputs: dict, step: str = "") -> None:
         if returned.get("returned") != inputs["returned"]:
             raise SystemExit(f"{feature}/tasks.md changed outside the returned unit {scope}")
         text = candidate.encode()
+    if inputs.get("delivered") and all(review.task_states(text).get(task) for task in tasks):
+        candidate = git_stage_module().tick(text.decode().strip(), set(tasks), " ")
+        text = candidate.encode()
     boxes = review.task_states(text)
     landed = set(tasks) | set(inputs.get("landed", ()))
     if landed - set(tasks) and all(boxes.get(task) for task in landed):
@@ -1873,7 +1876,8 @@ def require_run_order(state: dict) -> None:
             path = run_directory(run) / "binding.json"
             if path.is_file():
                 bound = json.loads(path.read_text())
-                inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]), returned=bound.get("returned", ""))
+                inputs = dict(inputs, feature_directory=bound["feature"], task_ids=",".join(bound["tasks"]), returned=bound.get("returned", ""),
+                              delivered=destination_remote() is None and bool({"execute", "git-commit-execute"} & set(step.split(":"))))
             elif inputs.get("decompositions"):
                 return
             ledger = run_directory(run) / "units.jsonl"

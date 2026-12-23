@@ -581,13 +581,19 @@ def unchecked(text: str) -> set[str]:
     }
 
 
-def staged_matching(patterns: list[str]) -> set[str]:
+def checked(text: str) -> set[str]:
+    return {
+        box[2] for box in map(BOX.match, text.splitlines()) if box and box[1] != " "
+    }
+
+
+def changed_matching(change: tuple[str, ...], patterns: list[str]) -> set[str]:
     if not patterns:
         return set()
     return set(
         git(
             "diff",
-            "--cached",
+            *change,
             "--name-only",
             "--no-renames",
             "--",
@@ -647,6 +653,7 @@ def task_documents(
     if target:
         paths.add(target)
     documents = {}
+    existing_delivery = _destination_uncached() is None
     for path in sorted(paths):
         if path == target and candidate is not None:
             source = candidate
@@ -656,6 +663,8 @@ def task_documents(
             source = git("show", f"{revision}:{path}")
         if path != target and "<!-- itree-task-document:" not in source:
             continue
+        if existing_delivery:
+            source = re.sub(r"(?m)^- \[X\]", "- [x]", source)
         try:
             documents[path] = {"source": source, "units": units(source)}
         except ValueError as error:
@@ -1500,21 +1509,46 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
         {line.strip() for line in listing.read_text().splitlines() if line.strip()}
     )
     tasks_path = f"{binding['feature']}/tasks.md"
+    owners = check_unit(
+        run,
+        binding,
+        listed,
+        "HEAD",
+        ("--cached",),
+        git("show", f":{tasks_path}"),
+        f"The staged {tasks_path}",
+        f"Remove it from {listing.name} and unstage it.",
+    )
+    return list(dict.fromkeys([*listed, tasks_path])), [
+        path for path in listed if not owners[path]
+    ]
+
+
+def check_unit(
+    run: str,
+    binding: dict,
+    listed: list[str],
+    before: str,
+    change: tuple[str, ...],
+    after_tasks: str,
+    subject: str,
+    correction: str,
+) -> dict[str, list[dict]]:
+    tasks_path = f"{binding['feature']}/tasks.md"
     bound = set(binding["tasks"])
-    head = git("show", f"HEAD:{tasks_path}")
-    staged_tasks = git("show", f":{tasks_path}")
-    expected = tick(staged_tasks, bound, " ")
+    head = git("show", f"{before}:{tasks_path}")
+    expected = tick(after_tasks, bound, " ")
     returned = returned_unit(head, expected)
-    if returned.get("returned") != binding.get("returned") or staged_tasks != tick(
+    if returned.get("returned") != binding.get("returned") or after_tasks != tick(
         expected, bound, "x"
     ):
         raise ValueError(
-            f"The staged {tasks_path} changes more than the boxes of {', '.join(binding['tasks'])}."
+            f"{subject} changes more than the boxes of {', '.join(binding['tasks'])}."
         )
-    left = sorted(bound & unchecked(staged_tasks))
+    left = sorted(bound & unchecked(after_tasks))
     if left:
-        raise ValueError(f"The staged {tasks_path} does not check {', '.join(left)}.")
-    graph = task_graph(run, tasks_path, "HEAD", expected)
+        raise ValueError(f"{subject} does not check {', '.join(left)}.")
+    graph = task_graph(run, tasks_path, before, expected)
     selected = {
         key: value
         for key, value in binding.items()
@@ -1530,17 +1564,17 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
         for path in listed
     ):
         raise ValueError(f"The unit can change only its own task list {tasks_path}.")
-    staged = set(git("diff", "--cached", "--name-only", "--no-renames").splitlines())
+    changed = set(git("diff", *change, "--name-only", "--no-renames").splitlines())
     for path in listed:
-        if path not in staged:
+        if path not in changed:
             raise ValueError(
-                f"{path} is listed in {listing.name} and has no staged change."
+                f"{path} is listed in commit-paths.txt and has no staged change."
             )
-    own = staged_matching(binding["paths"])
+    own = changed_matching(change, binding["paths"])
     open_tasks = unchecked(head)
-    owners = {path: [] for path in listed}
-    for unit in units(staged_tasks):
-        for path in staged_matching(unit["paths"]) & set(listed):
+    owners: dict[str, list[dict]] = {path: [] for path in listed}
+    for unit in units(after_tasks):
+        for path in changed_matching(change, unit["paths"]) & set(listed):
             owners[path].append(unit)
     for path in listed:
         if (
@@ -1549,11 +1583,9 @@ def unit_paths(run: str, binding: dict) -> tuple[list[str], list[str]]:
             and all(open_tasks & set(unit["tasks"]) for unit in owners[path])
         ):
             raise ValueError(
-                f"{path} belongs to unit {', '.join(unit['unit'] for unit in owners[path])}, which has not landed. Remove it from {listing.name} and unstage it."
+                f"{path} belongs to unit {', '.join(unit['unit'] for unit in owners[path])}, which has not landed. {correction}"
             )
-    return list(dict.fromkeys([*listed, tasks_path])), [
-        path for path in listed if not owners[path]
-    ]
+    return owners
 
 
 def commit_index(message: str, env: dict[str, str] | None = None) -> dict[str, str]:
@@ -1644,7 +1676,7 @@ def publish_timing() -> list[str]:
     return records
 
 
-def commit_unit(run: str, step: str, message: str) -> dict:
+def bound_unit(run: str) -> dict:
     binding_path = RUNS / run / "binding.json"
     if not binding_path.is_file():
         raise ValueError(
@@ -1662,6 +1694,82 @@ def commit_unit(run: str, step: str, message: str) -> dict:
             run_id=run,
             attempted=f"native Git checkpoint for {run}",
         )
+    return binding
+
+
+def close_unit(run: str, binding: dict, revision: str) -> None:
+    with (RUNS / run / "units.jsonl").open("a") as ledger:
+        ledger.write(
+            json.dumps(
+                {
+                    "unit": binding["unit"],
+                    "tasks": binding["tasks"],
+                    "sha": revision,
+                }
+            )
+            + "\n"
+        )
+    (RUNS / run / "binding.json").unlink()
+    (RUNS / run / "commit-paths.txt").unlink(missing_ok=True)
+
+
+def record_delivered_unit(run: str) -> dict:
+    binding = bound_unit(run)
+    tasks_path = f"{binding['feature']}/tasks.md"
+    bound = set(binding["tasks"])
+    retry = f"Commit unit {binding['unit']} with its checked boxes, then: speckit-flow resume {run}"
+    left = sorted(bound & unchecked(git("show", f"HEAD:{tasks_path}")))
+    if left:
+        raise ValueError(f"{tasks_path} at HEAD does not check {', '.join(left)}. {retry}")
+    commits = git(
+        "rev-list", "--topo-order", "--no-merges", f"{binding['base_sha']}..HEAD", "--", tasks_path
+    ).splitlines()
+    revision = next(
+        (
+            commit
+            for commit in commits
+            if bound <= checked(git("show", f"{commit}:{tasks_path}"))
+            and not bound <= checked(git("show", f"{commit}^:{tasks_path}"))
+        ),
+        None,
+    )
+    if revision is None:
+        raise ValueError(
+            f"No commit after {binding['base_sha']} checks {', '.join(binding['tasks'])} in {tasks_path}. {retry}"
+        )
+    parent = git("rev-parse", f"{revision}^")
+    after = git("show", f"{revision}:{tasks_path}")
+    listed = [
+        path
+        for path in git(
+            "diff", parent, revision, "--name-only", "--no-renames"
+        ).splitlines()
+        if path != tasks_path
+    ]
+    owners = check_unit(
+        run,
+        binding,
+        listed,
+        parent,
+        (parent, revision),
+        tick(after, bound - unchecked(after), "x"),
+        f"{tasks_path} in commit {revision}",
+        f"Revert commit {revision}, commit the unit without that file, then: speckit-flow resume {run}",
+    )
+    close_unit(run, binding, revision)
+    (RUNS / run / "commit-message.txt").unlink(missing_ok=True)
+    return {
+        "commit": revision,
+        "tree": git("rev-parse", f"{revision}^{{tree}}"),
+        "parent": parent,
+        "unit": binding["unit"],
+        "tasks": binding["tasks"],
+        "undeclared": [path for path in listed if not owners[path]],
+    }
+
+
+def commit_unit(run: str, step: str, message: str) -> dict:
+    binding = bound_unit(run)
     paths, undeclared = unit_paths(run, binding)
     body = message
     trailers = [
@@ -1674,19 +1782,7 @@ def commit_unit(run: str, step: str, message: str) -> dict:
     result = commit_paths(
         body + "\n\n" + "\n".join(trailers) + "\n", [*paths, *publish_timing()]
     )
-    with (RUNS / run / "units.jsonl").open("a") as ledger:
-        ledger.write(
-            json.dumps(
-                {
-                    "unit": binding["unit"],
-                    "tasks": binding["tasks"],
-                    "sha": result["commit"],
-                }
-            )
-            + "\n"
-        )
-    binding_path.unlink()
-    (RUNS / run / "commit-paths.txt").unlink()
+    close_unit(run, binding, result["commit"])
     return {**result, "unit": binding["unit"], "tasks": binding["tasks"]}
 
 
@@ -2004,7 +2100,7 @@ def replace_unit(run: str, step: str) -> None:
         ).split("\0")
     ) - {""}
     scoped = sorted(
-        staged & (changed | staged_matching(declared_patterns(run, state, unit)))
+        staged & (changed | changed_matching(("--cached",), declared_patterns(run, state, unit)))
     )
     outside = sorted(staged - set(scoped))
     if outside:
@@ -2215,6 +2311,11 @@ def execute(operation: str) -> None:
         if not state["inputs"].get("task_ids") or remote is None:
             validate_plan(run, git("write-tree") if remote else "worktree")
     if remote is None:
+        if os.environ.get("SPECKIT_GIT_STEP") == "git-commit-execute":
+            run, _ = active_stage(operation)
+            if has_task_list(json.loads((RUNS / run / "state.json").read_text())):
+                print(json.dumps(record_delivered_unit(run)))
+                return
         print(
             json.dumps(
                 {

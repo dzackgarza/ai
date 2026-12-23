@@ -243,7 +243,13 @@ unit. A unit that does not land after a large effort goes to
 [Task decomposition](#task-decomposition).
 
 The shared hook implementation and the workflow source must be installed
-together. Other repositories keep their existing delivery behavior; previously
+together. Other repositories keep their existing delivery behavior: the worker
+binds the unit, commits its files with its checked boxes in one commit, and
+then advances `execute`. The commit step makes no commit there. It finds the
+worker's commit after the binding's `base_sha`, applies the checks of a native
+unit commit to it, appends it to `units.jsonl` and closes the binding, so
+advance before the next `speckit-flow bind RUN_ID`. When a check fails, commit
+the correction and run `speckit-flow resume RUN_ID`. Previously
 frozen graphs are not rewritten. A legacy graph without these steps cannot
 write an enrolled repository; use the owner's explicit successor assignment
 rather than editing its native execution record. This is local procedural
