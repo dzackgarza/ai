@@ -27,6 +27,8 @@ def maintenanceWorkflow : String := "disk-repair"
 def routes : List String :=
   ["environment", "planning", "installation", "source-authority", "review-consumer", "upstream"]
 
+def research : List String := ["research-plan", "research-task"]
+
 def gates : List (String × String) :=
   [("research-plan", "formalize-statement"), ("research-task", "solve-mathematical-task"),
    ("research-task", "execute-task"), ("statement-construction", "construct")]

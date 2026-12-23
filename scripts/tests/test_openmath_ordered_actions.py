@@ -68,6 +68,17 @@ def blocked(run="one", owner="planning"):
             {"pause": False, "resolved": False, "owner": owner, "operation": "repair binding"}.items()}
 
 
+def authorized(head, subject, busy, queued, limited, prior_action):
+    return policy.flow.decide("authorized", {
+        "head": head, "subject": subject, "busy": busy, "queued": queued,
+        "limited": limited, "priorAction": prior_action})
+
+
+def can_resume(assigned, own_input, external, unresolved):
+    return policy.flow.decide("can-resume", {
+        "assigned": assigned, "ownInput": own_input, "external": external, "unresolved": unresolved})
+
+
 def recorded(name, run):
     return json.loads(subprocess.check_output(
         [str(policy.flow.FLOW), "orchestrator", name, str(run)], text=True))
@@ -185,7 +196,7 @@ class PolicyTest(unittest.TestCase):
         self.assertEqual(decision["kind"], "recover")
         self.assertEqual(decision["research_operation"], "repair binding")
         for flags in itertools.product((False, True), repeat=4):
-            self.assertEqual(policy.can_resume(*flags), flags == (True, True, False, False))
+            self.assertEqual(can_resume(*flags), flags == (True, True, False, False))
 
     def test_ready_head_and_maintenance_cannot_both_use_the_repository(self):
         observed = fleet(PROJECT)
@@ -330,8 +341,8 @@ class PolicyTest(unittest.TestCase):
 
     def test_only_the_current_subject_and_recovery_are_rendered(self):
         item = lane(PROJECT, "one", prior={"last_sent": "obsolete command"})
-        body = policy.recovery_body(item, {"action": "current operation", "source": "source",
-                                          "consumer": "consumer", "corrections": []})
+        body = policy.flow.decide("recovery-body", {"item": item, "row": {
+            "action": "current operation", "source": "source", "consumer": "consumer", "corrections": []}})
         self.assertIn(HEAD, body)
         self.assertNotIn("obsolete command", body)
         self.assertEqual(body.count("# Current action"), 1)

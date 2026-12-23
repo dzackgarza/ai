@@ -11,7 +11,7 @@ from unittest.mock import patch
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / "spec-kit/workflows"
 sys.path.insert(0, str(WORKFLOWS))
-from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy, recorded
+from test_openmath_ordered_actions import PROJECT, fleet, lane, only_decisions, operations, policy, recorded, authorized, can_resume
 
 
 def account_cycle(plan, facts, checked, work, returns):
@@ -109,8 +109,9 @@ class AccountingTest(unittest.TestCase):
         for order in itertools.permutations(rows):
             observed["lanes"] = list(order)
             for candidate in runs[1:]:
-                self.assertFalse(policy.authorized(runs[0], candidate, False, False, False, False))
-            selected, error = policy.admitted_lane(observed["repositories"][PROJECT], list(order))
+                self.assertFalse(authorized(runs[0], candidate, False, False, False, False))
+            selected, error = policy.flow.decide("admitted-lane", {
+                "repository": observed["repositories"][PROJECT], "lanes": list(order)})
             self.assertFalse(error)
             self.assertEqual(selected["run_id"], runs[0])
 
@@ -143,9 +144,9 @@ class AccountingTest(unittest.TestCase):
                 ("eligible", "success", "exactHolder", "received", "message"), flags)))
             self.assertEqual(delivered, all(flags))
             a, b, c, d = flags[:4]
-            self.assertEqual(policy.can_resume(a,b,c,d), a and b and not (c or d))
+            self.assertEqual(can_resume(a,b,c,d), a and b and not (c or d))
             for x,y in (("a","a"), ("a","b"), ("","")):
-                self.assertEqual(policy.authorized(x,y,a,b,c,d), bool(x) and x == y and not any(flags[:4]))
+                self.assertEqual(authorized(x,y,a,b,c,d), bool(x) and x == y and not any(flags[:4]))
 
 
 if __name__ == "__main__":
