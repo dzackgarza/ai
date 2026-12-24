@@ -168,7 +168,7 @@ Budget: 2h
 Paths: spec-kit/workflows/invariants/Cases/W4_105.lean, spec-kit/workflows/formal/Receiving.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T013 id = "T013"
+- [x] T013 id = "T013"
     order = 12
     prerequisites = []
     requirements = ["R1"]

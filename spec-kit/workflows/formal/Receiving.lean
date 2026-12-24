@@ -97,6 +97,11 @@ def continuation (next : Json) : List (Bool × String) := [
   (![Json.null, .str "", .str "stop", .str "none", .str "close"].contains next,
     "A continuation requires a concrete permitted research action")]
 
+/-- The items of a concept design are the definitions that a job starts to construct. -/
+def designs (decision : Json) (items : List Json) : List (Bool × String) := [
+  (items.isEmpty || decision == .str "candidate",
+    "Only a design with the decision candidate commissions definitions. Return no items with another decision")]
+
 /-- The conditions on a return: its stage, decision, items, next action, and the subject that the
 next step receives. -/
 def received (receiver : Option Step) (limit : Nat) (stage : String) (decision next : Json)
@@ -107,6 +112,7 @@ def received (receiver : Option Step) (limit : Nat) (stage : String) (decision n
       | some .successor => successor items next
       | some .examinations => examinations items
       | none => [])
+    ++ (if stage == "concept" then designs decision items else [])
     ++ (if stage == "saturation" && decision == .str "continue" then continuation next else [])
     ++ (if ["integrate", "saturation"].contains stage && next == .str "review" then examinable subject else [])
 
