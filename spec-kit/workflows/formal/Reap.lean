@@ -381,9 +381,15 @@ def judge (client : Client) (checkout : String) (active : Json) (jobs : List Jso
     return Json.mkObj [("kind", "recovered"), ("session_id", .str id), ("decision", decision)]
   return Json.mkObj [("kind", "preserved"), ("session_id", .str id), ("decision", decision)]
 
+/-- The time that `date +%s%3N` printed, in milliseconds. -/
+def stamp (output : String) : Except String Int :=
+  match (strip output).toInt? with
+  | some milliseconds => .ok milliseconds
+  | none => .error s!"date +%s%3N printed {repr output}. The time in milliseconds is needed, as GNU date prints it."
+
 def clock : IO Int := do
   let out ← IO.Process.output { cmd := "date", args := #["+%s%3N"] }
-  return (strip out.stdout).toInt?.getD 0
+  EIO.toIO .userError (EIO.ofExcept (stamp out.stdout))
 
 def reap (client : Client) (repository checkout : String) : IO Json := do
   let known ← sessionList client
