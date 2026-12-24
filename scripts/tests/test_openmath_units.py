@@ -256,6 +256,27 @@ class OpenMathUnitsTest(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             lane.ready_reply(chat, 0.0, states)
 
+    def test_a_main_that_fails_its_own_check_is_no_failure_of_a_unit(self) -> None:
+        agents = Agents(proves, accepts)
+        folder = self.folder / "work"
+
+        def push(text: str) -> None:
+            (folder / "Other.lean").write_text(text)
+            for args in (["add", "."], ["commit", "-qm", "other"], ["pull", "-q", "--rebase", str(self.folder / "origin.git"), "main"],
+                         ["push", "-q", str(self.folder / "origin.git"), "HEAD:main"]):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=folder, check=True)
+
+        push("-- breaks\n")
+        self.steps(agents, 10)
+        self.assertEqual(self.checked(), [])
+        self.assertEqual({e["state"] for e in self.state["units"].values()} - {"accepted", "landing"}, set())
+        self.assertEqual([t for t, _ in self.github.issues], ["Main fails its complete check, so no finished unit can land"])
+        push("-- fine\n")
+        self.now += program.RETRY_BROKEN_RUN
+        self.steps(agents, 14)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        self.assertEqual(self.state["main_fails"], {})
+
     def records(self, task: str) -> list[dict]:
         return [json.loads(line) for line in self.main("show", f"unit-records:{task}.jsonl").splitlines()]
 

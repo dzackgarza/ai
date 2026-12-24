@@ -61,7 +61,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from open_units_check import UNRECORDED, Unit, branch, in_order, landing_failure, last_json, read_units, reviewers_needed, unread
+from open_units_check import MAIN_FAILS, UNRECORDED, Unit, branch, in_order, landing_failure, last_json, read_units, reviewers_needed, unread
 
 REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
 PROJECT = REPOSITORY.split("/")[1]
@@ -421,6 +421,7 @@ class Lane:
         self.keep_done = lambda: state.update(done=self.done)
         self.tip = state.get("records")  # the last commit of this program on the branch of records
         self.keep_tip = lambda: state.update(records=self.tip)
+        self.main_fails: dict = state.setdefault("main_fails", {})  # the open report that main fails its own checks
         self.units: dict[str, Unit] = {}
         self.said: list[str] = []
         self.read: dict[str, dict] = {}  # the transcripts of the review chats that this step has read
@@ -558,6 +559,12 @@ class Lane:
             if answer is None:
                 self.runs[request]["broken"] = True
                 self.say(f"The run {request} ended without results.")
+            broken = [got["output"] for got in (answer or {}).values() if got["status"] == MAIN_FAILS]
+            if broken:
+                self.runs[request]["broken"] = True  # waits before the next try, as for a run without results
+                self.report_main(broken[0])
+            elif action == "land" and answer:
+                self.main_fails.clear()
             for task in self.runs[request]["tasks"]:
                 entry = self.held.get(task)
                 if not entry or entry.get("run") != request:
@@ -577,6 +584,14 @@ class Lane:
                 or one.get("broken") and self.now - one["since"] < RETRY_BROKEN_RUN]
         for request in set(self.runs) - set(keep):
             del self.runs[request]
+
+    def report_main(self, output: str) -> None:
+        self.say("Main fails its own complete check, so nothing can land.")
+        if not self.main_fails:
+            self.main_fails["issue"] = self.github.issue("Main fails its complete check, so no finished unit can land", (
+                "A landing run tested main without any of its units, and the complete check failed. The units wait and are tried "
+                f"again by themselves after a repair.\n\n~~~text\n{output[-6000:]}\n~~~\n\n"
+                "Written by `scripts/openmath_units.py` of dzackgarza/ai.\n"))
 
     def batch(self, state: str, size: int) -> list[str]:
         """Units in `state` whose open prerequisites are in the batch too, prerequisites first."""

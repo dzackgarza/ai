@@ -51,6 +51,7 @@ from pathlib import Path
 FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
 RECORDS = "origin/unit-records"  # what happened to each unit, one line for each event
 UNRECORDED = "an unrecorded agent"
+MAIN_FAILS = "main fails"  # the gate fails without any unit too
 AVOIDS_KERNEL = re.compile(
     r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern|opaque|csimp|skipKernelTC|run_tac|run_cmd|"
     r"run_meta|by_elab|elab|elab_rules|initialize|builtin_initialize|simproc|dsimproc|IO|sorryAx|ofReduceBool|"
@@ -394,10 +395,11 @@ def commit(unit: Unit, review: dict | None) -> None:
         "-c", "core.hooksPath=/dev/null", "commit", "-q", "-F", "-", input=message)
 
 
-def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: frozenset[str] = frozenset()) -> dict:
+def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: frozenset[str] = frozenset(),
+            alone: bool = False) -> dict:
     """Test the units one after another, each on top of those that passed, and commit the ones that pass.
 
-    `before` names the units that this run has already committed.
+    `before` names the units that this run has already committed. `alone` says that the gate passes without this unit.
     """
     base = git("rev-parse", "HEAD").stdout.strip()
     results, passed = {}, []
@@ -428,13 +430,20 @@ def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: 
     if status == 0:
         return results
     git("reset", "-q", "--hard", base)
+    if not alone:
+        without, main = run(gate)
+        git("reset", "-q", "--hard", base)
+        if without:  # no unit can answer for this
+            for unit in passed:
+                results[unit.task].update(status=MAIN_FAILS, output=f"$ {gate}\n{main[-OUTPUT_KEPT:]}\nexit status {without}")
+            return results
     if len(passed) == 1:
         results[passed[0].task].update(
             status="failed", output=f"$ {gate}\n{output[-OUTPUT_KEPT:]}\nexit status {status}")
         return results
     # One unit of the batch breaks the gate; alone, each unit answers for itself.
     for unit in passed:
-        results |= attempt([unit], reviews, gate, before)
+        results |= attempt([unit], reviews, gate, before, alone=True)
         if results[unit.task]["status"] == "passed":
             before |= {unit.task}
     return results
