@@ -269,7 +269,7 @@ _accept-002 target:
         T007)
             red planning_revision_releases_a_bound_unit_the_planner_replaced 'Only the await-plan gate may bind a corrected approved plan revision'
             red planning_revision_refusals 'Only the await-plan gate may bind a corrected approved plan revision'
-            red planning_revision_after_a_review_without_a_binding 'binding.json' ;;
+            red planning_revision_after_a_review_without_a_binding 'Only the await-plan gate may bind a corrected approved plan revision' ;;
         T008)
             run_case workflow-definitions just check-workflow-definitions
             bound planning_revision_releases_a_bound_unit_the_planner_replaced
