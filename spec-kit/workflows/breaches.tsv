@@ -112,10 +112,8 @@ L5	openmath-orchestrator	answer	answered	breach
 L5	openmath-orchestrator	recover	answered	breach	
 L5	openmath-orchestrator	host-work	recorded	breach	
 L10	openmath-orchestrator	answer	answered	breach	
-L10	openmath-orchestrator	act	acted	unjudged	check-actions
 L10	openmath-orchestrator	recover	answered	breach	
 L10	openmath-orchestrator	host-work	recorded	breach	
-L17	openmath-orchestrator	act	acted	breach	
 L18	openmath-orchestrator	answer	answers.json	breach	
 L18	openmath-orchestrator	answer	questions.json	unjudged	
 L18	openmath-orchestrator	recover	recover-answers.json	breach	

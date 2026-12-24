@@ -20,7 +20,6 @@ def workflow : Workflow := {
     .optional "block_resolution",
     .optional "recover_result",
     .optional "answer_result",
-    .optional "act_result",
     .optional "host_result"
   ],
   steps := [
@@ -76,17 +75,12 @@ def workflow : Workflow := {
       run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator decide \".specify/workflows/runs/$RUN\""
     },
     .branch "lane-actions" (condition! "{{ steps.select-lane.output.data.has_commands == 'yes' }}") [
-      .gate "act" {
-        verdict := "act_result",
-        first := "acted",
-        conduct := {
-          outcomes := [.shown "acted" "check-actions"],
-          uses := ["work.json"] },
-        brief := .text ("The select-lane step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.\n" ++
-            "\n" ++
-            "{{ steps.select-lane.output.data.listing }}\n" ++
-            "\n" ++
-            "acted: actions.sh has recorded the command receipts. Advance immediately so held runs can continue. The host-work gate owns all work.json entries.")
+      .shell "act" {
+        timeout := some 1800,
+        env := [
+          ("RUN", "{{ context.run_id }}")
+        ],
+        run := "bash \".specify/workflows/runs/$RUN/actions.sh\""
       },
       .shell "check-actions" {
         json := true,

@@ -26,7 +26,7 @@ skill_config_dir := home / ".config" / "skill"
 skill_config := skill_config_dir / "config.toml"
 
 
-specify_cli_release := "v1.4.4-dzack.2"
+specify_cli_release := "f884588212cbc68d8b2674e710d6a366b735e8e2"
 
 
 tmux_conf := dotfiles_dir / "tmux.conf"
@@ -964,7 +964,15 @@ test-research-task-workflow case="":
 
 [doc("Run an orchestration cycle through the native engine: capacity outcomes and the refused cycle blocker.")]
 test-openmath-orchestrator case="":
-    @timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python "{{ justfile_directory() }}/scripts/tests/test_openmath_orchestrator.py" {{ case }}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ justfile_directory() }}/scripts/tests"
+    if [[ -n "{{ case }}" ]]; then
+        exec timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python test_openmath_orchestrator.py {{ case }}
+    fi
+    timeout --signal=TERM --kill-after=5s 600s uv run --with pyyaml python -m unittest \
+        test_openmath_orchestrator test_openmath_orchestrator_prerequisites test_openmath_orchestrator_repairs test_openmath_orchestrator_recovery \
+        test_openmath_orchestrator_waits
 
 [doc("Allocate the next task of an itree-named unit from a fixture repository with captured itree and GitHub answers.")]
 test-openmath-allocate case="":
