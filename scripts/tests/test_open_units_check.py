@@ -8,6 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from open_units_check import unchecked_line
+
 os.environ["GIT_CONFIG_GLOBAL"] = os.devnull  # the commit hooks of this machine are not under test
 PROGRAM = Path(__file__).resolve().parents[1] / "open_units_check.py"
 
@@ -138,6 +141,13 @@ class OpenUnitsCheckTest(unittest.TestCase):
         record.write_text(record.read_text().replace("grep -q fact1", "grep -q nothing"))
         self.git("commit", "-qam", "another check")
         self.refused(PROVED.format(n=1, proof="rfl"), "exit status 1")
+
+    def test_a_program_unit_uses_what_its_record_names(self) -> None:
+        change = "# T1\n\n## Change\n\n1. `clock` returns the time with `IO.ofExcept`.\n\n## Check\n\nNo `sorry`, no `run_cmd`.\n"
+        patch = "+++ b/Reap.lean\n+  IO.ofExcept (stamp out.stdout)\n"
+        self.assertIsNone(unchecked_line(patch, change))
+        self.assertEqual(unchecked_line(patch, RECORD), "  IO.ofExcept (stamp out.stdout)")
+        self.assertEqual(unchecked_line(patch + "+run_cmd IO.println 1\n", change), "run_cmd IO.println 1")
 
     def test_check_builds_a_unit_on_its_prerequisite(self) -> None:
         self.unit(1), self.unit(2)

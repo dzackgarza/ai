@@ -346,12 +346,15 @@ def axiom_failure(path: str) -> str | None:
 
 def unchecked_line(patch: str, record: str) -> str | None:
     stated = {line.strip() for line in record.splitlines()}
+    # A unit that changes a program is told in its section "Change" which of these to use.
+    change = record.partition("\n## Change\n")[2].partition("\n## ")[0]
+    named = {word for code in re.findall(r"`([^`\n]+)`", change) for word in AVOIDS_KERNEL.findall(code)}
     lean = False
     for line in patch.splitlines():
         if line.startswith("+++ "):
             lean = line.endswith(".lean")
         elif lean and line.startswith("+") and line[1:].strip() not in stated:
-            if AVOIDS_KERNEL.search(line[1:].split("--")[0]):
+            if set(AVOIDS_KERNEL.findall(line[1:].split("--")[0])) - named:
                 return line[1:]
     return None
 
