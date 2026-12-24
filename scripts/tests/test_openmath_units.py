@@ -7,6 +7,7 @@ import tempfile
 import unittest
 import unittest.mock
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -429,6 +430,12 @@ class OpenMathUnitsTest(unittest.TestCase):
             lane.units[f"005/T{n}"] = program.Unit(f"005/T{n}", "005-facts", "", "", needs, (), "", False, "")
         lane.held = {task: {"state": "candidate"} for task in lane.units}
         self.assertEqual(lane.batch("candidate", 9), ["005/T3"])
+
+    def test_the_unit_that_others_wait_for_lands_first(self) -> None:
+        lane = program.Lane(self.github, Agents(proves, accepts), self.state, 0.0)
+        lane.units = {t: replace(unit, prerequisites=("T3",) if t == "005/T2" else ()) for t, unit in self.github.refresh().items()}
+        lane.held.update({t: {"state": "accepted"} for t in lane.units})
+        self.assertEqual(lane.batch("accepted", 1), ["005/T3"])
 
     def test_a_full_machine_is_asked_once_in_a_step(self) -> None:
         agents, asked = Agents(proves, accepts), []

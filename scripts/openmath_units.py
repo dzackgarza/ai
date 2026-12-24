@@ -59,6 +59,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -645,9 +646,14 @@ class Lane:
                 "Written by `scripts/openmath_units.py` of dzackgarza/ai.\n"))
 
     def batch(self, state: str, size: int) -> list[str]:
-        """Units in `state` whose open prerequisites are in the batch too, prerequisites first."""
+        """Units in `state` whose open prerequisites are in the batch too, prerequisites first.
+
+        The units that most others wait for come before the rest, because a unit is tested only
+        when its prerequisites are on main.
+        """
         chosen: list[str] = []
-        waiting = [t for t in self.of(state) if t in self.units]
+        needed = Counter(f"{t.split('/')[0]}/{p}" for t, u in self.units.items() if not u.done for p in u.prerequisites)
+        waiting = sorted((t for t in self.of(state) if t in self.units), key=lambda t: -needed[t])
         for unit in in_order(self.units, waiting):
             number = unit.task.split("/")[0]
             if len(chosen) < size and all(f"{number}/{p}" in chosen for p in unit.prerequisites):
