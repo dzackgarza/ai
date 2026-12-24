@@ -16,12 +16,15 @@ inductive Step where
   | lanes
   | successor
   | examinations
+  | units (least most : Nat)
 deriving DecidableEq, Repr
 
 def step : String → Option Step
   | "lanes" => some .lanes
   | "successor" => some .successor
   | "examinations" => some .examinations
+  | "one-unit" => some (.units 1 1)
+  | "pilot-units" => some (.units 0 2)
   | _ => none
 
 def repeated : List Json → Bool
@@ -55,6 +58,12 @@ def successor (items : List Json) (next : Json) : List (Bool × String) := [
   (items.all fun item => get item "action" == .str "explore" && stated item "task",
     "The successor needs a concrete exploratory question"),
   (items.all fun item => object (get item "subject"), "Select the successor mathematical subject explicitly")]
+
+/-- The number of units that the phase of an exposition starts. -/
+def units (least most : Nat) (items : List Json) : List (Bool × String) := [
+  (decide (least ≤ items.length ∧ items.length ≤ most),
+    if least == most then s!"This phase starts {most} unit. The plan has {items.length} items"
+    else s!"This phase starts at most {most} units. The plan has {items.length} items")]
 
 def blindKinds : List Json := ["target", "statement", "definition", "background", "source", "control"]
 
@@ -111,6 +120,7 @@ def received (receiver : Option Step) (limit : Nat) (stage : String) (decision n
       | some .lanes => lanes limit items
       | some .successor => successor items next
       | some .examinations => examinations items
+      | some (.units least most) => units least most items
       | none => [])
     ++ (if stage == "concept" then designs decision items else [])
     ++ (if stage == "saturation" && decision == .str "continue" then continuation next else [])

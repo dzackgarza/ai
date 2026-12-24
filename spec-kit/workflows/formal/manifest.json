@@ -25,7 +25,7 @@
     ".specify/extensions/mathematical-research/workflows/exploration.yml":
       "0d7a6a059aca1322dc80b045154c216aecc98bdec9231eb9ce4f9f63f1fdbc17",
     ".specify/extensions/mathematical-research/workflows/exposition.yml":
-      "634fa1c9d028ff4d1487f8e6204d381f7c38dc7309a10ab0d9a76a35e2a0833c",
+      "e5060926d7298cb7ecb963051733b4005a35039bbaab434bbdf15f68c84179af",
     ".specify/extensions/mathematical-research/workflows/external.yml":
       "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
     ".specify/extensions/mathematical-research/workflows/formalization.yml":
@@ -83,7 +83,7 @@
     ".specify/workflows/mr-exploration/workflow.yml":
       "0d7a6a059aca1322dc80b045154c216aecc98bdec9231eb9ce4f9f63f1fdbc17",
     ".specify/workflows/mr-exposition/workflow.yml":
-      "634fa1c9d028ff4d1487f8e6204d381f7c38dc7309a10ab0d9a76a35e2a0833c",
+      "e5060926d7298cb7ecb963051733b4005a35039bbaab434bbdf15f68c84179af",
     ".specify/workflows/mr-external/workflow.yml":
       "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
     ".specify/workflows/mr-formalization/workflow.yml":
@@ -143,7 +143,7 @@
     "spec-kit/extensions/mathematical-research/workflows/exploration.yml":
       "0d7a6a059aca1322dc80b045154c216aecc98bdec9231eb9ce4f9f63f1fdbc17",
     "spec-kit/extensions/mathematical-research/workflows/exposition.yml":
-      "634fa1c9d028ff4d1487f8e6204d381f7c38dc7309a10ab0d9a76a35e2a0833c",
+      "e5060926d7298cb7ecb963051733b4005a35039bbaab434bbdf15f68c84179af",
     "spec-kit/extensions/mathematical-research/workflows/external.yml":
       "02f3212d7e119aa6568003844c8826675e42f2f9db961dcbc8dd7610d3dcf37c",
     "spec-kit/extensions/mathematical-research/workflows/formalization.yml":
@@ -325,7 +325,7 @@
     "Extensions/ExplorationLane.lean":
       "dd85488b934230b8ff5efbb64f52bd98cb1de8eac53fa552c1539118d0691d54",
     "Extensions/Exposition.lean":
-      "ca8176d396d5c1a1c8dc40f3c52911143417cfbdcdeda87460c350e1f30c1cc7",
+      "2c4a4056bd3f8ca667ca5ddeb831ac28be9213ba397cfdf51d8e14e7f56c418b",
     "Extensions/External.lean":
       "7c0b72fd372dbf302555d8df4fa5e23ee8d25d867c5864897ec65d2bc394cd47",
     "Extensions/Formalization.lean":
@@ -435,7 +435,7 @@
     "Reap.lean":
       "4e8aca6742a8e3b6f2098b05b618ff74ff3555ae7c5d5de42ef60d3366cbc084",
     "Receiving.lean":
-      "280b844721de855a98cb4387e86d854a2143c55c600c4d69099bd70805c017f7",
+      "231fe9dc4bb29d1bb3e51acdfda9887aaa546c51c8a5c378b21db688a4e08023",
     "Recovery.lean":
       "a57801e1a07297ce057c27d1f839089b0f664534d2957b51ca313ca885c6f22b",
     "Refinement.lean":

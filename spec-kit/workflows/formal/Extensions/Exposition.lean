@@ -43,6 +43,7 @@ def program : Extension.Program := {
         env := [
           ("MR_CAMPAIGN_DIR", "{{ inputs.campaign_dir }}"),
           ("MR_SCOPE_ID", "{{ inputs.scope_id }}-opening-plan-{{ context.run_id }}"),
+          ("MR_RETURNS_TO", "one-unit"),
           ("MR_STAGE", "write"),
           ("MR_INPUT_JSON", "{{ steps.opening-planning-context.output.data | to_json }}"),
           ("MR_NATIVE_RUN_ID", "{{ context.run_id }}")
@@ -135,6 +136,7 @@ def program : Extension.Program := {
         env := [
           ("MR_CAMPAIGN_DIR", "{{ inputs.campaign_dir }}"),
           ("MR_SCOPE_ID", "{{ inputs.scope_id }}-pilots-plan-{{ context.run_id }}"),
+          ("MR_RETURNS_TO", "pilot-units"),
           ("MR_STAGE", "write"),
           ("MR_INPUT_JSON", "{{ steps.pilots-planning-context.output.data | to_json }}"),
           ("MR_NATIVE_RUN_ID", "{{ context.run_id }}")
@@ -311,6 +313,7 @@ def program : Extension.Program := {
         env := [
           ("MR_CAMPAIGN_DIR", "{{ inputs.campaign_dir }}"),
           ("MR_SCOPE_ID", "{{ inputs.scope_id }}-introduction-plan-{{ context.run_id }}"),
+          ("MR_RETURNS_TO", "one-unit"),
           ("MR_STAGE", "write"),
           ("MR_INPUT_JSON", "{{ steps.introduction-planning-context.output.data | to_json }}"),
           ("MR_NATIVE_RUN_ID", "{{ context.run_id }}")
