@@ -1,0 +1,17 @@
+{
+  "authority": [
+    "https://github.com/dzackgarza/ai/issues/202"
+  ],
+  "commits": null,
+  "files": {},
+  "phase": "contribution",
+  "policies": [],
+  "repository": "dzackgarza/ai",
+  "request": null,
+  "revision": "ac2bae33bc7fd556e599eba0c49536f064ebbadc",
+  "runs": [
+    "8081c71c"
+  ],
+  "unit": "dzackgarza/ai#202",
+  "withheld": []
+}

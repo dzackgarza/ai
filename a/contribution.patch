@@ -1,0 +1,533 @@
+commit 7481adc5b9ff9b4017eb89cb8cae665a91bcb5be
+Author:     Zack Garza
+AuthorDate: Thu Dec 24 09:56:54 2026 +0000
+Commit:     Zack Garza
+CommitDate: Thu Dec 24 09:56:54 2026 +0000
+
+    ai#202: red regression for a returned unit of a run scoped only by its commission
+    
+    A run whose work unit is a feature and which has no task_ids takes its
+    task scope only from its commission. After the commissioned task T000 is
+    checked and a review returns unit T010, `speckit-flow bind` refuses the
+    returned unit with "no matching valid commission", although the README's
+    corrections clause (spec-kit/workflows/README.md, "A review can return
+    work ...") says that the commission which admitted the assigned tasks
+    admits this returned unit. The same test first shows that the commission
+    does not admit the next unreturned unit T009.
+    
+    Observed red: bind exits 1 with "Refused speckit-flow bind RUN: no
+    matching valid commission admits owner-sdd for
+    specs/012-returned-commissioned".
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    
+    Spec-Kit-Run: 8081c71c
+    Spec-Kit-Step: git-commit-reproduce
+
+diff --git a/scripts/tests/test_task_bound_commits.py b/scripts/tests/test_task_bound_commits.py
+index edf60f69..cca658c4 100644
+--- a/scripts/tests/test_task_bound_commits.py
++++ b/scripts/tests/test_task_bound_commits.py
+@@ -1619,6 +1619,58 @@ class TaskBoundCommitTest(unittest.TestCase):
+         self.assertEqual(unit["tasks"], ["T001"])
+         self.assertIn("returned", unit)
+ 
++    def test_commissioned_scope_binds_returned_unit_of_unscoped_run(self):
++        feature = "specs/012-returned-commissioned"
++        path = self.workspace / feature / "tasks.md"
++        path.parent.mkdir()
++        path.write_text(
++            task_document(
++                202,
++                [
++                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
++                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
++                ],
++            )
++        )
++        self.env["SPECKIT_TRIVIAL"] = "1"
++        self.git("add", str(path))
++        self.git("commit", "-qm", "Plan the commissioned-return feature")
++        self.git("push", "-q", "origin", "main")
++        self.env.pop("SPECKIT_TRIVIAL")
++        run = self.native_run(feature)
++        self.commission_for_feature(feature, tasks=("T000",))
++        refused, _ = self.flow("bind", run.name)
++        self.assertEqual(refused.returncode, 1, refused.stdout)
++        self.assertFalse((run / "binding.json").exists())
++        returned = (
++            task_document(
++                202, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
++            )
++            .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
++            .split("<!-- itree-task-document:v1:end", 1)[0]
++            .replace("### Unit 1: T010", "### Unit 3: T010")
++            .replace("order = 0", "order = 1")
++        )
++        later = path.read_text().index("### Unit 2: T009")
++        text = path.read_text()
++        path.write_text(
++            text[:later] + returned + text[later:].replace("order = 1", "order = 2")
++        )
++        result, unit = self.flow("bind", run.name)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        self.assertEqual(unit["tasks"], ["T010"])
++        self.assertIn("returned", unit)
++        self.land(run, feature, "T010", "executed")
++        self.assertIn(
++            "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
++        )
++        result, state = self.flow("next", run.name)
++        self.assertEqual(result.returncode, 0, result.stderr)
++        if "execute" in state["gate"]["step_id"].split(":"):
++            refused, _ = self.flow("bind", run.name)
++            self.assertEqual(refused.returncode, 1, refused.stdout)
++            self.assertFalse((run / "binding.json").exists())
++
+     def test_returned_unit_precedes_unfinished_units(self):
+         feature = "specs/011-returned-ahead"
+         path = self.workspace / feature / "tasks.md"
+commit c2a9ff6aee2ddc3ae05bbd084f35c0a50a9aa5fc
+Author:     Zack Garza
+AuthorDate: Thu Dec 24 10:51:53 2026 +0000
+Commit:     Zack Garza
+CommitDate: Thu Dec 24 10:51:53 2026 +0000
+
+    Reproduce ai#202 for an issue run with a commissioned task scope
+    
+    Replace the regression of 7481adc5, which bound at the first execute gate
+    with no review return, by three tests of the case of run 5903f907: a run
+    whose work unit is an issue, with no task_ids, admitted by a commission
+    that assigns one task.
+    
+    test_review_return_binds_under_commissioned_scope_of_issue_run lands the
+    commissioned task, records tasks_appended at audit-contribution and inserts
+    one unit before the next one. On the current flow the inserted unit is
+    refused with "no matching valid commission admits owner-sdd for
+    dzackgarza/fixture#202", the refusal of ai#202. It also asserts the
+    current refusal of the next unit before and after the inserted unit lands,
+    and of a second insertion after a convergence self-check.
+    
+    test_insertion_while_a_commissioned_task_is_unchecked_stays_refused and
+    test_return_of_another_run_admits_no_insertion assert refusals that pass on
+    the current flow and must stay after the repair.
+    
+    Repair plan: ai#202 comment 8030214918 (revision 2); specification review 2
+    aligned.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    
+    Spec-Kit-Run: 8081c71c
+    Spec-Kit-Step: git-commit-execute
+
+diff --git a/scripts/tests/test_task_bound_commits.py b/scripts/tests/test_task_bound_commits.py
+index cca658c4..bdf50311 100644
+--- a/scripts/tests/test_task_bound_commits.py
++++ b/scripts/tests/test_task_bound_commits.py
+@@ -14,6 +14,20 @@ from github_api import GITHUB, GitHubGraphQL
+ 
+ REPOSITORY = Path(__file__).resolve().parents[2]
+ HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
++NEXT_UNIT_REFUSAL = (
++    "no matching valid commission admits owner-sdd for {issue}. "
++    "Continue with speckit-flow start --workflow systemic-investigation {issue}."
++)
++ROUTE_INPUTS = (
++    "intake_result",
++    "authorization_result",
++    "product_ideation_result",
++    "interaction_design_result",
++    "product_design_review_result",
++    "revise_spec_result",
++    "specification_review_result",
++    "analyze_result",
++)
+ TO_EXECUTE = (
+     "analyze",
+     "implement",
+@@ -376,7 +390,16 @@ class TaskBoundCommitTest(unittest.TestCase):
+             "analyze_result": "consistent",
+             **overrides,
+         }
+-        started = subprocess.run(
++        started = self.workflow_run(repository, inputs)
++        self.assertEqual(started.returncode, 0, started.stderr + started.stdout)
++        return (
++            self.workspace
++            / ".specify/workflows/runs"
++            / json.loads(started.stdout)["run_id"]
++        )
++
++    def workflow_run(self, repository, inputs):
++        return subprocess.run(
+             [
+                 "specify",
+                 "workflow",
+@@ -391,12 +414,6 @@ class TaskBoundCommitTest(unittest.TestCase):
+             text=True,
+             timeout=30,
+         )
+-        self.assertEqual(started.returncode, 0, started.stderr + started.stdout)
+-        return (
+-            self.workspace
+-            / ".specify/workflows/runs"
+-            / json.loads(started.stdout)["run_id"]
+-        )
+ 
+     def issue_for_feature(self, feature):
+         text = (self.workspace / feature / "tasks.md").read_text()
+@@ -1619,43 +1636,83 @@ class TaskBoundCommitTest(unittest.TestCase):
+         self.assertEqual(unit["tasks"], ["T001"])
+         self.assertIn("returned", unit)
+ 
+-    def test_commissioned_scope_binds_returned_unit_of_unscoped_run(self):
+-        feature = "specs/012-returned-commissioned"
++    def plan_unscoped_feature(self, feature, rows):
+         path = self.workspace / feature / "tasks.md"
+         path.parent.mkdir()
+-        path.write_text(
+-            task_document(
+-                202,
+-                [
+-                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+-                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+-                ],
+-            )
+-        )
++        path.write_text(task_document(202, rows))
+         self.env["SPECKIT_TRIVIAL"] = "1"
+         self.git("add", str(path))
+-        self.git("commit", "-qm", "Plan the commissioned-return feature")
++        self.git("commit", "-qm", f"Plan {feature}")
+         self.git("push", "-q", "origin", "main")
+         self.env.pop("SPECKIT_TRIVIAL")
+-        run = self.native_run(feature)
+-        self.commission_for_feature(feature, tasks=("T000",))
+-        refused, _ = self.flow("bind", run.name)
+-        self.assertEqual(refused.returncode, 1, refused.stdout)
+-        self.assertFalse((run / "binding.json").exists())
+-        returned = (
++        return path
++
++    def insert_unit(self, path, task, number, before):
++        text = path.read_text()
++        at = text.index(f"### Unit 2: {before}")
++        order = int(re.search(rf'id = "{before}"\n    order = (\d+)', text)[1])
++        addition = (
+             task_document(
+-                202, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
++                202, [(task, " ", "ahead/**", ["T000"], f"Correct by {task}", "Read it")]
+             )
+             .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
+             .split("<!-- itree-task-document:v1:end", 1)[0]
+-            .replace("### Unit 1: T010", "### Unit 3: T010")
+-            .replace("order = 0", "order = 1")
++            .replace(f"### Unit 1: {task}", f"### Unit {number}: {task}")
++            .replace("order = 0", f"order = {order}")
+         )
+-        later = path.read_text().index("### Unit 2: T009")
+-        text = path.read_text()
+-        path.write_text(
+-            text[:later] + returned + text[later:].replace("order = 1", "order = 2")
++        later = re.sub(
++            r"(?m)^    order = (\d+)$",
++            lambda match: f"    order = {int(match[1]) + 1}",
++            text[at:],
+         )
++        path.write_text(text[:at] + addition + later)
++
++    def reach_execute_after(self, run, verdicts):
++        for verdict in verdicts:
++            result, state = self.flow("next", run.name)
++            self.assertEqual(result.returncode, 0, result.stderr)
++            result, state = self.flow(
++                "advance", run.name, state["occurrence_id"], verdict
++            )
++            self.assertEqual(result.returncode, 0, (result.stderr, state))
++        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
++
++    def refused_bind(self, run):
++        refused, _ = self.flow("bind", run.name)
++        self.assertEqual(refused.returncode, 1, refused.stdout)
++        self.assertFalse((run / "binding.json").exists())
++        return refused.stderr
++
++    def issue_run(self, feature, issue, tasks):
++        self.commission(issue, feature=feature, tasks=tasks)
++        inputs = dict(zip(ROUTE_INPUTS, TO_EXECUTE))
++        started = self.workflow_run(REPOSITORY, {"work_unit": issue, **inputs})
++        self.assertEqual(started.returncode, 1, started.stdout)
++        run = self.workspace / ".specify/workflows/runs" / json.loads(started.stdout)["run_id"]
++        bound, unit = self.flow("bind", run.name, "--feature", feature)
++        result, state = self.flow("resume", run.name)
++        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
++        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
++        return run, bound, unit
++
++    def test_review_return_binds_under_commissioned_scope_of_issue_run(self):
++        feature = "specs/012-returned-commissioned"
++        issue = "dzackgarza/fixture#202"
++        path = self.plan_unscoped_feature(
++            feature,
++            [
++                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
++                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
++            ],
++        )
++        run, bound, unit = self.issue_run(feature, issue, ("T000",))
++        self.assertEqual(bound.returncode, 0, bound.stderr)
++        self.assertEqual(unit["tasks"], ["T000"])
++        self.land(run, feature, "T000", "executed")
++        self.reach_execute_after(run, ["converged", "tasks_appended"])
++        next_unit = NEXT_UNIT_REFUSAL.format(issue=issue)
++        self.assertIn(next_unit, self.refused_bind(run))
++        self.insert_unit(path, "T010", 3, "T009")
+         result, unit = self.flow("bind", run.name)
+         self.assertEqual(result.returncode, 0, result.stderr)
+         self.assertEqual(unit["tasks"], ["T010"])
+@@ -1664,12 +1721,51 @@ class TaskBoundCommitTest(unittest.TestCase):
+         self.assertIn(
+             "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
+         )
+-        result, state = self.flow("next", run.name)
+-        self.assertEqual(result.returncode, 0, result.stderr)
+-        if "execute" in state["gate"]["step_id"].split(":"):
+-            refused, _ = self.flow("bind", run.name)
+-            self.assertEqual(refused.returncode, 1, refused.stdout)
+-            self.assertFalse((run / "binding.json").exists())
++        self.reach_execute_after(run, ["tasks_appended"])
++        self.assertIn(next_unit, self.refused_bind(run))
++        self.insert_unit(path, "T011", 4, "T009")
++        self.assertIn(next_unit, self.refused_bind(run))
++
++    def test_insertion_while_a_commissioned_task_is_unchecked_stays_refused(self):
++        feature = "specs/013-unreturned-commissioned"
++        issue = "dzackgarza/fixture#202"
++        path = self.plan_unscoped_feature(
++            feature,
++            [
++                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
++                ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
++                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
++            ],
++        )
++        run, bound, unit = self.issue_run(feature, issue, ("T000", "T001"))
++        self.assertEqual(bound.returncode, 0, bound.stderr)
++        self.assertEqual(unit["tasks"], ["T000"])
++        self.land(run, feature, "T000", "executed")
++        self.insert_unit(path, "T010", 4, "T001")
++        refusal = NEXT_UNIT_REFUSAL.format(issue=issue)
++        self.assertIn(refusal, self.refused_bind(run))
++        self.reach_execute_after(run, ["converged", "tasks_appended"])
++        self.assertIn(refusal, self.refused_bind(run))
++
++    def test_return_of_another_run_admits_no_insertion(self):
++        feature = "specs/014-return-of-another-run"
++        issue = "dzackgarza/fixture#202"
++        path = self.plan_unscoped_feature(
++            feature,
++            [
++                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
++                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
++            ],
++        )
++        run, bound, unit = self.issue_run(feature, issue, ("T000",))
++        self.assertEqual(bound.returncode, 0, bound.stderr)
++        self.land(run, feature, "T000", "executed")
++        self.reach_execute_after(run, ["converged", "tasks_appended"])
++        self.insert_unit(path, "T010", 3, "T009")
++        second, bound, _ = self.issue_run(feature, issue, ("T000",))
++        self.assertEqual(bound.returncode, 1, bound.stdout)
++        self.assertIn(NEXT_UNIT_REFUSAL.format(issue=issue), bound.stderr)
++        self.assertFalse((second / "binding.json").exists())
+ 
+     def test_returned_unit_precedes_unfinished_units(self):
+         feature = "specs/011-returned-ahead"
+commit ac2bae33bc7fd556e599eba0c49536f064ebbadc
+Author:     Zack Garza
+AuthorDate: Thu Dec 24 11:14:23 2026 +0000
+Commit:     Zack Garza
+CommitDate: Thu Dec 24 11:14:23 2026 +0000
+
+    Bind a review-returned unit of a run that states no tasks (ai#202)
+    
+    A run whose work unit is an issue and that states no task_ids, such as
+    5903f907 under commission 0957bb6b, could not bind the unit that its
+    contribution review returned: bind checked the inserted unit's own tasks
+    against the commission, which assigns only the run's original tasks.
+    
+    bind now takes such a run's assigned tasks from the assignment of the
+    commission that admits the run. It admits an inserted unit on that scope
+    only when every scoped task is checked, the run's state records
+    tasks_appended at audit-contribution, and the run's log.jsonl records that
+    completed review after the last completed git-commit-execute. The binding
+    records the scope as derived_scope, and runContext, runCommissionContext
+    and prepareFocused check the commission with it for the returned binding.
+    Runs that state task_ids, or whose identity is an exact feature scope,
+    keep their behaviour.
+    
+    The next unit that no review returned, an insertion after a unit landed
+    since the review, an insertion while a commissioned task is unchecked, and
+    an insertion in another run of the same issue keep the current refusal.
+    
+    The README clause on returned units gets one sentence for runs that state
+    no tasks. manifest.json carries the regenerated Lean source digests.
+    
+    Evidence: the five returned-unit tests of
+    scripts/tests/test_task_bound_commits.py pass on the rebuilt flow. The
+    long test needs a 90 s bound; its measured cause is in the ai#202 plan
+    (comment 8030214918).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    
+    Spec-Kit-Run: 8081c71c
+    Spec-Kit-Step: git-commit-execute
+
+diff --git a/spec-kit/workflows/README.md b/spec-kit/workflows/README.md
+index cad2b889..e7a78479 100644
+--- a/spec-kit/workflows/README.md
++++ b/spec-kit/workflows/README.md
+@@ -239,7 +239,9 @@ run land the provider, then bind again. A review can return work by inserting
+ one unchecked unit immediately before the first unfinished unit, or before
+ the end marker when every unit is finished. Bind it before editing. Once the
+ run's assigned tasks are checked, the commission that admitted them admits
+-this returned unit.
++this returned unit. A run that states no tasks takes its assigned tasks from
++that commission, and admits only a unit that its own latest contribution
++review returned, before any unit lands after that review.
+ 
+ The agent stages its changes and its
+ task checkboxes and lists its files in `commit-paths.txt`. Alternatively,
+diff --git a/spec-kit/workflows/formal/SpeckitBase.lean b/spec-kit/workflows/formal/SpeckitBase.lean
+index 30591147..72bd6aa7 100644
+--- a/spec-kit/workflows/formal/SpeckitBase.lean
++++ b/spec-kit/workflows/formal/SpeckitBase.lean
+@@ -231,7 +231,8 @@ def runCommissionContext (run : String) (state : Json) : IO Stage.Claim := do
+   let feature := (Stage.filled (text (get inputs "feature_directory"))).orElse fun _ =>
+     (Stage.filled (text (get binding "feature"))).orElse fun _ => fallback
+   let stated := Stage.listed (text (get inputs "task_ids"))
+-  let tasks := if stated.isEmpty then Reap.names (get binding "tasks") else stated
++  let held := if Reap.has binding "derived_scope" then "derived_scope" else "tasks"
++  let tasks := if stated.isEmpty then Reap.names (get binding held) else stated
+   return { workflow := text (get state "workflow_id"), identity, feature, tasks, run := some run }
+ 
+ def unitTasks (line : String) : Option (List String) :=
+diff --git a/spec-kit/workflows/formal/Stage.lean b/spec-kit/workflows/formal/Stage.lean
+index f4d51bee..677d8482 100644
+--- a/spec-kit/workflows/formal/Stage.lean
++++ b/spec-kit/workflows/formal/Stage.lean
+@@ -332,8 +332,9 @@ def runContext (run : String) (state : Json) : IO Claim := do
+     filled (text (get binding "feature"))).orElse fun _ =>
+       if identity.startsWith "specs/" then some ((identity.splitOn ":").headD "") else none
+   let stated := listed (text (get inputs "task_ids"))
++  let held := if Reap.has binding "derived_scope" then "derived_scope" else "tasks"
+   return { workflow := text (get state "workflow_id"), identity, feature,
+-           tasks := if stated.isEmpty then Reap.names (get binding "tasks") else stated, run := some run }
++           tasks := if stated.isEmpty then Reap.names (get binding held) else stated, run := some run }
+ 
+ def stateOf (run : String) : IO Json := do
+   IO.ofExcept (Json.parse (← IO.FS.readFile (runs / run / "state.json")))
+@@ -362,7 +363,7 @@ def taskRoutes : List String := ["feature", "revise", "plan", "checklist", "task
+ 
+ def milestoneFields : List String := ["Deliverable", "Inspect", "Acceptance"]
+ 
+-def bindingFields : List String := ["feature", "base_sha", "returned", "budget"]
++def bindingFields : List String := ["feature", "base_sha", "returned", "budget", "derived_scope"]
+ 
+ def marker : String := "<!-- itree-task-document:v1:end -->"
+ 
+@@ -1012,6 +1013,19 @@ def returnedUnit (head candidate : String) : IO (List (String × Json)) := do
+   | some addition => return [("returned", .str (← sha256 addition))]
+   | none => return []
+ 
++def reviewReturned (run : String) (state : Json) : IO Bool := do
++  let choice := get (get (get (get state "step_results") "audit-contribution") "output") "choice"
++  if choice != .str "tasks_appended" then return false
++  let lines := ((← IO.FS.readFile (runs / run / "log.jsonl")).splitOn "\n").filter (strip · != "")
++  let mut audit : Option Nat := none
++  let mut commit : Option Nat := none
++  for (line, index) in lines.zipIdx do
++    let event ← IO.ofExcept (Json.parse line)
++    if get event "event" != .str "step_completed" || get event "status" != .str "completed" then continue
++    if get event "step_id" == .str "audit-contribution" then audit := some index
++    if get event "step_id" == .str "git-commit-execute" then commit := some index
++  return audit.any fun reviewed => commit.all (· < reviewed)
++
+ def replacedByDecomposition (state binding : Json) (feature : String) (plan : List Json) : IO Bool := do
+   let inputs := get state "inputs"
+   let consumed := text (get inputs "decompositions")
+@@ -1075,7 +1089,10 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
+   let claim ← runContext run state
+   let early := listed (text (get inputs "task_ids"))
+   let guarded := implementation.contains claim.workflow
+-  if guarded then discard <| requireCommission false { claim with tasks := early } attempted
++  let admitted ← if guarded then pure (some (← requireCommission false { claim with tasks := early } attempted))
++    else pure none
++  let commissioned := (admitted.map fun whole =>
++    Reap.names (get (get (get whole "commission") "assignment") "tasks")).getD []
+   let assigned := text (get inputs "task_ids")
+   let recover := suppliedTasks.isSome && assigned.isEmpty && previous.isNone && status == "paused" && step == "intake"
+     && truthy (get inputs "block_reason") && supplied.isSome
+@@ -1101,15 +1118,19 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
+     throw (IO.userError (if waiting.isEmpty then s!"{path} has no unfinished unit." else waiting))
+   let stated := if recover then suppliedTasks.getD "" else assigned
+   let scope := if stated.isEmpty then (exactScope claim.identity).getD "" else stated
++  let derived := if scope.isEmpty then commissioned else []
+   let first := (rows (get graph "ready")).take 1
+-  let back := !scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") (unchecked committed)
+-  let ready := if scope.isEmpty then first
+-    else if back then first.filter fun unit => some unit == inserted
++  let reviewed ← if derived.isEmpty || returned.isEmpty then pure false else reviewReturned run state
++  let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") (unchecked committed))
++    || (reviewed && !overlap derived (unchecked committed))
++  let ready := if back then first.filter fun unit => some unit == inserted
++    else if scope.isEmpty then first
+     else first.filter fun unit => (Reap.names (get unit "tasks")).all (scope.splitOn ",").contains
+   let some unit := ready.head? | throw (IO.userError s!"{path}: the assigned tasks {scope} are not ready.")
+   let tasks := Reap.names (get unit "tasks")
+   if guarded then
+-    discard <| requireCommission false { claim with feature := some feature, tasks := if back then early else tasks }
++    discard <| requireCommission false
++      { claim with feature := some feature, tasks := if back then (if early.isEmpty then derived else early) else tasks }
+       attempted
+   if recover then
+     let owner := get (get graph "ready_by_issue") (text (get inputs "work_unit")).toLower
+@@ -1125,7 +1146,8 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
+       pure [("budget", Json.mkObj [("milestone", Json.str entry.id), ("hours", hours.json),
+         ("bound_at", .num ⟨← Reap.clock, 3⟩)])]
+     | none => pure []
+-  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ [("base_sha", .str base), ("feature", .str feature)]))
++  let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
++  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
+   IO.FS.writeFile file (dumps record ++ "\n")
+   IO.println (dumps record)
+ 
+@@ -1174,7 +1196,8 @@ def prepareFocused : IO UInt32 := do
+     let binding ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
+     let feature := text (get binding "feature")
+     let tasks := Reap.names (get binding "tasks")
+-    discard <| requireCommission false { claim with feature := some feature, tasks } attempted
++    let held := if Reap.has binding "derived_scope" then Reap.names (get binding "derived_scope") else tasks
++    discard <| requireCommission false { claim with feature := some feature, tasks := held } attempted
+     let plan ← IO.ofExcept (planned (← git ["show", text (get binding "base_sha") ++ ":" ++ feature ++ "/tasks.md"]))
+     let unit := plan.find? fun unit => unit.name == text (get binding "unit") && unit.tasks == tasks
+     let some recipe := (unit.bind (·.preparation)).bind filled
+diff --git a/spec-kit/workflows/formal/manifest.json b/spec-kit/workflows/formal/manifest.json
+index e90fbb39..c2175ea5 100644
+--- a/spec-kit/workflows/formal/manifest.json
++++ b/spec-kit/workflows/formal/manifest.json
+@@ -215,12 +215,12 @@
+     "ResearchReview.lean": "a4cc6db2d2805c6c3524c0f621d70ed6a31a2b8dcd6ddfaf8325e6fa29a136af",
+     "Returns.lean": "dfa21e2d43d02a33c445e4d416fb535817dbb7630cfd57c8d807e5d833f23e61",
+     "SpeckitAllocate.lean": "32dc9c0ebcd66d4f95b506f23c06ce4d7086169174f038fb7694fba3df90798a",
+-    "SpeckitBase.lean": "fd4480fb663b6fa46ffc6e23586fbbf673098431e9bd3144efc822904a482107",
++    "SpeckitBase.lean": "39c8c5c5343901110040285c977a0e7931d2f2917fbe30b62d57a771f239b564",
+     "SpeckitLanes.lean": "693cd5d0583821c70e79cf3a8572b34a0fe47f0e3d18dcf91d733b7506142d8f",
+     "SpeckitMain.lean": "083dca7631ed756acf89478b63a93485d80dcb041827a0ec4df22cd8667fb192",
+     "SpeckitOrder.lean": "7c764f71d5d560d1ec6b37dcefca0c705c2a7e27ef7ceeb74a8a3869cf14a2bd",
+     "SpeckitStart.lean": "c69d340a7137d87f644aad34cb796c7c6018842180b5aaff62e07cafedcd6cd7",
+-    "Stage.lean": "71098cccdd1fcfa5d9aa2e6f958820af931464f73ab685b3e709aa5cc34d3d51",
++    "Stage.lean": "48f1695f1fd6344274eaf554ef1c431965643f040523e22dda86c13664c55b95",
+     "Supervision.lean": "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
+     "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
+     "SystemModel.lean": "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
