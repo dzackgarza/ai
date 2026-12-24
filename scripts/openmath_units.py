@@ -2,6 +2,7 @@
 """Take the bounded units of a repository from its task lists to main, with OpenMath agents and no other model.
 
     openmath_units.py step [TASK...]  do everything that can be done now, then exit; with TASK, take up only these
+    openmath_units.py run [TASK...]   the same, and again each time that a test or landing run ends, until none is under way
     openmath_units.py status    what each unit waits for
     openmath_units.py retry [TASK...] give parked units to the agents again, and start again what a broken run held back
 
@@ -58,6 +59,7 @@ import sys
 import tempfile
 import time
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -81,7 +83,7 @@ MODELS = (
     "mistralai/mistral-5-nano",
 )
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
-CHECK_BATCH, LAND_BATCH, REVIEW_BATCH = 8, 16, 4
+CHECK_BATCH, REVIEW_BATCH = 8, 4
 REVIEW_TEXT = 80_000  # characters of record and change in one message to a reviewer; a longer unit goes alone
 CHECKS = 8  # runs at the same time; the other workflows of the account need runners too
 TRIES = 2
@@ -426,6 +428,8 @@ class OpenMath:
 
 
 class Lane:
+    land_batch = 16  # units in one landing run
+
     def __init__(self, github, agents, state: dict, now: float, save=lambda: None):
         self.github, self.agents, self.now, self.save = github, agents, now, save
         self.held: dict[str, dict] = state.setdefault("units", {})
@@ -647,7 +651,7 @@ class Lane:
         try:
             while not blocked("check") and self.running("check") < CHECKS and (tasks := self.batch("candidate", CHECK_BATCH)):
                 start("check", tasks, "checking")
-            if not blocked("land") and not self.of("landing") and (tasks := self.batch("accepted", LAND_BATCH)):
+            if not blocked("land") and not self.of("landing") and (tasks := self.batch("accepted", self.land_batch)):
                 start("land", tasks, "landing")
         except Failed as error:
             self.say(f"No run was started: {error}")
@@ -859,9 +863,26 @@ class Lane:
         self.move(task, "parked", issue=self.github.issue(f"The record of the unit {task} needs a repair: {unit.title}", body))
 
 
+def follow(lane: Callable[[], Lane], tasks: list[str], pause: float = 60) -> None:
+    """Steps until no run of the workflow is under way, so that nobody has to watch the runs.
+
+    One landing run takes a limited number of units and the next starts after it, so a single step leaves
+    accepted units behind. The agents that write or review are not waited for: the next call takes their answers.
+    """
+    while True:
+        one = lane()
+        one.step(tasks)
+        active = {request for request, held in one.runs.items() if not held.get("broken")}
+        if not active:
+            return
+        ends = time.time() + SILENT_AFTER
+        while time.time() < ends and not one.github.results(active):
+            time.sleep(pause)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["step", "status", "retry"])
+    parser.add_argument("action", choices=["step", "run", "status", "retry"])
     parser.add_argument("tasks", nargs="*", metavar="TASK")
     args = parser.parse_args()
     STATE.mkdir(parents=True, exist_ok=True)
@@ -889,8 +910,14 @@ def main() -> None:
             state["runs"] = {r: one for r, one in state.get("runs", {}).items() if not one.get("broken")}
             save()
         else:
+            def lane() -> Lane:
+                return Lane(GitHub(REPOSITORY, STATE / "clone"), OpenMath(PROJECT), state, time.time(), save)
+
             try:
-                Lane(GitHub(REPOSITORY, STATE / "clone"), OpenMath(PROJECT), state, time.time(), save).step(args.tasks)
+                if args.action == "run":
+                    follow(lane, args.tasks)
+                else:
+                    lane().step(args.tasks)
             finally:
                 save()
 

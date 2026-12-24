@@ -163,6 +163,20 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertEqual(self.state["units"], {})
         self.assertEqual(self.main("for-each-ref", "refs/heads/unit"), "")
 
+    def lane(self, agents: Agents, land_batch: int) -> program.Lane:
+        self.now += 1000
+        lane = program.Lane(self.github, agents, self.state, self.now)
+        lane.land_batch = land_batch  # of this lane only: the cases of this file run side by side in one process
+        return lane
+
+    def test_one_call_lands_every_accepted_unit_although_a_landing_takes_only_one(self) -> None:
+        agents = Agents(proves, accepts)
+        for _ in range(5):
+            self.lane(agents, 0).step()
+        self.assertEqual({self.state["units"][t]["state"] for t in ("005/T1", "005/T3")}, {"accepted"})
+        program.follow(lambda: self.lane(agents, 1), [], pause=0)
+        self.assertLessEqual({"T1", "T3"}, set(self.checked()))
+
     def test_a_failure_goes_back_with_its_output_and_then_to_another_model(self) -> None:
         def writes(model: str, task: str, turn: int) -> tuple[str, str]:
             return "complete", "sorry" if model == FIRST and task == "005/T1" else "rfl"
