@@ -1571,6 +1571,38 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("declares no milestone", validate(TASKS).stderr)
         self.assertEqual(validate(planned).returncode, 0)
 
+    def owners(self):
+        shown = self.git("--git-dir", str(self.hosted), "show", "-s", "--format=%b", "refs/heads/unit-owners")
+        return [row for row in json.loads(shown) if not row["identity"].startswith("investigation of ")]
+
+    def test_a_run_whose_unit_another_clone_took_lands_nothing(self):
+        feature = "specs/025-taken"
+        path = self.plan_unscoped_feature(
+            feature, [("T001", " ", "first/**", [], "Write first.txt", "Read first.txt")]
+        )
+        run = self.native_run(feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001")
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        (mine,) = self.owners()
+        self.assertEqual((mine["run"], mine["feature"], mine["tasks"]), (run.name, feature, ["T001"]))
+        bare = ("--git-dir", str(self.hosted))
+        taken = f"taken\n\n{json.dumps([mine | {'run': '0badc0de'}])}\n"
+        commit = self.git(
+            *bare, "commit-tree", "-p", "refs/heads/unit-owners", "-m", taken, "refs/heads/unit-owners^{tree}"
+        )
+        self.git(*bare, "update-ref", "refs/heads/unit-owners", commit)
+        before = self.git("rev-parse", "HEAD")
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(path))
+        (run / "commit-message.txt").write_text("Land T001\n")
+        (run / "commit-paths.txt").write_text("")
+        _, state = self.flow("next", run.name)
+        _, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(state["current_step_id"], "git-commit-execute", state)
+        self.assertIn("no longer owns this work: run 0badc0de", self.step_error(run))
+        self.assertEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertEqual(self.git(*bare, "rev-parse", "main"), before)
+
     def test_milestone_push_publishes_its_units_together(self):
         feature = "specs/014-milestone"
         path = self.workspace / feature / "tasks.md"
@@ -2868,6 +2900,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.commission_for_feature("specs/001-fixture")
         result, state = self.flow("start", "specs/001-fixture")
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([row["run"] for row in self.owners()], [state["run_id"]])
         for verdict in (TO_EXECUTE[0], "plan_only", *TO_EXECUTE[2:]):
             self.assertNotIn("execute", state["gate"]["step_id"].split(":"), state)
             result, state = self.flow(
@@ -2881,6 +2914,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             record["step_results"]["authorization"]["output"]["choice"], "plan_only"
         )
         self.assertNotIn("execute", record["step_results"])
+        self.assertEqual(self.owners(), [])
         self.assertNotIn("deliver", record["step_results"])
 
     def test_plan_only_run_outside_native_git_ends_with_its_plan_on_main(self):

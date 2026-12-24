@@ -39,10 +39,11 @@ def checkedDefinition (workflow : String) : IO System.FilePath := do
     refused s!"{workflow} differs from its compiled Lean definition. Run just generate-workflows in ~/ai."
   return source
 
-def engine (arguments : List String) : IO Json := do
+def engine (arguments : List String) (run : Option String := none) : IO Json := do
   let directory := (← IO.currentDir).toString
   let root := if (← IO.getEnv "SPECIFY_INIT_DIR").any (· != "") then #[("SPECIFY_INIT_DIR", some directory)] else #[]
-  let child ← IO.Process.spawn { cmd := "specify", args := (["workflow"] ++ arguments ++ ["--json"]).toArray, env := root, stdin := .null, stdout := .piped, stderr := .inherit }
+  let env := root ++ (run.map fun named => ("SPECKIT_WORKFLOW_RUN_ID", some named)).toArray
+  let child ← IO.Process.spawn { cmd := "specify", args := (["workflow"] ++ arguments ++ ["--json"]).toArray, env, stdin := .null, stdout := .piped, stderr := .inherit }
   let out ← IO.asTask child.stdout.readToEnd Task.Priority.dedicated
   let code ← child.wait
   let value ← match Json.parse (← IO.ofExcept out.get) with

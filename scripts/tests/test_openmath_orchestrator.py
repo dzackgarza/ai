@@ -129,14 +129,15 @@ class OpenMathOrchestratorTest(OrchestratorCase):
                 chats = data["openmath-lanes.json"][repository]["chats"]
                 if repository_busy:
                     chats[1]["state"] = "busy"
-                state, plan = self.decide(
-                    f"cycle:stuck-holderless-{str(repository_busy).lower()}", data
-                )
-                decision = plan["decisions"][lane["run_id"]]
+                identity = f"cycle:stuck-holderless-{str(repository_busy).lower()}"
                 if repository_busy:
+                    plan = self.stall(identity, data)
+                    decision = plan["decisions"][lane["run_id"]]
                     self.assertEqual(decision["kind"], "wait")
                     self.assertEqual(plan["recover"], [])
                     continue
+                state, plan = self.decide(identity, data)
+                decision = plan["decisions"][lane["run_id"]]
                 self.assertEqual(decision["kind"], "recover", decision)
                 self.assertEqual(decision["pick"], "idle", decision)
                 self.assertEqual(decision["chat"], chats[0]["chat"], decision)

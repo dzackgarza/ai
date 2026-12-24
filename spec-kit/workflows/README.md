@@ -1510,8 +1510,9 @@ authority; the helper does not implement a competing task scheduler. A
 changed governing task order requires a refreshed allocation, not repetition
 of unchanged mathematical work. The runner checks overlapping task IDs in
 Git's actual linked worktrees under a repository-local allocation lock.
-The existing allocator checks active assignments across separate clones
-and providers before issuing a binding.
+The table of open runs on the push remote does so across separate clones and
+machines ([Durable identity](#durable-identity)), and the allocator across
+providers before it issues a binding.
 
 ### Durable context and attributable work
 
@@ -2750,6 +2751,28 @@ issue-owned local materialization use the established
 preserve that directory identity throughout the run. Use the shared global Frontier hooks described above. Read the
 current owning issue before recording a stage result and confirm the result at
 its owner.
+
+Two sessions that do one unit waste one of the two and collide at its delivery,
+and no lock of one clone is seen in another. So a run that works on a project
+whose clone has `speckit.nativeGit` on holds an entry in one table on the
+project's push remote, the branch `unit-owners`:
+
+- `speckit-flow start` enters the work before it creates the run. It refuses
+  when a run in another worktree, clone or machine holds the same unit, or a
+  common task of one feature, and names that run and when its entry lapses.
+- Each bind, commit and push of the run shows that it still lives. An entry
+  without such a sign for six hours lapses, since the container of its run can
+  be gone. A start or a bind then takes the work, and the earlier run, if it
+  comes back, can commit and push nothing more to `main`: it pushes what is
+  worth keeping to a work branch and names that branch to the new owner.
+- The entry goes when the run completes, aborts or has a successor.
+
+Only `speckit-flow` writes the branch; never edit it by hand. When the remote
+cannot be read or takes no entry, the start goes on with a notice, because work
+without network is worth more than the exclusion. A unit that `assign` prints
+can have been taken elsewhere since; the refusal of the start then says so, and
+the session takes other ready work.
+
 Native state lives under `.specify/workflows/runs/`; the installer excludes
 native run state and the command lock from Git. Do not commit private inputs
 or run logs.

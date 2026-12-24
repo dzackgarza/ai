@@ -366,6 +366,29 @@ def followed (successors : List (String × String)) (run : String) : String := I
     | none => break
   return target
 
+def ownedRemote (workflow : String) : IO (Option String) := do
+  if !Owners.owning.contains workflow then return none
+  match ← Stage.destination.toBaseIO with
+  | .ok (some remote) => return some (← Stage.git ["remote", "get-url", "--push", remote])
+  | _ => return none
+
+def disown (workflow run : String) : IO Unit := do
+  if let some url ← ownedRemote workflow then Owners.drop url run
+
+/-- Creates the run after its work is entered in the table that all clones share, under the name that the
+table holds. -/
+def begun (claim : Stage.Claim) (replaces : List String) (arguments : List String) : IO Json := do
+  let some url ← ownedRemote claim.workflow | engine arguments
+  let run ← Owners.fresh
+  Owners.admit url (Owners.entry claim.workflow claim.identity claim.feature claim.tasks run (← Owners.clock)) replaces
+  match ← (engine arguments (some run)).toBaseIO with
+  | .ok state =>
+    if stopped state then Owners.drop url run
+    return state
+  | .error problem =>
+    if !(← ((".specify/workflows/runs" : System.FilePath) / run / "state.json").pathExists) then Owners.drop url run
+    throw problem
+
 def start (args : Args) (sharedRuns : List Json) (successors : List (String × String)) : IO Unit := do
   let mut workflow := (args.option "workflow").getD "owner-sdd"
   let mut feature := args.option "feature"
@@ -594,7 +617,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
         if ← owns row identity then refused "A second live run owns this work unit; reconcile it first."
     if implementation.contains workflow then discard <| Stage.requireCommission true (claim none) attempted
     requireNativeMain attempted (workflowNativeMainApplies workflow)
-    let state ← engine (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}",
+    let state ← begun (claim none) [old] (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}",
       "--input", s!"supersedes={old}"] ++ nativeInputs)
     output (← describe state true holder)
     return
@@ -652,7 +675,8 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
     let issue := (← Stage.derivedIssue unit feature).getD unit
     if (← stage ["admit-unit", issue, feature.getD "", tasks.getD ""]) != 0 then halt 1
   if workflow == "statement-construction" then discard <| Proof.constructionAssignment identity
-  let state ← engine (["run", (← checkedDefinition workflow).toString, "--input", s!"work_unit={identity}"] ++ nativeInputs)
+  let state ← begun (claim none) [] (["run", (← checkedDefinition workflow).toString,
+    "--input", s!"work_unit={identity}"] ++ nativeInputs)
   output (← describe state true holder)
 
 end OpenMath.Speckit

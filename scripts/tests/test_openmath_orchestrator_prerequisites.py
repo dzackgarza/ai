@@ -147,7 +147,7 @@ class OpenMathPrerequisiteTest(OrchestratorCase):
         data = held_fleet(blocked_lane("14bb1eab", "research-task", "specs/010-source-owner:T001"))
         for chat in data["openmath-lanes.json"][REPOSITORY]["chats"]:
             chat["state"] = "busy"
-        _, plan = self.decide("cycle:prerequisite-busy", data)
+        plan = self.stall("cycle:prerequisite-busy", data)
         self.assertEqual(plan["decisions"]["14bb1eab"]["wait"]["kind"], "active_writer")
         self.assertFalse(plan["commands"])
         self.assertFalse(plan["recover"])
@@ -164,7 +164,8 @@ class OpenMathPrerequisiteTest(OrchestratorCase):
         held = self.held(state)
         self.assertEqual(held["holder"], HOLDER)
         self.assertEqual(held["research_operation"], answers["14bb1eab:operation"])
-        state = self.recover(state, held, available=False)
+        state = self.recover(state, held, available=False, ok=False)
+        self.assert_stalled(state)
         self.assertFalse(any(c["op"] == "say" for c in self.calls()))
         self.assertEqual(self.read(state, "returns.json")["14bb1eab"]["wait"]["kind"], "dependency")
 

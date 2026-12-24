@@ -422,6 +422,12 @@
       "0fa91f5772052fcb7fad7fd4c63ec26cb2cc13b278224894adf27d410f354488",
     "Ordered.lean":
       "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
+    "Owners.lean":
+      "e8c78d6159e8c70b5895aa6fdda8347b3d59ae62a5142b8ddd9fc06bd833a382",
+    "Ownership.lean":
+      "48dd8fbfdee3a2a277bd014dbf53af424e2e08358cb02e9e72e850c709937252",
+    "OwnershipProof.lean":
+      "ed5a75a7d8c133f662105bd25de790be2075bcccca07d1b9fb86a2e6f1568f83",
     "Program.lean":
       "1a99e3131ab37e9fd4ac332e8ed20b24487cb9660dafaeab04cee5c4dbede4f7",
     "Progress.lean":
@@ -457,7 +463,7 @@
     "SpeckitAllocate.lean":
       "ff429fc21edc2fa6c3cdbc7cf4a13da150c2ec2698038509dcd64e2ad1d845c5",
     "SpeckitBase.lean":
-      "685e3d081d6878b4061e0ae0f655d315ece60f3622e13bfb2375c605c445a036",
+      "05fe02d236685f749dfec653ae6e9d7695c059e7043af0aeb0792232a815f124",
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
@@ -465,9 +471,9 @@
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "06518b671e8709b9c3cd56fe44cda36a308775e93c290d1ccb9bdfc87a657b9b",
+      "501001cf303f89b7a6480d661058664220322043638455e0446dd418ef029a0b",
     "Stage.lean":
-      "9364c7c2e480dde9da134d3453753c9567e2d247d70bd167145b27c4ba3e222f",
+      "3d1447966658492cbc68d73dd3df38a1d1c634d8c21dfc1b3b644bea74375e69",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":
@@ -493,7 +499,7 @@
     "check.sh":
       "07e419499ef41733855e9d74be29a5447e72ca2c193bf6306c2939414295bd34",
     "lakefile.toml":
-      "edee955fa5151cba9c24f20657dfe75abf50e2677e5be002990f9c9eca770d7f",
+      "56e22f3788abe7aa66c041c46a5376d46b22ee81b9140cf662a6866f65a3e4d5",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
