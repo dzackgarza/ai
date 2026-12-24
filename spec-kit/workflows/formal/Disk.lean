@@ -165,6 +165,16 @@ def installed (tool : String) : IO Bool := do
   let directories := ((← IO.getEnv "PATH").getD "").splitOn ":"
   directories.anyM fun directory => (System.FilePath.mk directory / tool).pathExists
 
+/-- What is left in a trash directory after it was emptied. The directories `files` and `info` belong to trash. -/
+def unregistered (root : System.FilePath) : IO (List String) := do
+  if !(← root.pathExists) then return []
+  let mut found := []
+  for entry in ← root.readDir do
+    if ["files", "info"].contains entry.fileName && (← entry.path.isDir) then
+      found := found ++ (← entry.path.readDir).toList.map (·.path.toString)
+    else found := found ++ [entry.path.toString]
+  return found.mergeSort fun a b => Decidable.decide (a ≤ b)
+
 def empty (directory : String) : IO Json := do
   let root := (← home) / ".local/share/disk-repair-trash"
   let path : System.FilePath := directory
@@ -177,6 +187,10 @@ def empty (directory : String) : IO Json := do
       s!"trash-empty is not installed for uid {← uid}; the trashed files remain in {path}.")
   let before ← size directory
   discard <| checked "trash-empty" #["--trash-dir", directory, "-f"]
+  let left ← unregistered path
+  if !left.isEmpty then
+    throw (IO.userError <| s!"trash-empty kept {", ".intercalate left}, because trash did not put them there. "
+      ++ s!"Move each one with trash --trash-dir {directory}, and resume.")
   return Json.mkObj [("path", directory), ("emptied_bytes", before - (← size directory))]
 
 def present (path : System.FilePath) : IO Bool := do

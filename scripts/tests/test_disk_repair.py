@@ -185,6 +185,20 @@ class DiskRepairTest(unittest.TestCase):
         self.assertIn("trash-empty is not installed", result.stderr)
         self.assertTrue((directory / "files/scratch").is_file())
 
+    def test_empty_names_the_files_that_trash_did_not_put_there(self):
+        self.install_trash_empty()
+        self.trash("abc12345", 1_000)
+        directory = self.trash_directory("abc12345")
+        (directory / "by-hand").write_bytes(b"x" * 1_000)
+
+        result = self.command(self.flow, "disk", "empty", directory, ok=False)
+
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn(str(directory / "by-hand"), result.stderr)
+        self.assertTrue((directory / "by-hand").is_file())
+        (directory / "by-hand").unlink()
+        self.command(self.flow, "disk", "empty", directory)
+
     def test_empty_touches_only_a_run_trash_directory(self):
         self.install_trash_empty()
         home_trash = Path(self.env["HOME"]) / ".local/share/Trash"

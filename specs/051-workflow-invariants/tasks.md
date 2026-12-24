@@ -272,7 +272,7 @@ Budget: 2h
 Paths: scripts/tests/test_disk_repair.py, spec-kit/workflows/formal/Disk.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T021 id = "T021"
+- [x] T021 id = "T021"
     order = 20
     prerequisites = []
     requirements = ["R1"]
