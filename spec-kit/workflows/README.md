@@ -2250,6 +2250,34 @@ build/install ownership. Inspect the first failure before another changed hypoth
 File batches, regex unions, story loops, fan-out, and repeated flake trials are broader
 campaigns, even if described as focused. Keep them in the explicit milestone/CI plan.
 
+**Smallest specimen first.** Show a fact on the smallest nontrivial specimen that can
+confirm or refute it: one case, one file or one small example. Do this before a larger
+computation, fixture suite or corpus. Parity with a complete upstream fixture suite is
+long-tail evidence, and it comes after the code is complete. When a command passes its
+process bound, do not run it again with a larger bound. Make the specimen smaller, or
+use a different method, such as the source, the documentation or a measurement of one
+step.
+
+**No polling.** Do not sleep, watch or poll for CI, for a long command or for another
+agent. Read the state once. Then do work that does not need the result, or end the
+turn. E.g. a loop that reads a CI run each 15 seconds => push, record the run, and
+continue with the next independent item.
+
+**Unavoidable builds.** A build is unavoidable only when it installs or compiles a
+toolchain or a dependency that the focused check needs, and no smaller target supplies
+it. E.g. a Lean toolchain, the Mathlib cache or a container image. The repository's own
+targets, a test suite, a benchmark and a search are not unavoidable builds. Run an
+unavoidable build once for each change of its inputs, in the background, and through the
+declared preparation recipe where one exists.
+
+[command-limit.sh](../../hooks/command-limit.sh) enforces these three rules
+([ai feature000](../../specs/000-feedback-loop/spec.md) FR-011). It ends an agent command
+at 10 minutes and sends the agent to this section. That limit is a stop for a command
+that is already wrong; it does not replace the 60-second bound. The script lists the
+builds that have a longer limit. `long_build <command>` runs one of them. The list also
+has `speckit-flow advance` and `speckit-flow resume`, because these steps run declared
+checks and preparation that have their own bounds.
+
 Every acceptance obligation must have valid evidence. Preserve evidence at its existing
 owner while the tested code, tests, fixtures, configuration, dependencies, and required
 environment remain unchanged. Record the command, exact selector, result/log and tested

@@ -10,7 +10,9 @@ import time
 import unittest
 from pathlib import Path
 
-HOOKS = Path(__file__).resolve().parents[2] / "hooks"
+REPOSITORY = Path(__file__).resolve().parents[2]
+HOOKS = REPOSITORY / "hooks"
+POLICY = "spec-kit/workflows/README.md"
 SHORT = {"command_limit_seconds": 2, "command_limit_build_seconds": 6}
 
 
@@ -54,11 +56,25 @@ class CommandLimitTest(unittest.TestCase):
     def alive(self, seconds: str) -> bool:
         return subprocess.run(["pgrep", "-f", f"^sleep {seconds}$"], capture_output=True).returncode == 0
 
+    def assert_names_the_policy(self, output: str) -> None:
+        address = re.search(rf"https://github\.com/dzackgarza/ai/blob/main/{re.escape(POLICY)}#(\S+)", output)
+        self.assertIsNotNone(address, output)
+        self.assertIn("specs/000-feedback-loop/spec.md", output)
+        read = re.search(r"curl -fsSL https://raw\.githubusercontent\.com/dzackgarza/ai/main/(\S+) \| (sed .+)", output)
+        self.assertIsNotNone(read, output)
+        with (REPOSITORY / read[1]).open() as policy:
+            section = subprocess.run(["bash", "-c", read[2]], stdin=policy, capture_output=True, text=True, check=True)
+        heading, _, rules = section.stdout.partition("\n")
+        self.assertEqual(heading.removeprefix("### ").lower().replace(" ", "-"), address[1])
+        for rule in ("**Smallest specimen first.**", "**No polling.**", "**Unavoidable builds.**"):
+            self.assertIn(rule, rules)
+
     def test_a_long_command_and_its_children_are_ended_and_the_agent_is_told(self) -> None:
         code, output, seconds = self.run_command("echo started; (sleep 31.1; echo late) & sleep 31.2; echo late")
         self.assertEqual(code, -signal.SIGTERM)
         self.assertIn("started\n\nThis command reached the 2-second limit", output)
         self.assertNotIn("late", output)
+        self.assert_names_the_policy(output)
         self.assertLess(seconds, 4)
         self.assertFalse(self.alive("31.1") or self.alive("31.2"))
 
@@ -93,6 +109,7 @@ class CommandLimitTest(unittest.TestCase):
         code, output, _ = self.run_command("long_build sleep 33.1")
         self.assertEqual(code, 2)
         self.assertIn("\nlake update\n", output)
+        self.assert_names_the_policy(output)
 
 
 if __name__ == "__main__":

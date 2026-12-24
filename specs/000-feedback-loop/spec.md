@@ -108,7 +108,10 @@ matter; a workflow run on that commit fails.
   that the command started. The limit applies to foreground and background commands,
   to subagents, to monitored commands, and to a command that sleeps or polls for CI or
   another process. The agent MUST be told that the limit was reached and that the next
-  step is a smaller specimen or a different method. Only a toolchain or dependency
+  step is a smaller specimen or a different method. That message, and the message that
+  refuses a build, MUST give the address of the policy
+  ([Focused feedback and evidence reuse](../../spec-kit/workflows/README.md#focused-feedback-and-evidence-reuse))
+  and name this specification's path. Only a toolchain or dependency
   build that `command_limit_builds` in that file names has the longer
   `command_limit_build_seconds` limit, and only through the `long_build` function.
   *Current state: met for Claude Code where the `SessionStart` hook runs. No cloud
