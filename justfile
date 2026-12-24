@@ -88,8 +88,13 @@ _test-skill-cli:
 
 [doc("Check staged syntax and task-directory layout without builds or network access.")]
 [private]
-test-commit: check-plan-task-dirs test-native-unit-acceptance
+test-commit: check-plan-task-dirs check-workflow-release test-native-unit-acceptance
     @ai-review-ci local-check --scope staged
+
+[doc("Refuse a staged Lean workflow source that the staged release record does not hold.")]
+[private]
+check-workflow-release:
+    @python3 "{{ justfile_directory() }}/scripts/check_workflow_release.py"
 
 [private]
 test-native-unit-acceptance:
