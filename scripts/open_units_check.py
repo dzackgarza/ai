@@ -368,8 +368,8 @@ def in_order(units: dict[str, Unit], names: list[str]) -> list[Unit]:
     while left:
         waiting = {(u.feature, u.task.split("/")[1]) for u in left}
         ready = [u for u in left if not any((u.feature, p) in waiting for p in u.prerequisites)]
-        if not ready:
-            sys.exit("The prerequisites form a cycle: " + ", ".join(u.task for u in left))
+        # Units that wait for each other come last. Their own build fails, and the other units go on.
+        ready = ready or left
         chosen += ready
         left = [u for u in left if u not in ready]
     return chosen

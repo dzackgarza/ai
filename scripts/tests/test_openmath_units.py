@@ -408,6 +408,13 @@ class OpenMathUnitsTest(unittest.TestCase):
             if "reviewed by " in message:
                 self.assertNotIn(message.split("reviewed by ")[1].split(".\n")[0], (FIRST, SECOND))
 
+    def test_units_that_wait_for_each_other_do_not_stop_the_others(self) -> None:
+        lane = program.Lane(self.github, Agents(proves, accepts), self.state, self.now)
+        for n, needs in ((1, ("T2",)), (2, ("T1",)), (3, ())):
+            lane.units[f"005/T{n}"] = program.Unit(f"005/T{n}", "005-facts", "", "", needs, (), "", False, "")
+        lane.held = {task: {"state": "candidate"} for task in lane.units}
+        self.assertEqual(lane.batch("candidate", 9), ["005/T3"])
+
     def test_a_full_machine_is_asked_once_in_a_step(self) -> None:
         agents, asked = Agents(proves, accepts), []
 
