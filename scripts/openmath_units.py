@@ -110,10 +110,11 @@ SETTINGS = {
         "slots": 4,  # workspaces at the same time; all projects share one small disk
         "fetch": FETCH,
         # The recipes of the repository run the shared checks from ~/ai-review-ci. The check run clones their
-        # main, and an older copy here refused units that the check run accepts.
+        # main, and an older copy here refused units that the check run accepts. Its environment holds the
+        # linters; without them the checks call npx, which this machine does not have.
         # Lean writes a compiled module as a new file and never into the old one, so a workspace links the
         # compiled modules of `base` and copies only the small files that Lake writes in place.
-        "prepare": r"""git -C ~/ai-review-ci pull -q --ff-only origin main
+        "prepare": r"""git -C ~/ai-review-ci pull -q --ff-only origin main && uv sync -q --frozen --no-dev --project ~/ai-review-ci
 git sparse-checkout set --no-cone '/*' '!/build-timings/' '!/site/' '!/results/' '!/corpus/'
 git checkout -qf --detach origin/main && git clean -qfd
 mkdir -p .lake && ln -sfn ../../base/.lake/packages .lake/packages
