@@ -9,6 +9,10 @@ PROJECT = Path(__file__).resolve().parent / "fixtures/reduction"
 
 
 class ReductionCheckTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(["lake", "build"], cwd=PROJECT, check=True, capture_output=True, text=True)
+
     def check(self, name, reduction, children):
         directory = PROJECT / ".lake/reduction-test" / name
         shutil.rmtree(directory, ignore_errors=True)

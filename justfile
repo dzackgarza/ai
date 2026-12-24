@@ -1072,9 +1072,9 @@ check-orchestrator-model:
 test-file file case="":
     @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" --with tomlkit python "{{ file }}" {{ replace(case, "::", ".") }}
 
-rack_test_modules := "rack_home_clean test_orchestrator_permissions test_systemic_operational"
+rack_test_modules := "rack_home_clean test_orchestrator_permissions test_searxng_measure test_systemic_operational"
 
-[doc("Run on rack the tests that need its rootless Docker service or its OpenCode, which the hosted runner lacks.")]
+[doc("Run on rack the tests that need its rootless Docker service, its OpenCode or its SearXNG settings, which the hosted runner lacks.")]
 test-rack:
     cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v {{ rack_test_modules }}
 

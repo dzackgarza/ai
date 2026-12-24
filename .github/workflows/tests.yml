@@ -46,6 +46,8 @@ jobs:
               test_task_bound_commits.TaskBoundCommitTest.test_push_check_correction_reaches_the_published_unit
               test_task_bound_commits.TaskBoundCommitTest.test_push_check_correction_follows_a_commit_above_the_unit
               test_task_bound_commits.TaskBoundCommitTest.test_push_check_correction_keeps_incoming_changes_of_the_path_out_of_the_unit
+              test_task_bound_commits.TaskBoundCommitTest.test_push_step_that_stopped_before_its_replacement_commit_finishes_on_resume
+              test_task_bound_commits.TaskBoundCommitTest.test_push_step_that_stopped_after_its_replacement_commit_finishes_on_resume
               test_task_bound_commits.TaskBoundCommitTest.test_a_commit_step_that_stopped_after_its_unbinding_finishes_on_resume
               test_task_bound_commits.TaskBoundCommitTest.test_a_commit_step_that_stopped_before_its_record_finishes_on_resume
               test_native_conflict_resolution.NativeConflictResolutionTest.test_staged_resolution_resumes_native_push
@@ -116,7 +118,6 @@ jobs:
               test_stop_hooks
               test_operation_contract
               test_publication_config_boundary
-              test_searxng_measure
               test_sync_mcp_projects
               test_test_file_recipe
               test_command_limit.CommandLimitTest.test_a_long_command_and_its_children_are_ended_and_the_agent_is_told
