@@ -173,7 +173,7 @@ def settle (facts work returns runs : Json) (lanes results : List (String × Jso
         require (zero && !truthy result) s!"Invalid command return {key}"
         pure (.delivered, proof)
       else
-        require (result == .str "skipped" || result == .str "unconfirmed") s!"Invalid command return {key}"
+        require ([Json.str "skipped", .str "refused", .str "unconfirmed"].contains result) s!"Invalid command return {key}"
         pure (.unresolved, proof)
   let subject : Decision := { key, repository := text repo, unit, action }
   let result : Return := { subject, outcome, evidence := proof.compress, owner }

@@ -102,12 +102,12 @@ def workflow : Workflow := {
               ] []
             ]
           ] [],
-          .branch "defer-blocked" (condition! "{{ steps.prepare.output.choice == 'blocked' or (steps.prepare.output.choice == 'prepared' and steps.execute.output.choice == 'blocked') }}") [
+          .branch "defer-blocked" (condition! "{{ steps.prepare.output.choice == 'blocked' or (steps.prepare.output.choice == 'prepared' and steps.execute.output.choice == 'blocked') or (steps.prepare.output.choice == 'prepared' and steps.execute.output.choice == 'submitted' and steps.verify-publication.output.data.verified != true) }}") [
             .gate "retain" {
               verdict := "retain_result",
               first := "deferred",
               conduct := { outcomes := [.setback "deferred"] },
-              brief := .text ("The bound issue has a demonstrated blocker. Record the actual failing command or unmet dependency, evidence and precise condition for resumption at the existing child run and shared ownership record. Preserve viable commits, review/test evidence and the resumable checkout; remove only disposable run-owned resources and release the exclusive issue claim when deferring. No partial PR, no new administrative issue, no deletion of viable work to start over. A non-actionable blocked item does not prevent selection of another eligible issue. Return deferred and continue selection in this same native run.")
+              brief := .text ("The bound issue has a demonstrated blocker, or its submitted delivery did not pass verify-publication in any round. For such a delivery record the last output of verify-publication and what it still misses. Record the actual failing command or unmet dependency, evidence and precise condition for resumption at the existing child run and shared ownership record. Preserve viable commits, review/test evidence and the resumable checkout; remove only disposable run-owned resources and release the exclusive issue claim when deferring. No partial PR, no new administrative issue, no deletion of viable work to start over. A non-actionable blocked item does not prevent selection of another eligible issue. Return deferred and continue selection in this same native run.")
             },
             .shell "remember-deferred" {
               json := true,

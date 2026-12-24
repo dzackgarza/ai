@@ -54,7 +54,7 @@ def repositoryFacts (record allocation : Json) : Json :=
     ("allocation", get allocation "state"), ("issue", get allocation "issue"),
     ("reason", if has allocation "reason" then get allocation "reason" else ""),
     ("head", either (get allocation "head") empty), ("action", either (get allocation "action") empty),
-    ("repair", get allocation "repair"), ("refused", get allocation "refused"),
+    ("repair", get allocation "repair"), ("agent", get allocation "agent"), ("refused", get allocation "refused"),
     ("held", truthy (get allocation "held_by")), ("started", has allocation "started"),
     ("indexed", get record "lanes" != .null),
     ("chats", Json.arr ((rows (get record "chats")).map chatRow).toArray),
@@ -434,7 +434,7 @@ def pending (run : System.FilePath) : IO Json := do
           || ![Json.str "start", .str "new", .str "send"].contains (get decision "kind") then continue
       let base := receiptFile directory key
       if ← System.FilePath.pathExists (base ++ ".exit") then
-        if strip (lossy (← IO.FS.readBinFile (base ++ ".exit"))) == "3" then continue
+        if (unsent.lookup (strip (lossy (← IO.FS.readBinFile (base ++ ".exit"))))).isSome then continue
       if !has decision "ref" then continue
       if (← readReceipt directory key decision) != .null then continue
       let message ← try pure (get (← load (base ++ ".out")) "message_id") catch _ => pure .null

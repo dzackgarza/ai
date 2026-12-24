@@ -15,8 +15,8 @@ the method.
 | Mark | Reason | Program entries | General entries | Law entries |
 | --- | --- | --- | --- | --- |
 | proved | A theorem states the whole entry about a function that the running program calls | 65 | 0 | 0 |
-| open | false: a counterexample is given | 180 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 533 | 40 | 8 |
+| open | false: a counterexample is given | 171 | 0 | 15 |
+| open | not-stated: no theorem and no known counterexample | 542 | 40 | 8 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 | 9 |
 | open | part proved: a theorem about a running function covers only a part of the entry | 23 | 0 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
@@ -37,16 +37,16 @@ Entries that serve each law. An entry can serve several.
 | L7 | 8 | 0 | 0 |
 | L8 | 11 | 0 | 1 |
 | L9 | 12 | 0 | 2 |
-| L10 | 61 | 6 | 20 |
-| L11 | 26 | 0 | 10 |
+| L10 | 61 | 6 | 19 |
+| L11 | 26 | 0 | 9 |
 | L12 | 14 | 1 | 2 |
 | L13 | 21 | 3 | 3 |
 | L14 | 11 | 1 | 2 |
 | L15 | 9 | 1 | 1 |
-| L16 | 7 | 0 | 2 |
+| L16 | 7 | 0 | 1 |
 | L17 | 13 | 0 | 3 |
 | L18 | 21 | 0 | 8 |
-| none: correctness of one program | 752 | 50 | 131 |
+| none: correctness of one program | 752 | 50 | 125 |
 <!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one

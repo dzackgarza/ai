@@ -395,6 +395,14 @@ structure Ordering where
 def place (order : Ordering) (need : Json) : Ordering :=
   { order with needs := upsert order.needs (text (get need "key")) need }
 
+/-- No issue is allocated. A task that waits for one kind of agent is a stated wait with the allocator's reason. -/
+def unassigned (repository base : Json) (lanes : List Json) : Option Json :=
+  if truthy (get repository "agent") then
+    some (waiting base "agent" (text (get repository "reason")))
+  else if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
+    some (reconciliation base "open native obligations remain without an ordered issue")
+  else none
+
 def orderRepository (observed answers attempts : Json) (run : System.FilePath) (maintained chosen : Bool)
     (order : Ordering) (name : String) (repository : Json) : Ordering :=
   let cycle := run.fileName.getD ""
@@ -442,13 +450,8 @@ def orderRepository (observed answers attempts : Json) (run : System.FilePath) (
                   if !chosen && [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "blocked",
                       .str "failed"].contains (get repair "state") then
                     some (laneNeed repair answers repository cycle !maintained)
-                  else if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
-                    some (reconciliation base "open native obligations remain without an ordered issue")
-                  else none
-                | _ =>
-                  if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
-                    some (reconciliation base "open native obligations remain without an ordered issue")
-                  else none
+                  else unassigned repository base lanes
+                | _ => unassigned repository base lanes
     match operation with
     | none => order
     | some found =>
@@ -670,7 +673,7 @@ def main : List String → IO UInt32
       return 0
     catch error =>
       IO.eprintln error
-      return 3
+      return 75
   | arguments => Collect.main arguments
 
 end OpenMath.Decide

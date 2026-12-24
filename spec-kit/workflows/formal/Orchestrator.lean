@@ -258,6 +258,10 @@ def lossy (bytes : ByteArray) : String :=
   | none => String.ofList (bytes.toList.map fun byte =>
       if byte < 128 then Char.ofNat byte.toNat else '\uFFFD')
 
+/-- The exit statuses of a command that sent nothing: the provider answers 3 for a busy chat, and the check before
+the command answers 75, a temporary failure. Another status leaves open whether the message went out. -/
+def unsent : List (String × String) := [("3", "skipped"), ("75", "refused")]
+
 def receipts (run : System.FilePath) (withWork : Bool) : IO Unit := do
   let plan ← load (run / "plan.json")
   let decisions := get plan "decisions"
@@ -277,7 +281,7 @@ def receipts (run : System.FilePath) (withWork : Bool) : IO Unit := do
           pure (strip (lossy (← IO.FS.readBinFile (base ++ ".err")))) else pure ""
       let code := if !status.isEmpty && status.all Char.isDigit then toJson status.toNat! else .null
       failed := failed.push (Json.mkObj [("id", id), ("exit", code),
-        ("outcome", if status == "3" then "skipped" else "unconfirmed"), ("error", error)])
+        ("outcome", (unsent.lookup status).getD "unconfirmed"), ("error", error)])
     else
       sent := sent.push (Json.mkObj [("id", id), ("exit", (0 : Nat)), ("message_id", get receipt "message_id")])
   let work := if withWork then rows (get plan "work") else []

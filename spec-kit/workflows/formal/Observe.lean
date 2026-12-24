@@ -239,6 +239,17 @@ def reproduced (run : String) : IO Json := do
     ("A test that shows the defect runs and fails before the correction. Correct the test or the command, "
       ++ s!"stage the correction and run speckit-flow resume {run}."))]
 
+/-- The agent says that a defect is repaired already: the program runs the test that would show it. Only the
+line that this run writes counts, because the newest commit with such a line can belong to another defect. -/
+def repaired (run : String) : IO Json := do
+  let message := runs / run / "commit-message.txt"
+  let written ← if ← message.pathExists then IO.FS.readFile message else pure ""
+  let some command := regressionOf written
+    | throw (IO.userError ("No command shows that the defect is repaired. Write the one command that runs its test as "
+        ++ s!"the line `Regression: COMMAND` in {message} and run speckit-flow resume {run}."))
+  return Json.mkObj [("repaired", ← witnessed command (· == 0)
+    s!"The test of a repaired defect must succeed. Correct the command and run speckit-flow resume {run}, or stop the run and report the defect as present.")]
+
 def choiceOf (state : Json) (step : String) : Json :=
   get (get (get (get state "step_results") step) "output") "choice"
 
@@ -260,6 +271,36 @@ def plannedList (binding : Json) : IO String := do
   if (← returnedUnit committed list).lookup "returned" != (binding.getObjVal? "returned").toOption then
     throw (IO.userError s!"{path} has changed outside the bound unit. Restore its other lines to HEAD first.")
   return list
+
+/-- The open tasks of a list that are neither done with the bound unit nor outside the work of the run. -/
+def remaining (listed claimed owned : List String) : List String :=
+  listed.filter fun task => (claimed.isEmpty || claimed.contains task) && !owned.contains task
+
+theorem nothing_remains {listed claimed owned : List String} (ok : remaining listed claimed owned = [])
+    {task : String} (open_ : task ∈ listed) (mine : claimed = [] ∨ task ∈ claimed) : task ∈ owned := by
+  have none_ := List.filter_eq_nil_iff.mp ok task open_
+  rcases mine with rfl | mine <;> simp_all
+
+/-- The tasks that a run may bind: those that it states, or those of its commission. None means the whole list. -/
+def assignment (run : String) (state : Json) : IO (List String) := do
+  let claim ← runContext run state
+  let stated := text (get (get state "inputs") "task_ids")
+  let scope := if stated.isEmpty then (exactScope claim.identity).getD "" else stated
+  if !scope.isEmpty then return listed scope
+  let whole := (← findMatching false { claim with tasks := [] }).closed.getD .null
+  return Reap.names (get (get (get whole "commission") "assignment") "tasks")
+
+/-- Why a run with a task list has not finished its work. -/
+def unfinished (run : String) (state : Json) : IO (Option String) := do
+  if !hasTaskList state then return none
+  let bound := (← boundRecord run).getD .null
+  let claimed ← assignment run state
+  let path ← if Reap.has bound "feature" then pure (text (get bound "feature") ++ "/tasks.md") else taskList run state none
+  let listed := (lines (← git ["show", "HEAD:" ++ path])).filterMap fun line =>
+    (Tasks.taskLine line).bind fun found => if found.lead == 0 && found.mark == ' ' then some found.id else none
+  let left := remaining listed claimed (Reap.names (get bound "tasks"))
+  return if left.isEmpty then none else some (s!"Use task_done: the work of this run in {path} still has the open tasks "
+    ++ s!"{", ".intercalate left}. The commit lands this unit, and the gate then returns for the next one.")
 
 /-- The agent says that the bound unit is done: the acceptance that planning committed is carried out.
 A task whose acceptance shows no command is named in the result, so that its reviewer knows. -/
@@ -308,6 +349,12 @@ def planned (run : String) : IO Json := do
       ++ "\n".intercalate found))
   return Json.mkObj [("planned", .str path)]
 
+/-- Without a task list the independent reviewer judges whether the request is met, and the result says so. -/
+def finished (run : String) : IO Json := do
+  let state ← stateOf run
+  if let some reason ← unfinished run state then throw (IO.userError reason)
+  return Json.mkObj [("finished", if hasTaskList state then .bool true else .null)]
+
 def run (arguments : List String) : IO Json := do
   let name ← setting "SPECKIT_GIT_RUN"
   if !currentRun name then throw (IO.userError "An observer needs the current native run.")
@@ -319,7 +366,9 @@ def run (arguments : List String) : IO Json := do
   | ["accepted"] => accepted name
   | ["planned"] => planned name
   | ["reproduced"] => reproduced name
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced")
+  | ["finished"] => finished name
+  | ["repaired"] => repaired name
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with

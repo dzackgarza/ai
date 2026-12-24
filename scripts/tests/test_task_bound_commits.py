@@ -1920,11 +1920,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         run, bound, unit = self.issue_run(feature, issue, ("T000", "T001"))
         self.assertEqual(bound.returncode, 0, bound.stderr)
         self.assertEqual(unit["tasks"], ["T000"])
-        self.land(run, feature, "T000", "executed")
+        self.land(run, feature, "T000", "task_done")
         self.insert_unit(path, "T010", 4, "T001")
         refusal = NEXT_UNIT_REFUSAL.format(issue=issue)
-        self.assertIn(refusal, self.refused_bind(run))
-        self.reach_execute_after(run, ["converged", "tasks_appended"])
         self.assertIn(refusal, self.refused_bind(run))
 
     def test_return_of_another_run_admits_no_insertion(self):

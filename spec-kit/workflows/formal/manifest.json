@@ -193,13 +193,13 @@
     "drive-agent.yml":
       "55b30f13d3067cb204a232895dbcc638ccc2e785472bd9829bb22944307fa5f8",
     "hourly-github-implementation.yml":
-      "898b4169cd967ff98cb2d75649cf12ce2342a4929606984a200f92fcc929411e",
+      "de1cbaa2bfbba5b0472d3be315bf1302a3bf1994af205e750e15961613c0671e",
     "mathematical-monograph.yml":
       "525abee86c505721cb3b04334d79e4a46e3377e608c39a7a559cc35952aac31a",
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "8d23921889d706c91717f771dd50660c0a088bd582f256a4ff6f5596924afe03",
+      "1e8c0be302d8070d45010b3b9adf13fba92a07bc8e4506c54f47f59b9c9ba557",
     "research-plan.yml":
       "87835b84b9a23f0e8216c149401de12993c625b676237f9b6ab1ca54f9601eea",
     "research-task.yml":
@@ -235,7 +235,7 @@
     "ClerkMain.lean":
       "1fbc8822fe5f6f294dc35ac52da455c3cbc953ce4c714eca6ee55893181fff52",
     "Collect.lean":
-      "16f86206636b6f38a74c0c46cf148fcfd5edf0e765cb1812f7b38028e0bc96da",
+      "e3e08bb1311465f6d6cfb493350914d00aad50872272499b29c36ac4a09f0dae",
     "Completion.lean":
       "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Conduct.lean":
@@ -249,9 +249,9 @@
     "Coordinate.lean":
       "81ed6f9e179a1e27c7c2efc180b8c6deed5d3eea7610bc7a84b2fa66c1ff1db6",
     "Cycle.lean":
-      "7e3b4ff79ede702f74258f2f42852d8faa98dbd3106f75a5503649bb8313919e",
+      "a9fd0b0c69ca5e8e13f9063f851628ca725e1164ad5812001a246e2d1768cc4f",
     "Decide.lean":
-      "27d00a4d3638729f0748ffd27c844963b9653686747b696321e4f70ccda4ee4d",
+      "a2500fc0222824fd2d3fea7b6d6bea1423af677b51291f84685b874369098b03",
     "Definitions/CoordinateWorkstream.lean":
       "c8cb0eaba6a5dfae99f8ba69bd63a8c6302009b19ba71cc2149c375af77d7667",
     "Definitions/Decompose.lean":
@@ -261,13 +261,13 @@
     "Definitions/DriveAgent.lean":
       "b9262aadeb9b0d67bd643714fd0385405506ae6c7f1b85b7796214bccb5bfaf9",
     "Definitions/HourlyGithubImplementation.lean":
-      "d27396cbfc7a38240a9e6a781700307261d487e51e2250d1204963b2b70973ab",
+      "c38a198ff8db51d8ffad93fed041ea6528ec2b1dacf23e904a0fa8a01de9d1bb",
     "Definitions/MathematicalMonograph.lean":
       "419ac6da806d6441142d7ed0c304ccb72f17d8aebd6c57d40fe98520c32fb228",
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "89a8f20413c25569ff4b555cbecc1bf652fb03295d7cb4bc3bb8eb4098bcce95",
+      "8cd6ced12c4502fb8f7e184cb577af5ae44b2112332316d7ff2c1f412191b8b5",
     "Definitions/ResearchPlan.lean":
       "89791c272cfa695a1c9500279b4ef1ba0195e583a218092ff901bd7b96c01c27",
     "Definitions/ResearchTask.lean":
@@ -413,13 +413,13 @@
     "Obligations.lean":
       "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Observe.lean":
-      "94ae34992d758af5d489150e031e88b5c1ef5759eda55d106072ed119f28f226",
+      "855b08f2c24c95fae2a7a65c242509bf99d8168e4eb9fe5b4422e778696bc87d",
     "Observed.lean":
       "672082ab769c5d085064df46c7bf86c80d925d79725e01b2b8b999f0000b53d8",
     "Occurrence.lean":
       "60aeac91ac6175acc63d29e2b6d8c109944f1c9e7db285b892d3080811cac871",
     "Orchestrator.lean":
-      "9048309bfa0a8db6e5e01d7186342da8bd073685ef174d05cfbbec5cf9311a59",
+      "0fa91f5772052fcb7fad7fd4c63ec26cb2cc13b278224894adf27d410f354488",
     "Ordered.lean":
       "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
     "Program.lean":
@@ -461,7 +461,7 @@
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "0647c74e4ba5909597c56d56782a5f3c5ac543d0b0b643e91ab0c604d72aebcd",
+      "5326b86ee82f7971077f9a073c951798caf75e0cf710dc1928eb7d76c63c3077",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":

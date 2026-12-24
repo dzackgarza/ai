@@ -1,6 +1,7 @@
 import SpeckitStart
 import Intake
 import Contribution
+import Observe
 
 open Lean
 open OpenMath.Wire
@@ -244,6 +245,8 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
       let release ← if releasing then
           pure (some (← Stage.releaseUnit run (revised.getD "") (authority.getD "")))
         else pure none
+      if id == "execute" && workflow == "owner-sdd" && result == "executed" && !truthy (get saved "task_ids") then
+        if let some reason ← Observe.unfinished run native then refused reason
       if id == "execute" && workflow == "owner-sdd" && truthy (get saved "task_ids")
           && ["executed", "task_done"].contains result then
         let bindingPath := directory / "binding.json"

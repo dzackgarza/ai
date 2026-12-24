@@ -61,7 +61,9 @@ advances the actual author stage. For a newly reproduced defect select
 implementation. The message of that commit names the one command that runs the
 failing test, as the line `Regression: COMMAND`. The graph runs the command
 before the correction, where it must fail, and again at `executed`, where it
-must succeed: a red state that only its author reports proves nothing. Subsequent writing/implementation checkpoints and the
+must succeed: a red state that only its author reports proves nothing. At
+`already_fixed` the same line in `commit-message.txt` names the test, and it
+must succeed at once. Subsequent writing/implementation checkpoints and the
 independently accepted final contribution use the same native shell steps.
 The native commit step records the actual SHA, tree and parent as its JSON
 output. At a push checkpoint the step fetches the owned `main`. When it
@@ -279,6 +281,12 @@ A run can come back to `execute` when all its assigned tasks are checked. A
 correction then goes into a returned unit, as above. If there is nothing to
 change, advance with `executed`: the commit step makes no commit, and the run
 goes on to `converge` and the next review.
+
+`executed` says that no open task of the run is left. The program compares it
+with the committed list, for the tasks that the run states, or else for those
+of its commission, or else for the whole list. It names the open ones and asks
+for `task_done`. A run without a task list has no such comparison: its
+independent reviewer judges whether the request is met.
 
 ##### Planning revision
 
@@ -2994,7 +3002,7 @@ step, or where the command of the step names a file that an agent writes.
 Look for an observer before you write one. The program
 [Observe.lean](formal/Observe.lean) holds the observers that several workflows share:
 `flow observe retained spec` and `flow observe retained plan` compare a file that is said to be
-unchanged with the version at HEAD, and `flow observe published` asks the remote for the commit that
+unchanged with the version at HEAD, `flow observe finished` looks for open tasks of the run, and `flow observe published` asks the remote for the commit that
 is said to be delivered. The gates `revise-spec`, `plan` and `deliver` of `owner-sdd` show the use: a
 branch that runs for this one result stands directly after the gate and runs the observer. An
 observer reads what a commit, a remote, a compiler or a test run holds. It never reads the agent's

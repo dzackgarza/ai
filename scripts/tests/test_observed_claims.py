@@ -29,6 +29,7 @@ class ObservedClaimsTest(unittest.TestCase):
         transport.chmod(0o755)
         self.env = {
             **os.environ,
+            "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_SSH_COMMAND": str(transport),
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
@@ -151,6 +152,15 @@ class ObservedClaimsTest(unittest.TestCase):
             self.assertEqual(seen.returncode, status, command + seen.stderr)
         self.assertIn("exit status 124", seen.stderr)
 
+    def test_the_test_of_a_repaired_defect_succeeds(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "Another defect\n\nRegression: true")
+        message = self.regression({"reproduce": "already_fixed"})
+        self.assertIn("No command shows", self.observe("repaired").stderr)
+        for command, status in {"false": 1, "absent-program": 1, "test -d specs": 0}.items():
+            message.write_text(f"Regression: {command}\n")
+            seen = self.observe("repaired")
+            self.assertEqual(seen.returncode, status, command + seen.stderr)
+
     def test_the_test_that_showed_the_defect_succeeds_at_the_end(self):
         self.git("commit", "-q", "--allow-empty", "-m", "Show the defect\n\nRegression: grep -q green made.txt")
         self.assertEqual(self.observe("reproduced").returncode, 0)
@@ -173,6 +183,30 @@ class ObservedClaimsTest(unittest.TestCase):
         self.assertEqual(self.observe("planned").returncode, 0, self.observe("planned").stderr)
         self.bound("```console\n$ git diff --stat HEAD~1\n```")
         self.assertIn("git diff --stat HEAD~1", self.observe("planned").stderr)
+
+    def test_a_run_has_finished_when_no_open_task_of_its_work_is_left(self):
+        self.assertIsNone(json.loads(self.observe("finished").stdout)["finished"])
+        tasks = self.work / FEATURE / "tasks.md"
+        self.bound("A reader finds the file.")
+        run = self.work / ".specify/workflows/runs" / RUN
+
+        def finished(stated="", left=("T003",)):
+            tasks.write_text(
+                "# Work unit [#7](https://github.com/dzackgarza/fixture/issues/7)\n- [x] T000 done\n"
+                + "".join(f"- [ ] {task} open\n" for task in ("T001", *left))
+            )
+            self.git("commit", "-q", "--allow-empty", "-am", "Plan")
+            state = json.loads((run / "state.json").read_text())
+            state["inputs"]["task_ids"] = stated
+            state["step_results"] = {"intake": {"output": {"choice": "feature"}}}
+            (run / "state.json").write_text(json.dumps(state))
+            (run / "binding.json").write_text(json.dumps({"tasks": ["T001"], "feature": FEATURE}))
+            return self.observe("finished")
+
+        self.assertIn("open tasks T003.", finished().stderr)
+        self.assertEqual(finished(left=()).returncode, 0)
+        self.assertEqual(finished(stated="T001").returncode, 0)
+        self.assertEqual(finished(stated="T001,T003").returncode, 1)
 
 
 if __name__ == "__main__":
