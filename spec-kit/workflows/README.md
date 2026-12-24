@@ -1841,6 +1841,13 @@ branches. So no text that a writer can reach decides anything:
 - `open_units_check.py` runs in the workflow's checkout of main and asks Lean which axioms
   each changed file uses. `units-confirm.sh` then compares the commits in a new clone with
   the reviewed ones, because the tests ran what agents wrote.
+- A landing takes its turn (`units-turn.sh`) before it tests, the one that `git push` takes in the
+  other clones too. Otherwise each push that lands during the tests makes them start again.
+  It fetches a pinned `push_turn.py` of ai-review-ci and keeps a clone of its own for it, which reads
+  the token from the environment. A repository without the branch `push-turn` runs it without a turn.
+- `units-run.sh` tests again when main moved all the same, because a result for the old main says
+  nothing about the new one. It and the programs it starts run from copies, because each attempt
+  resets the checkout. The tests get no token, and the checkout holds none.
 - `Lane.step` puts a changed unit branch back, and opens an issue when another program wrote
   `unit-records`. `Lane.finish` compares main with the reviewed commit, and `Lane.audit` looks
   for units on main that the pass did not land; both open an issue for each one. They cannot

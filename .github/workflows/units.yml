@@ -1,7 +1,4 @@
 name: Units
-# Test finished units of open agents, and land the reviewed ones, with no model and no developer machine:
-# scripts/openmath_units.py starts this run and reads its `units` artifact. The tests and what decides
-# are in scripts/open_units_check.py.
 run-name: Units ${{ inputs.action }} ${{ inputs.request }}
 'on':
   workflow_dispatch:
@@ -23,7 +20,6 @@ permissions:
   actions: write
   contents: write
 concurrency:
-  # Checks change nothing, so they run side by side; two landings would only push over each other.
   group: units-${{ inputs.action == 'land' && 'land' || github.run_id }}
   cancel-in-progress: false
 jobs:
@@ -37,7 +33,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main
-          # The tests run what an agent wrote, so the right to push stays out of the checkout.
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
       - name: Install the tools and fetch the unit branches
@@ -45,7 +40,6 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q elan
           scripts/units-setup.sh
-          # Git gives an error when no such branch exists; the checker reports a missing one by name.
           git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' \
             '+refs/heads/unit-record*:refs/remotes/origin/unit-record*' || true
       - uses: actions/cache@v4
@@ -61,46 +55,11 @@ jobs:
           PUSH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/units"
-          results="$RUNNER_TEMP/units/results.json"
-          # The checker resets the checkout, so it runs from a copy.
-          cp scripts/open_units_check.py "$RUNNER_TEMP/open_units_check.py"
+          cp scripts/open_units_check.py scripts/units-run.sh scripts/units-turn.sh "$RUNNER_TEMP/"
           read -r -a tasks <<< "${TASKS//$'\n'/ }"
-          arguments=("$ACTION")
-          if [ "$ACTION" = land ]; then
-            arguments+=(--gate 'just check-workflow-definitions')
-          fi
-          # Another agent can push while the tests run. The units are then tested again on the new main, because a
-          # result for the old one says nothing about it.
-          for attempt in 1 2 3 4 5; do
-            git fetch --quiet --depth 1 origin main
-            git reset --quiet --hard FETCH_HEAD
-            base="$(git rev-parse HEAD)"
-            env -u GH_TOKEN -u PUSH_TOKEN \
-              python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" "${tasks[@]}" > "$results"
-            if [ "$ACTION" = check ] || [ "$(git rev-parse HEAD)" = "$base" ]; then exit 0; fi
-            # What agents wrote ran in this checkout, so the comparison uses new copies of the scripts.
-            trusted="$RUNNER_TEMP/trusted-$attempt"
-            mkdir "$trusted"
-            for file in units-confirm.sh open_units_check.py; do
-              gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$file?ref=$GITHUB_SHA" \
-                -H 'Accept: application/vnd.github.raw' > "$trusted/$file"
-            done
-            bash "$trusted/units-confirm.sh" "$GITHUB_WORKSPACE" "$base" "$trusted/clone"
-            if git -C "$trusted/clone" push origin HEAD:refs/heads/main; then
-              jq 'map_values(if .status == "passed" then .status = "landed" else . end)' "$results" > "$results.new"
-              mv "$results.new" "$results"
-              # A push with the token of a run starts no other run.
-              gh workflow run workflow-proofs.yml --repo "$GITHUB_REPOSITORY" --ref main
-              exit 0
-            fi
-            echo "Main moved or refused the push; attempt $attempt tests again on the new main."
-          done
-          why="The tests passed, but main moved or refused the push $attempt times, so nothing landed."
-          jq --arg why "$why" 'map_values(if .status == "passed" then .status = "unlanded" | .output = $why else . end)' \
-            "$results" > "$results.new"
-          mv "$results.new" "$results"
-          echo "::error::$why"
-          exit 1
+          turn=()
+          if [ "$ACTION" = land ]; then turn=("$RUNNER_TEMP/units-turn.sh"); fi
+          "${turn[@]}" "$RUNNER_TEMP/units-run.sh" "$ACTION" "${tasks[@]}"
       - name: Publish the results
         if: always()
         uses: actions/upload-artifact@v4
