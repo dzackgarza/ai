@@ -838,6 +838,16 @@ theorem favorable_listed {examination outcome disposition goal : String}
   · exact Or.inl (by simpa using direct)
   · exact Or.inr same
 
+/-- The required deliverables whose content no standing examination read. -/
+def unexamined (delivered : List (String × String)) (read : List String) : List String :=
+  (delivered.filter fun (_, digest) => !read.contains digest).map (·.1)
+
+theorem examined_read (delivered : List (String × String)) (read : List String)
+    (none : unexamined delivered read = []) (label digest : String) (member : (label, digest) ∈ delivered) :
+    digest ∈ read := by
+  simp only [unexamined, List.map_eq_nil_iff, List.filter_eq_nil_iff] at none
+  simpa using none (label, digest) member
+
 def finish (root : String) : IO Json := do
   let scope ← environment root
   let campaign := scope.campaign
@@ -888,6 +898,13 @@ def finish (root : String) : IO Json := do
         (str (get stated "status"))) "Invalid examination disposition"
       discard <| string (get stated "reason") "mathematical reason"
       discard <| existing (get stated "evidence") bound.project bound.roots
+  let readers := standing.filter fun (stage, _) => goal != "report" || stage == "fresh_read"
+  let mut read : List String := []
+  for (_, receipt, _) in readers do
+    for item in ← array (← field receipt "inputs") "examined inputs" do
+      read := read ++ [str (← field (← record item "examined input") "sha256")]
+  let products ← required.mapM fun label => do
+    return (label, ← fileDigest (← existing (get delivered label) bound.project bound.roots))
   let target ← string targetDigest "target digest"
   let verified ← if ["prove", "settle"].contains goal then do
       let semantics := (standing.filter (·.1 == "semantics")).map (·.2.2)
@@ -899,17 +916,14 @@ def finish (root : String) : IO Json := do
       nativeProof scope.root binding campaign target (← string (get current "formal_target") "formal target hash")
     else do
       demand (disposition == "delivered") "A report assignment completes by delivery of its requested artifact"
-      let readers := (standing.filter (·.1 == "fresh_read")).map (·.2.1)
       demand (!readers.isEmpty) "The report needs its independent reader's current result"
-      let mut read : List String := []
-      for receipt in readers do
-        for item in ← array (← field receipt "inputs") "reader inputs" do
-          read := read ++ [str (← field (← record item "reader input") "sha256")]
-      for label in required do
-        demand (read.contains (← fileDigest (← existing (get delivered label) bound.project bound.roots)))
-          s!"The required deliverable lacks a current independent read: {label}"
       pure (Json.mkObj [("kind", "requested-artifact-delivery")])
+  let unread := unexamined products read
+  demand unread.isEmpty
+    s!"No current examination read the required deliverable {", ".intercalate unread}. Give the file to an independent examination, and close again"
   let receipt := Json.mkObj [("decision", disposition), ("resolved", true), ("target_digest", target),
+    ("contract_digest", .str (← fileDigest (campaign ++ "/contract.json"))), ("subject_hashes", current),
+    ("deliverables", Json.mkObj (products.map fun (label, digest) => (label, .str digest))),
     ("verification", verified), ("receipts", toJson paths), ("created_at", .str (← now))]
   let path := s!"{campaign}/completion/{← unique}.json"
   saveNew path receipt

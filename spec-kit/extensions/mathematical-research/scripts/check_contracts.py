@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FLOW = Path.home() / "ai/spec-kit/workflows/formal/.lake/build/bin/flow"
+FLOW = ROOT.parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 
 
 class ContractError(ValueError):
@@ -319,6 +319,12 @@ class ArtifactContracts(unittest.TestCase):
         self.assertIs(result["resolved"], False)
         self.assertEqual(result["completion_path"], "")
         self.assertFalse((self.campaign / "completion").exists())
+
+    def test_a_completion_names_the_versions_that_it_judged(self) -> None:
+        result = self.report_chain()
+        kept = json.loads(Path(result["completion_path"]).read_text())
+        self.assertEqual(kept["contract_digest"], digest(self.campaign / "contract.json"))
+        self.assertEqual(set(kept["deliverables"].values()), {kept["subject_hashes"]["manuscript"]})
 
     def test_proof_claim_without_native_semantic_evidence_is_rejected(self) -> None:
         self.contract.update(goal="prove", required_examinations=[])

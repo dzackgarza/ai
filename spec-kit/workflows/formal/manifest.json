@@ -9,7 +9,7 @@
     ".specify/extensions/mathematical-research/workflows/branch.yml":
       "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
     ".specify/extensions/mathematical-research/workflows/campaign.yml":
-      "74d2df0c64680560ff178aaeca49ac0a7f234d30e9f65d1208997764104991b7",
+      "18e6fdeb55f426816e1963688cf6b54f5e90bf9304b15cb1ec83b9b1b90ffdd9",
     ".specify/extensions/mathematical-research/workflows/concept-task.yml":
       "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
     ".specify/extensions/mathematical-research/workflows/concepts.yml":
@@ -67,7 +67,7 @@
     ".specify/workflows/mr-branch/workflow.yml":
       "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
     ".specify/workflows/mr-campaign/workflow.yml":
-      "74d2df0c64680560ff178aaeca49ac0a7f234d30e9f65d1208997764104991b7",
+      "18e6fdeb55f426816e1963688cf6b54f5e90bf9304b15cb1ec83b9b1b90ffdd9",
     ".specify/workflows/mr-concept-task/workflow.yml":
       "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
     ".specify/workflows/mr-concepts/workflow.yml":
@@ -127,7 +127,7 @@
     "spec-kit/extensions/mathematical-research/workflows/branch.yml":
       "1d7051059bc8a4bcc427bac7c25ca8c38575887dfff205897c28267ac5f93327",
     "spec-kit/extensions/mathematical-research/workflows/campaign.yml":
-      "74d2df0c64680560ff178aaeca49ac0a7f234d30e9f65d1208997764104991b7",
+      "18e6fdeb55f426816e1963688cf6b54f5e90bf9304b15cb1ec83b9b1b90ffdd9",
     "spec-kit/extensions/mathematical-research/workflows/concept-task.yml":
       "23da21d1927aaaecac03fd6d57fe7873a69eede306af91d8d466d58b0ae2eb11",
     "spec-kit/extensions/mathematical-research/workflows/concepts.yml":
@@ -309,7 +309,7 @@
     "Extensions/Branch.lean":
       "ff0d25914da730fe7f6ab1b0ae85f6b0d080a86c3db1eb7dd641b899cd3b0881",
     "Extensions/Campaign.lean":
-      "6223abfd27cfe79002b577d19ed1231b9d495d46a0542b6628e9c0730a50360f",
+      "dc0b801cc13813dec5ba4c9e22ad0cbe1296f05d9c8cc5c9aa1f58c30ffdf0ed",
     "Extensions/ConceptTask.lean":
       "3159b1472b4cd86977d2dd6b8b72e2123633cd695db5ac62099db2b5a37a966b",
     "Extensions/Concepts.lean":
@@ -445,7 +445,7 @@
     "Replay.lean":
       "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
     "Research.lean":
-      "24f9cd4371f76fbda620721ccc91fd75e37b1a20c56e42e9c7836413372ac08e",
+      "3cdea156d7e6df616f92692e16901387214895a3d417839db52d4008f2280a8b",
     "ResearchReview.lean":
       "e0971ed890891a70d75a476e6561f4bb338156047a92ddab8c2118bcabb48386",
     "Returns.lean":
