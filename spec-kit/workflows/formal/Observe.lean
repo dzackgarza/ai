@@ -11,8 +11,8 @@ observer proves nothing.
 
 namespace OpenMath.Observe
 
-open Lean (Json)
-open Wire (dumps)
+open Lean (Json toJson)
+open Wire (dumps get text)
 open Orchestrator (strip)
 open Stage
 
@@ -81,6 +81,179 @@ def published : IO Json := do
     throw (IO.userError s!"{revision} is not on main of the remote, so nothing with it is delivered.")
   return Json.mkObj [("published", .str revision)]
 
+/-- One command of an acceptance, with the lines that the plan shows below it. -/
+structure Demand where
+  command : String
+  expected : List String
+
+/-- The commands in the `console` blocks of an acceptance, one list for each block. -/
+def demands (acceptance : String) : List (List Demand) :=
+  ((acceptance.splitOn "```console\n").drop 1).map fun rest =>
+    ((((rest.splitOn "\n```").headD "").splitOn "\n").foldl (fun found line =>
+      match after "$ " line, found with
+      | some command, _ => ⟨command, []⟩ :: found
+      | none, [] => []
+      | none, last :: earlier => { last with expected := last.expected ++ [line] } :: earlier) []).reverse
+
+/-- A part of a line that the plan shows. -/
+inductive Piece where
+  | shown (text : List Char)
+  | any
+  | number
+
+/-- What follows the number that begins the text. `none` when no number begins it. -/
+def afterNumber (line : List Char) : Option (List Char) :=
+  match line with
+  | first :: rest =>
+    if !first.isDigit then none else
+    match rest.dropWhile Char.isDigit with
+    | '.' :: next :: more => some (if next.isDigit then more.dropWhile Char.isDigit else '.' :: next :: more)
+    | tail => some tail
+  | [] => none
+
+/-- In a line of a plan `...` stands for any text and a name in angle brackets, as `<n>`, for a number. -/
+def pieces (line : String) : List Piece :=
+  (line.splitOn "...").map cut |>.intersperse [.any] |>.flatten
+where
+  cut (part : String) : List Piece :=
+    match part.splitOn "<" with
+    | [] => []
+    | first :: rest => .shown first.toList :: (rest.map fun next =>
+        match next.splitOn ">" with
+        | _ :: tail :: more => [.number, .shown (">".intercalate (tail :: more)).toList]
+        | _ => [.shown ('<' :: next.toList)]).flatten
+
+def fits : List Piece → List Char → Bool
+  | [], line => line.isEmpty
+  | .shown text :: more, line => text.isPrefixOf line && fits more (line.drop text.length)
+  | .any :: more, [] => fits more []
+  | .any :: more, first :: rest => fits more (first :: rest) || fits (.any :: more) rest
+  | .number :: more, line => (afterNumber line).any (fits more)
+termination_by found line => (found.length, line.length)
+
+/-- A place that the plan leaves open for a number takes nothing else, so that leaving one open does
+not switch the comparison off. -/
+theorem number_shown {more : List Piece} {line : List Char} (ok : fits (.number :: more) line = true) :
+    ∃ first rest, line = first :: rest ∧ first.isDigit = true := by
+  unfold fits at ok
+  cases line with
+  | nil => simp [afterNumber] at ok
+  | cons first rest =>
+    refine ⟨first, rest, rfl, ?_⟩
+    cases seen : first.isDigit
+    · simp [afterNumber, seen] at ok
+    · rfl
+
+def reads (expected printed : String) : Bool :=
+  strip expected == strip printed || fits (pieces (strip expected)) (strip printed).toList
+
+/-- Every expected line is read among the printed lines, in the order of the plan. -/
+def follows (expected printed : List String) : Bool :=
+  match expected, printed with
+  | [], _ => true
+  | _ :: _, [] => false
+  | want :: wanted, line :: later =>
+    if reads want line then follows wanted later else follows (want :: wanted) later
+
+/-- What the plan shows below a command decides. A command below which the plan shows nothing, or only
+`...`, must succeed. -/
+def Demand.met (demand : Demand) (code : Nat) (printed : List String) : Bool :=
+  let expected := demand.expected.filter fun line => !["", "..."].contains (strip line)
+  if expected.isEmpty then code == 0 else follows expected printed
+
+/-- A line that the plan shows is in what the command printed. -/
+theorem follows_reads {expected printed : List String} (ok : follows expected printed = true) :
+    ∀ want ∈ expected, ∃ line ∈ printed, reads want line = true := by
+  induction printed generalizing expected with
+  | nil => cases expected <;> simp_all [follows]
+  | cons line later step =>
+    cases expected with
+    | nil => simp
+    | cons want wanted =>
+      unfold follows at ok
+      split at ok
+      next seen =>
+        intro asked member
+        rcases List.mem_cons.mp member with same | member
+        · exact ⟨line, by simp, same ▸ seen⟩
+        · obtain ⟨found, among, read⟩ := step ok asked member
+          exact ⟨found, by simp [among], read⟩
+      next =>
+        intro asked member
+        obtain ⟨found, among, read⟩ := step ok asked member
+        exact ⟨found, by simp [among], read⟩
+
+/-- The acceptance of one task in the text of its list. -/
+def acceptanceOf (list task : String) : Except String String := do
+  let _ :: body := (lines list).dropWhile fun line => (boxed line).all (·.id != task)
+    | throw s!"The committed task list does not hold {task}."
+  let own := body.takeWhile fun line => (boxed line).isNone
+  let some value := own.findSome? fun line => after "acceptance = " (strip line)
+    | throw s!"{task} has no acceptance in the committed task list."
+  return text (← Json.parse value)
+
+/-- Runs the commands of one block in one shell, as a person would who follows the plan. -/
+def performed (block : List Demand) : IO (List (Nat × List String)) := do
+  let mark := s!"speckit-{← IO.rand 0 1000000000}"
+  let script := "\n".intercalate (block.map fun demand =>
+    "{ " ++ demand.command ++ "\n} 2>&1 </dev/null\nprintf '\\n%s %s\\n' " ++ mark ++ " \"$?\"")
+  let out ← IO.Process.output {
+    cmd := "bash"
+    args := #["-c", script]
+    env := #[("SPECKIT_GIT_RUN", none), ("SPECKIT_GIT_STEP", none)] }
+  let step := fun (found, held) line =>
+    match after (mark ++ " ") line with
+    | some code => (found ++ [(code.toNat?.getD 1, held)], [])
+    | none => (found, held ++ [line])
+  let (found, held) := (out.stdout.splitOn "\n").foldl step ([], ([] : List String))
+  return found ++ (if found.length < block.length then [(out.exitCode.toNat, held)] else [])
+
+/-- The agent says that the bound unit is done: the acceptance that planning committed is carried out.
+A task whose acceptance shows no command is named in the result, so that its reviewer knows. -/
+def accepted (run : String) : IO Json := do
+  let state ← stateOf run
+  let some binding ← boundRecord run
+    | if hasTaskList state then
+        return Json.mkObj [("accepted", .null), ("reason", .str "no unit is bound; the commit step reads the task list")]
+      return Json.mkObj [("accepted", .null), ("reason", .str "the run has no task list; its reviewer judges the work")]
+  if let some revision ← releasedRevision run (some binding) then
+    return Json.mkObj [("accepted", .null), ("reason", .str s!"the plan of {revision} released the unit")]
+  let list ← git ["show", "HEAD:" ++ text (get binding "feature") ++ "/tasks.md"]
+  let mut seen : List (String × Json) := []
+  for task in Reap.names (get binding "tasks") do
+    let blocks := demands (← IO.ofExcept (acceptanceOf list task))
+    for block in blocks do
+      for (demand, code, printed) in block.zip (← performed block) do
+        IO.eprintln s!"$ {demand.command}\n{"\n".intercalate printed}\nexit status {code}"
+        if !demand.met code printed then
+          throw (IO.userError (s!"The acceptance of {task} is not met by `{demand.command}`. The plan shows "
+            ++ (if demand.expected.isEmpty then "no output, so the command must succeed" else
+              "these lines:\n" ++ "\n".intercalate demand.expected)
+            ++ s!"\nThe output is above. Correct the unit, stage the correction and run speckit-flow resume {run}. "
+            ++ "When the acceptance itself is wrong, its planner corrects it (runbook, Planning revision)."))
+    seen := seen ++ [(task, toJson (blocks.flatten.map (·.command)))]
+  return Json.mkObj [("accepted", Json.mkObj seen)]
+
+/-- A command that reads `HEAD` cannot be part of an acceptance: the unit is examined before its commit. -/
+def early (list : String) : List String :=
+  ((lines list).filterMap fun line => (after "acceptance = " (strip line)).map fun value =>
+    let acceptance := match Json.parse value with
+      | .ok found => text found
+      | .error _ => ""
+    (demands acceptance).flatten.filterMap fun demand =>
+      if (demand.command.splitOn "HEAD").length > 1 then some demand.command else none).flatten
+
+/-- The task list that a run has planned, after the checks of `stage validate-tasks`. -/
+def planned (run : String) : IO Json := do
+  let path ← taskList run (← stateOf run) none
+  let list ← if (← destination).isSome then git ["show", "HEAD:" ++ path] else IO.FS.readFile path
+  let found := early list
+  if !found.isEmpty then
+    throw (IO.userError (s!"{path}: these commands of an acceptance read HEAD, but the unit is examined before its "
+      ++ "commit, when HEAD does not hold it. Read the index (git diff --cached, git show :PATH) or the files instead:\n"
+      ++ "\n".intercalate found))
+  return Json.mkObj [("planned", .str path)]
+
 def run (arguments : List String) : IO Json := do
   let name ← setting "SPECKIT_GIT_RUN"
   if !currentRun name then throw (IO.userError "An observer needs the current native run.")
@@ -89,7 +262,9 @@ def run (arguments : List String) : IO Json := do
   | ["retained", "spec"] => retained name "spec.md"
   | ["retained", "plan"] => retained name "plan.md"
   | ["published"] => published
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published")
+  | ["accepted"] => accepted name
+  | ["planned"] => planned name
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with
@@ -99,5 +274,23 @@ def main (arguments : List String) : IO UInt32 := do
   | .error problem =>
     IO.eprintln (toString problem)
     return 1
+
+def reported (work : IO UInt32) : IO UInt32 := do
+  match ← work.toBaseIO with
+  | .ok code => return code
+  | .error problem =>
+    IO.eprintln (toString problem)
+    return 1
+
+/-- The commit step of the execute gate: no unit is committed whose acceptance is not met. -/
+def commit : IO UInt32 := reported do
+  IO.eprintln (dumps (← run ["accepted"]))
+  Stage.main ["commit"]
+
+/-- The planning step: a task list whose acceptances cannot be carried out before the commit is refused. -/
+def validate : IO UInt32 := reported do
+  let code ← Stage.main ["validate-tasks"]
+  if code == 0 then IO.eprintln (dumps (← run ["planned"]))
+  return code
 
 end OpenMath.Observe

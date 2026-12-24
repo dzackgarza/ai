@@ -208,6 +208,8 @@ def run : List String → IO UInt32
     | .error problem =>
       IO.eprintln problem
       return 1
+  | ["stage", "commit", "accepted"] => OpenMath.Observe.commit
+  | ["stage", "validate-tasks", "accepted"] => OpenMath.Observe.validate
   | "stage" :: arguments => OpenMath.Stage.main arguments
   | "observe" :: arguments => OpenMath.Observe.main arguments
   | "speckit" :: arguments => OpenMath.Speckit.main arguments

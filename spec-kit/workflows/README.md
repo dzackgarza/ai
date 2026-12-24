@@ -296,6 +296,21 @@ directories for these explicit file inputs. Task scope does not control
 filesystem permissions. The native result exposes the existing
 `bound_unit` and, for a failed shell step, its recorded `failure_output`
 including stdout, stderr and exit code.
+
+Before the commit, the commit step itself carries out the acceptance that the
+task list at `HEAD` gives for each bound task, because the worker's word that a
+unit is done is not evidence. It runs the commands of each `console` block in
+one shell and compares the lines that the plan shows below a command with what
+the command printed, in that order. In such a line `...` stands for any text,
+and a name in angle brackets, as `<n>`, for a number: another value there is
+refused, since an open place would otherwise be the easiest way to pass. A
+command below which nothing or only `...` is shown must exit 0. The step prints
+every command with its output. An acceptance in plain words is named in the
+result with no command, and the contribution review examines it. The files are
+read as the worktree has them, before the commit exists. So `HEAD` is still the
+parent, and planning refuses an acceptance whose command reads it: read the
+index (`git diff --cached`, `git show :PATH`) or the files.
+
 The commit holds
 the listed files and `tasks.md`, taken from the index, and the timing records
 that the checkpoint publishes; every other staged entry stays staged. Every

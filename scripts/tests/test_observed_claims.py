@@ -96,6 +96,54 @@ class ObservedClaimsTest(unittest.TestCase):
         self.git("push", "-q", "origin", "main")
         self.assertEqual(self.observe("published").returncode, 0)
 
+    def bound(self, acceptance):
+        (self.work / FEATURE / "tasks.md").write_text(
+            "# Work unit [#7](https://github.com/dzackgarza/fixture/issues/7)\n"
+            "### Unit 1: T001, T002\nPaths: made.txt\n"
+            f"- [ ] T001 id = \"T001\"\n    acceptance = {json.dumps(acceptance)}\n"
+            "- [ ] T002 id = \"T002\"\n    acceptance = \"A reader finds the file.\"\n"
+        )
+        self.git("commit", "-qam", "Plan the unit")
+        run = self.work / ".specify/workflows/runs" / RUN
+        binding = {"unit": "1", "tasks": ["T001", "T002"], "feature": FEATURE, "base_sha": "HEAD"}
+        (run / "binding.json").write_text(json.dumps(binding))
+        return self.observe("accepted")
+
+    def test_the_acceptance_of_the_plan_is_carried_out(self):
+        plan = (
+            "```console\n$ name=made.txt\n$ cat $name\none ... end\n...\nthree <n> of <n>\n"
+            "$ grep -c four $name\n0\n```\nAnd by hand."
+        )
+        self.assertIn("these lines:\none ... end", self.bound(plan).stderr)
+        (self.work / "made.txt").write_text("one to end\ntwo\nthree 3 of 4.5\n")
+        seen = self.observe("accepted")
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(
+            json.loads(seen.stdout)["accepted"],
+            {"T001": ["name=made.txt", "cat $name", "grep -c four $name"], "T002": []},
+        )
+        for refused in ("three 3 of 4.5\none to end\n", "one to end\nthree 3 of <n>\n", "one to end\nthree  of 3\n"):
+            (self.work / "made.txt").write_text(refused)
+            self.assertEqual(self.observe("accepted").returncode, 1, refused)
+
+    def test_a_command_without_shown_lines_must_succeed(self):
+        self.assertEqual(self.bound("```console\n$ true\n```").returncode, 0)
+        self.assertEqual(self.bound("```console\n$ echo a\n...\n```").returncode, 0)
+        for failing in ("$ false", "$ false\n...", "$ exit 3\n$ true"):
+            seen = self.bound(f"```console\n{failing}\n```")
+            self.assertEqual(seen.returncode, 1, failing)
+        self.assertIn("must succeed", seen.stderr)
+
+    def test_a_plan_whose_acceptance_reads_the_commit_is_refused(self):
+        self.bound("```console\n$ git show :made.txt\n```\nHEAD moves.")
+        record = self.work / ".specify/workflows/runs" / RUN / "state.json"
+        state = json.loads(record.read_text())
+        state["step_results"] = {"intake": {"output": {"choice": "feature"}}}
+        record.write_text(json.dumps(state))
+        self.assertEqual(self.observe("planned").returncode, 0, self.observe("planned").stderr)
+        self.bound("```console\n$ git diff --stat HEAD~1\n```")
+        self.assertIn("git diff --stat HEAD~1", self.observe("planned").stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
