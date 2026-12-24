@@ -139,7 +139,7 @@ Work only in ~/repo/.scratch/units/{slot}. Other agents compile on this machine 
 
 The names, types and statements in the record are fixed, because later units use them, and a program compares your file with the record word for word. Prove them as they stand. A helper lemma may be added when it is `private`. Leave no `sorry` and add no axiom. When a statement does not compile or is false, report the exact statement with the error or the counterexample. That is a useful result; a statement that was weakened to make it compile is refused.
 
-Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section.
+Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section. Wait for each command to end, also when a first build takes minutes: your files are read as soon as you send your last message, so a check that is still running in the background then has shown nothing, and the unit goes back as unfinished.
 {before}
 End your last message with a block of this form. `status` is `complete` when every command of "Check" passed, `false-statement` when you have a counterexample or a type error in the text of the record itself, and `incomplete` otherwise; `report` has the error or the counterexample. `incomplete` is a normal result: the next agent continues from your files and your report, so the first error that you could not solve is worth more to it than a success that the checks refuse.
 
