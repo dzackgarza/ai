@@ -1318,7 +1318,7 @@ its referenced definitions and permits only `propext`, `Quot.sound` and
 different definition or added hypothesis cannot satisfy the assigned challenge.
 Publication and task completion follow only after this native check succeeds.
 
-`scripts/prepare-lean-statement` uses the project's selected native toolchain and
+`speckit-flow prepare-statement` uses the project's selected native toolchain and
 records its actual version; the proof workflow uses that same toolchain. Its retained
 export targets match the native `builtinTargets` and `primitiveTargets` in
 [Lean 4.36.0](https://github.com/leanprover/lean4/blob/v4.36.0/src/lake/Lake/CLI/Check.lean#L474-L531)

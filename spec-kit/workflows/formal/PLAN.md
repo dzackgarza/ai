@@ -156,7 +156,7 @@ The facts that a readiness decision reads (the `itree next` issue, the issue hea
 
 Differences from the Python program: JSON output has sorted keys; an uncaught failure prints one line and no traceback; `allocations.json` has sorted keys.
 
-`flow stage read` keeps one reading, `task-documents`, which the allocator calls in the repository it reads. `scripts/lean_actions.py` keeps the models that `research-review.py` imports; `scripts/lean_statement.py` stays for `research-review.py` and `prepare-lean-statement`. `allocate` starts `research-review.py authorize` for the signed allocation.
+`flow stage read` keeps one reading, `task-documents`, which the allocator calls in the repository it reads. `scripts/lean_actions.py` keeps the models that `research-review.py` imports; `scripts/lean_statement.py` stays for `research-review.py`. `scripts/prepare-lean-statement` is `speckit-flow prepare-statement RUN` (`preparedStatement` in `Proof.lean`), which reads the project, module and proposition from the run's `bind-lean-statement` result. `allocate` starts `research-review.py authorize` for the signed allocation.
 
 ## Embedded programs
 

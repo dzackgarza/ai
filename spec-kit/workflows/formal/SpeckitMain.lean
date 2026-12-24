@@ -412,6 +412,9 @@ def dispatch (arguments : List String) : IO Unit := do
     IO.println (dumps (← Proof.countAttempt (← Proof.runState run)))
     return
   if command == "check-reduction" then return ← Proof.checkedReduction run
+  if command == "prepare-statement" then
+    IO.println (← Proof.preparedStatement ((← definitions) / "lean-statement") (← Proof.runState run)).compress
+    return
   if command == "construction-assignment" then
     IO.println (← Proof.constructionAssignment run).compress
     return

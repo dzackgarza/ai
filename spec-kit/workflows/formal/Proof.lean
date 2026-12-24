@@ -667,6 +667,75 @@ def compareProof (proof : Json) (report : String) : IO Json := do
   IO.FS.writeFile report (result.compress ++ "\n")
   return result
 
+def into (project target : String) (argv : List String) : IO Unit := do
+  let child ← IO.Process.spawn { cmd := "sh", args := (["-c", "out=$1; shift; exec \"$@\" > \"$out\"", "sh", target] ++ argv).toArray, cwd := some project, stdin := .null }
+  let code ← child.wait
+  if code != 0 then
+    let line := " ".intercalate argv
+    refused s!"Command '{line}' returned non-zero exit status {code}."
+
+def fed (project input : String) (cmd : String) (args : List String) : IO String := do
+  let child ← IO.Process.spawn { cmd := cmd, args := args.toArray, cwd := some project, stdin := .piped, stdout := .piped }
+  let (stream, child) ← child.takeStdin
+  stream.putStr input
+  stream.flush
+  let out ← IO.asTask child.stdout.readToEnd Task.Priority.dedicated
+  let code ← child.wait
+  let found ← IO.ofExcept out.get
+  if code != 0 then
+    IO.eprint found
+    let line := " ".intercalate (cmd :: args)
+    refused s!"Command '{line}' returned non-zero exit status {code}."
+  return found
+
+def substituted (template module proposition : String) : String :=
+  (template.replace "$statement_module" module).replace "$proposition" proposition
+
+def preparedStatement (templates : System.FilePath) (state : Native) : IO Json := do
+  let bound ← completedShell state "bind-lean-statement" statementBinding
+  let module := text (get bound "statement_module")
+  let proposition := text (get bound "proposition")
+  let project := (← IO.FS.realPath (text (get bound "project"))).toString
+  let directory := (← runDirectory state.id) / "lean-statement"
+  IO.FS.createDirAll directory
+  let output ← Driver.resolved directory.toString
+  let targets := get (← Orchestrator.load (templates / "toolchain.json")) "export_targets"
+  let version ← leanVersion project
+  shown project ["lake", "build", s!"+{module}:olean"]
+  let printed ← fed project (substituted (← IO.FS.readFile (templates / "CheckStatement.lean.in")) module proposition)
+    "lake" ["env", "lean", "--stdin"]
+  let leanPath := Orchestrator.strip (← capture project "lake" ["env", "printenv", "LEAN_PATH"])
+  let exporter := ["lake", "env", "env", s!"LEAN_PATH={output}:{leanPath}", "leanexport"]
+  let place := fun (name : String) => output ++ "/" ++ name
+  into project (place "statement.ndjson") (exporter ++ [module, "--", proposition])
+  into project (place "statement-check.log") ["lake", "check", "--from-export", place "statement.ndjson", "--paranoid"]
+  let source := text (← IO.ofExcept (Json.parse (← capture project "lake" ["query", "--json", s!"+{module}:lean"])))
+  into project (place "statement-source.lean") ["lake", "env", "cat", source]
+  IO.FS.writeFile (place "proposition.txt") printed
+  let mut inputs : List (String × Json) := []
+  for name in ["lakefile.toml", "lakefile.lean", "lake-manifest.json", "lean-toolchain"] do
+    if ← Stage.isFile (project ++ "/" ++ name) then
+      IO.FS.writeBinFile (place name) (← IO.FS.readBinFile (project ++ "/" ++ name))
+      inputs := inputs ++ [(name, .str (place name))]
+  let mut outcomes : List (String × Json) := []
+  for result in ["proved", "refuted"] do
+    let configuration ← IO.FS.readFile (templates / s!"{result}.json")
+    let challenge := text (get (← IO.ofExcept (Json.parse configuration)) "challenge_module")
+    IO.FS.writeFile (place s!"{challenge}.lean")
+      (substituted (← IO.FS.readFile (templates / s!"{challenge}.lean.in")) module proposition)
+    shown project ["lake", "env", "lean", "-R", output, "-o", place s!"{challenge}.olean", place s!"{challenge}.lean"]
+    into project (place s!"{result}.ndjson") (exporter ++ [challenge, "--"] ++ Reap.names targets)
+    IO.FS.writeFile (place s!"{result}.json") configuration
+    outcomes := outcomes ++ [(result, Json.mkObj [("challenge_module", .str challenge),
+      ("challenge_source", .str (place s!"{challenge}.lean")), ("challenge_export", .str (place s!"{result}.ndjson")),
+      ("config", .str (place s!"{result}.json"))])]
+  IO.ofExcept (check statementArtifacts (Json.mkObj [("project", .str project), ("statement_module", .str module),
+    ("proposition", .str proposition), ("lake", .str "lake"), ("lean_version", .str version),
+    ("theorem_name", .str "result"), ("statement_export", .str (place "statement.ndjson")),
+    ("statement_check", .str (place "statement-check.log")), ("statement_source", .str (place "statement-source.lean")),
+    ("proposition_print", .str (place "proposition.txt")), ("project_inputs", Json.mkObj inputs),
+    ("export_targets", targets), ("outcomes", Json.mkObj outcomes)]))
+
 def constructionPublication (state : Native) : IO Json := do
   let current ← constructionAssignment (state.given "work_unit")
   let directory ← runDirectory state.id

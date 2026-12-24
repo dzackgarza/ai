@@ -208,13 +208,10 @@ steps:
       timeout: 600
       output_format: json
       env:
-        LEAN_MODULE: '{{ steps.bind-lean-statement.output.data.statement_module }}'
-        LEAN_PROJECT: '{{ steps.bind-lean-statement.output.data.project }}'
-        LEAN_PROPOSITION: '{{ steps.bind-lean-statement.output.data.proposition }}'
         NATIVE_RUN_ID: '{{ context.run_id }}'
       run: |-
         set -eu
-        "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE" --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"
+        "$HOME/ai/scripts/speckit-flow" prepare-statement "$NATIVE_RUN_ID"
         "$HOME/ai/scripts/speckit-flow" statement-constructions "$NATIVE_RUN_ID" > /dev/null
     - id: check-premises
       type: shell

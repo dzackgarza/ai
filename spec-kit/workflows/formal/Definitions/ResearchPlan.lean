@@ -143,13 +143,10 @@ def workflow : Workflow := {
           json := true,
           timeout := some 600,
           env := [
-            ("NATIVE_RUN_ID", "{{ context.run_id }}"),
-            ("LEAN_PROJECT", "{{ steps.bind-lean-statement.output.data.project }}"),
-            ("LEAN_MODULE", "{{ steps.bind-lean-statement.output.data.statement_module }}"),
-            ("LEAN_PROPOSITION", "{{ steps.bind-lean-statement.output.data.proposition }}")
+            ("NATIVE_RUN_ID", "{{ context.run_id }}")
           ],
           run := "set -eu\n" ++
-            "\"$HOME/ai/scripts/prepare-lean-statement\" --project \"$LEAN_PROJECT\" --statement-module \"$LEAN_MODULE\" --proposition \"$LEAN_PROPOSITION\" --output \"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement\"\n" ++
+            "\"$HOME/ai/scripts/speckit-flow\" prepare-statement \"$NATIVE_RUN_ID\"\n" ++
             "\"$HOME/ai/scripts/speckit-flow\" statement-constructions \"$NATIVE_RUN_ID\" > /dev/null"
         },
         .shell "check-premises" {
