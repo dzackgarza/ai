@@ -64,7 +64,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from open_units_check import MAIN_FAILS, UNRECORDED, Unit, branch, in_order, landing_failure, last_json, read_units, reviewers_needed, unread
+from open_units_check import ANEW, MAIN_FAILS, UNRECORDED, Unit, branch, in_order, landing_failure, last_json, read_units, reviewers_needed, unread
 
 REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
 PROJECT = REPOSITORY.split("/")[1]
@@ -855,6 +855,14 @@ class Lane:
             chat = self.agents.new(self.review_text(commits), model)
             for task in tasks:
                 self.move(task, "reviewing", review={"model": model, "chat": chat, "commits": commits})
+
+        for task in self.of("passed"):
+            wrote = self.held[task]["writers"]
+            if len({*MODELS} - {*wrote}) < reviewers_needed(wrote):
+                # Files that every model has worked on have no reader left who did not write them.
+                self.note(task, ANEW)
+                self.move(task, "failed", sha=None, writer=None, chat=None, writers=[], reviews=[], refused=[], output="",
+                          why="Every model worked on these files, so one of them writes the unit anew from its record.")
 
         groups: dict[tuple, list[str]] = {}
         for task in self.of("passed"):

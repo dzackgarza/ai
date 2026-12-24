@@ -51,6 +51,7 @@ from pathlib import Path
 FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
 RECORDS = "origin/unit-records"  # what happened to each unit, one line for each event
 UNRECORDED = "an unrecorded agent"
+ANEW = "written anew from the record"  # the entry of a unit whose earlier files are left behind
 MAIN_FAILS = "main fails"  # the gate fails without any unit too
 AVOIDS_KERNEL = re.compile(
     r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern|opaque|csimp|skipKernelTC|run_tac|run_cmd|"
@@ -519,7 +520,9 @@ def recorded_review(unit: Unit) -> dict:
     change = git("diff", "--unified=0", f"{sha}^", sha, check=False).stdout if sha else ""
     answers = [(e["model"], last_json(e["text"]).get(unit.task) or {})
                for e in events if e["what"] == "answer of the reviewer" and e.get("sha") == sha]
-    return {"sha": sha, "writers": sorted({w for e in events for w in e.get("writers", [])}),
+    # Whoever worked on the files before the unit was written anew has no part in this commit.
+    anew = max((n for n, e in enumerate(events) if e["what"] == ANEW), default=0)
+    return {"sha": sha, "writers": sorted({w for e in events[anew:] for w in e.get("writers", [])}),
             "reviewers": sorted({m for m, a in answers if a.get("verdict") == "accept" and not unread(a, change)}),
             "refused": sorted({m for m, a in answers if a.get("verdict") == "reject" and a.get("findings")})}
 

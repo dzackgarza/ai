@@ -203,6 +203,24 @@ class OpenMathUnitsTest(unittest.TestCase):
         about = [m for m, text in agents.sent if "Review" not in text and "005/T1" in text]
         self.assertEqual((about.count(FIRST), len(about)), (1, 2))
 
+    def test_a_unit_that_every_model_worked_on_is_written_anew_and_reviewed(self) -> None:
+        tried: set[str] = set()
+
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            if task != "005/T1" or model in tried or len(tried) == len(program.MODELS) - 1:
+                return "complete", "rfl"
+            tried.add(model)
+            return "incomplete", "sorry"
+
+        agents = Agents(writes, accepts)
+        self.steps(agents, 60)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        written = [text for _, text in agents.sent if "Write the unit 005/T1" in text]
+        self.assertEqual(len(written), len(program.MODELS) + 1)
+        self.assertNotIn("cherry-pick", written[-1])
+        entry = next(e for e in reversed(self.records("005/T1")) if e.get("writers"))
+        self.assertEqual(len(entry["writers"]), 1)
+
     def test_a_finding_of_the_reviewer_goes_back_to_the_writer(self) -> None:
         asked = []
 
