@@ -116,7 +116,7 @@ Budget: 4h
 Paths: spec-kit/workflows/invariants/Cases/W6_060.lean, spec-kit/workflows/formal/Investigation.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T009 id = "T009"
+- [x] T009 id = "T009"
     order = 8
     prerequisites = []
     requirements = ["R1"]
