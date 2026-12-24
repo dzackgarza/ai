@@ -716,10 +716,9 @@ enablement stays under that receipt gate.
 
 `just install` links `repository-issue-cycle.service` and
 `repository-issue-cycle.timer` beside `openmath-cycle.service` in
-`~/.config/systemd/user`, reloads the user manager and enables the timers. No
-timer starts an OpenMath cycle: a Claude thread is the orchestrator and starts
-each cycle itself, so a timer on a host would put a second driver on the same
-lanes and chats. The
+`~/.config/systemd/user`, reloads the user manager and enables the timers. It
+turns on no OpenMath cycle; [The unit cycle](#the-unit-cycle) has the two
+commands for that. The
 scoped installer enrolls the delivered systemic, commission, permission,
 repository-cycle, reaper and OpenMath reconciliation paths. It installs only
 native attributable revisions with matching trees and reconciles primary work
@@ -1742,6 +1741,53 @@ as it is printed. Each of its
 messages to a chat is one command line. It copies no
 review, writes no summary of a lane, and keeps no record of its own beyond the
 native run.
+
+### The unit cycle
+
+A unit of a plan that has a record in `specs/FEATURE/records/units/` has a fixed
+statement, its own files and commands that decide whether it is done. Nothing in
+its way to `main` needs a judgment that a program cannot make or an OpenMath
+agent cannot give, so [scripts/openmath_units.py](../../scripts/openmath_units.py)
+takes it there without an orchestrating session. One pass
+(`python3 scripts/openmath_units.py step`) does everything that can be done now
+and exits; the next pass continues from its state file, from GitHub and from
+`openmath-status`. A pass that dies is therefore repaired by the next one.
+
+| Step | Done by | Decided by |
+| --- | --- | --- |
+| Choose the next units | the pass | unchecked in `tasks.md`, prerequisites on main, a writing place free |
+| Write a unit | an OpenMath agent | nothing: its own report is not evidence |
+| Put the files on `unit/NUMBER/TASK` | the pass | only the paths of the unit are taken |
+| Check | the `Units` workflow of the repository, with [open_units_check.py](../../scripts/open_units_check.py) | statements unchanged, no `sorry`, no new axiom, only the unit's files, the unit's commands pass |
+| Review | an OpenMath agent on another model than the writer's | `accept` or `reject` with findings |
+| Return a failure | the pass | the output or the findings go to the writer; after repeated failure to another model |
+| Land | the `Units` workflow | the same checks on the current main, and an accepting review of exactly that commit |
+| Recover a stopped agent | the pass | an agent that is idle without an answer, or silent for hours, counts as a failure |
+| A unit that no model can write | the pass opens an issue in the repository | every model failed, or two models report a false statement |
+
+A failing unit never holds the others: each unit has its own branch, its own
+state and its own entry in the results. The agents of the units do not read the
+rest of this runbook, because their message is their whole assignment.
+
+    python3 scripts/openmath_units.py status          where each unit is, and its last failure
+    python3 scripts/openmath_units.py step [TASK...]  one pass now, over these units or all
+    python3 scripts/openmath_units.py retry TASK...   start a parked unit again after its record is repaired
+
+These act on lean-categories; with `OPENMATH_UNITS_REPOSITORY=dzackgarza/ai` they act on this
+repository. Another repository needs three things: a `units.yml` workflow that runs
+`open_units_check.py` with the repository's own checks, an OpenMath project with the
+repository's name, and an entry in `SETTINGS` that says how a workspace is made. A unit marked
+`Role: review` is left out, because no command decides whether a judgment is right.
+
+`just openmath-cycle-on` makes a host run a pass every 15 minutes, after
+`just openmath-cycle-check` has tried what the pass needs: GitHub, the
+`openmath-status` sign-in and the systemd units. `just openmath-cycle-off`
+undoes it. `just openmath-cycle-on session` starts the cycle below in an
+OpenCode session instead; both kinds send out the open units of the same plans,
+so the recipe refuses to run them together. `just install` turns on neither,
+because the owner decides when a host spends the agents' usage.
+
+### The orchestrated cycle
 
 The [cycle](openmath-orchestrator.yml) owns handover and recovery. An unchanged
 holder count alone cannot distinguish work in progress from a status-only return.

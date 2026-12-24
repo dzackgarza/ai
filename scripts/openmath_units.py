@@ -1,0 +1,671 @@
+#!/usr/bin/env python3
+"""Take the bounded units of a repository from its task lists to main, with OpenMath agents and no other model.
+
+    openmath_units.py step [TASK...]  do everything that can be done now, then exit; with TASK, take up only these
+    openmath_units.py status    what each unit waits for
+    openmath_units.py retry TASK...   give parked units to the agents again
+
+A unit is a task marked `Agent: open-standard` or `Agent: open-high` whose record has its
+complete statement (open_units_check.py says what a finished unit is). Each `step` reads
+what has happened since the last one and moves every unit as far as it can go:
+
+    failed ──► writing ──► candidate ──► checking ──► passed ──► reviewing ──► accepted ──► landing ──► main
+      ▲           │                         │                        │                         │
+      └───────────┴─────────────────────────┴────────────────────────┴─────────────────────────┘
+
+- `writing`: an agent writes the files in a workspace of the project's machine. This program
+  takes the files and puts them on the branch `unit/NUMBER/TASK`, one commit on main.
+- `checking` and `landing`: a run of the repository's units.yml tests the branches, and a
+  landing run also pushes the reviewed ones to main. The merge is decided there, by tests.
+- `reviewing`: an agent on another model than the writer's reads the commit.
+
+A failure goes back to its writer with the output. A model that failed twice on a unit is
+replaced by the next one, because a third try of the same model mostly repeats the second.
+When every model has failed, or two of them report that the statement is false, the unit is
+`parked` and an issue asks for a repair of its record. Every unit moves alone, so a bad one
+holds up only the units that need it.
+
+The state is one JSON file. When it is lost, the branches on GitHub are tested and reviewed
+again and nothing else changes. OPENMATH_UNITS_REPOSITORY names the repository. The host needs git, a logged-in gh, and a logged-in
+openmath-status.
+"""
+
+import argparse
+import fcntl
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from open_units_check import Unit, branch, in_order, read_units
+
+REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
+PROJECT = REPOSITORY.split("/")[1]
+STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "openmath-units" / PROJECT
+PROOFS = "origin/work/unit-proofs"  # finished files that wait for this lane
+SAVED_FROM = "c7b864b9"  # the commit of main that they were written on
+# The order in which writers are tried. All six returned correct units when they were first tried.
+MODELS = (
+    "deepseek/deepseek-v4.1-flash",
+    "z-ai/glm-5.4",
+    "mistralai/mistral-5-flash",
+    "moonshotai/kimi-k3.1-pro",
+    "thinkingmachines/inkling-2-small",
+    "mistralai/mistral-5-nano",
+)
+BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
+SLOTS = 6  # workspaces on the project's machine; its disk is small
+CHECK_BATCH, LAND_BATCH, REVIEW_BATCH = 8, 16, 4
+CHECKS = 8  # runs at the same time; the other workflows of the account need runners too
+TRIES = 2
+NOT_STARTED_AFTER = 900
+SILENT_AFTER = 3 * 3600  # an agent that runs longer than this is replaced
+RETRY_BROKEN_RUN = 3600
+
+WORKSPACE = """```sh
+export AI_REVIEW_CI_HEAVY_GATE_JOBS={slots}
+{fetch}
+mkdir -p .scratch/units && git worktree prune
+[ -d .scratch/units/{slot} ] || git worktree add -q --no-checkout --detach .scratch/units/{slot} origin/main
+cd .scratch/units/{slot}
+{prepare}
+{take}git log -1 --oneline
+```"""
+
+FETCH = "cd ~/repo && git fetch -q origin main '+refs/heads/unit/*:refs/remotes/origin/unit/*'"
+
+# How a workspace is made in each repository.
+SETTINGS = {
+    "dzackgarza/lean-categories": {
+        "fetch": FETCH,
+        # Lean writes a compiled module as a new file and never into the old one, so a workspace links the
+        # compiled modules of `base` and copies only the small files that Lake writes in place.
+        "prepare": r"""git sparse-checkout set --no-cone '/*' '!/build-timings/' '!/site/' '!/results/' '!/corpus/'
+git checkout -qf --detach origin/main && git clean -qfd
+mkdir -p .lake && ln -sfn ../../base/.lake/packages .lake/packages
+[ -d .lake/build ] || (here=$PWD/.lake && cd ../base/.lake && find build -type f -name '*.olean*' ! -name '*.hash' -print0 | xargs -0 cp -l --parents -t "$here" && find build -type f ! -name '*.setup.json' \( ! -name '*.olean*' -o -name '*.hash' \) -print0 | xargs -0 cp --parents -t "$here")
+cmp -s lake-manifest.json ../base/lake-manifest.json || flock ../base.lock sh -c 'cd ../base && git checkout -qf --detach origin/main && just cache'""",
+    },
+    "dzackgarza/ai": {
+        # The project is not connected to the repository; everybody can read it.
+        "fetch": "git -C ~/repo remote get-url origin >/dev/null 2>&1 || git -C ~/repo remote add origin https://github.com/dzackgarza/ai.git\n" + FETCH,
+        "prepare": "git checkout -qf --detach origin/main && git clean -qfd\nscripts/units-setup.sh",
+    },
+}[REPOSITORY]
+
+WRITE = """Write the unit {task} of {repository}: {title}.
+
+First make the workspace. Run this block as it stands, in one shell:
+
+{workspace}
+
+Then read `{record}` there. It has the complete statement of the unit; write exactly the files that its section "Write" names. This message is a complete assignment: it needs no Spec Kit run. The commit, the review and the merge are done elsewhere from the files that you leave in the workspace, so run no git command that changes anything after the block, and leave out the steps of the record that stage or commit.
+
+Work only in ~/repo/.scratch/units/{slot}. Other agents compile on this machine at the same time and share its packages and its small disk: run no `lake update`, no `lake clean` and no full `just build`, and copy no package or toolchain.
+
+The names, types and statements in the record are fixed, because later units use them, and a program compares your file with the record word for word. Prove them as they stand. A helper lemma may be added when it is `private`. Leave no `sorry` and add no axiom. When a statement does not compile or is false, report the exact statement with the error or the counterexample. That is a useful result; a statement that was weakened to make it compile is refused.
+
+Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section.
+{before}
+End your last message with a block of this form. `status` is `complete` when every command of "Check" passed, `false-statement` when you have a counterexample or a type error in the text of the record itself, and `incomplete` otherwise; `report` has the error or the counterexample.
+
+```json
+{{"{task}": {{"status": "complete", "report": ""}}}}
+```"""
+
+AGAIN = """
+An earlier version of this unit was refused. The block above puts its files in the workspace when there are any. This is why it was refused:
+
+~~~text
+{output}
+~~~
+"""
+
+REPAIR = """The unit {task} was refused. Make the workspace again, because main has moved since; the block puts your files back:
+
+{workspace}
+
+This is why it was refused:
+
+~~~text
+{output}
+~~~
+
+Correct the files, run every command of the section "Check" of `{record}`, and end with the same JSON block as before."""
+
+REVIEW = """Review finished units of {repository}. Another agent wrote them. A program has already compared every statement with the record, built the files, and run the record's checks, so repeat none of that. Read for what a program cannot decide.
+
+Get the commits:
+
+```sh
+{fetch}
+```
+
+{units}
+
+For each unit read its record with `git show origin/main:RECORD` and its change with `git show COMMIT`. Then decide:
+
+1. Does a text that the writer chose (a comment, a docstring, a name, a helper lemma) say something that is false, or that the record does not say?
+2. Is a proof written so that it depends on an accident, such as a `simp` that closes the goal only because of an unrelated lemma, where the record names the intended lemma?
+3. Does the change do less than the record's sections "Write" and "Check" ask for?
+
+Report only defects that you can show with the exact line. A proof that differs from the record's hint and compiles is not a defect, and neither is a matter of taste: a unit that is refused without a real defect costs a complete new round. Change no file and push nothing.
+
+End your last message with one block of this form, with an entry for every unit:
+
+```json
+{{{example}}}
+```
+
+`verdict` is `accept` or `reject`; `findings` is empty for `accept`, and otherwise quotes each line with what is wrong with it."""
+
+
+class Failed(Exception):
+    pass
+
+
+def run(*args: str, stdin: str | None = None, cwd: Path | None = None, env: dict | None = None) -> bytes:
+    got = subprocess.run(args, input=stdin.encode() if stdin is not None else None, capture_output=True,
+                         cwd=cwd, env={**os.environ, **(env or {})}, check=False)
+    if got.returncode:
+        raise Failed(f"{' '.join(args[:6])}: exit {got.returncode}: {(got.stderr or got.stdout).decode()[-800:].strip()}")
+    return got.stdout
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
+def last_json(text: str) -> dict:
+    """The last fenced JSON object of an agent's message."""
+    for block in reversed(re.findall(r"```(?:json)?[ \t]*\n(.*?)\n[ \t]*```", text, re.DOTALL)):
+        try:
+            found = json.loads(block)
+        except ValueError:
+            continue
+        if isinstance(found, dict):
+            return found
+    return {}
+
+
+class GitHub:
+    """The clone that branches are made in, and the workflow runs that test them."""
+
+    def __init__(self, repository: str, clone: Path):
+        self.api, self.url, self.clone = f"repos/{repository}", f"https://github.com/{repository}.git", clone
+
+    def git(self, *args: str, stdin: str | None = None, env: dict | None = None) -> str:
+        login = ("-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential")
+        return run("git", *login, *args, stdin=stdin, cwd=self.clone, env=env).decode().strip()
+
+    def refresh(self) -> dict[str, Unit]:
+        if not (self.clone / ".git").is_dir():
+            self.clone.parent.mkdir(parents=True, exist_ok=True)
+            # The history has gigabytes of build records; only the task lists are needed here.
+            run("git", "-c", "credential.helper=!gh auth git-credential", "clone", "-q", "--filter=blob:none",
+                "--sparse", "--single-branch", self.url, str(self.clone))
+            self.git("sparse-checkout", "set", "specs")
+        self.git("fetch", "-q", "--prune", "origin", "+refs/heads/main:refs/remotes/origin/main",
+                 "+refs/heads/unit/*:refs/remotes/origin/unit/*",
+                 "+refs/heads/work/unit-proof*:refs/remotes/origin/work/unit-proof*")
+        self.git("checkout", "-q", "-f", "-B", "main", "origin/main")
+        return read_units(self.clone)
+
+    def branches(self) -> dict[str, tuple[str, str]]:
+        """The commit and its message, for each unit that has a branch."""
+        text = self.git("for-each-ref", "--format=%(refname:lstrip=4)%09%(objectname)%09%(contents)%00",
+                        "refs/remotes/origin/unit")
+        rows = (row.strip("\n").split("\t", 2) for row in text.split("\0") if row.strip())
+        return {task: (sha, message) for task, sha, message in rows}
+
+    def saved_files(self, unit: Unit) -> dict[str, str]:
+        """The finished files of the unit on the branch of saved proofs, on the text that main has now."""
+        root = f"proofs/{self.api.split('/')[-1]}/{unit.feature}/{unit.task.split('/')[1]}/"
+        try:
+            names = self.git("ls-tree", "-r", "--name-only", PROOFS, root).splitlines()
+        except Failed:
+            return {}
+        files = {}
+        for name in names:
+            path = name.removeprefix(root)
+            if path not in unit.paths:
+                continue
+            files[path] = self.show(f"{PROOFS}:{name}")
+            now = self.show(f"origin/main:{path}")
+            if now is not None:
+                files[path] = self.merged(now, self.show(f"{SAVED_FROM}:{path}") or "", files[path])
+        return files
+
+    def merged(self, now: str, old: str, new: str) -> str:
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (("now", now), ("old", old), ("new", new)):
+                Path(folder, name).write_text(text)
+            return run("git", "merge-file", "-p", "now", "old", "new", cwd=Path(folder)).decode()
+
+    def show(self, name: str) -> str | None:
+        try:
+            return run("git", "show", name, cwd=self.clone).decode()
+        except Failed:
+            return None
+
+    def push(self, unit: Unit, files: dict[str, str], writer: str) -> str:
+        """Put the files on main as the one commit of the unit's branch."""
+        index = {"GIT_INDEX_FILE": str(self.clone / ".git" / "unit-index")}
+        self.git("read-tree", "origin/main", env=index)
+        for path, text in files.items():
+            blob = self.git("hash-object", "-w", "--stdin", stdin=text)
+            self.git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=index)
+        tree = self.git("write-tree", env=index)
+        if tree == self.git("rev-parse", "origin/main^{tree}"):
+            raise Failed("the files are the same as on main")
+        # Without a date the commit of the same files on the same main is the same commit.
+        when = self.git("show", "-s", "--format=%cI", "origin/main")
+        who = {f"GIT_{role}_{what}": value for role in ("AUTHOR", "COMMITTER") for what, value in
+               (("NAME", BOT[0]), ("EMAIL", BOT[1]), ("DATE", when))}
+        sha = self.git("commit-tree", tree, "-p", "origin/main", env=who,
+                       stdin=f"{unit.title} [skip ci]\n\nWritten by {writer}; not reviewed.\n")
+        self.git("push", "-q", "--force", "--no-verify", "origin", f"{sha}:refs/heads/{branch(unit.task)}")
+        return sha
+
+    def drop(self, task: str) -> None:
+        self.git("push", "-q", "--no-verify", "origin", f":refs/heads/{branch(task)}")
+
+    def start(self, action: str, tasks: list[str], reviews: dict) -> str:
+        request = f"{action}-{time.time_ns() // 1_000_000}"
+        body = {"ref": "main", "inputs": {"action": action, "tasks": " ".join(tasks), "request": request,
+                                          "reviews": json.dumps(reviews)}}
+        run("gh", "api", "-X", "POST", f"{self.api}/actions/workflows/units.yml/dispatches", "--input", "-",
+            stdin=json.dumps(body))
+        return request
+
+    def results(self, requests: set[str]) -> dict[str, dict | None]:
+        """What each finished run answered; None when it ended without an answer."""
+        if not requests:
+            return {}
+        found = json.loads(run("gh", "api", f"{self.api}/actions/workflows/units.yml/runs?per_page=100"))
+        answers = {}
+        for one in found["workflow_runs"]:
+            request = one["display_title"].split()[-1]
+            if request not in requests or one["status"] != "completed":
+                continue
+            held = json.loads(run("gh", "api", f"{self.api}/actions/runs/{one['id']}/artifacts"))["artifacts"]
+            answers[request] = None
+            for artifact in held:
+                if artifact["name"] == "units":
+                    data = run("gh", "api", f"{self.api}/actions/artifacts/{artifact['id']}/zip")
+                    text = zipfile.ZipFile(io.BytesIO(data)).read("results.json")
+                    answers[request] = json.loads(text) if text.strip() else None
+        return answers
+
+    def issue(self, title: str, body: str) -> str:
+        made = run("gh", "api", "-X", "POST", f"{self.api}/issues", "--input", "-",
+                   stdin=json.dumps({"title": title, "body": body}))
+        return json.loads(made)["html_url"]
+
+
+class OpenMath:
+    """The chats of the project, through the command line of openmath-status."""
+
+    def __init__(self, project: str):
+        self.project = project
+
+    def cli(self, *args: str, stdin: str | None = None) -> str:
+        return run("openmath-status", *args, stdin=stdin).decode()
+
+    def states(self) -> dict[str, str]:
+        rows = json.loads(self.cli("status", "--json"))
+        return {row["ref"]["session"]: row["state"] for row in rows if row["project_name"] == self.project}
+
+    def new(self, text: str, model: str) -> str:
+        got = json.loads(self.cli("new", self.project, "--stdin", "--model", model, "--effort", "high", "--json", stdin=text))
+        return got["chat"]["session"]
+
+    def say(self, chat: str, text: str) -> None:
+        self.cli("say", f"{self.project}/{chat}", "--stdin", stdin=text)
+
+    def reply(self, chat: str) -> str:
+        return self.cli("log", f"{self.project}/{chat}", "--last-reply")
+
+    def file(self, path: str) -> str | None:
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder, "file")
+            try:
+                self.cli("files", "get", self.project, path, "--output", str(target))
+            except Failed:
+                return None
+            return target.read_text()
+
+
+class Lane:
+    def __init__(self, github, agents, state: dict, now: float, save=lambda: None):
+        self.github, self.agents, self.now, self.save = github, agents, now, save
+        self.held: dict[str, dict] = state.setdefault("units", {})
+        self.runs: dict[str, dict] = state.setdefault("runs", {})
+        self.answered: dict[str, str] = state.setdefault("answered", {})  # the last reply read from each chat
+        self.units: dict[str, Unit] = {}
+        self.said: list[str] = []
+
+    # ---- helpers
+
+    def say(self, text: str) -> None:
+        self.said.append(text)
+        print(text, flush=True)
+
+    def of(self, *states: str) -> list[str]:
+        return [task for task, entry in self.held.items() if entry["state"] in states]
+
+    def move(self, task: str, state: str, **facts) -> None:
+        self.held.setdefault(task, {"failures": {}}).update(state=state, since=self.now, **facts)
+        self.save()  # a pass that is killed must not forget a chat or a run that it started
+        self.say(f"{task}: {state}")
+
+    def fail(self, task: str, output: str, model: str | None = None) -> None:
+        entry = self.held[task]
+        if model:
+            entry["failures"][model] = entry["failures"].get(model, 0) + 1
+        self.move(task, "failed", output=output)
+
+    def each(self, tasks: list, act) -> None:
+        """One unit that cannot be moved now must not stop the others."""
+        for task in tasks:
+            try:
+                act(task)
+            except (Failed, ValueError, KeyError) as error:
+                self.say(f"{task}: {act.__name__}: {error}")
+
+    # ---- one step
+
+    def step(self, only: list[str] | None = None) -> None:
+        self.units = self.github.refresh()
+        self.each([t for t in self.held if t not in self.units or self.units[t].done], self.finish)
+        branches = self.github.branches()
+        open_units = [t for t, u in self.units.items() if not u.done and (not only or t in only)]
+
+        def adopt(task: str) -> None:
+            entry, unit = self.held.get(task), self.units[task]
+            if task in branches:
+                sha, message = branches[task]
+                if entry is None:
+                    wrote = re.search(r"Written by (.+?)(?:;|\.?\s*$)", message, re.MULTILINE)
+                    self.move(task, "candidate", sha=sha, writer=model_named(wrote[1] if wrote else ""))
+            elif entry is None:
+                files = self.github.saved_files(unit)
+                if files:
+                    self.move(task, "candidate", sha=self.github.push(unit, files, "Claude"), writer="Claude")
+
+        self.each(open_units, adopt)
+        self.read_runs()
+        states = self.agents.states() if self.of("writing", "reviewing") else {}
+        self.each(self.of("writing"), lambda task: self.collect(task, states))
+        for chat in {self.held[t]["review"] for t in self.of("reviewing")}:
+            self.each([chat], lambda chat: self.verdicts(chat, states))
+        self.start_runs()
+        self.start_reviews()
+        self.start_writers(open_units)
+
+    def finish(self, task: str) -> None:
+        if self.held[task].get("sha") and task in self.github.branches():
+            self.github.drop(task)
+        del self.held[task]
+        self.say(f"{task}: done on main")
+
+    # ---- the workflow runs
+
+    def read_runs(self) -> None:
+        answers = self.github.results(set(self.runs))
+        lost = [r for r, one in self.runs.items() if r not in answers and self.now - one["since"] > SILENT_AFTER]
+        for request, answer in (answers | dict.fromkeys(lost)).items():
+            action = self.runs[request]["action"]
+            before = {"check": "candidate", "land": "accepted"}[action]
+            if answer is None:
+                self.runs[request]["broken"] = True
+                self.say(f"The run {request} ended without results.")
+            for task in self.runs[request]["tasks"]:
+                entry = self.held.get(task)
+                if not entry or entry.get("run") != request:
+                    continue
+                got = (answer or {}).get(task) or {"status": "waits"}
+                if got["status"] == "failed" and got.get("sha", entry["sha"]) == entry["sha"]:
+                    moved = got["output"].startswith("The change does not apply")  # not the writer's failure
+                    self.fail(task, got["output"], None if moved else entry["writer"])
+                elif got["status"] == "passed" and got.get("sha") == entry["sha"]:
+                    self.move(task, "passed")
+                elif got["status"] in ("landed", "done"):
+                    self.move(task, "landed")
+                else:
+                    self.move(task, before)
+        keep = [r for r, one in self.runs.items()
+                if any(e.get("run") == r and e["state"] in ("checking", "landing") for e in self.held.values())
+                or one.get("broken") and self.now - one["since"] < RETRY_BROKEN_RUN]
+        for request in set(self.runs) - set(keep):
+            del self.runs[request]
+
+    def batch(self, state: str, size: int) -> list[str]:
+        """Units in `state` whose open prerequisites are in the batch too, prerequisites first."""
+        chosen: list[str] = []
+        waiting = self.of(state)
+        for unit in in_order(self.units, waiting):
+            number = unit.task.split("/")[0]
+            if len(chosen) < size and all(f"{number}/{p}" in chosen for p in unit.prerequisites):
+                chosen.append(unit.task)
+        return chosen
+
+    def running(self, action: str) -> int:
+        return sum(1 for one in self.runs.values() if one["action"] == action and not one.get("broken"))
+
+    def start_runs(self) -> None:
+        def blocked(action: str) -> bool:
+            # The same broken run again and again would use up the runners and show nothing new.
+            return sum(1 for one in self.runs.values() if one["action"] == action and one.get("broken")) >= 2
+
+        def start(action: str, tasks: list[str], state: str) -> None:
+            reviews = {t: {"writer": self.held[t]["writer"], "reviewer": self.held[t]["reviewer"],
+                           "sha": self.held[t]["sha"]} for t in tasks} if action == "land" else {}
+            request = self.github.start(action, tasks, reviews)
+            self.runs[request] = {"action": action, "tasks": tasks, "since": self.now}
+            for task in tasks:
+                self.move(task, state, run=request)
+
+        try:
+            while not blocked("check") and self.running("check") < CHECKS and (tasks := self.batch("candidate", CHECK_BATCH)):
+                start("check", tasks, "checking")
+            if not blocked("land") and not self.of("landing") and (tasks := self.batch("accepted", LAND_BATCH)):
+                start("land", tasks, "landing")
+        except Failed as error:
+            self.say(f"No run was started: {error}")
+
+    # ---- the agents
+
+    def ready_reply(self, chat: str, since: float, states: dict[str, str]) -> str | None:
+        """The last message of a chat whose turn is over; None while it runs."""
+        state = states.get(chat, "gone")
+        if state == "Idle":
+            reply = self.agents.reply(chat)
+            # Just after a message, a chat can still be idle with its answer to the message before.
+            if digest(reply) != self.answered.get(chat):
+                self.answered[chat] = digest(reply)
+                return reply
+            if self.now - since < NOT_STARTED_AFTER:
+                return None
+        if state in ("Idle", "gone", "Waiting") or self.now - since > SILENT_AFTER:
+            raise TimeoutError(f"The chat ended as {state} without an answer.")
+        return None
+
+    def collect(self, task: str, states: dict[str, str]) -> None:
+        entry, unit = self.held[task], self.units[task]
+        try:
+            reply = self.ready_reply(entry["chat"], entry["since"], states)
+        except TimeoutError as error:
+            entry["failures"][entry["writer"]] = TRIES
+            self.move(task, "failed", output=entry.get("output", ""), chat=None)
+            self.say(f"{task}: {error}")
+            return
+        if reply is None:
+            return
+        said = last_json(reply).get(task) or {}
+        report, status = str(said.get("report") or reply[-2000:]), said.get("status")
+        wanted = [p for p in unit.paths if not p.endswith("tasks.md")]
+        files = {p: self.agents.file(f".scratch/units/{entry['slot']}/{p}") for p in wanted}
+        missing = [p for p, text in files.items() if text is None]
+        problem = f"The workspace does not have {', '.join(missing)}." if missing else None
+        try:  # also when the unit is not complete, because the next try starts from this branch
+            entry["sha"] = self.github.push(unit, {p: t for p, t in files.items() if t is not None}, entry["writer"])
+        except Failed as error:
+            problem = problem or str(error)
+        if status == "false-statement":
+            entry.setdefault("disputes", {})[entry["writer"]] = report[:4000]
+            entry["failures"][entry["writer"]] = TRIES
+            self.fail(task, f"{entry['writer']} reports that the text of the record is false or does not compile:\n{report}")
+        elif status != "complete" or problem:
+            self.fail(task, problem or f"The writer reported that the unit is not complete:\n{report}", entry["writer"])
+        else:
+            self.move(task, "candidate")
+
+    def verdicts(self, chat: str, states: dict[str, str]) -> None:
+        tasks = [t for t in self.of("reviewing") if self.held[t]["review"] == chat]
+        first = self.held[tasks[0]]
+        try:
+            reply = self.ready_reply(chat, first["since"], states)
+        except TimeoutError as error:
+            self.say(f"{chat}: {error}")
+            for task in tasks:
+                self.move(task, "passed", refused=self.held[task].get("refused", []) + [first["reviewer"]])
+            return
+        if reply is None:
+            return
+        found = last_json(reply)
+        for task in tasks:
+            entry, one = self.held[task], found.get(task) or {}
+            findings = [str(f) for f in one.get("findings") or []]
+            if one.get("verdict") == "accept":
+                self.move(task, "accepted")
+            elif one.get("verdict") == "reject" and findings:
+                self.fail(task, f"The reviewer {entry['reviewer']} found:\n- " + "\n- ".join(findings), entry["writer"])
+            else:  # a review without a usable verdict decides nothing
+                self.move(task, "passed", refused=entry.get("refused", []) + [entry["reviewer"]])
+
+    def least_busy(self, models: list[str]) -> str:
+        busy = [self.held[t]["writer"] for t in self.of("writing")] + [self.held[t]["reviewer"] for t in self.of("reviewing")]
+        return min(models, key=lambda m: (busy.count(m), MODELS.index(m)))
+
+    def start_reviews(self) -> None:
+        def start(tasks: list[str]) -> None:
+            entries = [self.held[t] for t in tasks]
+            barred = {e["writer"] for e in entries}
+            fresh = [m for m in MODELS if m not in barred and not any(m in e.get("refused", []) for e in entries)]
+            if not fresh:
+                raise Failed("no model gives a usable verdict; read the last messages of the review chats")
+            model = self.least_busy(fresh)
+            text = REVIEW.format(
+                repository=REPOSITORY,
+                fetch=SETTINGS["fetch"],
+                units="\n".join(f"- {t}: record `{self.units[t].record}`, commit `{self.held[t]['sha']}`" for t in tasks),
+                example=", ".join(f'"{t}": {{"verdict": "accept", "findings": []}}' for t in tasks),
+            )
+            chat = self.agents.new(text, model)
+            for task in tasks:
+                self.move(task, "reviewing", reviewer=model, review=chat)
+
+        by_writer: dict[str, list[str]] = {}
+        for task in self.of("passed"):
+            by_writer.setdefault(self.held[task]["writer"], []).append(task)
+        self.each([tasks[i:i + REVIEW_BATCH] for tasks in by_writer.values() for i in range(0, len(tasks), REVIEW_BATCH)], start)
+
+    def start_writers(self, open_units: list[str]) -> None:
+        used = {self.held[t]["slot"] for t in self.of("writing")}
+        free = [f"lane-{n}" for n in range(1, SLOTS + 1) if f"lane-{n}" not in used]
+        taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked") for p in self.units[t].paths}
+
+        def start(task: str) -> None:
+            unit, entry = self.units[task], self.held.get(task) or {"failures": {}}
+            left = [m for m in MODELS if entry["failures"].get(m, 0) < TRIES]
+            if not left or len(entry.get("disputes", {})) >= 2:
+                self.park(task)
+                return
+            if not free or unit.prerequisites or taken & set(unit.paths):
+                return
+            slot, writer = free[0], entry.get("writer")
+            again = bool(entry.get("sha"))
+            take = f"git cherry-pick -n origin/{branch(task)} || git checkout -qf --detach origin/main\n" if again else ""
+            facts = {"task": task, "record": unit.record, "output": entry.get("output", ""),
+                     "workspace": WORKSPACE.format(slot=slot, slots=SLOTS, take=take, **SETTINGS)}
+            if writer in left and entry.get("chat"):
+                self.agents.say(entry["chat"], REPAIR.format(**facts))
+                self.move(task, "writing", slot=slot)
+            else:
+                writer = self.least_busy(left)
+                chat = self.agents.new(WRITE.format(
+                    **facts, slot=slot, repository=REPOSITORY, title=unit.title,
+                    before=AGAIN.format(**facts) if entry.get("output") else ""), writer)
+                self.move(task, "writing", slot=slot, writer=writer, chat=chat)
+            free.pop(0)
+            taken.update(unit.paths)
+
+        self.each(self.of("failed") + [t for t in open_units if t not in self.held], start)
+
+    def park(self, task: str) -> None:
+        entry, unit = self.held[task], self.units[task]
+        reports = "\n\n".join(f"{model}:\n\n~~~text\n{text}\n~~~" for model, text in entry.get("disputes", {}).items())
+        body = (
+            f"The unit {task} of specs/{unit.feature} did not come out: "
+            f"{'two models report that the text of its record is false or does not compile' if reports else 'every model failed twice on it'}.\n\n"
+            f"The record `{unit.record}` needs a repair: a statement that compiles and is true, a stronger hint, or a split "
+            f"into smaller units. After the repair is on main, `openmath_units.py retry {task}` gives it to the agents again.\n\n"
+            f"The last output:\n\n~~~text\n{entry.get('output', '')[-4000:]}\n~~~\n\n{reports}\n\n"
+            "Written by `scripts/openmath_units.py` of dzackgarza/ai.\n")
+        self.move(task, "parked", issue=self.github.issue(f"The record of the unit {task} needs a repair: {unit.title}", body))
+
+
+def model_named(name: str) -> str:
+    """The catalog name of a model that a commit names in another way, such as `GLM 5.4`."""
+    plain = re.sub(r"[^a-z0-9]", "", name.lower())
+    for model in MODELS:
+        if plain and plain in (re.sub(r"[^a-z0-9]", "", model), re.sub(r"[^a-z0-9]", "", model.split("/")[1])):
+            return model
+    return name or "unknown"
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["step", "status", "retry"])
+    parser.add_argument("tasks", nargs="*", metavar="TASK")
+    args = parser.parse_args()
+    STATE.mkdir(parents=True, exist_ok=True)
+    file = STATE / "state.json"
+    with (STATE / "lock").open("w") as lock:
+        if args.action != "status":
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                sys.exit("Another step is running.")
+        state = json.loads(file.read_text()) if file.is_file() else {}
+
+        def save() -> None:
+            new = file.with_suffix(".new")
+            new.write_text(json.dumps(state, indent=1))
+            new.replace(file)
+
+        if args.action == "status":
+            for task, entry in sorted(state.get("units", {}).items(), key=lambda i: (i[1]["state"], i[0])):
+                print(entry["state"], task, entry.get("writer", ""), entry.get("reviewer", ""), entry.get("issue", ""))
+        elif args.action == "retry":
+            for task in args.tasks:
+                state["units"][task].update(state="failed", failures={}, disputes={})
+            save()
+        else:
+            try:
+                Lane(GitHub(REPOSITORY, STATE / "clone"), OpenMath(PROJECT), state, time.time(), save).step(args.tasks)
+            finally:
+                save()
+
+
+if __name__ == "__main__":
+    main()

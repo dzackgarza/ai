@@ -1,0 +1,9 @@
+[Unit]
+Description=Start a pass over the bounded units every 15 minutes
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=false
+
+[Install]
+WantedBy=timers.target

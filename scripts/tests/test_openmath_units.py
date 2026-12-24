@@ -1,0 +1,239 @@
+"""openmath_units.py from an open unit to main, with real Git, the real checker and agents with fixed answers."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import openmath_units as program
+from test_open_units_check import PROGRAM, PROVED, RECORD, TASK
+
+FIRST, SECOND, THIRD = program.MODELS[:3]
+
+
+class Repository(program.GitHub):
+    """GitHub with an `origin` on disk; a workflow run ends at once, with the answers of the real checker."""
+
+    def __init__(self, folder: Path):
+        super().__init__("o/r", folder / "clone")
+        self.url, self.runs, self.issues = str(folder / "origin.git"), {}, []
+        self.runner, self.broken = folder / "runner", False
+
+    def start(self, action: str, tasks: list[str], reviews: dict) -> str:
+        request = f"{action}-{len(self.runs)}"
+        self.runs[request] = None
+        if self.broken:
+            return request
+
+        def git(*args: str) -> str:
+            return subprocess.run(["git", *args], cwd=self.runner, check=True, capture_output=True, text=True).stdout
+
+        if not self.runner.is_dir():
+            subprocess.run(["git", "clone", "-q", self.url, str(self.runner)], check=True)
+        git("fetch", "-q", "--prune", "origin")
+        git("reset", "-q", "--hard", "origin/main")
+        arguments = [action]
+        if action == "land":
+            held = self.runner / ".git/reviews.json"
+            held.write_text(json.dumps(reviews))
+            arguments += ["--reviews", str(held), "--gate", "just test"]
+        got = subprocess.run([sys.executable, str(PROGRAM), *arguments, *tasks], cwd=self.runner, check=True,
+                             capture_output=True, text=True)
+        self.runs[request] = json.loads(got.stdout)
+        if action == "land":
+            git("push", "-q", "origin", "HEAD:main")
+            for one in self.runs[request].values():
+                one["status"] = {"passed": "landed"}.get(one["status"], one["status"])
+        return request
+
+    def results(self, requests: set[str]) -> dict:
+        return {r: self.runs[r] for r in requests}
+
+    def issue(self, title: str, body: str) -> str:
+        self.issues.append((title, body))
+        return f"https://github.com/o/r/issues/{len(self.issues)}"
+
+
+class Agents:
+    """Chats that have answered by the next step. `writes` and `reviews` give the answers of each model."""
+
+    def __init__(self, writes, reviews):
+        self.writes, self.reviews, self.chats, self.files, self.sent = writes, reviews, {}, {}, []
+
+    def turn(self, chat: str, text: str) -> None:
+        held = self.chats[chat]
+        held["turns"] += 1
+        self.sent.append((held["model"], text))
+        if "Review finished units" in text:
+            tasks = [line.split(":")[0][2:] for line in text.splitlines() if line.startswith("- 0")]
+            answer = {t: self.reviews(held["model"], t) for t in tasks}
+        else:
+            task = text.split("unit ")[1].split()[0].rstrip(":")
+            slot = text.split("[ -d .scratch/units/")[1].split()[0]
+            status, proof = self.writes(held["model"], task, held["turns"])
+            n = task[-1]
+            self.files[f".scratch/units/{slot}/Fact{n}.lean"] = PROVED.format(n=n, proof=proof)
+            answer = {task: {"status": status, "report": "Fact 1 has a counterexample"}}
+        held["reply"] = f"turn {held['turns']}\n```json\n{json.dumps(answer)}\n```"
+
+    def new(self, text: str, model: str) -> str:
+        chat = f"chat-{len(self.chats)}"
+        self.chats[chat] = {"model": model, "turns": 0}
+        self.turn(chat, text)
+        return chat
+
+    def say(self, chat: str, text: str) -> None:
+        self.turn(chat, text)
+
+    def states(self) -> dict[str, str]:
+        return dict.fromkeys(self.chats, "Idle")
+
+    def reply(self, chat: str) -> str:
+        return self.chats[chat]["reply"]
+
+    def file(self, path: str) -> str | None:
+        return self.files.get(path)
+
+
+def proves(model: str, task: str, turn: int) -> tuple[str, str]:
+    return "complete", "rfl"
+
+
+def accepts(model: str, task: str) -> dict:
+    return {"verdict": "accept", "findings": []}
+
+
+class OpenMathUnitsTest(unittest.TestCase):
+    def setUp(self) -> None:
+        held = tempfile.TemporaryDirectory()
+        self.addCleanup(held.cleanup)
+        self.folder, self.state, self.now = Path(held.name), {}, 0.0
+        work = self.folder / "work"
+        records = work / "specs/005-facts/records/units"
+        records.mkdir(parents=True)
+        needs = {1: [], 2: ["T1"], 3: []}
+        (work / "specs/005-facts/tasks.md").write_text("https://github.com/o/r/issues/30\n\n" + "".join(
+            TASK.format(n=n, task=f"T{n}", path=f"Fact{n}.lean", needs=json.dumps(needs[n])) for n in needs))
+        for n in needs:
+            (records / f"T{n}.md").write_text(RECORD.format(n=n, task=f"T{n}", path=f"Fact{n}.lean"))
+        (work / "justfile").write_text("test-commit:\n    true\n\ntest:\n    ! grep -rn breaks --include=*.lean .\n")
+        for args in (["init", "-q", "-b", "main"], ["add", "."],
+                     ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "plan"],
+                     ["clone", "-q", "--bare", ".", str(self.folder / "origin.git")]):
+            subprocess.run(["git", *args], cwd=work, check=True)
+        self.github = Repository(self.folder)
+
+    def steps(self, agents: Agents, count: int) -> None:
+        for _ in range(count):
+            self.now += 1000
+            program.Lane(self.github, agents, self.state, self.now).step()
+            self.state = json.loads(json.dumps(self.state))
+
+    def main(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.folder / "origin.git", check=True, capture_output=True, text=True).stdout
+
+    def checked(self) -> list[str]:
+        return [line[6:8] for line in self.main("show", "main:specs/005-facts/tasks.md").splitlines() if line.startswith("- [x]")]
+
+    def test_every_unit_reaches_main_after_a_review_by_another_model(self) -> None:
+        self.steps(Agents(proves, accepts), 12)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        for message in self.main("log", "--format=%b%x00", "main").split("\0"):
+            if "Written by" in message:
+                writer, reviewer = message.split("Written by ")[1].split(".\n")[0].split(", reviewed by ")
+                self.assertNotEqual(writer, reviewer)
+        self.assertEqual(self.state["units"], {})
+        self.assertEqual(self.main("for-each-ref", "refs/heads/unit"), "")
+
+    def test_a_failure_goes_back_with_its_output_and_then_to_another_model(self) -> None:
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            return "complete", "sorry" if model == FIRST and task == "005/T1" else "rfl"
+
+        agents = Agents(writes, accepts)
+        self.steps(agents, 16)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        about = [(m, "avoids the kernel" in text) for m, text in agents.sent if "Review" not in text and "005/T1" in text]
+        self.assertEqual([m for m, _ in about[:2]], [FIRST, FIRST])
+        self.assertNotEqual(about[2][0], FIRST)
+        self.assertEqual([told for _, told in about], [False, True, True])
+
+    def test_a_finding_of_the_reviewer_goes_back_to_the_writer(self) -> None:
+        asked = []
+
+        def reviews(model: str, task: str) -> dict:
+            asked.append(task)
+            return {"verdict": "reject", "findings": ["line 1 is false"]} if asked.count("005/T3") == 1 and task == "005/T3" else accepts(model, task)
+
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            return "complete", "rfl" if turn == 1 else "exact rfl"
+
+        agents = Agents(writes, reviews)
+        self.steps(agents, 14)
+        self.assertTrue(any("line 1 is false" in text for _, text in agents.sent))
+        self.assertIn("exact rfl", self.main("show", "main:Fact3.lean"))
+
+    def test_a_false_statement_is_parked_with_an_issue_and_the_others_land(self) -> None:
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            return ("false-statement", "sorry") if task == "005/T1" else ("complete", "rfl")
+
+        self.steps(Agents(writes, accepts), 12)
+        self.assertEqual(self.checked(), ["T3"])
+        self.assertEqual(self.state["units"]["005/T1"]["state"], "parked")
+        self.assertEqual(len(self.github.issues), 1)
+        self.assertIn("counterexample", self.github.issues[0][1])
+
+    def test_saved_files_and_existing_branches_need_no_writer(self) -> None:
+        def git(*args: str) -> None:
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                           cwd=self.folder / "work", check=True, capture_output=True)
+
+        git("remote", "add", "origin", str(self.folder / "origin.git"))
+        git("switch", "-qc", "unit/005/T1")
+        (self.folder / "work/Fact1.lean").write_text(PROVED.format(n=1, proof="rfl"))
+        git("add", ".")
+        git("commit", "-qm", "T1: State a fact\n\nWritten by GLM 5.4; checked again.")
+        git("switch", "-q", "--orphan", "work/unit-proofs")
+        saved = self.folder / "work/proofs/r/005-facts/T3/Fact3.lean"
+        saved.parent.mkdir(parents=True)
+        saved.write_text(PROVED.format(n=3, proof="rfl"))
+        git("add", ".")
+        git("commit", "-qm", "saved")
+        git("push", "-q", "origin", "unit/005/T1", "work/unit-proofs")
+        agents = Agents(proves, accepts)
+        self.steps(agents, 1)
+        self.assertEqual(self.state["units"]["005/T1"]["writer"], "z-ai/glm-5.4")
+        self.steps(agents, 11)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        self.assertEqual([t for _, t in agents.sent if "Write the unit 005/T1" in t or "Write the unit 005/T3" in t], [])
+
+    def test_a_workflow_that_breaks_is_not_started_again_and_again(self) -> None:
+        agents = Agents(proves, accepts)
+        self.github.broken = True
+        self.steps(agents, 2)
+        for _ in range(20):
+            self.now += 10
+            program.Lane(self.github, agents, self.state, self.now).step()
+        self.assertEqual(len(self.github.runs), 2)
+        self.github.broken = False
+        self.now += program.RETRY_BROKEN_RUN
+        self.steps(agents, 12)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+
+    def test_an_answer_to_the_message_before_is_not_taken_twice(self) -> None:
+        agents = Agents(proves, accepts)
+        lane = program.Lane(self.github, agents, self.state, 0.0)
+        chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
+        states = agents.states()
+        self.assertIsNotNone(lane.ready_reply(chat, 0.0, states))
+        self.assertIsNone(lane.ready_reply(chat, 0.0, states))
+        lane.now = program.NOT_STARTED_AFTER + 1.0
+        with self.assertRaises(TimeoutError):
+            lane.ready_reply(chat, 0.0, states)
+
+
+if __name__ == "__main__":
+    unittest.main()

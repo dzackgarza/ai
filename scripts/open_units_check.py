@@ -32,6 +32,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -98,7 +99,8 @@ def read_units(root: Path) -> dict[str, Unit]:
             head = re.match(r"- \[([ xX])\] (T\d+\w*)", block)
             agent = re.search(r"Agent: (open-standard|open-high)\b", block)
             record = tasks.parent / "records" / "units" / f"{head[2]}.md" if head else None
-            if not head or not agent or not record.is_file():
+            # Nothing here decides a unit whose result is a judgement.
+            if not head or not agent or not record.is_file() or "Role: review." in block:
                 continue
             wanted = re.search(r"^\s*prerequisites = (\[.*?\])\s*$", block, re.MULTILINE)
             title = record.read_text().split("\n", 1)[0].lstrip("# ").split(": ", 1)[-1].strip()
@@ -213,10 +215,12 @@ def first_difference(want: str, got: str, gap: str) -> str | None:
 
 
 def run(command: str) -> tuple[int, str]:
+    start = time.monotonic()
     got = subprocess.run(
         ["bash", "-eo", "pipefail", "-c", command], check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         env={**os.environ, "LEAN_ADMISSION_BOUNDARY": "delivery", "LEAN_TEST_TIMEOUT": "900s", "LEAN_COMMIT_BUDGET": "900s"},
     )
+    print(f"{time.monotonic() - start:6.0f} s  {shown(command)}", file=sys.stderr, flush=True)
     return got.returncode, got.stdout
 
 

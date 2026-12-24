@@ -864,6 +864,45 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
+[doc("Check that this host can run the OpenMath cycle named by kind; change nothing.")]
+openmath-cycle-check kind="units":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # units: one program pass, no session. session: one OpenCode session per cycle.
+    case "{{ kind }}" in
+        units) unit=openmath-units ;;
+        session) unit=openmath-cycle; command -v opencode >/dev/null || test -x "{{ home }}/.opencode/bin/opencode" ;;
+        *) echo "kind is units or session, not {{ kind }}" >&2; exit 2 ;;
+    esac
+    systemd-analyze --user verify "{{ tmux_systemd_dir }}/$unit.service" "{{ tmux_systemd_dir }}/$unit.timer"
+    gh api repos/dzackgarza/lean-categories -q '"GitHub answers: push " + (.permissions.push | tostring)'
+    openmath-status status --json >/dev/null && echo "OpenMath answers"
+    echo "$unit.timer is $(systemctl --user is-enabled "$unit.timer" 2>/dev/null || true)"
+
+[doc("Start the OpenMath cycle on this host every 15 minutes, after its check passes.")]
+openmath-cycle-on kind="units": (openmath-cycle-check kind)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unit=openmath-units; [ "{{ kind }}" = units ] || unit=openmath-cycle
+    # Both kinds give the open units of the plan to agents, so together they would send a unit twice.
+    for other in openmath-units openmath-cycle; do
+        [ "$other" = "$unit" ] || ! systemctl --user is-enabled --quiet "$other.timer" 2>/dev/null \
+            || { echo "$other.timer is on; turn it off first" >&2; exit 1; }
+    done
+    # A service that the timer starts must be known to the manager; enabling the timer by its path links it.
+    systemctl --user link "{{ tmux_systemd_dir }}/$unit.service"
+    systemctl --user enable --now "{{ tmux_systemd_dir }}/$unit.timer"
+    systemctl --user list-timers "$unit.timer" --no-pager
+
+[doc("Undo openmath-cycle-on: stop the timer and the running pass, and remove their links.")]
+openmath-cycle-off kind="units":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    unit=openmath-units; [ "{{ kind }}" = units ] || unit=openmath-cycle
+    systemctl --user disable --now "$unit.timer" "$unit.service"
+    systemctl --user daemon-reload
+    echo "$unit is off. Its records stay in {{ home }}/.local/state; the next start continues from them."
+
 [doc("Exercise recovery through the native workflow CLI.")]
 test-speckit-recovery case="OwnerWorkflowGateTest.test_exhausted_writing_run_requires_linked_successor":
     #!/usr/bin/env bash

@@ -1,0 +1,97 @@
+name: Units
+# Test finished units of open agents, and land the reviewed ones, with no model and no developer machine:
+# scripts/openmath_units.py starts this run and reads its `units` artifact. The tests and what decides
+# are in scripts/open_units_check.py.
+run-name: Units ${{ inputs.action }} ${{ inputs.request }}
+'on':
+  workflow_dispatch:
+    inputs:
+      action:
+        description: check tests the branches unit/NUMBER/TASK; land also puts the reviewed ones on main
+        type: choice
+        options: [check, land]
+        default: check
+      tasks:
+        description: Units such as 051/T001, separated by spaces
+        type: string
+        required: true
+      reviews:
+        description: For land, JSON with writer, reviewer and the reviewed commit of each unit
+        type: string
+        default: '{}'
+      request:
+        description: A name for this run, by which the caller finds it
+        type: string
+        default: ''
+permissions:
+  actions: write
+  contents: write
+concurrency:
+  # Checks change nothing, so they run side by side; two landings would only push over each other.
+  group: units-${{ inputs.action == 'land' && 'land' || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  units:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ACTION: ${{ inputs.action }}
+      TASKS: ${{ inputs.tasks }}
+      REVIEWS: ${{ inputs.reviews }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          # The tests run what an agent wrote, so the right to push stays out of the checkout.
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Install the tools and fetch the unit branches
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q elan
+          scripts/units-setup.sh
+          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            spec-kit/workflows/formal/.lake
+            spec-kit/workflows/invariants/.lake
+          key: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-${{ github.run_id }}
+          restore-keys: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-
+      - name: Test the units, and commit the reviewed ones
+        run: |
+          mkdir -p "$RUNNER_TEMP/units"
+          printf '%s' "$REVIEWS" > "$RUNNER_TEMP/units/reviews.json"
+          # The checker resets the checkout, so it runs from a copy.
+          cp scripts/open_units_check.py "$RUNNER_TEMP/open_units_check.py"
+          read -r -a tasks <<< "${TASKS//$'\n'/ }"
+          arguments=("$ACTION")
+          if [ "$ACTION" = land ]; then
+            arguments+=(--reviews "$RUNNER_TEMP/units/reviews.json" --gate 'just check-workflow-definitions')
+          fi
+          git rev-parse HEAD > "$RUNNER_TEMP/base"
+          python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" "${tasks[@]}" > "$RUNNER_TEMP/units/results.json"
+      - name: Put the commits on main
+        if: inputs.action == 'land'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$(git rev-parse HEAD)" != "$(cat "$RUNNER_TEMP/base")" ] || exit 0
+          # When main moved during the tests the push is refused, and the caller starts the landing again.
+          status=unlanded
+          if git -c core.hooksPath=/dev/null push \
+              "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/main; then
+            status=landed
+            # A push with the token of a run starts no other run.
+            gh workflow run workflow-proofs.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
+          jq --arg status "$status" 'map_values(if .status == "passed" then .status = $status else . end)' \
+            "$RUNNER_TEMP/units/results.json" > "$RUNNER_TEMP/units/r.json"
+          mv "$RUNNER_TEMP/units/r.json" "$RUNNER_TEMP/units/results.json"
+      - name: Publish the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: units
+          path: ${{ runner.temp }}/units/results.json
+          if-no-files-found: ignore
