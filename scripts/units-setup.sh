@@ -10,4 +10,4 @@ release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
 need just rust-just==1.59.0
 need trash trash-cli==0.23.11.10
 need specify specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
-need ai-review-ci ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
+need ai-review-ci ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@807f155d8a072771d5dbc29615099f52eb658566

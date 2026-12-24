@@ -107,9 +107,12 @@ SETTINGS = {
     "dzackgarza/lean-categories": {
         "slots": 4,  # workspaces at the same time; all projects share one small disk
         "fetch": FETCH,
+        # The recipes of the repository run the shared checks from ~/ai-review-ci. The check run clones their
+        # main, and an older copy here refused units that the check run accepts.
         # Lean writes a compiled module as a new file and never into the old one, so a workspace links the
         # compiled modules of `base` and copies only the small files that Lake writes in place.
-        "prepare": r"""git sparse-checkout set --no-cone '/*' '!/build-timings/' '!/site/' '!/results/' '!/corpus/'
+        "prepare": r"""git -C ~/ai-review-ci pull -q --ff-only origin main
+git sparse-checkout set --no-cone '/*' '!/build-timings/' '!/site/' '!/results/' '!/corpus/'
 git checkout -qf --detach origin/main && git clean -qfd
 mkdir -p .lake && ln -sfn ../../base/.lake/packages .lake/packages
 [ -d .lake/build ] || (here=$PWD/.lake && cd ../base/.lake && find build -type f -name '*.olean*' ! -name '*.hash' -print0 | xargs -0 cp -l --parents -t "$here" && find build -type f ! -name '*.setup.json' \( ! -name '*.olean*' -o -name '*.hash' \) -print0 | xargs -0 cp --parents -t "$here")
