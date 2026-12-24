@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -49,8 +50,15 @@ class CommandLimitTest(unittest.TestCase):
         lake.write_text(LAKE)
         lake.chmod(0o755)
         cls.environment = os.environ | {"CLAUDE_PID": str(os.getpid()), "PATH": f"{cls.root}:{os.environ['PATH']}"}
-        for _ in range(2):
-            subprocess.run([sys.executable, cls.script], env=cls.environment, check=True, timeout=5)
+        plugin = json.loads((HOOKS / ".claude-plugin" / "plugin.json").read_text())
+        hook = plugin["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        for start in (hook, shlex.join([sys.executable, str(cls.script)])):
+            subprocess.run(
+                ["bash", "-c", start],
+                env=cls.environment | {"CLAUDE_PLUGIN_ROOT": str(cls.root)},
+                check=True,
+                timeout=5,
+            )
         cls.started = time.monotonic()
         cls.shells = {name: cls.shell(name, command) for name, command in COMMANDS.items()}
 
