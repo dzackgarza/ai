@@ -117,7 +117,8 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   let releasesUnit := get state "workflow_id" == .str "owner-sdd" && (args.option "plan-revision").isSome
     && (args.command == "advance" && ((text (get state "current_step_id")).splitOn ":").contains "execute"
       || args.command == "resume" && ((text (get state "current_step_id")).splitOn ":").contains "git-commit-execute")
-  if ["receive", "resume", "advance", "unblock"].contains args.command && !releasesUnit then requireRunOrder state
+  if ["receive", "resume", "advance", "unblock"].contains args.command && !releasesUnit then
+    requireRunOrder state (returnsToPlan args.command (text (get state "current_step_id")) (args.position 2))
   let mut command := args.command
   let mut place := args.position 1
   let mut result := args.position 2

@@ -312,6 +312,51 @@ def shownAt (repository path : String) : IO (Option String) := do
   let found ← IO.Process.output { cmd := "git", args := #["-C", repository, "show", "HEAD:" ++ path] }
   return if found.exitCode == 0 then some found.stdout else none
 
+def fixedPlan (feature : String) : List String :=
+  [feature ++ "/spec.md", feature ++ "/plan.md", ".specify/memory/constitution.md", "AGENTS.md"]
+
+def statesPlan (feature file : String) : Bool :=
+  (fixedPlan feature).contains file || file.startsWith (feature ++ "/records/")
+
+def planChanges (feature : String) (changed owned : List String) : List String :=
+  changed.filter fun file => statesPlan feature file || !(file == feature ++ "/debt.md" || owned.contains file)
+
+theorem fixed_plan_never_excused {feature file : String} {changed : List String} (owned : List String)
+    (fixed : statesPlan feature file = true) (present : file ∈ changed) :
+    file ∈ planChanges feature changed owned := by
+  simp [planChanges, present, fixed]
+
+theorem unowned_never_excused {feature file : String} {changed owned : List String}
+    (present : file ∈ changed) (other : file ≠ feature ++ "/debt.md") (foreign : file ∉ owned) :
+    file ∈ planChanges feature changed owned := by
+  simp [planChanges, present, other, foreign]
+
+theorem plan_changes_changed {feature file : String} {changed owned : List String}
+    (found : file ∈ planChanges feature changed owned) : file ∈ changed := by
+  simp only [planChanges, List.mem_filter] at found
+  exact found.1
+
+def governedPaths (feature : String) : List String :=
+  [s!":(top,literal){feature}", ".specify/memory/constitution.md", "AGENTS.md",
+    s!":(exclude,top,literal){feature}/tasks.md"]
+
+def ownedPatterns (tasks : String) : List String :=
+  match Stage.planned tasks with
+  | .ok found => (found.flatMap (·.paths)).map Stage.globbed
+  | .error _ => []
+
+def planChangesIn (names : List String → IO (List String)) (feature tasks : String) : IO (List String) := do
+  let changed ← names (governedPaths feature)
+  let patterns := ownedPatterns tasks
+  let owned ← if patterns.isEmpty then pure [] else names patterns
+  return planChanges feature changed owned
+
+def planRefusal (found : List String) : String :=
+  s!"Governing feature artifacts changed: {", ".intercalate found}. Restore these files to the approved plan "
+    ++ "revision, or return the run to planning: advance plan_defect at execute-task, and at await-plan advance "
+    ++ "revised with --plan-revision NEW_SHA --authority APPROVAL_LOCATOR --allocation ALLOCATION, which name the "
+    ++ "independent approval of the corrected plan."
+
 def planCheck (repository feature plan : String) (tasks : List String) : IO String := do
   let revision := Orchestrator.strip (← Proof.capture repository "git" ["rev-parse", "HEAD"])
   let path := feature ++ "/tasks.md"
@@ -326,10 +371,10 @@ def planCheck (repository feature plan : String) (tasks : List String) : IO Stri
   let current ← Proof.capture repository "git" ["show", s!"{revision}:{path}"]
   if normalizeTasks original != normalizeTasks current then
     return "Task text or execution order changed; obtain actual planning correction or refreshed approval"
-  let governed := [s!":(top,literal){feature}", ".specify/memory/constitution.md", "AGENTS.md", s!":(exclude,top,literal){path}"]
-  let quiet := "--quiet"
-  if !(← Proof.silent repository "git" (["diff", quiet, plan, revision, String.ofList ['-', '-']] ++ governed)) then
-    return "Governing feature artifacts changed; obtain actual planning correction or refreshed approval"
+  let found ← planChangesIn (fun paths => do
+    return Stage.outputLines (← Proof.capture repository "git"
+      (["diff", "--name-only", "--no-renames", plan, revision, String.ofList ['-', '-']] ++ paths))) feature original
+  if !found.isEmpty then return planRefusal found
   let now ← taskStates current
   if tasks.any fun task => now.lookup task != some false then
     return "Assigned task checkbox is not in the required state"

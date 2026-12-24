@@ -184,6 +184,56 @@ class OrderedAllocatorTest(unittest.TestCase):
             with self.assertRaisesRegex(Refused, "exactly one task"):
                 order({"work_unit": f"{FEATURE}:T121,T004a"})
 
+    def test_debt_and_owned_files_keep_the_approved_plan(self):
+        listed = (
+            f"### Unit 1: T121\nPaths: src/**, {FEATURE}/contracts/**, {FEATURE}/plan.md, {FEATURE}/records/**\n- [ ] T121 First\n"
+            "### Unit 2: T004a\nPaths: other/**\n- [ ] **T004a** [P] Second\n"
+            "### Unit 3: T002\nPaths: third/**\n- [ ] T002 Third\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            root = repository(folder, {
+                f"{FEATURE}/tasks.md": listed, f"{FEATURE}/spec.md": "Specification\n",
+                f"{FEATURE}/plan.md": "Plan\n", f"{FEATURE}/data-model.md": "Model\n",
+                f"{FEATURE}/records/first.md": "Record\n",
+                f"{FEATURE}/debt.md": "| D1 | First row |\n", "AGENTS.md": "Rules\n",
+                ".specify/memory/constitution.md": "Constitution\n",
+            })
+            git = ["git", "-C", str(root), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.com",
+                   "-c", "core.hooksPath=/dev/null"]
+            plan = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+
+            def land(files):
+                for name, content in files.items():
+                    (root / name).parent.mkdir(parents=True, exist_ok=True)
+                    (root / name).write_text(content)
+                subprocess.run([*git, "add", "-A"], check=True)
+                subprocess.run([*git, "commit", "-qm", "later"], check=True)
+
+            def order():
+                read("require-local-order", {
+                    "workflow": "research-task", "step": "execute-task",
+                    "inputs": {"work_unit": f"{FEATURE}:T121", "plan_revision": plan},
+                }, root)
+
+            order()
+            land({f"{FEATURE}/debt.md": "| D1 | First row |\n| D2 | Later review |\n",
+                  f"{FEATURE}/contracts/first.md": "Contract that T121 writes\n"})
+            order()
+            for name in (f"{FEATURE}/plan.md", f"{FEATURE}/spec.md", f"{FEATURE}/data-model.md", f"{FEATURE}/records/first.md", "AGENTS.md",
+                         ".specify/memory/constitution.md"):
+                before = (root / name).read_text()
+                land({name: "Changed\n", f"{FEATURE}/debt.md": f"| D3 | Beside {name} |\n"})
+                with self.assertRaises(Refused) as refusal:
+                    order()
+                reason = str(refusal.exception)
+                self.assertIn(f"Governing feature artifacts changed: {name}.", reason)
+                self.assertNotIn("debt.md", reason)
+                self.assertNotIn("contracts/first.md", reason)
+                for part in ("plan_defect", "await-plan", "revised", "--plan-revision", "--authority", "--allocation"):
+                    self.assertIn(part, reason)
+                land({name: before})
+            order()
+
     def test_repository_order_controls_handoff_and_publication(self):
         source = "Use the [repository-wide order](../order/list.md)\n- [ ] T001 A\n- [ ] T002 B\n"
         other = "specs/002-child"

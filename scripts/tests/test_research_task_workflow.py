@@ -82,6 +82,15 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
     def test_changed_bound_feature_artifact_returns_to_planning(self):
         self.exercise("feature-change")
 
+    def test_debt_and_owned_files_keep_the_approved_plan(self):
+        self.exercise("owned-change")
+
+    def test_plan_changed_during_the_result_review_returns_to_planning(self):
+        self.exercise("change-in-review")
+
+    def test_plan_changed_at_delivery_returns_to_planning(self):
+        self.exercise("change-at-delivery")
+
     def test_planner_reviews_and_publication(self):
         self.exercise("planning")
 
@@ -291,6 +300,14 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             roadmap.write_text("Approved category order.\n")
             tasks = feature_dir / "tasks.md"
             original = "# Tasks\n\n## Order\nT001 before T002. T003 is independent.\n\n- [ ] T001 Change a.txt.\n- [ ] T002 Change b.txt.\n- [ ] T003 [P] Change c.txt.\n"
+            if publication_kind == "owned-change":
+                original = (
+                    "# Tasks\n\n## Order\nT001 before T002. T003 is independent.\n\n"
+                    f"### Unit 1: T001\nPaths: a.txt, {feature}/contracts/**, {feature}/plan.md\n"
+                    "- [ ] T001 Change a.txt.\n"
+                    "### Unit 2: T002\nPaths: b.txt\n- [ ] T002 Change b.txt.\n"
+                    "### Unit 3: T003\nPaths: c.txt\n- [ ] T003 [P] Change c.txt.\n"
+                )
             tasks.write_text(original)
             (workspace / "a.txt").write_text("old\n")
             (workspace / "b.txt").write_text("old\n")
@@ -537,6 +554,74 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             if publication_kind == "feature-change":
                 roadmap.write_text("Changed governing category order.\n")
                 state = start()
+                self.assertEqual(state["current_step_id"], "await-plan", state)
+                return
+
+            if publication_kind == "owned-change":
+                debt = feature_dir / "debt.md"
+                debt.write_text("| D1 | Fixture debt row of a later review |\n")
+                contract = feature_dir / "contracts/a.md"
+                contract.parent.mkdir()
+                contract.write_text("Fixture contract that T001 owns.\n")
+                command("git", "add", "--", feature)
+                command("git", "commit", "-qm", "Debt row and owned contract")
+                state = start()
+                self.assertEqual(state["current_step_id"], "execute-task", state)
+                handed = command(runner, "next", state["run_id"], "--holder", "chat-author")
+                self.assertIn("chat-author", json.loads(handed.stdout)["assignment"])
+                debt.write_text("| D2 | Second fixture debt row |\n")
+                (feature_dir / "plan.md").write_text("Implement in another order.\n")
+                roadmap.write_text("Changed governing category order.\n")
+                command("git", "add", "--", feature)
+                command("git", "commit", "-qm", "Changed plan beside a debt row")
+                refused = command(
+                    runner,
+                    "advance",
+                    state["run_id"],
+                    state["occurrence_id"],
+                    "submitted",
+                    ok=False,
+                )
+                self.assertNotEqual(refused.returncode, 0, refused.stdout)
+                self.assertIn(
+                    f"Governing feature artifacts changed: {feature}/category-versions.md, {feature}/plan.md.",
+                    refused.stderr,
+                )
+                self.assertNotIn("debt.md", refused.stderr)
+                self.assertNotIn("contracts/a.md", refused.stderr)
+                for part in ("await-plan", "revised", "--plan-revision", "--authority", "--allocation"):
+                    self.assertIn(part, refused.stderr)
+                state = advance(state, "plan_defect")
+                self.assertEqual(state["current_step_id"], "await-plan", state)
+                return
+
+            if publication_kind in {"change-in-review", "change-at-delivery"}:
+                state = start()
+                self.assertEqual(state["current_step_id"], "execute-task", state)
+                run = spec / "workflows/runs" / state["run_id"]
+                (workspace / "a.txt").write_text("Reviewed candidate\n")
+                command("git", "commit", "-qm", "Candidate", "--", "a.txt")
+                (run / "commits.txt").write_text(command("git", "rev-parse", "HEAD").stdout)
+                (run / "work.md").write_text("Fixture only: one candidate commit.\n")
+                state = advance(state, "submitted")
+                self.assertEqual(state["current_step_id"], "await-result-review", state)
+                record = json.loads((run / "state.json").read_text())["step_results"][
+                    "prepare-result-review"
+                ]["output"]["data"]
+                fixture_review(
+                    workspace / record["directory"],
+                    "accepted",
+                    {"kind": "git", "ref": "refs/heads/main"},
+                )
+                if publication_kind == "change-at-delivery":
+                    state = advance(state, "received")
+                    self.assertEqual(state["current_step_id"], "deliver-task", state)
+                (feature_dir / "plan.md").write_text("Implement in another order.\n")
+                command("git", "commit", "-qm", "Changed plan", "--", feature + "/plan.md")
+                if publication_kind == "change-at-delivery":
+                    state = advance(state, "submitted")
+                else:
+                    state = json.loads(command(runner, "receive", state["run_id"]).stdout)
                 self.assertEqual(state["current_step_id"], "await-plan", state)
                 return
 

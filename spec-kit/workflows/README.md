@@ -1293,6 +1293,27 @@ and budget of a mathematical domain; the authority and plan revision of a featur
 acceptance; the artifacts of a task with no artifact range under a plan that names a prose
 workflow, or a plan naming more than one prose workflow for that allocation.
 
+`planCheck` compares the head with the reviewed revision. The task text and
+task order of `tasks.md`, `spec.md`, `plan.md`, every other file of the
+feature directory, `.specify/memory/constitution.md` and `AGENTS.md` must be
+unchanged. Two kinds of files of the feature directory may differ: `debt.md`,
+and a file that the `Paths:` line of a unit of the reviewed `tasks.md` names.
+The accepted plan already says that a task writes the files of its `Paths:`
+line, and a debt finding becomes a row of `debt.md` and never starts a review
+([Review findings](#review-findings)). A check that counted either as a
+changed plan stopped every later task of the feature after its first landed
+task or debt row (dzackgarza/ai#209). `spec.md`, `plan.md`, the files below
+`records/`, the constitution and `AGENTS.md` are never excused, also when a
+`Paths:` pattern covers them, because they state the plan itself (`fixed_plan_never_excused` in
+`formal/SpeckitOrder.lean`). The refusal names the changed files. The
+permitted next steps are to restore those files to the reviewed revision, or
+to return the run to planning. At `execute-task`, `plan_defect` does that; a
+received review and the delivery find the change themselves. The run then
+waits at `await-plan` for the independent approval of the corrected plan: `speckit-flow advance RUN OCCURRENCE revised
+--plan-revision NEW_SHA --authority APPROVAL_LOCATOR --allocation ALLOCATION`.
+`planCheck` in `formal/ResearchReview.lean` (`flow review check-plan`)
+applies the same rule, and to untracked files as well.
+
 The allocator uses the existing rack review authority to authenticate the
 assignment once. This establishes the issuer and exact binding, not the
 validity of a proof or an independently approved plan. Before issuing it,
@@ -2105,7 +2126,8 @@ for the writer). With no holding finding the verdict is the passing one. The
 author corrects a debt finding at once when a short edit closes it. Each
 other debt finding becomes one row of `debt.md` in the feature directory, or
 in the run directory when the run has no feature directory. A debt finding
-never starts a review.
+never starts a review: a changed `debt.md` leaves the accepted plan of its
+feature valid ([Binding an assignment](#binding-an-assignment)).
 
 **Three reviews.** A run has at most three reviews of each kind. When the
 third report still has a holding finding, the author starts no fourth

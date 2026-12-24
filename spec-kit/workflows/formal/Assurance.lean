@@ -79,7 +79,7 @@ def register : List Finding := [
     "Outstanding items retain an assignment, supervision or repair directive. Run disposition needs an adapter.",
     [``OpenMath.Ordered.nonterminal_action, ``OpenMath.Ordered.no_internal_deadlock]⟩,
   ⟨15, "Every reachable state has a defined transition.",
-    "Open. Proved: each reachable state of the ordered assignment model has a directive. Not proved: a permitted next step for each reachable run. `Stage.bind`, `Stage.releaseUnit`, `SpeckitAllocate.requireLocalOrder` and the execute gate decide outside every proved model. dzackgarza/ai#194, #204, #205, #209 and #210 are runs that such a refusal stopped; #194, #204 and #210 have a repair with tests, not a proof.",
+    "Open. Proved: each reachable state of the ordered assignment model has a directive. Not proved: a permitted next step for each reachable run. `Stage.bind`, `Stage.releaseUnit`, `SpeckitAllocate.requireLocalOrder` and the execute gate decide outside every proved model. dzackgarza/ai#194, #204, #205, #209 and #210 are runs that such a refusal stopped; #194, #204, #209 and #210 have a repair with tests, not a proof.",
     [``OpenMath.Ordered.no_internal_deadlock, ``OpenMath.Ordered.enabled_iff]⟩,
   ⟨16, "A reviewed statement must reach its governed proof assignment.",
     "The mathematical statement route supplies the proof handoff. The task and revision must be provided and the proof scheduled next.",

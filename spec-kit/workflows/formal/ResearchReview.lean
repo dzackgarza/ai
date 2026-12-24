@@ -6,7 +6,7 @@ open OpenMath.Wire
 namespace OpenMath.Review
 
 open OpenMath.Proof (refused)
-open OpenMath.Speckit (taskStates normalizeTasks assignmentError fed)
+open OpenMath.Speckit (taskStates normalizeTasks assignmentError fed planChangesIn planRefusal)
 open OpenMath.Orchestrator (strip fileDigest sha256)
 
 def signer : String := "speckit-research-review"
@@ -222,13 +222,17 @@ def planCheck (bound : Json) (revision : Option String) (completed : Bool) : IO 
   let current ← read path
   if normalizeTasks original != normalizeTasks current then
     return "Task text or execution order changed; obtain actual planning correction or refreshed approval"
-  let paths := [s!":(top,literal){feature}"] ++ governed ++ [s!":(exclude,top,literal){path}"]
-  let compared := ["diff", "--quiet", plan] ++ revision.toList ++ [String.ofList ['-', '-']] ++ paths
-  if !(← passes compared) then
-    return "Governing feature artifacts changed; obtain actual planning correction or refreshed approval"
+  let separator := String.ofList ['-', '-']
+  let found ← planChangesIn (fun paths => do
+    return Stage.outputLines (← git (["diff", "--name-only", "--no-renames", plan] ++ revision.toList
+      ++ [separator] ++ paths))) feature original
+  if !found.isEmpty then return planRefusal found
   if revision.isNone then
-    if !(← git (["ls-files", "--others", "--exclude-standard", String.ofList ['-', '-']] ++ paths)).isEmpty then
-      return "Untracked planning artifact changes require the planning owner"
+    let untracked ← planChangesIn (fun paths => do
+      return Stage.outputLines (← git (["ls-files", "--others", "--exclude-standard", separator] ++ paths)))
+      feature original
+    if !untracked.isEmpty then
+      return s!"Untracked planning artifact changes require the planning owner: {", ".intercalate untracked}"
   let now ← taskStates current
   if (tasksOf bound).any fun task => now.lookup task != some completed then
     return "Assigned task checkbox is not in the required state"

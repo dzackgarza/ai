@@ -21,6 +21,10 @@ def finishingSteps : List String :=
 
 def here : IO String := do return (← IO.currentDir).toString
 
+def returnsToPlan (command step result : String) : Bool :=
+  command == "receive" || command == "advance" && (result == "plan_defect"
+    || ["await-result-review", "deliver-task", "await-delivery-review"].contains (stepName step))
+
 def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") : IO Unit := do
   let (feature, scope) ← unitScope inputs
   if feature.isEmpty || scope.isEmpty || !(refusable ++ ["owner-sdd", "decompose"]).contains workflow then return
@@ -87,7 +91,8 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") 
           refused "Use the reviewed correction of this exact completed artifact."
       if some artifact != first then refused "The artifact is not the first unfinished path of the assigned task."
     let revision := text (get inputs "plan_revision")
-    if !step.isEmpty && stepName step != "await-plan" && !revision.isEmpty
+    if !step.isEmpty && stepName step != "await-plan" && !truthy (get inputs "replanning")
+        && !revision.isEmpty
         && ["research-task", "research-plan"].contains workflow then
       let refusal ← planCheck cwd feature revision (scope.splitOn ",")
       if !refusal.isEmpty then refused s!"Reconcile {feature}:{scope} with its approved plan. {refusal}"
@@ -125,7 +130,7 @@ def decompositionUnit (parent : String) : IO (Option (String × String)) := do
   requireLocalOrder "decompose" (Json.mkObj [("work_unit", .str s!"{feature}:{ids}")])
   return some (feature, ids)
 
-def requireRunOrder (initial : Json) : IO Unit := do
+def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := do
   let mut state := initial
   let mut visited : List String := []
   for _ in [0:10000] do
@@ -135,6 +140,8 @@ def requireRunOrder (initial : Json) : IO Unit := do
     visited := run :: visited
     let mut inputs ← runInputs run
     let workflow := text (← needed state "workflow_id")
+    if replanning && workflow == "research-task" then
+      inputs := inputs.mergeObj (Json.mkObj [("replanning", .bool true)])
     let step := text (get state "current_step_id")
     let parts := step.splitOn ":"
     if workflow == "owner-sdd" then
