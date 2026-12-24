@@ -155,7 +155,7 @@ Budget: 2h
 Paths: spec-kit/workflows/invariants/Cases/W3_057.lean, spec-kit/workflows/formal/Proof.lean, scripts/tests/fixtures/reduction/lean-toolchain, scripts/tests/fixtures/reduction/Fix/Sol.lean, scripts/tests/test_lean_reduction.py, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T012 id = "T012"
+- [x] T012 id = "T012"
     order = 11
     prerequisites = []
     requirements = ["R1"]

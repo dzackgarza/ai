@@ -11,7 +11,7 @@ PROJECT = Path(__file__).resolve().parent / "fixtures/reduction"
 class ReductionCheckTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        subprocess.run(["lake", "build"], cwd=PROJECT, check=True, capture_output=True, text=True)
+        subprocess.run(["lake", "build"], cwd=PROJECT, capture_output=True, check=True)
 
     def check(self, name, reduction, children):
         directory = PROJECT / ".lake/reduction-test" / name
@@ -44,6 +44,13 @@ class ReductionCheckTest(unittest.TestCase):
     def test_theorem_of_another_proposition_is_rejected(self):
         result = self.check("wrong-type", "Fix.wrong", ["Fix.C1"])
         self.assertFalse(result["checked"], result)
+
+    def test_a_child_that_is_the_proposition_itself_is_no_reduction(self):
+        self.assertFalse(self.check("self", "Fix.self", ["Fix.P"])["checked"])
+        self.assertFalse(self.check("alias", "Fix.self", ["Fix.Alias"])["checked"])
+
+    def test_false_is_no_child(self):
+        self.assertFalse(self.check("false", "Fix.absurdity", ["False"])["checked"])
 
 
 if __name__ == "__main__":
