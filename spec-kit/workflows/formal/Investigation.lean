@@ -141,6 +141,15 @@ def intact (path : System.FilePath) : IO Json := do
     throw (IO.userError "The commission seal does not match its contents")
   return closed
 
+/-- An assessment judges the observation that was there when it was made. A new observation keeps the old
+assessment under a number, so that it says nothing about the new one. -/
+def setAside (run : System.FilePath) : IO Unit := do
+  let judged := run / "assessment.json"
+  if ← judged.pathExists then
+    let mut number := 1
+    while ← (run / s!"assessment-{number}.json").pathExists do number := number + 1
+    IO.FS.rename judged (run / s!"assessment-{number}.json")
+
 def observed (run : System.FilePath) : IO Unit := do
   let stated ← read claim (run / "claim.json")
   let holder ← read owner (run / "owner.json")
@@ -150,6 +159,7 @@ def observed (run : System.FilePath) : IO Unit := do
       let settings ← read configuration (run / "configuration.json")
       pure (observe seen settings stated holder)
     else pure (undecided "different-claim-or-owner")
+  setAside run
   store (run / "observation.json") decision
   IO.println decision.compress
 

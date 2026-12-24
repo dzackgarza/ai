@@ -129,7 +129,7 @@ Budget: 2h
 Paths: scripts/tests/test_new_observation_ends_the_assessment.py, spec-kit/workflows/formal/Investigation.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T010 id = "T010"
+- [x] T010 id = "T010"
     order = 9
     prerequisites = ["T009"]
     requirements = ["R1"]
