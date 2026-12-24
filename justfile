@@ -148,7 +148,7 @@ test-native-unit-acceptance:
     fi
     if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
         case "$tasks" in
-            T008|T003|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
+            T008|T010|T003|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
             *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
         esac
         exit 0
@@ -195,6 +195,8 @@ _accept-050 task:
             bound unknown_foreign_prerequisite_waits_and_is_named
             bound foreign_prerequisite_without_network
             bound invalid_prerequisite_stops_task_publication ;;
+        T010)
+            run_case debt-rows test "$(grep -c 'Contribution review 1 (run 5903f907)' specs/050-role-workspaces-and-budgets/debt.md)" = 3 ;;
         T003)
             run_case workflow-definitions just check-workflow-definitions
             bound bound_unit_over_its_budget_is_visible
