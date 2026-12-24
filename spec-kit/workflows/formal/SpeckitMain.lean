@@ -313,6 +313,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   if ((text (get (get resumed "gate") "step_id")).splitOn ":").contains "unit-landed" then
     let passed := set (inputs.map fun (name, _) => (name, "")) "unit_landed_result" "next_unit"
     resumed ← engine (["resume", run] ++ options passed)
+  if stopped resumed then disown workflow run
   output (← describe resumed true)
 
 def drive (args : Args) : IO Unit := do

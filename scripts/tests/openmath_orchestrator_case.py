@@ -354,6 +354,16 @@ class OrchestratorCase(unittest.TestCase):
         self.assertEqual(json.loads(target.read_text()), chosen)
         return result
 
+    def assert_stalled(self, state):
+        """A cycle in which every lane only waits ends in a failure that says so."""
+        self.assertEqual(state["current_step_id"], "cycle-action-evidence", state)
+        self.assertIn("Stalled cycle", state["failure_output"]["stderr"], state)
+
+    def stall(self, identity, data):
+        state = json.loads(self.start(identity, data, ok=False).stdout)
+        self.assert_stalled(state)
+        return self.read(state, "plan.json")
+
     def decide(self, identity, data, answers=None):
         state = self.collect(identity, data)
         questions = self.read(state, "questions.json")

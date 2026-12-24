@@ -2,6 +2,7 @@ import Driver
 import Tasks
 import UnitLife
 import Publish
+import Owners
 
 open Lean
 
@@ -387,6 +388,11 @@ def runContext (run : String) (state : Json) (pushing : Bool := false) : IO Clai
   let landed := (← landedUnits run).getLast?.getD .null
   return { workflow := text (get state "workflow_id"), identity, feature, run := some run,
            tasks := Publish.scope pushing (listed (text (get inputs "task_ids"))) (unitScope binding) (unitScope landed) }
+
+def keepOwned (url : String) (claim : Claim) : IO Unit := do
+  let some run := claim.run | return
+  if Owners.owning.contains claim.workflow then
+    Owners.keep url (Owners.entry claim.workflow claim.identity claim.feature claim.tasks run (← Owners.clock))
 
 def stateOf (run : String) : IO Json := do
   IO.ofExcept (Json.parse (← IO.FS.readFile (runs / run / "state.json")))
@@ -1879,6 +1885,8 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     pure [("budget", Json.mkObj (stated ++ [("bound_at", .num ⟨← Reap.clock, 3⟩)]
       ++ if earlier.mantissa == 0 then [] else [("earlier_hours", .num earlier)]))]
   let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
+  if let some remote ← destination then
+    keepOwned (← git ["remote", "get-url", "--push", remote]) { claim with feature := some feature, tasks }
   let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
   discard <| performWrites run (return .null) taken.writes { binding := record }
   IO.println (dumps record)
@@ -2258,8 +2266,9 @@ def execute (operation : String) : IO Unit := do
   if (← git ["symbolic-ref", "--short", "HEAD"]) != "main" then
     throw (IO.userError "Use main for native Git operations.")
   let state ← stateOf run
+  let claim ← runContext run state (operation == "push")
+  keepOwned url claim
   if checkpointSteps.contains (suffix step) then
-    let claim ← runContext run state (operation == "push")
     if implementation.contains claim.workflow then
       discard <| requireCommission false claim s!"native Git checkpoint {step} for {run}"
   let trailers := s!"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
