@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from open_units_check import unchecked_line
+from open_units_check import last_json, unchecked_line
 
 os.environ["GIT_CONFIG_GLOBAL"] = os.devnull  # the commit hooks of this machine are not under test
 PROGRAM = Path(__file__).resolve().parents[1] / "open_units_check.py"
@@ -148,6 +148,14 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertIsNone(unchecked_line(patch, change))
         self.assertEqual(unchecked_line(patch, RECORD), "  IO.ofExcept (stamp out.stdout)")
         self.assertEqual(unchecked_line(patch + "+run_cmd IO.println 1\n", change), "run_cmd IO.println 1")
+
+    def test_a_forgotten_bracket_loses_no_verdict(self) -> None:
+        whole = {f"005/T{n}": {"verdict": v, "findings": [], "read": [{"line": "a [b", "means": "say \"c}\""}]}
+                 for n, v in ((705, "accept"), (706, "reject"), (716, "accept"))}
+        text = json.dumps(whole)
+        for block in (text, text[:-1], text[:-2], text.replace("}]}, ", "}], ")):
+            self.assertEqual(last_json(f"Read.\n```json\n{block}\n```\n"), whole)
+        self.assertNotIn("005/T716", last_json(f"```json\n{text[:-30]}\n```"))  # cut in the middle of its text
 
     def test_check_builds_a_unit_on_its_prerequisite(self) -> None:
         self.unit(1), self.unit(2)

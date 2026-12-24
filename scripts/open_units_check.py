@@ -464,10 +464,35 @@ def last_json(text: str) -> dict:
         try:
             found = json.loads(block)
         except ValueError:
-            continue
-        if isinstance(found, dict):
+            found = entries(block)
+        if found and isinstance(found, dict):
             return found
     return {}
+
+
+def entries(block: str) -> dict:
+    """The entry of each unit in a block with a forgotten bracket at the end of an entry.
+
+    Two models left one out in a long block, and eight finished reviews were asked for again. Each entry is
+    read alone, up to the next one, so that a forgotten bracket changes nothing in what the entry says."""
+    found = {}
+    parts = re.split(r'"(\d+/T\d+)"\s*:\s*(?=\{)', block)
+    for task, text in zip(parts[1::2], parts[2::2]):
+        open_ones, end = [], len(text)
+        for token in re.finditer(r'"(?:[^"\\]|\\.)*"|[][{}]', text):
+            if token[0] in "[{":
+                open_ones.append("]" if token[0] == "[" else "}")
+            elif token[0] in "]}":
+                if open_ones.pop() != token[0]:
+                    break
+                if not open_ones:
+                    end = token.end()
+                    break
+        try:
+            found[task] = json.loads(text[:end].rstrip().rstrip(",") + "".join(reversed(open_ones)))
+        except ValueError:
+            continue
+    return found
 
 
 def unread(answer: dict, change: str) -> str | None:
