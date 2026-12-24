@@ -1,12 +1,4 @@
 {
-  "adapters": {
-    "scripts/openmath-cycle-reap": "a34a79775e60a806fdc95cf0b8cdc27afec1a2340c707cb939a102f723173b11",
-    "scripts/speckit-flow": "f13233a42b1db9c6a6f838f18eaa4f1e708cbda48c04f561346934ab4fa5eff5",
-    "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
-    "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
-    "spec-kit/workflows/git-stage.py": "f49fb38945e293a6a3ad518291afd2fe97c750f62d10aee1aaf30fdeaa7891ac",
-    "spec-kit/workflows/itree_records.py": "4ea13b376f35be047fee2b0a2b6f8b4ac63dff8d6627d96c253f8801fc38328b"
-  },
   "generated": {
     "spec-kit/workflows/formal/Assurance.md": "bfd3f91457e1954bf4f4e3bff893a007e88b6ac43f61d964d78a0899cd9d9db6",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
@@ -153,7 +145,7 @@
     "Discharge.lean": "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
     "Disk.lean": "2b83f410ac0c005f7c419348ddec8fbe255e6e77d6c248649ed1bb1de523db12",
     "Dispatch.lean": "63e8317c090e32148984c02cf58b6803edc0aa2439d8fa6d5f58b2ba976f6ac0",
-    "Driver.lean": "ce407efa02709ecad2e8538937e05f3380b14cf027924f69e1d439a5e5c21d40",
+    "Driver.lean": "515a151fc50922c5905d0a729f852f3694a0273ee9bfcde0203454c39a58f5d3",
     "Emit.lean": "f903fee8b7e428ea64214cb2f454f02a91c994da4fa9deac43c2e6b00eb4ab50",
     "Evidence.lean": "b24fb723b90a05f15a1b3d9f88165399624e3a30e797abbab7c6819c6afcba6d",
     "Execution.lean": "7cbcf537afc163fe6fc97fdae0dd4e4c32026b2a85c117a297b16a834ecbb4e4",
@@ -191,8 +183,9 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "44dfbd6d33bcd8c82bea3da86fe786afe8541354f865f69e82fe5ca037b6f00e",
+    "Flow.lean": "24a14fc7835a813269b2820e375cd6fc23287f5f4a6737d12932891818bb12c9",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
+    "Generate.lean": "61339b8c488aeca79711fc7ab4fb42d40f0b6011dcc7d3baa567bb7bf114ed0b",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
     "Holds.lean": "a5afbd6c6e213ba65e502bac6cf161139c043cdc03d872879721109911a5d164",
@@ -205,6 +198,7 @@
     "Lower.lean": "ccb6b12b510cb0abb007392b5d1076b8085ddda363416e3efc970af49535e7a3",
     "Machine.lean": "9550b47a05f5082ae5c0a948548237ef270c85337089e124c7927642aa8fb128",
     "Management.lean": "8ed6d6771b8d0c7244c03c60beebd3b33e0f0c812fef22e210b2a7b610f3375e",
+    "Manifest.lean": "f6e62dbc62ec9d8d8e1cf04070cc39d1a17ba2c494940198efee76eede045d91",
     "Obligations.lean": "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Occurrence.lean": "4de4f18b72cd7436602f3d9ae64699b30ddafb116c70be4c772c9db2fc3da33d",
     "Orchestrator.lean": "9048309bfa0a8db6e5e01d7186342da8bd073685ef174d05cfbbec5cf9311a59",
@@ -232,9 +226,8 @@
     "Tasks.lean": "ff8792aa700499f986adddb29d39a3a1ed9b2cd2ea701b70d13b88cb8f129608",
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
     "Wire.lean": "e98953610b341d29aaf95a89556ea198d7eb1356e920466145d8e683b3b561d4",
-    "build.py": "b14c68bdb54639d8c6e2581fad1302f1c42762da8b61687397c63b0e95bfe4d9",
-    "check.sh": "49bfe15715587ccba926c7a2ff537e23036107e50a98e83ee46439e424fc212d",
-    "lakefile.toml": "a09c7068d1c8d1ba477fc68e44e4fa3a1d5d06a57218782e16259583081ee7b8",
+    "check.sh": "5e43cef0c5beebce274e1d8e17b19cfcd58c90955a45b63241a3d880ff54b45d",
+    "lakefile.toml": "5a71bb7bf4a6ba0aeb03037e696f79236c5f02c6dcca41adc8e457b8fdace870",
     "lean-toolchain": "dd887f346b2068798cec33dc94cd7c82c7c461a4e01f57dcc353f35f8a565c24",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }

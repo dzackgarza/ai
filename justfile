@@ -643,8 +643,8 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
-    python3 "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" verify
     (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow)
+    "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"
     exclude=$(git config --global --path --get core.excludesfile || printf '%s/git/ignore' "${XDG_CONFIG_HOME:-$HOME/.config}")
@@ -784,8 +784,7 @@ replay-workflow:
 check-workflow-definitions:
     #!/usr/bin/env bash
     set -euo pipefail
-    parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
-    "$parser" "{{ justfile_directory() }}/spec-kit/workflows/formal/build.py" check
+    bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" definitions
 
 [doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
 check-workflow-proofs: check-allocator-model check-orchestrator-model

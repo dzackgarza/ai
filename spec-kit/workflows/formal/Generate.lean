@@ -1,0 +1,311 @@
+import Emit
+import Replay
+import Manifest
+import Definitions.CoordinateWorkstream
+import Definitions.Decompose
+import Definitions.DiskRepair
+import Definitions.DriveAgent
+import Definitions.HourlyGithubImplementation
+import Definitions.MathematicalMonograph
+import Definitions.OpenmathOrchestrator
+import Definitions.OwnerSdd
+import Definitions.ResearchPlan
+import Definitions.ResearchTask
+import Definitions.Review
+import Definitions.SourceTransfer
+import Definitions.StatementConstruction
+import Definitions.SystemicInvestigation
+import Definitions.WorkflowDesign
+import Definitions.Writing
+import Extensions.Branch
+import Extensions.Campaign
+import Extensions.ConceptTask
+import Extensions.Concepts
+import Extensions.Controls
+import Extensions.Dispatch
+import Extensions.Execute
+import Extensions.Exploration
+import Extensions.ExplorationLane
+import Extensions.Exposition
+import Extensions.External
+import Extensions.Formalization
+import Extensions.Formulation
+import Extensions.Integration
+import Extensions.ManuscriptReview
+import Extensions.ManuscriptReviewTask
+import Extensions.Reconstruction
+import Extensions.Recovery
+import Extensions.Repair
+import Extensions.Review
+import Extensions.ReviewRound
+import Extensions.ReviewTask
+import Extensions.Salvage
+import Extensions.Section
+import Extensions.Semantics
+import Extensions.Simplification
+import Extensions.Sources
+import Extensions.StatementDraft
+import Extensions.StatementSurface
+
+open Lean
+
+namespace OpenMath.Generate
+
+open Wire Manifest
+
+def catalog : List (String × Workflow) := [
+  ("CoordinateWorkstream", Definitions.CoordinateWorkstream.workflow),
+  ("Decompose", Definitions.Decompose.workflow),
+  ("DiskRepair", Definitions.DiskRepair.workflow),
+  ("DriveAgent", Definitions.DriveAgent.workflow),
+  ("HourlyGithubImplementation", Definitions.HourlyGithubImplementation.workflow),
+  ("MathematicalMonograph", Definitions.MathematicalMonograph.workflow),
+  ("OpenmathOrchestrator", Definitions.OpenmathOrchestrator.workflow),
+  ("OwnerSdd", Definitions.OwnerSdd.workflow),
+  ("ResearchPlan", Definitions.ResearchPlan.workflow),
+  ("ResearchTask", Definitions.ResearchTask.workflow),
+  ("Review", Definitions.Review.workflow),
+  ("SourceTransfer", Definitions.SourceTransfer.workflow),
+  ("StatementConstruction", Definitions.StatementConstruction.workflow),
+  ("SystemicInvestigation", Definitions.SystemicInvestigation.workflow),
+  ("WorkflowDesign", Definitions.WorkflowDesign.workflow),
+  ("Writing", Definitions.Writing.workflow)]
+
+def extra : List (String × Extension.Program) := [
+  ("Branch", Extensions.Branch.program),
+  ("Campaign", Extensions.Campaign.program),
+  ("ConceptTask", Extensions.ConceptTask.program),
+  ("Concepts", Extensions.Concepts.program),
+  ("Controls", Extensions.Controls.program),
+  ("Dispatch", Extensions.Dispatch.program),
+  ("Execute", Extensions.Execute.program),
+  ("Exploration", Extensions.Exploration.program),
+  ("ExplorationLane", Extensions.ExplorationLane.program),
+  ("Exposition", Extensions.Exposition.program),
+  ("External", Extensions.External.program),
+  ("Formalization", Extensions.Formalization.program),
+  ("Formulation", Extensions.Formulation.program),
+  ("Integration", Extensions.Integration.program),
+  ("ManuscriptReview", Extensions.ManuscriptReview.program),
+  ("ManuscriptReviewTask", Extensions.ManuscriptReviewTask.program),
+  ("Reconstruction", Extensions.Reconstruction.program),
+  ("Recovery", Extensions.Recovery.program),
+  ("Repair", Extensions.Repair.program),
+  ("Review", Extensions.Review.program),
+  ("ReviewRound", Extensions.ReviewRound.program),
+  ("ReviewTask", Extensions.ReviewTask.program),
+  ("Salvage", Extensions.Salvage.program),
+  ("Section", Extensions.Section.program),
+  ("Semantics", Extensions.Semantics.program),
+  ("Simplification", Extensions.Simplification.program),
+  ("Sources", Extensions.Sources.program),
+  ("StatementDraft", Extensions.StatementDraft.program),
+  ("StatementSurface", Extensions.StatementSurface.program)]
+
+def call (cwd : System.FilePath) (cmd : String) (args : List String) : IO String := do
+  let out ← IO.Process.output { cmd, args := args.toArray, cwd := some cwd }
+  if out.exitCode != 0 then
+    throw (IO.userError s!"{cmd} {" ".intercalate args} exited {out.exitCode}: {out.stdout}{out.stderr}")
+  return out.stdout
+
+def elaborate (repo out : System.FilePath) (args : List String) : IO Unit := do
+  discard <| call (formal repo) "lake" (["env", "sh", "-c",
+    "LEAN_PATH=\"$LEAN_PATH:$0\" exec lean -DwarningAsError=true -s65536 \"$@\"", out.toString] ++ args)
+
+def parsed (repo path : System.FilePath) : IO Json := do
+  IO.ofExcept (Json.parse (← call repo "yq" ["-o=json", "-I=0", ".", path.toString]))
+
+def others (repo : System.FilePath) : IO (List (String × Workflow)) := do
+  IO.ofExcept (lowerOthers extra (← parsed repo (repo / vendor)))
+
+def keyOrder : List String :=
+  ["schema_version", "workflow", "requires", "inputs", "steps", "id", "name", "version", "description", "type",
+   "required", "enum", "default", "verdict_input", "message", "options", "on_reject", "condition",
+   "max_iterations", "then", "else", "strict", "timeout", "output_format", "env", "run"]
+
+partial def ordered (inputs : List String) (top : Bool) (parent : String) : Json → String
+  | .arr items => "[" ++ ",".intercalate (items.toList.map (ordered inputs false "")) ++ "]"
+  | .obj members =>
+    let value := Json.obj members
+    let found := (entries value).map (·.1)
+    let listed := if top && parent == "inputs" && !inputs.isEmpty then inputs
+      else keyOrder.filter found.contains ++ found.filter (!keyOrder.contains ·)
+    "{" ++ ",".intercalate (listed.map fun key =>
+      (Json.str key).compress ++ ":" ++ ordered inputs (parent.isEmpty && top) key (get value key)) ++ "}"
+  | value => value.compress
+
+partial def programs (out : System.FilePath) (name : String) (steps : List Json) : IO Unit := do
+  for step in steps do
+    for branch in ["then", "else", "steps"] do
+      programs out name (rows (get step branch))
+    if text (get step "type") == "shell" then
+      let file := out / "program.sh"
+      IO.FS.writeFile file (text (get step "run"))
+      let checked ← IO.Process.output { cmd := "bash", args := #["--noprofile", "--norc", "-n", file.toString] }
+      if checked.exitCode != 0 || !checked.stderr.isEmpty then
+        throw (IO.userError s!"Shell syntax in {name}/{text (get step "id")}: {checked.stderr}")
+
+def render (repo out : System.FilePath) (inputs : List String) (document : Json)
+    (current staged : System.FilePath) : IO Unit := do
+  let wanted := (← IO.ofExcept (Json.parse document.compress)).compress
+  if ← current.pathExists then
+    if (← parsed repo current).compress == wanted then
+      IO.FS.writeBinFile staged (← IO.FS.readBinFile current)
+      return
+  IO.FS.writeFile (out / "document.json") (ordered inputs true "" document)
+  IO.FS.writeFile staged (← call repo "yq" ["-P", "-o=yaml",
+    "(.. | select(tag == \"!!str\" and test(\"\\n\"))) style=\"literal\"", (out / "document.json").toString])
+  unless (← parsed repo staged).compress == wanted do
+    throw (IO.userError s!"YAML round trip failed for {text (get (get document "workflow") "id")}")
+
+def strings (items : List String) : String :=
+  "[" ++ ", ".intercalate ((sorted items).map fun item => (Json.str item).compress) ++ "]"
+
+def identifier (row : Json) : String := text (get (get (get row "document") "workflow") "id")
+
+def listed (row : Json) (key : String) : List String := (rows (get row key)).map text
+
+def tableText (found : List Json) : String :=
+  let guarded := (found.filter fun row => !(listed row "guarded").isEmpty).map fun row =>
+    s!"  ({(Json.str (identifier row)).compress}, {strings (listed row "guarded")})"
+  let stated := Json.mkObj ((found.filter fun row => !(listed row "parameters").isEmpty).map fun row =>
+    (identifier row, Json.mkObj ((listed row "parameters").map fun name =>
+      (name, get (get (get row "document") "inputs") name))))
+  "namespace OpenMath.Table\n\n"
+    ++ s!"def workflows : List String := {strings (found.map identifier)}\n\n"
+    ++ s!"def parameters : String := {(Json.str stated.compress).compress}\n\n"
+    ++ s!"def prose : List String := {strings ((found.filter fun row => truthy (get row "prose")).map identifier)}\n\n"
+    ++ "def guarded : List (String × List String) := [\n" ++ ",\n".intercalate guarded ++ "]\n\n"
+    ++ s!"def exhaustion : List String := {strings (found.flatMap fun row => listed row "exhaustion").eraseDups}\n\n"
+    ++ "end OpenMath.Table\n"
+
+def gatesText (found : List Json) : String :=
+  let routes := found.flatMap fun row => (listed row "recovery").map fun step =>
+    s!"<<\"{identifier row}\", \"{step}\">>"
+  "ResearchGates == {" ++ ",\n                  ".intercalate routes ++ "}\n\n"
+
+def extensionName (name : String) : Bool :=
+  match name.toList with
+  | 'm' :: 'r' :: '-' :: first :: rest =>
+    first.isLower && rest.all fun c => c.isLower || c.isDigit || c == '-'
+  | _ => false
+
+def registered (repo : System.FilePath) : IO Unit := do
+  let stems := fun (directory : System.FilePath) => do
+    return (← names directory ["lean"]).map fun name => (name.dropEnd 5).toString
+  unless (← stems (formal repo / "Definitions")) == sorted (catalog.map (·.1))
+      && (← stems (formal repo / "Extensions")) == sorted (extra.map (·.1)) do
+    throw (IO.userError "Generate.catalog or Generate.extra differs from the modules in Definitions/ and Extensions/")
+  let roots ← IO.ofExcept (Json.parse (← call (formal repo) "yq"
+    ["-p=toml", "-o=json", "-I=0", ".lean_lib[0].roots", "lakefile.toml"]))
+  let declared := ((rows roots).map text).filter fun root => !["Definitions", "Extensions"].contains root
+  unless sorted (declared ++ ["Regression", "Flow"]).eraseDups == (← stems (formal repo)) do
+    throw (IO.userError "Unregistered Lean proof module in formal/")
+
+def certify (repo out : System.FilePath) : IO Unit := do
+  let found ← others repo
+  compileWorkflows catalog extra found out.toString
+  elaborate repo out ["-R", out.toString, "-o", (out / "Auxiliary.olean").toString, (out / "Auxiliary.lean").toString]
+  IO.FS.writeFile (out / "lowered.txt") (reprStr (found.map Prod.snd))
+  IO.FS.writeFile (out / "Agreement.lean") ("import Auxiliary\nimport Emit\n"
+    ++ "def main (args : List String) : IO Unit := do\n"
+    ++ "  unless (← IO.FS.readFile args.head!) == reprStr Auxiliary.workflows do\n"
+    ++ "    throw (IO.userError \"lowered programs disagree with certificate subjects\")\n")
+  elaborate repo out ["--run", (out / "Agreement.lean").toString, (out / "lowered.txt").toString]
+  elaborate repo out [(out / "NativeWorkflows.lean").toString]
+  for name in catalog.map (·.1) ++ found.map (·.1) do
+    elaborate repo out [(out / s!"Certificate{name}.lean").toString]
+  elaborate repo out ["--run", "Regression.lean"]
+
+def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FilePath × System.FilePath)) := do
+  let staged := out / "stage"
+  IO.FS.createDirAll staged
+  let found := rows (← Orchestrator.load (out / "catalog.json"))
+  let mut native : List (String × System.FilePath) := []
+  for row in found do
+    let name := identifier row ++ ".yml"
+    programs out (identifier row) (rows (get (get row "document") "steps"))
+    render repo out (listed row "inputOrder") (get row "document") (shared repo / name) (staged / name)
+    native := native ++ [(name, staged / name)]
+  let mut installed : List (String × System.FilePath) := [(vendor, repo / vendor)]
+  for document in rows (← Orchestrator.load (out / "extension.json")) do
+    let name := text (get (get document "workflow") "id")
+    unless extensionName name do throw (IO.userError s!"Invalid extension ID {name}")
+    programs out name (rows (get document "steps"))
+    let file := (name.drop 3).toString ++ ".yml"
+    render repo out [] document (repo / "spec-kit" / package / file) (staged / s!"{name}.yml")
+    installed := installed ++ [s!"spec-kit/{package}/{file}", s!".specify/{package}/{file}",
+      s!".specify/workflows/{name}/workflow.yml"].map fun target => (target, staged / s!"{name}.yml")
+  let unknown := (← installations repo).filter fun target => !(installed.map (·.1)).contains target
+  unless unknown.isEmpty do
+    throw (IO.userError s!"Unregistered workflow installation {", ".intercalate unknown}")
+  let outputs := [("spec-kit/workflows/openmath-cycle/OrderedSystem.tla", out / "OrderedSystem.tla"),
+    ("spec-kit/workflows/formal/Assurance.md", out / "Assurance.md")]
+  let current ← IO.FS.readFile (repo / model)
+  let gates := gatesText found
+  IO.FS.writeFile (staged / "Table.lean") (tableText found)
+  IO.FS.writeFile (staged / "Orchestrator.tla") (current.replace (← IO.ofExcept (Manifest.gates current)) gates)
+  let digested := fun (files : List (String × System.FilePath)) => do
+    return Json.mkObj ((files.map (·.1)).zip ((← digests (files.map (·.2))).map Json.str))
+  let manifest := Json.mkObj [("sources", sources), ("generated", ← digested outputs),
+    ("installed", ← digested installed), ("native", ← digested native),
+    ("sections", Json.mkObj [(table, Json.str (← Orchestrator.sha256 (tableText found))),
+      (model, Json.str (← Orchestrator.sha256 gates))])]
+  IO.FS.writeFile (staged / "manifest.raw") manifest.compress
+  IO.FS.writeFile (staged / "manifest.json")
+    (← call repo "jq" ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString])
+  let unregistered := (← names (shared repo) ["yml", "yaml"]).filter fun name => !(native.map (·.1)).contains name
+  unless unregistered.isEmpty do
+    throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")
+  return (native.map fun (name, file) => (shared repo / name, file))
+    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (model, staged / "Orchestrator.tla"),
+      ("spec-kit/workflows/formal/manifest.json", staged / "manifest.json")]).map fun (target, file) =>
+        (repo / target, file)
+
+def publish (repo : System.FilePath) (files : List (System.FilePath × System.FilePath)) (write : Bool) : IO Unit := do
+  let mut changed : List (System.FilePath × ByteArray) := []
+  for (target, file) in files do
+    let wanted ← IO.FS.readBinFile file
+    if !(← target.pathExists) then changed := changed ++ [(target, wanted)]
+    else if (← IO.FS.readBinFile target) != wanted then changed := changed ++ [(target, wanted)]
+  if !write && !changed.isEmpty then
+    throw (IO.userError
+      s!"Run just generate-workflows. Drift in {", ".intercalate (changed.map fun (target, _) => target.toString)}")
+  for (target, wanted) in changed do
+    if let some parent := target.parent then IO.FS.createDirAll parent
+    let unfinished := System.FilePath.mk (target.toString ++ ".generating")
+    IO.FS.writeBinFile unfinished wanted
+    IO.FS.rename unfinished target
+  verify repo
+
+def build (repo : System.FilePath) (write : Bool) : IO Unit := do
+  let before ← record (formal repo) (← sourceNames repo)
+  registered repo
+  let run := fun (out : System.FilePath) => do
+    certify repo out
+    unless (← record (formal repo) (← sourceNames repo)).compress == before.compress do
+      throw (IO.userError "Workflow source changed during compilation")
+    publish repo (← stage repo out before) write
+  match ← IO.getEnv "WORKFLOW_TLA_DIR" with
+  | some directory =>
+    IO.FS.createDirAll directory
+    run directory
+  | none => IO.FS.withTempDir run
+
+def main : List String → IO UInt32
+  | ["generate", repo] => Orchestrator.guarded (build repo true)
+  | ["check", repo] => Orchestrator.guarded (build repo false)
+  | ["verify", repo] => Orchestrator.guarded (verify repo)
+  | ["replay", repo] => Orchestrator.guarded do
+    replayMain ((catalog ++ (← others repo)).map Prod.snd) []
+  | ["documents"] => Orchestrator.guarded do
+    IO.println (Json.mkObj [("shared", Json.arr (catalog.map (·.2.document)).toArray),
+      ("extension", Json.arr (extra.map (·.2.document)).toArray)]).compress
+  | ["syntax"] => Orchestrator.guarded do
+    let steps ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
+    IO.FS.withTempDir fun out => programs out "input" (rows steps)
+  | _ => do
+    IO.eprintln "usage: flow workflows generate|check|verify|replay REPO | documents | syntax"
+    return 2
+
+end OpenMath.Generate

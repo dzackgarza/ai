@@ -1,5 +1,6 @@
 import Lanes
 import Reap
+import Manifest
 
 open Lean
 
@@ -798,8 +799,7 @@ def measuredWake (settings : Settings) (event : Event) : IO Report := do
     discard <| unstarted ("the ai checkout holds uncommitted source: " ++ ", ".intercalate edited)
   if (← resolved settings.source) == (← resolved productionSource) then
     checkpoint settings.state event "workflow release"
-    discard <| runCommand ["python3", settings.source ++ "/spec-kit/workflows/formal/build.py", "verify"]
-      settings.source settings.commandLimit
+    Manifest.verify settings.source
   let fleet ← match ← (preflight settings event).toBaseIO with
     | .ok found => pure found
     | .error problem => unstarted s!"the measurement failed: {problem}"

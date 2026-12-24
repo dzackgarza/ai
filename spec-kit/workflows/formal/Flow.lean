@@ -13,6 +13,7 @@ import Design
 import Coordinate
 import Install
 import Research
+import Generate
 import Returns
 import Cycle
 import Disk
@@ -152,6 +153,7 @@ def main : List String → IO UInt32
   | "install" :: arguments => OpenMath.Install.main arguments
   | "review" :: arguments => OpenMath.Review.main arguments
   | "research" :: arguments => OpenMath.Research.main arguments
+  | "workflows" :: arguments => OpenMath.Generate.main arguments
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments

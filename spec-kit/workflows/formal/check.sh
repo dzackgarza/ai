@@ -1,15 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
-if [[ ${1:-check} == generate || ${1:-check} == replay ]]; then
-    exec "$parser" build.py "$1"
-fi
 root=$PWD
+repo=$(cd ../../.. && pwd)
+action=${1:-check}
+lake build Workflows flow >&2 </dev/null
+flow=$root/.lake/build/bin/flow
+if [[ $action == replay ]]; then
+    exec "$flow" workflows replay "$repo"
+fi
+parser=${SPECIFY_PYTHON:-$(head -1 "$(command -v specify)" | cut -c3-)}
 scratch=$(mktemp -d)
 trap 'trash "$scratch"' EXIT
 export WORKFLOW_TLA_DIR=${WORKFLOW_TLA_DIR:-$scratch/tla}
-"$parser" build.py check
+if [[ $action == generate ]]; then
+    "$flow" workflows generate "$repo"
+    lake build flow >&2
+else
+    "$flow" workflows check "$repo"
+fi
+"$parser" "$repo/scripts/tests/test_native_parser.py"
+if [[ $action != check ]]; then
+    exit 0
+fi
 cp "$root"/../allocator/{Allocator,AllocatorProof}.tla "$scratch/"
 cd "$scratch"
 "${TLAPM:-tlapm}" --nofp AllocatorProof.tla 2>&1 | tee proof.log
@@ -18,7 +31,6 @@ jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
 echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
 cd "$root"
 bash "$root/ordered-model.sh" "$jar" "$scratch/ordered" "$WORKFLOW_TLA_DIR/OrderedSystem.tla"
-lake build flow
 tests="$root/../../../scripts/tests"
 "$parser" "$tests/test_ordered_allocator.py"
 "$parser" "$tests/test_openmath_ordered_actions.py"
