@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "70f535c5135066746b0993d6e92a3ca62900c1350c054a2ecde00c30f0561556",
     "owner-sdd.yml":
-      "409cd949768f048145922de9924e727e202b54e6f11226237327fcab0dfa0725",
+      "7b729a306c51a52e8cb45020a1e3265f6ba402b1609b5e67887cf24cbabcf455",
     "research-plan.yml":
       "87835b84b9a23f0e8216c149401de12993c625b676237f9b6ab1ca54f9601eea",
     "research-task.yml":
@@ -243,7 +243,7 @@
     "Contract.lean":
       "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Contribution.lean":
-      "5fd2563316413d5ff16f1628321ec313039ce45e68d50ab081a0090da783a060",
+      "d50f42fc266254b7341b89df50620a51b31fb60bf82d58cd659fda6b4298830d",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -267,7 +267,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "bba605c50b1674c962a4ec33ce5372cd410debc5c49d15f5b477d22d8547b371",
     "Definitions/OwnerSdd.lean":
-      "15f5822ec4cfdfa24cd98306e06d2a303c504c771a976c46442b50530ad2dd74",
+      "9f44d089770cdf5595fcf87d689990b0e08ea89f4dc72da394f59d8d80ae31b6",
     "Definitions/ResearchPlan.lean":
       "89791c272cfa695a1c9500279b4ef1ba0195e583a218092ff901bd7b96c01c27",
     "Definitions/ResearchTask.lean":
@@ -437,7 +437,7 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "a83709b45fefadb7fa183e78394d3ad8398339c7287f33c3508115bd5f48b6ac",
+      "c5168e529dacac25d61d7e8cd4ed8435eb9d692be94c16d86403a4230a9840d9",
     "RegisterDesk.lean":
       "f67cefb54a9012ad4bef4861361c13b05caa16f2a09e4a58ad4cbc18a0ab388b",
     "Regression.lean":
@@ -457,7 +457,7 @@
     "SpeckitLanes.lean":
       "a61d4faad0b6516718990a481d86fb67f8f2f6325b74cf6759b0e81dd234f488",
     "SpeckitMain.lean":
-      "78e39c40503caf0b558e4c2ceedcdad40377de6195a3327417eef4f5bf23a9fe",
+      "994be520979ebbd8b0e17373df080e796953ebfc24332e367f793844d208dd8c",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":

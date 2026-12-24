@@ -1075,6 +1075,10 @@ check-orchestrator-model:
 test-file file case="":
     @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ replace(case, "::", ".") }}
 
+[doc("Run on rack the tests that need its rootless Docker service or its OpenCode, which the hosted runner lacks.")]
+test-rack:
+    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v test_rack_home_clean test_orchestrator_permissions test_systemic_operational
+
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
     cd "{{ repo }}/scripts" && uv run --project . python tests/test_disk_repair.py {{ case }}

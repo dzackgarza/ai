@@ -70,6 +70,13 @@ changes, stops the step with Git's message. When `HEAD` is not already on the
 remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
 
+Work that must stop before its task is complete does not go through these steps,
+because they publish to `main` and their hooks accept only complete work. Save it as
+[Save unfinished work](../../opencode/skills/git-guidelines/operations/operations.md)
+says: a commit on its own branch, which is no delivery. The run stays at its present
+stage. Leave that stage, its next action and the branch in the branch's commit message,
+because the run directory is not in Git and stays on this machine.
+
 An Open Math project keeps its GitHub credentials in the platform, and shell
 `git push` has none there. The push step recognizes such a project from its
 layout: the checkout is the attached repository `projects/p-<id>/repo` or lies
@@ -328,8 +335,12 @@ stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
 step again. At a failed `git-push-execute`, the resume replaces the last
 unpublished unit commit with one that holds the staged correction, limited to
 the paths of the milestone's landed units, through the commit hook, before it
-merges and pushes (spec 002,
-Push-check correction). Each prose graph commits at its declared stage boundaries.
+merges and pushes (spec 002, Push-check correction). When a commit of another
+run or agent is above the unit commit, the correction is a new commit above it,
+because the resume rewrites no commit of others. A merge
+conflict is recorded with its two revisions and asked for once; the next resume
+takes the staged resolution. When either revision moved and the present pair
+conflicts too, that conflict is asked for in the same way. Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
@@ -613,7 +624,7 @@ Operational acceptance stays with the original assignment.
 
 ## Coordination
 
-Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
+[Coordinating agents](../../docs/coordinating-agents.md) states what a coordinating session does. Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
 
 ## Hourly GitHub implementation
 
@@ -821,55 +832,30 @@ sound evidence rather than researching or writing it twice. Retain the final
 rationale and actual prior-art citations in the governing specification or
 repair contract, not a new project-level tracker.
 
-### Product design reviewer prompt
+### Product design review
 
-Use the following prompt with the repository and run ID substituted. The
-coordinator may supply only the artifact and evidence paths, not a summary or
-its conclusions. The reviewer must be a fresh non-author agent, must inspect
-the sources independently, and must return an actual written result. The
-coordinator retains the result in the private run directory and submits its
-verdict unchanged.
+`speckit-flow review RUN_ID` at the gate `review-product-design` hands
+`product-design.md` to the clerk, and a reviewer that the author does not brief
+judges it with [document.md](clerk/document.md) and [design.md](clerk/design.md).
+[Contribution review](#contribution-review) states what the author does and does
+not do.
 
-```text
-You are the independent product design reviewer for REPOSITORY, run RUN_ID.
-Read the owner's full recorded request and starting revision first:
-REPOSITORY/.specify/workflows/runs/RUN_ID/request.md
-Read applicable pre-change project rules, relevant product behavior and skills.
-Before reading the author's design, independently write what the user is
-trying to accomplish, the concrete situation, the expected action/result and
-the simplest conventional design. If the owner is the only user, that user is
-the owner: apply the cover test of "Screens for the owner" in the design skill
-to each word and mark that the design puts on the screen, and report each one
-that the decision does not need. Inspect and cite actual analogous examples;
-use existing product context and independent external sources, not the author's
-account or your recollection alone. Use the Product design procedure in
-~/ai/spec-kit/workflows/README.md. Now read the actual product-design.md and
-its evidence. Compare the candidate against your independently established
-baseline. Walk the user's ordinary and repeated task end to end: what they
-see, choose, expect and actually get. Challenge every invented abstraction,
-nonstandard interaction, extra prerequisite, deferred result, unrelated step,
-loss of control and unnecessary decision. Is the feature useful in the situation
-that motivates it? Would an ordinary user expect the proposed result? What
-simpler existing pattern achieves the same purpose? Require a concrete user
-need or an explicit owner decision to justify a departure; implementation
-convenience and a pre-existing bad design are not grounds. Check the author's
-actual cited examples. Do not make up new user requirements, redesign unrelated
-features, or demand generality that the owner did not request. The depth of
-the design matches the size of the request: a small request needs a short
-design, and an absent alternative, walkthrough or citation is a finding only
-when a holding finding rests on it.
-Then read "Review findings" in ~/ai/spec-kit/workflows/README.md and follow
-it: one complete report, a source for each finding, the two score questions,
-and the findings table. Report your independently derived baseline and the
-walkthrough above the table. Return redesign only when the table has a
-holding finding; otherwise return accepted.
-Read only; do not edit or advance the run.
-```
+- The reviewer reads the design, the published text that authorizes the work
+  and the repository. It does not read `request.md`, because that file can hold
+  private words of the owner. A request that is not published at the owning issue
+  cannot be judged: state it there first, in your own words.
+- `product-design.md` leaves the host. The command refuses a design that repeats
+  a line of `request.md`.
+- `redesign` needs no review. `accepted` needs an aligned review of the present
+  text. `not_converged` needs three finished reviews of this run in the register.
 
 ### Specification reviewer prompt
 
-Use the same independence and evidence rules for the fresh specification
-reviewer; substitute only the repository, run ID and relevant artifact paths.
+Use the following prompt with only the repository, run ID and relevant artifact
+paths substituted, and no summary or conclusions. The reviewer is a fresh
+non-author agent, inspects the sources independently and returns a written result.
+The coordinator retains the result in the private run directory and submits its
+verdict unchanged.
 
 ```text
 You are the independent specification reviewer for REPOSITORY, run RUN_ID.
@@ -2236,8 +2222,9 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-product design, specification, plan review, artifact analysis and decomposition. The
-review of a contribution goes through the [clerk](#contribution-review).
+specification, plan review, artifact analysis and decomposition. The review of a
+contribution goes through the [clerk](#contribution-review), and so does the
+[review of a product design](#product-design-review).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2308,8 +2295,8 @@ The register, its key and its users are described in
 
 ### Independent execution
 
-This procedure governs the reviews that an agent still starts itself: product
-design, specification, plan, artifact analysis and decomposition.
+This procedure governs the reviews that an agent still starts itself:
+specification, plan, artifact analysis and decomposition.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's
@@ -2419,8 +2406,8 @@ required proof.
 
 [Feedback loops](../../docs/feedback-loops.md) is the policy that selects the check for a
 run. During implementation, select one exact case or one small relevant file. Use the
-repository's focused recipe with complete logs and a 60-second default process bound.
-Plan any necessary slower scenario from its measured setup/runtime cost. Give each
+repository's focused recipe with complete logs and a process bound that follows from the
+measured setup and running time of that case. Give each
 worker the selector, process bound, one red and one post-fix run, log path, and explicit
 build/install ownership. Inspect the first failure before another changed hypothesis.
 File batches, regex unions, story loops, fan-out, and repeated flake trials are broader
@@ -2705,8 +2692,8 @@ transition ledger. Blocker inputs are persisted in the same native run.
 
 A Spec Kit constitution should normally include:
 
-- **Test tiers.** Focused feedback selects one case or one small file and should run in seconds,
-  with a 60-second default process bound. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
+- **Test tiers.** Focused feedback selects one case or one small file;
+  [Feedback loops](../../docs/feedback-loops.md) says how to weigh its time. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
   papercuts immediately. Higher tiers add evidence; tier N is the long tail of examples,
   permutations, edge cases, and weird combinations.
 - **Test design.** Follow `test-guidelines` and the applicable code style skills, and keep

@@ -333,13 +333,15 @@ def observed (desk : Desk) (subject : Json) : IO Json := do
   return Json.mkObj [("base", .str base), ("commits", toJson commits), ("others", toJson others)]
 
 def present (desk : Desk) (subject : Json) (path : String) : IO Bool := do
+  if !(entries (get subject "files")).isEmpty then
+    return (entries (get subject "files")).any (·.1 == path)
   let some revision := (get subject "revision").getStr?.toOption | return path.isEmpty
   if path.isEmpty || path.startsWith "-" then return false
   let git ← mirror desk.home desk.source (text (get subject "repository"))
   return (← ran "git" (git ++ ["cat-file", "-e", s!"{revision}:{path}"])).1 == 0
 
 def answered (desk : Desk) (subject answer : Json) : IO (Json × Outcome) := do
-  if get subject "phase" != .str "contribution" then
+  if !(rows (get subject "policies")).isEmpty then
     let found ← IO.ofExcept (check Forms.policies.schema answer)
     let judged := rows (get found "policies")
     demand (judged.map (get · "policy") == rows (get subject "policies"))

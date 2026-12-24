@@ -20,6 +20,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -27,7 +29,17 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q elan graphviz
+          sudo apt-get install -y -q bubblewrap elan fuse3 gnupg graphviz jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
+          curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
+          echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -
+          sudo apt-get install -y -q ./rclone.deb
+          mkdir -p "$HOME/bin" "$HOME/.local/state/rack-remote-container-probe-20261208/tools"
+          ln -s "$(command -v rootlesskit)" "$HOME/bin/rootlesskit"
+          ln -s /usr "$HOME/.local/state/rack-remote-container-probe-20261208/tools/usr"
+          ln -s "$GITHUB_WORKSPACE" "$HOME/ai"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
           uv tool install rust-just==1.59.0
           release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
           uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
@@ -35,7 +47,8 @@ jobs:
           (cd spec-kit/workflows/formal && lake build flow flow-fixture)
           uv tool install trash-cli==0.23.11.10
           uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
-          python3 -m pip install pyyaml graphql-core==3.2.6
+          python3 -m pip install pyyaml graphql-core==3.2.6 tomlkit trash-cli==0.23.11.10 "git+https://github.com/dzackgarza/spec-kit.git@${release}"
+          uv python install 3.14
           git config --global user.name ci
           git config --global user.email ci@example.invalid
       - name: Run tests

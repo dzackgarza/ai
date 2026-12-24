@@ -56,7 +56,7 @@ register.
 ## Ask for a review
 
 ```sh
-speckit-flow review RUN_ID                                    # a contribution
+speckit-flow review RUN_ID                                    # a contribution, or a product design at its gate
 speckit-flow start --workflow review --request DIR review:DIR # a frozen research request
 ```
 
@@ -72,8 +72,10 @@ Then repeat the first command. It reads the filed review.
 
 The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
-runs. It gets no message from the author. The clerk and the reviewer read GitHub
-without a credential, so the repository must be public and the commits pushed.
+runs. For a product design it gets the text of the design in place of the
+commits, because a design is a file of the run and not of the repository. It
+gets no message from the author. The clerk and the reviewer read GitHub without
+a credential, so the repository must be public and the commits pushed.
 
 The model that reviews can have a limit on its use. The reviewer then waits until the
 limit ends and continues the same review, which can take some hours. A review that

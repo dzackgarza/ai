@@ -10,7 +10,7 @@ try:
     from specify_cli.workflows.engine import WorkflowDefinition, validate_workflow
 except ModuleNotFoundError:
     interpreter = Path(shutil.which("specify")).read_text().splitlines()[0][2:]
-    os.execv(interpreter, [interpreter, *sys.argv])
+    os.execv(interpreter, [interpreter, *sys.orig_argv[1:]])
 
 REPO = Path(__file__).resolve().parents[2]
 FLOW = REPO / "spec-kit/workflows/formal/.lake/build/bin/flow"

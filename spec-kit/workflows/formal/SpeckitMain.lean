@@ -224,6 +224,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         if result == "findings_applied" then
           refused s!"A corrected contribution takes a new review: speckit-flow review {run}."
         if result == "aligned" then Contribution.require run
+      if let some kind := Contribution.documents.find? (·.gate == id) then Contribution.requireDocuments run kind result
       if id == "intake" && workflow == "owner-sdd" && result != "reject" then
         let path := directory / "intake.json"
         if !(← Stage.isFile path) then refused s!"Record the intake observations in {path}."

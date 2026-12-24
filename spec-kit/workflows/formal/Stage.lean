@@ -1426,42 +1426,6 @@ def commitUnit (run step : String) (binding : Json) (staged : Staged)
 
 def hex40 (value : String) : Bool := value.length == 40 && value.all lowerHex
 
-def conflictPair (stderr : String) : Option (String × String) :=
-  ((stderr.splitOn "The remote main ").drop 1).findSome? fun tail =>
-    let remote := String.ofList (tail.toList.take 40)
-    match after " conflicts with " (String.ofList (tail.toList.drop 40)) with
-    | some rest =>
-      let source := String.ofList (rest.toList.take 40)
-      if hex40 remote && hex40 source && (String.ofList (rest.toList.drop 40)).startsWith ":\n" then some (remote, source)
-      else none
-    | none => none
-
-def conflictPath (line : String) : Option String :=
-  match line.splitOn "\t" with
-  | record :: rest@(_ :: _) =>
-    match record.splitOn " " with
-    | [mode, oid, stage] =>
-      let path := "\t".intercalate rest
-      if mode.length == 6 && mode.all Char.isDigit && hex40 oid && ["1", "2", "3"].contains stage && !path.isEmpty then some path
-      else none
-    | _ => none
-  | _ => none
-
-structure Conflict where
-  source : String
-  remote : String
-  conflicts : List String
-
-def failedConflict (run step : String) : IO (Option Conflict) := do
-  let result := get (get (← stateOf run) "step_results") step
-  let output := get result "output"
-  if get result "status" != .str "failed" || !Reap.has output "stderr" then return none
-  let stderr := text (get output "stderr")
-  let some (remote, source) := conflictPair stderr | return none
-  let conflicts := (unique ((stderr.splitOn "\n").filterMap conflictPath)).mergeSort fun a b => !decide (b < a)
-  if conflicts.isEmpty then throw (IO.userError s!"Run {run} has no recorded conflict paths at {step}.")
-  return some { source, remote, conflicts }
-
 def automaticMerge (source remote : String) : IO (String × List String × String) := do
   let merged ← quietly ["merge-tree", "--write-tree", "--name-only", source, remote]
   let listing := lines merged.stdout
@@ -1479,7 +1443,8 @@ def resolvedTree (head automatic : String) (conflicts : List String) : IO String
   let staged := (unique (parts (← git ["diff", "--cached", "--name-only", "--no-renames", "-z", head, "--"]))).mergeSort
     fun a b => !decide (b < a)
   if !sameSet staged conflicts then
-    throw (IO.userError s!"Staged paths {quoted staged} do not resolve exactly {quoted conflicts}.")
+    throw (IO.userError <| s!"Staged paths {quoted staged} do not resolve exactly {quoted conflicts}. "
+      ++ "Stage exactly the conflict paths, with the content of both versions, then resume the run.")
   let unstaged := (unique (parts (← git (["diff", "--name-only", "--no-renames", "-z", "--"] ++ conflicts)))).mergeSort
     fun a b => !decide (b < a)
   if !unstaged.isEmpty then
@@ -1511,14 +1476,13 @@ def advanceToMerge (head merged : String) : IO Unit := do
 def mergeCommit (tree head remote : String) : IO String :=
   git ["commit-tree", tree, "-p", head, "-p", remote, "-m", "Merge remote main"]
 
-def differs : String := "The local or remote revision differs from the recorded conflict occurrence."
-
-def changedSet : String := "The conflicted tree or path set differs from the original failed occurrence."
-
 def recordedTree (record : Json) (automatic : String) : String :=
   if Reap.has record "tree" then text (get record "tree") else automatic
 
-def mergeIncoming (url run step : String) : IO (Option String) := do
+/-- Merge the fetched main into the branch, with the author's staged resolution when it conflicts. A
+resolution answers one pair of revisions, which the record of the conflict holds. Without a record of the
+present pair the conflict is recorded and asked for once, and the next resume takes the answer. -/
+def mergeIncoming (url run step : String) : IO Unit := do
   discard <| git ["fetch", url, "refs/heads/main"]
   let mut head ← git ["rev-parse", "HEAD"]
   let remote ← git ["rev-parse", "FETCH_HEAD"]
@@ -1526,55 +1490,41 @@ def mergeIncoming (url run step : String) : IO (Option String) := do
   let mut previous ← if ← checkpoint.pathExists then
       pure (some (← IO.ofExcept (Json.parse (← IO.FS.readFile checkpoint))))
     else pure none
-  let mut refreshed := false
   if let some record := previous then
-    if get record "run" != .str run || get record "step" != .str step || get record "source" != .str head then
-      throw (IO.userError differs)
-    if get record "remote" != .str remote then
-      let earlier := text (get record "remote")
-      if !(← ancestor earlier remote) then throw (IO.userError differs)
-      let (automatic, conflicts, _) ← automaticMerge head earlier
-      if recordedTree record automatic != automatic || Reap.names (get record "conflicts") != conflicts then
-        throw (IO.userError changedSet)
-      let merged ← mergeCommit (← resolvedTree head automatic conflicts) head earlier
-      advanceToMerge head merged
-      head := merged
+    let earlier := text (get record "remote")
+    let same := get record "run" == .str run && get record "step" == .str step && get record "source" == .str head
+    let current ← if same && (← ancestor earlier remote) then do
+        let (automatic, conflicts, _) ← automaticMerge head earlier
+        pure (if recordedTree record automatic == automatic && Reap.names (get record "conflicts") == conflicts
+          then some (automatic, conflicts) else none)
+      else pure none
+    match current with
+    | none =>
       previous := none
-      refreshed := true
-  if previous.isNone && (← ancestor remote head) then
-    if refreshed then removeIfPresent checkpoint
-    return none
-  let legacy : Option Conflict ← match previous with
-    | some record => pure (some { source := text (get record "source"), remote := text (get record "remote"),
-                                  conflicts := Reap.names (get record "conflicts") })
-    | none => if refreshed then pure none else failedConflict run step
-  let published ← match previous, legacy with
-    | none, some found => ancestor found.source remote
-    | _, _ => pure false
+      removeIfPresent checkpoint
+    | some (automatic, conflicts) =>
+      if earlier != remote then
+        let merged ← mergeCommit (← resolvedTree head automatic conflicts) head earlier
+        advanceToMerge head merged
+        head := merged
+        previous := none
+        removeIfPresent checkpoint
+  if previous.isNone && (← ancestor remote head) then return
   let mut merged := remote
-  let mut taken := false
-  if !(previous.isNone && (← ancestor head remote) && (legacy.isNone || published)) then
-    if published then return legacy.map (·.source)
-    if legacy.any fun found => found.source != head || found.remote != remote then
-      throw (IO.userError "The local or remote revision differs from the original failed conflict occurrence.")
+  if previous.isSome || !(← ancestor head remote) then
     let (automatic, conflicts, _) ← automaticMerge head remote
-    if legacy.isSome && conflicts.isEmpty then throw (IO.userError "The recorded conflict no longer exists.")
     if conflicts.isEmpty then
       merged ← mergeCommit automatic head remote
+    else if previous.isSome then
+      merged ← mergeCommit (← resolvedTree head automatic conflicts) head remote
     else
-      let stale := match previous, legacy with
-        | some record, _ => recordedTree record automatic != automatic || Reap.names (get record "conflicts") != conflicts
-        | none, some found => found.conflicts != conflicts
-        | none, none => false
-      if stale then throw (IO.userError changedSet)
       let record := Json.mkObj [("run", .str run), ("step", .str step), ("source", .str head), ("remote", .str remote),
         ("tree", .str automatic), ("conflicts", toJson conflicts)]
       IO.FS.writeFile checkpoint (dumps record ++ "\n")
-      merged ← mergeCommit (← resolvedTree head automatic conflicts) head remote
-      taken := true
+      throw (IO.userError (s!"The branch at {head} and the remote main at {remote} conflict in {quoted conflicts}. "
+        ++ s!"Stage these paths with the content of both versions, then: speckit-flow resume {run}"))
   advanceToMerge head merged
-  if taken || refreshed then removeIfPresent checkpoint
-  return none
+  removeIfPresent checkpoint
 
 partial def followed (replaced : List Json) (commit : Json) : Json :=
   match replaced.find? fun row => get row "replaced" == commit with
@@ -2033,8 +1983,10 @@ def replaceUnit (run step : String) (extra : Array (String × Option String)) : 
   let ownMerge := parents.length == 2 && parents.head? == some unit
     && (← git ["show", "-s", "--format=%s", head]) == "Merge remote main"
   if head != unit && !ownMerge then
-    throw (IO.userError (s!"The commit {head} above the unit commit {unit} of run {run} contains the failing unit, " ++
-      s!"so neither this run nor the owner of {head} can publish until that owner removes {head} from above the unit."))
+    let subject ← git ["show", "-s", "--format=%s", unit]
+    discard <| commitPaths (s!"Correct \"{subject}\"\n\nThe checks of the push refused {unit}. Commits of others are above it, so this " ++
+      s!"correction follows them.\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n") inside none extra
+    return
   let index ← absolute (← git ["rev-parse", "--git-path", "speckit-unit-index"])
   let delta := index ++ ".patch"
   let env : Array (String × Option String) := #[("GIT_INDEX_FILE", some index)]
@@ -2100,10 +2052,13 @@ def guardCommit : IO Unit := do
   if step.startsWith "git-push-" then
     let (active, _) ← activeStage "push"
     let unit ← recordedUnit active step (← stateOf active)
-    let replacing ← match unit with
-      | some commit => pure ((← git ["rev-parse", "HEAD"]) == (← git ["rev-parse", commit ++ "^"]))
+    let correcting ← match unit with
+      | some commit => do
+        let head ← git ["rev-parse", "HEAD"]
+        pure (head == (← git ["rev-parse", commit ++ "^"]) || (head != commit && (← ancestor commit head)))
       | none => pure false
-    if !replacing then throw (IO.userError "A push step commits only the replacement of its run's unit commit.")
+    if !correcting then
+      throw (IO.userError "A push step commits only the correction of its run's unit commit: in its place, or above the commits of others.")
   else
     discard <| activeStage "commit"
   if (← git ["symbolic-ref", "--short", "HEAD"]) != "main" then
@@ -2277,15 +2232,12 @@ def execute (operation : String) : IO Unit := do
   replaceUnit run step extra
   let attempt := runs / run / "push-attempt.json"
   IO.FS.writeFile attempt (dumps (Json.mkObj [("step", .str step)]) ++ "\n")
-  let revision ← match ← mergeIncoming url run step with
-    | some published => pure published
-    | none =>
-      let revision ← git ["rev-parse", "HEAD"]
-      if !(← ancestor revision "FETCH_HEAD") then
-        match ← attachedRepository url with
-        | none => visible ["git", "push", remote, "HEAD:refs/heads/main"] extra
-        | some attached => requestPlatformPush run remote url revision attached extra
-      pure revision
+  mergeIncoming url run step
+  let revision ← git ["rev-parse", "HEAD"]
+  if !(← ancestor revision "FETCH_HEAD") then
+    match ← attachedRepository url with
+    | none => visible ["git", "push", remote, "HEAD:refs/heads/main"] extra
+    | some attached => requestPlatformPush run remote url revision attached extra
   discard <| git ["fetch", url, "refs/heads/main"]
   if !(← ancestor revision "FETCH_HEAD") then
     throw (IO.userError s!"git merge-base --is-ancestor {revision} FETCH_HEAD returned exit status 1")

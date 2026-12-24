@@ -46,23 +46,21 @@ done
 repository=$(field .subject.repository)
 revision=$(field '.subject.revision // empty')
 base=$(field '.facts.base // empty')
-if [ "$(field .subject.phase)" = contribution ]; then
-  git init -q --bare ../candidate
-  candidate() { git -C ../candidate "$@"; }
-  candidate remote add origin "https://github.com/$repository"
-  candidate fetch -q origin "${revision:-HEAD}"
-  revision=${revision:-FETCH_HEAD}
-  base=${base:-$revision}
-  field '.facts.commits[]' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
-  field '.facts.others[]' | while read -r commit; do
-    candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
-  done > others.txt
-  candidate archive "$base" | tar -x -C before
-  candidate archive "$revision" | tar -x -C after
-  find before after -type l -delete
-  find before after \( -name opencode.json -o -name opencode.jsonc -o -name .opencode -o -name AGENTS.md \
-    -o -name CLAUDE.md \) -prune -print | while read -r config; do mv "$config" "$config.candidate"; done
-fi
+git init -q --bare ../candidate
+candidate() { git -C ../candidate "$@"; }
+candidate remote add origin "https://github.com/$repository"
+candidate fetch -q origin "${revision:-HEAD}"
+revision=${revision:-FETCH_HEAD}
+base=${base:-$revision}
+field '.facts.commits[]?' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
+field '.facts.others[]?' | while read -r commit; do
+  candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
+done > others.txt
+candidate archive "$base" | tar -x -C before
+candidate archive "$revision" | tar -x -C after
+find before after -type l -delete
+find before after \( -name opencode.json -o -name opencode.jsonc -o -name .opencode -o -name AGENTS.md \
+  -o -name CLAUDE.md \) -prune -print | while read -r config; do mv "$config" "$config.candidate"; done
 field '.subject.authority[]' | while read -r locator; do
   if [[ $locator =~ ^https://github.com/(dzackgarza/[A-Za-z0-9._-]+/issues/[0-9]+)([^0-9].*)?$ ]]; then
     place=${BASH_REMATCH[1]}
@@ -84,8 +82,15 @@ field '.earlier[]' | while read -r earlier; do
   done
 done
 cp "$here/opencode.json" opencode.json
-prompt=$here/contribution.md
-if [ "$(field .subject.phase)" != contribution ]; then prompt=$here/policies.md; fi
+prompt=../prompt.md
+if [ "$(field '.subject.policies | length')" != 0 ]; then
+  cat "$here/policies.md"
+elif [ "$(field .subject.phase)" = contribution ]; then
+  cat "$here/contribution.md"
+else
+  rm -r after contribution.patch others.txt
+  cat "$here/document.md" "$here/$(field .subject.phase).md"
+fi > "$prompt"
 
 models=(opencode/big-pickle opencode/deepseek-v4.1-flash-free opencode/nemotron-3.5-super-vl-free)
 last() { jq -rs --arg type "$1" "[.[] | select(.type == \$type) | $2] | last // \"\"" "$3"; }
