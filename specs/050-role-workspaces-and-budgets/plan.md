@@ -4,7 +4,7 @@
 
 ## Summary
 
-Two pushes. `v1.1a` lets a task wait for a published task of another repository, completes the budget mechanism in the Lean program `flow` and installs the watch timer. `v1.1b` adds the role table with three Python programs that read it: `roles.py`, `check_role_diff.py` and `protect.py`.
+Three pushes. `v1.1p` lets a task wait for a published task of another repository; it is pushed alone because tasks of other repositories wait for it. `v1.1a` completes the budget mechanism in the Lean program `flow` and installs the watch timer. `v1.1b` adds the role table with three Python programs that read it: `roles.py`, `check_role_diff.py` and `protect.py`.
 
 ## Technical context
 
@@ -24,7 +24,7 @@ Two pushes. `v1.1a` lets a task wait for a published task of another repository,
 | `just test-file FILE [case]` | one Python test file within 60 seconds |
 
 - `flow` serves all repositories, so a change is live for every enrolled repository when the owner's checkout of `ai` is updated and built.
-- These files execute the workflows themselves. The global instructions exempt their editing from a workflow run: the integration role edits, runs the acceptance named in the record, commits with the checked task box and pushes when the last task of the milestone part is committed.
+- These files execute the workflows themselves. A unit runs in an `owner-sdd` run bound to it; its native commit runs the private acceptance recipe of its milestone part (`_accept-050-t008` for T008), and the push follows the last unit of the milestone part.
 - Tests are `unittest` classes in `scripts/tests/` and `spec-kit/workflows/`. Git remotes in tests are bare repositories in a temporary directory; the GitHub API is the local server of `scripts/tests/github_api.py`.
 
 ## Design

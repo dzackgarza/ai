@@ -3,10 +3,10 @@
 The tasks below are the authority for the work of this feature. The first list was rendered from the records in [records/](records/), which hold the full text of each task. Boxes and evidence are changed by the workflow only; ids are never reused. The [roadmap](https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/roadmap.md) lists the milestones of all versions, and [plan/milestones.tsv](https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/plan/milestones.tsv) has one row for each milestone with its title, its features and its task counts. The repository is pushed after the last task of each `## Milestone` section, when `just test-push` has passed, and at no other point.
 
 <!-- itree-task-document:v1:start -->
-## Milestone v1.1a: Used hours are measured and an overrun leads to replanning
-Deliverable: A command that prints the planned and used hours of every milestone and running task of several checkouts, a refusal of further work in a milestone that passed its sum, and a timer that reports both.
-Inspect: speckit-flow budget ~/ws/*/* prints one row for each milestone and each bound unit; git log -1 --format=%B of a landed unit shows its Spec-Kit-Budget trailer; systemctl --user list-timers budget-watch.timer shows the next run. A person sees from the planned and the used hours which milestone must be split or replanned
-Acceptance: just _accept-050-v1-1a
+## Milestone v1.1p: A unit binds while another waits for a task of another repository
+Deliverable: speckit-flow binds the units of a checkout whose task lists name tasks of other repositories; a unit whose prerequisite is not checked on main there waits and is named, and the other units are not stopped.
+Inspect: in a clone of lean-categories at main, speckit-flow start specs/010-public-api-functorial-transport:T040 goes on to its next stage, and speckit-flow start specs/010-public-api-functorial-transport:T024 names dzackgarza/ai-review-ci#589:T009 while that box is empty on ai-review-ci main; neither prints local providers. A person sees from the named prerequisite which repository must publish first
+Acceptance: just _accept-050-t008
 
 ### Unit 1: T008
 Paths: spec-kit/workflows/formal/Tasks.lean, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitOrder.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
@@ -20,12 +20,17 @@ Budget: 4h
     description = "Bind a task whose prerequisite is published by another repository. Role: integration. Agent: frontier. Proves: work in one repository starts exactly when the work that it needs in another one is published. Full text: [records/v1.1.md](records/v1.1.md), section T008."
     acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ for case in test_foreign_prerequisite_waits_until_published \\\n    test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first \\\n    test_unknown_foreign_prerequisite_waits_and_is_named \\\n    test_foreign_prerequisite_without_network \\\n    test_invalid_prerequisite_stops_task_publication; do\n    just test-task-bound-commits TaskBoundCommitTest.$case || break; done\n...\nOK\n```\nThe word `OK` is printed five times. In a clone of `lean-cas-dsl-leaf-contracts` at `main`, `speckit-flow bind` on a new run for feature 002 binds a unit or names an unpublished prerequisite in the form above, and does not print `local providers`."
 
+## Milestone v1.1a: Used hours are measured and an overrun leads to replanning
+Deliverable: A command that prints the planned and used hours of every milestone and running task of several checkouts, a refusal of further work in a milestone that passed its sum, and a timer that reports both.
+Inspect: speckit-flow budget ~/ws/*/* prints one row for each milestone and each bound unit; git log -1 --format=%B of a landed unit shows its Spec-Kit-Budget trailer; systemctl --user list-timers budget-watch.timer shows the next run. A person sees from the planned and the used hours which milestone must be split or replanned
+Acceptance: just _accept-050-v1-1a
+
 ### Unit 2: T003
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/SpeckitLanes.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T003 id = "T003"
     order = 1
-    prerequisites = ["T008"]
+    prerequisites = []
     requirements = ["FR-001", "FR-002", "SC-001"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
@@ -66,7 +71,7 @@ Paths: spec-kit/workflows/roles.py, spec-kit/workflows/roles.toml, spec-kit/work
 Budget: 4h
 - [ ] T004 id = "T004"
     order = 4
-    prerequisites = ["T007"]
+    prerequisites = []
     requirements = ["FR-006", "FR-007", "FR-008", "SC-003"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []

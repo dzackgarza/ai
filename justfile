@@ -146,6 +146,13 @@ test-native-unit-acceptance:
         esac
         exit 0
     fi
+    if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
+        case "$tasks" in
+            T008) just _accept-050-t008 ;;
+            *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
+        esac
+        exit 0
+    fi
     [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
     case "$tasks" in
         T001) just _accept-049-t001 ;;
@@ -159,6 +166,32 @@ test-native-unit-acceptance:
         T010) just _accept-049-t010 ;;
         *) printf 'No fixed acceptance for feature 049 unit %s\n' "$tasks" >&2; exit 1 ;;
     esac
+
+[private]
+_accept-050-t008:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/T008-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    run_case workflow-definitions just check-workflow-definitions
+    run_case waits-until-published just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_waits_until_published
+    run_case later-unit-does-not-stop-first just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first
+    run_case unknown-waits-and-is-named just test-task-bound-commits TaskBoundCommitTest.test_unknown_foreign_prerequisite_waits_and_is_named
+    run_case without-network just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_without_network
+    run_case invalid-prerequisite-stops-publication just test-task-bound-commits TaskBoundCommitTest.test_invalid_prerequisite_stops_task_publication
 
 [private]
 _accept-000-t004:
