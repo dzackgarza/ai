@@ -1,0 +1,151 @@
+# Feature Specification: Role workspaces, budgets and role checks for multi-repository work
+
+**Feature Directory**: `specs/050-role-workspaces-and-budgets`
+
+**Status**: Draft
+
+**Input**: The requirements register of cas-dsl ([owner-requirements.md](https://github.com/dzackgarza/cas-dsl/blob/main/docs/owner-requirements.md)), entries R12 to R15 (size limits, pushes and overruns) and R40 to R44 (separate working areas, tests that no worker can change).
+
+## Problem and design rationale
+
+One mathematical system is developed in four repositories: `cas-dsl` (the kernel and its test suite), `lean-categories` (the formal mathematics), `lean-cas-dsl-leaf-contracts` (the contract between kernel and implementations) and `lean-cas-dsl-leaves` (the implementations). Six roles work on it: formalization, contract, test, leaf, core and integration. Each role must work from its own inputs only, and no role may change what another role owns.
+
+All repositories belong to one GitHub account. Three needs follow:
+
+1. A worker is started in a checkout that holds only what its role needs.
+2. A commit that changes files of another role is refused or reported.
+3. A task or milestone that runs past its budget is noticed soon and planned again.
+
+### What exists already
+
+The third need is mostly met by the program `flow`, which is written in Lean in `spec-kit/workflows/formal/`. `git-stage.py` and `scripts/speckit-flow` only start it. The feature adds only what is missing.
+
+| Capability | State |
+| --- | --- |
+| A unit declares at most 4 hours, a milestone at most 48 hours; publication of a larger list is refused | exists: `Stage.milestones` and `Stage.checkMilestones` in `spec-kit/workflows/formal/Stage.lean` |
+| Each milestone declares its deliverable, how a person inspects it and its acceptance recipe | exists: same functions |
+| One commit per unit; the push waits until the last unit of the milestone is committed | exists: `Stage.heldMilestone` |
+| A bound unit that passes its budget is shown as `over_budget`; its worker submits `task_too_large`; a fresh planner splits it | exists: `SpeckitStart.describe`, the `await-decomposition` gate, `decompose.yml` |
+| A unit handed to a worker twice without progress is listed as `stalled` | exists: `SpeckitLanes.lane` |
+| Time in which a unit was blocked or nobody worked on it is not counted as work | missing: `SpeckitStart.describe` compares the wall time since binding |
+| The hours that a task used are recorded where the next planner can read them | missing: `Stage.closeUnit` deletes `binding.json` when the unit lands and writes no hours to `units.jsonl` |
+| A milestone whose used hours pass its sum stops before its next unit | missing: the runbook states the rule and no code checks it |
+| A bound unit on which nothing has happened for an hour is visible | missing |
+| Someone is told of these states without asking for them | missing |
+| A task waits for a task of another repository | missing: `Tasks.validate` refuses the whole checkout when a list names such a task |
+
+### Selected and rejected designs
+
+| Question | Selected | Rejected |
+| --- | --- | --- |
+| Where used hours are kept | A trailer `Spec-Kit-Budget:` on the unit's own commit. It is published with the work, cannot be separated from it and needs no path exception. | A table in this repository: a second commit for each task in another repository, and conflicts between parallel roles. |
+| What happens at an overrun | One number for each task and each milestone. A task past its number is handed back and split. A milestone past its sum is planned again from the first unfinished unit. | Grace factors of 1.25, 1.5 or 2. A tolerance is a second, hidden budget, and it delays the replanning that the number exists to trigger. |
+| How the role of a commit is known | From the record of the task whose box the commit checks, read at the parent commit | A trailer that the worker writes: the worker could name any role. |
+| Where the role check runs | In the shared commit step, in the shared CI guard and in the hourly watch, always from this repository | A copy of the script in each repository: five copies to keep equal, each editable by the workers that it checks. |
+| How a role is kept from other files | A sparse checkout, a push key for its own repository only, and the role check on each commit | Private repositories: the owner publishes this work, and one account can read all of its repositories anyway. |
+
+### Limits of this design
+
+A sparse checkout prevents accidental reading. It does not make a public file unreadable: `git show origin/main:tests/...` works in any clone. A process that holds the account's token can remove a ruleset, add a key or push to any repository. The feature therefore separates roles by default and detects departures; it does not claim to imprison a worker. What protects the test suite in the presence of such a worker is stated in the cas-dsl document [protection-and-audit.md](https://github.com/dzackgarza/cas-dsl/blob/main/specs/001-categorical-research-language/architecture/protection-and-audit.md).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - An overrun is noticed and leads to replanning (Priority: P1)
+
+A coordinator runs one command and sees, for each open task and each milestone, the planned and used hours and whether something needs replanning.
+
+**Independent Test**: In a temporary repository with a two-unit milestone, bind a unit, move its recorded times, and read `speckit-flow budget`.
+
+**Acceptance Scenarios**:
+
+1. **Given** a unit of 2 hours bound 3 hours ago and blocked for 1.5 of them, **When** `speckit-flow next RUN` runs, **Then** it reports 1.5 used hours and no `over_budget`.
+2. **Given** a unit that lands after 2.4 hours of a 3 hour budget in milestone `v1.4`, **When** its commit is made, **Then** the commit message ends with the trailer `Spec-Kit-Budget: v1.4 2.4h/3h` among the workflow's trailers.
+3. **Given** a milestone of 5 hours whose landed units used 5.2 hours and that has an unfinished unit, **When** `speckit-flow bind RUN` runs, **Then** it refuses, names the milestone and both numbers, and names the replanning command.
+4. **Given** a bound unit without any change for 60 minutes, **When** `speckit-flow list` runs, **Then** its entry has `idle_since` with the time of the last change, and `speckit-flow budget` prints its state `idle`.
+5. **Given** a unit whose prerequisite is an open task in another repository, **When** `speckit-flow bind RUN` runs, **Then** it refuses and names that task; after the task is checked on `main` there, the same command binds the unit.
+
+### User Story 2 - A worker starts in the working area of its role (Priority: P1)
+
+The integration role materializes a role's working area with one command and starts the worker there.
+
+**Independent Test**: Materialize every role from local fixture repositories and list the files.
+
+**Acceptance Scenarios**:
+
+1. **Given** the role `core`, **When** `roles.py materialise --role core --task T197 --root DIR` runs, **Then** `DIR/core/cas-dsl` has no `tests/` directory and `DIR/core/ROLE.md` holds the instructions of the role.
+2. **Given** any role, **When** its working area is materialized, **Then** `DIR/<role>/catalogue` holds the category catalogue and a push from there fails.
+3. **Given** the role `leaf`, **When** its working area is materialized, **Then** no checkout of `cas-dsl` exists below `DIR/leaf`, and the only part of `lean-categories` is the catalogue.
+4. **Given** the role `test` and a built `cas-elaborator`, **When** the working area is materialized with `--reader`, **Then** `DIR/test/bin/cas-elaborator` parses a statement file, and no file of `CasElaborator/` exists below `DIR/test`.
+5. **Given** the role `core`, **When** its working area is materialized and `just leaves` has run, **Then** no Python source of a backend exists below `DIR/core`.
+
+### User Story 3 - A commit outside its role is refused (Priority: P1)
+
+A worker of one role stages a file of another role. The commit step refuses the commit and names the file. If the commit is made with hooks and workflow bypassed, the same check reports it after the push.
+
+**Independent Test**: In a temporary repository with records for a core and a test task, commit allowed and forbidden files, then run the check on the index and on the range.
+
+**Acceptance Scenarios**:
+
+1. **Given** a task with `Role: core`, **When** its commit contains `tests/core/a.cas`, **Then** the check prints `role core may not change tests/core/a.cas` and exits with status 1.
+2. **Given** a commit that checks no task box and changes `CasElaborator/Runtime.lean`, **When** the check runs on the range, **Then** it prints `role integration may not change CasElaborator/Runtime.lean`.
+
+### User Story 4 - A key and two rulesets limit what a role can push (Priority: P2)
+
+Each worker pushes with a deploy key for its own repository. Rulesets refuse a forced push of `main` and a moved or deleted tag of a suite or release.
+
+**Independent Test**: `protect.py check` reads the live settings, and `protect.py probe` tries the refused operations on a branch and a tag that exist only for this purpose.
+
+### Edge Cases
+
+- A unit that is blocked when it is split, or a run whose unit was bound before this feature: a missing time field counts as no pause.
+- A task that a decomposition created has no record of its own. It takes the role of the task that its description names after the word `from`.
+- A commit that completes no task has the default role of its repository: integration in `cas-dsl`, formalization in `lean-categories`, contract in the contract repository and leaf in the leaves repository.
+- A merge commit is not checked itself; the commits that it brings in are.
+- The catalogue does not exist in a revision of `lean-categories` older than the one that adds it. The materialization reads `main`.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: The used hours of a bound unit MUST be the time since binding, minus the intervals in which its run was blocked, minus the idle intervals that a `speckit-flow` command observed. An idle interval is at least 60 minutes without a change of a file of the working tree, of the index or of the run directory.
+- **FR-002**: The commit of a unit that has a budget MUST carry the trailer `Spec-Kit-Budget: <milestone> <used>h/<planned>h`, with one decimal for the used hours.
+- **FR-003**: `speckit-flow bind` MUST refuse a unit of a milestone whose landed and running units have used more hours than the sum of its budgets. The refusal MUST name the milestone, both numbers and the command that starts the replanning.
+- **FR-004**: `speckit-flow budget [CHECKOUT ...]` MUST print one row for each milestone and for each bound unit of the named checkouts, and MUST exit with status 1 when a row is `over` or `idle`. Milestones of different checkouts with the same number, with or without letters at the end of the label, MUST be summed.
+- **FR-005**: A timer on the owner's host MUST run the budget report every 30 minutes and MUST post each new finding once, as a comment on the issue that owns the run.
+- **FR-006**: `roles.py` MUST materialize and check the working area of each of the six roles from one table, `roles.toml`.
+- **FR-012**: A working area MUST NOT contain the source of a component that its role may not read. A program built from such a component MAY be given to it: `cas-peer` to the leaf role, `cas-elaborator` to the test role, the compiled leaf package to the core role.
+- **FR-007**: The working area of every role MUST contain the category catalogue as a read-only checkout.
+- **FR-008**: Every materialized checkout MUST have exactly one remote, the push key of its role, and `speckit.nativeGit` set to `true`.
+- **FR-009**: `check_role_diff.py` MUST refuse a commit whose changed paths are outside the paths of its role. It MUST derive the role from the task record at the parent commit, and MUST refuse a commit that changes the role in an existing task record.
+- **FR-010**: The native commit step MUST run the role check for each repository that `roles.toml` names, before it creates the commit.
+- **FR-014**: The replanning command of FR-003 MUST be admitted while the milestone is over its sum and has an unfinished unit, and at no other time. Its run MUST change the plan only.
+- **FR-011**: `protect.py` MUST create, check and export the deploy keys and the rulesets, MUST change nothing when they are already right, and MUST be able to show on a live repository that a forced push and a moved tag are refused.
+
+- **FR-013**: The task graph MUST accept a prerequisite in another repository. The prerequisite is met when its box is checked in a task list on `main` of that repository. An unmet one, and one that no task list there has, MUST stop the binding of the unit that names it and of no other unit, and the refusal MUST name it in full.
+
+### Key Entities
+
+- **Role**: a name, the repositories that it receives, the sparse patterns, the paths that it may write in each repository and its push key.
+- **Task record**: the section `## T<number>:` in `specs/<feature>/records/<milestone>.md` with a `Role:` line.
+- **Used hours**: defined in FR-001.
+
+## Success Criteria *(mandatory)*
+
+- **SC-001**: For a milestone that spans four checkouts, one command prints its planned and used hours, and the used hours equal the sum over the trailers of its commits.
+- **SC-002**: A task or milestone that passes its budget, and a unit without activity for one hour, each lead to a comment on the owning issue within 90 minutes.
+- **SC-003**: A worker of each role can be started from the output of one command, and the listing of its working area contains no file that the role table excludes.
+- **SC-004**: For each role, one commit with an allowed path passes and one with a forbidden path is refused, before the commit and in the range check.
+- **SC-005**: On each of the four repositories a forced push to a protected branch and the move of a protected tag are refused by GitHub.
+- **SC-006**: In each of the four repositories the first unit of a task list can be bound although later units name tasks of other repositories.
+
+## Already in place
+
+These were part of the first outline of this feature. They exist, so no task builds them, and their task numbers are not used again.
+
+- **T001**, push control per unit: `Stage.heldMilestone` lets the push happen only when the milestone's last unit is committed. The records of the four repositories therefore have no field that asks for a push.
+- **T002** was never assigned.
+
+## Assumptions
+
+- The integration role runs on the owner's host, where the account is signed in to `gh`.
+- Records and task lists use the format of "Milestones and budgets" in `spec-kit/workflows/README.md`.
