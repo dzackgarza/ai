@@ -31,6 +31,7 @@ def initial (seen : Json) : Json :=
   if place == .null || get work "kind" != .str "initial-implementation" then
     unknownOwner "parent, holder, native occurrence or operation contract is unknown"
   else if get progress "result" != .null || get progress "blocker" != .null then declared
+  else if get progress "state" == .str "ended" then reclaim (get place "recovery") progress
   else if job != .null then
     if !(get job "session_id" == get place "holder" && get job "run" == get place "run"
         && get job "occurrence" == get place "occurrence" && get job "operation" == get work "advance") then
