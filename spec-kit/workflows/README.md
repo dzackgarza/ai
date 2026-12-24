@@ -1760,7 +1760,7 @@ and exits; the next pass continues from its state file, from GitHub and from
 | Put the files on `unit/NUMBER/TASK` | the pass | only the paths of the unit are taken |
 | Check | the `Units` workflow of the repository, with [open_units_check.py](../../scripts/open_units_check.py) | statements unchanged, no `sorry`, no new axiom, only the unit's files, the unit's commands pass |
 | Review | an OpenMath agent on a model that wrote no part of the unit; two of different models when the writer is not known | `accept` or `reject` with findings, read by the pass from the reviewer's chat |
-| Return a failure | the pass | the output or the findings go to the writer; after repeated failure to another model |
+| Return a failure | the pass | the output or the findings go to the writer; after repeated failure, or when the writer itself reports the unit as incomplete, to another model |
 | Land | the `Units` workflow | the same checks on the current main, an accepting review of exactly that commit, and a comparison of each new commit with the reviewed one |
 | Recover a stopped agent | the pass | an agent that is idle without an answer, or silent for hours, counts as a failure |
 | A unit that no model can write | the pass opens an issue in the repository | every model failed, or two models report a false statement |

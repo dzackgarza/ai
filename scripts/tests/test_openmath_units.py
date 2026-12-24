@@ -172,6 +172,16 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertNotEqual(about[2][0], FIRST)
         self.assertEqual([told for _, told in about], [False, True, True])
 
+    def test_an_incomplete_unit_goes_to_another_model_with_the_report(self) -> None:
+        def writes(model: str, task: str, turn: int) -> tuple[str, str]:
+            return ("incomplete", "sorry") if model == FIRST and task == "005/T1" else ("complete", "rfl")
+
+        agents = Agents(writes, accepts)
+        self.steps(agents, 16)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        about = [m for m, text in agents.sent if "Review" not in text and "005/T1" in text]
+        self.assertEqual((about.count(FIRST), len(about)), (1, 2))
+
     def test_a_finding_of_the_reviewer_goes_back_to_the_writer(self) -> None:
         asked = []
 

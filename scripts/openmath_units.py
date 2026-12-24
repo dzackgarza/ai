@@ -32,8 +32,10 @@ an issue for each unit that got there without its landing.
 Every attempt, refusal and verdict goes with its full text to the branch `unit-records`, and
 every commit that was tried stays under `refs/attempts/`.
 
-A failure goes back to its writer with the output. A model that failed twice on a unit is
-replaced by the next one, because a third try of the same model mostly repeats the second.
+A failure of a check goes back to its writer with the output. A model that failed twice on a unit
+is replaced by the next one, because a third try of the same model mostly repeats the second. A
+writer that reports the unit as incomplete is not asked again: the next model gets its files and
+its report.
 When every model has failed, or two of them report that the statement is false, the unit is
 `parked` and an issue asks for a repair of its record. Every unit moves alone, so a bad one
 holds up only the units that need it.
@@ -134,7 +136,7 @@ The names, types and statements in the record are fixed, because later units use
 
 Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section.
 {before}
-End your last message with a block of this form. `status` is `complete` when every command of "Check" passed, `false-statement` when you have a counterexample or a type error in the text of the record itself, and `incomplete` otherwise; `report` has the error or the counterexample.
+End your last message with a block of this form. `status` is `complete` when every command of "Check" passed, `false-statement` when you have a counterexample or a type error in the text of the record itself, and `incomplete` otherwise; `report` has the error or the counterexample. `incomplete` is a normal result: the next agent continues from your files and your report, so the first error that you could not solve is worth more to it than a success that the checks refuse.
 
 ```json
 {{"{task}": {{"status": "complete", "report": ""}}}}
@@ -659,6 +661,11 @@ class Lane:
             entry.setdefault("disputes", {})[entry["writer"]] = report[:4000]
             entry["failures"][entry["writer"]] = TRIES
             self.fail(task, f"{entry['writer']} reports that the text of the record is false or does not compile:\n{report}")
+        elif status == "incomplete":
+            # The report is a result. The same agent is not asked again, because pressing it for a success
+            # teaches it to report one; another model starts from its files and its report.
+            entry["failures"][entry["writer"]] = TRIES
+            self.fail(task, f"{entry['writer']} reports that the unit is not complete:\n{report}")
         elif status != "complete" or problem:
             self.fail(task, problem or f"The writer reported that the unit is not complete:\n{report}", entry["writer"])
         else:
