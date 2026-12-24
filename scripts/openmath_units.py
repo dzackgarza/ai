@@ -114,6 +114,9 @@ SETTINGS = {
         # The recipes of the repository run the shared checks from ~/ai-review-ci. The check run clones their
         # main, and an older copy here refused units that the check run accepts. Its environment holds the
         # linters; without them the checks call npx, which this machine does not have.
+        # `ready` in `base` holds the pins whose packages are complete. The manifest alone does not show that: when
+        # the pins moved on a full disk, it was new and Mathlib was missing, and the agents began to compile it.
+        # The cache needs 8 GB for a new Mathlib, and the other projects' agents stop when the disk is full.
         # Lean writes a compiled module as a new file and never into the old one, so a workspace links the
         # compiled modules of `base` and copies only the small files that Lake writes in place.
         "prepare": r"""git -C ~/ai-review-ci pull -q --ff-only origin main && uv sync -q --frozen --no-dev --project ~/ai-review-ci
@@ -121,7 +124,10 @@ git sparse-checkout set --no-cone '/*' '!/build-timings/' '!/site/' '!/results/'
 git checkout -qf --detach origin/main && git clean -qfd
 mkdir -p .lake && ln -sfn ../../base/.lake/packages .lake/packages
 [ -d .lake/build ] || (here=$PWD/.lake && cd ../base/.lake && find build -type f -name '*.olean*' ! -name '*.hash' -print0 | xargs -0 cp -l --parents -t "$here" && find build -type f ! -name '*.setup.json' \( ! -name '*.olean*' -o -name '*.hash' \) -print0 | xargs -0 cp --parents -t "$here")
-cmp -s lake-manifest.json ../base/lake-manifest.json || flock ../base.lock sh -c 'cd ../base && git checkout -qf --detach origin/main && just cache'""",
+ready() { cmp -s lake-manifest.json ../base/.lake/ready; }
+ready || (flock 9; ready || (cd ../base && git checkout -qf --detach origin/main && MATHLIB_BUILD_STORE_MIN_FREE_GB=12 just cache && cp lake-manifest.json .lake/ready)) 9>../base.lock >../base.log 2>&1 || cat <<'END'
+This machine has no compiled Mathlib for the current pins (../base.log says why). Start no `lake build` and no `just cache`: they would compile Mathlib from its source, which fills the disk and stops every agent here. Run the commands of "Check" that need no Lean build. The check run on GitHub builds your files, and it decides; count the Lean commands as left to it and say so in `report`.
+END""",
     },
     "dzackgarza/ai": {
         "slots": 2,
