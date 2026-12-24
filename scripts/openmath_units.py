@@ -89,6 +89,7 @@ CHECKS = 8  # runs at the same time; the other workflows of the account need run
 TRIES = 2
 NOT_STARTED_AFTER = 900
 JOB_ENDS_WITHIN = 1800  # a chat can be idle while its own background job runs; the end of the job starts it again
+LOST_AFTER = 75 * 60  # a command of an agent ends within an hour; a longer silence means that the machine lost its result
 SILENT_AFTER = 3 * 3600  # an agent that runs longer than this is replaced
 RETRY_BROKEN_RUN = 3600
 
@@ -381,11 +382,27 @@ class GitHub:
         return json.loads(made)["html_url"]
 
 
+OPENINGS = tuple(text.split("{")[0] for text in (WRITE, REVIEW))
+
+
+def lost(row: dict, now: float) -> bool:
+    """Whether a chat counts as busy although nothing has happened in it for longer than a command can take."""
+    return row["state"] == "Busy" and now - row["last_at_ms"] / 1000 > LOST_AFTER
+
+
 class OpenMath:
     """The chats of the project, through the command line of openmath-status."""
 
     def __init__(self, project: str):
         self.project = project
+        self.refused: list[str] = []
+
+    def end_refused(self) -> None:
+        """End the chats of this program that the machine never started. Their messages went to other chats."""
+        while self.refused:
+            chat = self.refused.pop()
+            if self.transcript(chat)["asked"][0].startswith(OPENINGS):
+                self.stop(chat)
 
     def cli(self, *args: str, stdin: str | None = None) -> str:
         try:
@@ -396,7 +413,10 @@ class OpenMath:
 
     def states(self) -> dict[str, str]:
         rows = json.loads(self.cli("status", "--json"))
-        return {row["ref"]["session"]: row["state"] for row in rows if row["project_name"] == self.project}
+        rows = [row for row in rows if row["project_name"] == self.project]
+        # A full machine keeps the chat whose start it refused, and could still start it later.
+        self.refused = [row["ref"]["session"] for row in rows if lost(row, time.time()) and row["last_seq"] == 0]
+        return {row["ref"]["session"]: "Silent" if lost(row, time.time()) else row["state"] for row in rows}
 
     def new(self, text: str, model: str) -> str:
         got = json.loads(self.cli("new", self.project, "--stdin", "--model", model, "--effort", "high", "--json", stdin=text))
@@ -530,6 +550,7 @@ class Lane:
         for chat in {self.held[t]["review"]["chat"] for t in self.of("reviewing")}:
             self.each([chat], lambda chat: self.verdicts(chat, states))
         self.each(list(self.idle), self.stop_chat)  # the machine runs a limited number of agents
+        self.each([None], lambda _: self.agents.end_refused())
         self.start_runs()
         self.start_reviews()
         if not self.full:
@@ -678,7 +699,9 @@ class Lane:
                 return reply
             if self.now - since < NOT_STARTED_AFTER:
                 return None
-        if state in ("Idle", "gone", "Waiting") or self.now - since > SILENT_AFTER:
+        if state in ("Idle", "gone", "Waiting", "Silent") or self.now - since > SILENT_AFTER:
+            if state != "gone" and chat not in self.idle:
+                self.idle.append(chat)  # another agent gets the unit, so this one ends
             raise TimeoutError(f"The chat ended as {state} without an answer.")
         return None
 

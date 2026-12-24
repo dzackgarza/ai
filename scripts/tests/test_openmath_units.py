@@ -98,6 +98,9 @@ class Agents:
     def stop(self, chat: str) -> None:
         self.stopped.append(chat)
 
+    def end_refused(self) -> None:
+        pass
+
     def reply(self, chat: str) -> str:
         return self.chats[chat]["reply"]
 
@@ -272,6 +275,18 @@ class OpenMathUnitsTest(unittest.TestCase):
         lane.now = program.NOT_STARTED_AFTER + 1.0
         with self.assertRaises(TimeoutError):
             lane.ready_reply(chat, 0.0, states)
+
+    def test_an_agent_whose_command_was_lost_is_ended_and_replaced(self) -> None:
+        agents = Agents(proves, accepts)
+        lane = program.Lane(self.github, agents, self.state, 0.0)
+        chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
+        busy = {"state": "Busy", "last_at_ms": 0}
+        self.assertFalse(program.lost(busy, 3600))  # a command may take an hour
+        self.assertTrue(program.lost(busy, program.LOST_AFTER + 1))
+        self.assertFalse(program.lost({**busy, "state": "Idle"}, program.LOST_AFTER + 1))
+        with self.assertRaises(TimeoutError):
+            lane.ready_reply(chat, 0.0, {chat: "Silent"})
+        self.assertEqual(lane.idle, [chat])
 
     def test_a_message_without_the_block_is_not_the_answer_while_a_job_can_run(self) -> None:
         agents = Agents(proves, accepts)
