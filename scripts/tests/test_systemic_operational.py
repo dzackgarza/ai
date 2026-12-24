@@ -1,6 +1,4 @@
 import fnmatch
-import importlib.machinery
-import importlib.util
 import json
 import os
 import re
@@ -62,15 +60,6 @@ def git(project, *args):
         check=True,
     )
     return result.stdout.strip()
-
-
-def load_module(name, path):
-    loader = importlib.machinery.SourceFileLoader(name, str(path))
-    spec = importlib.util.spec_from_loader(name, loader)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    loader.exec_module(module)
-    return module
 
 
 def resolve(permissions, action, resource):
@@ -224,10 +213,9 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             blocked = migration((LEGACY_ROOTS[0], LEGACY_ROOTS[0]), 1)
             self.assertEqual(blocked["kind"], "preserve-legacy-migration")
 
-            installer = load_module(
-                "install_delivered_source_operational",
-                REPOSITORY / "scripts/install-delivered-source",
-            )
+            installable = set(json.loads(subprocess.check_output(
+                [str(REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"), "install", "scoped"], text=True,
+            )))
             tasks_text = (REPOSITORY / "specs/049-systemic-issue-investigation/tasks.md").read_text()
             delivered = set()
             for paths_line in re.findall(r"### Unit [1-7]: T00[1-7]\nPaths: ([^\n]+)", tasks_text):
@@ -244,7 +232,7 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
                     "scripts/tests/test_publication_config_boundary.py",
                 )
             )
-            self.assertTrue(delivered <= installer.SCOPED, sorted(delivered - installer.SCOPED))
+            self.assertTrue(delivered <= installable, sorted(delivered - installable))
 
             continued = initial(state="running", repeated=True)
             self.assertEqual(continued["kind"], "reclaim-exhausted")
@@ -298,7 +286,8 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             self.assertNotIn("none_due", orchestrator_graph)
             self.assertNotIn("low_disk", orchestrator_graph)
             self.assertNotIn("low_disk", coordinate_graph)
-            self.assertIn("environment_failure", coordinate_graph)
+            coordination = (REPOSITORY / "spec-kit/workflows/formal/Coordinate.lean").read_text()
+            self.assertIn("environment_failure", coordination)
             workflows_readme = (REPOSITORY / "spec-kit/workflows/README.md").read_text()
             self.assertIn("systemic-investigation", workflows_readme)
             self.assertIn("repository-issue-cycle.timer", workflows_readme)

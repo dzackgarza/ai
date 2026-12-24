@@ -107,6 +107,11 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             remote = top / "remote.git"
             candidate = primary if clean_primary else top / "candidate"
             self.command("git", "init", "-q", "-b", "main", cwd=primary)
+            binary = primary / "spec-kit/workflows/formal/.lake/build/bin/flow"
+            binary.parent.mkdir(parents=True)
+            binary.symlink_to(ROOT / "spec-kit/workflows/formal/.lake/build/bin/flow")
+            with (primary / ".git/info/exclude").open("a") as exclude:
+                exclude.write("\nspec-kit/workflows/formal/.lake/\n")
             self.command("git", "config", "user.name", "Fixture", cwd=primary)
             self.command(
                 "git", "config", "user.email", "fixture@example.invalid", cwd=primary

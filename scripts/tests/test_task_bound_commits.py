@@ -1771,13 +1771,15 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, (result.stderr, state))
         self.git("fetch", "-q", "origin")
         published = self.git("rev-parse", "origin/main")
-        source = (REPOSITORY / "scripts/install-delivered-source").read_text()
-        installer = {"__name__": "install_delivered_source"}
-        exec(compile(source, "install-delivered-source", "exec"), installer)
-        recorded = json.loads((run / "state.json").read_text())
-        changes = installer["attributable"](self.workspace, recorded, published)
+        flow = REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"
+        attributed = subprocess.run(
+            [str(flow), "install", "attributable", str(self.workspace), run.name, published],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(attributed.returncode, 0, attributed.stderr)
+        changes = json.loads(attributed.stdout)
         self.assertEqual(
-            changes["lint/a.txt"], [(self.git("rev-parse", f"{unit}^"), published)]
+            changes["lint/a.txt"], [[self.git("rev-parse", f"{unit}^"), published]]
         )
 
     def test_push_check_correction_refuses_a_commit_above_the_unit(self):

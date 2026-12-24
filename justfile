@@ -489,7 +489,7 @@ install:
     #!/usr/bin/env bash
     set -euo pipefail
 
-    if python3 "{{ justfile_directory() }}/scripts/install-delivered-source" "{{ repo }}"; then
+    if sh "{{ justfile_directory() }}/scripts/install-delivered-source" "{{ repo }}"; then
         exit 0
     else
         result=$?
