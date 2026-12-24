@@ -328,6 +328,10 @@ that all is well.
    an agent invents for one workflow repeats the mistakes that they removed. If no standard one
    fits, say which you looked at and what is missing.
 
+The answers to 2 and 3 are also declared in the definition, as the
+[conduct](../spec-kit/workflows/README.md#authoring-workflows) of the gate, and the build refuses
+a new step that breaks a law.
+
 ## What enforces each law today
 
 Read in the definitions and programs at `6bf8f530`. "None" means that only prose states it.
@@ -354,6 +358,28 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 | L6 | None | Settle a question in messages that the run record does not contain. |
 | L14 | None | No accepted work is checked a second time. The writer of a workflow definition also judges it. |
 | L5 | None. The submitter of a result is not recorded. A verdict and its receipt can be written by hand (W3-019, W3-020). | Fill in the reviewer's part. No such case is recorded, so this row ranks last. |
+
+### The breaches, computed
+
+The [list of breaches](../spec-kit/workflows/breaches.tsv) names each result, file and review that
+breaks a law, sorted by law. No one types it. Every gate declares what its results state and who
+stands behind them, [Laws.lean](../spec-kit/workflows/formal/Laws.lean) decides which laws that
+breaks, and the build compares the outcome with the list. A change that adds a breach fails the
+build. A repair takes its rows out of the list.
+
+One addition is accepted: a breach in a workflow that behaves as before, found because a wrong
+declaration was corrected. To correct a declaration would otherwise cost more than to leave it
+wrong, and it would stay wrong (L17).
+
+Three laws have no rows. This does not mean that they are kept. L7 concerns the store of the record,
+L14 the recheck of accepted work and the judge of a definition, and L16 what a report leaves out
+until there are forms that ask for it. None of them can be read off one gate. The declarations
+themselves are also only read by a reviewer: the build sees that a step named as the observer
+exists, and not that it observes the fact.
+
+[Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the first forms, for the supervisor of a
+worker session. It also shows that a workflow can keep every law at once. No program files a form
+yet, so the build refuses a gate that claims to rest on one.
 
 ### Records that agents write
 

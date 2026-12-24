@@ -1,4 +1,5 @@
 import Machine
+import Laws
 import Lean.Data.Json
 import Lean.Elab.Term
 
@@ -56,6 +57,8 @@ structure Gate where
   recovery : Bool := false
   requiresRun : List String := []
   commission : Bool := false
+  /-- What each result states and who stands behind it. `Laws.lean` judges it. -/
+  conduct : Laws.Conduct
 
 structure Shell where
   run : String
@@ -222,6 +225,28 @@ def branching (script : String) : Bool :=
   ((script.splitOn "\n").map (·.trimAscii.toString)).any fun line =>
     (["if ", "case ", "while ", "for ", "[ "].any fun word => line.startsWith word) || line.contains "||" || line.contains "&&"
 
+/-- What is wrong with the declared conduct: it has to cover each result of the gate, name steps of
+this workflow, and account for each record file that the brief names. -/
+def Gate.misdeclared (g : Gate) (steps : List String) : Option String :=
+  let c := g.conduct
+  let relied := c.outcomes.filterMap (fun o => match o.basis with
+      | .reads step _ | .observed step => some step
+      | _ => none) ++ (c.review.map fun r => r.frozen.toList ++ r.bound.toList).getD []
+  let named := Laws.recordFiles g.brief.message
+  if c.outcomes.map (·.choice) != g.first :: g.alternatives then
+    some "the conduct does not name the results of the gate in their order"
+  else if let some step := relied.find? (!steps.contains ·) then
+    some s!"the conduct relies on {step}, which is no step of this workflow"
+  else if let some file := named.find? (!(c.writes ++ c.uses).contains ·) then
+    some s!"the brief names {file}; the conduct has to say whether the agent writes it or uses it"
+  else if let some file := (c.writes ++ c.uses).find? (!named.contains ·) then
+    some s!"the conduct declares {file}, which the brief does not name"
+  else if c.outcomes.any (·.basis matches .filed _) then
+    some "no program files forms yet, so declare the word or the file that the step accepts today"
+  else if c.form.any (!·.sound) then
+    some "the form asks for what a program can look up, or for nothing"
+  else none
+
 def Workflow.validate (w : Workflow) : Except String Unit := do
   unless symbolic w.id && !w.id.contains "_" && !w.steps.isEmpty &&
       [w.name, w.version, w.description].all (!·.trimAscii.isEmpty) do
@@ -254,6 +279,7 @@ def Workflow.validate (w : Workflow) : Except String Unit := do
         throw s!"{location}: invalid options or undeclared child launch"
       if g.commission && (w.implementation || !s.targets.isEmpty) then
         throw s!"{location}: a commission cannot await itself or another binding"
+      if let some reason := g.misdeclared (w.nodes.map Instruction.id) then throw s!"{location}: {reason}"
     | .shell _ cmd =>
       unless unique (cmd.env.map Prod.fst) && cmd.timeout != some 0 && !cmd.run.trimAscii.isEmpty do
         throw s!"{location}: invalid environment, timeout or empty shell"

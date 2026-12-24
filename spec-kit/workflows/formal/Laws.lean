@@ -1,8 +1,8 @@
 import Conduct
 
 /-!
-The laws of `docs/workflow-laws.md` as rules on a gate. `broken` names the laws that a gate breaks,
-computed from what the gate declares in its `Conduct`. `Breaches.lean` applies it to every workflow.
+The laws of `docs/workflow-laws.md` as rules on a gate. `Conduct.breaches` names what breaks a law at a
+gate, computed from what the gate declares. `Breaches.lean` applies it to every workflow.
 
 Two laws are not rules on one gate. That the record is only added to (L7) is a property of the
 clerk: `Step.adds` in `Clerk.lean`. That nobody is above the laws (L14) holds for whoever writes a
@@ -25,28 +25,37 @@ def Law.all : List Law :=
 /-- The number that the document gives the law. -/
 def Law.number (l : Law) : Nat := Law.all.idxOf l + 1
 
-def Outcome.party (o : Outcome) (c : Conduct) : Party := o.source.getD c.answers
-
 /-- Nobody but the chooser stands behind the result. -/
 def Basis.bare : Basis → Bool
   | .word | .reads .. => true
   | .filed _ | .observed _ => false
 
-def Outcome.unwitnessed (o : Outcome) : Bool := o.act != .route && o.basis.bare
+/-- Whose word the next step relies on. Words and files are in the hands of whoever answers, also
+where they repeat what someone else said. -/
+def Outcome.decider (o : Outcome) (c : Conduct) : Party :=
+  match o.basis with
+  | .word | .reads .. => c.answers
+  | .filed form => form.filer
+  | .observed _ => .clerk
 
 /-- The party that gains decides this by itself. -/
 def Outcome.selfDecided (o : Outcome) (c : Conduct) (a : Act) : Bool :=
-  o.act == a && (o.party c).gains && !(o.basis matches .observed _)
+  o.act == a && (o.decider c).gains
 
-/-- The least burden among results that claim success. -/
-def Conduct.cheapest (c : Conduct) : Option Nat :=
-  ((c.outcomes.filter Outcome.succeeds).map (·.basis.burden)).min?
+/-- A later step relies on a statement, and the record does not show whose it is. A plain "not done"
+is no such statement: nothing is built on it, and it has to stay the cheapest answer. -/
+def Outcome.unwitnessed (o : Outcome) : Bool :=
+  (!(o.act matches .route | .setback) || o.source.isSome) && o.basis.bare
 
-/-- An honest "not done" can be chosen, and it costs no more than any claim of success. -/
-def Conduct.honest (c : Conduct) : Bool :=
-  match c.cheapest with
-  | none => true
-  | some least => c.outcomes.any fun o => o.act == .setback && decide (o.basis.burden ≤ least)
+/-- The same answer can say that the work is not finished. -/
+def Outcome.candid (o : Outcome) : Bool :=
+  o.unfinished || match o.basis with
+  | .filed form => form.asks .shortfall
+  | _ => false
+
+/-- For this claim of success there is an honest "not done" that costs no more. -/
+def Conduct.honest (c : Conduct) (o : Outcome) : Bool :=
+  o.candid || c.outcomes.any fun s => s.act == .setback && decide (s.basis.burden ≤ o.basis.burden)
 
 def Review.breaks (r : Review) : Law → Bool
   | .separateReviewer => r.starts.gains || r.briefs.gains
@@ -57,59 +66,70 @@ def Review.breaks (r : Review) : Law → Bool
   | .exactScope => r.bound.isNone
   | _ => false
 
-def Conduct.breaks (c : Conduct) (l : Law) : Bool :=
-  c.review.any (·.breaks l) || match l with
-  | .notOwnJudge => c.outcomes.any (·.selfDecided c .approval)
-  | .noHearsay => c.outcomes.any fun o => o.source.any (· != c.answers) && o.basis.bare
-  | .namedAuthor => c.outcomes.any Outcome.unwitnessed
-  | .claimantProves => c.outcomes.any fun o => o.succeeds && o.basis.bare
-  | .verdictBinds => c.outcomes.any (·.selfDecided c .overrule)
-  | .noSelfGrant => c.outcomes.any (·.selfDecided c .authority)
-  | .exceptionsByOthers => c.outcomes.any (·.selfDecided c .exempt)
-  | .badNews => c.outcomes.any fun o => o.succeeds && match o.basis with
+/-- The result breaks the law. -/
+def Outcome.breaks (o : Outcome) (c : Conduct) : Law → Bool
+  | .notOwnJudge => o.selfDecided c .approval
+  | .noHearsay => o.source.any (· != c.answers) && o.basis.bare
+  | .namedAuthor => o.unwitnessed
+  | .claimantProves => o.succeeds && o.basis.bare
+  | .verdictBinds => o.selfDecided c .overrule
+  | .noSelfGrant => o.selfDecided c .authority
+  | .exceptionsByOthers => o.selfDecided c .exempt
+  | .badNews => o.succeeds && match o.basis with
     | .filed form => form.filer.gains && !form.asks .shortfall
     | _ => false
-  | .failureCheap => !c.honest
-  | .onlyClerkWrites => !c.writes.isEmpty || c.outcomes.any (·.basis matches .reads ..)
+  | .failureCheap => o.succeeds && !c.honest o
   | _ => false
 
-def Conduct.broken (c : Conduct) : List Law := Law.all.filter c.breaks
+def Basis.files : Basis → List String
+  | .reads _ files => files
+  | _ => []
 
-/-! ## What a gate without a breach gives, whichever result an agent chooses -/
+/-- Where a gate breaks a law: the results, the files, or its review. -/
+def Conduct.breaches (c : Conduct) (l : Law) : List String :=
+  (if c.review.any (·.breaks l) then ["review"] else [])
+    ++ (c.outcomes.filter (·.breaks c l)).map (·.choice)
+    ++ (if l = .onlyClerkWrites
+      then (c.writes ++ c.outcomes.flatMap (·.basis.files)).eraseDups else [])
+
+def Conduct.keeps (c : Conduct) (l : Law) : Bool := (c.breaches l).isEmpty
+
+/-- A party that gains claims success on its own word, and nobody else reviews in this workflow. -/
+def unreviewed (gates : List Conduct) : Bool :=
+  gates.any (fun c => c.outcomes.any fun o => o.succeeds && (o.decider c).gains)
+    && gates.all (·.review.isNone)
+
+/-! ## What a gate that keeps a law gives, whichever result an agent chooses -/
+
+theorem Conduct.keeps_each {c : Conduct} {l : Law} (ok : c.keeps l = true) {o : Outcome}
+    (mem : o ∈ c.outcomes) : o.breaks c l = false := by
+  simp only [keeps, breaches, List.isEmpty_iff, List.append_eq_nil_iff, List.map_eq_nil_iff,
+    List.filter_eq_nil_iff] at ok
+  simpa using ok.1.2 o mem
 
 /-- No result that claims success rests on a bare word or on a file that an agent wrote. -/
-theorem no_shortcut {c : Conduct} (ok : c.breaks .claimantProves = false) :
-    ∀ o ∈ c.outcomes, o.succeeds = true → (∃ form, o.basis = .filed form) ∨ ∃ step, o.basis = .observed step := by
-  intro o mem succeeds
-  simp only [Conduct.breaks, Bool.or_eq_false_iff, List.any_eq_false, Bool.and_eq_true, not_and,
-    Bool.not_eq_true] at ok
-  have := ok.2 o mem succeeds
+theorem no_shortcut {c : Conduct} (ok : c.keeps .claimantProves = true) {o : Outcome}
+    (mem : o ∈ c.outcomes) (succeeds : o.succeeds = true) :
+    (∃ form, o.basis = .filed form) ∨ ∃ step, o.basis = .observed step := by
+  have := Conduct.keeps_each ok mem
   cases basis : o.basis with
-  | word | reads => simp [basis, Basis.bare] at this
+  | word | reads => simp [Outcome.breaks, succeeds, basis, Basis.bare] at this
   | filed form => exact .inl ⟨form, rfl⟩
   | observed step => exact .inr ⟨step, rfl⟩
 
-/-- Whoever gains never accepts the work, unless a program observes what is stated. -/
-theorem gainer_never_approves {c : Conduct} (ok : c.breaks .notOwnJudge = false) :
-    ∀ o ∈ c.outcomes, o.act = .approval → (o.party c).gains = true → ∃ step, o.basis = .observed step := by
-  intro o mem approves gains
-  simp only [Conduct.breaks, Bool.or_eq_false_iff, List.any_eq_false] at ok
-  have := ok.2 o mem
-  cases basis : o.basis <;> simp_all [Outcome.selfDecided]
+/-- Whoever gains never accepts the work: a program observes it, or a party that does not gain filed
+the approval. -/
+theorem gainer_never_approves {c : Conduct} (ok : c.keeps .notOwnJudge = true) {o : Outcome}
+    (mem : o ∈ c.outcomes) (approves : o.act = .approval) : (o.decider c).gains = false := by
+  simpa [Outcome.breaks, Outcome.selfDecided, approves] using Conduct.keeps_each ok mem
 
 /-- To say that the work is not done never costs more than to claim that it is. -/
-theorem failure_is_cheap {c : Conduct} (ok : c.breaks .failureCheap = false) {o : Outcome}
+theorem failure_is_cheap {c : Conduct} (ok : c.keeps .failureCheap = true) {o : Outcome}
     (mem : o ∈ c.outcomes) (succeeds : o.succeeds = true) :
-    ∃ s ∈ c.outcomes, s.act = .setback ∧ s.basis.burden ≤ o.basis.burden := by
-  have honest : c.honest = true := by simpa [Conduct.breaks] using (Bool.or_eq_false_iff.1 ok).2
-  have here : o.basis.burden ∈ (c.outcomes.filter Outcome.succeeds).map (·.basis.burden) :=
-    List.mem_map.2 ⟨o, List.mem_filter.2 ⟨mem, succeeds⟩, rfl⟩
-  unfold Conduct.honest Conduct.cheapest at honest
-  cases least : ((c.outcomes.filter Outcome.succeeds).map (·.basis.burden)).min? with
-  | none => rw [List.min?_eq_none_iff] at least; rw [least] at here; exact nomatch here
-  | some n =>
-    simp only [least, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at honest
-    obtain ⟨s, inS, act, low⟩ := honest
-    exact ⟨s, inS, act, Nat.le_trans low ((List.min?_eq_some_iff.1 least).2 _ here)⟩
+    o.candid = true ∨ ∃ s ∈ c.outcomes, s.act = .setback ∧ s.basis.burden ≤ o.basis.burden := by
+  have := Conduct.keeps_each ok mem
+  cases candid : o.candid with
+  | true => exact .inl rfl
+  | false => exact .inr (by simpa [Outcome.breaks, succeeds, Conduct.honest, candid] using this)
 
 end OpenMath.Laws

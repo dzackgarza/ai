@@ -26,6 +26,9 @@ def workflow : Workflow := {
     .gate "frame" {
       verdict := "frame_result",
       first := "framed",
+      conduct := {
+        outcomes := [.claim "framed"],
+        writes := ["request.md"] },
       brief := .text ("What recurring decision is yours to improve? A failed invocation and a supervisor that repeatedly leaves failures unattended have different owners. Preserve the operational assignment and its driver. Use the coordinator constitution and procedure-enforcement. Identify the actual caller and its authority.\n" ++
           "\n" ++
           "Record the original request, starting revision and corrections privately in request.md. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.\n" ++
@@ -43,6 +46,9 @@ def workflow : Workflow := {
       .gate "observe" {
         verdict := "observe_result",
         first := "recorded",
+        conduct := {
+          outcomes := [.shown "recorded" "observations"],
+          uses := ["state.json", "commit-message.txt"] },
         brief := .text ("Trace a stalled assignment in the frozen workflow.yml and state.json from its last useful result to the first decision permitting drift. Compare a success and a failed remedy where available. For new work, state the predicted recurrence. Compare the actual caller's prompt and mandate below with its decision.\n" ++
             "\n" ++
             "Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.\n" ++
@@ -77,6 +83,7 @@ def workflow : Workflow := {
       .gate "diagnose" {
         verdict := "diagnose_result",
         first := "compared",
+        conduct := { outcomes := [.shown "compared" "objective"] },
         brief := .text ("Identify the first decision that could have changed the outcome. Compare rival explanations against the recorded cases. For example, task order can prevent allocation even after disk recovery. Check the next operation of each independent assignment. Trace failed recovery through its actual owner and identify who can arrange a different remedy. Inspect the implicated workflow decisions only.\n" ++
             "\n" ++
             "{{ steps.authority.output.data.recovery }}\n" ++
@@ -112,6 +119,11 @@ def workflow : Workflow := {
         verdict := "plan_result",
         first := "change",
         alternatives := ["reuse"],
+        conduct := {
+          outcomes := [.noted "change" "proposal" ["work.md"],
+            .noted "reuse" "proposal" ["work.md"]],
+          writes := ["work.md"],
+          uses := ["request.md", "commit-message.txt"] },
         brief := .text ("Reconcile the objective below with request.md and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.\n" ++
             "\n" ++
             "Write plan.md against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.\n" ++
@@ -168,6 +180,7 @@ def workflow : Workflow := {
           first := "delivered",
           alternatives := ["replan"],
           guarded := true,
+          conduct := { outcomes := [.claim "delivered", .setback "replan"] },
           brief := .text ("Change {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. The decision at planning is shown below.\n" ++
               "\n" ++
               "{{ steps.proposal.output.data.before }}\n" ++
@@ -188,6 +201,7 @@ def workflow : Workflow := {
           verdict := "bind_result",
           first := "bound",
           guarded := true,
+          conduct := { outcomes := [.shown "bound" "installed"] },
           brief := .text ("Locate the actual caller of {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. Record its installed revision, the version in any frozen runs and the case checked. Preserve in-flight assignments. Name the next ordinary opportunity to observe a regression.\n" ++
               "\n" ++
               "{{ steps.proposal.output.data.content }}")
@@ -210,6 +224,9 @@ def workflow : Workflow := {
           first := "complete",
           alternatives := ["revise"],
           guarded := true,
+          conduct := {
+            outcomes := [.approved "complete", .setback "revise"],
+            uses := ["request.md", "commit-message.txt"] },
           brief := .text ("Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
               "\n" ++
               "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Choose revise when the step still accepts it, or when none stands where the plan could supply a check or a result.\n" ++
@@ -256,6 +273,7 @@ def workflow : Workflow := {
         verdict := "reconsider_result",
         first := "resolved",
         guarded := true,
+        conduct := { outcomes := [.claim "resolved"] },
         brief := .text ("Identify which deliverable or required check still fails. Use the existing planning owner for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before closing. Assess future behaviour during ordinary use.")
       }
     ] []

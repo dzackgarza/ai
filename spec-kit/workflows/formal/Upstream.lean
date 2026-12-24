@@ -34,7 +34,9 @@ def rejected (id : String) : Instruction :=
     [.halt (id ++ "-abort") "Review rejected"] []
 
 def gate (id verdict message : String) : Instruction :=
-  .gate id { verdict, first := "approve", alternatives := ["abort"], brief := .text message }
+  .gate id {
+    verdict, first := "approve", alternatives := ["abort"], brief := .text message,
+    conduct := { outcomes := [.approved "approve", .setback "abort"] } }
 
 def rejection (id : String) : List Receipt :=
   [.move (.choose id "abort"), internal, internal, internal, .move (.halt (id ++ "-abort"))]

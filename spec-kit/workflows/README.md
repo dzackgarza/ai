@@ -2853,31 +2853,58 @@ changes future admissions. It leaves existing runs and their evidence alone.
 
 For a shared workflow, add a module under [Definitions](formal/Definitions).
 Use an UpperCamelCase filename and the matching namespace. For example,
-`Definitions/Inspect.lean` can contain the following complete definition.
+`Definitions/RepairCheck.lean` can contain the following complete definition.
 
 ```lean
 import Author
 
-namespace OpenMath.Definitions.Inspect
+namespace OpenMath.Definitions.RepairCheck
 
 def workflow : Workflow := {
-  id := "inspect"
-  name := "Inspect one artifact"
+  id := "repair-check"
+  name := "Repair one failing check"
   version := "1.0.0"
-  description := "Record the inspection of a specified artifact."
-  inputs := [.required "work_unit", .required "artifact", .optional "inspection_result"]
-  required := [("", ["inspect-artifact"])]
+  description := "Make one named recipe of the checkout pass, or say that it does not."
+  inputs := [.required "work_unit", .required "recipe", .optional "repair_result", .optional "supersedes"]
+  required := [("", ["repair"]), ("claimed-repaired", ["recipe-passes"])]
   steps := [
-    .gate "inspect-artifact" {
-      verdict := "inspection_result"
-      first := "inspected"
-      brief := .text "Inspect {{ inputs.artifact }} against {{ inputs.work_unit }} and record the findings."
-    }
+    .gate "repair" {
+      verdict := "repair_result"
+      first := "repaired"
+      alternatives := ["not_repaired"]
+      conduct := { outcomes := [.shown "repaired" "recipe-passes", .setback "not_repaired"] }
+      brief := .text "Repair the cause for which `just {{ inputs.recipe }}` fails, for {{ inputs.work_unit }}. The next step runs the recipe itself. If it still fails, answer not_repaired: that is an accepted result, and it needs nothing more from you."
+    },
+    .branch "claimed-repaired" (condition! "{{ steps.repair.output.choice == 'repaired' }}") [
+      .shell "recipe-passes" {
+        env := [("RECIPE", "{{ inputs.recipe }}")]
+        run := "just \"$RECIPE\""
+      }
+    ] []
   ]
 }
 
-end OpenMath.Definitions.Inspect
+end OpenMath.Definitions.RepairCheck
 ```
+
+Every gate declares its `conduct`: what each result states, and who stands behind it. A result can be
+
+- `.shown`: a program step observes the fact. The agent's word is not needed.
+- `.noted`: a program step reads a file that the agent wrote. The file is still the agent's word.
+- `.relayed`: the agent repeats what another party did or found.
+- `.claim`: nothing but the agent's word.
+- `.setback`: the work is not done. Offer it wherever a result claims success, at no higher cost,
+  because an agent that cannot finish otherwise has only the claim left.
+- `.route`: a choice of the next step, which states no fact.
+
+`writes` names the files that the brief has the agent write, and `uses` the files that it reads. The
+build refuses a gate whose declaration leaves out a result or a file that the brief names, or relies
+on a step that does not exist. It cannot see whether `.shown` is true of the step, so whoever reviews
+the definition reads that step. From these declarations the build computes which of the
+[laws](../../docs/workflow-laws.md) the gate breaks. [breaches.tsv](breaches.tsv) lists the existing
+breaches, and a change that adds one is refused: a workflow that accepts a claim teaches the next
+agent that the claim is enough. To correct a wrong declaration without changing what the workflow
+does is always accepted, and then adds the breach that was there before.
 
 The build discovers modules automatically. New public inputs become
 `--param NAME=VALUE` bindings at admission. The launcher reserves lifecycle,

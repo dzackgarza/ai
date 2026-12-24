@@ -35,7 +35,12 @@ jobs:
           release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
           uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
           elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
-      - run: just check-workflow-definitions
+      - name: Compare the list of breaches with the state before this push
+        env:
+          WORKFLOW_BASE: ${{ github.event.before || github.event.pull_request.base.sha }}
+        run: |
+          if [[ -n "$WORKFLOW_BASE" ]]; then git fetch -q --depth=1 origin "$WORKFLOW_BASE"; fi
+          just check-workflow-definitions
   temporal:
     runs-on: ubuntu-24.04
     timeout-minutes: 120

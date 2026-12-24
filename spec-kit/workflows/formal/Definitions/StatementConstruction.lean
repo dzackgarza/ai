@@ -32,6 +32,7 @@ def workflow : Workflow := {
       verdict := "construct_result",
       first := "published",
       recovery := true,
+      conduct := { outcomes := [.shown "published" "verify-construction"] },
       brief := .text ("Construct {{ steps.bind-parent.output.data.name }} in module {{ steps.bind-parent.output.data.module }} of {{ steps.bind-parent.output.data.project }} for {{ steps.bind-parent.output.data.target }}. Read the bound parent's source and checked assignment. In the actual definition preserve all maps, parameters, hypotheses and base changes. A proposition parameter asserting the desired conclusion cannot supply its construction.\n" ++
           "\n" ++
           "Source: {{ steps.bind-parent.output.data.assignment.source }}\n" ++

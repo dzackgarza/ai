@@ -1,6 +1,7 @@
 import Emit
 import Replay
 import Manifest
+import Breaches
 import Definitions.CoordinateWorkstream
 import Definitions.Decompose
 import Definitions.DiskRepair
@@ -220,6 +221,42 @@ def certify (repo out : System.FilePath) : IO Unit := do
     elaborate repo out [(out / s!"Certificate{name}.lean").toString]
   elaborate repo out ["--run", "Regression.lean"]
 
+def breaches : List Laws.Breach := catalog.flatMap (Laws.breaches ·.2)
+
+def ledger : String := "spec-kit/workflows/breaches.tsv"
+
+def nonempty (content : String) : List String := (content.splitOn "\n").filter (!·.isEmpty)
+
+/-- The commits that this work starts from: where it left the main branch, and the commit before the
+present one. A run on GitHub names the commit before the push. -/
+def bases (repo : System.FilePath) : IO (List String) := do
+  let git := fun (args : Array String) => do
+    let out ← IO.Process.output { cmd := "git", args, cwd := some repo }
+    return if out.exitCode == 0 then nonempty out.stdout else []
+  let stated := ((← IO.getEnv "WORKFLOW_BASE").getD "").trimAscii.toString
+  if !stated.isEmpty && (← git #["cat-file", "-t", stated]).isEmpty then
+    throw (IO.userError s!"The commit {stated} in WORKFLOW_BASE is not in this checkout")
+  return ((if stated.isEmpty then [] else [stated]) ++ (← git #["merge-base", "HEAD", "origin/main"])
+    ++ (← git #["rev-parse", "--verify", "--quiet", "HEAD^"])).eraseDups
+
+/-- Refuses a breach that a base does not list, in a workflow that no longer reads as it did there. -/
+def admitted (repo : System.FilePath) (documents : List (String × System.FilePath)) : IO Unit := do
+  for base in ← bases repo do
+    let shown := fun (path : String) =>
+      IO.Process.output { cmd := "git", args := #["show", s!"{base}:{path}"], cwd := some repo }
+    let list ← shown ledger
+    if list.exitCode != 0 then continue
+    let mut changed : List String := []
+    for (name, file) in documents do
+      let before ← shown s!"spec-kit/workflows/{name}.yml"
+      if before.exitCode != 0 || before.stdout != (← IO.FS.readFile file) then changed := changed ++ [name]
+    let found := Laws.fresh breaches (nonempty list.stdout) changed.contains
+    unless found.isEmpty do
+      throw (IO.userError ("These breaches of docs/workflow-laws.md are new since " ++ base ++ ":\n"
+        ++ "\n".intercalate (found.map Laws.Breach.row)
+        ++ "\nChange the workflow so that the honest result is the easiest one that it accepts. "
+        ++ "The list of breaches takes no new row, because every row is a way to pass without the work."))
+
 def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FilePath × System.FilePath)) := do
   let staged := out / "stage"
   IO.FS.createDirAll staged
@@ -230,6 +267,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
     programs out (identifier row) (rows (get (get row "document") "steps"))
     render repo out (listed row "inputOrder") (get row "document") (shared repo / name) (staged / name)
     native := native ++ [(name, staged / name)]
+  admitted repo (native.map fun (name, file) => ((name.dropEnd 4).toString, file))
   let mut installed : List (String × System.FilePath) := [(vendor, repo / vendor)]
   for document in rows (← Orchestrator.load (out / "extension.json")) do
     let name := text (get (get document "workflow") "id")
@@ -247,6 +285,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
   let current ← IO.FS.readFile (repo / model)
   let gates := gatesText found
   IO.FS.writeFile (staged / "Table.lean") (tableText found)
+  IO.FS.writeFile (staged / "breaches.tsv") (Laws.listing breaches)
   IO.FS.writeFile (staged / "Orchestrator.tla") (current.replace (← IO.ofExcept (Manifest.gates current)) gates)
   let digested := fun (files : List (String × System.FilePath)) => do
     return Json.mkObj ((files.map (·.1)).zip ((← digests (files.map (·.2))).map Json.str))
@@ -261,7 +300,8 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
   unless unregistered.isEmpty do
     throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")
   return (native.map fun (name, file) => (shared repo / name, file))
-    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (model, staged / "Orchestrator.tla"),
+    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (ledger, staged / "breaches.tsv"),
+      (model, staged / "Orchestrator.tla"),
       ("spec-kit/workflows/formal/manifest.json", staged / "manifest.json")]).map fun (target, file) =>
         (repo / target, file)
 

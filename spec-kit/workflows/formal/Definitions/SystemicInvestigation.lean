@@ -23,6 +23,9 @@ def workflow : Workflow := {
         verdict := "intake_result",
         first := "recorded",
         alternatives := ["prepare_focused"],
+        conduct := {
+          outcomes := [.noted "recorded" "bind-intake" ["intake.json"], .route "prepare_focused"],
+          writes := ["intake.json", "request.md"] },
         brief := .text ("Bind the work unit {{ inputs.work_unit }} before any causal claim. Write intake.json in this run's directory with the\n" ++
             "requested behavior, the actual symptom, the original operation, the environment, the starting Git revision, the\n" ++
             "ownership locator and the primary evidence locators. For a reported defect, reproduce it through the real affected\n" ++
@@ -65,6 +68,14 @@ def workflow : Workflow := {
           verdict := "isolate_result",
           first := "mechanical",
           alternatives := ["predicate-unsettled", "diagnosis-only", "counterevidence", "prepare_focused"],
+          conduct := {
+            outcomes := [.noted "mechanical" "evaluate-predicate" ["incident.json", "configuration.json", "claim.json", "owner.json"] .exempt,
+              .noted "predicate-unsettled" "evaluate-predicate" ["incident.json", "configuration.json", "claim.json", "owner.json"] .route,
+              .noted "diagnosis-only" "evaluate-predicate" ["diagnosis.json"] .exempt,
+              .noted "counterevidence" "evaluate-predicate" ["counterevidence.json"] .setback,
+              .route "prepare_focused"],
+            writes := ["incident.json", "configuration.json", "claim.json", "owner.json",
+              "causal-record.json", "diagnosis.json", "counterevidence.json"] },
           brief := .text ("Isolate the root cause of {{ inputs.work_unit }} from raw evidence only. Write typed incident.json,\n" ++
               "configuration.json, claim.json and owner.json in this run's directory: the actual tool invocation, modal or\n" ++
               "operation outcome and completed-child records; the effective agent configuration with its locator; the canonical\n" ++
@@ -130,6 +141,15 @@ def workflow : Workflow := {
         .gate "await-causal-review" {
           verdict := "await_review_result",
           first := "reviewed",
+          conduct := {
+            outcomes := [.returned "reviewed" "assess-causal"],
+            uses := ["receipt.json"],
+            review := some {
+              briefs := .clerk,
+              frozen := some "bind-intake",
+              examined := some "check-reconstruction",
+              bound := some "assess-causal",
+              recorded := true } },
           brief := .start ("The predicate did not settle this case, so a fresh independent assessment is mandatory before any commission.\n" ++
               "A reviewer that did not write this investigation runs the existing native review workflow on the frozen request\n" ++
               "at {{ steps.prepare-causal-review.output.data.directory }} with request digest\n" ++
@@ -154,6 +174,9 @@ def workflow : Workflow := {
         .gate "diagnosis-delivery" {
           verdict := "diagnosis_result",
           first := "delivered",
+          conduct := {
+            outcomes := [.approved "delivered"],
+            uses := ["diagnosis.json"] },
           brief := .text ("Deliver the supported causal conclusion and structural owner recorded in diagnosis.json for\n" ++
               "{{ inputs.work_unit }}. This diagnosis-only assignment authorizes no repair and no product edit. Choose delivered\n" ++
               "only when the conclusion, owner and evidence locators are complete in this run's directory.")
@@ -163,6 +186,9 @@ def workflow : Workflow := {
         .gate "commission-owner" {
           verdict := "commission_result",
           first := "sealed",
+          conduct := {
+            outcomes := [.noted "sealed" "seal-commission" ["commission-input.json"]],
+            writes := ["commission-input.json"] },
           brief := .text ("Write commission-input.json in this run's directory holding the complete typed commission for\n" ++
               "{{ inputs.work_unit }}: the normalized issue and exact assignment with ordered feature and task IDs where\n" ++
               "applicable, the admitted conclusion, owner and evidence locators, the owning repository and checkout, the\n" ++
@@ -187,6 +213,10 @@ def workflow : Workflow := {
           first := "verified",
           alternatives := ["counterevidence"],
           commission := true,
+          conduct := {
+            outcomes := [.noted "verified" "check-delivery" ["delivery.json"],
+              .noted "counterevidence" "invalidate-commission" ["counterevidence.json"] .setback],
+            writes := ["delivery.json", "counterevidence.json"] },
           brief := .text ("The repair runs under the sealed commission while this investigation waits here. After its delivery, write\n" ++
               "delivery.json in this run's directory as one JSON object with exactly these keys and no others: tested_sha\n" ++
               "(the tested full 40-hex commit SHA), published_sha (the same SHA, as published), consumer_evidence (a non-empty\n" ++

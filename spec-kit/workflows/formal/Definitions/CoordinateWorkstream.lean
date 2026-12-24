@@ -39,6 +39,10 @@ def workflow : Workflow := {
       verdict := "ground_result",
       first := "one_off",
       alternatives := ["covered", "design"],
+      conduct := {
+        outcomes := [.route "one_off", .noted "covered" "existing-workflow" ["work.md"] .route,
+          .route "design"],
+        writes := ["request.md", "work.md"] },
       brief := .text ("{{ steps.portfolio-entry.output.data.report }}{{ steps.check-outcome.output.data.report }}Each open commitment above is updated, closed or escalated before it is due. A recorded drop stays recorded.\n" ++
           "\n" ++
           "Coordination {{ inputs.work_unit }}. Recover the request, every correction, existing native runs and the workspace constitution. Verify cited user turns with reading-transcripts. Save the private request verbatim in request.md. Record the exact deliverable, decision owner, driver and acceptance in work.md. Use ~/coordinator/engines.md for role authority. Keep each worker's run with that worker. OpenMath workers have one driver, the OpenCode orchestrator.\n" ++
@@ -60,6 +64,9 @@ def workflow : Workflow := {
       .gate "prepare-workflow" {
         verdict := "prepare_workflow_result",
         first := "prepared",
+        conduct := {
+          outcomes := [.noted "prepared" "use-workflow" ["work.md"]],
+          writes := ["work.md"] },
         brief := .start ("Find the process feature in this workspace. Recover its open intervention with speckit-flow next RUN_ID. For a new intervention use ") "workflow-design" (" design:specs/FEATURE:INTERVENTION. Use the stable assignment identifier for INTERVENTION. A completed run belongs to its original decision.\n" ++
             "\n" ++
             "After completion put 'Design: RUN_ID' in this occurrence's work.md. Identify the consuming operation and its remaining acceptance. Resume with the installed procedure.")
@@ -91,12 +98,19 @@ def workflow : Workflow := {
       .gate "act" {
         verdict := "act_result",
         first := "acted",
+        conduct := {
+          outcomes := [.claim "acted"],
+          writes := ["work.md"] },
         brief := .text ("{{ steps.portfolio-cycle.output.data.report }}{{ steps.check-capacity.output.data.focus }}{{ steps.check-fulfilled.output.data.reason }}Before dispatch, apply ~/coordinator/engines.md to the selected engine. Consult its owner, current allowance and dispatch policy. Use the GitHub activity cache for repository activity. Recover the original request, current work.md, actual workstream associations, native run/occurrence and execution state before acting. Organize, assign, direct, observe or reconcile only work within the user's authorization. Use the installed application CLI/API for its shared records and controls and the existing native tools for their own operations. Attach an existing execution rather than launching a duplicate; direct delegated work through its responsible supervisor. Do not prescribe a competing worker workflow, invent a stage result, decide the author's independent review, or repeat an unresolved mutation. Follow the actual owning workflow for substantive work. Record the actual action, native reference, outcome and evidence locator in work.md. Keep a blocked prerequisite at its owning run. Check what the current action requires. A missing delivery receipt prevents delivery. Continue authorized implementation and other independent work that does not require the receipt. A review belongs to the agent executing the owning review gate. An absent verdict file does not mean a reviewer is free to start. For another active author, inspect the current occurrence and the actual admitted executions. Leave reviewer dispatch to that author. On an authorized takeover, reconcile all prior admissions and returned reports for that run and review kind across workstreams immediately before dispatch. Count each completed independent report once, including adverse verdicts and reports on earlier revisions. An active or uncertain admission reserves its place until resolved. Replace a terminal attempt without a complete review at the same gate. After three reports assign open findings and continue under Review findings in the runbook. Preserve the actual verdicts and the delivery requirements.")
       },
       .branch "capacity-recovery" (condition! "{{ steps.check-capacity.output.data.pending == true }}") [
         .gate "recover-capacity" {
           verdict := "recover_capacity_result",
           first := "continue",
+          conduct := {
+            outcomes := [.noted "continue" "check-uptake" ["work.md"]],
+            writes := ["work.md"],
+            uses := ["state.json"] },
           brief := .text ("OpenMath still has outstanding work. Read check-capacity in this run's state.json. The open keys identify the driver, shared storage, refused repositories and affected runs. Each worker record names the cycle and the pending operation. Compare previous_wait and previous_delivery with this operation. Recover its original operation and last intervention from that cycle's check-returns. Check current evidence even for a run missing from the latest index. Preserve owner pauses.\n" ++
               "\n" ++
               "Work first on the prerequisite that releases the most eligible assignments. Keep independent work moving in parallel. Trace the existing repair through its own native occurrence and execution record. If it never started, secure uptake through its authorized engine. If it failed or returned unchanged, change the remedy or commission the missing prerequisite at its actual owner. For an oversized task use its planning route. Preserve the sole driver and all bindings. Do not direct workers.\n" ++
@@ -123,6 +137,10 @@ def workflow : Workflow := {
           verdict := "verify_result",
           first := "fulfilled",
           alternatives := ["continue"],
+          conduct := {
+            outcomes := [.noted "fulfilled" "check-fulfilled" ["work.md"], .setback "continue"],
+            writes := ["work.md"],
+            uses := ["state.json"] },
           brief := .text ("Compare the result with the original assignment and latest corrections. Check native evidence and required independent verdicts at the actual owner. Honor an explicit set-aside. Fulfilled applies only to the requested scope.\n" ++
               "\n" ++
               "For design, verify the delivered decision and the recorded case. Assess future behaviour in ordinary work. For a diagnosis, cite the failed operation and the unmet prerequisite. For operational recovery, verify that operation under its assigned conditions. Check the affected declaration or consumer after a cognitive correction. A new worker, a receipt and an accepted result support different claims. Keep unrelated obligations at their owners.\n" ++

@@ -91,7 +91,11 @@ inductive Act where
   | authority
   deriving DecidableEq, Repr
 
+/-- A schema holds programs, so a form is shown by its name. -/
+instance : Repr Form := ⟨fun form _ => .text form.id⟩
+
 /-- What the next step relies on. -/
+
 inductive Basis where
   /-- The word that was chosen at the gate. -/
   | word
@@ -101,6 +105,7 @@ inductive Basis where
   | filed (form : Form)
   /-- A program step that observes the fact itself. -/
   | observed (step : String)
+  deriving Repr
 
 /-- How much work an agent has to do before the result is accepted. Only the order matters. -/
 def Basis.burden : Basis → Nat
@@ -115,6 +120,9 @@ structure Outcome where
   basis : Basis := .word
   /-- The party that did, saw or judged what is stated, where it is not the one that answers. -/
   source : Option Party := none
+  /-- The same answer can say that the work is not finished, with no more work for its author. -/
+  unfinished : Bool := false
+  deriving Repr
 
 /-- The result claims success. -/
 def Outcome.succeeds (o : Outcome) : Bool :=
@@ -138,26 +146,69 @@ structure Review where
   attempts : Party := .orchestrator
   /-- What author and reviewer exchanged is on the record. -/
   recorded : Bool := false
+  deriving Repr
 
 /-- What a gate does with its results. -/
 structure Conduct where
   outcomes : List Outcome
   /-- The party that answers the gate. -/
   answers : Party := .orchestrator
-  /-- The files that the brief has an agent write into the run's records. -/
+  /-- The files that the brief has an agent write and that a later step or party relies on. -/
   writes : List String := []
+  /-- The other files that the brief names: the agent reads them, or hands them to a program as a
+  message. -/
+  uses : List String := []
   review : Option Review := none
+  /-- What the clerk will ask here in place of the files, once a program takes it. -/
+  form : Option Form := none
+  deriving Repr
 
 /-! Short names for the common results. -/
+
+namespace Outcome
 
 def route (choice : String) : Outcome := { choice, act := .route }
 def claim (choice : String) : Outcome := { choice, act := .report }
 def setback (choice : String) : Outcome := { choice, act := .setback }
+/-- A program step observes the reported fact. -/
 def shown (choice step : String) : Outcome := { choice, act := .report, basis := .observed step }
-def noted (choice step : String) (files : List String) : Outcome :=
-  { choice, act := .report, basis := .reads step files }
-/-- A verdict of the reviewer that the orchestrator types. -/
-def relayed (choice : String) (act : Act := .approval) : Outcome :=
-  { choice, act, source := some .reviewer }
+/-- A program step reads the report in files that an agent wrote. -/
+def noted (choice step : String) (files : List String) (act : Act := .report) : Outcome :=
+  { choice, act, basis := .reads step files }
+/-- As `noted`, where the files say either that the work is done or that it is not. -/
+def either (choice step : String) (files : List String) : Outcome :=
+  { choice, act := .report, basis := .reads step files, unfinished := true }
+/-- What another party did or found, typed by the one that answers. -/
+def relayed (choice : String) (act : Act := .approval) (source : Party := .reviewer) : Outcome :=
+  { choice, act, source := some source }
+/-- The reviewer's program left the verdict in files, and a program step reads them. The result
+itself states nothing: the verdict in the files decides. -/
+def returned (choice step : String) : Outcome :=
+  { choice, act := .route, basis := .reads step ["verdict.json", "receipt.json"], source := some .reviewer }
+def approved (choice : String) : Outcome := { choice, act := .approval }
+def overruled (choice : String) : Outcome := { choice, act := .overrule }
+def exempted (choice : String) : Outcome := { choice, act := .exempt }
+def authorised (choice : String) : Outcome := { choice, act := .authority }
+
+end Outcome
+
+/-! ## The files that a brief names -/
+
+/-- Files that belong to the project and not to the records of a run. -/
+def projectFiles : List String :=
+  ["AGENTS.md", "AGENTS.global.md", "spec.md", "research.md", "plan.md", "tasks.md"]
+
+/-- A name such as `work.md`, alone or below the directory of the run. -/
+def recordFile (token : String) : Option String :=
+  let kept := String.ofList (token.toList.reverse.dropWhile (!·.isAlphanum)).reverse
+  let name := match kept.splitOn "/" with
+    | [name] => name
+    | parts => if ["}}/", ".specify/workflows/runs/"].any fun start => kept.startsWith start
+        then parts.getLastD "" else ""
+  if [".md", ".json", ".txt", ".tsv"].any (fun e => name.endsWith e && name.length > e.length)
+      && !projectFiles.contains name then some name else none
+
+def recordFiles (brief : String) : List String :=
+  ((brief.splitToList fun c => c.isWhitespace || ",;:()'\"`".contains c).filterMap recordFile).eraseDups
 
 end OpenMath.Laws

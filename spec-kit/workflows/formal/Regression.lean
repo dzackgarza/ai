@@ -1,3 +1,4 @@
+import Breaches
 import ExtensionChecks
 import Lower
 import Extensions.Execute
@@ -32,9 +33,25 @@ def main : IO Unit := do
   unless generic.parameters == ["request","mode"] do throw (IO.userError "incorrect public parameters")
   bad {ex with steps := ex.steps ++ ex.steps}
   bad {ex with steps := [.loop "a" (condition! "{{ inputs.request == 'abc' }}") 0 [.halt "b" "unreachable"]]}
-  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "reject", brief := .text "go"}]}
-  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .text "speckit-flow start --workflow review"}]}
-  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .start "here " "review" " now"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "reject", conduct := { outcomes := [.route "reject"] }, brief := .text "go"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", conduct := { outcomes := [.route "done"] }, brief := .text "speckit-flow start --workflow review"}]}
+  bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", conduct := { outcomes := [.route "done"] }, brief := .start "here " "review" " now"}]}
+  let noted := Brief.text "Write what you did in notes.md."
+  let declared (conduct : Laws.Conduct) : Workflow :=
+    {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", conduct, brief := noted}]}
+  IO.ofExcept (declared { outcomes := [.claim "done"], writes := ["notes.md"] }).validate
+  bad (declared { outcomes := [.claim "done"] })
+  bad (declared { outcomes := [.claim "finished"], writes := ["notes.md"] })
+  bad (declared { outcomes := [.shown "done" "no-such-step"], writes := ["notes.md"] })
+  bad (declared { outcomes := [.claim "done"], writes := ["notes.md", "other.md"] })
+  bad (declared { outcomes := [⟨"done", .report, .filed Forms.visit, none, false⟩], writes := ["notes.md"] })
+  let gate : Laws.Conduct := { outcomes := [.claim "done"], writes := ["notes.md"] }
+  unless Laws.Law.all.filter (!gate.keeps ·) == [.namedAuthor, .claimantProves, .failureCheap, .onlyClerkWrites] do
+    throw (IO.userError "a bare claim keeps a law that it breaks")
+  let found := Laws.breaches (declared gate)
+  unless Laws.fresh found [] (fun _ => true) == found && (Laws.fresh found [] (fun _ => false)).isEmpty
+      && (Laws.fresh found (found.map Laws.Breach.row) (fun _ => true)).isEmpty do
+    throw (IO.userError "the list of breaches takes a new one, or refuses an old one")
   bad {ex with steps := [.shell "s" {run := "echo test", env := [("A","a"), ("A","b")]}]}
   for run in ["if true; then echo a; fi", "case a in a) echo a ;; esac", "echo a || echo b"] do
     bad {ex with steps := [.shell "s" {run := run}]}
