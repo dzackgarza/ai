@@ -107,10 +107,12 @@ file when it starts.
 
 A project's cloud threads do not run the hooks of a settings file. In a cloud
 container, an agent starts the limit with one command, and the limit then applies to
-each later command in that container and to commands that already run:
+each later command in that container and to commands that already run. Run it again
+when the container is rebuilt; a second start in the same container does nothing:
 
 ```bash
-git clone --quiet --depth 1 https://github.com/dzackgarza/ai ~/.cache/ai-hooks && python3 ~/.cache/ai-hooks/hooks/command-limit.py
+[ -d ~/.cache/ai-hooks ] || git clone --quiet --depth 1 https://github.com/dzackgarza/ai ~/.cache/ai-hooks
+python3 ~/.cache/ai-hooks/hooks/command-limit.py
 ```
 
 In a cloud container the limit also ends commands that `setsid` detached. On a
