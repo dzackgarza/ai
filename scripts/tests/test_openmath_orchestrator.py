@@ -1195,8 +1195,11 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         ]["data"][held["run_id"]]["wait"]
         self.assertNotIn("filed", first)
         self.assertEqual([call for call in self.calls() if call["op"] == "gh"], [])
-        for cycle in ("cycle:refused-2", "cycle:refused-3"):
-            state, held = self.held_recovery(cycle)
+        for cycle, updated in (
+            ("cycle:refused-2", "2026-12-10T12:00:00+00:00"),
+            ("cycle:refused-3", "2026-12-10T13:00:00+00:00"),
+        ):
+            state, held = self.held_recovery(cycle, updated=updated)
             state = self.recover(state, held, reconciliation="upload refused", resolved_delivery=True,
                                  next="reconcile the failed transport for " + cycle)
             self.assertEqual(state["status"], "completed", state)
