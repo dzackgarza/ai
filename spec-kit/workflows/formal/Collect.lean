@@ -457,6 +457,17 @@ def epoch (args : Array String) : IO Int := do
   | some seconds => if out.exitCode == 0 then return seconds else throw (IO.userError out.stderr)
   | none => throw (IO.userError s!"date {args}: {out.stderr}")
 
+/-- The time of the disk measurement of one project. A record without a readable time counts as not measured, and
+the other projects keep their turn. -/
+def measurement (project : String) (disk : Json) : IO (Option Int) := do
+  let stated := text (get disk "time")
+  try
+    if stated.isEmpty then throw (IO.userError "no time")
+    return some (← epoch #["-d", stated])
+  catch error =>
+    IO.eprintln s!"The disk measurement of {project} has no readable time: {error}"
+    return none
+
 def progressing : List String := ["paused", "review_pending", "review_running", "review_issued"]
 
 theorem halted_idle (state : String) (member : state ∈ Monitor.held) : progressing.contains state = false := by
@@ -484,7 +495,8 @@ def due (fleet : Json) : IO (List Json) := do
     if repairs.any fun (_, entry) => progressing.contains (text (get entry "state")) then continue
     let disk := get record "disk"
     if disk != .null then
-      if now - (← epoch #["-d", text (get disk "time")]) < 86400 then continue
+      if let some time ← measurement project disk then
+        if now - time < 86400 then continue
     let machine := get disk "roots"
     if truthy machine then
       if machines.contains machine then continue
@@ -496,7 +508,8 @@ def due (fleet : Json) : IO (List Json) := do
     let line := s!"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
     let target := s!"{((project.splitOn "/").drop 1).headD ""}/{chat}"
     if line.contains '\'' || target.startsWith "/" then
-      throw (IO.userError s!"The disk-repair line for {project} is not safe to quote: {line}")
+      IO.eprintln s!"The disk-repair line for {project} is not safe to quote: {line}"
+      continue
     found := found ++ [Json.mkObj [("target", target), ("line", line),
       ("supersedes", .str (((supersede.splitOn " ").getLast?).getD ""))]]
   return found
@@ -521,8 +534,8 @@ def collect (run : System.FilePath) : IO Unit := do
   let base := observe fleet (← load (run / "allocations.json")) (← load (run / "meter.json"))
     (← load (run / "agents.json"))
   let lanes := rows (get base "lanes")
-  let times ← ((entries fleet).filter fun (_, record) => truthy (get record "disk")).mapM
-    fun (_, record) => epoch #["-d", text (get (get record "disk") "time")]
+  let times ← ((entries fleet).filter fun (_, record) => truthy (get record "disk")).filterMapM
+    fun (project, record) => measurement project (get record "disk")
   let now ← epoch #[]
   let measured := times.any fun time => now - time < 86400
   let candidates ← if !measured && !maintaining now (← Monitor.read fleet) then due (roster fleet lanes) else pure []

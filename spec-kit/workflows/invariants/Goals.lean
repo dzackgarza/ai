@@ -56,6 +56,13 @@ def W5_032c : Prop :=
       lane ∈ rows (get observed "lanes") → get lane "repository" = .str name →
         ((orderedDecisions observed answers attempts run).lookup (text (get lane "key"))).isSome = true
 
+/-- A commission that states an accepted assessment is sealed only if the run holds this assessment. -/
+def W6_065 : Prop :=
+  ∀ (order decision judged : Json),
+    get (get order "admission") "kind" = .str "accepted-independent-assessment" →
+      Investigation.sealable order decision judged = none →
+        (judged == .null) = false ∧ (judged == get order "admission") = true
+
 /-- When the order check accepts the prerequisites and a node is unfinished, some unfinished node
 has no unfinished prerequisite. -/
 def W1_084a : Prop :=

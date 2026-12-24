@@ -416,6 +416,56 @@ class SystemicInvestigationTest(unittest.TestCase):
             self.assertEqual(invalidation["error"], {"kind": "invalidated-commission"})
             self.assertEqual(invalidation["commission_sha256"], sealed["sha256"])
 
+    def test_a_voided_commission_is_not_sealed_again(self):
+        decision = observe(incident(), configuration(), permission("question"), harness_owner())
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory).resolve()
+            subprocess.run(["git", "init", "-q", checkout], check=True)
+            order = commission(decision, checkout)
+            (checkout / "observation.json").write_text(json.dumps(decision))
+
+            def close(expected):
+                operation = {**order["original_operation"], "expected_evidence": [expected]}
+                (checkout / "commission-input.json").write_text(json.dumps({**order, "original_operation": operation}))
+                return investigation("seal", checkout)
+
+            def void():
+                (checkout / "counterevidence.json").write_text(json.dumps({"locator": "counterevidence locator"}))
+                done = investigation("invalidate", checkout)
+                self.assertEqual(done.returncode, 0, done.stderr)
+
+            first, second = "first expectation", "second expectation"
+            self.assertEqual(close(first).returncode, 0)
+            void()
+            refused = close(first)
+            self.assertEqual(refused.returncode, 1)
+            self.assertIn("Counterevidence voided this commission", refused.stderr)
+            self.assertTrue((checkout / "invalidation.json").exists())
+            accepted = close(second)
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            self.assertFalse((checkout / "invalidation.json").exists())
+            sealed = (checkout / "commission.json").read_text()
+            self.assertEqual(close(first).returncode, 1)
+            self.assertEqual((checkout / "commission.json").read_text(), sealed)
+            self.assertFalse((checkout / "invalidation.json").exists())
+
+    def test_an_accepted_admission_needs_the_recorded_assessment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            checkout = Path(directory).resolve()
+            subprocess.run(["git", "init", "-q", checkout], check=True)
+            admission = {
+                "kind": "accepted-independent-assessment",
+                "investigation_run": "aaaa11",
+                "review_run": "bbbb22",
+                "request_sha256": "0" * 64,
+                "conclusion": permission("question"),
+                "owner": harness_owner(),
+                "evidence": ["evidence locator"],
+            }
+            refused, _ = sealing(commission(admission, checkout), UNSETTLED)
+            self.assertEqual(refused.returncode, 1)
+            self.assertIn("holds no independent assessment", refused.stderr)
+
     def test_other_claim_reaches_independent_causal_assessment(self):
         with tempfile.TemporaryDirectory() as directory:
             run_dir = Path(directory)

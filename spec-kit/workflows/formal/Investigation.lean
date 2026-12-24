@@ -115,7 +115,8 @@ def sealable (order decision judged : Json) : Option String :=
   if get judged "kind" == .str "adverse-independent-assessment" then
     some "An adverse causal assessment cannot support a commission"
   else if get admission "kind" == .str "accepted-independent-assessment" then
-    if judged != .null && judged != admission then some "The commission differs from its independent assessment"
+    if judged == .null then some "The run holds no independent assessment. Record the review with assess first"
+    else if judged != admission then some "The commission differs from its independent assessment"
     else if get decision "kind" == .str "f1-modal-question-permission"
         || get decision "kind" == .str "f2-direct-edit-permission" then
       some "The commission differs from its observation decision"
@@ -206,8 +207,14 @@ def close (run : System.FilePath) : IO Unit := do
     else pure .null
   if let some reason := sealable order decision judged then throw (IO.userError reason)
   let digest ← stamp order
-  if ← (run / "invalidation.json").pathExists then IO.FS.removeFile (run / "invalidation.json")
+  let current := run / "invalidation.json"
+  let earlier := fun (voided : String) => run / s!"invalidation-{voided}.json"
+  let voided ← if ← current.pathExists then pure (some (text (get (← load current) "commission_sha256"))) else pure none
+  if voided == some digest || (← (earlier digest).pathExists) then
+    throw (IO.userError "Counterevidence voided this commission. Change commission-input.json and seal again")
   store (run / "commission.json") (Json.mkObj [("commission", order), ("sha256", .str digest)])
+  -- The invalidation keeps its name until the new commission is stored, so no stop revives the old one.
+  if let some old := voided then IO.FS.rename current (earlier old)
   IO.println (Json.mkObj [("sha256", .str digest)]).compress
 
 def git (checkout : String) (arguments : Array String) : IO IO.Process.Output :=

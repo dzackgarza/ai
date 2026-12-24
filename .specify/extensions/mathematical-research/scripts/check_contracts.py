@@ -152,6 +152,36 @@ class ArtifactContracts(unittest.TestCase):
         frozen = self.call("check")
         self.assertTrue(Path(frozen["receipt_path"]).is_file())
 
+    def test_interrupted_freeze_is_repeated(self) -> None:
+        packet = self.packet("seeds")
+        manifest = json.loads((Path(packet["packet_path"]) / "manifest.json").read_text())
+        receipts = self.campaign / "receipts" / manifest["packet_id"]
+        (receipts / "artifacts").mkdir(parents=True)
+        first = self.returned(packet, "ready")
+        self.assertEqual(first["receipt_path"], str(receipts / "receipt.json"))
+        self.assertEqual(self.returned(packet, "ready"), first)
+        with self.assertRaises(ContractError) as refused:
+            self.returned(packet, "ready", {"attack": "Another return for the same packet."})
+        self.assertIn("already has a frozen return", str(refused.exception))
+        self.assertEqual(list(self.campaign.rglob("*.pending")), [])
+
+    def test_changed_contract_has_a_verdict_that_asks_for_no_new_return(self) -> None:
+        packet = self.packet("seeds")
+        self.returned(packet, "ready")
+        self.assertTrue(self.call("inspect")["valid"])
+        self.contract["bounds"]["campaign_rounds"] = 3
+        (self.campaign / "contract.json").write_text(json.dumps(self.contract))
+        inspected = self.call("inspect")
+        self.assertEqual((inspected["valid"], inspected["retryable"]), (False, False))
+        self.assertTrue(Path(inspected["diagnostic_path"]).is_file())
+
+    def test_each_receipt_of_a_shared_history_is_checked_once(self) -> None:
+        # With one check for each path instead, this history of 12 receipts has 2^11 checks.
+        receipts: list[str] = []
+        for index in range(12):
+            packet = self.packet("explore", {"task": "Continue.", "receipts": list(receipts)}, f"round-{index}")
+            receipts.append(self.returned(packet, "continue")["receipt_path"])
+
     def test_blind_dependency_binding_does_not_expose_private_content(self) -> None:
         dependency = self.project / "background-lemma.md"
         dependency.write_text("The exact imported lemma and its available hypotheses.\n")
