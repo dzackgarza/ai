@@ -2693,7 +2693,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             changes["lint/a.txt"], [[self.git("rev-parse", f"{unit}^"), published]]
         )
 
-    def test_push_check_correction_refuses_a_commit_above_the_unit(self):
+    def test_push_check_correction_follows_a_commit_above_the_unit(self):
         run, unit = self.refused_lint_unit()
         (self.workspace / "notes.txt").write_text("another agent\n")
         self.git("add", "notes.txt")
@@ -2702,11 +2702,15 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.env.pop("SPECKIT_TRIVIAL")
         above = self.git("rev-parse", "HEAD")
         result, state = self.flow("resume", run.name)
-        self.assertNotEqual(result.returncode, 0, state)
-        self.assertEqual(self.git("rev-parse", "HEAD"), above)
-        error = state["failure_output"]["stderr"]
-        self.assertIn(unit, error)
-        self.assertIn(above, error)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        self.assertEqual(
+            self.git("log", "--format=%H", f"{unit}^..{published}").splitlines(), [published, above, unit]
+        )
+        message = self.git("show", "-s", "--format=%B", published)
+        self.assertIn(unit, message)
+        self.assertIn(f"Spec-Kit-Run: {run.name}", message)
 
     def test_push_check_correction_on_a_route_without_task_list(self):
         self.refuse_unnormalized_lint()
@@ -3307,7 +3311,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         result, _ = self.flow("bind", run_id)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("binding is open", result.stderr)
+        self.assertIn("still lists unit 1", result.stderr)
         self.tick("T001")
 
         result, state = self.flow("resume", run_id)
@@ -3566,8 +3570,9 @@ class TaskBoundCommitTest(unittest.TestCase):
                 ],
             ).replace("dzackgarza/fixture", slug)
         )
+        (plan / "spec.md").write_text("# Specification\n")
         self.env["SPECKIT_TRIVIAL"] = "1"
-        self.git("add", str(plan / "tasks.md"))
+        self.git("add", str(plan))
         self.git("commit", "-qm", "Plan the fixture issue")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")

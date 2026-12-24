@@ -73,6 +73,13 @@ changes, stops the step with Git's message. When `HEAD` is not already on the
 remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
 
+Work that must stop before its task is complete does not go through these steps,
+because they publish to `main` and their hooks accept only complete work. Save it as
+[Save unfinished work](../../opencode/skills/git-guidelines/operations/operations.md)
+says: a commit on its own branch, which is no delivery. The run stays at its present
+stage. Leave that stage, its next action and the branch in the branch's commit message,
+because the run directory is not in Git and stays on this machine.
+
 An Open Math project keeps its GitHub credentials in the platform, and shell
 `git push` has none there. The push step recognizes such a project from its
 layout: the checkout is the attached repository `projects/p-<id>/repo` or lies
@@ -346,8 +353,12 @@ stages the correction and runs `speckit-flow resume RUN_ID`, which runs the
 step again. At a failed `git-push-execute`, the resume replaces the last
 unpublished unit commit with one that holds the staged correction, limited to
 the paths of the milestone's landed units, through the commit hook, before it
-merges and pushes (spec 002,
-Push-check correction). Each prose graph commits at its declared stage boundaries.
+merges and pushes (spec 002, Push-check correction). When a commit of another
+run or agent is above the unit commit, the correction is a new commit above it,
+because the resume rewrites no commit of others. A merge
+conflict is recorded with its two revisions and asked for once; the next resume
+takes the staged resolution. When either revision moved and the present pair
+conflicts too, that conflict is asked for in the same way. Each prose graph commits at its declared stage boundaries.
 A run started on an earlier `owner-sdd` version keeps its frozen graph, which
 commits the whole task list once. Do not manufacture commits or native step
 results for it.
@@ -631,7 +642,7 @@ Operational acceptance stays with the original assignment.
 
 ## Coordination
 
-Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
+[Coordinating agents](../../docs/coordinating-agents.md) states what a coordinating session does. Run `speckit-flow start --workflow coordinate-workstream WORK_UNIT` in the initialized coordinator workspace for an authorized general coordination assignment. Use the stable existing assignment or workstream scope and request identity; a genuinely new request needs a distinct identity. On handoff, use `speckit-flow list` and `next RUN_ID` to recover the same unfinished run. The graph owns grounding, action and verification. Its private `request.md` and `work.md` preserve the request, current occurrence and actual evidence across conversations. The coordinator reads and acts on the existing workstream, issue, native execution and worker workflow owners; it neither keeps a second task tracker nor advances an author's review. Use the named substantive or specialized orchestration graph in its actual owning workspace when applicable. A completed coordination action is not evidence of completion of its underlying objective. The application need not know this graph exists.
 
 ## Hourly GitHub implementation
 
@@ -2449,8 +2460,8 @@ required proof.
 
 [Feedback loops](../../docs/feedback-loops.md) is the policy that selects the check for a
 run. During implementation, select one exact case or one small relevant file. Use the
-repository's focused recipe with complete logs and a 60-second default process bound.
-Plan any necessary slower scenario from its measured setup/runtime cost. Give each
+repository's focused recipe with complete logs and a process bound that follows from the
+measured setup and running time of that case. Give each
 worker the selector, process bound, one red and one post-fix run, log path, and explicit
 build/install ownership. Inspect the first failure before another changed hypothesis.
 File batches, regex unions, story loops, fan-out, and repeated flake trials are broader
@@ -2735,8 +2746,8 @@ transition ledger. Blocker inputs are persisted in the same native run.
 
 A Spec Kit constitution should normally include:
 
-- **Test tiers.** Focused feedback selects one case or one small file and should run in seconds,
-  with a 60-second default process bound. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
+- **Test tiers.** Focused feedback selects one case or one small file;
+  [Feedback loops](../../docs/feedback-loops.md) says how to weigh its time. Tier 1 contains the required core behavioral acceptance. Fix slow-feedback
   papercuts immediately. Higher tiers add evidence; tier N is the long tail of examples,
   permutations, edge cases, and weird combinations.
 - **Test design.** Follow `test-guidelines` and the applicable code style skills, and keep
