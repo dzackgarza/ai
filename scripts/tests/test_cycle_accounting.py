@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -107,12 +108,12 @@ class AccountingTest(unittest.TestCase):
             self.assertEqual(advanced.returncode, 0, advanced.stderr)
 
     def test_the_monitor_result_names_the_runs_that_answer_each_violation(self):
-        hold = {"property": "dead_hold", "run": "aaaa1111", "unit": "specs/010-a:T001"}
+        hold = {"property": "dead_hold", "run": "aaaa1111", "unit": "specs/010-a:T001", "project": "o/p"}
         stall = {"property": "stalled_cycle", "run": "cccc3333", "unit": "cccc3333"}
-        design = {"workflow": "workflow-design", "work_unit": "design:specs/001-b:aaaa1111", "status": "running",
-                  "run_id": "dddd4444", "moved": True}
+        design = {"workflow": "workflow-design", "work_unit": "design:specs/001-b:aaaa1111", "alive": True,
+                  "project": "dzackgarza/ai", "run_id": "dddd4444", "moved": True}
         remedy = {"workflow": "systemic-investigation", "work_unit": "prerequisite:planning:specs/010-a:T001",
-                  "status": "completed", "run_id": "eeee5555", "moved": False}
+                  "alive": True, "project": "o/p", "run_id": "eeee5555", "moved": False}
         redesign = {**design, "work_unit": "design:specs/001-b:cccc3333"}
         self.facts["monitor"] = [hold, stall]
         self.decisions["monitor"] = {
@@ -125,10 +126,27 @@ class AccountingTest(unittest.TestCase):
                 "returns": self.results, "runs": list(runs)})
 
         for runs, missing in (((), "aaaa1111"), ((design, redesign), "aaaa1111"), ((remedy, redesign), "aaaa1111"),
-                              ((design, remedy), "cccc3333"), (({**design, "status": "failed"}, remedy, redesign), "aaaa1111")):
+                              ((design, remedy), "cccc3333"), (({**design, "alive": False}, remedy, redesign), "aaaa1111"),
+                              ((design, {**remedy, "alive": False}, redesign), "aaaa1111"),
+                              ((design, {**remedy, "project": "o/other"}, redesign), "aaaa1111")):
             with self.subTest(runs=runs), self.assertRaisesRegex(ValueError, missing):
                 answer(*runs)
         self.assertEqual(answer(design, remedy, redesign)["monitor"]["outcome"], "performed")
+
+    def test_an_owner_pause_reserves_a_hold(self):
+        paused = next(key for key, row in self.decisions.items() if row["kind"] == "wait")
+        self.decisions[paused] = {**self.decisions[paused], "run_id": paused,
+                                  "wait": {"kind": "owner_pause", "evidence": "the owner paused it"}}
+        self.facts["monitor"] = [
+            {"property": "dead_hold", "run": paused, "unit": "u", "project": "o/p"},
+            {"property": "dead_hold", "run": "aaaa1111", "unit": "v", "project": "o/p"}]
+        self.decisions["monitor"] = {
+            "key": "monitor", "repository": "dzackgarza/ai", "checkout": ".", "kind": "work", "work": "repair"}
+        work = {"monitor": {"outcome": "done", "evidence": "none"}}
+        with self.assertRaises(ValueError) as refused:
+            self.account({"decisions": self.decisions}, self.facts, {}, work, self.results)
+        self.assertIn("aaaa1111", str(refused.exception))
+        self.assertNotIn(f"dead_hold {paused}", str(refused.exception))
 
     def test_only_a_run_that_moved_in_the_cycle_is_progress(self):
         waits = {run: {**{key: value for key, value in row.items() if key != "delivery"},
@@ -148,20 +166,26 @@ class AccountingTest(unittest.TestCase):
                 (run / "openmath-lanes.json").write_text(lanes)
                 (run / "state.json").write_text(json.dumps({
                     "run_id": run.name, "workflow_id": "openmath-orchestrator", "status": status,
-                    "created_at": f"2026-12-20T0{index}:00:00+00:00", "updated_at": f"2026-12-20T0{index}:00:00+00:00",
+                    "created_at": (datetime.now(UTC) - timedelta(hours=2 - index)).isoformat(),
+                    "updated_at": (datetime.now(UTC) - timedelta(hours=2 - index)).isoformat(),
                     "step_results": {"check-returns": {"status": "completed", "output": {"data": waits}}}}))
             (run / "plan.json").write_text(json.dumps({"decisions": self.decisions}))
             (run / "facts.json").write_text(json.dumps(self.facts))
             (run / "work.json").write_text(json.dumps({"monitor": {"outcome": "done", "evidence": f"Started {named}."}}))
 
-            def close(updated):
+            def close(updated, status="running", **inputs):
                 named.write_text(json.dumps({
-                    "run_id": "dddd4444", "workflow_id": "workflow-design", "status": "running", "updated_at": updated,
-                    "inputs": {"work_unit": "design:specs/001-b:cccc3333"}}))
+                    "run_id": "dddd4444", "workflow_id": "workflow-design", "status": status,
+                    "updated_at": updated.isoformat(),
+                    "inputs": {"work_unit": "design:specs/001-b:cccc3333", **inputs}}))
                 return subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)
 
-            self.assertIn("Stalled cycle", close("2026-12-19T00:00:00+00:00").stderr)
-            moved = close("2026-12-20T01:30:00+00:00")
+            now = datetime.now(UTC)
+            self.assertIn("Stalled cycle", close(now - timedelta(hours=3)).stderr)
+            self.assertIn("cccc3333", close(now - timedelta(hours=30)).stderr)
+            self.assertIn("cccc3333", close(now, "completed").stderr)
+            self.assertIn("cccc3333", close(now, block_reason="missing input").stderr)
+            moved = close(now)
             self.assertEqual(moved.returncode, 0, moved.stderr)
             named.unlink()
             absent = subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)

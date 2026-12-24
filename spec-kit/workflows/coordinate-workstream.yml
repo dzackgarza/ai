@@ -173,7 +173,7 @@ steps:
 
               Answer the question asked. For design status use the delivery record. For live fleet status consult the current source. Give the outcome and material exceptions. A correction requires checking the affected decision and its consequences. Finish any existing obligation it exposes.
 
-              Fulfilled counts only with authoritative state. Before fulfilled, add one line per result to work.md: 'Evidence commit CHECKOUT SHA' for a revision on the checkout's remote default branch, 'Evidence run PATH' for the state.json of a completed owner run, 'Evidence output PATH' for raw output (.log, .stdout, .stderr, .out, .exit) written by an owner run after this run began, or 'Evidence github API_PATH' for an issue or comment created after this run began. A worker's report, a delivery receipt, a session, a modified working tree or a stage transition is not a result. check-fulfilled reads these lines; if any fails, the run returns to act with the reason.
+              Fulfilled counts only with authoritative state. In every wake, also one that is not fulfilled, add one line per result to work.md: 'Evidence commit CHECKOUT SHA' for a revision on the checkout's remote default branch, 'Evidence run PATH' for the state.json of a completed owner run, 'Evidence output PATH' for raw output (.log, .stdout, .stderr, .out, .exit) written by an owner run after this run began, or 'Evidence github API_PATH' for an issue or comment created after this run began. A worker's report, a delivery receipt, a session, a modified working tree or a stage transition is not a result. check-fulfilled reads these lines; if any fails, the run returns to act with the reason.
             options:
               - fulfilled
               - continue

@@ -1,6 +1,6 @@
 {
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "223509b32e8bf33909277a1902e493dc3f82332c0a2fc6130b5aa24ed0070556",
+    "spec-kit/workflows/formal/Assurance.md": "aa91c3646cba59ad27a45d4986d45eaa85284cbca7a04edece523a376f7b6700",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
@@ -94,7 +94,7 @@
     "spec-kit/extensions/mathematical-research/workflows/statement-surface.yml": "c363115879097865fd2d93083bbe0ed587643f2e19fbb22af5a4d332599ca2f2"
   },
   "native": {
-    "coordinate-workstream.yml": "d7d877a2b44984b463dcbff3684eff319875fe57d8442698e2a38a7da3cef47b",
+    "coordinate-workstream.yml": "4ff98838e1229c0b49f1f8987df699594eaa8e9c4d605f4005975db6e523f014",
     "decompose.yml": "bb28fbf0f7d9b0f7ab2f7add49ce3993c655740b119aa819fe06219af4504394",
     "disk-repair.yml": "c0f499ce593c23ae5b467f6763bddc6dd53be7cd75a1641ecb97e6853cd9fdd4",
     "drive-agent.yml": "b3bfa65ce221d853077eca16db25f11fc4fd48bf2adf83109044918d0267b84f",
@@ -116,16 +116,16 @@
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "13a194e51c16d94eb3473df4c4329c78262fbab5826ed4221f20f43abf968212",
+    "Assurance.lean": "db85e4dfba9b37b09f6a6fb0923a2407dc0153a723f08ab62646866c484eeb88",
     "Author.lean": "6bb2ee625011cebd3d85d432e96a149336310bc44eba1bdc78d34a3b4730d37b",
-    "Collect.lean": "ec689f0de6159f069049879085d6d11577a6fb1690b6a71356035a1e1ef93c63",
+    "Collect.lean": "a86ec28bcf01a17b571d8a41d17d9e526fcb45aaa7995755347ad2dcf7cf5793",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
-    "Coordinate.lean": "56b7c9af18fc2543515958e19392a46e817fb47b93432503aebfb6bdf962146f",
-    "Cycle.lean": "032bc44ded8083ad820026ab043be716c05e60fa7e69782b0f52a62fb032c150",
-    "Decide.lean": "b997eec9af9ebf4583cbf7a1a985646e631eb32d3770ae5daced46ef37fed5a6",
-    "Definitions/CoordinateWorkstream.lean": "6e343ec9a7e136ab27cb40f629407fbe22358031a457c8c18ea8e745c23a838a",
+    "Coordinate.lean": "6e1c6eb2f64ed90ddd17ea3b553143aa9d5ac0e422e3f2018d586b42df173d43",
+    "Cycle.lean": "fd053b41b9e403f46f062c2195aa47213e883ce3e12817d4847c62359caf37c1",
+    "Decide.lean": "b74db1f8340ae1b290a7f7638f4a89d647b624440415970ddaa1ca120c5317b3",
+    "Definitions/CoordinateWorkstream.lean": "538bfd12b7e1bcca064971e1b494da91a1a2dce70b39bcaad8af8b6371a155f2",
     "Definitions/Decompose.lean": "a5e9b6f90dc54a462c6db26624d65ef064d4365e769d607b212af8b5c660788f",
     "Definitions/DiskRepair.lean": "54a9acd2866478c7004763e55e5d20022a5660e147fd0fe61000e1f2d4319b11",
     "Definitions/DriveAgent.lean": "68b4602c1bb587011269ca03fd0da11efe04583f3a9b3ec9ceab1804bfcd7030",
@@ -183,7 +183,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "a3315cc6e1030c3658972fcc3587ff8cc91c570ddaa0518bdc09c4ec194afe0b",
+    "Flow.lean": "3da4ba1b4c0aa7f9b32cd9debe4d84978f9342ada58e140709e998cac8611f84",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Generate.lean": "71216ca14b2fbbd4f25463241e7f23d70cf4191eb120b8a9801f8da920d70d73",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",

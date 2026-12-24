@@ -316,6 +316,12 @@ def assign (needs : List Json) (observed : Json) (expected : List (String × Str
     (upsert state.1 (text (get need "key")) decision,
       if acted then state.2 ++ [text (get need "repository")] else state.2)) ([], [])).1
 
+def admissible (observed answers : Json) : List Json :=
+  (rows (get (get observed "maintenance") "candidates")).filter fun candidate =>
+    !((rows (get observed "lanes")).any fun lane => truthy (get candidate "supersedes")
+      && get lane "run_id" == get candidate "supersedes"
+      && truthy (get (get answers s!"{shown (get lane "key")}:pause") "value"))
+
 def maintenanceNeed (observed answers : Json) : Option Json :=
   let facts := get observed "maintenance"
   let chosen : Option (String × String) :=
@@ -326,8 +332,8 @@ def maintenanceNeed (observed answers : Json) : Option Json :=
             ["speckit-flow", "next", word (get lane "run_id"), "--holder", word (get lane "holder")])
     else
       let wanted := if has answers "maintenance:pass" then get (get answers "maintenance:pass") "value"
-        else get ((rows (get facts "candidates")).headD .null) "target"
-      ((rows (get facts "candidates")).find? fun candidate => get candidate "target" == wanted).map
+        else get ((admissible observed answers).headD .null) "target"
+      ((admissible observed answers).find? fun candidate => get candidate "target" == wanted).map
         fun candidate => (shown (get candidate "target"), shown (get candidate "line"))
   match chosen with
   | none => none
@@ -509,8 +515,8 @@ def orderedDecisions (observed answers attempts : Json) (run : System.FilePath) 
       { place order need with
           expected := if order.expected.any (·.1 == name) then order.expected
             else order.expected ++ [(name, "maintenance")] }
-  let decisions := supervised (rows (get observed "monitor"))
-    (assign (order.needs.map Prod.snd) observed order.expected)
+  let assigned := assign (order.needs.map Prod.snd) observed order.expected
+  let decisions := supervised ((rows (get observed "monitor")).filter (!Cycle.reserved assigned ·)) assigned
   order.dependencies.foldl (fun decisions (consumer, key) =>
     let action := (decisions.lookup key).getD .null
     let detail := if truthy (get (get action "wait") "evidence") then shown (get (get action "wait") "evidence")

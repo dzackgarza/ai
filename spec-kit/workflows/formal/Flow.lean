@@ -110,14 +110,22 @@ def cited (value : String) : List String :=
 
 def answering (state work : Json) : IO Json := do
   let began := (← Driver.epoch (Wire.text (Wire.get state "created_at"))).getD 0
+  let now ← Collect.epoch #[]
   let mut found : List Json := []
   for path in cited (Wire.text (Wire.get (Wire.get work Cycle.supervision) "evidence")) do
     if ← Stage.isFile path then
       let run ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
       let changed := (← Driver.epoch (Wire.text (Wire.get run "updated_at"))).getD 0
+      let home := (path.splitOn "/.specify/workflows/runs/").headD ""
+      let origin ← IO.Process.output { cmd := "git", args := #["-C", home, "remote", "get-url", "origin"] }
+      let blocked := Wire.truthy (Wire.get (Wire.get run "inputs") "block_reason")
+        || (← Stage.isFile ((path.dropEnd "state.json".length).toString ++ "block"))
+      let alive := Monitor.moving.contains (Wire.text (Wire.get run "status")) && !blocked
+        && decide (now * 1000 ≤ changed + Monitor.bound * 1000)
       found := found ++ [Json.mkObj [("path", .str path), ("run_id", Wire.get run "run_id"),
         ("workflow", Wire.get run "workflow_id"), ("status", Wire.get run "status"),
-        ("work_unit", Wire.get (Wire.get run "inputs") "work_unit"), ("moved", .bool (decide (began ≤ changed)))]]
+        ("work_unit", Wire.get (Wire.get run "inputs") "work_unit"),
+        ("project", .str (Stage.remoteSlug origin.stdout)), ("alive", .bool alive), ("moved", .bool (decide (began ≤ changed)))]]
   return toJson found
 
 def accountCycle (root : System.FilePath) : IO UInt32 := do

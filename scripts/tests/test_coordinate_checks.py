@@ -99,7 +99,17 @@ class CoordinateChecksTest(unittest.TestCase):
         self.assertEqual(keys(), [])
         wake("abab", 4, proof)
         self.assertEqual(keys(), ["result"])
-        wake("acac", 5, status="completed")
+        log = owner / "result.log"
+        log.write_text("advanced\n")
+        note = self.home / "note.txt"
+        note.write_text("still stuck\n")
+        wake("adad", 5, f"Recovery key {note}", f"Recovery key {self.runs}/adad/work.md")
+        self.assertEqual(keys(), ["result"])
+        wake("aeae", 6, f"Recovery key {log}")
+        self.assertEqual(keys(), [])
+        wake("afaf", 7, status="running")
+        self.assertEqual(keys(), [])
+        wake("acac", 8, status="completed")
         self.assertEqual(keys(), [])
 
     def test_every_wake_reads_the_monitor_on_the_newest_lane_record(self):

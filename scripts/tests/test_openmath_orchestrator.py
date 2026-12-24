@@ -962,19 +962,34 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             self.read(state, "maintenance.json"), {"chat": "lean-categories/" + HOLDER}
         )
 
-    def superseded(self, state):
-        data = held_fleet({**blocked_lane("6b6b6b6b", "disk-repair", "vm-disk:B", holder=HOLDER), "state": state})
+    def disk_pass(self, state, updated="2026-12-01T00:00:00+00:00", answers=None):
+        lane = {**blocked_lane("6b6b6b6b", "disk-repair", "vm-disk:B", holder=HOLDER), "state": state, "updated": updated}
+        data = held_fleet(lane)
         data["openmath-lanes.json"][REPOSITORY]["disk"] = None
         data["allocations.json"][REPOSITORY] = {"state": "not_ready", "reason": "no issue"}
-        _, plan = self.decide("cycle:disk-supersede", data)
-        self.assertEqual(plan["decisions"]["maintenance"]["kind"], "send", plan["decisions"])
-        self.assertIn("--supersede 6b6b6b6b", plan["decisions"]["maintenance"]["command"])
+        return self.decide("cycle:disk-supersede", data, answers or {})[1]["decisions"]
+
+    def superseded(self, state):
+        decisions = self.disk_pass(state)
+        self.assertEqual(decisions["maintenance"]["kind"], "send", decisions)
+        self.assertIn("--supersede 6b6b6b6b", decisions["maintenance"]["command"])
 
     def test_the_daily_disk_pass_supersedes_a_blocked_repair(self):
         self.superseded("blocked")
 
     def test_the_daily_disk_pass_supersedes_an_exhausted_repair(self):
         self.superseded("exhausted")
+
+    def test_the_daily_disk_pass_supersedes_a_stuck_repair(self):
+        self.superseded("stuck")
+
+    def test_the_daily_disk_pass_does_not_repeat_a_repair_within_a_day(self):
+        self.assertNotIn("maintenance", self.disk_pass("blocked", recent()))
+
+    def test_the_daily_disk_pass_keeps_an_owner_pause(self):
+        decisions = self.disk_pass("blocked", answers={"6b6b6b6b:pause": True})
+        self.assertNotIn("maintenance", decisions)
+        self.assertEqual(decisions["6b6b6b6b"]["wait"]["kind"], "owner_pause")
 
     def test_the_daily_disk_pass_does_not_preempt_the_head_and_archived_agents_stop(self):
         data = not_ready(measured=False)

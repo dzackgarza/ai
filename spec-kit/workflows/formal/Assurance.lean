@@ -346,7 +346,7 @@ def register : List Finding := [
     "Four adequate local rounds settle one ledger. Plan termination requires accepted steps and a finite refusal budget.",
     [``OpenMath.Supervision.no_starvation, ``OpenMath.Ordered.progress, ``OpenMath.Recovery.revisit_consumer]⟩,
   ⟨100, "A stopped lane is reported when its hold outlives the bound, and no stopped remedy hides it.",
-    "The monitor reads the current lane record and up to 12 earlier ones. The bound is 24 hours. A stopped disk repair does not suppress the daily pass. Requires accurate update times.",
+    "The monitor reads the current lane record and up to 12 earlier ones. The bound is 24 hours. A disk repair older than 24 hours does not suppress the daily pass. Requires accurate update times.",
     [``OpenMath.Monitor.first_violation, ``OpenMath.Monitor.fresh_passes, ``OpenMath.Monitor.stays_dead,
      ``OpenMath.Monitor.held_still, ``OpenMath.Monitor.stopped_remedy_silent, ``OpenMath.Monitor.answered_moving,
      ``OpenMath.Monitor.answered_expires, ``OpenMath.Monitor.moving_alive, ``OpenMath.Monitor.unchanged_reported,

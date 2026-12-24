@@ -339,20 +339,18 @@ def repairs (lanes : List Json) : List Json :=
   lanes.filter fun lane => get lane "workflow" == .str maintenanceWorkflow
 
 def maintaining (now : Int) (lanes : List Monitor.Lane) : Bool :=
-  lanes.any fun lane => lane.workflow == maintenanceWorkflow && Monitor.moving.contains lane.state
-    && decide (now ≤ lane.updated + Monitor.bound)
+  lanes.any fun lane => lane.workflow == maintenanceWorkflow && decide (now ≤ lane.updated + Monitor.bound)
 
 theorem stopped_repair_due (now : Int) (lanes : List Monitor.Lane)
-    (stopped : ∀ lane ∈ lanes, lane.workflow = maintenanceWorkflow →
-      lane.state ∈ Monitor.held ∨ lane.updated + Monitor.bound < now) : maintaining now lanes = false := by
+    (old : ∀ lane ∈ lanes, lane.workflow = maintenanceWorkflow → lane.updated + Monitor.bound < now) :
+    maintaining now lanes = false := by
   cases found : maintaining now lanes with
   | false => rfl
   | true =>
     simp only [maintaining, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at found
-    obtain ⟨lane, member, ⟨named, moves⟩, fresh⟩ := found
-    rcases stopped lane member named with still | old
-    · exact absurd moves (by rw [Monitor.held_still lane.state still]; simp)
-    · omega
+    obtain ⟨lane, member, named, fresh⟩ := found
+    have := old lane member named
+    omega
 
 def maintenance (lanes : List Json) (measured : Bool) (candidates : List Json) : Json :=
   let active := (repairs lanes).filter fun lane =>
@@ -461,11 +459,9 @@ def epoch (args : Array String) : IO Int := do
 
 def progressing : List String := ["paused", "review_pending", "review_running", "review_issued"]
 
-def stoppedStates : List String := ["blocked", "stalled", "failed", "exhausted", "retired_workflow"]
-
-theorem halted_idle (state : String) (member : state ∈ stoppedStates) : progressing.contains state = false := by
-  simp only [stoppedStates, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl <;> decide
+theorem halted_idle (state : String) (member : state ∈ Monitor.held) : progressing.contains state = false := by
+  simp only [Monitor.held, List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 def latest (stopped : List (String × Json)) : Option (String × Json) :=
   stopped.foldl (fun best pair => match best with
@@ -494,14 +490,15 @@ def due (fleet : Json) : IO (List Json) := do
       if machines.contains machine then continue
       machines := machine :: machines
     let first := ((entries lanes).head?.map (·.1)).getD "."
-    let (checkout, supersede) := match latest (repairs.filter fun (_, entry) => stoppedStates.contains (text (get entry "state"))) with
+    let (checkout, supersede) := match latest (repairs.filter fun (_, entry) => Monitor.held.contains (text (get entry "state"))) with
       | some (place, entry) => (place, s!" --supersede {text (get entry "run_id")}")
       | none => (first, "")
     let line := s!"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
     let target := s!"{((project.splitOn "/").drop 1).headD ""}/{chat}"
     if line.contains '\'' || target.startsWith "/" then
       throw (IO.userError s!"The disk-repair line for {project} is not safe to quote: {line}")
-    found := found ++ [Json.mkObj [("target", target), ("line", line)]]
+    found := found ++ [Json.mkObj [("target", target), ("line", line),
+      ("supersedes", .str (((supersede.splitOn " ").getLast?).getD ""))]]
   return found
 
 def monitored (run : System.FilePath) (fleet : Json) (now : Int) : IO (List Json) := do

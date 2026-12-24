@@ -495,9 +495,11 @@ def results (wake : System.FilePath × Json) : IO (Option (List String)) := do
     else if let some path := (words line)[2]? then
       if line.startsWith "Recovery " then
         let full ← Driver.resolved (← expanded path)
-        if ← Stage.isFile full then
+        let owner := (ownerOf full).getD here
+        if owner != here && (← Stage.isFile full) then
           let (size, modified) ← written full
-          if size != 0 && start ≤ modified then found := found ++ [line]
+          if size != 0 && start ≤ modified
+              && get (← parsed (owner ++ "/state.json")) "workflow_id" != .str "coordinate-workstream" then found := found ++ [line]
   return some found
 
 def outcome (run : String) : IO Json := do
@@ -508,7 +510,7 @@ def outcome (run : String) : IO Json := do
   let mut wakes : List (System.FilePath × Json) := []
   for other in ← states ".specify/workflows/runs" do
     if (← Driver.resolved other.1.toString) != here && get other.2 "workflow_id" == .str "coordinate-workstream"
-        && workstream (text (get (get other.2 "inputs") "work_unit")) == unit then wakes := wakes ++ [other]
+        && get other.2 "status" != .str "running" && workstream (text (get (get other.2 "inputs") "work_unit")) == unit then wakes := wakes ++ [other]
   let recent := (newest "created_at" wakes).takeWhile fun wake => !redesigned wake.2
   let still ← match recent with
     | latest :: prior :: _ => repeats latest prior
@@ -517,6 +519,7 @@ def outcome (run : String) : IO Json := do
   let report := if keys.isEmpty then "" else
     "The last two wakes of this workstream recorded the same unmet outcome for " ++ ", ".intercalate keys
       ++ ". That is a violation of the coordination procedure. This wake takes the workflow-design route for the coordination procedure itself.\n\n"
+  let report := if still then report ++ "Neither of the two wakes was fulfilled, and the later one has no new 'Evidence' or 'Recovery' line in work.md that a reader can check.\n\n" else report
   return Json.mkObj [("stuck", .bool !keys.isEmpty), ("keys", named keys), ("report", .str report)]
 where
   repeats (latest prior : System.FilePath × Json) : IO Bool := do return idle (← results latest) (← results prior)

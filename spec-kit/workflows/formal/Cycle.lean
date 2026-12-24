@@ -82,7 +82,7 @@ def timer := "openmath-cycle.timer"
 
 def ends (unit key : String) : Bool := !key.isEmpty && unit.endsWith (":" ++ key)
 
-def live (run : Json) : Bool := ![Json.str "failed", .str "aborted", .null].contains (get run "status")
+def live (run : Json) : Bool := get run "alive" == .bool true
 
 def designs (hold run : Json) : Bool :=
   let unit := text (get run "work_unit")
@@ -92,7 +92,7 @@ def designs (hold run : Json) : Bool :=
 def remedies (hold run : Json) : Bool :=
   let unit := text (get run "work_unit")
   live run && get run "workflow" == .str "systemic-investigation" && unit.startsWith "prerequisite:"
-    && get run "run_id" != get hold "run"
+    && get run "run_id" != get hold "run" && get run "project" == get hold "project"
     && (ends unit (text (get hold "unit")) || unit == text (get hold "unit"))
 
 def routed (runs : List Json) (hold : Json) : Bool :=
@@ -101,13 +101,18 @@ def routed (runs : List Json) (hold : Json) : Bool :=
 def unrouted (violations runs : List Json) : List Json := violations.filter fun hold => !routed runs hold
 
 theorem routed_each {violations runs : List Json} (none : unrouted violations runs = []) :
-    ∀ hold ∈ violations, ∃ run ∈ runs, designs hold run = true := by
+    ∀ hold ∈ violations, (∃ run ∈ runs, designs hold run = true) ∧
+      ((get hold "property" == .str "stalled_cycle") = false → ∃ run ∈ runs, remedies hold run = true) := by
   intro hold member
   have found : routed runs hold = true := by
     have := List.filter_eq_nil_iff.mp none hold member
     simpa using this
-  simp only [routed, Bool.and_eq_true, List.any_eq_true] at found
-  exact found.1
+  simp only [routed, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true] at found
+  refine ⟨found.1, fun held => found.2.resolve_left fun stalled => by simp [held] at stalled⟩
+
+def reserved (decisions : List (String × Json)) (hold : Json) : Bool :=
+  decisions.any fun (_, decision) => get decision "run_id" == get hold "run"
+    && get (get decision "wait") "kind" == .str "owner_pause"
 
 def settle (facts work returns runs : Json) (lanes results : List (String × Json))
     (key : String) (decision : Json) : Except String (Return × Json) := do
@@ -207,6 +212,7 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
   let mut subjects : List Decision := []
   let mut returns : List Return := []
   let mut account : List (String × Json) := []
+  let facts := facts.setObjVal! "monitor" (.arr ((rows (get facts "monitor")).filter (!reserved decisions ·)).toArray)
   for (key, decision) in decisions do
     let (result, record) ← settle facts (get input "work") (get input "returns") (get input "runs") lanes results key decision
     if result.outcome = .delivered then
