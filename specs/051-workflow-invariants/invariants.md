@@ -283,6 +283,20 @@ the files that it names. There are four kinds:
 - **review**: read one program without its author's list in mind, and report the properties
   that the list does not have.
 
+A record is the whole assignment of an agent that knows nothing else about this repository, so a
+fact that the record leaves out costs a complete round: writing, testing and refusing. The first
+units showed two such facts. Every record says both:
+
+- **The version of Lean, by the file that pins it.** The writer of T001 had no Lean of the pinned
+  version and could not tell a missing program from a wrong proof. The section "Check" names the
+  `lean-toolchain` file, the version, and the command that shows which one is installed.
+- **A helper is a private theorem or lemma, never a `def`.** The record of T003 introduced a word
+  ("keyed") for a property, the writer made it a `private def`, and the check refused the unit. The
+  check refuses new definitions because one can shadow a name in the fixed statement. When a hint
+  uses an abbreviation, the record therefore gives the formula to write out in each lemma. When a
+  proof really needs a new definition, the author of the record puts it into `Goals.lean` or
+  `Facts.lean`, where it is reviewed with the statement.
+
 An entry that is a large property has parts: `W5-032a` to `W5-032c` are parts of `W5-032`.
 The entry `W5-032` stays open until its own statement is proved from them.
 
