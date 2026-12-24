@@ -1806,6 +1806,11 @@ rest of this runbook, because their message is their whole assignment.
     python3 scripts/openmath_units.py run [TASK...]   passes until no test or landing run is under way
     python3 scripts/openmath_units.py retry [TASK...] start a parked unit again after its record is repaired, and forget broken runs
 
+`run` lasts as long as its test and landing runs. An agent that starts it through the shell of
+chat-on-steroids keeps it in the foreground of its session and declares that session persistent
+(`write_stdin` with `declare_persistent`), because the shell ends every other program that it
+finds later. A pass that was ended this way loses nothing: start `run` again.
+
 These act on lean-categories; with `OPENMATH_UNITS_REPOSITORY=dzackgarza/ai` they act on this
 repository. Another repository needs three things: a `units.yml` workflow that runs
 `open_units_check.py` with the repository's own checks, an OpenMath project with the

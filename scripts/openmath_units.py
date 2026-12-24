@@ -559,6 +559,7 @@ class Lane:
             self.github.drop(task)
         self.on_main(task, why, f"The unit was in the state `{entry['state']}` with the commit `{entry.get('sha')}`.")
         del self.held[task]
+        self.save()
         self.say(f"{task}: done on main" + (f": {why}" if why else ""))
 
     def on_main(self, task: str, why: str | None, facts: str) -> None:
