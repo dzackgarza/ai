@@ -19,6 +19,7 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 - Use `just test-skill-cli [CASE]` to check the skill CLI. CI runs the Markdown and skill-vault checks.
 - `opencode/skills/synced/` is Claude Code skill-sync output. It's ignored; leave it.
 - Commit/push hooks perform their declared bounded syntax/layout checks. `just build` prepares changed OpenCode configuration explicitly; `just test-ci` retains the complete build and validation at the CI boundary. Instruction-only changes do not rebuild or query providers.
+- `.github/workflows/tests.yml` tests every push to main with one job for each claim. A job holds only the smallest cases that can refute its claim, so that a push is answered soon. When you add a claim or repair a defect that no job saw, add its smallest case to the job of that claim. The daily run holds every test module that the hosted runner can run, and keeps one open issue with the tests that fail, because nobody reads a red scheduled run otherwise. Start either set on a branch through the workflow's `suite` input. `just test-rack` runs the modules that only rack can run.
 
 ## Installation
 

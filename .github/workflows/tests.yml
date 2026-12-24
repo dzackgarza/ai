@@ -1,87 +1,222 @@
 name: Tests
+run-name: Tests ${{ inputs.suite || github.event_name }} ${{ inputs.targets }}
 on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 19 * * *'
   workflow_dispatch:
     inputs:
+      suite:
+        description: claims runs what a push runs; all runs what the daily run runs; targets runs the targets below
+        type: choice
+        options: [targets, claims, all]
+        default: targets
       targets:
-        description: Space-separated unittest targets run from scripts/tests
+        description: Space-separated unittest targets of scripts/tests
         type: string
-        default: test_task_bound_commits
-  push:
-    branches:
-      - main
+        default: ''
 permissions:
   contents: read
   issues: read
+env:
+  GH_TOKEN: ${{ github.token }}
 jobs:
-  unittest:
+  claim:
+    name: ${{ matrix.claim }}
+    if: github.event_name == 'push' || inputs.suite == 'claims'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    env:
-      GH_TOKEN: ${{ github.token }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - claim: each unit lands as one bound commit
+            targets: >-
+              test_task_bound_commits.TaskBoundCommitTest.test_two_units_land_as_two_bound_commits
+              test_task_bound_commits.TaskBoundCommitTest.test_commit_rechecks_the_provider
+              test_task_bound_commits.TaskBoundCommitTest.test_raw_commit_at_a_failed_push_step_is_refused
+              test_task_bound_commits.TaskBoundCommitTest.test_a_unit_cannot_mix_open_agents_with_ordered_work
+              test_task_bound_commits.TaskBoundCommitTest.test_bound_unit_over_its_budget_is_visible
+              test_task_bound_commits.TaskBoundCommitTest.test_units_for_open_agents_land_out_of_order_in_one_commissioned_run
+              test_task_bound_commits.TaskBoundCommitTest.test_route_without_task_list_has_no_binding
+              test_task_bound_commits.TaskBoundCommitTest.test_workflow_design_commits_the_research_that_its_next_step_reads
+          - claim: a refused or stopped push loses no work
+            targets: >-
+              test_task_bound_commits.TaskBoundCommitTest.test_push_check_correction_reaches_the_published_unit
+              test_task_bound_commits.TaskBoundCommitTest.test_push_check_correction_follows_a_commit_above_the_unit
+              test_task_bound_commits.TaskBoundCommitTest.test_push_check_correction_keeps_incoming_changes_of_the_path_out_of_the_unit
+              test_task_bound_commits.TaskBoundCommitTest.test_a_commit_step_that_stopped_after_its_unbinding_finishes_on_resume
+              test_task_bound_commits.TaskBoundCommitTest.test_a_commit_step_that_stopped_before_its_record_finishes_on_resume
+              test_native_conflict_resolution.NativeConflictResolutionTest.test_staged_resolution_resumes_native_push
+              test_native_conflict_resolution.NativeConflictResolutionTest.test_changed_local_asks_again_and_publishes
+              test_native_conflict_resolution.NativeConflictResolutionTest.test_a_remote_that_conflicts_again_is_asked_again
+              test_native_push_without_outgoing
+              test_own_commits
+          - claim: returned and replanned work is bound again
+            targets: >-
+              test_task_bound_commits.TaskBoundCommitTest.test_returned_unit_precedes_unfinished_units
+              test_task_bound_commits.TaskBoundCommitTest.test_review_return_finishes_an_exact_assignment
+              test_task_bound_commits.TaskBoundCommitTest.test_planning_revision_releases_a_bound_unit_the_planner_replaced
+              test_task_bound_commits.TaskBoundCommitTest.test_planning_revision_rebinds_a_corrected_record
+              test_task_bound_commits.TaskBoundCommitTest.test_refused_commit_of_a_corrected_record_is_released
+              test_task_bound_commits.TaskBoundCommitTest.test_bind_after_consumed_decomposition
+              test_task_bound_commits.TaskBoundCommitTest.test_task_scoped_commission_binds_returned_unit
+              test_task_bound_commits.TaskBoundCommitTest.test_blocked_exact_assignment_cannot_rebind_to_a_later_unit
+              test_task_bound_commits.TaskBoundCommitTest.test_foreign_prerequisite_waits_until_published
+              test_task_bound_commits.TaskBoundCommitTest.test_cycles_and_membership_at_analysis
+          - claim: a gate reads the record that it names
+            targets: >-
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_the_contribution_gate_reads_only_the_register
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_convergence_reaches_audit_gate_without_codex_cli
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_landed_task_unit_waits_for_the_next_unit
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_native_start_and_next_return_the_retry_gate
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_the_recorded_observations_select_the_intake_route
+              test_owner_sdd_gate_options.OwnerWorkflowGateTest.test_an_unfinished_step_is_answered_with_not_done_and_a_successor_takes_the_work_up
+              test_research_task_workflow.ResearchTaskWorkflowTest.test_changed_bound_feature_artifact_returns_to_planning
+              test_research_task_workflow.ResearchTaskWorkflowTest.test_debt_and_owned_files_keep_the_approved_plan
+              test_research_task_workflow.ResearchTaskWorkflowTest.test_frozen_result_consumer_recovers_completed_native_review
+              test_research_task_workflow.ResearchTaskWorkflowTest.test_fixed_task_review_recovery_and_publication
+              test_research_task_workflow.ResearchTaskWorkflowTest.test_mathematical_proof_requires_completed_statement_workflow
+              test_review_register
+              test_research_premises
+              test_statement_handoff
+              test_systemic_investigation
+              test_workflow_design
+              test_native_parser
+          - claim: the queue starts only ready work
+            targets: >-
+              test_ordered_allocator
+              test_openmath_allocate
+              test_openmath_ordered_actions
+              test_openmath_units
+              test_openmath_cycle_reap
+              test_openmath_disk_due
+              test_open_units_check
+              test_observed_claims
+              test_portfolio_cycle
+              test_repository_issue_cycle
+              test_repository_issue_cycle_reap
+              test_cycle_accounting
+              test_monitor
+              test_urgency_boxes
+              test_commission_repository
+              test_coordinate_checks
+              test_lean_reduction
+              test_platform_push
+              test_receive_recovery
+          - claim: the tools of the host delete and stop only what they own
+            targets: >-
+              test_disk_repair
+              test_home_clean
+              test_shm_clean
+              test_worker_scratch_clean
+              test_install_managed_trash
+              test_connector_handover
+              test_stop_hooks
+              test_operation_contract
+              test_publication_config_boundary
+              test_searxng_measure
+              test_sync_mcp_projects
+              test_test_file_recipe
+              test_command_limit.CommandLimitTest.test_a_long_command_and_its_children_are_ended_and_the_agent_is_told
+              test_command_limit.CommandLimitTest.test_a_listed_build_has_the_longer_limit
+              test_command_limit.CommandLimitTest.test_processes_that_a_finished_command_left_are_ended
+              test_command_limit.CommandLimitTest.test_other_commands_are_refused_the_longer_limit
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - uses: astral-sh/setup-uv@v6
-      - name: Install test dependencies
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q bubblewrap elan fuse3 gnupg graphviz jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
-          curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
-          echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -
-          sudo apt-get install -y -q ./rclone.deb
-          mkdir -p "$HOME/bin" "$HOME/.local/state/rack-remote-container-probe-20261208/tools"
-          ln -s "$(command -v rootlesskit)" "$HOME/bin/rootlesskit"
-          ln -s /usr "$HOME/.local/state/rack-remote-container-probe-20261208/tools/usr"
-          ln -s "$GITHUB_WORKSPACE" "$HOME/ai"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo loginctl enable-linger "$USER"
-          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
-          uv tool install rust-just==1.59.0
-          release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
-          uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
-          elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
-          (cd spec-kit/workflows/formal && lake build flow flow-fixture)
-          uv tool install trash-cli==0.23.11.10
-          uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
-          python3 -m pip install pyyaml graphql-core==3.2.6 tomlkit trash-cli==0.23.11.10 "git+https://github.com/dzackgarza/spec-kit.git@${release}"
-          uv python install 3.14
-          git config --global user.name ci
-          git config --global user.email ci@example.invalid
-      - name: Run tests
+      - uses: ./.github/actions/test-environment
+      - name: Run the smallest cases that can refute the claim
         working-directory: scripts/tests
-        env:
-          TARGETS: ${{ inputs.targets }}
-        run: python3 -m unittest -v $TARGETS
-    if: github.event_name == 'workflow_dispatch'
+        run: python3 -m unittest -v ${{ matrix.targets }}
   shared-host-repair:
+    name: cleanup and installation act through their recipes
+    if: github.event_name != 'workflow_dispatch' || inputs.suite != 'targets'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/test-environment
+      - name: Exercise scheduled cleanup, preparation and scoped installation
+        run: |
+          test -x /usr/bin/squashfuse_ll
+          test -c /dev/fuse
+          just _accept-shared-host-repair
+  targets:
+    if: github.event_name == 'workflow_dispatch' && inputs.suite == 'targets'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: Install native reclamation dependencies
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/test-environment
+      - name: Run the targets
+        working-directory: scripts/tests
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: python3 -m unittest -v $TARGETS
+  all:
+    name: all tests ${{ matrix.part }}
+    if: github.event_name == 'schedule' || inputs.suite == 'all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/test-environment
+      - name: Run this part of the test modules
         run: |
-          sudo -n apt-get update -q
-          sudo -n apt-get install -y -q elan fuse3 jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
-          uv tool install rust-just==1.59.0
-          release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
-          uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
-          elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
-          (cd spec-kit/workflows/formal && lake build flow flow-fixture)
-          uv python install 3.14
-          curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
-          echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -
-          sudo -n apt-get install -y -q ./rclone.deb
-          mkdir -p "$HOME/bin" "$HOME/.local/state/rack-remote-container-probe-20261208/tools"
-          ln -s "$(command -v rootlesskit)" "$HOME/bin/rootlesskit"
-          ln -s /usr "$HOME/.local/state/rack-remote-container-probe-20261208/tools/usr"
-          test -x /usr/bin/squashfuse_ll
-          test -c /dev/fuse
-          sudo -n loginctl enable-linger "$USER"
-          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
-      - name: Exercise scheduled cleanup, preparation and scoped installation
-        run: just _accept-shared-host-repair
+          modules=$(just _hosted-test-modules | awk 'NR % 6 == ${{ matrix.part }}')
+          cd scripts/tests
+          python3 -m unittest -v $modules
+  report:
+    name: keep the issue of the daily run
+    needs: [all, shared-host-repair]
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      issues: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.all.result == 'success' && needs.shared-host-repair.result == 'success' && 'pass' || 'fail' }}
+      TITLE: The daily run of all tests fails on main
+    steps:
+      - name: Open the issue at the first failure and keep its text equal to the last run
+        run: |
+          number=$(gh issue list --state open --limit 200 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -1)
+          if [[ "$RESULT" == pass && -z "$number" ]]; then exit 0; fi
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            printf 'Last run: %s at %s: %s.\n\n' "$run" "$GITHUB_SHA" "$RESULT"
+            if [[ "$RESULT" == fail ]]; then
+              printf 'Jobs and tests that failed:\n\n'
+              gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+                --jq '.jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped") | [.id, .name, .conclusion] | @tsv' |
+                while IFS=$'\t' read -r id name conclusion; do
+                  printf -- '- %s (%s)\n' "$name" "$conclusion"
+                  gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$id/logs" |
+                    sed -nE 's/^[^ ]* (ERROR|FAIL): (.*)$/  - `\2`/p' | sort -u
+                done
+              printf '\nRun one of them alone with `just test-file scripts/tests/MODULE.py CLASS.CASE`. '
+              printf 'Close this issue when a daily run passes.\n'
+            else
+              printf 'Nothing fails any more. Close this issue with the commits that repaired the tests.\n'
+            fi
+          } > body.md
+          if [[ -n "$number" ]]; then
+            gh issue edit "$number" --body-file body.md
+          else
+            gh issue create --title "$TITLE" --body-file body.md
+          fi

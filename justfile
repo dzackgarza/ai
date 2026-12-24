@@ -1070,11 +1070,21 @@ check-orchestrator-model:
 
 [doc("Run one Python test file, or one case of it, within the seconds that AI_REVIEW_CI_LOCAL_BUDGET gives the tests of a push (60 without it).")]
 test-file file case="":
-    @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ replace(case, "::", ".") }}
+    @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" --with tomlkit python "{{ file }}" {{ replace(case, "::", ".") }}
+
+rack_test_modules := "rack_home_clean test_orchestrator_permissions test_systemic_operational"
 
 [doc("Run on rack the tests that need its rootless Docker service or its OpenCode, which the hosted runner lacks.")]
 test-rack:
-    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v rack_home_clean test_orchestrator_permissions test_systemic_operational
+    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v {{ rack_test_modules }}
+
+[doc("Print the test modules that the daily hosted run divides among its jobs: every one that test-rack does not hold.")]
+[private]
+_hosted-test-modules:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ justfile_directory() }}/scripts/tests"
+    ls test_*.py | sed 's/\.py$//' | grep -vxF "$(printf '%s\n' {{ rack_test_modules }})"
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
