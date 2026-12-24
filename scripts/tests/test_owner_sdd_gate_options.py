@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -222,64 +223,89 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             self.assertIn("no gate reads this register", edited.stderr)
 
     def test_exhausted_writing_run_requires_linked_successor(self):
-        for workflow, preamble in (
-            ("writing", ("draft", "skills_read")),
-            ("source-transfer", ("transfer", "skills_read", "source_read")),
-            ("mathematical-monograph", ("author", "skills_read")),
+        self.exhausted_run_requires_linked_successor("writing", "draft", "skills_read")
+
+    def test_exhausted_source_transfer_run_requires_linked_successor(self):
+        self.exhausted_run_requires_linked_successor("source-transfer", "transfer", "skills_read", "source_read")
+
+    def test_exhausted_monograph_run_requires_linked_successor(self):
+        self.exhausted_run_requires_linked_successor("mathematical-monograph", "author", "skills_read")
+
+    def exhausted_run_requires_linked_successor(self, workflow, *preamble):
+        identity = f"repair a {workflow} manuscript"
+        self.commission(identity, workflow)
+        # Two rounds exhaust the loop like ten, and each answer costs seconds.
+        source, definitions = REPOSITORY / "spec-kit/workflows", self.workspace / "definitions"
+        (definitions / "formal").mkdir(parents=True)
+        for file in (*source.glob("*"), *source.glob("formal/*")):
+            if file.name != "formal":
+                (definitions / file.relative_to(source)).symlink_to(file)
+        text = (source / f"{workflow}.yml").read_text()
+        shortened = text.replace("max_iterations: 10", "max_iterations: 2")
+        self.assertNotEqual(shortened, text)
+        manifest = (source / "formal/manifest.json").read_text()
+        for name, content in (
+            (f"{workflow}.yml", shortened),
+            ("formal/manifest.json", manifest.replace(*(hashlib.sha256(t.encode()).hexdigest() for t in (text, shortened)))),
         ):
-            with self.subTest(workflow=workflow):
-                identity = f"repair a {workflow} manuscript"
-                self.commission(identity, workflow)
-                result, state = self.flow("start", "--workflow", workflow, identity)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                predecessor = state["run_id"]
-                run = self.workspace / ".specify/workflows/runs" / predecessor
-                original = (run / "workflow.yml").read_bytes()
-                (run / "request.md").write_text(
-                    "Original acceptance: correct the manuscript.\n"
-                )
-                for verdict in (*preamble, *(["written", "tasks_appended"] * 10)):
-                    result, state = self.flow(
-                        "advance", predecessor, state["occurrence_id"], verdict
-                    )
-                self.assertEqual((result.returncode, state["status"]), (1, "failed"))
-                self.assertEqual(
-                    state["current_step_id"], f"{workflow}-not-complete-failure"
-                )
-                result, state = self.flow("start", "--workflow", workflow, identity)
-                self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
-                other = "source-transfer" if workflow == "writing" else "writing"
-                result, _ = self.flow(
-                    "start", "--workflow", other, "--supersede", predecessor, identity
-                )
-                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-                result, successor = self.flow(
-                    "start",
-                    "--workflow",
-                    workflow,
-                    "--supersede",
-                    predecessor,
-                    identity,
-                )
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(successor["supersedes"], predecessor)
-                self.assertNotEqual(successor["run_id"], predecessor)
-                result, recovered = self.flow("next", predecessor)
-                self.assertEqual(recovered["run_id"], successor["run_id"])
-                result, recovered = self.flow(
-                    "start",
-                    "--workflow",
-                    workflow,
-                    "--supersede",
-                    predecessor,
-                    identity,
-                )
-                self.assertEqual(recovered["run_id"], successor["run_id"])
-                self.assertEqual(
-                    (run / "request.md").read_text(),
-                    "Original acceptance: correct the manuscript.\n",
-                )
-                self.assertEqual((run / "workflow.yml").read_bytes(), original)
+            (definitions / name).unlink()
+            (definitions / name).write_text(content)
+        started = subprocess.run(
+            [source / "formal/.lake/build/bin/flow", "speckit", "start", "--workflow", workflow, identity],
+            cwd=self.workspace, env={**os.environ, "SPECKIT_DEFINITIONS": str(definitions)},
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(started.returncode, 0, started.stderr)
+        state = json.loads(started.stdout)
+        predecessor = state["run_id"]
+        run = self.workspace / ".specify/workflows/runs" / predecessor
+        original = (run / "workflow.yml").read_bytes()
+        (run / "request.md").write_text(
+            "Original acceptance: correct the manuscript.\n"
+        )
+        for verdict in (*preamble, *(["written", "tasks_appended"] * 2)):
+            result, state = self.flow(
+                "advance", predecessor, state["occurrence_id"], verdict
+            )
+            self.assertIsNotNone(state, result.stderr)
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"))
+        self.assertEqual(
+            state["current_step_id"], f"{workflow}-not-complete-failure"
+        )
+        result, state = self.flow("start", "--workflow", workflow, identity)
+        self.assertEqual((result.returncode, state["run_id"]), (1, predecessor))
+        other = "source-transfer" if workflow == "writing" else "writing"
+        result, _ = self.flow(
+            "start", "--workflow", other, "--supersede", predecessor, identity
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        result, successor = self.flow(
+            "start",
+            "--workflow",
+            workflow,
+            "--supersede",
+            predecessor,
+            identity,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(successor["supersedes"], predecessor)
+        self.assertNotEqual(successor["run_id"], predecessor)
+        result, recovered = self.flow("next", predecessor)
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+        result, recovered = self.flow(
+            "start",
+            "--workflow",
+            workflow,
+            "--supersede",
+            predecessor,
+            identity,
+        )
+        self.assertEqual(recovered["run_id"], successor["run_id"])
+        self.assertEqual(
+            (run / "request.md").read_text(),
+            "Original acceptance: correct the manuscript.\n",
+        )
+        self.assertEqual((run / "workflow.yml").read_bytes(), original)
 
     def test_an_unfinished_step_is_answered_with_not_done_and_a_successor_takes_the_work_up(self):
         identity = "repair a writing manuscript"
