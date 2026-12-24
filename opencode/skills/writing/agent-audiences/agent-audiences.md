@@ -171,7 +171,7 @@ and which dependent action must wait if that comparison fails.
 
 Neither an explanation nor a required output format proves that the check happened.
 Verify that the evidence actually changes the decision. The
-[coverage and semantic drift lesson](../llm-failure-modes/coverage-and-semantic-drift.md)
+[coverage and semantic drift lesson](../../llm-failure-modes/coverage-and-semantic-drift.md)
 demonstrates this combination of teaching, acceptance rules, and bounded repair.
 
 ### State the reason in the policy
