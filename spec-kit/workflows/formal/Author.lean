@@ -218,6 +218,10 @@ def Workflow.parameters (w : Workflow) : List String :=
     | _ => none
   (w.inputs.map Input.key).filter fun k => !(reserved ++ bound ++ verdicts).contains k
 
+def branching (script : String) : Bool :=
+  ((script.splitOn "\n").map (·.trimAscii.toString)).any fun line =>
+    (["if ", "case ", "while ", "for ", "[ "].any fun word => line.startsWith word) || line.contains "||" || line.contains "&&"
+
 def Workflow.validate (w : Workflow) : Except String Unit := do
   unless symbolic w.id && !w.id.contains "_" && !w.steps.isEmpty &&
       [w.name, w.version, w.description].all (!·.trimAscii.isEmpty) do
@@ -253,6 +257,7 @@ def Workflow.validate (w : Workflow) : Except String Unit := do
     | .shell _ cmd =>
       unless unique (cmd.env.map Prod.fst) && cmd.timeout != some 0 && !cmd.run.trimAscii.isEmpty do
         throw s!"{location}: invalid environment, timeout or empty shell"
+      if branching cmd.run then throw s!"{location}: a shell step takes no decision; compute it in flow"
       if cmd.run.startsWith "printf " && cmd.run.trimAscii.endsWith ">&2; exit 1" then
         throw s!"{location}: use a halt for a terminal diagnostic"
     | .halt _ d _ _ timeout env =>

@@ -1,8 +1,8 @@
-schema_version: '1.0'
+schema_version: "1.0"
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.4.1
+  version: 1.4.2
   description: Ground a workflow intervention in recorded cases and check delivery against its agreed scope.
 requires:
   speckit_version: '>=1.4.4'
@@ -10,306 +10,304 @@ inputs:
   work_unit:
     type: string
     required: true
+  supersedes:
+    type: string
+    default: ""
   resume_context:
     type: string
     default: work.md
   block_reason:
     type: string
-    default: ''
+    default: ""
   block_resolution:
     type: string
-    default: ''
+    default: ""
   frame_result:
     type: string
-    default: ''
+    default: ""
   observe_result:
     type: string
-    default: ''
+    default: ""
   diagnose_result:
     type: string
-    default: ''
+    default: ""
   plan_result:
     type: string
-    default: ''
+    default: ""
   implement_result:
     type: string
-    default: ''
+    default: ""
   bind_result:
     type: string
-    default: ''
+    default: ""
   evaluate_result:
     type: string
-    default: ''
+    default: ""
   reconsider_result:
     type: string
-    default: ''
+    default: ""
 steps:
-- id: frame
-  type: gate
-  verdict_input: frame_result
-  message: |-
-    What recurring decision is yours to improve? A failed invocation and a supervisor that repeatedly leaves failures unattended have different owners. Preserve the operational assignment and its driver. Use the coordinator constitution and procedure-enforcement. Identify the actual caller and its authority.
-
-    Record the original request, starting revision and corrections privately in request.md. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.
-
-    Recover the feature's spec.md, research.md and plan.md. For new work establish the scope, governing sources, owners and acceptance in spec.md. Compare the full objective with the proposed intervention. A sandbox repair alone cannot cover fleet utilization. Identify what finishes this attempt. Limit work to intake and primary evidence.
-  options:
-  - framed
-  - reject
-  on_reject: retry
-- steps:
-  - id: authority
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design authority "$RUN"'
-  - id: observe
+  - id: frame
     type: gate
-    verdict_input: observe_result
+    verdict_input: frame_result
     message: |-
-      Trace a stalled assignment in the frozen workflow.yml and state.json from its last useful result to the first decision permitting drift. Compare a success and a failed remedy where available. For new work, state the predicted recurrence. Compare the actual caller's prompt and mandate below with its decision.
+      What recurring decision is yours to improve? A failed invocation and a supervisor that repeatedly leaves failures unattended have different owners. Preserve the operational assignment and its driver. Use the coordinator constitution and procedure-enforcement. Identify the actual caller and its authority.
 
-      Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.
+      Record the original request, starting revision and corrections privately in request.md. For a cited discussion, use reading-transcripts on the actual user turns and surrounding exchange. Record locators, verified decisions and any missing source. Treat a summary as a lead.
 
-      {{ steps.authority.output.data.principles }}
+      Recover the feature's spec.md, research.md and plan.md. For new work establish the scope, governing sources, owners and acceptance in spec.md. Compare the full objective with the proposed intervention. A sandbox repair alone cannot cover fleet utilization. Identify what finishes this attempt. Limit work to intake and primary evidence.
     options:
-    - recorded
-    - reject
+      - framed
+      - reject
     on_reject: retry
-  - id: git-commit-observe
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      SPECKIT_GIT_RUN: '{{ context.run_id }}'
-      SPECKIT_GIT_STEP: git-commit-observe
-    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
-  - id: git-push-observe
-    type: shell
-    strict: true
-    timeout: 3600
-    output_format: json
-    env:
-      SPECKIT_GIT_RUN: '{{ context.run_id }}'
-      SPECKIT_GIT_STEP: git-push-observe
-    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
-  - id: observations
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      DOCUMENT: research.md
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
-  - id: diagnose
-    type: gate
-    verdict_input: diagnose_result
-    message: |-
-      Identify the first decision that could have changed the outcome. Compare rival explanations against the recorded cases. For example, task order can prevent allocation even after disk recovery. Check the next operation of each independent assignment. Trace failed recovery through its actual owner and identify who can arrange a different remedy. Inspect the implicated workflow decisions only.
+  - steps:
+      - id: authority
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design authority "$RUN"'
+      - id: observe
+        type: gate
+        verdict_input: observe_result
+        message: |-
+          Trace a stalled assignment in the frozen workflow.yml and state.json from its last useful result to the first decision permitting drift. Compare a success and a failed remedy where available. For new work, state the predicted recurrence. Compare the actual caller's prompt and mandate below with its decision.
 
-      {{ steps.authority.output.data.recovery }}
+          Record the evidence in research.md under stable finding IDs; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Preserve prior attempts, dated sources, original acceptance, contrary evidence and unknowns. Compare similar work across versions including supervision and failed attempts. A receipt establishes delivery. Find the result used by the original consumer.
 
-      {{ steps.observations.output.data.content }}
-    options:
-    - compared
-    - reject
-    on_reject: retry
-  - id: git-commit-diagnose
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      SPECKIT_GIT_RUN: '{{ context.run_id }}'
-      SPECKIT_GIT_STEP: git-commit-diagnose
-    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
-  - id: git-push-diagnose
-    type: shell
-    strict: true
-    timeout: 3600
-    output_format: json
-    env:
-      SPECKIT_GIT_RUN: '{{ context.run_id }}'
-      SPECKIT_GIT_STEP: git-push-diagnose
-    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
-  - id: objective
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      DOCUMENT: spec.md
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
-  - id: plan
-    type: gate
-    verdict_input: plan_result
-    message: |-
-      Reconcile the objective below with request.md and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.
+          {{ steps.authority.output.data.principles }}
+        options:
+          - recorded
+          - reject
+        on_reject: retry
+      - id: git-commit-observe
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-commit-observe
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
+      - id: git-push-observe
+        type: shell
+        strict: true
+        timeout: 3600
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-push-observe
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
+      - id: observations
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          DOCUMENT: research.md
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
+      - id: diagnose
+        type: gate
+        verdict_input: diagnose_result
+        message: |-
+          Identify the first decision that could have changed the outcome. Compare rival explanations against the recorded cases. For example, task order can prevent allocation even after disk recovery. Check the next operation of each independent assignment. Trace failed recovery through its actual owner and identify who can arrange a different remedy. Inspect the implicated workflow decisions only.
 
-      Write plan.md against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.
+          {{ steps.authority.output.data.recovery }}
 
-      Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.
+          {{ steps.observations.output.data.content }}
+        options:
+          - compared
+          - reject
+        on_reject: retry
+      - id: git-commit-diagnose
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-commit-diagnose
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
+      - id: git-push-diagnose
+        type: shell
+        strict: true
+        timeout: 3600
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-push-diagnose
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
+      - id: objective
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          DOCUMENT: spec.md
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
+      - id: plan
+        type: gate
+        verdict_input: plan_result
+        message: |-
+          Reconcile the objective below with request.md and later corrections. Compare changing the workflow with reuse and simplification. A requirement to message every idle author would violate an owner pause. Preserve permissions and identify independent work.
 
-      {{ steps.objective.output.data.content }}
+          Write plan.md against the findings in {{ steps.observations.output.data.path }} before implementation; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Identify the failure, governing decision, intended result, possible regression, cost limit and observation that could reverse the choice. Distinguish required delivery checks from later comparisons. Name who recovers the original operation.
 
-      Private intake
-      {{ steps.authority.output.data.request }}
-    options:
-    - change
-    - reuse
-    - reject
-    on_reject: retry
-  - id: git-commit-plan
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      SPECKIT_GIT_RUN: '{{ context.run_id }}'
-      SPECKIT_GIT_STEP: git-commit-plan
-    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
-  - id: git-push-plan
-    type: shell
-    strict: true
-    timeout: 3600
-    output_format: json
-    env:
-      SPECKIT_GIT_RUN: '{{ context.run_id }}'
-      SPECKIT_GIT_STEP: git-push-plan
-    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
-  - id: proposal
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      DOCUMENT: plan.md
-      RESEARCH: '{{ steps.observations.output.data.path }}'
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design proposal "$RUN" "$DOCUMENT" "$RESEARCH"'
-  - id: change-procedure
+          Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.
+
+          {{ steps.objective.output.data.content }}
+
+          Private intake
+          {{ steps.authority.output.data.request }}
+        options:
+          - change
+          - reuse
+          - reject
+        on_reject: retry
+      - id: git-commit-plan
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-commit-plan
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
+      - id: git-push-plan
+        type: shell
+        strict: true
+        timeout: 3600
+        output_format: json
+        env:
+          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+          SPECKIT_GIT_STEP: git-push-plan
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
+      - id: proposal
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          DOCUMENT: plan.md
+          RESEARCH: '{{ steps.observations.output.data.path }}'
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design proposal "$RUN" "$DOCUMENT" "$RESEARCH"'
+      - id: change-procedure
+        type: if
+        condition: '{{ steps.plan.output.choice == ''change'' }}'
+        then:
+          - id: guard-commission-implement
+            type: shell
+            strict: true
+            timeout: 120
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: guard-commission-implement
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
+          - id: implement
+            type: gate
+            verdict_input: implement_result
+            message: |-
+              Change {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. The decision at planning is shown below.
+
+              {{ steps.proposal.output.data.before }}
+
+              Supply the lesson in the prompt at the moment of choice. Enforce observable conditions with a native guard. A delivery to author A cannot discharge a failed check for author B. Bind the affected assignment and inspect every exit, retry, wait and failed remedy. Keep the original acceptance and worker authority. Use the planner for decomposition and the shared owner for a common prerequisite. For separate implementation work use its owning workflow.
+
+              Author every shared workflow in spec-kit/workflows/formal/Definitions/*.lean. Run just generate-workflows, include the generated YAML and manifest with the source, then run just check-workflow-proofs.
+
+              Check the caller and recorded case using the native engine. Stop when the permitted action is clear. More replay cannot tell whether recovery got faster. Deliver the definition and entry point. Choose replan if the premise or target changed.
+
+              {{ steps.proposal.output.data.content }}
+
+              {{ steps.authority.output.data.validation }}
+            options:
+              - delivered
+              - replan
+              - reject
+            on_reject: retry
+      - id: ready-for-use
+        type: if
+        condition: '{{ steps.plan.output.choice == ''reuse'' or steps.implement.output.choice == ''delivered'' }}'
+        then:
+          - id: bind
+            type: gate
+            verdict_input: bind_result
+            message: |-
+              Locate the actual caller of {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. Record its installed revision, the version in any frozen runs and the case checked. Preserve in-flight assignments. Name the next ordinary opportunity to observe a regression.
+
+              {{ steps.proposal.output.data.content }}
+            options:
+              - bound
+              - reject
+            on_reject: retry
+          - id: installed
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              DECISION: '{{ steps.proposal.output.data.decision }}'
+              DIGEST: '{{ steps.proposal.output.data.digest }}'
+              NAME: '{{ steps.proposal.output.data.name }}'
+              ROUTE: '{{ steps.plan.output.choice }}'
+              RUN: '{{ context.run_id }}'
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design installed "$NAME" "$DECISION" "$DIGEST" "$ROUTE"'
+          - id: evaluate
+            type: gate
+            verdict_input: evaluate_result
+            message: |-
+              Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?
+
+              {{ steps.installed.output.data.after }}
+
+              Compare the delivered change or justified reuse with the plan, recorded case and latest request.md. Check the consequences of corrections at the affected caller. Record the result in {{ steps.observations.output.data.path }} with its evidence, risks and next comparison; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Choose revise for a concrete omission. Choose complete when the agreed delivery and required checks are satisfied. A delivered design can close while a broken build still needs recovery at its own owner.
+
+              Report the requested result and material limits only. Use delivery records for design status. Future comparisons belong to ordinary management. A regression can warrant a new intervention without reopening the historical delivery.
+
+              {{ steps.proposal.output.data.content }}
+
+              {{ steps.objective.output.data.content }}
+            options:
+              - complete
+              - revise
+              - reject
+            on_reject: retry
+          - id: git-commit-evaluate
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-commit-evaluate
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
+          - id: git-push-evaluate
+            type: shell
+            strict: true
+            timeout: 3600
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+              SPECKIT_GIT_STEP: git-push-evaluate
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
+          - id: comparison
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              DOCUMENT: research.md
+              RUN: '{{ context.run_id }}'
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
+    id: design
+    type: do-while
+    condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice == ''revise'' }}'
+    max_iterations: 3
+  - id: incomplete-delivery
     type: if
-    condition: '{{ steps.plan.output.choice == ''change'' }}'
+    condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice == ''revise'' }}'
     then:
-    - id: guard-commission-implement
-      type: shell
-      strict: true
-      timeout: 120
-      output_format: json
-      env:
-        SPECKIT_GIT_RUN: '{{ context.run_id }}'
-        SPECKIT_GIT_STEP: guard-commission-implement
-      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
-    - id: implement
-      type: gate
-      verdict_input: implement_result
-      message: |-
-        Change {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. The decision at planning is shown below.
-
-        {{ steps.proposal.output.data.before }}
-
-        Supply the lesson in the prompt at the moment of choice. Enforce observable conditions with a native guard. A delivery to author A cannot discharge a failed check for author B. Bind the affected assignment and inspect every exit, retry, wait and failed remedy. Keep the original acceptance and worker authority. Use the planner for decomposition and the shared owner for a common prerequisite. For separate implementation work use its owning workflow.
-
-        Author every shared workflow in spec-kit/workflows/formal/Definitions/*.lean. Run just generate-workflows, include the generated YAML and manifest with the source, then run just check-workflow-proofs.
-
-        Check the caller and recorded case using the native engine. Stop when the permitted action is clear. More replay cannot tell whether recovery got faster. Deliver the definition and entry point. Choose replan if the premise or target changed.
-
-        {{ steps.proposal.output.data.content }}
-
-        {{ steps.authority.output.data.validation }}
-      options:
-      - delivered
-      - replan
-      - reject
-      on_reject: retry
-  - id: ready-for-use
-    type: if
-    condition: '{{ steps.plan.output.choice == ''reuse'' or steps.implement.output.choice == ''delivered'' }}'
-    then:
-    - id: bind
-      type: gate
-      verdict_input: bind_result
-      message: |-
-        Locate the actual caller of {{ steps.proposal.output.data.name }} at {{ steps.proposal.output.data.decision }}. Record its installed revision, the version in any frozen runs and the case checked. Preserve in-flight assignments. Name the next ordinary opportunity to observe a regression.
-
-        {{ steps.proposal.output.data.content }}
-      options:
-      - bound
-      - reject
-      on_reject: retry
-    - id: installed
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        DECISION: '{{ steps.proposal.output.data.decision }}'
-        DIGEST: '{{ steps.proposal.output.data.digest }}'
-        NAME: '{{ steps.proposal.output.data.name }}'
-        ROUTE: '{{ steps.plan.output.choice }}'
-        RUN: '{{ context.run_id }}'
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design installed "$NAME" "$DECISION" "$DIGEST"
-        "$ROUTE"'
-    - id: evaluate
-      type: gate
-      verdict_input: evaluate_result
-      message: |-
-        Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?
-
-        {{ steps.installed.output.data.after }}
-
-        Compare the delivered change or justified reuse with the plan, recorded case and latest request.md. Check the consequences of corrections at the affected caller. Record the result in {{ steps.observations.output.data.path }} with its evidence, risks and next comparison; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Choose revise for a concrete omission. Choose complete when the agreed delivery and required checks are satisfied. A delivered design can close while a broken build still needs recovery at its own owner.
-
-        Report the requested result and material limits only. Use delivery records for design status. Future comparisons belong to ordinary management. A regression can warrant a new intervention without reopening the historical delivery.
-
-        {{ steps.proposal.output.data.content }}
-
-        {{ steps.objective.output.data.content }}
-      options:
-      - complete
-      - revise
-      - reject
-      on_reject: retry
-    - id: git-commit-evaluate
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        SPECKIT_GIT_RUN: '{{ context.run_id }}'
-        SPECKIT_GIT_STEP: git-commit-evaluate
-      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
-    - id: git-push-evaluate
-      type: shell
-      strict: true
-      timeout: 3600
-      output_format: json
-      env:
-        SPECKIT_GIT_RUN: '{{ context.run_id }}'
-        SPECKIT_GIT_STEP: git-push-evaluate
-      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
-    - id: comparison
-      type: shell
-      strict: true
-      output_format: json
-      env:
-        DOCUMENT: research.md
-        RUN: '{{ context.run_id }}'
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
-  id: design
-  type: do-while
-  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice
-    == ''revise'' }}'
-  max_iterations: 3
-- id: incomplete-delivery
-  type: if
-  condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice
-    == ''revise'' }}'
-  then:
-  - id: reconsider
-    type: gate
-    verdict_input: reconsider_result
-    message: Identify which deliverable or required check still fails. Use the existing planning owner for decomposition
-      or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before
-      closing. Assess future behaviour during ordinary use.
-    options:
-    - resolved
-    - reject
-    on_reject: retry
+      - id: reconsider
+        type: gate
+        verdict_input: reconsider_result
+        message: Identify which deliverable or required check still fails. Use the existing planning owner for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before closing. Assess future behaviour during ordinary use.
+        options:
+          - resolved
+          - reject
+        on_reject: retry

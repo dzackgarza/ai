@@ -76,9 +76,45 @@ def require (ok : Bool) (detail : String) : Except String Unit :=
 
 def sameSet (a b : List String) : Bool := a.all b.contains && b.all a.contains
 
+def supervision : String := "monitor"
+
 def timer := "openmath-cycle.timer"
 
-def settle (facts work returns : Json) (lanes results : List (String × Json))
+def ends (unit key : String) : Bool := !key.isEmpty && unit.endsWith (":" ++ key)
+
+def live (run : Json) : Bool := get run "alive" == .bool true
+
+def designs (hold run : Json) : Bool :=
+  let unit := text (get run "work_unit")
+  live run && get run "workflow" == .str "workflow-design" && unit.startsWith "design:"
+    && (ends unit (text (get hold "run")) || (text (get hold "run")).isEmpty && ends unit (text (get hold "unit")))
+
+def remedies (hold run : Json) : Bool :=
+  let unit := text (get run "work_unit")
+  live run && get run "workflow" == .str "systemic-investigation" && unit.startsWith "prerequisite:"
+    && get run "run_id" != get hold "run" && get run "project" == get hold "project"
+    && (ends unit (text (get hold "unit")) || unit == text (get hold "unit"))
+
+def routed (runs : List Json) (hold : Json) : Bool :=
+  runs.any (designs hold) && (get hold "property" == .str "stalled_cycle" || runs.any (remedies hold))
+
+def unrouted (violations runs : List Json) : List Json := violations.filter fun hold => !routed runs hold
+
+theorem routed_each {violations runs : List Json} (none : unrouted violations runs = []) :
+    ∀ hold ∈ violations, (∃ run ∈ runs, designs hold run = true) ∧
+      ((get hold "property" == .str "stalled_cycle") = false → ∃ run ∈ runs, remedies hold run = true) := by
+  intro hold member
+  have found : routed runs hold = true := by
+    have := List.filter_eq_nil_iff.mp none hold member
+    simpa using this
+  simp only [routed, Bool.and_eq_true, Bool.or_eq_true, List.any_eq_true] at found
+  refine ⟨found.1, fun held => found.2.resolve_left fun stalled => by simp [held] at stalled⟩
+
+def reserved (decisions : List (String × Json)) (hold : Json) : Bool :=
+  decisions.any fun (_, decision) => get decision "run_id" == get hold "run"
+    && get (get decision "wait") "kind" == .str "owner_pause"
+
+def settle (facts work returns runs : Json) (lanes results : List (String × Json))
     (key : String) (decision : Json) : Except String (Return × Json) := do
   let kind := text (get decision "kind")
   let some action := Action.parse kind | throw s!"Unknown action {kind}"
@@ -89,7 +125,7 @@ def settle (facts work returns : Json) (lanes results : List (String × Json))
   let known := match (get facts "repositories").getObjVal? (text repo) with
     | .ok _ => true
     | .error _ => false
-  require (known && get decision "key" == .str key && repo == get lane "repository")
+  require ((known || key == supervision) && get decision "key" == .str key && repo == get lane "repository")
     s!"Changed decision {key}"
   let (outcome, proof) ← match action with
     | .wait => do
@@ -101,7 +137,14 @@ def settle (facts work returns : Json) (lanes results : List (String × Json))
       let done := get proof "outcome" == .str "done"
       require ((done || get proof "outcome" == .str "obstacle") && !blank (text (get proof "evidence")))
         s!"Invalid host result {key}"
-      pure (if done then .performed else .obstacle, proof)
+      if key == supervision && done then
+        let missing := unrouted (rows (get facts "monitor")) (rows runs)
+        require (truthy (get facts "monitor") && missing.isEmpty)
+          ("Name the state.json of the native runs that answer each violation. Unanswered: "
+            ++ ", ".intercalate (missing.map fun hold => s!"{text (get hold "property")} {text (get hold "run")}"))
+        pure (.performed, (proof.setObjVal! "runs" runs).setObjVal! "moved"
+          (.bool ((rows runs).any fun run => get run "moved" == .bool true)))
+      else pure (if done then .performed else .obstacle, proof)
     | .recover => do
       let proof := get returns (text (get lane "run_id"))
       let same := fun k => match proof.getObjVal? k, lane.getObjVal? k with
@@ -146,7 +189,8 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
     if truthy (get repo "issue") || truthy (get repo "repair") || truthy (get repo "head")
         || get repo "allocation" != .str "not_ready" then
       require (assigned.contains (.str name)) s!"Unaccounted repository {name}"
-  let active : List String := (decisions.filter fun (_, d) => get d "kind" != .str "wait").map
+  let active : List String := (decisions.filter fun (key, d) =>
+      key != supervision && get d "kind" != .str "wait").map
     fun (_, d) => (get d "repository").compress
   require (decide active.Nodup) "Multiple active decisions for one repository"
   require (lanes.all fun (key, _) => (decisions.lookup key).isSome) "A run has no current disposition"
@@ -168,8 +212,9 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
   let mut subjects : List Decision := []
   let mut returns : List Return := []
   let mut account : List (String × Json) := []
+  let facts := facts.setObjVal! "monitor" (.arr ((rows (get facts "monitor")).filter (!reserved decisions ·)).toArray)
   for (key, decision) in decisions do
-    let (result, record) ← settle facts (get input "work") (get input "returns") lanes results key decision
+    let (result, record) ← settle facts (get input "work") (get input "returns") (get input "runs") lanes results key decision
     if result.outcome = .delivered then
       let proof := get record "evidence"
       let message := [text (get proof "message_id"), text (get proof "delivery")].find? (!·.isEmpty)
@@ -183,6 +228,34 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
 def account (input : Json) : Except String Json := do
   let (subjects, returns, record) ← collect input
   if accounted subjects returns then return record else throw "Unbound return"
+
+def moves (record : Json) : Bool :=
+  let proof := get record "evidence"
+  let wait := if truthy (get proof "wait") then get proof "wait" else proof
+  ([Json.str "delivered", .str "performed"].contains (get record "outcome") && get proof "moved" != .bool false)
+    || (get record "outcome" == .str "paused" && [Json.str "owner_pause", .str "pause"].contains (get wait "kind"))
+
+def progressed (advanced : Bool) (record : Json) : Bool :=
+  advanced || (entries record).any fun (_, row) => moves row
+
+def conclude (advanced : Bool) (input : Json) : Except String Json := do
+  let record ← account input
+  if progressed advanced record then return record
+  else throw "Stalled cycle: no lane advanced, no remedy was commissioned and no owner decision is recorded"
+
+theorem concluded_progress {advanced : Bool} {input record : Json}
+    (ok : conclude advanced input = .ok record) :
+    account input = .ok record ∧ progressed advanced record = true := by
+  unfold conclude at ok
+  cases found : account input with
+  | error message => simp [found, bind, Except.bind] at ok
+  | ok value =>
+    simp only [found, bind, Except.bind] at ok
+    split at ok
+    · rename_i holds
+      simp only [pure, Except.pure, Except.ok.injEq] at ok
+      exact ⟨by rw [ok], by rw [← ok]; exact holds⟩
+    · simp [throw, throwThe, MonadExceptOf.throw] at ok
 
 theorem account_accounted {input record : Json} (ok : account input = .ok record) :
     ∃ subjects returns, collect input = .ok (subjects, returns, record) ∧

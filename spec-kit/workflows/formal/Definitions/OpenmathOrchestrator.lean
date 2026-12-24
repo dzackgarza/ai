@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.OpenmathOrchestrator
 def workflow : Workflow := {
   id := "openmath-orchestrator",
   name := "OpenMath orchestration cycle",
-  version := "7.0.1",
+  version := "7.1.0",
   description := "Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute every lane's and every held run's action deterministically and take all actions of the cycle together.",
   required := [
     ("", ["collect", "select-lane", "inspect-holds", "cycle-action-evidence"]),
@@ -36,8 +36,7 @@ def workflow : Workflow := {
       ],
       run := "set -eu\n" ++
         "run=\".specify/workflows/runs/$RUN\"\n" ++
-        "[ -f \"$run/openmath-lanes.json\" ] || \"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" lanes > \"$run/openmath-lanes.json\"\n" ++
-        "[ -f \"$run/allocations.json\" ] || \"$HOME/ai/scripts/speckit-flow\" allocate --lanes \"$run/openmath-lanes.json\" > /dev/null\n" ++
+        "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" orchestrator snapshot \"$run\"\n" ++
         "openmath-status meter > \"$run/meter.json\"\n" ++
         "openmath-status vm agents --json > \"$run/agents.json\"\n" ++
         "openmath-status vm resources --json > \"$run/resources.json\"\n" ++

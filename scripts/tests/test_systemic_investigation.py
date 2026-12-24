@@ -100,7 +100,7 @@ def commission(admission, checkout, workflow="owner-sdd"):
         "checkout": str(checkout),
         "repair_workflow": workflow,
         "route": {"workflow": "owner-sdd", "work_unit": "dzackgarza/ai#141"},
-        "delivery": {"remote": "origin"},
+        "delivery": {"kind": "existing-workflow-delivery", "workflow": workflow},
         "original_operation": {
             "operation": ["opencode", "debug", "agents"],
             "expected_evidence": ["effective permissions for orchestrator"],
@@ -155,13 +155,20 @@ class SystemicInvestigationTest(unittest.TestCase):
             tip = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
             subprocess.run(["git", "clone", "-q", "-b", "main", remote, checkout], check=True)
             decision = observe(incident(), configuration(), permission("question"), harness_owner())
-            native = commission(decision, checkout)
-            existing = {
-                **native,
-                "delivery": {"kind": "existing-workflow-delivery", "workflow": native["repair_workflow"]},
-            }
+            existing = commission(decision, checkout)
+            native = {**existing, "delivery": {"kind": "native-main", "remote": "origin"}}
+            local = ["git", "-C", checkout, "config"]
+            subprocess.run(
+                [*local, "remote.origin.pushurl", "git@github.com:dzackgarza/fixture.git"], check=True
+            )
 
             def verify(route, revision):
+                enrolled = str(route is native).lower()
+                subprocess.run([*local, "speckit.nativeGit", enrolled], check=True)
+                other = existing if route is native else native
+                refused, _ = sealing(other, decision)
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertIn("names a delivery that its checkout does not admit", refused.stderr)
                 (root / "commission.json").write_text(json.dumps(seal(route, decision)))
                 (root / "delivery.json").write_text(json.dumps({
                     "tested_sha": revision, "published_sha": revision,
@@ -372,6 +379,7 @@ class SystemicInvestigationTest(unittest.TestCase):
         self.assertEqual(decision["kind"], "f1-modal-question-permission")
         with tempfile.TemporaryDirectory() as directory:
             checkout = Path(directory).resolve()
+            subprocess.run(["git", "init", "-q", checkout], check=True)
             sealed = seal(commission(decision, checkout), decision)
             self.assertEqual(sealed["commission"]["enforcement"], "pending")
             self.assertEqual(sealed["commission"]["checkout"], str(checkout))
@@ -505,6 +513,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             decision = observe(incident(), configuration(), claim, harness_owner())
             assignment = {
                 **commission(decision, workspace.resolve()),
+                "delivery": {"kind": "native-main", "remote": "origin"},
                 "original_operation": {
                     "operation": ["opencode", "debug", "agents"],
                     "expected_evidence": ["orchestrator question → allow"],
@@ -561,9 +570,8 @@ class SystemicInvestigationTest(unittest.TestCase):
 
             claim = permission("question")
             decision = observe(incident(), configuration(), claim, harness_owner())
-            sealed = seal(
-                commission(decision, workspace.resolve()), decision
-            )
+            native = {"delivery": {"kind": "native-main", "remote": "origin"}}
+            sealed = seal({**commission(decision, workspace.resolve()), **native}, decision)
             investigation_dir = workspace / ".specify/workflows/runs" / investigation_id
             (investigation_dir / "commission.json").write_text(
                 json.dumps(sealed, sort_keys=True) + "\n"

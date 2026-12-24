@@ -210,7 +210,24 @@ def held (state expected unit block : String) : IO Bool := do
   return (entries wanted).all (fun (name, value) => get found name == value)
     && get inputs "work_unit" == .str unit && get inputs "block_reason" == .str block
 
+def snapshots (present : Bool × Bool) : List String :=
+  (if present.1 then [] else ["lanes"]) ++ (if present.2 then [] else ["allocations"])
+
+theorem snapshot_kept (present : Bool × Bool) :
+    ("lanes" ∈ snapshots present ↔ present.1 = false) ∧ ("allocations" ∈ snapshots present ↔ present.2 = false) := by
+  rcases present with ⟨_ | _, _ | _⟩ <;> decide
+
+def snapshot (run : System.FilePath) : IO Unit := do
+  let lanes := run / "openmath-lanes.json"
+  let missing := snapshots (← lanes.pathExists, ← (run / "allocations.json").pathExists)
+  if missing.contains "lanes" then IO.FS.writeFile lanes (← IO.Process.run { cmd := (← IO.appPath).toString, args := #["lanes"] })
+  if missing.contains "allocations" then
+    let program := ((← IO.getEnv "HOME").getD "") ++ "/ai/scripts/speckit-flow"
+    let arguments := #["allocate", String.ofList ['-', '-'] ++ "lanes", lanes.toString]
+    discard <| IO.Process.run { cmd := program, args := arguments }
+
 def main : List String → IO UInt32
+  | ["snapshot", run] => guarded (snapshot run)
   | ["dispatch", run] => guarded (dispatch run)
   | ["receive-recovery", checkout, run, holder, digest] => guarded (receive checkout run holder digest)
   | ["held", state, expected, unit, block] => do

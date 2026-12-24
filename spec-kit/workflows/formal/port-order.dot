@@ -15,7 +15,7 @@ digraph port_order {
   git_stage [label="git-stage.py"];
   cycle [label="openmath-cycle.py"];
   flow [label="scripts/speckit-flow"];
-  build [label="build.py"];
+  build [label="Generator: Generate.lean and Manifest.lean"];
   monitor [label="Runtime monitor on the live record"];
   lake -> decide -> emitters;
   reduce -> boundary;

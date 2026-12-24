@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.ResearchTask
 def workflow : Workflow := {
   id := "research-task",
   name := "Execute an assigned Spec Kit task round",
-  version := "3.0.2",
+  version := "3.0.3",
   description := "A mathematical task settles its fixed proposition within an attempt budget, or ends unsettled with a checked reduction or a diagnosis; other domains execute their assigned task.",
   required := [
     ("mathematical-task-route", ["read-mathematical-task", "bind-lean-proof", "guard-commission-scout", "check-scout", "check-falsification", "solve-mathematical-task", "verify-proof-publication", "complete-mathematical-task", "verify-mathematical-completion"])
@@ -114,10 +114,7 @@ def workflow : Workflow := {
         run := "set -eu\n" ++
           "\n" ++
           "test -s \"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/scout.md\"\n" ++
-          "run_dir=\"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID\"\n" ++
-          "if [ -e \"$run_dir/literature-links.jsonl\" ]; then\n" ++
-          "  uvx --from 'git+https://github.com/mathlib-initiative/literature-links@v1.0.2' literature-links validate --root \"$run_dir\" \"$run_dir/literature-links.jsonl\"\n" ++
-          "fi"
+          "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" research links \"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID\""
       },
       .gate "falsify" {
         verdict := "falsify_result",

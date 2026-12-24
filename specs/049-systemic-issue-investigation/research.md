@@ -14,7 +14,7 @@ The canonical prepass is `/home/dzack/.config/opencode/skills/plan/references/ty
 find /home/dzack -type f -name 'Modeling-with-Type-Systems.md' -print 2>/dev/null
 ```
 
-The search returned no pathname. The planning artifacts therefore cite and apply the actual available prepass template. They neither cite a substitute transcript nor claim that one exists. `data-model.md` completes sections 0–12 of that template. The contract stub at [`contracts/systemic_investigation_types.py`](contracts/systemic_investigation_types.py) is the implementation-adjacent type surface; it is not production code.
+The search returned no pathname. The planning artifacts therefore cite and apply the actual available prepass template. They neither cite a substitute transcript nor claim that one exists. `data-model.md` completes sections 0–12 of that template. The contract types are in [`Contract.lean`](../../spec-kit/workflows/formal/Contract.lean), which the investigation program uses.
 
 ## 2. Native mechanisms selected
 

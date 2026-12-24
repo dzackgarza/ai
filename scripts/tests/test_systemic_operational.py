@@ -219,7 +219,9 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             tasks_text = (REPOSITORY / "specs/049-systemic-issue-investigation/tasks.md").read_text()
             delivered = set()
             for paths_line in re.findall(r"### Unit [1-7]: T00[1-7]\nPaths: ([^\n]+)", tasks_text):
-                delivered.update(path.strip() for path in paths_line.split(",") if path.strip())
+                delivered.update(
+                    path.strip() for path in paths_line.split(",") if (REPOSITORY / path.strip()).is_file()
+                )
             delivered.update(
                 (
                     "scripts/repository-issue-cycle-reap",

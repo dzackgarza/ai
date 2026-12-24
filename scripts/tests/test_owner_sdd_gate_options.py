@@ -5,6 +5,8 @@ import shutil
 import subprocess
 import unittest
 import tempfile
+import time
+from intake_fixture import observations, observe_route
 from pathlib import Path
 
 from test_task_bound_commits import fixture_commission, task_document, with_milestone
@@ -80,6 +82,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         ):
             self.assertEqual(state["status"], "paused", state)
             self.assertIn(stage, state["gate"]["step_id"].split(":"), state)
+            observe_route(self.workspace, ("advance", state["run_id"], state["occurrence_id"], result))
             advanced = subprocess.run(
                 [
                     "speckit-flow",
@@ -194,6 +197,67 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         result, recovered = self.flow("next", predecessor, env=env)
         self.assertEqual(recovered["run_id"], successor["run_id"])
 
+    def test_the_recorded_observations_select_the_intake_route(self):
+        identity = "route an assignment"
+        self.commission(identity, "owner-sdd")
+        result, state = self.flow("start", identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = self.workspace / ".specify/workflows/runs" / state["run_id"] / "intake.json"
+
+        def advance(route):
+            return subprocess.run(
+                [REPOSITORY / "scripts/speckit-flow", "advance", state["run_id"], state["occurrence_id"], route],
+                cwd=self.workspace, capture_output=True, text=True, timeout=30,
+            )
+
+        self.assertIn("Record the intake observations", advance("source").stderr)
+        record.write_text(json.dumps({**observations("source"), "defect": True}))
+        self.assertIn("select bug, not source", advance("source").stderr)
+        record.write_text(json.dumps({**observations("plan"), "tasks": "stale"}))
+        self.assertIn("select plan, not tasks", advance("tasks").stderr)
+        record.write_text(json.dumps({"defect": True}))
+        self.assertIn("intake.json", advance("bug").stderr)
+        record.write_text(json.dumps(observations("source")))
+        self.assertEqual(advance("source").returncode, 0)
+
+    def test_a_blocked_run_gets_a_successor_after_the_hold_bound(self):
+        for workflow in ("drive-agent", "writing"):
+            with self.subTest(workflow=workflow):
+                identity = f"held {workflow} assignment"
+                if workflow == "writing":
+                    self.commission(identity, workflow)
+                result, state = self.flow("start", "--workflow", workflow, identity)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                held = state["run_id"]
+                result, _ = self.flow("block", held, state["occurrence_id"], "The owner is absent")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                succeed = ("start", "--workflow", workflow, "--supersede", held, identity)
+                if workflow == "writing":
+                    result, _ = self.flow(*succeed)
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertIn("speckit-flow unblock", result.stderr)
+                stated = self.workspace / ".specify/workflows/runs" / held / "state.json"
+                old = time.time() - 86400 - 60
+                os.utime(stated, (old, old))
+                result, successor = self.flow(*succeed)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(successor["supersedes"], held)
+
+    def test_an_aborted_coordination_run_gets_a_successor(self):
+        identity = "fleet:wake"
+        result, state = self.flow("start", "--workflow", "drive-agent", identity)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        ended = state["run_id"]
+        succeed = ("start", "--workflow", "drive-agent", "--supersede", ended, identity)
+        result, _ = self.flow(*succeed)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn(f"speckit-flow next {ended}", result.stderr)
+        stated = self.workspace / ".specify/workflows/runs" / ended / "state.json"
+        stated.write_text(json.dumps({**json.loads(stated.read_text()), "status": "aborted"}))
+        result, successor = self.flow(*succeed)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(successor["supersedes"], ended)
+
     def test_a_writing_run_at_intake_passes_to_the_workflow_its_intake_names(self):
         identity = "transfer a supplied manuscript"
         investigation = self.commission(identity, "writing")
@@ -293,6 +357,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         merged.pop("SPECKIT_GIT_RUN", None)
         merged.pop("SPECKIT_GIT_STEP", None)
         merged.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
+        observe_route(self.workspace, args)
         result = subprocess.run(
             ["speckit-flow", *args],
             cwd=self.workspace,

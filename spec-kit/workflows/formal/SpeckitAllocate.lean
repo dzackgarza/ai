@@ -141,7 +141,7 @@ def requireRunOrder (initial : Json) : IO Unit := do
       let path := (← runDirectory run) / "binding.json"
       if ← Stage.isFile path then
         let bound ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
-        let delivered := (← destinationRemote).isNone && (parts.contains "execute" || parts.contains "git-commit-execute")
+        let delivered := (← destinationRemote).isNone && parts.any Stage.deliveringSteps.contains
         inputs := inputs.mergeObj (Json.mkObj [("feature_directory", ← needed bound "feature"),
           ("task_ids", .str (",".intercalate (Reap.names (← needed bound "tasks")))),
           ("returned", .str (text (get bound "returned"))), ("delivered", .bool delivered)])
@@ -294,6 +294,37 @@ def allocateCycle (snapshot : String) : IO Unit := do
   saveAllocations target (Json.mkObj allocations)
   IO.print (← IO.FS.readFile target)
 
+structure Head where
+  runs : List Json
+  unit : String × String × String
+  deriving BEq
+
+def startError (kind : String) (run : Json) (head : Head) (unit : String × String × String) : Option String :=
+  if kind == "hand" then
+    if head.runs.contains run then none else some "The chosen run does not own the current assignment."
+  else if head.runs.isEmpty && head.unit == unit then none
+  else some "The start does not match the first unfinished assignment."
+
+theorem start_unowned {kind : String} {run : Json} {head : Head} {unit : String × String × String}
+    (ok : startError kind run head unit = none) (fresh : (kind == "hand") = false) :
+    head.runs = [] ∧ head.unit = unit := by
+  simp only [startError, fresh] at ok
+  split at ok
+  · contradiction
+  · split at ok
+    · rename_i matched
+      simpa [List.isEmpty_iff] using matched
+    · contradiction
+
+theorem hand_owned {run : Json} {head : Head} {unit : String × String × String}
+    (ok : startError "hand" run head unit = none) : head.runs.contains run = true := by
+  simp only [startError] at ok
+  split at ok
+  · split at ok
+    · assumption
+    · contradiction
+  · simp_all
+
 def allocateStart (snapshot repository holder : String) : IO Unit := do
   let target := beside snapshot
   let allocations ← loadJson target
@@ -312,11 +343,10 @@ def allocateStart (snapshot repository holder : String) : IO Unit := do
   let action ← needed entry "action"
   let head ← needed entry "head"
   let kind := text (get action "kind")
-  if kind == "hand" && !(rows (get head "run_ids")).contains (get action "run_id") then
-    refused "The chosen run does not own the current assignment."
-  if kind != "hand" && (!(rows (get head "run_ids")).isEmpty || text (get head "feature") != text (get entry "feature")
-      || text (get head "task") != text (get action "task") || text (get head "artifact") != text (get action "artifact")) then
-    refused "The start does not match the first unfinished assignment."
+  let wanted := (text (get entry "feature"), text (get action "task"), text (get action "artifact"))
+  let unit := (text (get head "feature"), text (get head "task"), text (get head "artifact"))
+  let owned : Head := { runs := rows (get head "run_ids"), unit }
+  if let some reason := startError kind (get action "run_id") owned wanted then refused reason
   let superseding := if Reap.has action "supersede" then ["--supersede", text (get action "supersede")] else []
   let command ← if kind == "hand" then
       pure ["speckit-flow", "next", text (get action "run_id"), "--holder", holder]

@@ -13,7 +13,7 @@ Deliver one native route from issue intake through causal admission, exact owner
 
 The order is strict. Causal/typed admission and commission-aware delegation land before any worker implementation. Detached preflight, effective Orchestrator denials and bounded ownership-aware recovery precede fresh-cycle operation. The two exact unattended roots are migrated before general timer enablement. OpenMath reconciliation reuses its current driver and routes. Scoped installation and original-consumer acceptance finish the bounded contribution.
 
-The type-model prerequisite is [`data-model.md`](data-model.md), including its strict-checked [`contracts/systemic_investigation_types.py`](contracts/systemic_investigation_types.py). [`research.md`](research.md) records native mechanisms, current defects and rejected alternatives. [`quickstart.md`](quickstart.md) fixes original before/action/after acceptance.
+The type-model prerequisite is [`data-model.md`](data-model.md), including its contract [`Contract.lean`](../../spec-kit/workflows/formal/Contract.lean). [`research.md`](research.md) records native mechanisms, current defects and rejected alternatives. [`quickstart.md`](quickstart.md) fixes original before/action/after acceptance.
 
 ## Technical Context
 
@@ -57,8 +57,7 @@ specs/049-systemic-issue-investigation/
 ├── contracts/
 │   ├── causal-admission.md
 │   ├── native-operations.md
-│   ├── cycle-and-migration.md
-│   └── systemic_investigation_types.py
+│   └── cycle-and-migration.md
 └── checklists/
     └── requirements.md
 ```
@@ -218,7 +217,7 @@ No implementation task modifies this producer/consumer contract, an acceptance c
   - `just test-systemic-investigation SystemicInvestigationTest.test_same_issue_investigation_repair_association`
   - `just test-native-operations NativeOperationTypeTest.test_strict_models_reject_illegal_states`
   - `just test-task-bound-commits TaskBoundCommitTest.test_commit_message_file_selects_and_blocks_native_unit_acceptance`
-- **Native boundary acceptance:** `just test-speckit-flow` parses/registers every current graph; strict mypy uses `just mypy --python-executable opencode/.venv/bin/python --strict --no-incremental specs/049-systemic-issue-investigation/contracts/systemic_investigation_types.py scripts/systemic_investigation.py scripts/native_operations.py`; private `_accept-049-t001` runs all six focused cases. Actual negative evidence must include missing/mistyped/conflicting input, adverse review and no commission/holder mutation. The association test begins with open successor implementation run `1012aa27`, starts and resumes exactly one investigation, commissions while its holder state remains stable, and rejects both a second independent investigation and a competing implementation owner. The commit regression exercises the actual native commit path and proves the selected failing acceptance blocks HEAD movement.
+- **Native boundary acceptance:** `just test-speckit-flow` parses/registers every current graph; the types of the contract are in `spec-kit/workflows/formal/Contract.lean`, which `just check-workflow-proofs` compiles; strict mypy uses `just mypy --python-executable opencode/.venv/bin/python --strict --no-incremental scripts/systemic_investigation.py scripts/native_operations.py`; private `_accept-049-t001` runs all six focused cases. Actual negative evidence must include missing/mistyped/conflicting input, adverse review and no commission/holder mutation. The association test begins with open successor implementation run `1012aa27`, starts and resumes exactly one investigation, commissions while its holder state remains stable, and rejects both a second independent investigation and a competing implementation owner. The commit regression exercises the actual native commit path and proves the selected failing acceptance blocks HEAD movement.
 - **Native delivery proof:** The new message-file path selects T001's actual acceptance before its task commit can exist; a failing selector prevents that commit. Native task commit contains `Spec-Kit-Tasks: T001`; `units.jsonl` and the native push receipt name the same tested SHA, which is an ancestor of fetched `origin/main`. The associated native investigation can then commission T002 without replacing successor run `1012aa27`, its holder or its historical evidence. The first `git-commit-execute` dispatch log, with the stored `workflow_dir` resolving to this checkout, is retained as evidence that this checkout's `git-stage.py` producer ran.
 
 ### T002 — Commission-aware admission at every implementation boundary and no-plan selection

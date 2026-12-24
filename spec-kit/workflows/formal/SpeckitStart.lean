@@ -1,4 +1,5 @@
 import SpeckitAllocate
+import Successor
 
 open Lean
 open OpenMath.Wire
@@ -291,6 +292,16 @@ def workflowParameters (workflow : String) (values : List String) : IO (List (St
 def owns (row : Json) (identity : String) : IO Bool := do
   return (← workIdentity (text (← needed (← runInputs (text (get row "run_id"))) "work_unit"))) == identity
 
+def stopOf (run : String) (state inputs : Json) : IO Successor.Stop := do
+  let directory ← runDirectory run
+  let repeats := directory / "failed-resumes"
+  let resumes ← if ← Stage.isFile repeats then counted repeats else pure 0
+  let blocks := truthy (get inputs "block_reason") || (← Stage.isFile (directory / "block"))
+  let changed := (← stamped (directory / "state.json")).1
+  let blocked ← if blocks then pure (some ((← Reap.clock) / 1000 - changed)) else pure none
+  let exhaustion := exhaustionSteps.contains (text (get state "current_step_id"))
+  return { status := text (get state "status"), exhaustion, resumes, handed := ← handovers directory, blocked }
+
 def stopped (row : Json) : Bool := ["completed", "aborted"].contains (text (get row "status"))
 
 def refuseActive (identity : String) (found : List Json) (detail : String) : IO α := do
@@ -480,6 +491,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
     let previous ← runInputs old
     let before := text (get predecessor "workflow_id")
     let status := text (get predecessor "status")
+    let lapse := Successor.refusal old (Successor.path (← stopOf old predecessor previous))
     if (Table.prose ++ ["owner-sdd", "decompose"]).contains workflow then
       if (← workIdentity (text (← needed previous "work_unit"))) != identity then
         refused "Use the predecessor's original work-unit identity."
@@ -498,23 +510,22 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
           let closed ← Stage.requireCommission true
             { workflow, identity, feature := some named, tasks := listed.splitOn ",", run := none } s!"correct completed {old}"
           correction ← authorizesCorrection (← needed closed "commission") workflow identity old
-      let exhausted ← do
-        if before == workflow && status == "failed" then
-          if exhaustionSteps.contains (text (get predecessor "current_step_id")) then pure true
-          else repeatsFailure (← runDirectory old)
-        else pure false
-      if !unpublished && !unselected && !correction && !exhausted then
-        refused "A general workflow successor requires exhaustion of the same native graph."
+      if !unpublished && !unselected && !correction then
+        if before != workflow then refused s!"Run {old} belongs to {before}. Its successor uses the same workflow."
+        if let some reason := lapse then refused reason
     else if !["research-task", "research-plan", "openmath-orchestrator", "disk-repair"].contains workflow then
-      refused "Explicit reassignment requires a repaired research workflow or exhausted general graph."
+      if before != workflow then refused s!"Run {old} belongs to {before}. Its successor uses the same workflow."
+      if (← workIdentity (text (← needed previous "work_unit"))) != identity then
+        refused "Use the predecessor's original work-unit identity."
+      if let some reason := lapse then refused reason
     if workflow == "openmath-orchestrator" then
       if (← workIdentity (text (← needed previous "work_unit"))) != identity then
         refused "Use the predecessor's original cycle identity."
     let formerly := Proof.domains.contains (text (get previous "domain"))
     if before == "research-plan" && formerly then
       if workflow != "research-plan" || get previous "work_unit" != .str identity || differs previous binding ["allocation"]
-          || !(← legacyStatement predecessor previous) then
-        refused "A statement successor requires the original retired producer and its unchanged assignment."
+          || (lapse.isSome && !(← legacyStatement predecessor previous)) then
+        refused "A statement successor requires the original retired or lapsed producer and its unchanged assignment."
     if before == "research-task" then
       let same := fun (key : String) => get previous key == ((binding.lookup key).map Json.str).getD .null
       if formerly then
@@ -522,7 +533,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
           refused "A mathematical proof run cannot return to statement planning or change domain."
         let unsettled := status == "failed" && get predecessor "current_step_id" == .str "proposition-not-settled-failure"
         if !(← retiredMathematicalTask predecessor) && !unsettled then
-          refused "Resume the same proof workflow against its original statement output."
+          if let some reason := lapse then refused reason
         let sameTask := same "feature_directory" && same "task_ids"
         if unsettled && !(sameTask && !same "plan_revision") then
           refused "An unsettled proposition gets another proof run only for the same task on a new approved plan revision."
@@ -532,7 +543,7 @@ def start (args : Args) (sharedRuns : List Json) (successors : List (String × S
         let terminal := status == "failed" && get predecessor "current_step_id" == .str "task-not-complete-failure"
         let reopened := status == "completed" && !same "plan_revision"
         if !terminal && !reopened then
-          refused "Resume the same assigned task; use its await-plan gate for a corrected revision."
+          if let some reason := lapse then refused reason
     if (successors.lookup old).isSome then
       let target := followed successors old
       let existing ← current target

@@ -188,6 +188,22 @@ def delivered (order : Json) (claim : Claim) (remote : Option String) : Bool :=
   | some name => get delivery "kind" == .str "native-main" && get delivery "remote" == .str name
   | none => get delivery "kind" == .str "existing-workflow-delivery" && get delivery "workflow" == .str claim.workflow
 
+def repair (order : Json) : Claim :=
+  { workflow := text (get order "repair_workflow"), identity := "", feature := none, tasks := [], run := none }
+
+def unsealable (order : Json) (remote : Option String) : Option String :=
+  if delivered order (repair order) remote then none
+  else some (match remote with
+    | some name => s!"The commission names a delivery that its checkout does not admit. Use native-main with the remote {name}"
+    | none => s!"The commission names a delivery that its checkout does not admit. Use existing-workflow-delivery with the workflow {(repair order).workflow}")
+
+theorem sealed_admissible {order : Json} {claim : Claim} {remote : Option String}
+    (ok : unsealable order remote = none) (same : claim.workflow = text (get order "repair_workflow")) :
+    delivered order claim remote = true := by
+  by_cases holds : delivered order (repair order) remote = true
+  · cases remote <;> simpa [delivered, repair, same] using holds
+  · simp [unsealable, holds] at ok
+
 def assigned (order : Json) (claim : Claim) : Bool :=
   let assignment := get order "assignment"
   let allowed := Reap.names (get assignment "tasks")
@@ -225,6 +241,18 @@ theorem admits_delivery {place : Place} {resolved : String} {order : Json} {clai
 def here : IO Place := do
   let checkout ← Driver.resolved (← IO.currentDir).toString
   return { checkout, origin := ← originSlug, remote := ← destination }
+
+def close (run : String) : IO Unit := do
+  let directory ← IO.FS.realPath run
+  let order ← Investigation.read Contract.commission (directory / "commission-input.json")
+  let origin ← IO.currentDir
+  let checkout := text (get order "checkout")
+  if !(← (checkout : System.FilePath).isDir) then throw (IO.userError s!"The commission names no checkout on this host: {checkout}")
+  IO.Process.setCurrentDir checkout
+  let remote ← destination
+  IO.Process.setCurrentDir origin
+  if let some reason := unsealable order remote then throw (IO.userError reason)
+  Investigation.close directory
 
 def matching (place : Place) (order : Json) (claim : Claim) (derived unit : Option String) : IO Bool := do
   let stated := text (get order "checkout")
@@ -1166,6 +1194,10 @@ def visible (argv : List String) (env : Array (String × Option String) := #[]) 
 def prepareSteps : List String :=
   ["prepare-focused", "prepare-focused-reproduce", "prepare-focused-intake", "prepare-focused-isolate"]
 
+def deliveringSteps : List String := ["execute", "git-commit-execute"] ++ prepareSteps
+
+theorem preparation_delivers : prepareSteps.all deliveringSteps.contains = true := by decide
+
 def declaresPreparation (justfile : String) : Bool :=
   (justfile.splitOn "\n").any fun line =>
     match after "_prepare-test" line with
@@ -1198,7 +1230,7 @@ def prepareFocused : IO UInt32 := do
     let tasks := Reap.names (get binding "tasks")
     let held := if Reap.has binding "derived_scope" then Reap.names (get binding "derived_scope") else tasks
     discard <| requireCommission false { claim with feature := some feature, tasks := held } attempted
-    let plan ← IO.ofExcept (planned (← git ["show", text (get binding "base_sha") ++ ":" ++ feature ++ "/tasks.md"]))
+    let plan ← IO.ofExcept (planned (← git ["show", "HEAD:" ++ feature ++ "/tasks.md"]))
     let unit := plan.find? fun unit => unit.name == text (get binding "unit") && unit.tasks == tasks
     let some recipe := (unit.bind (·.preparation)).bind filled
       | throw (IO.userError "The bound unit has no committed focused preparation declaration.")

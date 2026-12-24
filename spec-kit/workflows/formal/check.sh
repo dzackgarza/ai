@@ -36,6 +36,7 @@ tests="$root/../../../scripts/tests"
 "$parser" "$tests/test_openmath_ordered_actions.py"
 "$parser" "$tests/test_openmath_cycle_reap.py" WakePolicyTest
 "$parser" "$tests/test_cycle_accounting.py"
+"$parser" "$tests/test_monitor.py"
 cd "$WORKFLOW_TLA_DIR"
 for cfg in W_*_Local.cfg; do
     module=${cfg%_Local.cfg}

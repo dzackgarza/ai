@@ -1,6 +1,6 @@
 # Type-system pre-pass: systemic issue admission and recovery
 
-This artifact completes the canonical `type-system-prepass-template.md`, sections 0–12. The machine-readable contract is [`contracts/systemic_investigation_types.py`](contracts/systemic_investigation_types.py). Native YAML remains the executable workflow machine. Native runs, sessions and Git own persistence. This model is not another runtime tracker.
+This artifact completes the canonical `type-system-prepass-template.md`, sections 0–12. The machine-readable contract is [`Contract.lean`](../../spec-kit/workflows/formal/Contract.lean). Native YAML remains the executable workflow machine. Native runs, sessions and Git own persistence. This model is not another runtime tracker.
 
 ## 0) Traceability and scope
 
@@ -168,17 +168,8 @@ Pure transitions cannot read or write files, invoke CLIs, mutate holders, create
 
 ### 3.4 Stub contracts and compile-time type checking
 
-- **Stub surface:** [`contracts/systemic_investigation_types.py`](contracts/systemic_investigation_types.py) contains the branded IDs, Pydantic products/sums, native-route and operation contracts, permission predicate, initial-operation evaluator and migration evaluator. It is a contract artifact, not an implementation module.
-- **Checker command executed:**
-
-  ```sh
-  just mypy --python-executable opencode/.venv/bin/python \
-    --strict --no-incremental \
-    specs/049-systemic-issue-investigation/contracts/systemic_investigation_types.py
-  ```
-
-- **Observed result:** `Success: no issues found in 1 source file`, exit zero.
-- **Implementation check:** T001 runs the same entry point against this stub and the realized typed model before behavior ordering continues. Type-checking is a compile-time boundary check, not behavioral acceptance.
+- **Contract surface:** [`Contract.lean`](../../spec-kit/workflows/formal/Contract.lean) holds the identifiers, records, routes and operation contracts. [`Investigation.lean`](../../spec-kit/workflows/formal/Investigation.lean) holds the permission predicate, and [`Occurrence.lean`](../../spec-kit/workflows/formal/Occurrence.lean) the initial-operation and migration evaluators.
+- **Check:** `lake build` in `spec-kit/workflows/formal` checks them and their theorems.
 - **Intentional type failures:** a commission with same-run review, review-user repair ownership, tested/published SHA disagreement, or non-contract operation is unrepresentable. Causal inference outside F1/F2 is a separate sum variant and cannot silently become a mechanical match.
 - **Reject at implementation:** `Any`, `object`, `unknown`, `typing.cast`, unchecked `dict` domain payloads and model validators that use exception handling to select a success variant.
 

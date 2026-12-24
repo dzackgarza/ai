@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -124,6 +124,16 @@ def not_ready(measured=True):
     }
 
 
+DEAD = "2026-12-17T08:00:00+00:00"
+
+
+def recent(hours=1):
+    return (datetime.now(UTC) - timedelta(hours=hours)).isoformat(timespec="seconds")
+
+
+UPDATED = recent()
+
+
 def blocked_lane(run_id, workflow, work_unit, **fields):
     return {
         "block": "The run needs a prerequisite that it cannot produce.",
@@ -132,7 +142,7 @@ def blocked_lane(run_id, workflow, work_unit, **fields):
         "state": "blocked",
         "status": "paused",
         "step": "execute-task",
-        "updated": "2026-12-17T08:00:00+00:00",
+        "updated": recent(),
         "work_unit": work_unit,
         "workflow": workflow,
         **fields,
@@ -278,10 +288,10 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
-    def advance(self, state, result):
+    def advance(self, state, result, ok=True):
         return json.loads(
             self.command(
-                self.runner, "advance", state["run_id"], state["occurrence_id"], result
+                self.runner, "advance", state["run_id"], state["occurrence_id"], result, ok=ok
             ).stdout
         )
 
@@ -310,7 +320,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
     def collect(self, identity, data):
         return json.loads(self.start(identity, data).stdout)
 
-    def answer(self, state, questions, name, answers):
+    def answer(self, state, questions, name, answers, ok=True):
         chosen = {}
         for question in questions:
             when = question.get("when")
@@ -334,7 +344,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 (directory / f"{group}.json").write_text(json.dumps(batch))
         else:
             target.write_text(json.dumps(chosen))
-        result = self.advance(state, "answered")
+        result = self.advance(state, "answered", ok)
         self.assertEqual(json.loads(target.read_text()), chosen)
         return result
 
@@ -454,9 +464,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             block="",
             state="stuck",
             step="git-push-plan-repair",
-            updated="2026-12-19T06:15:20+00:00",
+            updated=recent(),
         )
-        for repository_busy in (False, True):
+        for repository_busy in (True, False):
             with self.subTest(repository_busy=repository_busy):
                 data = held_fleet(
                     lane,
@@ -614,7 +624,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                 "status": "paused",
                 "step": "execute-task",
                 "tasks": "T001",
-                "updated": "2026-12-17T08:00:00+00:00",
+                "updated": recent(),
                 "work_unit": feature + ":T001",
                 "workflow": "research-task",
             }
@@ -656,7 +666,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             "state": "paused",
             "status": "paused",
             "step": "intake",
-            "updated": "2026-12-18T09:00:00+00:00",
+            "updated": recent(),
             "work_unit": identity,
             "workflow": "systemic-investigation",
         }
@@ -725,7 +735,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
     def test_wait_decisions_do_not_emit_commands(self):
         feature = "specs/010-source-owner"
         data = held_fleet(blocked_lane("14bb1eab", "research-task", feature + ":T001", feature=feature,
-                                        tasks="T001", holder=HOLDER))
+                                        tasks="T001", holder=HOLDER, updated=DEAD))
         data["resources"]["meter"]["rows"][0]["pct_used"] = 100
         state, plan = self.decide("cycle:wait-command-filter-full", data)
         self.assertEqual(plan["commands"], [])
@@ -795,8 +805,10 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         met = {"14bb1eab:resolved": True}
         state, plan = self.decide("cycle:research-met", data, met)
         self.assertEqual(plan["recover"], ["14bb1eab"], plan["recover"])
-        state = self.recover(state, self.held(state))
-        self.assertEqual(state["status"], "completed", state)
+        state = self.recover(state, self.held(state), ok=False)
+        self.assertEqual((state["status"], state["current_step_id"]), ("failed", "cycle-action-evidence"), state)
+        self.assertIn("14bb1eab", self.read(state, "continuations.json"))
+        stalled = state["run_id"]
         waited = self.read(state, "state.json")["step_results"]["check-returns"]
         self.assertEqual(
             waited["output"]["data"]["14bb1eab"]["wait"]["kind"], "dependency", waited
@@ -804,7 +816,8 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         data["allocations.json"][REPOSITORY]["state"] = "tree_error"
         state, plan = self.decide("cycle:research-met-again", data, met)
         self.assertEqual(plan["recover"], [])
-        self.assertEqual(len(plan["work"]), 1)
+        self.assertEqual(len(plan["work"]), 2)
+        self.assertIn(f"stalled_cycle: dzackgarza/openmath-status run {stalled}", plan["decisions"]["monitor"]["work"])
         self.assertEqual(state["current_step_id"], "host-work")
         self.assertFalse((self.run_directory(state) / "work.json").exists())
 
@@ -931,7 +944,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
                     "state": "paused",
                     "step": "correct",
                     "holder": HOLDER,
-                    "updated": "2026-12-17T08:00:00+00:00",
+                    "updated": recent(),
                 }
             ]
         }
@@ -948,6 +961,35 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(
             self.read(state, "maintenance.json"), {"chat": "lean-categories/" + HOLDER}
         )
+
+    def disk_pass(self, state, updated="2026-12-01T00:00:00+00:00", answers=None):
+        lane = {**blocked_lane("6b6b6b6b", "disk-repair", "vm-disk:B", holder=HOLDER), "state": state, "updated": updated}
+        data = held_fleet(lane)
+        data["openmath-lanes.json"][REPOSITORY]["disk"] = None
+        data["allocations.json"][REPOSITORY] = {"state": "not_ready", "reason": "no issue"}
+        return self.decide("cycle:disk-supersede", data, answers or {})[1]["decisions"]
+
+    def superseded(self, state):
+        decisions = self.disk_pass(state)
+        self.assertEqual(decisions["maintenance"]["kind"], "send", decisions)
+        self.assertIn("--supersede 6b6b6b6b", decisions["maintenance"]["command"])
+
+    def test_the_daily_disk_pass_supersedes_a_blocked_repair(self):
+        self.superseded("blocked")
+
+    def test_the_daily_disk_pass_supersedes_an_exhausted_repair(self):
+        self.superseded("exhausted")
+
+    def test_the_daily_disk_pass_supersedes_a_stuck_repair(self):
+        self.superseded("stuck")
+
+    def test_the_daily_disk_pass_does_not_repeat_a_repair_within_a_day(self):
+        self.assertNotIn("maintenance", self.disk_pass("blocked", recent()))
+
+    def test_the_daily_disk_pass_keeps_an_owner_pause(self):
+        decisions = self.disk_pass("blocked", answers={"6b6b6b6b:pause": True})
+        self.assertNotIn("maintenance", decisions)
+        self.assertEqual(decisions["6b6b6b6b"]["wait"]["kind"], "owner_pause")
 
     def test_the_daily_disk_pass_does_not_preempt_the_head_and_archived_agents_stop(self):
         data = not_ready(measured=False)
@@ -992,8 +1034,11 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         lanes = data["openmath-lanes.json"][REPOSITORY]["lanes"]
         lanes[checkout] = lanes.pop(".scratch/wt248-native-recovery")
         lane = lanes[checkout][0]
-        if updated:
-            lane["updated"] = updated
+        for project in data["openmath-lanes.json"].values():
+            for listed in project["lanes"].values():
+                for held in listed:
+                    held["updated"] = UPDATED
+        lane["updated"] = updated or UPDATED
         hold = {key: lane[key] for key in ("run_id", "state", "holder", "work_unit")}
         data["allocations.json"][REPOSITORY].update(
             head=native_head(lane), held_by=[dict(hold, checkout=checkout)]
@@ -1006,7 +1051,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         ]["data"]["holds"]
         return state, held
 
-    def recover(self, state, held, **extra):
+    def recover(self, state, held, ok=True, **extra):
         run = held["run_id"]
         answers = {
             run + ":achieved": "status-only",
@@ -1022,6 +1067,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             self.read(state, "recover-questions.json"),
             "recover-answers.json",
             answers,
+            ok,
         )
 
     def test_sibling_recovery_reaches_only_the_held_checkout(self):
@@ -1133,8 +1179,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(held["since_delivery"], "unchanged", held)
         self.assertEqual(held["attempted_attachments"], [first["attachment"]], held)
         state = self.recover(
-            state, held, effect="The native run did not move after the delivery"
+            state, held, ok=False, effect="The native run did not move after the delivery"
         )
+        self.assertEqual((state["status"], state["current_step_id"]), ("failed", "cycle-action-evidence"), state)
         steps = self.read(state, "state.json")["step_results"]
         self.assertNotIn(held["run_id"], steps["check-dispatch"]["output"]["data"]["targets"])
         row = self.read(state, "returns.json")[held["run_id"]]
@@ -1146,7 +1193,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
     ):
         self.deliver_first()
         state, held = self.held_recovery(
-            "cycle:receipt-moved", updated="2026-12-10T12:00:00+00:00"
+            "cycle:receipt-moved", updated=recent(0.5)
         )
         self.assertEqual(held["since_delivery"], "changed", held)
         state = self.recover(
@@ -1202,8 +1249,8 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertNotIn("filed", first)
         self.assertEqual([call for call in self.calls() if call["op"] == "gh"], [])
         for cycle, updated in (
-            ("cycle:refused-2", "2026-12-10T12:00:00+00:00"),
-            ("cycle:refused-3", "2026-12-10T13:00:00+00:00"),
+            ("cycle:refused-2", recent(0.5)),
+            ("cycle:refused-3", recent(0.25)),
         ):
             state, held = self.held_recovery(cycle, updated=updated)
             state = self.recover(state, held, reconciliation="upload refused", resolved_delivery=True,

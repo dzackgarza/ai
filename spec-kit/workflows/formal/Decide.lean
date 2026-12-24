@@ -1,4 +1,5 @@
 import Collect
+import Cycle
 import Recovery
 import Supervision
 import Wire
@@ -142,7 +143,7 @@ def laneNeed (lane answers repository : Json) (cycle : String) (maintenanceFree 
     let open_ := state == .str "blocked" && presence != .str "busy"
     if [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "failed"].contains state then
       route "environment"
-        "The environment owner retires it or names its successor; the daily disk pass does not resume it."
+        "The environment owner removes the cause of the stop. The next daily disk pass starts the successor."
         s!"Maintenance run {shown run} (disk-repair) in {place}, checkout {checkout}, state {shown state} at step {step}"
         "captured lane state"
     else if open_ && truthy (value "pause") then wait "owner_pause" (evidence "pause")
@@ -315,6 +316,12 @@ def assign (needs : List Json) (observed : Json) (expected : List (String × Str
     (upsert state.1 (text (get need "key")) decision,
       if acted then state.2 ++ [text (get need "repository")] else state.2)) ([], [])).1
 
+def admissible (observed answers : Json) : List Json :=
+  (rows (get (get observed "maintenance") "candidates")).filter fun candidate =>
+    !((rows (get observed "lanes")).any fun lane => truthy (get candidate "supersedes")
+      && get lane "run_id" == get candidate "supersedes"
+      && truthy (get (get answers s!"{shown (get lane "key")}:pause") "value"))
+
 def maintenanceNeed (observed answers : Json) : Option Json :=
   let facts := get observed "maintenance"
   let chosen : Option (String × String) :=
@@ -325,8 +332,8 @@ def maintenanceNeed (observed answers : Json) : Option Json :=
             ["speckit-flow", "next", word (get lane "run_id"), "--holder", word (get lane "holder")])
     else
       let wanted := if has answers "maintenance:pass" then get (get answers "maintenance:pass") "value"
-        else get ((rows (get facts "candidates")).headD .null) "target"
-      ((rows (get facts "candidates")).find? fun candidate => get candidate "target" == wanted).map
+        else get ((admissible observed answers).headD .null) "target"
+      ((admissible observed answers).find? fun candidate => get candidate "target" == wanted).map
         fun candidate => (shown (get candidate "target"), shown (get candidate "line"))
   match chosen with
   | none => none
@@ -388,7 +395,7 @@ structure Ordering where
 def place (order : Ordering) (need : Json) : Ordering :=
   { order with needs := upsert order.needs (text (get need "key")) need }
 
-def orderRepository (observed answers attempts : Json) (run : System.FilePath) (maintained : Bool)
+def orderRepository (observed answers attempts : Json) (run : System.FilePath) (maintained chosen : Bool)
     (order : Ordering) (name : String) (repository : Json) : Ordering :=
   let cycle := run.fileName.getD ""
   let lanes := (rows (get observed "lanes")).filter fun lane => get lane "repository" == .str name
@@ -432,7 +439,7 @@ def orderRepository (observed answers attempts : Json) (run : System.FilePath) (
                 some (reconciliation base "the ordered assignment has no executable allocation")
               else match repairs with
                 | [repair] =>
-                  if [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "blocked",
+                  if !chosen && [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "blocked",
                       .str "failed"].contains (get repair "state") then
                     some (laneNeed repair answers repository cycle !maintained)
                   else if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
@@ -468,10 +475,39 @@ where
 
 def graphOwner : String := "dzackgarza/ai"
 
+def monitorNeed (stopped : List Json) : Json :=
+  let listed := "; ".intercalate (stopped.map fun hold =>
+    s!"{shown (get hold "property")}: {shown (get hold "project")} run {shown (get hold "run")} ({shown (get hold "workflow")}, {shown (get hold "unit")}, {shown (get hold "state")} at {shown (get hold "step")})")
+  Json.mkObj [("key", Cycle.supervision), ("repository", graphOwner), ("checkout", "."),
+    ("state", "monitor_violation"), ("kind", "work"), ("work", .str (
+      s!"The runtime monitor found violations of the workflow properties: {listed}. "
+      ++ "For each run, start or resume the workflow-design run design:specs/FEATURE:RUN in " ++ graphOwner
+      ++ ", with RUN the run named here. It reproduces the violation as a counterexample of the workflow graph and repairs the graph. "
+      ++ "For each hold, start or resume the systemic-investigation run prerequisite:OWNER:UNIT in the project of the hold, "
+      ++ "with OWNER the owner of the obstacle and UNIT the work unit named here. If UNIT is itself a prerequisite, use the successor of its run. "
+      ++ "Preserve each original task and its acceptance. Give the absolute path of the state.json of each run as evidence. "
+      ++ "A status note is not a result."))]
+
+def supervised (stopped : List Json) (decisions : List (String × Json)) : List (String × Json) :=
+  if stopped.isEmpty then decisions
+  else decisions.filter (·.1 != Cycle.supervision) ++ [(Cycle.supervision, monitorNeed stopped)]
+
+theorem violation_routed {stopped : List Json} (decisions : List (String × Json)) (found : stopped ≠ []) :
+    (Cycle.supervision, monitorNeed stopped) ∈ supervised stopped decisions := by
+  simp [supervised, found]
+
+theorem supervision_keeps (stopped : List Json) {decisions : List (String × Json)} {pair : String × Json}
+    (member : pair ∈ decisions) (other : pair.1 ≠ Cycle.supervision) : pair ∈ supervised stopped decisions := by
+  unfold supervised
+  split
+  · exact member
+  · simp [member, other]
+
 def orderedDecisions (observed answers attempts : Json) (run : System.FilePath) : List (String × Json) :=
   let maintenance := maintenanceNeed observed answers
   let order := (entries (get observed "repositories")).foldl (fun order (name, repository) =>
-    orderRepository observed answers attempts run maintenance.isSome order name repository) {}
+    let chosen := maintenance.any fun need => get need "repository" == Json.str name
+    orderRepository observed answers attempts run maintenance.isSome chosen order name repository) {}
   let order := match maintenance with
     | none => order
     | some need =>
@@ -479,21 +515,8 @@ def orderedDecisions (observed answers attempts : Json) (run : System.FilePath) 
       { place order need with
           expected := if order.expected.any (·.1 == name) then order.expected
             else order.expected ++ [(name, "maintenance")] }
-  let acting := (assign (order.needs.map Prod.snd) observed order.expected).filterMap fun (_, decision) =>
-    if get decision "kind" == .str "wait" then none else some (get decision "repository")
-  let stopped := (rows (get observed "monitor")).filter fun lane => !acting.contains (get lane "project")
-  let order := if stopped.isEmpty || order.expected.any (·.1 == graphOwner) then order
-    else
-      let listed := "; ".intercalate (stopped.map fun lane =>
-        s!"{shown (get lane "project")} run {shown (get lane "run")} ({shown (get lane "workflow")}, {shown (get lane "state")} at {shown (get lane "step")})")
-      { place order (Json.mkObj [("key", "monitor"), ("repository", graphOwner), ("checkout", "."),
-          ("state", "dead_hold"), ("kind", "work"), ("work", .str (
-            s!"The runtime monitor found holds stopped for more than {Monitor.bound} seconds with no moving remedy: {listed}. "
-            ++ "For each hold, start a workflow-design run in " ++ graphOwner ++ " that reproduces the hold as a "
-            ++ "counterexample of its workflow graph and repairs the graph. Start the remediation workflow of the "
-            ++ "obstacle for the lane. Preserve each original task and its acceptance. A status note is not a result."))])
-        with expected := order.expected ++ [(graphOwner, "monitor")] }
-  let decisions := assign (order.needs.map Prod.snd) observed order.expected
+  let assigned := assign (order.needs.map Prod.snd) observed order.expected
+  let decisions := supervised ((rows (get observed "monitor")).filter (!Cycle.reserved assigned ·)) assigned
   order.dependencies.foldl (fun decisions (consumer, key) =>
     let action := (decisions.lookup key).getD .null
     let detail := if truthy (get (get action "wait") "evidence") then shown (get (get action "wait") "evidence")
@@ -568,7 +591,7 @@ def confirm (run : System.FilePath) (key : String) : IO Json := do
   let name := get decision "repository"
   unless [Json.str "recover", .str "start", .str "send", .str "new"].contains (get decision "kind")
       && has (get plan "decisions") key && decision == get (get plan "decisions") key
-      && ((entries (get plan "decisions")).filter fun (_, other) =>
+      && ((entries (get plan "decisions")).filter fun (named, other) => named != Cycle.supervision &&
         get other "repository" == name && get other "kind" != .str "wait").length == 1 do
     throw (IO.userError "the decision is no longer the unique ordered operation")
   let home := (← IO.getEnv "HOME").getD ""

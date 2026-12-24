@@ -98,6 +98,70 @@ def action (item row : Json) (cause next : String) : String :=
     s!"Job {shown (get item "job")} succeeded: {source}. Recheck {consumer} at its exact pin and record speckit-flow unblock only with its successful evidence."
   else s!"Route the {cause} obstacle of {consumer} to {owner}."
 
+structure Reading where
+  unsettled : Bool
+  paused : Bool
+  job : Bool
+  succeeded : Bool
+  tool : Bool
+  preparing : Bool
+  research : Bool
+  resumable : Bool
+  blocked : Bool
+  available : Bool
+  fits : Bool
+  limited : Bool
+  capacity : Bool
+  served : Bool
+  same : Bool
+  maintenance : Bool
+  retested : Bool
+  delivered : Bool
+
+inductive Outcome where
+  | uncertain | pause | job | installation | authority | prerequisite | space | quota | contradiction
+  | repository | unchanged | prepare | retest | reconcile | recover
+  deriving DecidableEq
+
+def outcome (r : Reading) : Outcome :=
+  if r.unsettled then .uncertain
+  else if r.paused then .pause
+  else if r.job && !r.succeeded then .job
+  else if r.tool && !r.preparing then .installation
+  else if r.research && !r.resumable then .authority
+  else if r.blocked && !r.preparing && !r.available then .prerequisite
+  else if !r.fits then .space
+  else if r.limited then .quota
+  else if r.capacity then .contradiction
+  else if r.served then .repository
+  else if r.same then .unchanged
+  else if r.preparing then .prepare
+  else if r.maintenance && r.retested then .retest
+  else if r.delivered then .reconcile
+  else .recover
+
+theorem send_guarded {r : Reading} (sent : outcome r = .prepare ∨ outcome r = .recover) :
+    r.unsettled = false ∧ r.paused = false ∧ r.fits = true ∧ r.limited = false ∧ r.served = false
+      ∧ r.same = false := by
+  unfold outcome at sent
+  repeat' split at sent
+  all_goals simp_all
+
+theorem recovery_available {r : Reading} (sent : outcome r = .recover) (held : r.blocked = true) :
+    r.available = true ∧ (r.research = true → r.resumable = true) := by
+  unfold outcome at sent
+  repeat' split at sent
+  all_goals simp_all
+
+theorem recovery_new {r : Reading} (sent : outcome r = .recover) :
+    r.delivered = false ∧ (r.maintenance = true → r.retested = false) := by
+  unfold outcome at sent
+  repeat' split at sent
+  all_goals simp_all
+
+theorem unsettled_waits {r : Reading} (open_ : r.unsettled = true) : outcome r = .uncertain := by
+  simp [outcome, open_]
+
 def compose (run : System.FilePath) : IO Unit := do
   let seen ← inspection run
   let available := get (get (get seen "resources") "disk") "available_bytes"
@@ -127,7 +191,7 @@ def compose (run : System.FilePath) : IO Unit := do
       && answer "resolved_delivery" != .bool true
     let preparing := cause == "tool" && truthy (get item "maintenance") && blocked
       && !truthy (get item "pending") && answer "prepare" != .null && answer "prepare" != .str "none"
-    let mut row := Json.mkObj ([("return", Json.str (shown (answer "return"))),
+    let row := Json.mkObj ([("return", Json.str (shown (answer "return"))),
       ("source", .str (shown (answer "source"))), ("consumer", .str (shown (answer "consumer"))),
       ("cause", if cause == "None" then .null else .str cause),
       ("owner", .str (shown (either (answer "owner") (get item "holder")))),
@@ -135,82 +199,71 @@ def compose (run : System.FilePath) : IO Unit := do
       ("writes", strings writes)]
       ++ (["effect", "reconciliation"].filter fun name => truthy (answer name)).map
         fun name => (name, Json.str (shown (answer name))))
-    row := row.setObjVal! "action" (.str (action item row cause (shown (answer "next"))))
+    let row := row.setObjVal! "action" (.str (action item row cause (shown (answer "next"))))
     let consumer := shown (get row "consumer")
     let wait (row : Json) (kind operation detail : String) (extra : List (String × Json) := []) : Json :=
       row.setObjVal! "wait" (Json.mkObj ([("kind", Json.str kind), ("operation", .str operation),
         ("evidence", .str detail)] ++ extra))
-    if unsettled then
-      found := upsert found id (wait row "uncertain" "reconcile provider delivery"
-        (shown (either (answer "reconciliation") (get (get answers s!"{id}:return") "evidence"))))
-      continue
-    if cause == "pause" then
-      found := upsert found id (wait row "pause" consumer (proof "return"))
-      continue
-    if cause == "job" && answer "job" != .str "succeeded" then
-      found := upsert found id (wait row "dependency" consumer
-        s!"job {shown (get item "job")} {shown (answer "job")}: {proof "return"}")
-      continue
-    if cause == "tool" && !preparing then
-      found := upsert found id (wait row "dependency" consumer
-        s!"installation owner {shown (get row "owner")}: {proof "return"}")
-      continue
-    if truthy (get item "research_operation") && !Recovery.canResume
-        (truthy (get item "work_unit") && !truthy (get item "bind_holder"))
-        (answer "available" == .bool true) (cause != "partial" && cause != "status")
-        (truthy (get item "pending") && answer "resolved_delivery" != .bool true) then
-      unless has answers s!"{id}:available" do throw (IO.userError s!"'{id}:available'")
-      found := upsert found id (wait row "dependency" consumer
-        s!"Holder lacks the immediate input or authority ({cause}): {proof "available"}")
-      continue
-    if blocked && !preparing && !truthy (answer "available") then
-      unless has answers s!"{id}:available" do throw (IO.userError s!"'{id}:available'")
-      found := upsert found id (wait row "dependency" consumer
-        s!"{shown (get row "owner")} has not made the prerequisite available: {proof "available"}")
-      continue
-    if answer "fits" == .bool false then
-      let some required := (strip (shown (answer "required"))).toInt?
-        | throw (IO.userError s!"{id}:required is not an integer")
-      if (available.getInt?).toOption.any (required ≤ ·) then
-        throw (IO.userError s!"{id}:required fits the available bytes; answer fits true")
-      found := upsert found id (wait row "space" consumer (proof "return") [("required_bytes", toJson required)])
-      continue
-    if limited then
-      found := upsert found id (wait row "quota" consumer "a provider usage meter is at 100 percent")
-      continue
-    if cause == "capacity" then
-      throw (IO.userError s!"{id}:obstacle is capacity, but the operation fits and usage and agent capacity remain")
-    if sent.contains (get item "repository") then
-      found := upsert found id (wait row "dependency" consumer "the repository already has its ordered operation")
-      continue
-    if preparing then
-      row := row.setObjVal! "action" (.str s!"Install only the shared-environment owner's managed trash for {id}.")
-    if get row "action" == get prior "last_sent" then
-      found := upsert found id (wait row "dependency" consumer
-        s!"unchanged obstacle after the same remedy; escalate to the coordinator: {proof "return"}")
-      continue
-    if preparing then
-      found := upsert found id (merge row [("send", true), ("prepare_file", answer "prepare")])
-      sent := sent ++ [get item "repository"]
-      continue
+    let installing := s!"Install only the shared-environment owner's managed trash for {id}."
+    let intended := if preparing then Json.str installing else get row "action"
+    let maintained := truthy (get item "maintenance")
+    let resumable := Recovery.canResume (truthy (get item "work_unit") && !truthy (get item "bind_holder"))
+      (answer "available" == .bool true) (cause != "partial" && cause != "status")
+      (truthy (get item "pending") && answer "resolved_delivery" != .bool true)
+    let reading : Reading := {
+      unsettled, paused := cause == "pause", job := cause == "job", succeeded := answer "job" == .str "succeeded",
+      tool := cause == "tool", preparing, research := truthy (get item "research_operation"), resumable, blocked,
+      available := truthy (answer "available"), fits := answer "fits" != .bool false, limited,
+      capacity := cause == "capacity", served := sent.contains (get item "repository"),
+      same := intended == get prior "last_sent", maintenance := maintained, retested := retest, delivered := false }
+    let mut full := row
     if blocked then
-      row := row.setObjVal! "resolution" (.str (shown (either (answer "observation")
+      full := full.setObjVal! "resolution" (.str (shown (either (answer "observation")
         (get (get answers s!"{id}:available") "evidence"))))
-    if truthy (get item "maintenance") then
-      if retest then
-        found := upsert found id (wait row "dependency" consumer "one maintenance retest per cycle across the VM")
-        continue
-      retest := true
-      row := row.setObjVal! "evidence_file" (.str (shown (answer "proof")))
-    let body := recoveryBody item row
-    if (rows (get item "attempted_attachments")).contains (.str (← sha256 body)) then
-      found := upsert found id (wait row "dependency" consumer
-        "previous delivery requires reconciliation; no repeated instruction")
-      continue
-    let path := run / "attachments" / s!"{id}.md"
-    IO.FS.writeFile path body
-    found := upsert found id (merge row [("send", true), ("attachment_file", path.toString)])
-    sent := sent ++ [get item "repository"]
+    if maintained && !retest then full := full.setObjVal! "evidence_file" (.str (shown (answer "proof")))
+    let body := recoveryBody item full
+    let delivered ← if outcome reading == .recover then
+        pure ((rows (get item "attempted_attachments")).contains (.str (← sha256 body)))
+      else pure false
+    let decided := outcome {reading with delivered}
+    if [Outcome.authority, .prerequisite].contains decided && !has answers s!"{id}:available" then
+      throw (IO.userError s!"'{id}:available'")
+    if maintained && [Outcome.reconcile, .recover].contains decided then retest := true
+    if [Outcome.prepare, .recover].contains decided then sent := sent ++ [get item "repository"]
+    let held ← match decided with
+      | .uncertain => pure (wait row "uncertain" "reconcile provider delivery"
+          (shown (either (answer "reconciliation") (get (get answers s!"{id}:return") "evidence"))))
+      | .pause => pure (wait row "pause" consumer (proof "return"))
+      | .job => pure (wait row "dependency" consumer
+          s!"job {shown (get item "job")} {shown (answer "job")}: {proof "return"}")
+      | .installation => pure (wait row "dependency" consumer
+          s!"installation owner {shown (get row "owner")}: {proof "return"}")
+      | .authority => pure (wait row "dependency" consumer
+          s!"Holder lacks the immediate input or authority ({cause}): {proof "available"}")
+      | .prerequisite => pure (wait row "dependency" consumer
+          s!"{shown (get row "owner")} has not made the prerequisite available: {proof "available"}")
+      | .space =>
+        let some required := (strip (shown (answer "required"))).toInt?
+          | throw (IO.userError s!"{id}:required is not an integer")
+        if (available.getInt?).toOption.any (required ≤ ·) then
+          throw (IO.userError s!"{id}:required fits the available bytes; answer fits true")
+        pure (wait row "space" consumer (proof "return") [("required_bytes", toJson required)])
+      | .quota => pure (wait row "quota" consumer "a provider usage meter is at 100 percent")
+      | .contradiction =>
+        throw (IO.userError s!"{id}:obstacle is capacity, but the operation fits and usage and agent capacity remain")
+      | .repository => pure (wait row "dependency" consumer "the repository already has its ordered operation")
+      | .unchanged => pure (wait (row.setObjVal! "action" intended) "dependency" consumer
+          s!"unchanged obstacle after the same remedy; escalate to the coordinator: {proof "return"}")
+      | .prepare => pure (merge (row.setObjVal! "action" intended)
+          [("send", true), ("prepare_file", answer "prepare")])
+      | .retest => pure (wait full "dependency" consumer "one maintenance retest per cycle across the VM")
+      | .reconcile => pure (wait full "dependency" consumer
+          "previous delivery requires reconciliation; no repeated instruction")
+      | .recover =>
+        let path := run / "attachments" / s!"{id}.md"
+        IO.FS.writeFile path body
+        pure (merge full [("send", true), ("attachment_file", path.toString)])
+    found := upsert found id held
   IO.FS.writeFile (run / "returns.json") (Json.mkObj found).pretty
   IO.println (Json.mkObj [("sends", (found.filter fun (_, row) => truthy (get row "send")).length),
     ("rows", found.length)]).compress

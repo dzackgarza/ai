@@ -5,10 +5,11 @@ namespace OpenMath.Definitions.CoordinateWorkstream
 def workflow : Workflow := {
   id := "coordinate-workstream",
   name := "Coordinate a durable workstream",
-  version := "1.7.0",
+  version := "1.8.0",
   description := "Recover authorized work, organize and direct it through its existing owners, and verify the requested result",
   inputs := [
     .required "work_unit" "Stable identity of this authorized coordination assignment",
+    .optional "supersedes",
     .optional "resume_context" "work.md",
     .optional "block_reason",
     .optional "block_resolution",
@@ -27,15 +28,22 @@ def workflow : Workflow := {
       ],
       run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate portfolio \"$UNIT\" \"$RUN\""
     },
+    .shell "check-outcome" {
+      json := true,
+      env := [
+        ("RUN", "{{ context.run_id }}")
+      ],
+      run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate outcome \"$RUN\""
+    },
     .gate "ground" {
       verdict := "ground_result",
       first := "one_off",
       alternatives := ["covered", "design"],
-      brief := .text ("{{ steps.portfolio-entry.output.data.report }}Each open commitment above is updated, closed or escalated before it is due. A recorded drop stays recorded.\n" ++
+      brief := .text ("{{ steps.portfolio-entry.output.data.report }}{{ steps.check-outcome.output.data.report }}Each open commitment above is updated, closed or escalated before it is due. A recorded drop stays recorded.\n" ++
           "\n" ++
           "Coordination {{ inputs.work_unit }}. Recover the request, every correction, existing native runs and the workspace constitution. Verify cited user turns with reading-transcripts. Save the private request verbatim in request.md. Record the exact deliverable, decision owner, driver and acceptance in work.md. Use ~/coordinator/engines.md for role authority. Keep each worker's run with that worker. OpenMath workers have one driver, the OpenCode orchestrator.\n" ++
           "\n" ++
-          "Classify the assignment before acting. A single restart recovers one invocation. Recurrent missed starts require a decision about supervision. Use one_off only for an isolated assignment. For covered work record 'Workflow: NAME' with its installed workflow ID. When work is likely to recur and lacks a procedure, or a procedure repeatedly fails, choose design. Apply this to your own decisions. Preserve prior findings and compare contrary evidence at the same owner.\n" ++
+          "Classify the assignment before acting. A single restart recovers one invocation. Recurrent missed starts require a decision about supervision. Use one_off only for an isolated assignment. For covered work record 'Workflow: NAME' with its installed workflow ID. Choose design when work is likely to recur and lacks a procedure. The check-outcome step reads the recorded wakes and selects the design route itself when a procedure repeatedly fails. Preserve prior findings and compare contrary evidence at the same owner.\n" ++
           "\n" ++
           "A question alone requires an answer and grants no new work. For software, writing or research use its own workflow. Keep unrelated assignments moving.")
     },
@@ -48,7 +56,7 @@ def workflow : Workflow := {
         run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate existing \"$RUN\""
       }
     ] [],
-    .branch "recurring-work" (condition! "{{ steps.ground.output.choice == 'design' }}") [
+    .branch "recurring-work" (condition! "{{ steps.ground.output.choice == 'design' or steps.check-outcome.output.data.stuck == true }}") [
       .gate "prepare-workflow" {
         verdict := "prepare_workflow_result",
         first := "prepared",
@@ -123,7 +131,7 @@ def workflow : Workflow := {
               "\n" ++
               "Answer the question asked. For design status use the delivery record. For live fleet status consult the current source. Give the outcome and material exceptions. A correction requires checking the affected decision and its consequences. Finish any existing obligation it exposes.\n" ++
               "\n" ++
-              "Fulfilled counts only with authoritative state. Before fulfilled, add one line per result to work.md: 'Evidence commit CHECKOUT SHA' for a revision on the checkout's remote default branch, 'Evidence run PATH' for the state.json of a completed owner run, 'Evidence output PATH' for raw output (.log, .stdout, .stderr, .out, .exit) written by an owner run after this run began, or 'Evidence github API_PATH' for an issue or comment created after this run began. A worker's report, a delivery receipt, a session, a modified working tree or a stage transition is not a result. check-fulfilled reads these lines; if any fails, the run returns to act with the reason.")
+              "Fulfilled counts only with authoritative state. In every wake, also one that is not fulfilled, add one line per result to work.md: 'Evidence commit CHECKOUT SHA' for a revision on the checkout's remote default branch, 'Evidence run PATH' for the state.json of a completed owner run, 'Evidence output PATH' for raw output (.log, .stdout, .stderr, .out, .exit) written by an owner run after this run began, or 'Evidence github API_PATH' for an issue or comment created after this run began. A worker's report, a delivery receipt, a session, a modified working tree or a stage transition is not a result. check-fulfilled reads these lines; if any fails, the run returns to act with the reason.")
         },
         .branch "fulfilled-evidence" (condition! "{{ steps.verify.output.choice == 'fulfilled' }}") [
           .shell "check-fulfilled" {

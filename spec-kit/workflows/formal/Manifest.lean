@@ -68,20 +68,36 @@ def declared (repo : System.FilePath) (relative : String) : IO String := do
   if relative == table then return source
   IO.ofExcept (gates source)
 
+structure Match where
+  found : String
+  stated : String
+  problem : String
+
+def mismatch (matches_ : List Match) : Option String :=
+  (matches_.find? fun pair => pair.found != pair.stated).map (·.problem)
+
+theorem verified_exact {matches_ : List Match} (ok : mismatch matches_ = none) {pair : Match}
+    (listed : pair ∈ matches_) : pair.found = pair.stated := by
+  simp only [mismatch, Option.map_eq_none_iff, List.find?_eq_none, bne_iff_ne, ne_eq, Decidable.not_not] at ok
+  exact ok pair listed
+
 def verify (repo : System.FilePath) : IO Unit := do
   let manifest ← Orchestrator.load (formal repo / "manifest.json")
-  let same := fun (found : Json) (key : String) => found.compress == (get manifest key).compress
-  unless same (← record (formal repo) (← sourceNames repo)) "sources" do
-    throw (IO.userError "Lean source differs from the verified release. Run just generate-workflows.")
-  unless same (← record (shared repo) (← names (shared repo) ["yml", "yaml"])) "native" do
-    throw (IO.userError "Shared YAML differs from the compiled definitions. Run just generate-workflows.")
-  unless same (← record repo (← installations repo)) "installed" do
-    throw (IO.userError "Installed or extension workflow differs from verified catalog.")
+  let same := fun (found : Json) (key problem : String) =>
+    { found := found.compress, stated := (get manifest key).compress, problem : Match }
+  let mut found : List Match := [
+    same (← record (formal repo) (← sourceNames repo)) "sources"
+      "Lean source differs from the verified release. Run just generate-workflows.",
+    same (← record (shared repo) (← names (shared repo) ["yml", "yaml"])) "native"
+      "Shared YAML differs from the compiled definitions. Run just generate-workflows.",
+    same (← record repo (← installations repo)) "installed"
+      "Installed or extension workflow differs from verified catalog."]
   for (relative, expected) in entries (get manifest "generated") do
-    if (← Orchestrator.fileDigest (repo / relative)) != text expected then
-      throw (IO.userError s!"Generated artifact differs in {relative}")
+    let problem := s!"Generated artifact differs in {relative}"
+    found := found ++ [{ found := ← Orchestrator.fileDigest (repo / relative), stated := text expected, problem }]
   for (relative, expected) in entries (get manifest "sections") do
-    if (← Orchestrator.sha256 (← declared repo relative)) != text expected then
-      throw (IO.userError s!"Generated declarations differ in {relative}")
+    let problem := s!"Generated declarations differ in {relative}"
+    found := found ++ [{ found := ← Orchestrator.sha256 (← declared repo relative), stated := text expected, problem }]
+  if let some problem := mismatch found then throw (IO.userError problem)
 
 end OpenMath.Manifest

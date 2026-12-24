@@ -14,7 +14,7 @@ The graph stages are `intake`, `isolate-root-cause`, `await-causal-review` (pred
 
 ## Observation and independent assessment
 
-`D(E,C,K,O)` is the pure typed function in [`systemic_investigation_types.py`](systemic_investigation_types.py). Inputs are raw incident/tool evidence, effective configuration, canonical claim and proposed owner. Author labels and confidence text are not parameters.
+`D(E,C,K,O)` is the pure typed function in [`Investigation.lean`](../../../spec-kit/workflows/formal/Investigation.lean). Inputs are raw incident/tool evidence, effective configuration, canonical claim and proposed owner. Author labels and confidence text are not parameters.
 
 - **F1 rule.** Exact real question invocation in `ses_d87057280ffeX3NysMA50wKsMM`, unattended/modal outcome, six unprocessed completed child results, effective wildcard-derived Orchestrator `question: allow` without later matching denial, and built-in general `question: deny`. Only `permission_admitted_action("orchestrator", "question")` and `opencode/agents/orchestrator.md` match.
 - **F2 rule.** Actual direct edit operation, effective wildcard-derived Orchestrator `edit: allow` without later matching denial, canonical `permission_admitted_action("orchestrator", "edit")`, and the same exact owner.

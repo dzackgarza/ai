@@ -338,6 +338,20 @@ def roster (fleet : Json) (lanes : List Json) : Json :=
 def repairs (lanes : List Json) : List Json :=
   lanes.filter fun lane => get lane "workflow" == .str maintenanceWorkflow
 
+def maintaining (now : Int) (lanes : List Monitor.Lane) : Bool :=
+  lanes.any fun lane => lane.workflow == maintenanceWorkflow && decide (now ≤ lane.updated + Monitor.bound)
+
+theorem stopped_repair_due (now : Int) (lanes : List Monitor.Lane)
+    (old : ∀ lane ∈ lanes, lane.workflow = maintenanceWorkflow → lane.updated + Monitor.bound < now) :
+    maintaining now lanes = false := by
+  cases found : maintaining now lanes with
+  | false => rfl
+  | true =>
+    simp only [maintaining, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at found
+    obtain ⟨lane, member, named, fresh⟩ := found
+    have := old lane member named
+    omega
+
 def maintenance (lanes : List Json) (measured : Bool) (candidates : List Json) : Json :=
   let active := (repairs lanes).filter fun lane =>
     [Json.str "running", .str "review_pending", .str "review_running", .str "review_issued"].contains
@@ -445,11 +459,9 @@ def epoch (args : Array String) : IO Int := do
 
 def progressing : List String := ["paused", "review_pending", "review_running", "review_issued"]
 
-def stoppedStates : List String := ["blocked", "stalled", "failed", "exhausted", "retired_workflow"]
-
-theorem halted_idle (state : String) (member : state ∈ stoppedStates) : progressing.contains state = false := by
-  simp only [stoppedStates, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl <;> decide
+theorem halted_idle (state : String) (member : state ∈ Monitor.held) : progressing.contains state = false := by
+  simp only [Monitor.held, List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 def latest (stopped : List (String × Json)) : Option (String × Json) :=
   stopped.foldl (fun best pair => match best with
@@ -478,15 +490,31 @@ def due (fleet : Json) : IO (List Json) := do
       if machines.contains machine then continue
       machines := machine :: machines
     let first := ((entries lanes).head?.map (·.1)).getD "."
-    let (checkout, supersede) := match latest (repairs.filter fun (_, entry) => stoppedStates.contains (text (get entry "state"))) with
+    let (checkout, supersede) := match latest (repairs.filter fun (_, entry) => Monitor.held.contains (text (get entry "state"))) with
       | some (place, entry) => (place, s!" --supersede {text (get entry "run_id")}")
       | none => (first, "")
     let line := s!"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
     let target := s!"{((project.splitOn "/").drop 1).headD ""}/{chat}"
     if line.contains '\'' || target.startsWith "/" then
       throw (IO.userError s!"The disk-repair line for {project} is not safe to quote: {line}")
-    found := found ++ [Json.mkObj [("target", target), ("line", line)]]
+    found := found ++ [Json.mkObj [("target", target), ("line", line),
+      ("supersedes", .str (((supersede.splitOn " ").getLast?).getD ""))]]
   return found
+
+def monitored (run : System.FilePath) (fleet : Json) (now : Int) : IO (List Json) := do
+  let lanes ← Monitor.read fleet
+  let mut history : List (List Monitor.Lane) := []
+  let earlier ← Collect.history run "openmath-lanes.json"
+  for directory in earlier.take Monitor.repeats do
+    history := history ++ [← Monitor.read (← load (directory / "openmath-lanes.json"))]
+  let stall ← match earlier, history with
+    | last :: _, after :: before :: _ => do
+      let account := last / "continuations.json"
+      if ← account.pathExists then
+        pure (Monitor.cycleStall (last.fileName.getD "") before after (← load account))
+      else pure []
+    | _, _ => pure []
+  return Monitor.findings Monitor.bound now Monitor.repeats history lanes ++ stall
 
 def collect (run : System.FilePath) : IO Unit := do
   let fleet ← load (run / "openmath-lanes.json")
@@ -497,8 +525,8 @@ def collect (run : System.FilePath) : IO Unit := do
     fun (_, record) => epoch #["-d", text (get (get record "disk") "time")]
   let now ← epoch #[]
   let measured := times.any fun time => now - time < 86400
-  let candidates ← if !measured && (repairs lanes).isEmpty then due (roster fleet lanes) else pure []
-  let stopped := Monitor.violations Monitor.bound now (← Monitor.read fleet)
+  let candidates ← if !measured && !maintaining now (← Monitor.read fleet) then due (roster fleet lanes) else pure []
+  let stopped ← monitored run fleet now
   let observed := (((base.setObjVal! "pending_receipts" (← pending run)).setObjVal! "recurring"
     (← recurring run)).setObjVal! "maintenance" (maintenance lanes measured candidates)).setObjVal! "monitor"
     (toJson stopped)
@@ -512,6 +540,8 @@ def collect (run : System.FilePath) : IO Unit := do
 def main : List String → IO UInt32
   | ["collect", run] => guarded (collect run)
   | ["pending", run] => guarded do IO.println (← pending run).compress
+  | ["monitor", run] => guarded do
+    IO.println (toJson (← monitored run (← load (System.FilePath.mk run / "openmath-lanes.json")) (← epoch #[]))).compress
   | ["recurring", run] => guarded do IO.println (← recurring run).compress
   | ["disk-due", snapshot] => guarded do
     for candidate in ← due (← load snapshot) do

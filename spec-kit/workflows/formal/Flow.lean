@@ -78,7 +78,7 @@ def matchesEpoch (input : Json) : Except String Json := do
 def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
-   ("account-cycle", Cycle.account),
+   ("account-cycle", fun input => Cycle.conclude (Wire.truthy (Wire.get input "advanced")) input),
   ("ordered-decisions", fun input => .ok (Json.mkObj (Decide.orderedDecisions (Wire.get input "observed")
      (Wire.get input "answers") (Wire.get input "attempts") (Wire.text (Wire.get input "run"))))),
    ("effect-enabled", fun input => .ok (toJson (Decide.effectEnabled (Wire.get input "need")
@@ -104,6 +104,30 @@ def decisions : List (String × (Json → Except String Json)) :=
    ("reconciled", fun input =>
      .ok (toJson (Orchestrator.reconciled (Wire.get input "pending") (Wire.get input "result"))))]
 
+def cited (value : String) : List String :=
+  (value.split fun (c : Char) => c.isWhitespace || "`'(),;".contains c).toList.map (fun word => if word.toString.endsWith "." then (word.toString.dropEnd 1).toString else word.toString) |>.filter fun word =>
+    (word.splitOn "/.specify/workflows/runs/").length == 2 && word.endsWith "/state.json"
+
+def answering (state work : Json) : IO Json := do
+  let began := (← Driver.epoch (Wire.text (Wire.get state "created_at"))).getD 0
+  let now ← Collect.epoch #[]
+  let mut found : List Json := []
+  for path in cited (Wire.text (Wire.get (Wire.get work Cycle.supervision) "evidence")) do
+    if ← Stage.isFile path then
+      let run ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
+      let changed := (← Driver.epoch (Wire.text (Wire.get run "updated_at"))).getD 0
+      let home := (path.splitOn "/.specify/workflows/runs/").headD ""
+      let origin ← IO.Process.output { cmd := "git", args := #["-C", home, "remote", "get-url", "origin"] }
+      let blocked := Wire.truthy (Wire.get (Wire.get run "inputs") "block_reason")
+        || (← Stage.isFile ((path.dropEnd "state.json".length).toString ++ "block"))
+      let alive := Monitor.moving.contains (Wire.text (Wire.get run "status")) && !blocked
+        && decide (now * 1000 ≤ changed + Monitor.bound * 1000)
+      found := found ++ [Json.mkObj [("path", .str path), ("run_id", Wire.get run "run_id"),
+        ("workflow", Wire.get run "workflow_id"), ("status", Wire.get run "status"),
+        ("work_unit", Wire.get (Wire.get run "inputs") "work_unit"),
+        ("project", .str (Stage.remoteSlug origin.stdout)), ("alive", .bool alive), ("moved", .bool (decide (began ≤ changed)))]]
+  return toJson found
+
 def accountCycle (root : System.FilePath) : IO UInt32 := do
   let read := fun (name : String) => do IO.ofExcept (Json.parse (← IO.FS.readFile (root / name)))
   let steps := Wire.get (← read "state.json") "step_results"
@@ -113,7 +137,8 @@ def accountCycle (root : System.FilePath) : IO UInt32 := do
   let work ← if ← (root / "work.json").pathExists then read "work.json" else pure .null
   let input := Json.mkObj [
     ("plan", ← read "plan.json"), ("facts", ← read "facts.json"), ("checked", data "check-actions"),
-    ("work", work), ("returns", data "check-returns")]
+    ("work", work), ("returns", data "check-returns"),
+    ("runs", ← answering (← read "state.json") work)]
   match Cycle.account input with
   | .error message =>
     IO.eprintln message
@@ -125,6 +150,16 @@ def accountCycle (root : System.FilePath) : IO UInt32 := do
     let records := Wire.entries account
     let named := fun (outcomes : List String) => toJson
       ((records.filter fun (_, r) => outcomes.contains (Wire.text (Wire.get r "outcome"))).map Prod.fst)
+    let snapshot := root / "openmath-lanes.json"
+    let advanced ← match ← Collect.history root "openmath-lanes.json" with
+      | last :: _ => do
+        let before ← Monitor.read (← Orchestrator.load (last / "openmath-lanes.json"))
+        let after ← Monitor.read (← Orchestrator.load snapshot)
+        pure !(Monitor.stalled before after)
+      | [] => pure true
+    if let .error stall := Cycle.conclude advanced input then
+      IO.eprintln stall
+      return 1
     IO.println (Json.mkObj [
       ("actions", named ["delivered", "performed"]),
       ("recorded", named ["paused", "obstacle", "unresolved"]),
@@ -160,6 +195,7 @@ def main : List String → IO UInt32
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
   | "orchestrator" :: arguments => OpenMath.Returns.main arguments
+  | ["investigation", "seal", run] => OpenMath.Investigation.reported "seal" (OpenMath.Stage.close run)
   | "investigation" :: arguments => OpenMath.Investigation.main arguments
   | "occurrence" :: arguments => OpenMath.Occurrence.main arguments
   | "reap" :: arguments => OpenMath.Reap.main arguments

@@ -1,4 +1,5 @@
 import SpeckitStart
+import Intake
 
 open Lean
 open OpenMath.Wire
@@ -21,6 +22,29 @@ def flushIds (source : String) (open_ : Bool) : List String :=
     (taskLine line).bind fun found =>
       if found.lead == 0 && (!open_ || found.mark == ' ') then some found.id else none
 
+def completion (listed mine owned : List String) : String :=
+  if (listed.filter fun task => mine.contains task && !owned.contains task).isEmpty then "executed" else "task_done"
+
+theorem executed_complete {listed mine owned : List String} (done : completion listed mine owned = "executed")
+    {task : String} (open_ : task ∈ listed) (assigned : task ∈ mine) : task ∈ owned := by
+  unfold completion at done
+  split at done
+  · rename_i none_
+    simp only [List.isEmpty_iff, List.filter_eq_nil_iff, Bool.and_eq_true, List.contains_iff_mem,
+      Bool.not_eq_true', not_and, Bool.not_eq_false] at none_
+    simpa using none_ task open_ assigned
+  · simp at done
+
+def continues (run result : String) (state : Json) : Bool :=
+  get state "workflow_id" == .str "decompose" && get state "status" == .str "completed"
+    && get (get state "inputs") "parent_run" == .str run
+    && get (get (get (get state "step_results") "plan-decomposition") "output") "choice" == .str result
+
+theorem continuation_bound {run result : String} {state : Json} (ok : continues run result state = true) :
+    (get state "status" == .str "completed") = true ∧ (get (get state "inputs") "parent_run" == .str run) = true := by
+  simp only [continues, Bool.and_eq_true] at ok
+  exact ⟨ok.1.1.2, ok.1.2⟩
+
 def consumeDecomposition (run chosen result : String) (saved : Json) (initial : List (String × String)) :
     IO (List (String × String)) := do
   let mut inputs := initial
@@ -30,9 +54,7 @@ def consumeDecomposition (run chosen result : String) (saved : Json) (initial : 
   let decomposition ← loadJson ((← runDirectory chosen) / "state.json")
   let given ← needed decomposition "inputs"
   let results ← needed decomposition "step_results"
-  if get decomposition "workflow_id" != .str "decompose" || get decomposition "status" != .str "completed"
-      || get given "parent_run" != .str run
-      || get (get (get results "plan-decomposition") "output") "choice" != .str result then
+  if !continues run result decomposition then
     refused "Implementation continues only on a completed decomposition run of this run with the same result."
   let stated := text (get given "task_ids")
   let directory := text (← needed given "feature_directory")
@@ -185,6 +207,13 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     let verdict := text (get found "verdict_input")
     let id := text (get found "id")
     if command == "advance" then
+      if id == "intake" && workflow == "owner-sdd" && result != "reject" then
+        let path := directory / "intake.json"
+        if !(← Stage.isFile path) then refused s!"Record the intake observations in {path}."
+        let expected ← match ← (Intake.selected path (truthy (get saved "task_ids"))).toBaseIO with
+          | .ok found => pure found
+          | .error problem => refused s!"{path}: {problem}"
+        if result != expected then refused s!"The recorded observations select {expected}, not {result}."
       if id == "execute" && workflow == "owner-sdd" && result == "task_too_large" then
         discard <| decompositionUnit run
       if id == "execute" && workflow == "owner-sdd" && truthy (get saved "task_ids")
@@ -193,8 +222,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         let source ← Proof.capture "." "git" ["show", s!"HEAD:{text (← needed bound "feature")}/tasks.md"]
         let mine := (text (get saved "task_ids")).splitOn ","
         let owned := Reap.names (← needed bound "tasks")
-        let waiting := (flushIds source true).filter fun task => mine.contains task && !owned.contains task
-        let expected := if waiting.isEmpty then "executed" else "task_done"
+        let expected := completion (flushIds source true) mine owned
         if result != expected then refused s!"Use {expected}: this run owns only {text (get saved "task_ids")}."
       if id == "await-plan" && result == "revised" then
         if !Stage.hex40 (revised.getD "") || (Orchestrator.strip (authority.getD "")).isEmpty
