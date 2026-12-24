@@ -149,4 +149,32 @@ theorem commit_needs_plan (s : State) (step : Step) (landing : land s = .ok step
   have planned := commits_planned s
   simpa [commitsPlanned, landing, made] using planned
 
+def listedWorkKept (s : State) : Bool :=
+  s.held != some ⟨.listed, .absent⟩ || s.released || (advice s != .restore && advice s != .release)
+
+theorem listed_work_kept (s : State) : listedWorkKept s = true := everywhere (by decide +kernel) s
+
+def bindKeeps (s : State) : Bool :=
+  match bind s, s.held with
+  | .ok _, some held => held.plan == .split && held.landing == .absent
+  | _, _ => true
+
+theorem bind_keeps (s : State) : bindKeeps s = true := everywhere (by decide +kernel) s
+
+theorem bind_keeps_unit (s : State) (step : Step) (held : Held) (binding : bind s = .ok step)
+    (found : s.held = some held) : held = ⟨.split, .absent⟩ := by
+  have kept := bind_keeps s
+  rcases held with ⟨plan, landing⟩
+  simpa [bindKeeps, binding, found] using kept
+
+def releaseReached (s : State) : Bool :=
+  if s.gate == .past || s.released then true
+  else
+    match s.held with
+    | some ⟨.replaced, .absent⟩ =>
+      permitted .release s || (match decide .restore s with | .ok step => permitted .release step.next | .error _ => false)
+    | _ => true
+
+theorem changed_plan_released (s : State) : releaseReached s = true := everywhere (by decide +kernel) s
+
 end OpenMath.UnitLife

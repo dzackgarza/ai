@@ -2336,13 +2336,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         refused("is a commit of this run", own)
         planned = tasks.read_text()
         tasks.write_text(planned + "\n")
-        refused("tasks.md differs from HEAD", revision)
+        refused(f"still lists unit {unit['unit']} with its tasks", revision)
         tasks.write_text(planned)
-        (self.workspace / "ahead").mkdir()
-        (self.workspace / "ahead/staged.txt").write_text("staged\n")
-        self.git("add", "ahead/staged.txt")
-        refused("staged change to a path of the bound unit", revision)
-        self.git("rm", "-q", "--cached", "ahead/staged.txt")
         refused(f"still lists unit {unit['unit']} with its tasks", revision)
         refused("authority is empty", revision, authority="")
         refused(
@@ -2391,6 +2386,54 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = self.release(unbound, "converged", corrected, authority)
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertIn("Only the await-plan and execute gates take a planning revision", result.stderr)
+
+    def test_a_changed_plan_of_a_bound_unit_names_its_release(self):
+        feature = "specs/024-changed-paths"
+        tasks = self.plan_unscoped_feature(
+            feature, [("T001", " ", "first/**", [], "Write first.txt", "Read first.txt")]
+        )
+        run = self.native_run(
+            feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
+        )
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        revision = self.planner_commit(
+            f"Correct the paths of {feature}",
+            {
+                f"{feature}/tasks.md": lambda text: text.replace(
+                    "Paths: first/**", "Paths: first/**, extra/**"
+                )
+            },
+        )
+        named = f"speckit-flow advance {run.name} OCCURRENCE task_done --plan-revision SHA"
+
+        def refused(facts, attempt):
+            result, _ = attempt
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            for fact in facts:
+                self.assertIn(fact, result.stderr)
+            self.assertTrue((run / "binding.json").exists(), facts)
+
+        refused(["binding is open", "Release the unit", named], self.flow("bind", run.name))
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/staged.txt").write_text("staged\n")
+        self.git("add", "first/staged.txt")
+        authority = "https://github.com/dzackgarza/fixture/issues/202#issuecomment-4"
+        refused(
+            ["staged change to a path of the bound unit", "Restore", named],
+            self.release(run, "task_done", revision, authority),
+        )
+        self.git("rm", "-q", "--cached", "first/staged.txt")
+        planned = tasks.read_text()
+        tasks.write_text(planned + "\n")
+        refused(
+            ["tasks.md differs from HEAD", "Restore", named],
+            self.release(run, "task_done", revision, authority),
+        )
+        tasks.write_text(planned)
+        result, _ = self.release(run, "task_done", revision, authority)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((run / "binding.json").exists())
 
     def test_magic_unit_paths_declare_their_files(self):
         feature = "specs/012-magic-paths"
