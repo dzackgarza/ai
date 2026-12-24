@@ -4,7 +4,7 @@
 
 ## Summary
 
-Two pushes. `v1.1a` lets a task wait for a published task of another repository, completes the budget mechanism in the Lean program `flow` and installs the watch timer. `v1.1b` adds the role table with three Python programs that read it: `roles.py`, `check_role_diff.py` and `protect.py`.
+Three pushes. `v1.1p` lets a task wait for a published task of another repository; it is pushed alone because tasks of other repositories wait for it. `v1.1a` completes the budget mechanism in the Lean program `flow` and installs the watch timer. `v1.1b` adds the role table with three Python programs that read it: `roles.py`, `check_role_diff.py` and `protect.py`.
 
 ## Technical context
 
@@ -24,7 +24,7 @@ Two pushes. `v1.1a` lets a task wait for a published task of another repository,
 | `just test-file FILE [case]` | one Python test file within 60 seconds |
 
 - `flow` serves all repositories, so a change is live for every enrolled repository when the owner's checkout of `ai` is updated and built.
-- These files execute the workflows themselves. The global instructions exempt their editing from a workflow run: the integration role edits, runs the acceptance named in the record, commits with the checked task box and pushes when the last task of the milestone part is committed.
+- These files execute the workflows themselves. A unit runs in an `owner-sdd` run bound to it; its native commit runs its own fixed acceptance, `just _accept-050 <task>`, which `test-native-unit-acceptance` calls for each unit of this feature, and the push follows the last unit of the milestone part.
 - Tests are `unittest` classes in `scripts/tests/` and `spec-kit/workflows/`. Git remotes in tests are bare repositories in a temporary directory; the GitHub API is the local server of `scripts/tests/github_api.py`.
 
 ## Design
@@ -64,4 +64,4 @@ Three callers use `check_role_diff.py`: the native commit step in `Stage.commitI
 
 ## Order
 
-T008, T003, T009, T007, then T004, T005, T006. T009 reads the trailers of T003. T007 prints the hours of T003 and the decision of T009. T005 and T006 read the table of T004. The first part is 16 hours, the second 11 hours.
+T008, T003, T009, T007, then T004, T005, T006. T009 reads the trailers of T003. T007 prints the hours of T003 and the decision of T009. T005 and T006 read the table of T004. The parts are v1.1p 4 hours, v1.1a 12 hours and v1.1b 11 hours.

@@ -28,6 +28,7 @@ Focused recipes (public unless marked), one per tested area:
 | `test-lean-reduction`, `test-research-premises` | the matching `scripts/tests/test_*.py` | none |
 | `test-searxng-measure case=""` | `scripts/tests/test_searxng_measure.py` | none |
 | `test-stop-hooks case=""` | `scripts/tests/test_stop_hooks.py` | none |
+| `test-command-limit case=""` | `scripts/tests/test_command_limit.py` | `timeout --kill-after=5s 60s` |
 | `test-speckit-flow` (private) | `spec-kit/workflows/test_owner_sdd.py` | none |
 
 `scripts/tests/test_home_clean.py`, `test_own_commits.py` and
@@ -76,7 +77,7 @@ matter; a workflow run on that commit fails.
 ## Requirements
 
 - **FR-001**: Every focused recipe MUST have a process bound. *Current state:
-  partly met; 5 of the 17 focused recipes are bounded at 60 s (four by
+  partly met; 6 of the 18 focused recipes are bounded at 60 s (five by
   `timeout`, one by `ai-test-focus`); the other 12 have no bound.*
 - **FR-002**: Every test file MUST be reachable from a focused recipe or the
   complete checks. *Current state: not met for `test_home_clean.py`,
@@ -101,6 +102,19 @@ matter; a workflow run on that commit fails.
   out of Git until its receiving tasks land (ai-review-ci feature000 T009
   corrects its README and publication, and AI T004 publishes in each repository with `speckit.nativeGit`;
   [#84](https://github.com/dzackgarza/ai/issues/84)).*
+- **FR-011**: A process outside the model MUST end each agent shell command that
+  runs longer than the `seconds` value of
+  [command-limit.json](../../hooks/command-limit.json), together with every process
+  that the command started. The limit applies to foreground and background commands,
+  to subagents, and to a command that sleeps or polls for CI or another process. The
+  agent MUST be told that the limit was reached and that the next step is a smaller
+  specimen or a different method. Only a toolchain or dependency build named in that
+  file has the longer `build_seconds` limit, and only through the `build` route of
+  `hooks/command-limit.py`. *Current state: met for Claude Code where the process
+  runs: the `SessionStart` hook starts it on a personal machine. Not met for a new
+  cloud thread until a command starts the process there: the `command-limit` plugin
+  has the hook for those threads, but no cloud thread has run it. Not met for a
+  command that `setsid` detached on a personal machine, or for Codex.*
 
 ## Success Criteria
 
