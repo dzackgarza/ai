@@ -306,8 +306,8 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
 
                 def do_POST(self):
                     request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                    names = [tool.get("function", {}).get("name") for tool in request.get("tools") or []]
-                    kind = "parent" if "subagent" in names else "child"
+                    asked = json.dumps(request.get("messages"))
+                    kind = "parent" if "Attempt the operation." in asked else "child"
                     with plan_lock:
                         item = plans[kind].popleft() if plans[kind] else None
                     self.send_response(200)
