@@ -273,7 +273,29 @@ def reported (operation : String) (action : IO Unit) : IO UInt32 := do
     IO.eprintln s!"Systemic investigation {operation} failed: {error}"
     return 1
 
+def passage (source first last : String) : Except String String := do
+  let (_, tail) ← match source.splitOn first with
+    | head :: rest@(_ :: _) => pure (head, first ++ first.intercalate rest)
+    | _ => throw s!"The procedure has no section {first}"
+  match tail.splitOn last with
+  | body :: _ :: _ => pure (strip body)
+  | _ => throw s!"The procedure has no section {last} after {first}"
+
+theorem passage_starts {source first last body : String} (found : passage source first last = .ok body) :
+    (source.splitOn first).length > 1 := by
+  unfold passage at found
+  split at found <;> simp_all [bind, Except.bind]
+
+def authority (run : String) : IO Unit := do
+  let stated := (run : System.FilePath) / "request.md"
+  let request ← if ← System.FilePath.pathExists stated then pure (strip (← IO.FS.readFile stated)) else pure ""
+  let skill := ((← IO.getEnv "HOME").getD "") ++ "/ai/opencode/skills/systematic-debugging"
+  let procedure ← IO.ofExcept (passage (← IO.FS.readFile (skill ++ "/SKILL.md")) "## Iron Law" "## Supporting References")
+  let deduction ← IO.FS.readFile (skill ++ "/references/deductive-reasoning.md")
+  IO.println (Json.mkObj [("request", .str request), ("procedure", .str procedure), ("deduction", .str deduction)]).compress
+
 def main : List String → IO UInt32
+  | ["authority", run] => reported "authority" (authority run)
   | ["intake", run] => reported "intake" do
     IO.println (← read intakeRecord ((run : System.FilePath) / "intake.json")).compress
   | ["observe", run] => reported "observe" (observed run)

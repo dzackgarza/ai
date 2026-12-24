@@ -158,6 +158,10 @@ Differences from the Python program: JSON output has sorted keys; an uncaught fa
 
 `flow stage read` keeps one reading, `task-documents`, which the allocator calls in the repository it reads. `scripts/lean_actions.py` keeps the models that `research-review.py` imports; `scripts/lean_statement.py` stays for `research-review.py` and `prepare-lean-statement`. `allocate` starts `research-review.py authorize` for the signed allocation.
 
+## Embedded programs
+
+Phase 6 moves each Python program that a definition holds as a string to a `flow` command. Moved: the two compiler checks of `disk-repair` (`flow disk compilers PHASE RUN`; `Disk.kept_compilers` proves that an accepted second check found each compiler of the first), the authority step of `systemic-investigation` (`flow investigation authority RUN_DIRECTORY`). The count of the programs that remain is `rg -c PYTHON Definitions`.
+
 ## Frozen runs
 
 A run executes the copy of its workflow definition that it froze at its start. A helper path that such a copy names must stay executable until every run that names it has ended. `scripts/systemic_investigation.py` is therefore a forwarder to `flow investigation`: the open systemic-investigation runs call that path. Before a helper is deleted, search the `workflow.yml` of every run directory that is not completed or aborted for its name.

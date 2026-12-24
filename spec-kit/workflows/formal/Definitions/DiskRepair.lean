@@ -30,33 +30,7 @@ def workflow : Workflow := {
           ("PHASE", "before"),
           ("RUN_ID", "{{ context.run_id }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os, subprocess\n" ++
-          "from pathlib import Path\n" ++
-          "home = Path.home()\n" ++
-          "result = {}\n" ++
-          "for project in (home / \"repo\", home / \"gitclones/lean-categories\"):\n" ++
-          "    pin = project / \"lean-toolchain\"\n" ++
-          "    if not pin.is_file():\n" ++
-          "        continue\n" ++
-          "    expected = pin.read_text().strip()\n" ++
-          "    lean = home / \".local/bin/lean\"\n" ++
-          "    if not lean.is_file():\n" ++
-          "        result[str(project)] = {\"unavailable\":str(lean)}\n" ++
-          "        continue\n" ++
-          "    probe = subprocess.run([str(lean), \"--version\"], cwd=project, text=True, capture_output=True, timeout=30)\n" ++
-          "    if probe.returncode or \"version \" + expected.split(\":\")[-1].removeprefix(\"v\") + \",\" not in probe.stdout:\n" ++
-          "        result[str(project)] = {\"unavailable\":(probe.stderr or probe.stdout)[-800:]}\n" ++
-          "    else:\n" ++
-          "        result[str(project)] = {\"pin\":expected, \"compiler\":probe.stdout.strip()}\n" ++
-          "if os.environ[\"PHASE\"] == \"after\":\n" ++
-          "    state = Path(\".specify/workflows/runs\") / os.environ[\"RUN_ID\"] / \"state.json\"\n" ++
-          "    prior = json.loads(state.read_text())[\"step_results\"][\"compiler-before\"][\"output\"][\"data\"][\"projects\"]\n" ++
-          "    for project, record in prior.items():\n" ++
-          "        if \"compiler\" in record and result.get(project) != record:\n" ++
-          "            raise SystemExit(\"Lost the pinned compiler in \" + project + \": \" + str(result.get(project)))\n" ++
-          "print(json.dumps({\"projects\":result}))\n" ++
-          "PYTHON\n"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk compilers \"$PHASE\" \"$RUN_ID\""
       },
       .gate "attribute" {
         verdict := "attribute_result",
@@ -75,33 +49,7 @@ def workflow : Workflow := {
           ("PHASE", "after"),
           ("RUN_ID", "{{ context.run_id }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os, subprocess\n" ++
-          "from pathlib import Path\n" ++
-          "home = Path.home()\n" ++
-          "result = {}\n" ++
-          "for project in (home / \"repo\", home / \"gitclones/lean-categories\"):\n" ++
-          "    pin = project / \"lean-toolchain\"\n" ++
-          "    if not pin.is_file():\n" ++
-          "        continue\n" ++
-          "    expected = pin.read_text().strip()\n" ++
-          "    lean = home / \".local/bin/lean\"\n" ++
-          "    if not lean.is_file():\n" ++
-          "        result[str(project)] = {\"unavailable\":str(lean)}\n" ++
-          "        continue\n" ++
-          "    probe = subprocess.run([str(lean), \"--version\"], cwd=project, text=True, capture_output=True, timeout=30)\n" ++
-          "    if probe.returncode or \"version \" + expected.split(\":\")[-1].removeprefix(\"v\") + \",\" not in probe.stdout:\n" ++
-          "        result[str(project)] = {\"unavailable\":(probe.stderr or probe.stdout)[-800:]}\n" ++
-          "    else:\n" ++
-          "        result[str(project)] = {\"pin\":expected, \"compiler\":probe.stdout.strip()}\n" ++
-          "if os.environ[\"PHASE\"] == \"after\":\n" ++
-          "    state = Path(\".specify/workflows/runs\") / os.environ[\"RUN_ID\"] / \"state.json\"\n" ++
-          "    prior = json.loads(state.read_text())[\"step_results\"][\"compiler-before\"][\"output\"][\"data\"][\"projects\"]\n" ++
-          "    for project, record in prior.items():\n" ++
-          "        if \"compiler\" in record and result.get(project) != record:\n" ++
-          "            raise SystemExit(\"Lost the pinned compiler in \" + project + \": \" + str(result.get(project)))\n" ++
-          "print(json.dumps({\"projects\":result}))\n" ++
-          "PYTHON\n"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" disk compilers \"$PHASE\" \"$RUN_ID\""
       },
       .shell "empty-trash" {
         json := true,

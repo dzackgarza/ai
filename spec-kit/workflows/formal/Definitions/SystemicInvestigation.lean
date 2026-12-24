@@ -57,17 +57,7 @@ def workflow : Workflow := {
         env := [
           ("RUN_ID", "{{ context.run_id }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os\n" ++
-          "from pathlib import Path\n" ++
-          "run = Path('.specify/workflows/runs') / os.environ['RUN_ID']\n" ++
-          "request = (run / \"request.md\").read_text().strip() if (run / \"request.md\").is_file() else \"\"\n" ++
-          "procedure_source = (Path.home() / \"ai/opencode/skills/systematic-debugging/SKILL.md\").read_text()\n" ++
-          "deduction = (Path.home() / \"ai/opencode/skills/systematic-debugging/references/deductive-reasoning.md\").read_text()\n" ++
-          "start = procedure_source.index(\"## Iron Law\")\n" ++
-          "end = procedure_source.index(\"## Supporting References\")\n" ++
-          "print(json.dumps(dict(request=request, procedure=procedure_source[start:end].strip(), deduction=deduction)))\n" ++
-          "PYTHON"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation authority \".specify/workflows/runs/$RUN_ID\""
       },
       .loop "isolate-loop" (condition! "{{ steps.isolate-root-cause.output.choice == 'prepare_focused' }}") 1000 [
         .gate "isolate-root-cause" {

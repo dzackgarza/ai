@@ -83,18 +83,7 @@ steps:
     output_format: json
     env:
       RUN_ID: '{{ context.run_id }}'
-    run: |-
-      python3 - <<'PYTHON'
-      import json, os
-      from pathlib import Path
-      run = Path('.specify/workflows/runs') / os.environ['RUN_ID']
-      request = (run / "request.md").read_text().strip() if (run / "request.md").is_file() else ""
-      procedure_source = (Path.home() / "ai/opencode/skills/systematic-debugging/SKILL.md").read_text()
-      deduction = (Path.home() / "ai/opencode/skills/systematic-debugging/references/deductive-reasoning.md").read_text()
-      start = procedure_source.index("## Iron Law")
-      end = procedure_source.index("## Supporting References")
-      print(json.dumps(dict(request=request, procedure=procedure_source[start:end].strip(), deduction=deduction)))
-      PYTHON
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" investigation authority ".specify/workflows/runs/$RUN_ID"'
   - steps:
     - id: isolate-root-cause
       type: gate

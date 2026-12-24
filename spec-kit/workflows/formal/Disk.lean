@@ -179,12 +179,63 @@ def empty (directory : String) : IO Json := do
   discard <| checked "trash-empty" #["--trash-dir", directory, "-f"]
   return Json.mkObj [("path", directory), ("emptied_bytes", before - (← size directory))]
 
+def present (path : System.FilePath) : IO Bool := do
+  match ← path.metadata.toBaseIO with
+  | .ok data => return data.type == .file
+  | .error _ => return false
+
+def within (part whole : String) : Bool := (whole.splitOn part).length > 1
+
+def probed (lean project expected : String) : IO Json := do
+  if !(← present lean) then return Json.mkObj [("unavailable", .str lean)]
+  let probe ← IO.Process.output { cmd := "timeout", args := #["30", lean, "--version"], cwd := project }
+  if probe.exitCode == 124 then throw (IO.userError s!"{lean} gave no version in 30 seconds")
+  let release := ((expected.splitOn ":").getLastD "").dropPrefix "v"
+  if probe.exitCode != 0 || !within s!"version {release}," probe.stdout then
+    let shown := if probe.stderr.isEmpty then probe.stdout else probe.stderr
+    return Json.mkObj [("unavailable", .str (String.ofList (shown.toList.drop (shown.length - 800))))]
+  return Json.mkObj [("pin", .str expected), ("compiler", .str (toString probe.stdout.trimAscii))]
+
+def kept (before now : List (String × Json)) : Option String :=
+  (before.find? fun (project, record) =>
+    (record.getObjVal? "compiler").isOk && now.lookup project != some record).map fun (project, _) =>
+      s!"Lost the pinned compiler in {project}: {((now.lookup project).getD .null).compress}"
+
+theorem kept_compilers {before now : List (String × Json)} (none : kept before now = none)
+    {project : String} {record : Json} (listed : (project, record) ∈ before)
+    (compiled : (record.getObjVal? "compiler").isOk = true) : (now.lookup project == some record) = true := by
+  unfold kept at none
+  have absent := List.find?_eq_none.mp (Option.map_eq_none_iff.mp none) (project, record) listed
+  simpa [compiled, bne] using absent
+
+def compilers (phase run : String) : IO Json := do
+  let home := (← IO.getEnv "HOME").getD ""
+  let mut result : List (String × Json) := []
+  for project in [home ++ "/repo", home ++ "/gitclones/lean-categories"] do
+    let pin : System.FilePath := project ++ "/lean-toolchain"
+    if ← present pin then
+      let expected := toString (← IO.FS.readFile pin).trimAscii
+      result := result ++ [(project, ← probed (home ++ "/.local/bin/lean") project expected)]
+  if phase == "after" then
+    let state ← IO.ofExcept (Json.parse (← IO.FS.readFile s!".specify/workflows/runs/{run}/state.json"))
+    let prior ← IO.ofExcept do
+      let steps ← state.getObjVal? "step_results"
+      let step ← steps.getObjVal? "compiler-before"
+      let output ← step.getObjVal? "output"
+      let data ← output.getObjVal? "data"
+      let projects ← data.getObjVal? "projects"
+      projects.getObj?
+    if let some lost := kept prior.toList result then throw (IO.userError lost)
+  return Json.mkObj [("projects", Json.mkObj result)]
+
 def command : List String → IO Json
+  | ["compilers", phase, run] => compilers phase run
   | ["measure", least, trigger] => do measure (← number least) (← number trigger)
   | ["floor", percent] => do floor (← number percent)
   | ["empty", directory] => empty directory
   | _ => throw (IO.userError
-      "usage: flow disk measure BYTES PERCENT | flow disk floor PERCENT | flow disk empty DIRECTORY")
+      ("usage: flow disk measure BYTES PERCENT | flow disk floor PERCENT | flow disk empty DIRECTORY"
+        ++ " | flow disk compilers PHASE RUN"))
 
 def main (arguments : List String) : IO UInt32 := do
   try
