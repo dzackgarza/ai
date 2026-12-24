@@ -35,7 +35,7 @@ requirement. "Lightweight" tools that produce garbage on math are not acceptable
 ### 1. Try Mistral OCR first
 
 Load the [[reading-pdfs/SKILL|reading-pdfs]] skill and follow its extraction workflow. This uses the Mistral
-API with local caching under `~/pdfs/`.
+API with local caching under `~/.cache/pdfs/`.
 
 ```bash
 # After loading the reading-pdfs skill, run the PEP 723 script:

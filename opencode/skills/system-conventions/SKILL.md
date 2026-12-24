@@ -59,7 +59,7 @@ deviate only with explicit user approval.
 
 - Load [[reading-pdfs/SKILL|reading-pdfs]] before PDF extraction or conversion work.
 
-- PDFs are stored in `~/pdfs` and should be organized into library-like subfolder trees.
+- A PDF to keep goes into the Zotero library ([[zotero/SKILL|zotero]]). A PDF that is only a working file goes under `~/.cache/pdfs`.
 
 ## Standard Conventions Map
 

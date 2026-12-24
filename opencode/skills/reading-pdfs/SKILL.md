@@ -76,7 +76,7 @@ and follow that ladder.
 
 ## Step 2B — Not in Zotero: ad-hoc extraction
 
-For a loose / non-library PDF (e.g. under `~/pdfs/`), select one leaf procedure:
+For a loose / non-library PDF (e.g. under `~/.cache/pdfs/`), select one leaf procedure:
 
 - [[reading-pdfs/ocr/ocr|OCR reading]] — turn a loose PDF into cached Markdown with
   MinerU (primary) or Mistral OCR (fallback).

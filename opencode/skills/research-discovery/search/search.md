@@ -234,7 +234,7 @@ workflows:
 
 - [[zotero/SKILL|Zotero]] for local library identity and attachments,
 
-- `~/pdfs` for stored PDFs and extraction artifacts.
+- `~/.cache/pdfs` for working copies and extraction artifacts of PDFs outside the library.
 
 The canonical workflow is documented in
 `../literature-review/references/math-paper-retrieval.md`.

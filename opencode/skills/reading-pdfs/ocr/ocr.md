@@ -79,7 +79,7 @@ through the [[zotero/SKILL|zotero]] skill and use the parent skill's Step 2A. Th
 layout below is for a PDF that does not belong in the library.
 
 ```
-~/pdfs/
+~/.cache/pdfs/
 ├── arxiv/
 │   └── {arxiv_key}/
 │       ├── paper.pdf        # Original PDF
@@ -93,7 +93,7 @@ layout below is for a PDF that does not belong in the library.
 Always save the original PDF alongside the extracted markdown. For
 [[research-discovery/search/search|arXiv]] papers, name them `paper.pdf` and `paper.md`,
 download from `https://arxiv.org/pdf/{arxiv_id}.pdf`, and store as
-`~/pdfs/arxiv/{arxiv_id}/paper.md`.
+`~/.cache/pdfs/arxiv/{arxiv_id}/paper.md`.
 
 ## Mistral OCR fallback (PEP 723 script)
 
@@ -145,9 +145,9 @@ if __name__ == "__main__":
 MinerU markdown/JSON are external research artifacts, not repository source. Preserve
 that separation:
 
-- Original PDFs belong under `~/pdfs` or [[zotero/SKILL|Zotero]] storage, not in
+- Original PDFs belong under `~/.cache/pdfs` or [[zotero/SKILL|Zotero]] storage, not in
   agent/code repos.
-- Extraction artifacts belong beside the PDF under `~/pdfs` or at the relevant
+- Extraction artifacts belong beside the PDF under `~/.cache/pdfs` or at the relevant
   [[zotero/SKILL|Zotero]] attachment path, not in Git LFS.
 - When [[zotero/SKILL|Zotero]] already has a PDF, resolve the local attachment path via
   the [[zotero/SKILL|zotero]] skill (running desktop local API) before downloading a
