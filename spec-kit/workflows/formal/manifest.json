@@ -104,7 +104,7 @@
     "spec-kit/extensions/mathematical-research/workflows/statement-surface.yml": "633b20e12fd4357228160c80770fd85d5ce165a25dd8d0457861cb7578c04c1d"
   },
   "native": {
-    "coordinate-workstream.yml": "5e8c16a1243bac52fd357f632c1cb8bc0a49372d07ce6ba6d2b8783c9e2d6291",
+    "coordinate-workstream.yml": "b1674f493fa18a6291b78e436efa4b5dc0194e8caa3e959e1bd2fe8ef22ea5f6",
     "decompose.yml": "bb28fbf0f7d9b0f7ab2f7add49ce3993c655740b119aa819fe06219af4504394",
     "disk-repair.yml": "c0f499ce593c23ae5b467f6763bddc6dd53be7cd75a1641ecb97e6853cd9fdd4",
     "drive-agent.yml": "9422142c58952dac9fdda6382bf41dc2e4235000181edfc5c0d3b4f77cd5e316",
@@ -132,9 +132,10 @@
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
+    "Coordinate.lean": "9bb3e256e19dc3a718c572fe76a65f8e982c844bb1198c748e06f3515cae95e0",
     "Cycle.lean": "b36829287f3ef32f72553d51b933d5140d0e0952ee0c332c61e3e222764a2417",
     "Decide.lean": "24988b3c64fc4252879254b40b3da178003ad51223998ee6354e9382e6b2e6e0",
-    "Definitions/CoordinateWorkstream.lean": "110501f968b05ed9fec861d7cbc533ef736b3cd96b9c7b4c289f9c94d435ac4f",
+    "Definitions/CoordinateWorkstream.lean": "21499b7d263f1d00bb321bd2ae4d3347979bad75350dfa9e7e5c47215d70bcff",
     "Definitions/Decompose.lean": "a5e9b6f90dc54a462c6db26624d65ef064d4365e769d607b212af8b5c660788f",
     "Definitions/DiskRepair.lean": "54a9acd2866478c7004763e55e5d20022a5660e147fd0fe61000e1f2d4319b11",
     "Definitions/DriveAgent.lean": "ad711d6a99be5b68158d6aa54902507c1bf009a629d4139d030e106d88435f62",
@@ -192,7 +193,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "38c5b33a9ebe4ad3c748ec7247798b1f5b60b9a47cb5ad557cc9d636f61fccc3",
+    "Flow.lean": "34db3b456c3df160527ef9eccb48536557711ebd26057a6df92368daf21a7694",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
@@ -231,7 +232,7 @@
     "Wire.lean": "e98953610b341d29aaf95a89556ea198d7eb1356e920466145d8e683b3b561d4",
     "build.py": "d4bf70bb90017ee4198a449999ccb8a70ac4cdd7dab522abf8695abf2b88ba34",
     "check.sh": "49bfe15715587ccba926c7a2ff537e23036107e50a98e83ee46439e424fc212d",
-    "lakefile.toml": "c91aa1aa95bf1e8de2b065089367f86a36ce0dccc6d38e641e3a879af7f1270b",
+    "lakefile.toml": "3956fa98a013cc33d64a025ccea0a625aecf5ffd391b0c8ba59385cd5e88b8bf",
     "lean-toolchain": "dd887f346b2068798cec33dc94cd7c82c7c461a4e01f57dcc353f35f8a565c24",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }

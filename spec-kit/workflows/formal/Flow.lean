@@ -10,6 +10,7 @@ import Driver
 import Stage
 import SpeckitMain
 import Design
+import Coordinate
 import Cycle
 import Disk
 import Hourly
@@ -144,6 +145,7 @@ def main : List String → IO UInt32
   | ["account-cycle", root] => OpenMath.Flow.accountCycle root
   | "disk" :: arguments => OpenMath.Disk.main arguments
   | "design" :: arguments => OpenMath.Design.main arguments
+  | "coordinate" :: arguments => OpenMath.Coordinate.main arguments
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments

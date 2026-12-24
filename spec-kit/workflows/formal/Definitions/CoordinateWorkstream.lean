@@ -25,28 +25,7 @@ def workflow : Workflow := {
         ("RUN", "{{ context.run_id }}"),
         ("UNIT", "{{ inputs.work_unit }}")
       ],
-      run := "python3 - <<'PYTHON'\n" ++
-        "import json, os, subprocess\n" ++
-        "unit = os.environ[\"UNIT\"]\n" ++
-        "watch = json.loads(subprocess.check_output([\"sh\", \"-c\", 'if [ \"$(hostname)\" = racknerd-dd7c4e1 ]; then python3 \"$HOME/coordinator/scripts/commitment-watch\" gate; else ssh -o BatchMode=yes rack \\'python3 \"$HOME/coordinator/scripts/commitment-watch\" gate\\'; fi'], text=True))\n" ++
-        "opened, history = watch[\"report\"].split(\"Open commitments:\\n\")\n" ++
-        "current, records = history.split(\"Recorded drops:\\n\")\n" ++
-        "drops, stalled = records.split(\"Driverless commissions now:\\n\")\n" ++
-        "due = {line.strip().removeprefix(unit + \" due \") for line in current.splitlines()\n" ++
-        "       if line.strip().startswith(unit + \" due \")}\n" ++
-        "missed = sorted(stamp for stamp in due if \"  \" + unit + \" \" + stamp in drops.splitlines())\n" ++
-        "idle = [line.split(\" of \", 1)[0].strip() for line in stalled.splitlines()\n" ++
-        "        if line.partition(\" of \")[2].partition(\" idle since \")[0] == unit]\n" ++
-        "watch[\"pending\"] = bool(missed or idle)\n" ++
-        "if watch[\"pending\"]:\n" ++
-        "    assignment = dict(coordinator=os.environ[\"RUN\"], workstream=unit, drops=missed, driverless=idle)\n" ++
-        "    watch[\"recovery\"] = assignment\n" ++
-        "    watch[\"report\"] += (\"Recovery assigned to this coordinator: \" + json.dumps(assignment) +\n" ++
-        "        \"\\nReconcile each missed commitment and each named run through its designated driver. \"\n" ++
-        "        \"Honor owner pauses and cancellations. Escalate a failed remedy at its owner. \"\n" ++
-        "        \"Keep the original acceptance. Fulfilment requires a fresh clear watch for this assignment.\\n\")\n" ++
-        "print(json.dumps(watch))\n" ++
-        "PYTHON"
+      run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate portfolio \"$UNIT\" \"$RUN\""
     },
     .gate "ground" {
       verdict := "ground_result",
@@ -66,17 +45,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os\n" ++
-          "from pathlib import Path\n" ++
-          "run = Path('.specify/workflows/runs') / os.environ['RUN']\n" ++
-          "import re\n" ++
-          "name, = re.findall(r\"^Workflow: ([a-z0-9-]+)$\", (run / \"work.md\").read_text(), re.M)\n" ++
-          "path = Path.home() / \"ai/spec-kit/workflows\" / (name + \".yml\")\n" ++
-          "if not path.is_file():\n" ++
-          "    raise SystemExit(\"Identify the installed workflow or use the design route\")\n" ++
-          "print(json.dumps(dict(name=name)))\n" ++
-          "PYTHON"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate existing \"$RUN\""
       }
     ] [],
     .branch "recurring-work" (condition! "{{ steps.ground.output.choice == 'design' }}") [
@@ -92,22 +61,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os\n" ++
-          "from pathlib import Path\n" ++
-          "run = Path('.specify/workflows/runs') / os.environ['RUN']\n" ++
-          "import hashlib, re\n" ++
-          "design, = re.findall(r\"^Design: ([0-9a-f]+)$\", (run / \"work.md\").read_text(), re.M)\n" ++
-          "state = json.loads((run.parent / design / \"state.json\").read_text())\n" ++
-          "installed = state[\"step_results\"].get(\"installed\", {})\n" ++
-          "if state[\"workflow_id\"] != \"workflow-design\" or state[\"status\"] != \"completed\" or installed.get(\"status\") != \"completed\":\n" ++
-          "    raise SystemExit(\"Resume the design run through its delivery decision\")\n" ++
-          "record = installed[\"output\"][\"data\"]\n" ++
-          "path = Path.home() / \"ai/spec-kit/workflows\" / (record[\"name\"] + \".yml\")\n" ++
-          "if hashlib.sha256(path.read_bytes()).hexdigest() != record[\"sha256\"]:\n" ++
-          "    raise SystemExit(\"The installed workflow changed. Reconcile the design decision before use\")\n" ++
-          "print(json.dumps(record))\n" ++
-          "PYTHON"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate usable \"$RUN\""
       }
     ] [],
     .loop "coordination" (condition! "{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != 'fulfilled' or steps.check-fulfilled.output.data.established != true or steps.portfolio-exit.output.data.pending == true }}") 100 [
@@ -116,142 +70,7 @@ def workflow : Workflow := {
         env := [
           ("RUN", "{{ context.run_id }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os, subprocess\n" ++
-          "from pathlib import Path\n" ++
-          "run = Path(\".specify/workflows/runs\") / os.environ[\"RUN\"]\n" ++
-          "current = json.loads((run / \"state.json\").read_text())\n" ++
-          "task = \"run-kPRjGqZI5gP1_\"\n" ++
-          "if task not in current[\"inputs\"][\"work_unit\"] and ('workstream=\"' + task) not in (run / \"request.md\").read_text():\n" ++
-          "    print(json.dumps({\"pending\": False, \"focus\": \"\"}))\n" ++
-          "    raise SystemExit\n" ++
-          "\n" ++
-          "driver = Path.home() / \"gitclones/openmath-status/.specify/workflows/runs\"\n" ++
-          "service = subprocess.check_output([\"systemctl\", \"--user\", \"show\", \"openmath-cycle.service\",\n" ++
-          "                                   \"-p\", \"Result\", \"-p\", \"ActiveState\", \"-p\", \"ExecMainExitTimestamp\"], text=True)\n" ++
-          "cycles = sorted((json.loads(p.read_text()) for p in driver.glob(\"*/state.json\")),\n" ++
-          "                key=lambda c: c[\"created_at\"], reverse=True)\n" ++
-          "open_work = {}\n" ++
-          "if \"Result=success\" not in service.splitlines() or \"ActiveState=inactive\" not in service.splitlines() or not cycles or cycles[0][\"status\"] != \"completed\":\n" ++
-          "    open_work[\"driver\"] = service + (cycles[0][\"run_id\"] + \" \" + cycles[0][\"status\"] if cycles else \"\")\n" ++
-          "latest = next((c for c in cycles if c[\"workflow_id\"] == \"openmath-orchestrator\" and c[\"status\"] == \"completed\"\n" ++
-          "               and (driver / c[\"run_id\"] / \"allocations.json\").is_file()), None)\n" ++
-          "if not latest:\n" ++
-          "    open_work[\"cycle\"] = \"No completed allocation\"\n" ++
-          "else:\n" ++
-          "    directory = driver / latest[\"run_id\"]\n" ++
-          "    fleet = json.loads((directory / \"openmath-lanes.json\").read_text())\n" ++
-          "    allocations = json.loads((directory / \"allocations.json\").read_text())\n" ++
-          "    repairs = {entry[\"run_id\"]: dict(repository=repo, checkout=checkout, state=entry[\"state\"],\n" ++
-          "               step=entry[\"step\"], holder=entry.get(\"holder\"), block=entry.get(\"block\"))\n" ++
-          "               for repo, project in fleet.items()\n" ++
-          "               for checkout, lanes in (project[\"lanes\"] or {}).items() for entry in lanes\n" ++
-          "               if entry[\"workflow\"] == \"disk-repair\" and entry.get(\"run_id\")}\n" ++
-          "    results = latest[\"step_results\"]\n" ++
-          "    returns_data = results.get(\"check-returns\", {}).get(\"output\", {}).get(\"data\", {})\n" ++
-          "    if not isinstance(returns_data, dict):\n" ++
-          "        returns_data = {}\n" ++
-          "    fit_failures = {}\n" ++
-          "    for run_id, row in returns_data.items():\n" ++
-          "        if not isinstance(row, dict):\n" ++
-          "            continue\n" ++
-          "        wait = row.get(\"wait\") if isinstance(row.get(\"wait\"), dict) else {}\n" ++
-          "        if wait.get(\"kind\") == \"space\" or row.get(\"cause\") == \"capacity\":\n" ++
-          "            fit_failures[run_id] = dict(repository=row.get(\"repository\"), checkout=row.get(\"checkout\"), cause=row.get(\"cause\"), wait=wait, owner=row.get(\"owner\"))\n" ++
-          "    environment_failure = bool(fit_failures or any(entry[\"state\"] in {\"blocked\", \"failed\"} for entry in repairs.values()))\n" ++
-          "    if repairs or environment_failure:\n" ++
-          "        disk = dict(repairs=repairs, environment_failure=environment_failure, failures=fit_failures, dispatch=results[\"disk-repair\"][\"output\"][\"choice\"])\n" ++
-          "        open_work[\"disk\"] = disk\n" ++
-          "        if environment_failure and disk[\"dispatch\"] == \"none\":\n" ++
-          "            ai = Path.home() / \"ai\"\n" ++
-          "            index = json.loads((ai / \".specify/workflows/lanes.json\").read_text())\n" ++
-          "            for checkout, lanes in index.items():\n" ++
-          "                for lane in lanes:\n" ++
-          "                    if lane[\"work_unit\"] != \"openmath-worker-shared-environment\":\n" ++
-          "                        continue\n" ++
-          "                    path = ai / checkout / \".specify/workflows/runs\" / lane[\"run_id\"] / \"state.json\"\n" ++
-          "                    state = json.loads(path.read_text())\n" ++
-          "                    if state[\"run_id\"] != lane[\"run_id\"] or state[\"inputs\"][\"work_unit\"] != lane[\"work_unit\"]:\n" ++
-          "                        raise SystemExit(\"Resolve the stale environment binding at \" + str(path))\n" ++
-          "                    if \"owner\" in disk:\n" ++
-          "                        raise SystemExit(\"Reconcile conflicting environment assignments before dispatch\")\n" ++
-          "                    disk[\"owner\"] = dict(path=str(path.resolve()), step=state[\"current_step_id\"],\n" ++
-          "                                         status=state[\"status\"], block=state[\"inputs\"].get(\"block_reason\"))\n" ++
-          "    for repo, item in allocations.items():\n" ++
-          "        if item[\"state\"] == \"ready\" and not item.get(\"started\") or item[\"state\"] not in {\"ready\", \"not_ready\"} or (\n" ++
-          "                item[\"state\"] == \"not_ready\" and item.get(\"issue\") and not item.get(\"held_by\")):\n" ++
-          "            open_work[repo] = item.get(\"reason\", item[\"state\"])\n" ++
-          "    checked = {}\n" ++
-          "    earlier = {}\n" ++
-          "    for cycle in cycles:\n" ++
-          "        result = cycle[\"step_results\"].get(\"check-returns\", {})\n" ++
-          "        if result.get(\"status\") == \"completed\":\n" ++
-          "            for key, row in result[\"output\"][\"data\"].items():\n" ++
-          "                if key in checked:\n" ++
-          "                    earlier.setdefault(key, row)\n" ++
-          "                else:\n" ++
-          "                    checked[key] = (cycle[\"run_id\"], row)\n" ++
-          "    for key, (source, row) in checked.items():\n" ++
-          "        project = fleet.get(row[\"repository\"], {})\n" ++
-          "        bindings = (project.get(\"bindings\") or {}).get(row[\"checkout\"], [])\n" ++
-          "        if any(b[\"run_id\"] == key and b[\"status\"] == \"completed\" for b in bindings):\n" ++
-          "            continue\n" ++
-          "        if row[\"cause\"] == \"pause\":\n" ++
-          "            continue\n" ++
-          "        pending = {name: row[name] for name in (\"repository\", \"checkout\", \"work_unit\", \"step\", \"consumer\",\n" ++
-          "                   \"owner\", \"cause\", \"delivery\", \"effect\", \"wait\") if name in row}\n" ++
-          "        prior = earlier.get(key)\n" ++
-          "        if prior and all(prior.get(k) == row[k] for k in (\"repository\", \"checkout\", \"work_unit\", \"step\")):\n" ++
-          "            if row.get(\"wait\") and prior.get(\"wait\", {}).get(\"kind\") == row[\"wait\"][\"kind\"]:\n" ++
-          "                pending[\"previous_wait\"] = prior[\"wait\"]\n" ++
-          "            if prior.get(\"delivery\"):\n" ++
-          "                pending[\"previous_delivery\"] = prior[\"delivery\"]\n" ++
-          "        open_work[key] = dict(pending, cycle=source)\n" ++
-          "previous = {}\n" ++
-          "blocked = {}\n" ++
-          "history = sorted((json.loads(p.read_text()) for p in run.parent.glob(\"*/state.json\") if p.parent != run),\n" ++
-          "                 key=lambda s: s[\"updated_at\"], reverse=True)\n" ++
-          "for attempt in history:\n" ++
-          "    if attempt[\"workflow_id\"] != \"coordinate-workstream\" or not attempt[\"inputs\"][\"work_unit\"].startswith(task):\n" ++
-          "        continue\n" ++
-          "    steps = attempt[\"step_results\"]\n" ++
-          "    reason = attempt[\"inputs\"].get(\"block_reason\")\n" ++
-          "    if reason and not blocked:\n" ++
-          "        keys = steps.get(\"check-capacity\", {}).get(\"output\", {}).get(\"data\", {}).get(\"open\", {})\n" ++
-          "        shared = sorted(open_work.keys() & keys.keys())\n" ++
-          "        if shared:\n" ++
-          "            blocked = dict(run=attempt[\"run_id\"], step=attempt[\"current_step_id\"], reason=reason, keys=shared)\n" ++
-          "    result = steps.get(\"check-uptake\", {})\n" ++
-          "    if result.get(\"status\") == \"completed\":\n" ++
-          "        for key, record in result[\"output\"][\"data\"].items():\n" ++
-          "            if key in open_work:\n" ++
-          "                previous.setdefault(key, record[\"evidence\"])\n" ++
-          "focus = \"\"\n" ++
-          "if open_work:\n" ++
-          "    focus = (\"You are the coordinator. OpenMath’s OpenCode orchestrator alone selects and directs its workers. \"\n" ++
-          "             \"Allocate capacity across owners and engines. Read check-capacity.output.data.open for \" + \", \".join(open_work) + \". \")\n" ++
-          "    if blocked:\n" ++
-          "        focus += (\"Recover the previous blocked attempt \" + blocked[\"run\"] + \" at \" + blocked[\"step\"] +\n" ++
-          "                  \". Check its outstanding prerequisites against current owner executions before relying on its reasons. \")\n" ++
-          "    disk = open_work.get(\"disk\", {})\n" ++
-          "    if disk.get(\"environment_failure\") and disk[\"dispatch\"] == \"none\":\n" ++
-          "        focus += (\"The last completed cycle recorded an environment operation-fit failure and dispatched no shared maintenance. Check for work already in progress. \"\n" ++
-          "                  \"Inspect open.disk for the original operations and the environment assignment. \"\n" ++
-          "                  \"Resolve the first unmet prerequisite with its owner. Commission eligible work there \"\n" ++
-          "                  \"using available capacity outside the constrained VM, or attach to the active execution. \"\n" ++
-          "                  \"Separate provider access, installation and publisher work. Do not wait for a release to arrange independent access. \"\n" ++
-          "                  \"Preserve the existing repair, pins and floor. Verify resumption through the orchestrator’s evidence. \")\n" ++
-          "    waits = [key for key, value in open_work.items() if isinstance(value, dict) and \"previous_wait\" in value]\n" ++
-          "    if waits:\n" ++
-          "        focus += (\"Compare successive waits for \" + \", \".join(waits) + \". Compare the pending operations with the orchestrator’s results. \"\n" ++
-          "                  \"Commission external prerequisites. Leave checkout arbitration with the orchestrator. \")\n" ++
-          "    focus += (\"Check each earlier delivery at its consumer, including assignments absent from the latest index. \"\n" ++
-          "              \"Preserve active writers. Resolve order refusals at the planning owner independently of storage. \")\n" ++
-          "focus += (\"Use specs/002-openmath-remediation/spec.md FR-009. Assess productive use of the 7-day allowance between actual resets. \"\n" ++
-          "          \"Compare accepted work across projects with ready jobs left waiting, prerequisite delays and refill time. A point reading cannot measure the period. \"\n" ++
-          "          \"Honor the 32-chat ceiling, task order and owner pauses. Keep scheduling with the sole driver. \")\n" ++
-          "print(json.dumps({\"pending\": bool(open_work), \"cycle\": latest and latest[\"run_id\"], \"open\": open_work, \"previous\": previous, \"blocked\": blocked, \"focus\": focus}))\n" ++
-          "PYTHON"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate capacity \"$RUN\""
       },
       .shell "portfolio-cycle" {
         json := true,
@@ -259,28 +78,7 @@ def workflow : Workflow := {
           ("RUN", "{{ context.run_id }}"),
           ("UNIT", "{{ inputs.work_unit }}")
         ],
-        run := "python3 - <<'PYTHON'\n" ++
-          "import json, os, subprocess\n" ++
-          "unit = os.environ[\"UNIT\"]\n" ++
-          "watch = json.loads(subprocess.check_output([\"sh\", \"-c\", 'if [ \"$(hostname)\" = racknerd-dd7c4e1 ]; then python3 \"$HOME/coordinator/scripts/commitment-watch\" gate; else ssh -o BatchMode=yes rack \\'python3 \"$HOME/coordinator/scripts/commitment-watch\" gate\\'; fi'], text=True))\n" ++
-          "opened, history = watch[\"report\"].split(\"Open commitments:\\n\")\n" ++
-          "current, records = history.split(\"Recorded drops:\\n\")\n" ++
-          "drops, stalled = records.split(\"Driverless commissions now:\\n\")\n" ++
-          "due = {line.strip().removeprefix(unit + \" due \") for line in current.splitlines()\n" ++
-          "       if line.strip().startswith(unit + \" due \")}\n" ++
-          "missed = sorted(stamp for stamp in due if \"  \" + unit + \" \" + stamp in drops.splitlines())\n" ++
-          "idle = [line.split(\" of \", 1)[0].strip() for line in stalled.splitlines()\n" ++
-          "        if line.partition(\" of \")[2].partition(\" idle since \")[0] == unit]\n" ++
-          "watch[\"pending\"] = bool(missed or idle)\n" ++
-          "if watch[\"pending\"]:\n" ++
-          "    assignment = dict(coordinator=os.environ[\"RUN\"], workstream=unit, drops=missed, driverless=idle)\n" ++
-          "    watch[\"recovery\"] = assignment\n" ++
-          "    watch[\"report\"] += (\"Recovery assigned to this coordinator: \" + json.dumps(assignment) +\n" ++
-          "        \"\\nReconcile each missed commitment and each named run through its designated driver. \"\n" ++
-          "        \"Honor owner pauses and cancellations. Escalate a failed remedy at its owner. \"\n" ++
-          "        \"Keep the original acceptance. Fulfilment requires a fresh clear watch for this assignment.\\n\")\n" ++
-          "print(json.dumps(watch))\n" ++
-          "PYTHON"
+        run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate portfolio \"$UNIT\" \"$RUN\""
       },
       .gate "act" {
         verdict := "act_result",
@@ -310,65 +108,7 @@ def workflow : Workflow := {
           env := [
             ("RUN", "{{ context.run_id }}")
           ],
-          run := "python3 - <<'PYTHON'\n" ++
-            "import hashlib, json, os\n" ++
-            "from datetime import datetime\n" ++
-            "from pathlib import Path\n" ++
-            "run = Path(\".specify/workflows/runs\") / os.environ[\"RUN\"]\n" ++
-            "current = json.loads((run / \"state.json\").read_text())\n" ++
-            "pending = current[\"step_results\"][\"check-capacity\"][\"output\"][\"data\"][\"open\"]\n" ++
-            "lines = (run / \"work.md\").read_text().splitlines()\n" ++
-            "links = [line.split(maxsplit=2) for line in lines if line.startswith(\"Recovery \")]\n" ++
-            "disk = pending.get(\"disk\", {})\n" ++
-            "shared = disk.get(\"environment_failure\") and disk[\"dispatch\"] == \"none\"\n" ++
-            "bound = disk.get(\"owner\", {}).get(\"path\")\n" ++
-            "if shared and not any(key == \"disk\" for _, key, _ in links):\n" ++
-            "    if not bound or \"Dependency disk \" + bound not in lines:\n" ++
-            "        raise SystemExit(\"Account for the shared repair separately from progress elsewhere\")\n" ++
-            "    state = json.loads(Path(bound).read_text())\n" ++
-            "    if state[\"status\"] != \"running\" and not (state[\"status\"] == \"paused\" and state[\"inputs\"].get(\"block_reason\")):\n" ++
-            "        raise SystemExit(\"The environment owner needs a new action. Inspect the original operation and resume recovery\")\n" ++
-            "if not links:\n" ++
-            "    raise SystemExit(\"Bind the affected key to observed owner execution in work.md, then resume this check\")\n" ++
-            "results = {}\n" ++
-            "for _, key, locator in links:\n" ++
-            "    if key not in pending:\n" ++
-            "        raise SystemExit(\"Use a current check-capacity key: \" + key)\n" ++
-            "    evidence = Path(locator).expanduser().resolve(strict=True)\n" ++
-            "    owner = next((p for p in evidence.parents if p.parent.parts[-3:] == (\".specify\", \"workflows\", \"runs\")), None)\n" ++
-            "    if not owner or owner == run.resolve() or evidence.name in {\"request.md\", \"work.md\", \"workflow.yml\", \"inputs.json\", \"log.jsonl\"}:\n" ++
-            "        raise SystemExit(\"Use the owning execution result for \" + key)\n" ++
-            "    state = json.loads((owner / \"state.json\").read_text())\n" ++
-            "    if key == \"disk\" and shared:\n" ++
-            "        if state[\"inputs\"][\"work_unit\"] != \"openmath-worker-shared-environment\" or (bound and owner != Path(bound).parent):\n" ++
-            "            raise SystemExit(\"Use execution from the bound shared environment owner\")\n" ++
-            "    if state[\"run_id\"] != owner.name or state[\"workflow_id\"] == \"coordinate-workstream\":\n" ++
-            "        raise SystemExit(\"Trace the actual repair execution for \" + key)\n" ++
-            "    if state[\"workflow_id\"] == \"openmath-orchestrator\" and key not in {\"driver\", \"cycle\"}:\n" ++
-            "        raise SystemExit(\"A scheduling pass cannot stand in for a repair of \" + key)\n" ++
-            "    if evidence == owner / \"state.json\":\n" ++
-            "        if state[\"current_step_index\"] == 0 and state[\"status\"] == \"paused\" and not state[\"inputs\"].get(\"block_reason\") and not any(step[\"status\"] == \"completed\" for step in state[\"step_results\"].values()):\n" ++
-            "            raise SystemExit(\"Admission alone cannot establish uptake\")\n" ++
-            "        value = [state[\"run_id\"], state[\"current_step_id\"], state[\"status\"], state[\"inputs\"].get(\"block_reason\")]\n" ++
-            "        digest = hashlib.sha256(json.dumps(value).encode()).hexdigest()\n" ++
-            "    else:\n" ++
-            "        if evidence.suffix not in {\".log\", \".stdout\", \".stderr\", \".patch\", \".diff\", \".out\"}:\n" ++
-            "            raise SystemExit(\"Supply native state, raw command output or the actual repair diff\")\n" ++
-            "        with evidence.open(\"rb\") as stream:\n" ++
-            "            digest = hashlib.file_digest(stream, \"sha256\").hexdigest()\n" ++
-            "    if not evidence.stat().st_size or evidence.stat().st_mtime < datetime.fromisoformat(current[\"created_at\"]).timestamp():\n" ++
-            "        raise SystemExit(\"No new owner execution observed for \" + key)\n" ++
-            "    results[key] = {\"owner\": str(owner), \"evidence\": str(evidence), \"digest\": digest}\n" ++
-            "for path in run.parent.glob(\"*/state.json\"):\n" ++
-            "    prior = json.loads(path.read_text())[\"step_results\"].get(\"check-uptake\", {}).get(\"output\", {}).get(\"data\", {})\n" ++
-            "    for key, record in results.items():\n" ++
-            "        if record[\"digest\"] in prior.get(key, {}).get(\"seen\", []):\n" ++
-            "            raise SystemExit(\"Unchanged repair for \" + key + \". Use the failed operation to obtain a different remedy.\")\n" ++
-            "        record.setdefault(\"seen\", set()).update(prior.get(key, {}).get(\"seen\", []))\n" ++
-            "for record in results.values():\n" ++
-            "    record[\"seen\"] = sorted(record[\"seen\"] | {record[\"digest\"]})\n" ++
-            "print(json.dumps(results))\n" ++
-            "PYTHON"
+          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate uptake \"$RUN\""
         }
       ] [
         .gate "verify" {
@@ -391,59 +131,7 @@ def workflow : Workflow := {
             env := [
               ("RUN", "{{ context.run_id }}")
             ],
-            run := "python3 - <<'PYTHON'\n" ++
-              "import json, os, subprocess\n" ++
-              "from datetime import datetime\n" ++
-              "from pathlib import Path\n" ++
-              "run = Path(\".specify/workflows/runs\") / os.environ[\"RUN\"]\n" ++
-              "began = datetime.fromisoformat(json.loads((run / \"state.json\").read_text())[\"created_at\"]).timestamp()\n" ++
-              "lines = [line.split() for line in (run / \"work.md\").read_text().splitlines() if line.startswith(\"Evidence \")]\n" ++
-              "OUTPUT = {\".log\", \".stdout\", \".stderr\", \".out\", \".exit\"}\n" ++
-              "def owner_of(path):\n" ++
-              "    return next((p for p in path.parents if p.parent.parts[-3:] == (\".specify\", \"workflows\", \"runs\")), None)\n" ++
-              "def check(fields):\n" ++
-              "    kind = fields[1] if len(fields) > 1 else \"\"\n" ++
-              "    if kind == \"commit\" and len(fields) == 4:\n" ++
-              "        checkout, sha = Path(fields[2]).expanduser(), fields[3]\n" ++
-              "        git = [\"git\", \"-C\", str(checkout)]\n" ++
-              "        if subprocess.run([*git, \"fetch\", \"-q\", \"origin\"], capture_output=True).returncode:\n" ++
-              "            return \"cannot read the remote of \" + str(checkout)\n" ++
-              "        head = subprocess.run([*git, \"symbolic-ref\", \"-q\", \"refs/remotes/origin/HEAD\"], capture_output=True, text=True).stdout.strip() or \"refs/remotes/origin/main\"\n" ++
-              "        if subprocess.run([*git, \"merge-base\", \"--is-ancestor\", sha, head], capture_output=True).returncode:\n" ++
-              "            return sha + \" is not on \" + head + \" of \" + str(checkout)\n" ++
-              "        return None\n" ++
-              "    if kind in {\"run\", \"output\"} and len(fields) == 3:\n" ++
-              "        path = Path(fields[2]).expanduser().resolve()\n" ++
-              "        if not path.is_file():\n" ++
-              "            return str(path) + \" does not exist\"\n" ++
-              "        owner = owner_of(path)\n" ++
-              "        if owner is None or owner == run.resolve():\n" ++
-              "            return str(path) + \" is not in another native run\"\n" ++
-              "        state = json.loads((owner / \"state.json\").read_text())\n" ++
-              "        if state.get(\"workflow_id\") == \"coordinate-workstream\":\n" ++
-              "            return str(path) + \" belongs to a coordination run, not an owner\"\n" ++
-              "        if kind == \"run\":\n" ++
-              "            if path != owner / \"state.json\" or state.get(\"status\") != \"completed\":\n" ++
-              "                return str(path) + \" is not the state of a completed run\"\n" ++
-              "            return None\n" ++
-              "        if path.suffix not in OUTPUT or not path.stat().st_size or path.stat().st_mtime < began:\n" ++
-              "            return str(path) + \" is not raw output written after this run began\"\n" ++
-              "        return None\n" ++
-              "    if kind == \"github\" and len(fields) == 3:\n" ++
-              "        found = subprocess.run([\"gh\", \"api\", fields[2]], capture_output=True, text=True)\n" ++
-              "        if found.returncode:\n" ++
-              "            return fields[2] + \" cannot be read from GitHub\"\n" ++
-              "        created = json.loads(found.stdout).get(\"created_at\")\n" ++
-              "        if not created or datetime.fromisoformat(created.replace(\"Z\", \"+00:00\")).timestamp() < began:\n" ++
-              "            return fields[2] + \" was not created after this run began\"\n" ++
-              "        return None\n" ++
-              "    return \"unrecognized evidence line: \" + \" \".join(fields)\n" ++
-              "failures = [reason for reason in map(check, lines) if reason]\n" ++
-              "if not lines:\n" ++
-              "    failures = [\"work.md has no Evidence line\"]\n" ++
-              "reason = \"\" if not failures else \"Fulfilled was not established: \" + \"; \".join(failures) + \". Continue the work or record authoritative evidence, then verify again. \"\n" ++
-              "print(json.dumps({\"established\": not failures, \"reason\": reason, \"evidence\": [\" \".join(fields[1:]) for fields in lines]}))\n" ++
-              "PYTHON"
+            run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate fulfilled \"$RUN\""
           },
           .shell "portfolio-exit" {
             json := true,
@@ -451,28 +139,7 @@ def workflow : Workflow := {
               ("RUN", "{{ context.run_id }}"),
               ("UNIT", "{{ inputs.work_unit }}")
             ],
-            run := "python3 - <<'PYTHON'\n" ++
-              "import json, os, subprocess\n" ++
-              "unit = os.environ[\"UNIT\"]\n" ++
-              "watch = json.loads(subprocess.check_output([\"sh\", \"-c\", 'if [ \"$(hostname)\" = racknerd-dd7c4e1 ]; then python3 \"$HOME/coordinator/scripts/commitment-watch\" gate; else ssh -o BatchMode=yes rack \\'python3 \"$HOME/coordinator/scripts/commitment-watch\" gate\\'; fi'], text=True))\n" ++
-              "opened, history = watch[\"report\"].split(\"Open commitments:\\n\")\n" ++
-              "current, records = history.split(\"Recorded drops:\\n\")\n" ++
-              "drops, stalled = records.split(\"Driverless commissions now:\\n\")\n" ++
-              "due = {line.strip().removeprefix(unit + \" due \") for line in current.splitlines()\n" ++
-              "       if line.strip().startswith(unit + \" due \")}\n" ++
-              "missed = sorted(stamp for stamp in due if \"  \" + unit + \" \" + stamp in drops.splitlines())\n" ++
-              "idle = [line.split(\" of \", 1)[0].strip() for line in stalled.splitlines()\n" ++
-              "        if line.partition(\" of \")[2].partition(\" idle since \")[0] == unit]\n" ++
-              "watch[\"pending\"] = bool(missed or idle)\n" ++
-              "if watch[\"pending\"]:\n" ++
-              "    assignment = dict(coordinator=os.environ[\"RUN\"], workstream=unit, drops=missed, driverless=idle)\n" ++
-              "    watch[\"recovery\"] = assignment\n" ++
-              "    watch[\"report\"] += (\"Recovery assigned to this coordinator: \" + json.dumps(assignment) +\n" ++
-              "        \"\\nReconcile each missed commitment and each named run through its designated driver. \"\n" ++
-              "        \"Honor owner pauses and cancellations. Escalate a failed remedy at its owner. \"\n" ++
-              "        \"Keep the original acceptance. Fulfilment requires a fresh clear watch for this assignment.\\n\")\n" ++
-              "print(json.dumps(watch))\n" ++
-              "PYTHON"
+            run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" coordinate portfolio \"$UNIT\" \"$RUN\""
           }
         ] []
       ]
