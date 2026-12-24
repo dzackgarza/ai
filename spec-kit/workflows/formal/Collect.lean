@@ -442,26 +442,50 @@ def epoch (args : Array String) : IO Int := do
   | some seconds => if out.exitCode == 0 then return seconds else throw (IO.userError out.stderr)
   | none => throw (IO.userError s!"date {args}: {out.stderr}")
 
-def candidate (line : String) : IO Json := do
-  let lead := "uv run openmath-status say "
-  let rest := (line.drop lead.length).toString
-  let target := (rest.splitOn " ").headD ""
-  let said := (rest.drop (target.length + 1)).toString
-  let body := ((said.drop 1).dropEnd 1).toString
-  unless line.startsWith lead && said.startsWith "'" && said.endsWith "'" && said.length > 1
-      && !body.contains '\'' && !target.isEmpty do
-    throw (IO.userError s!"openmath-disk-due printed an unreadable line: {line}")
-  return Json.mkObj [("target", target), ("line", body)]
+def progressing : List String := ["paused", "review_pending", "review_running", "review_issued"]
+
+def stoppedStates : List String := ["blocked", "stalled", "failed", "exhausted", "retired_workflow"]
+
+theorem halted_idle (state : String) (member : state ∈ stoppedStates) : progressing.contains state = false := by
+  simp only [stoppedStates, List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl | rfl | rfl <;> decide
+
+def latest (stopped : List (String × Json)) : Option (String × Json) :=
+  stopped.foldl (fun best pair => match best with
+    | none => some pair
+    | some held => if text (get held.2 "updated") < text (get pair.2 "updated") then some pair else some held) none
 
 def due (fleet : Json) : IO (List Json) := do
-  let home := (← IO.getEnv "HOME").getD ""
-  IO.FS.withTempFile fun handle path => do
-    handle.putStr fleet.compress
-    handle.flush
-    let out ← IO.Process.output { cmd := s!"{home}/ai/scripts/openmath-disk-due", args := #[path.toString] }
-    if out.exitCode != 0 then
-      throw (IO.userError s!"openmath-disk-due exited {out.exitCode}: {out.stderr}")
-    ((out.stdout.splitOn "\n").filter (!blank ·)).mapM candidate
+  let now ← epoch #[]
+  let stamp := strip (← IO.Process.output { cmd := "date", args := #["-u", "+%Y%m%dT%H%M"] }).stdout
+  let mut found : List Json := []
+  let mut machines : List Json := []
+  for (project, record) in entries fleet do
+    let idle := ((rows (get record "chats")).filter fun chat => get chat "state" == "idle").map fun chat =>
+      text (get chat "chat")
+    let lanes := get record "lanes"
+    let some chat := idle.head? | continue
+    if lanes == .null then continue
+    let repairs := (entries lanes).flatMap fun (checkout, listed) =>
+      ((rows listed).filter fun entry => get entry "workflow" == "disk-repair").map fun entry => (checkout, entry)
+    if repairs.any fun (_, entry) => progressing.contains (text (get entry "state")) then continue
+    let disk := get record "disk"
+    if disk != .null then
+      if now - (← epoch #["-d", text (get disk "time")]) < 86400 then continue
+    let machine := get disk "roots"
+    if truthy machine then
+      if machines.contains machine then continue
+      machines := machine :: machines
+    let first := ((entries lanes).head?.map (·.1)).getD "."
+    let (checkout, supersede) := match latest (repairs.filter fun (_, entry) => stoppedStates.contains (text (get entry "state"))) with
+      | some (place, entry) => (place, s!" --supersede {text (get entry "run_id")}")
+      | none => (first, "")
+    let line := s!"git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/{checkout} && speckit-flow start --workflow disk-repair --holder {chat}{supersede} vm-disk:{stamp}"
+    let target := s!"{((project.splitOn "/").drop 1).headD ""}/{chat}"
+    if line.contains '\'' || target.startsWith "/" then
+      throw (IO.userError s!"The disk-repair line for {project} is not safe to quote: {line}")
+    found := found ++ [Json.mkObj [("target", target), ("line", line)]]
+  return found
 
 def collect (run : System.FilePath) : IO Unit := do
   let fleet ← load (run / "openmath-lanes.json")
@@ -486,6 +510,9 @@ def main : List String → IO UInt32
   | ["collect", run] => guarded (collect run)
   | ["pending", run] => guarded do IO.println (← pending run).compress
   | ["recurring", run] => guarded do IO.println (← recurring run).compress
+  | ["disk-due", snapshot] => guarded do
+    for candidate in ← due (← load snapshot) do
+      IO.println s!"uv run openmath-status say {text (get candidate "target")} '{text (get candidate "line")}'"
   | arguments => Orchestrator.main arguments
 
 end OpenMath.Collect

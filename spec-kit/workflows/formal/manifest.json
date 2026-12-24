@@ -126,7 +126,7 @@
   "sources": {
     "Assurance.lean": "a436d9b893921c21cfe28c9cc95a58c4b143f6f6662f9a395c6b67908a56eb41",
     "Author.lean": "10b8d6b7b30d0528649ae7f7aa8575af1b5099e5cdb6b390fa43c0577ad6163e",
-    "Collect.lean": "66c18ee93a6f786f2dcb7300ef4ef89450179be7085cccf75fbffb0344970a71",
+    "Collect.lean": "4169d9f7725bfd39820d4ff2154b7117899ac1449c883aad61743cd4f5879f2e",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
