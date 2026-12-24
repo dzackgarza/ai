@@ -106,17 +106,66 @@ class AccountingTest(unittest.TestCase):
             advanced = subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)
             self.assertEqual(advanced.returncode, 0, advanced.stderr)
 
-    def test_the_monitor_result_is_a_native_run_outside_the_fleet(self):
+    def test_the_monitor_result_names_the_runs_that_answer_each_violation(self):
+        hold = {"property": "dead_hold", "run": "aaaa1111", "unit": "specs/010-a:T001"}
+        stall = {"property": "stalled_cycle", "run": "cccc3333", "unit": "cccc3333"}
+        design = {"workflow": "workflow-design", "work_unit": "design:specs/001-b:aaaa1111", "status": "running",
+                  "run_id": "dddd4444", "moved": True}
+        remedy = {"workflow": "systemic-investigation", "work_unit": "prerequisite:planning:specs/010-a:T001",
+                  "status": "completed", "run_id": "eeee5555", "moved": False}
+        redesign = {**design, "work_unit": "design:specs/001-b:cccc3333"}
+        self.facts["monitor"] = [hold, stall]
         self.decisions["monitor"] = {
             "key": "monitor", "repository": "dzackgarza/ai", "checkout": ".", "kind": "work", "work": "repair"}
-        with self.assertRaises(ValueError):
-            self.evaluate()
-        work = {"monitor": {"outcome": "done", "evidence": "a note"}}
-        with self.assertRaisesRegex(ValueError, "native run"):
-            self.account({"decisions": self.decisions}, self.facts, {}, work, self.results)
-        work["monitor"]["evidence"] = "/repo/.specify/workflows/runs/aaaa1111/state.json"
-        account = self.account({"decisions": self.decisions}, self.facts, {}, work, self.results)
-        self.assertEqual(account["monitor"]["outcome"], "performed")
+        work = {"monitor": {"outcome": "done", "evidence": "still stuck, see /x/.specify/workflows/runs/"}}
+
+        def answer(*runs):
+            return decide("account-cycle", {
+                "plan": {"decisions": self.decisions}, "facts": self.facts, "checked": {}, "work": work,
+                "returns": self.results, "runs": list(runs)})
+
+        for runs, missing in (((), "aaaa1111"), ((design, redesign), "aaaa1111"), ((remedy, redesign), "aaaa1111"),
+                              ((design, remedy), "cccc3333"), (({**design, "status": "failed"}, remedy, redesign), "aaaa1111")):
+            with self.subTest(runs=runs), self.assertRaisesRegex(ValueError, missing):
+                answer(*runs)
+        self.assertEqual(answer(design, remedy, redesign)["monitor"]["outcome"], "performed")
+
+    def test_only_a_run_that_moved_in_the_cycle_is_progress(self):
+        waits = {run: {**{key: value for key, value in row.items() if key != "delivery"},
+                       "wait": {"kind": "dependency", "operation": "read input", "evidence": "missing"}}
+                 for run, row in self.results.items()}
+        self.facts["monitor"] = [{"property": "stalled_cycle", "run": "cccc3333", "unit": "cccc3333"}]
+        self.decisions["monitor"] = {
+            "key": "monitor", "repository": "dzackgarza/ai", "checkout": ".", "kind": "work", "work": "repair"}
+        lanes = json.dumps({PROJECT: {"lanes": {".": []}}})
+        with tempfile.TemporaryDirectory() as scratch:
+            named = Path(scratch) / "ai/.specify/workflows/runs/dddd4444/state.json"
+            named.parent.mkdir(parents=True)
+            runs = Path(scratch) / "cycles"
+            for index, status in enumerate(("completed", "running")):
+                run = runs / f"0000000{index}"
+                run.mkdir(parents=True)
+                (run / "openmath-lanes.json").write_text(lanes)
+                (run / "state.json").write_text(json.dumps({
+                    "run_id": run.name, "workflow_id": "openmath-orchestrator", "status": status,
+                    "created_at": f"2026-12-20T0{index}:00:00+00:00", "updated_at": f"2026-12-20T0{index}:00:00+00:00",
+                    "step_results": {"check-returns": {"status": "completed", "output": {"data": waits}}}}))
+            (run / "plan.json").write_text(json.dumps({"decisions": self.decisions}))
+            (run / "facts.json").write_text(json.dumps(self.facts))
+            (run / "work.json").write_text(json.dumps({"monitor": {"outcome": "done", "evidence": f"Started {named}."}}))
+
+            def close(updated):
+                named.write_text(json.dumps({
+                    "run_id": "dddd4444", "workflow_id": "workflow-design", "status": "running", "updated_at": updated,
+                    "inputs": {"work_unit": "design:specs/001-b:cccc3333"}}))
+                return subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)
+
+            self.assertIn("Stalled cycle", close("2026-12-19T00:00:00+00:00").stderr)
+            moved = close("2026-12-20T01:30:00+00:00")
+            self.assertEqual(moved.returncode, 0, moved.stderr)
+            named.unlink()
+            absent = subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)
+            self.assertIn("cccc3333", absent.stderr)
 
     def test_stale_and_borrowed_evidence(self):
         for k in ("work_unit", "holder", "step", "updated", "repository", "checkout", "delivery"):

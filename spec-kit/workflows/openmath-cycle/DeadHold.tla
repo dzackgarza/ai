@@ -34,9 +34,14 @@ Cycle ==
   /\ turn' = 1 - turn
   /\ repair' = IF StartRepair THEN "moving" ELSE repair
   /\ repairAge' = IF StartRepair THEN 0 ELSE Older(repairAge, repair = "blocked")
-  /\ lane' = IF Supersedes THEN "moving" ELSE lane
-  /\ laneAge' = IF Supersedes THEN 0 ELSE Older(laneAge, lane = "blocked")
-  /\ UNCHANGED <<low, faults>>
+  /\ laneAge' = Older(laneAge, lane = "blocked")
+  /\ UNCHANGED <<low, lane, faults>>
+
+Reassign ==
+  /\ Supersedes
+  /\ lane' = "moving"
+  /\ laneAge' = 0
+  /\ UNCHANGED <<low, repair, repairAge, faults, turn>>
 
 RepairWork ==
   /\ repair = "moving"
@@ -61,9 +66,9 @@ LaneWork ==
   /\ laneAge' = 0
   /\ UNCHANGED <<low, repair, repairAge, turn>>
 
-Next == Cycle \/ RepairWork \/ LaneWork
+Next == Cycle \/ Reassign \/ RepairWork \/ LaneWork
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ WF_vars(RepairWork) /\ WF_vars(LaneWork)
+Spec == Init /\ [][Next]_vars /\ WF_vars(Cycle) /\ WF_vars(Reassign) /\ WF_vars(RepairWork) /\ WF_vars(LaneWork)
 
 TypeOK ==
   /\ low \in BOOLEAN

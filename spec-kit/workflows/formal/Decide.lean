@@ -143,7 +143,7 @@ def laneNeed (lane answers repository : Json) (cycle : String) (maintenanceFree 
     let open_ := state == .str "blocked" && presence != .str "busy"
     if [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "failed"].contains state then
       route "environment"
-        "The environment owner retires it or names its successor; the daily disk pass does not resume it."
+        "The environment owner removes the cause of the stop. The next daily disk pass starts the successor."
         s!"Maintenance run {shown run} (disk-repair) in {place}, checkout {checkout}, state {shown state} at step {step}"
         "captured lane state"
     else if open_ && truthy (value "pause") then wait "owner_pause" (evidence "pause")
@@ -389,7 +389,7 @@ structure Ordering where
 def place (order : Ordering) (need : Json) : Ordering :=
   { order with needs := upsert order.needs (text (get need "key")) need }
 
-def orderRepository (observed answers attempts : Json) (run : System.FilePath) (maintained : Bool)
+def orderRepository (observed answers attempts : Json) (run : System.FilePath) (maintained chosen : Bool)
     (order : Ordering) (name : String) (repository : Json) : Ordering :=
   let cycle := run.fileName.getD ""
   let lanes := (rows (get observed "lanes")).filter fun lane => get lane "repository" == .str name
@@ -433,7 +433,7 @@ def orderRepository (observed answers attempts : Json) (run : System.FilePath) (
                 some (reconciliation base "the ordered assignment has no executable allocation")
               else match repairs with
                 | [repair] =>
-                  if [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "blocked",
+                  if !chosen && [Json.str "unsettled", .str "retired_workflow", .str "exhausted", .str "blocked",
                       .str "failed"].contains (get repair "state") then
                     some (laneNeed repair answers repository cycle !maintained)
                   else if lanes.any fun lane => get lane "workflow" != .str maintenanceWorkflow then
@@ -478,8 +478,8 @@ def monitorNeed (stopped : List Json) : Json :=
       ++ "For each run, start or resume the workflow-design run design:specs/FEATURE:RUN in " ++ graphOwner
       ++ ", with RUN the run named here. It reproduces the violation as a counterexample of the workflow graph and repairs the graph. "
       ++ "For each hold, start or resume the systemic-investigation run prerequisite:OWNER:UNIT in the project of the hold, "
-      ++ "with OWNER the owner of the obstacle and UNIT the work unit named here. "
-      ++ "Preserve each original task and its acceptance. Give the state.json of the started runs as evidence. "
+      ++ "with OWNER the owner of the obstacle and UNIT the work unit named here. If UNIT is itself a prerequisite, use the successor of its run. "
+      ++ "Preserve each original task and its acceptance. Give the absolute path of the state.json of each run as evidence. "
       ++ "A status note is not a result."))]
 
 def supervised (stopped : List Json) (decisions : List (String × Json)) : List (String × Json) :=
@@ -500,7 +500,8 @@ theorem supervision_keeps (stopped : List Json) {decisions : List (String × Jso
 def orderedDecisions (observed answers attempts : Json) (run : System.FilePath) : List (String × Json) :=
   let maintenance := maintenanceNeed observed answers
   let order := (entries (get observed "repositories")).foldl (fun order (name, repository) =>
-    orderRepository observed answers attempts run maintenance.isSome order name repository) {}
+    let chosen := maintenance.any fun need => get need "repository" == Json.str name
+    orderRepository observed answers attempts run maintenance.isSome chosen order name repository) {}
   let order := match maintenance with
     | none => order
     | some need =>

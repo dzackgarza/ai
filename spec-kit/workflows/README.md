@@ -1658,10 +1658,11 @@ their identity and disposition. [Monitor.lean](formal/Monitor.lean) states the
 violations of the progress properties. `collect` records them in `facts.json`,
 and each one enters the decision `monitor` of `dzackgarza/ai`, which is separate
 from the action of a repository. `cycle-action-evidence` accepts that decision
-only with the native run that answers it, and fails a cycle that advances no lane,
+only with the native runs that answer each violation, and fails a cycle that advances no lane,
 commissions no remedy and records no owner decision. A coordinator wake reads the
 same violations, and `flow coordinate outcome RUN` sends the coordination procedure
-to `workflow-design` when two consecutive wakes record the same unmet outcome. Command receipts release the recovery steps.
+to `workflow-design` when two consecutive wakes record the same unmet outcome, or when
+two consecutive unfulfilled wakes add no new readable owner evidence. Command receipts release the recovery steps.
 The separate `host-work` gate follows recovery and requires a result with
 evidence for every host operation before the cycle can finish. Held runs take the same form: `recover` asks
 what the holder's return achieved, the obstacle, the next source and the files

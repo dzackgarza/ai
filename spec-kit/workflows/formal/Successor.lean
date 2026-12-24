@@ -93,7 +93,7 @@ def refusal (run : String) : Path → Option String
   | .supersede => none
   | .finished => some s!"Run {run} is completed. Start new work under its own work-unit identity."
   | .running => some s!"Run {run} is running. Await its current step, then use speckit-flow next {run}."
-  | .resume => some s!"Run {run} can continue. Use speckit-flow next {run}."
+  | .resume => some s!"Run {run} can continue. Use speckit-flow next {run} --holder SESSION."
   | .unblock => some s!"Run {run} is blocked. Restore its prerequisite and use speckit-flow unblock {run}. It admits a successor {Monitor.bound} seconds after its last change."
 
 theorem refusal_has_path (run : String) (p : Path) : refusal run p = none ↔ p = .supersede := by

@@ -190,30 +190,47 @@ def workstream (unit : String) : String := (unit.splitOn ":").headD ""
 def redesigned (state : Json) : Bool :=
   get (get (get state "step_results") "use-workflow") "status" == .str "completed"
 
-def outcome (run : String) : IO Json := do
-  let directory := record run
-  let current ← parsed (directory / "state.json")
-  let unit := workstream (text (get (get current "inputs") "work_unit"))
-  let here ← Driver.resolved directory.toString
-  let mut wakes : List (System.FilePath × Json) := []
-  for other in ← states ".specify/workflows/runs" do
-    if (← Driver.resolved other.1.toString) != here && get other.2 "workflow_id" == .str "coordinate-workstream"
-        && workstream (text (get (get other.2 "inputs") "work_unit")) == unit then wakes := wakes ++ [other]
-  let open_ := ((newest "created_at" wakes).map (·.2)).takeWhile (!redesigned ·)
-  let keys := stuck (open_.map measured)
-  let report := if keys.isEmpty then "" else
-    "The last two wakes of this workstream recorded the same unmet outcome for " ++ ", ".intercalate keys
-      ++ ". That is a violation of the coordination procedure. This wake takes the workflow-design route for the coordination procedure itself.\n\n"
-  return Json.mkObj [("stuck", .bool !keys.isEmpty), ("keys", named keys), ("report", .str report)]
+def idle (latest prior : Option (List String)) : Bool :=
+  match latest, prior with
+  | some now, some before => now.all before.contains
+  | _, _ => false
+
+theorem idle_repeats {latest prior : Option (List String)} (found : idle latest prior = true) :
+    ∃ now before, latest = some now ∧ prior = some before ∧ ∀ line ∈ now, line ∈ before := by
+  cases latest <;> cases prior <;> simp_all [idle]
+
+theorem advanced_wake_free {now before : List String} {line : String} (added : line ∈ now) (new : line ∉ before) :
+    idle (some now) (some before) = false := by
+  cases found : idle (some now) (some before) with
+  | false => rfl
+  | true =>
+    obtain ⟨_, _, first, second, held⟩ := idle_repeats found
+    cases first
+    cases second
+    exact absurd (held line added) new
+
+def watched (driver : System.FilePath) (cycles : List Json) : IO (List Json) := do
+  for cycle in cycles do
+    let place := driver / text (get cycle "run_id")
+    if get cycle "workflow_id" == .str "openmath-orchestrator" && (← Stage.isFile (place / "openmath-lanes.json")) then
+      return ← Collect.monitored place (← parsed (place / "openmath-lanes.json")) (← Collect.epoch #[])
+  return []
+
+def notice (violations : List Json) : String :=
+  if violations.isEmpty then "" else
+    "The runtime monitor reports: " ++ "; ".intercalate (violations.map fun hold =>
+      s!"{text (get hold "property")} {text (get hold "project")} run {text (get hold "run")}")
+      ++ ". The OpenMath orchestrator answers each one with native runs. If the newest cycle did not, send this record to its driver. "
 
 def capacity (run : String) : IO Json := do
   let directory := record run
   let current ← parsed (directory / "state.json")
-  if !within task (text (get (get current "inputs") "work_unit"))
-      && !within ("workstream=" ++ String.singleton (Char.ofNat 34) ++ task) (← IO.FS.readFile (directory / "request.md")) then
-    return Json.mkObj [("pending", .bool false), ("focus", .str "")]
   let home := (← IO.getEnv "HOME").getD ""
   let driver : System.FilePath := home ++ "/gitclones/openmath-status/.specify/workflows/runs"
+  if !within task (text (get (get current "inputs") "work_unit"))
+      && !within ("workstream=" ++ String.singleton (Char.ofNat 34) ++ task) (← IO.FS.readFile (directory / "request.md")) then
+    let seen ← if ← driver.isDir then do watched driver ((newest "created_at" (← states driver)).map (·.2)) else pure []
+    return Json.mkObj [("pending", .bool false), ("focus", .str (notice seen)), ("monitor", .arr seen.toArray)]
   let shown ← IO.Process.output { cmd := "systemctl", args := #["--user", "show", "openmath-cycle.service", "-p", "Result",
     "-p", "ActiveState", "-p", "ExecMainExitTimestamp"] }
   if shown.exitCode != 0 then refused s!"systemctl show exited {shown.exitCode}: {strip shown.stderr}"
@@ -225,6 +242,8 @@ def capacity (run : String) : IO Json := do
   if !settled then
     let last := (cycles.head?.map fun cycle => text (get cycle "run_id") ++ " " ++ text (get cycle "status")).getD ""
     opened := put opened "driver" (.str (service ++ last))
+  let violations ← watched driver cycles
+  if !violations.isEmpty then opened := put opened "monitor" (.arr violations.toArray)
   let mut latest : Option Json := none
   for cycle in cycles do
     if latest.isNone && get cycle "workflow_id" == .str "openmath-orchestrator" && get cycle "status" == .str "completed" then
@@ -260,8 +279,6 @@ def capacity (run : String) : IO Json := do
     for (repository, item) in entries allocations do
       if openAllocation item then
         opened := put opened repository (if has item "reason" then get item "reason" else get item "state")
-    let violations ← Collect.monitored place fleet (← Collect.epoch #[])
-    if !violations.isEmpty then opened := put opened "monitor" (.arr violations.toArray)
     let mut checked : List (String × (String × Json)) := []
     let mut earlier : List (String × Json) := []
     for each in cycles do
@@ -464,6 +481,45 @@ def evidenceFault (here : String) (start : Int) (fields : List String) : IO (Opt
       return some (path ++ " is not raw output written after this run began")
     return none
   | _ => return some ("unrecognized evidence line: " ++ " ".intercalate fields)
+
+def results (wake : System.FilePath × Json) : IO (Option (List String)) := do
+  if get wake.2 "status" == .str "completed" then return none
+  let notes := wake.1 / "work.md"
+  if !(← Stage.isFile notes) then return some []
+  let here ← Driver.resolved wake.1.toString
+  let start ← began wake.2
+  let mut found : List String := []
+  for line in linesOf (← IO.FS.readFile notes) do
+    if line.startsWith "Evidence " then
+      if (← evidenceFault here start (words line)).isNone then found := found ++ [line]
+    else if let some path := (words line)[2]? then
+      if line.startsWith "Recovery " then
+        let full ← Driver.resolved (← expanded path)
+        if ← Stage.isFile full then
+          let (size, modified) ← written full
+          if size != 0 && start ≤ modified then found := found ++ [line]
+  return some found
+
+def outcome (run : String) : IO Json := do
+  let directory := record run
+  let current ← parsed (directory / "state.json")
+  let unit := workstream (text (get (get current "inputs") "work_unit"))
+  let here ← Driver.resolved directory.toString
+  let mut wakes : List (System.FilePath × Json) := []
+  for other in ← states ".specify/workflows/runs" do
+    if (← Driver.resolved other.1.toString) != here && get other.2 "workflow_id" == .str "coordinate-workstream"
+        && workstream (text (get (get other.2 "inputs") "work_unit")) == unit then wakes := wakes ++ [other]
+  let recent := (newest "created_at" wakes).takeWhile fun wake => !redesigned wake.2
+  let still ← match recent with
+    | latest :: prior :: _ => repeats latest prior
+    | _ => pure false
+  let keys := stuck (recent.map fun wake => measured wake.2) ++ (if still then ["result"] else [])
+  let report := if keys.isEmpty then "" else
+    "The last two wakes of this workstream recorded the same unmet outcome for " ++ ", ".intercalate keys
+      ++ ". That is a violation of the coordination procedure. This wake takes the workflow-design route for the coordination procedure itself.\n\n"
+  return Json.mkObj [("stuck", .bool !keys.isEmpty), ("keys", named keys), ("report", .str report)]
+where
+  repeats (latest prior : System.FilePath × Json) : IO Bool := do return idle (← results latest) (← results prior)
 
 def failuresOf (lines : List (List String)) (faults : List String) : List String :=
   if lines.isEmpty then ["work.md has no Evidence line"] else faults

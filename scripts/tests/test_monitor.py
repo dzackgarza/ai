@@ -62,7 +62,8 @@ def fresh(minutes=5):
 
 class MonitorTest(unittest.TestCase):
     def test_every_stopped_state_is_a_hold(self):
-        for state in ("blocked", "stalled", "failed", "exhausted", "refused", "retired_workflow", "stuck", "unsettled"):
+        for state in ("blocked", "stalled", "failed", "exhausted", "refused", "retired_workflow", "stuck", "unsettled",
+                      "review_failed"):
             with self.subTest(state=state):
                 self.assertEqual(monitored(fleet(lane("aaaa1111", state))), {("dead_hold", "aaaa1111")})
 
@@ -85,9 +86,13 @@ class MonitorTest(unittest.TestCase):
     def test_a_cycle_without_progress_is_reported_by_the_next_cycle(self):
         record = fleet(lane("aaaa1111", "blocked", fresh()))
         waits = {"aaaa1111": {"outcome": "paused", "evidence": {"kind": "prerequisite"}}}
+        busy = {"aaaa1111": {"outcome": "paused", "evidence": {"kind": "active_writer"}}}
+        owner = {"aaaa1111": {"outcome": "paused", "evidence": {"kind": "owner_pause"}}}
         sent = {"aaaa1111": {"outcome": "delivered", "evidence": {}}}
         moved = fleet(lane("aaaa1111", "blocked", fresh(9)))
         self.assertEqual(monitored(record, record, record, account=waits), {("stalled_cycle", "00000001")})
+        self.assertEqual(monitored(record, record, record, account=busy), {("stalled_cycle", "00000001")})
+        self.assertEqual(monitored(record, record, record, account=owner), set())
         self.assertEqual(monitored(record, record, record, account=sent), set())
         self.assertEqual(monitored(record, record, moved, account=waits), set())
 

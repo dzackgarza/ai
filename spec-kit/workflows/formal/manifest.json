@@ -1,6 +1,6 @@
 {
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "d75ab3c005f16ff5fd7daa5aac8535c0c459efb0086f2752400bb0d67bb6923e",
+    "spec-kit/workflows/formal/Assurance.md": "223509b32e8bf33909277a1902e493dc3f82332c0a2fc6130b5aa24ed0070556",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
@@ -116,15 +116,15 @@
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "982e1050c28f8e75bbf9cc6c2359b499873529741c2f1c7f0f21f5ddc7e9325d",
+    "Assurance.lean": "13a194e51c16d94eb3473df4c4329c78262fbab5826ed4221f20f43abf968212",
     "Author.lean": "6bb2ee625011cebd3d85d432e96a149336310bc44eba1bdc78d34a3b4730d37b",
-    "Collect.lean": "d6f513bc35c8f3dfe44835f4902142558dd9e07191e92459dfbf0091f6315c42",
+    "Collect.lean": "ec689f0de6159f069049879085d6d11577a6fb1690b6a71356035a1e1ef93c63",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
-    "Coordinate.lean": "26add7d175d8b4bec171a2c0360efbce49cc53d62f37c8e5c4d432d93ee8479c",
-    "Cycle.lean": "6a8061f5a0d803279f4fb0cd39eb55fb336c8d0853b7ca692556fe30e961ca5d",
-    "Decide.lean": "3e13a1c56eb43279c418c967048c1c87fbcbc1126ed626639de89253776e4a52",
+    "Coordinate.lean": "56b7c9af18fc2543515958e19392a46e817fb47b93432503aebfb6bdf962146f",
+    "Cycle.lean": "032bc44ded8083ad820026ab043be716c05e60fa7e69782b0f52a62fb032c150",
+    "Decide.lean": "b997eec9af9ebf4583cbf7a1a985646e631eb32d3770ae5daced46ef37fed5a6",
     "Definitions/CoordinateWorkstream.lean": "6e343ec9a7e136ab27cb40f629407fbe22358031a457c8c18ea8e745c23a838a",
     "Definitions/Decompose.lean": "a5e9b6f90dc54a462c6db26624d65ef064d4365e769d607b212af8b5c660788f",
     "Definitions/DiskRepair.lean": "54a9acd2866478c7004763e55e5d20022a5660e147fd0fe61000e1f2d4319b11",
@@ -183,7 +183,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "917a9f9632a0f1f7df324faea26151aa59bc1f8bbecab1f446d97199c99225c9",
+    "Flow.lean": "a3315cc6e1030c3658972fcc3587ff8cc91c570ddaa0518bdc09c4ec194afe0b",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Generate.lean": "71216ca14b2fbbd4f25463241e7f23d70cf4191eb120b8a9801f8da920d70d73",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
@@ -200,7 +200,7 @@
     "Machine.lean": "9550b47a05f5082ae5c0a948548237ef270c85337089e124c7927642aa8fb128",
     "Management.lean": "8ed6d6771b8d0c7244c03c60beebd3b33e0f0c812fef22e210b2a7b610f3375e",
     "Manifest.lean": "f4b696c2a078ac82a2d5e352121dba13599decf9a5f5be878511302b105d3a3e",
-    "Monitor.lean": "1708d5b6e0e91f63df5bc05a8d37ff3978131880b999e868702049f892931d0f",
+    "Monitor.lean": "ac1b523c7f098f4b51009b78802596ac035a5f444b86fbe1ffac764a556c9aa7",
     "Obligations.lean": "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Occurrence.lean": "4de4f18b72cd7436602f3d9ae64699b30ddafb116c70be4c772c9db2fc3da33d",
     "Orchestrator.lean": "9048309bfa0a8db6e5e01d7186342da8bd073685ef174d05cfbbec5cf9311a59",
@@ -222,7 +222,7 @@
     "SpeckitOrder.lean": "47e33b68a42157450cb570e1f26c15b6cf573c5ab69100b8a19bc3032e7714d4",
     "SpeckitStart.lean": "d68fc74fe2e09bad719178e5145c658cc38738d0e0995489b4b43bb559fd305e",
     "Stage.lean": "765549c5d25c28c6affb486f4339fbcff61fddebe54c95bbec4d247c5835a2b8",
-    "Successor.lean": "7d9eb8f9ddbb1aa108c2b1c42293a368967cafd6243fb76203389b8485cb0f63",
+    "Successor.lean": "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean": "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
     "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
     "SystemModel.lean": "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",

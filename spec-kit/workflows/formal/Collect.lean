@@ -338,6 +338,22 @@ def roster (fleet : Json) (lanes : List Json) : Json :=
 def repairs (lanes : List Json) : List Json :=
   lanes.filter fun lane => get lane "workflow" == .str maintenanceWorkflow
 
+def maintaining (now : Int) (lanes : List Monitor.Lane) : Bool :=
+  lanes.any fun lane => lane.workflow == maintenanceWorkflow && Monitor.moving.contains lane.state
+    && decide (now ≤ lane.updated + Monitor.bound)
+
+theorem stopped_repair_due (now : Int) (lanes : List Monitor.Lane)
+    (stopped : ∀ lane ∈ lanes, lane.workflow = maintenanceWorkflow →
+      lane.state ∈ Monitor.held ∨ lane.updated + Monitor.bound < now) : maintaining now lanes = false := by
+  cases found : maintaining now lanes with
+  | false => rfl
+  | true =>
+    simp only [maintaining, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at found
+    obtain ⟨lane, member, ⟨named, moves⟩, fresh⟩ := found
+    rcases stopped lane member named with still | old
+    · exact absurd moves (by rw [Monitor.held_still lane.state still]; simp)
+    · omega
+
 def maintenance (lanes : List Json) (measured : Bool) (candidates : List Json) : Json :=
   let active := (repairs lanes).filter fun lane =>
     [Json.str "running", .str "review_pending", .str "review_running", .str "review_issued"].contains
@@ -512,7 +528,7 @@ def collect (run : System.FilePath) : IO Unit := do
     fun (_, record) => epoch #["-d", text (get (get record "disk") "time")]
   let now ← epoch #[]
   let measured := times.any fun time => now - time < 86400
-  let candidates ← if !measured && (repairs lanes).isEmpty then due (roster fleet lanes) else pure []
+  let candidates ← if !measured && !maintaining now (← Monitor.read fleet) then due (roster fleet lanes) else pure []
   let stopped ← monitored run fleet now
   let observed := (((base.setObjVal! "pending_receipts" (← pending run)).setObjVal! "recurring"
     (← recurring run)).setObjVal! "maintenance" (maintenance lanes measured candidates)).setObjVal! "monitor"

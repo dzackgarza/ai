@@ -466,7 +466,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             step="git-push-plan-repair",
             updated=recent(),
         )
-        for repository_busy in (False, True):
+        for repository_busy in (True, False):
             with self.subTest(repository_busy=repository_busy):
                 data = held_fleet(
                     lane,
@@ -961,6 +961,20 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         self.assertEqual(
             self.read(state, "maintenance.json"), {"chat": "lean-categories/" + HOLDER}
         )
+
+    def superseded(self, state):
+        data = held_fleet({**blocked_lane("6b6b6b6b", "disk-repair", "vm-disk:B", holder=HOLDER), "state": state})
+        data["openmath-lanes.json"][REPOSITORY]["disk"] = None
+        data["allocations.json"][REPOSITORY] = {"state": "not_ready", "reason": "no issue"}
+        _, plan = self.decide("cycle:disk-supersede", data)
+        self.assertEqual(plan["decisions"]["maintenance"]["kind"], "send", plan["decisions"])
+        self.assertIn("--supersede 6b6b6b6b", plan["decisions"]["maintenance"]["command"])
+
+    def test_the_daily_disk_pass_supersedes_a_blocked_repair(self):
+        self.superseded("blocked")
+
+    def test_the_daily_disk_pass_supersedes_an_exhausted_repair(self):
+        self.superseded("exhausted")
 
     def test_the_daily_disk_pass_does_not_preempt_the_head_and_archived_agents_stop(self):
         data = not_ready(measured=False)

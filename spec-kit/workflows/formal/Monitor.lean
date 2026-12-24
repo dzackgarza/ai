@@ -20,7 +20,7 @@ structure Lane where
   deriving DecidableEq, ToJson
 
 def held : List String := ["blocked", "stalled", "failed", "exhausted", "refused", "retired_workflow",
-  "stuck", "unsettled"]
+  "stuck", "unsettled", "review_failed"]
 
 def moving : List String := ["running", "paused", "review_pending", "review_running", "review_issued"]
 
@@ -64,7 +64,7 @@ def stalled (before after : List Lane) : Bool := after.all before.contains && be
 
 theorem held_still (state : String) (member : state ∈ held) : moving.contains state = false := by
   simp only [held, List.mem_cons, List.not_mem_nil, or_false] at member
-  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  rcases member with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 theorem fresh_passes (limit now : Int) (lanes : List Lane) (hold : Lane)
     (fresh : now ≤ hold.updated + limit) : dead limit now lanes hold = false := by
