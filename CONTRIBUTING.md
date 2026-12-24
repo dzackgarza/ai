@@ -26,7 +26,7 @@ without the check. The warranted decision in that case was to omit it.
 
 ### CTX001: deliver the context permitted for the receiving role
 
-Apply `AGENT002`, `AGENT005`, `AGENT021`, `AGENT022`, and `AGENT024` in
+Apply `AGENT002`, `AGENT005`, `AGENT021`, and `AGENT022` in
 [writing-for-agent-audiences](opencode/skills/writing/agent-audiences/agent-audiences.md)
 when authoring or reviewing agent-facing contributions.
 
@@ -42,9 +42,8 @@ packaged resources, supplied artifacts, and handoff or recovery summaries.
 - Good: supply the assigned task, permitted definitions, hypotheses and sources,
   direct working instructions, constraints, and output requirements. Keep design
   history and evaluation notes in author documentation outside the recipient's
-  supplied context. The reason for each instruction stays with the instruction.
-  Preserve mathematical citations, dependencies, and evidence that the assigned
-  role needs.
+  supplied context. Preserve mathematical citations, dependencies, and evidence
+  that the assigned role needs.
 
 Remove excluded information before delivery. An instruction to ignore it does
 not restore independence. Evaluate each input against the recipient's task;

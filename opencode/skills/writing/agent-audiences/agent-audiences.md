@@ -34,7 +34,6 @@ The linked section owns the rule; examples illustrate its application.
 | `AGENT021` | [Create evaluations first](#create-evaluations-first) |
 | `AGENT022` | [Separate Worker Concerns from Orchestrator Concerns](#separate-worker-concerns-from-orchestrator-concerns) |
 | `AGENT023` | [Develop iteratively with Claude](#develop-iteratively-with-claude) |
-| `AGENT024` | [State the reason for each rule](#state-the-reason-for-each-rule) |
 
 > Guidance for creating effective documentation and instructions that LLMs can discover,
 > understand, and use successfully.
@@ -98,10 +97,9 @@ Otherwise, the skill should be purely prescriptive.
 
 Most skills operate at the object level (e.g., extracting a PDF, writing a test,
 compiling LaTeX). In these skills, do not explain the psychology of LLMs to an LLM.
+State the rule directly.
 Avoid meta-writing like “LLMs often struggle with …” or “This rule exists because models
-tend to...”. This policy removes statements about the model. It does not remove the
-reason for the rule, which is a fact about the work: [`AGENT024`](#state-the-reason-for-each-rule)
-requires it.
+tend to...”.
 
 **Verbose/Meta example (Wrong for an object-level skill)**:
 
@@ -110,9 +108,8 @@ requires it.
 
 **Concise/Prescriptive example (Correct for an object-level skill)**:
 
-> Use MinerU for PDF extraction. Do not use pdftotext or pymupdf: they read the PDF’s
-> own text layer, which loses formulas, so the extracted statement can be wrong with no
-> error message.
+> Never use simple fallbacks like pdftotext or pymupdf.
+> Use MinerU for PDF extraction.
 
 **When Meta-Commentary is Appropriate:** If a skill is explicitly about agent behavior,
 failure modes, or introspection (e.g., an [[llm-failure-modes/SKILL|llm-failure-modes]] skill or an
@@ -175,58 +172,6 @@ Neither an explanation nor a required output format proves that the check happen
 Verify that the evidence actually changes the decision. The
 [coverage and semantic drift lesson](../llm-failure-modes/coverage-and-semantic-drift.md)
 demonstrates this combination of teaching, acceptance rules, and bounded repair.
-
-### State the reason for each rule
-
-**Policy ID: `AGENT024`**
-
-Each rule, order or refusal that an agent receives states its reason beside it. This
-applies to skills, instruction files, runbooks, specifications, prompts, and the messages
-of hooks and tools. The reason names what goes wrong in the work without the rule, and
-what the reader loses.
-
-Why: a rule names some cases, and the agent meets others. With only the order, the agent
-can satisfy its words and defeat its purpose, and nothing in the text shows that this is
-wrong. With the reason, it can decide a case that the rule does not name, and it can see
-when the rule does not apply.
-
-**Order only (wrong):**
-
-> Commands are limited to 10 minutes. Use a smaller test.
-
-An agent can obey this with a 50-minute run cut into six pieces, or with a test so small
-that it always passes.
-
-**Order with its reason (correct):**
-
-> Commands are limited to 10 minutes, because a run that has not ended cannot correct
-> you: if your idea is wrong, the wait and all work built on it are lost. Run the
-> smallest case that would still fail if the idea is wrong.
-
-This text decides both cases. The pieces give the answer just as late, and the test that
-always passes cannot correct anything.
-
-To write the reason:
-
-- State a fact about the work that the reader can check. “For quality”, “this is
-  mandatory” and “the policy says so” are not reasons, because they decide no new case.
-- Find the cheapest way to satisfy the words and miss the purpose. If the text does not
-  show that this way is wrong, the reason is missing or incomplete. When the way is
-  likely, name it.
-- State the reason for each exception and each number also. Without it, the reader cannot
-  tell which similar case belongs to the exception.
-- In a message that stops or refuses an action, put the reason before the next step. The
-  agent acts on the message immediately and often reads nothing else.
-- If you cannot find the reason, do not invent one. Find the source of the rule. A rule
-  with no reason in any source is a candidate for deletion.
-
-The reason is not the history of the rule. Leave out who asked for it, the incident and
-the date ([`AGENT005`](#distill-evaluations-into-task-rules)). The reason also does not
-replace a control. When the reader's judgment is what failed, a hook, a check or a fixed
-consequence enforces the rule ([`AGENT003`](#theory-of-mind-gap-dont-write-instructions-the-agent-cant-act-on)),
-and the reason makes the next action after the control correct.
-
-In review, a rule without its reason is a finding under this ID.
 
 ### Test across models
 

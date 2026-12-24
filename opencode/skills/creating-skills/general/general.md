@@ -468,11 +468,7 @@ the skill better based on their feedback.
    you can try getting rid of the parts of the skill that are making it do that and
    seeing what happens.
 
-3. **Give the worker the reason and the control.** Each rule in the skill states what goes
-   wrong in the work without it (`AGENT024` in
-   [[writing/agent-audiences/agent-audiences|writing-for-agent-audiences]]), because the
-   worker meets cases that the rule does not name. The reason does not replace the
-   control. Understand the
+3. **Explain the why to the writer; build the control for the worker.** Understand the
    user's correction deeply enough to preserve its causal model, including metaphors that
    expose why an ordinary rule will fail. Do not infer that a smart target will apply the
    explanation impartially. When the skill exists because the target's judgment is
