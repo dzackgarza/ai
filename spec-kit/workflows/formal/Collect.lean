@@ -1,5 +1,6 @@
 import Orchestrator
 import Wire
+import Monitor
 
 open Lean
 
@@ -497,8 +498,10 @@ def collect (run : System.FilePath) : IO Unit := do
   let now ← epoch #[]
   let measured := times.any fun time => now - time < 86400
   let candidates ← if !measured && (repairs lanes).isEmpty then due (roster fleet lanes) else pure []
-  let observed := ((base.setObjVal! "pending_receipts" (← pending run)).setObjVal! "recurring"
-    (← recurring run)).setObjVal! "maintenance" (maintenance lanes measured candidates)
+  let stopped := Monitor.violations Monitor.bound now (← Monitor.read fleet)
+  let observed := (((base.setObjVal! "pending_receipts" (← pending run)).setObjVal! "recurring"
+    (← recurring run)).setObjVal! "maintenance" (maintenance lanes measured candidates)).setObjVal! "monitor"
+    (toJson stopped)
   let questions := activeQuestions observed ++ maintenanceQuestions (get observed "maintenance")
   IO.FS.writeFile (run / "facts.json") observed.pretty
   IO.FS.writeFile (run / "questions.json") (Json.arr questions.toArray).pretty
