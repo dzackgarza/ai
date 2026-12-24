@@ -54,7 +54,7 @@ def workflow : Workflow := {
         "run_dir=\".specify/workflows/runs/$RUN_ID\"\n" ++
         "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation intake \"$run_dir\""
     },
-    .loop "investigation-loop" (condition! "{{ steps.isolate-root-cause.output.choice == 'counterevidence' or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'adverse-independent-assessment') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'counterevidence') }}") 5 [
+    .loop "investigation-loop" (condition! "{{ steps.isolate-root-cause.output.choice == 'counterevidence' or (steps.isolate-root-cause.output.choice == 'mechanical' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind != 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'adverse-independent-assessment') or (steps.commission-repair.output.condition_result == true and steps.verify-enforcement.output.choice == 'counterevidence') }}") 5 [
       .shell "authority" {
         json := true,
         timeout := some 120,
@@ -99,6 +99,8 @@ def workflow : Workflow := {
               "supported conclusion and owner are complete without repair authorization: write diagnosis.json with that conclusion,\n" ++
               "owner and evidence locators, and make no product edit. Choose counterevidence when new evidence falsifies the\n" ++
               "current account or owner: write counterevidence.json with its locator; the same run returns to isolation. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-isolate; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a discriminating observation.\n" ++
+              "The program judges the records after this choice. When mechanical or predicate-unsettled differs from its\n" ++
+              "result, the run returns to this gate; the step evaluate-predicate printed the kind that the records have.\n" ++
               "\n" ++
               "{{ steps.authority.output.data.procedure }}\n" ++
               "\n" ++
@@ -127,7 +129,7 @@ def workflow : Workflow := {
             "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" investigation observe \"$run_dir\""
         }
       ] [],
-      .branch "predicate-unsettled-review" (condition! "{{ steps.isolate-root-cause.output.choice == 'predicate-unsettled' }}") [
+      .branch "predicate-unsettled-review" (condition! "{{ steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled' }}") [
         .shell "prepare-causal-review" {
           json := true,
           timeout := some 120,
@@ -181,7 +183,7 @@ def workflow : Workflow := {
               "only when the conclusion, owner and evidence locators are complete in this run's directory.")
         }
       ] [],
-      .branch "commission-repair" (condition! "{{ steps.isolate-root-cause.output.choice == 'mechanical' or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'accepted-independent-assessment') }}") [
+      .branch "commission-repair" (condition! "{{ (steps.isolate-root-cause.output.choice == 'mechanical' and steps.evaluate-predicate.output.data.kind != 'predicate-unsettled') or (steps.isolate-root-cause.output.choice == 'predicate-unsettled' and steps.evaluate-predicate.output.data.kind == 'predicate-unsettled' and steps.assess-causal.output.data.kind == 'accepted-independent-assessment') }}") [
         .gate "commission-owner" {
           verdict := "commission_result",
           first := "sealed",
