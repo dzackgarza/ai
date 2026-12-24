@@ -12,7 +12,6 @@ SOURCE = "scripts/openmath-cycle-reap"
 REAPER_TEST = "scripts/tests/test_openmath_cycle_reap.py"
 INSTALLER_TEST = "scripts/tests/test_install_delivered_source.py"
 RUN = "ab12cd34"
-PRODUCTION_HOST = "racknerd-dd7c4e1"
 CLEANUP_PATHS = (
     "home-justfile",
     "scripts/home-clean",
@@ -91,7 +90,6 @@ class InstallDeliveredSourceTest(unittest.TestCase):
         expected_install_error=None,
         after_publication=None,
         before_publication=None,
-        host=PRODUCTION_HOST,
         pulled_primary=False,
         repeated=False,
         verified=(),
@@ -125,7 +123,6 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 "scripts/home-clean",
                 "scripts/worker-scratch-clean",
                 "dotfiles/systemd/openmath-cycle.service",
-                "dotfiles/systemd/openmath-cycle.timer",
                 "dotfiles/systemd/repository-issue-cycle.service",
                 "dotfiles/systemd/repository-issue-cycle.timer",
                 "dotfiles/systemd/home-clean.service",
@@ -240,7 +237,6 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             if pulled_primary:
                 after_publication = 'git -C "$REPO" pull -q --ff-only "$(git remote get-url origin)" main'
             unit = primary / "dotfiles/systemd/openmath-cycle.service"
-            timer = primary / "dotfiles/systemd/openmath-cycle.timer"
             if not clean_primary and not pulled_primary:
                 (primary / SOURCE).write_text(initial)
                 (primary / SOURCE).chmod(0o751)
@@ -259,7 +255,7 @@ class InstallDeliveredSourceTest(unittest.TestCase):
 
             lock_before = snapshot(lock)
             source_mode = (primary / SOURCE).stat().st_mode
-            unit_before, timer_before = snapshot(unit), snapshot(timer)
+            unit_before = snapshot(unit)
             regression_before = (
                 (primary / regression).read_bytes()
                 if (primary / regression).exists()
@@ -270,7 +266,6 @@ class InstallDeliveredSourceTest(unittest.TestCase):
             links.mkdir(parents=True)
             for name in (
                 "openmath-cycle.service",
-                *(["openmath-cycle.timer"] if host == PRODUCTION_HOST else []),
                 "repository-issue-cycle.service",
                 "repository-issue-cycle.timer",
             ):
@@ -283,10 +278,6 @@ class InstallDeliveredSourceTest(unittest.TestCase):
                 f'#!/bin/sh\nif [ "$*" = "--user show openmath-cycle.service -p ExecStartPre --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStartPre={ path=" + str(primary / SOURCE) + " ; argv[]=fixture ; }")}\n  exit 0\nfi\nif [ "$*" = "--user show repository-issue-cycle.service -p ExecStart --no-pager" ]; then\n  printf "%s\\n" {shlex.quote("ExecStart={ path=/usr/bin/flock ; argv[]=flock ; argv[]=" + str(primary / "scripts/repository-issue-cycle-reap") + " ; }")}\n  exit 0\nfi\nprintf "%s\\n" "$*" >> {shlex.quote(str(systemctl_calls))}\nif [ "$*" = "--user is-enabled repository-issue-cycle.timer" ]; then exit 1; fi\n'
             )
             (tools / "systemctl").chmod(0o755)
-            (tools / "hostname").write_text(
-                f"#!/bin/sh\nprintf '%s\\n' {shlex.quote(host)}\n"
-            )
-            (tools / "hostname").chmod(0o755)
             real_just = shutil.which("just")
             bootstrap_calls = top / "bootstrap.calls"
             (tools / "just").write_text(
@@ -501,11 +492,6 @@ steps:
                         "--user enable --now worker-scratch-clean.timer",
                         "--user enable --now tmux-autosave.timer",
                         *(
-                            ["--user enable --now openmath-cycle.timer"]
-                            if host == PRODUCTION_HOST
-                            else []
-                        ),
-                        *(
                             ["--user enable --now repository-issue-cycle.timer"]
                             if migration_receipt
                             else []
@@ -547,16 +533,6 @@ steps:
                         ".config/systemd/user/openmath-cycle.service",
                         "dotfiles/systemd/openmath-cycle.service",
                     ),
-                    *(
-                        [
-                            (
-                                ".config/systemd/user/openmath-cycle.timer",
-                                "dotfiles/systemd/openmath-cycle.timer",
-                            )
-                        ]
-                        if host == PRODUCTION_HOST
-                        else []
-                    ),
                     (
                         ".config/systemd/user/repository-issue-cycle.service",
                         "dotfiles/systemd/repository-issue-cycle.service",
@@ -571,10 +547,7 @@ steps:
                     sorted(
                         link.name for link in links.iterdir() if "openmath" in link.name
                     ),
-                    [
-                        "openmath-cycle.service",
-                        *(["openmath-cycle.timer"] if host == PRODUCTION_HOST else []),
-                    ],
+                    ["openmath-cycle.service"],
                 )
                 return
             if not expected_cleanup:
@@ -590,7 +563,6 @@ steps:
                     {p.name: p.readlink() for p in links.iterdir()}, before
                 )
             self.assertEqual(snapshot(unit), unit_before)
-            self.assertEqual(snapshot(timer), timer_before)
             self.assertEqual(snapshot(lock), lock_before)
             self.assertEqual(
                 self.command("git", "diff", "--cached", "--binary", cwd=primary), staged
@@ -655,11 +627,6 @@ steps:
                             "--user enable --now home-clean.timer",
                             "--user enable --now worker-scratch-clean.timer",
                             "--user enable --now tmux-autosave.timer",
-                            *(
-                                ["--user enable --now openmath-cycle.timer"]
-                                if host == PRODUCTION_HOST
-                                else []
-                            ),
                             *(
                                 ["--user enable --now repository-issue-cycle.timer"]
                                 if migration_receipt
@@ -800,13 +767,6 @@ steps:
         self,
     ):
         self.replay(BASE, True, clean_primary=True)
-
-    def test_clean_primary_install_on_another_host_leaves_out_the_openmath_timer(
-        self,
-    ):
-        self.replay(
-            BASE, True, clean_primary=True, migration_receipt=True, host="bahamut"
-        )
 
     def test_clean_primary_install_after_a_later_publication(self):
         self.replay(

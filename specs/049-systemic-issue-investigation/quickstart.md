@@ -417,14 +417,13 @@ The scope red names exactly the ten omitted paths. After only scope enrollment, 
 
 Missing state or run ID, wrong owner/directory/version, repeated or cyclic states, wrong run or commit-step trailer, parent/tree mismatch, duplicate ownership, nonancestor or out-of-order checkpoints, an author `HEAD` that does not contain the push publication and failed final-head remote ancestry refuse. Dirty author, ambiguous reconciliation and conflicting new/primary edits retain their existing refusal controls. The dirty-author, ambiguity and conflict variants in the existing history-refusal selector start without the feature tree and assert that no feature root, `checklists` or `contracts` parent appears. Separate variants put a regular file in a required parent chain, use a symlink-to-file prefix, use a symlink escaping `primary`, and use another symlinked existing prefix; each refuses with a before/after protected-state snapshot proving no directory creation, file replacement, link/registration change or other mutation. No case treats `changes.keys() <= SCOPED` as installed proof.
 
-**After first registration and enabled repetition:** First registration verifies the accepted repository-service blob before a registration exists. Later registration accepts only the resolved primary reaper path or literal `/home/dzack/ai/scripts/repository-issue-cycle-reap`; an unrelated `ExecStart` refuses. On the production host all four repository/OpenMath service/timer links resolve to their primary dotfiles. The captured in-install calls on the production host of the OpenMath cycle (`racknerd-dd7c4e1`), before the separate final status probe, are exactly the following. On any other host the installation neither links nor enables `openmath-cycle.timer`, and the calls hold no line for it (ai#184).
+**After first registration and enabled repetition:** First registration verifies the accepted repository-service blob before a registration exists. Later registration accepts only the resolved primary reaper path or literal `/home/dzack/ai/scripts/repository-issue-cycle-reap`; an unrelated `ExecStart` refuses. The repository service and timer links and the OpenMath service link resolve to their primary dotfiles. The captured in-install calls, before the separate final status probe, are exactly the following. No timer starts an OpenMath cycle: a Claude thread is the orchestrator and starts each cycle itself.
 
 ```text
 systemctl --user status
 systemctl --user is-enabled repository-issue-cycle.timer
 systemctl --user daemon-reload
 systemctl --user enable --now tmux-autosave.timer
-systemctl --user enable --now openmath-cycle.timer
 systemctl --user enable --now repository-issue-cycle.timer
 ```
 
