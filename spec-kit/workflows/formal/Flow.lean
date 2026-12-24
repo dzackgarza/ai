@@ -11,6 +11,7 @@ import Stage
 import SpeckitMain
 import Design
 import Coordinate
+import Returns
 import Cycle
 import Disk
 import Hourly
@@ -149,7 +150,7 @@ def main : List String → IO UInt32
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
-  | "orchestrator" :: arguments => OpenMath.Dispatch.main arguments
+  | "orchestrator" :: arguments => OpenMath.Returns.main arguments
   | "investigation" :: arguments => OpenMath.Investigation.main arguments
   | "occurrence" :: arguments => OpenMath.Occurrence.main arguments
   | "reap" :: arguments => OpenMath.Reap.main arguments
