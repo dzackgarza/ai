@@ -114,7 +114,10 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   if args.command == "next" then
     output (← describe state true holder)
     return
-  if ["receive", "resume", "advance", "unblock"].contains args.command then requireRunOrder state
+  let releasesUnit := get state "workflow_id" == .str "owner-sdd" && (args.option "plan-revision").isSome
+    && (args.command == "advance" && ((text (get state "current_step_id")).splitOn ":").contains "execute"
+      || args.command == "resume" && ((text (get state "current_step_id")).splitOn ":").contains "git-commit-execute")
+  if ["receive", "resume", "advance", "unblock"].contains args.command && !releasesUnit then requireRunOrder state
   let mut command := args.command
   let mut place := args.position 1
   let mut result := args.position 2
@@ -187,6 +190,10 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   if command == "resume" && (← Stage.isFile failedBlock) then
     refused ("This failed step is blocked. Record the actual resolution with speckit-flow unblock "
       ++ "before the resume.")
+  if command == "resume" && (revised.isSome || authority.isSome) then
+    if !releasesUnit || get state "status" != .str "failed" then
+      refused "A resume takes a planning revision only when the commit of a bound unit failed."
+    Stage.recordRelease run (← Stage.releaseUnit run (revised.getD "") (authority.getD ""))
   if command == "resume" && get state "status" == .str "running" then
     recordInterruption run
     state ← current run
@@ -227,12 +234,17 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
       if id == "execute" && workflow == "owner-sdd" && truthy (get saved "task_ids")
           && ["executed", "task_done"].contains result then
         let bindingPath := directory / "binding.json"
-        let (feature, owned) ← if releasing then do
+        let finished ← if releasing || !paths.isEmpty then pure false else Stage.returnedUnchanged run native
+        let (feature, owned) ← if releasing || finished then do
             let path ← if ← Stage.isFile bindingPath then
                 pure (text (← needed (← loadJson bindingPath) "feature") ++ "/tasks.md")
               else Stage.taskList run native none
             pure (Stage.parentOf path, ([] : List String))
           else do
+            if !(← Stage.isFile bindingPath) then
+              let path ← Stage.taskList run native none
+              refused (s!"Run {run} has no bound unit. Bind an assigned unit: speckit-flow bind {run}. "
+                ++ Stage.returnedRoute run path)
             let bound ← loadJson bindingPath
             pure (text (← needed bound "feature"), Reap.names (← needed bound "tasks"))
         let source ← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]

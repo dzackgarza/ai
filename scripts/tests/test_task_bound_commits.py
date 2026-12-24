@@ -1750,6 +1750,58 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.insert_unit(path, "T011", 4, "T009")
         self.assertIn(next_unit, self.refused_bind(run))
 
+    def returned_exact_assignment(self, results):
+        feature = "specs/024-exact-review-return"
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
+                ("T002", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
+        )
+        run = self.native_run(
+            feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
+        )
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.land(run, feature, "T001", "executed")
+        self.reach_execute_after(run, results)
+        return run, path
+
+    def assert_return_without_change_finishes(self, run, path):
+        landed = (run / "units.jsonl").read_text()
+        result, state = self.flow("next", run.name)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        results = json.loads((run / "state.json").read_text())["step_results"]
+        printed = results["git-commit-execute"]["output"]["stdout"].strip().splitlines()[-1]
+        self.assertEqual(json.loads(printed), {"commit": None})
+        self.assertEqual((run / "units.jsonl").read_text(), landed)
+        self.assertIn("- [ ] T002 ", path.read_text())
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+
+    def test_review_return_finishes_an_exact_assignment(self):
+        run, path = self.returned_exact_assignment(["converged", "tasks_appended"])
+        self.assert_return_without_change_finishes(run, path)
+
+    def test_converge_return_finishes_an_exact_assignment(self):
+        run, path = self.returned_exact_assignment(["tasks_appended"])
+        self.assert_return_without_change_finishes(run, path)
+
+    def test_correction_after_an_exact_assignment_names_the_returned_unit(self):
+        run, _ = self.returned_exact_assignment(["tasks_appended"])
+        self.assertIn("returned unit", self.refused_bind(run))
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/fix.txt").write_text("correction\n")
+        self.git("add", "first/fix.txt")
+        (run / "commit-paths.txt").write_text("first/fix.txt\n")
+        (run / "commit-message.txt").write_text("Correct T001\n")
+        result, state = self.flow("next", run.name)
+        result, _ = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("returned unit", result.stderr)
+        self.assertIn(f"speckit-flow bind {run.name}", result.stderr)
+
     def test_insertion_while_a_commissioned_task_is_unchecked_stays_refused(self):
         feature = "specs/013-unreturned-commissioned"
         issue = "dzackgarza/fixture#202"
@@ -2002,6 +2054,128 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.converge_to_review(run)
 
+    def test_refused_commit_of_a_corrected_record_is_released(self):
+        feature = "specs/023-corrected-at-commit"
+        authority = "https://github.com/dzackgarza/fixture/issues/210#issuecomment-2"
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
+                ("T002", " ", "later/**", ["T001"], "Write later.txt", "Read later.txt"),
+            ],
+        )
+        run = self.native_run(
+            feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
+        )
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        revision = self.planner_commit(
+            f"Correct the paths of T001 in {feature}",
+            {f"{feature}/tasks.md": lambda text: text.replace("first/**", "first/**, extra/**", 1)},
+        )
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(path))
+        (run / "commit-message.txt").write_text("Land T001\n")
+        (run / "commit-paths.txt").write_text("")
+        result, state = self.flow("next", run.name)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 1, state)
+        self.assertEqual(state["current_step_id"], "git-commit-execute", state)
+        self.assertIn("no longer ready", (run / "state.json").read_text())
+        self.git("checkout", "-q", "HEAD", "--", str(path))
+        result, state = self.flow(
+            "resume", run.name, "--plan-revision", revision, "--authority", authority
+        )
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.assertEqual(len(self.released_events(run)), 1)
+        self.assertIn("converge", state["gate"]["step_id"].split(":"), state)
+        result, state = self.flow(
+            "advance", run.name, state["occurrence_id"], "tasks_appended"
+        )
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["paths"], ["first/**", "extra/**"])
+
+    def test_planning_revision_rebinds_a_corrected_record(self):
+        feature = "specs/022-corrected-record"
+        authority = "https://github.com/dzackgarza/fixture/issues/210#issuecomment-1"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            with_milestone(
+                task_document(
+                    210,
+                    [
+                        ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
+                        ("T002", " ", "later/**", ["T001"], "Write later.txt", "Read later.txt"),
+                    ],
+                ),
+                "1h",
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", f"Plan {feature}")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(
+            feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
+        )
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        binding = json.loads((run / "binding.json").read_text())
+        binding["budget"]["bound_at"] -= 2 * 3600
+        (run / "binding.json").write_text(json.dumps(binding) + "\n")
+        unchanged = self.planner_commit(
+            f"Note the plan of {feature}",
+            {f"{feature}/plan.md": lambda text: text + "A note.\n"},
+        )
+        with self.subTest("an unchanged record is not released"):
+            result, state = self.release(run, "task_done", unchanged, authority)
+            self.assertNotEqual(result.returncode, 0, result.stdout)
+            self.assertIn("The planner has not replaced it.", result.stderr)
+            self.assertTrue((run / "binding.json").exists())
+        revision = self.planner_commit(
+            f"Correct the record of unit {unit['unit']} of {feature}",
+            {
+                f"{feature}/tasks.md": lambda text: text.replace(
+                    "Paths: first/**\nBudget: 1h", "Paths: first/**, extra/**\nBudget: 3h", 1
+                ),
+            },
+        )
+        result, state = self.release(run, "task_done", revision, authority)
+        with self.subTest("a corrected record of the same tasks is released"):
+            self.assertEqual(result.returncode, 0, (result.stderr, state))
+            events = self.released_events(run)
+            self.assertEqual(len(events), 1, events)
+            self.assertEqual(events[0]["tasks"], ["T001"])
+            self.assertEqual(events[0]["plan_revision"], revision)
+            self.assertAlmostEqual(events[0]["used_hours"], 2.0, delta=0.1)
+            self.assertFalse((run / "binding.json").exists())
+            self.assertIn("- [ ] T001 ", path.read_text())
+        result, rebound = self.flow("bind", run.name)
+        with self.subTest("the corrected record is bound again with the earlier hours"):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(rebound["tasks"], ["T001"])
+            self.assertEqual(rebound["paths"], ["first/**", "extra/**"])
+            self.assertEqual(rebound["budget"]["hours"], 3.0)
+            self.assertAlmostEqual(rebound["budget"]["earlier_hours"], 2.0, delta=0.1)
+            result, state = self.flow("next", run.name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("over_budget", state)
+        binding = json.loads((run / "binding.json").read_text())
+        binding["budget"]["bound_at"] -= 1.5 * 3600
+        (run / "binding.json").write_text(json.dumps(binding) + "\n")
+        result, state = self.flow("next", run.name)
+        with self.subTest("the earlier hours count against the corrected budget"):
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(state["over_budget"]["hours_since_binding"], 1.5)
+            self.assertAlmostEqual(state["over_budget"]["earlier_hours"], 2.0, delta=0.1)
+            self.assertEqual(state["over_budget"]["budget_hours"], 3.0)
+            self.assertEqual(state["over_budget"]["result"], "task_too_large")
+
     def test_planning_revision_after_a_review_without_a_binding(self):
         feature = "specs/021-revised-after-review"
         issue = "dzackgarza/fixture#202"
@@ -2187,16 +2361,20 @@ class TaskBoundCommitTest(unittest.TestCase):
             subprocess.run(["git", *command], cwd=upstream, env=self.env, check=True)
 
     def refused_lint_unit(
-        self, remote_moves=False, correction="normalized\n", base=None, unit_text="unnormalized\n"
+        self,
+        remote_moves=False,
+        correction="normalized\n",
+        base=None,
+        unit_text="unnormalized\n",
+        assigned=False,
     ):
         feature = "specs/013-push-correction"
         path = self.workspace / feature / "tasks.md"
         path.parent.mkdir()
-        path.write_text(
-            task_document(
-                14, [("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt")]
-            )
-        )
+        rows = [("T001", " ", "lint/**", [], "Write lint/a.txt", "Read lint/a.txt")]
+        if assigned:
+            rows.append(("T002", " ", "later/**", ["T001"], "Write later/b.txt", "Read later/b.txt"))
+        path.write_text(task_document(14, rows))
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
         lint = self.workspace / "lint/a.txt"
@@ -2208,7 +2386,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
         self.refuse_unnormalized_lint()
-        run = self.native_run(feature)
+        exact = {"work_unit": f"{feature}:T001", "feature_directory": feature, "task_ids": "T001"}
+        run = self.native_run(feature, **(exact if assigned else {}))
         result, _ = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         lint.write_text(unit_text)
@@ -2265,6 +2444,15 @@ class TaskBoundCommitTest(unittest.TestCase):
             [(row["tasks"], row["sha"]) for row in rows], [(["T001"], published)]
         )
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
+
+    def test_push_check_correction_of_an_exact_task_assignment(self):
+        run, unit = self.refused_lint_unit(assigned=True)
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        published = self.git("rev-parse", "origin/main")
+        self.assert_replaced_unit(run, unit, published)
+        self.assertNotEqual(state["current_step_id"], "git-push-execute", state)
 
     def test_push_check_correction_after_the_remote_moved(self):
         run, unit = self.refused_lint_unit(remote_moves=True)

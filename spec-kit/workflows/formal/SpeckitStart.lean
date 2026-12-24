@@ -151,10 +151,11 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
     if truthy budget then
       let now := (← instant "now").toNat.toFloat / 1000
       let hours := (now - number (← needed budget "bound_at")) / 3600
-      if hours > number (← needed budget "hours") then
-        state := state.mergeObj (Json.mkObj [("over_budget", Json.mkObj [
+      let earlier := if Reap.has budget "earlier_hours" then [("earlier_hours", get budget "earlier_hours")] else []
+      if hours + number (get budget "earlier_hours") > number (← needed budget "hours") then
+        state := state.mergeObj (Json.mkObj [("over_budget", Json.mkObj ([
           ("hours_since_binding", toJson ((hours * 10).round / 10)), ("budget_hours", get budget "hours"),
-          ("result", .str "task_too_large")])])
+          ("result", .str "task_too_large")] ++ earlier))])
   let status := text (← needed state "status")
   if status == "failed" then
     let failed := get (← needed (← loadJson (directory / "state.json")) "step_results") (text (get state "current_step_id"))
@@ -230,7 +231,7 @@ def shapes : List (String × Shape) :=
    ("advance", { options := ["plan-revision", "authority", "allocation", "decomposition"] ++ checkpoint, least := 3, most := 3 }),
    ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
-   ("resume", { options := checkpoint, least := 1, most := 1 }),
+   ("resume", { options := ["plan-revision", "authority"] ++ checkpoint, least := 1, most := 1 }),
    ("check-proof", { options := ["report"], flags := ["attempt"], least := 1, most := 1 }),
    ("attempt", { least := 1, most := 1 }), ("check-reduction", { least := 1, most := 1 }),
    ("construction-assignment", { least := 1, most := 1 }), ("prepare-statement", { least := 1, most := 1 })]

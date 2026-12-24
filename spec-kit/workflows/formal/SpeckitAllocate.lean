@@ -53,7 +53,8 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") 
   if (landed.any fun task => !tasks.contains task) && landed.all fun task => boxes.lookup task == some true then
     tasks := (boxes.map (·.1)).filter landed.contains
   let finishing := !step.isEmpty && (tasks.all fun task => boxes.lookup task == some true)
-    && finishingSteps.contains (stepName step)
+    && (finishingSteps.contains (stepName step)
+      || (Reap.has inputs "landed" && (scope.splitOn ",").all (Reap.names (get inputs "landed")).contains))
   let current := listing
   let assigned := tasks
   let proposal := candidate
@@ -154,6 +155,7 @@ def requireRunOrder (initial : Json) : IO Unit := do
           landed := landed ++ Reap.names (← needed (← IO.ofExcept (Json.parse line)) "tasks")
         inputs := inputs.mergeObj (Json.mkObj [("landed", toJson landed)])
     if workflow == "decompose" && parts.contains "git-push-write-tasks" then return
+    if workflow == "owner-sdd" && parts.contains "git-push-execute" then return
     requireLocalOrder workflow inputs step
     let parent := parentRun (inputs.mergeObj (Json.mkObj [("workflow", .str workflow),
       ("parent_run_id", get inputs "parent_run")]))

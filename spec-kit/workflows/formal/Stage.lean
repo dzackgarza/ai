@@ -602,6 +602,11 @@ theorem milestones_bounded {text : String} {found : List Milestone} (ok : milest
 def unitMilestone (text unit : String) : Except String (Option Milestone) :=
   (milestones text).map fun found => found.find? fun entry => entry.budgets.any (·.1 == unit)
 
+def plannedBudget (text unit : String) : Except String (List (String × Json)) := do
+  let some entry ← unitMilestone text unit | return []
+  let hours := ((entry.budgets.find? (·.1 == unit)).map (·.2)).getD ⟨0, 0⟩
+  return [("milestone", Json.str entry.id), ("hours", hours.json)]
+
 def unchecked (text : String) : List String :=
   unique (((lines text).filterMap boxed).filter (·.mark == ' ') |>.map (·.id))
 
@@ -1102,6 +1107,33 @@ def exactScope (identity : String) : Option String :=
     | _ => none
   | _ => none
 
+def returnedRoute (run path : String) : String :=
+  s!"Correct landed work as a returned unit: insert its new tasks in {path} before the first unfinished unit, "
+    ++ s!"then: speckit-flow bind {run}"
+
+def bindingHolds (binding : Json) (ready : List Json) (budget : List (String × Json)) : Bool :=
+  ready.contains (unbound binding)
+    && budget.all fun (key, value) => get (get binding "budget") key == value
+
+def hoursSince (binding : Json) : IO JsonNumber := do
+  let .num ⟨start, digits⟩ := get (get binding "budget") "bound_at" | return 0
+  let elapsed := (← Reap.clock) * 10 ^ digits - start * 1000
+  return ⟨elapsed * 1000 / (3600000 * 10 ^ digits), 3⟩
+
+def jsonLines (path : System.FilePath) : IO (List Json) := do
+  if !(← isFile path) then return []
+  let mut found : List Json := []
+  for line in lines (← IO.FS.readFile path) do
+    if !(strip line).isEmpty then found := found ++ [← IO.ofExcept (Json.parse line)]
+  return found
+
+def earlierHours (run : String) (tasks : List String) : IO JsonNumber := do
+  let mut sum : Int := 0
+  for event in ← jsonLines (runs / run / "log.jsonl") do
+    if get event "event" == .str "unit_released" && sameSet (Reap.names (get event "tasks")) tasks then
+      if let .num ⟨used, digits⟩ := get event "used_hours" then sum := sum + used * 1000 / 10 ^ digits
+  return ⟨sum, 3⟩
+
 def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let attempted := "speckit-flow bind " ++ run
   requireMainPreflight run attempted
@@ -1154,7 +1186,10 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let ready := if back then first.filter fun unit => some unit == inserted
     else if scope.isEmpty then first
     else first.filter fun unit => (Reap.names (get unit "tasks")).all (scope.splitOn ",").contains
-  let some unit := ready.head? | throw (IO.userError s!"{path}: the assigned tasks {scope} are not ready.")
+  let some unit := ready.head?
+    | throw (IO.userError (s!"{path}: the assigned tasks {scope} are not ready."
+        ++ if scope.isEmpty || overlap (scope.splitOn ",") (unchecked committed) then ""
+          else s!" They are checked. {returnedRoute run path}"))
   let tasks := Reap.names (get unit "tasks")
   if guarded then
     discard <| requireCommission false
@@ -1168,12 +1203,11 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   if !returned.isEmpty && some unit != inserted then
     throw (IO.userError s!"Complete the ready unit {text (get unit "unit")} before adding another unit.")
   let name := text (get unit "unit")
-  let budget ← match ← IO.ofExcept (unitMilestone content name) with
-    | some entry =>
-      let hours := ((entry.budgets.find? (·.1 == name)).map (·.2)).getD ⟨0, 0⟩
-      pure [("budget", Json.mkObj [("milestone", Json.str entry.id), ("hours", hours.json),
-        ("bound_at", .num ⟨← Reap.clock, 3⟩)])]
-    | none => pure []
+  let stated ← IO.ofExcept (plannedBudget content name)
+  let earlier ← earlierHours run tasks
+  let budget ← if stated.isEmpty then pure [] else
+    pure [("budget", Json.mkObj (stated ++ [("bound_at", .num ⟨← Reap.clock, 3⟩)]
+      ++ if earlier.mantissa == 0 then [] else [("earlier_hours", .num earlier)]))]
   let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
   let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
   IO.FS.writeFile file (dumps record ++ "\n")
@@ -1629,13 +1663,6 @@ def mergeIncoming (url run step : String) : IO (Option String) := do
   if taken || refreshed then removeIfPresent checkpoint
   return none
 
-def jsonLines (path : System.FilePath) : IO (List Json) := do
-  if !(← isFile path) then return []
-  let mut found : List Json := []
-  for line in lines (← IO.FS.readFile path) do
-    if !(strip line).isEmpty then found := found ++ [← IO.ofExcept (Json.parse line)]
-  return found
-
 def landedUnits (run : String) : IO (List Json) := jsonLines (runs / run / "units.jsonl")
 
 partial def followed (replaced : List Json) (commit : Json) : Json :=
@@ -1662,6 +1689,20 @@ def releaseBase (run : String) (binding : Option Json) : IO String := do
     if let .str sha := followed replaced (get last "sha") then return sha
   throw (IO.userError
     s!"Run {run} has no bound or landed unit to release. Run speckit-flow bind {run}, then speckit-flow resume {run}.")
+
+def returnedUnchanged (run : String) (state : Json) : IO Bool := do
+  if ← isFile (runs / run / "binding.json") then return false
+  if (← landedUnits run).isEmpty then return false
+  let path ← taskList run state none
+  let committed ← git ["show", "HEAD:" ++ path]
+  let assigned := listed (text (get (get state "inputs") "task_ids"))
+  let left := (unchecked committed).filter fun task => assigned.isEmpty || assigned.contains task
+  if !left.isEmpty then return false
+  if (← isFile (runs / run / "commit-paths.txt")) || (← isFile (runs / run / "commit-message.txt")) then
+    throw (IO.userError s!"Run {run} has a commit to make and no bound unit. {returnedRoute run path}")
+  if strip (← IO.FS.readFile path) != committed then
+    throw (IO.userError s!"{path} differs from HEAD and no unit is bound. Next: speckit-flow bind {run}")
+  return true
 
 def releaseUnit (run revision authority : String) : IO Json := do
   if (strip authority).isEmpty then
@@ -1697,14 +1738,19 @@ def releaseUnit (run revision authority : String) : IO Json := do
     let staged := outputLines (← git (["diff", "--cached", "--name-only", "--no-renames", "--"] ++ patterns))
     if !staged.isEmpty then
       throw (IO.userError s!"There is a staged change to a path of the bound unit {unit}: {", ".intercalate staged}. Unstage it first.")
-    let tasks := (Reap.names (get bound "tasks")).mergeSort fun a b => !decide (b < a)
-    let listed ← IO.ofExcept (planned (← git ["show", "HEAD:" ++ path]))
-    if listed.any fun entry => entry.name == unit && entry.tasks.mergeSort (fun a b => !decide (b < a)) == tasks then
-      throw (IO.userError s!"HEAD's {path} still lists unit {unit} with its tasks {", ".intercalate tasks}. The planner has not replaced it.")
-  return Json.mkObj [("event", .str "unit_released"), ("step_id", .str "execute"),
+    let tasks := Reap.names (get bound "tasks")
+    let committed ← git ["show", "HEAD:" ++ path]
+    let graph ← taskGraph run path "HEAD" (some committed)
+    if bindingHolds bound (rows (get graph "ready")) (← IO.ofExcept (plannedBudget committed unit)) then
+      throw (IO.userError (s!"HEAD's {path} still lists unit {unit} with its tasks {", ".intercalate tasks} as it is bound. "
+        ++ "The planner has not replaced it. Implement and commit the bound unit."))
+  let used ← match binding with
+    | some bound => if truthy (get bound "budget") then pure [("used_hours", Json.num (← hoursSince bound))] else pure []
+    | none => pure []
+  return Json.mkObj (used ++ [("event", .str "unit_released"), ("step_id", .str "execute"),
     ("unit", (binding.map fun bound => get bound "unit").getD (.str "")),
     ("tasks", (binding.map fun bound => get bound "tasks").getD (.arr #[])),
-    ("plan_revision", .str revision), ("authority", .str authority)]
+    ("plan_revision", .str revision), ("authority", .str authority)])
 
 def recordRelease (run : String) (event : Json) : IO Unit := do
   let stamp ← Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u"]
@@ -1959,6 +2005,9 @@ def execute (operation : String) : IO Unit := do
           if let some revision ← releasedRevision run then
             IO.println (dumps (Json.mkObj [("commit", .null), ("plan_revision", .str revision)]))
             return
+          if ← returnedUnchanged run (← stateOf run) then
+            IO.println (dumps (Json.mkObj [("commit", .null)]))
+            return
           IO.println (dumps (← recordDeliveredUnit run))
           return
       IO.println (dumps (Json.mkObj ([("skipped", Json.str "repository uses its existing delivery path")]
@@ -1979,6 +2028,9 @@ def execute (operation : String) : IO Unit := do
     if (step.splitOn ":").contains "git-commit-execute" && hasTaskList state then
       if let some revision ← releasedRevision run then
         IO.println (dumps (Json.mkObj [("commit", .null), ("plan_revision", .str revision)]))
+        return
+      if ← returnedUnchanged run state then
+        IO.println (dumps (Json.mkObj [("commit", .null)]))
         return
       let message ← messageOf file
       if message.isEmpty then

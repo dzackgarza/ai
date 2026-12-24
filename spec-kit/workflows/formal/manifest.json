@@ -1,6 +1,6 @@
 {
   "generated": {
-    "spec-kit/workflows/formal/Assurance.md": "6652f18d6b66df6c1d7a61bc3adc6f68c68b882ea93554e0e0fe58efad8b45c8",
+    "spec-kit/workflows/formal/Assurance.md": "0fbdae76d43b932503a39b6576c296ac3d424a37d0850ab98ea59e136a4c58c1",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla": "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
   "installed": {
@@ -116,7 +116,7 @@
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
-    "Assurance.lean": "b2fa60a146320da4e78ace580831d097caa19efbe477cc08a0aa344cb1f7bfd4",
+    "Assurance.lean": "19d18a7898c2dcbfbda01a40f51fabad1b28aad3fe0ff5739ce461b9485480a5",
     "Author.lean": "6bb2ee625011cebd3d85d432e96a149336310bc44eba1bdc78d34a3b4730d37b",
     "Collect.lean": "a86ec28bcf01a17b571d8a41d17d9e526fcb45aaa7995755347ad2dcf7cf5793",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
@@ -215,13 +215,13 @@
     "Research.lean": "e25ea5620d0a71f8627602a3532de9b3c3aba8935fcb014dae5cdcee81223bf6",
     "ResearchReview.lean": "a4cc6db2d2805c6c3524c0f621d70ed6a31a2b8dcd6ddfaf8325e6fa29a136af",
     "Returns.lean": "dfa21e2d43d02a33c445e4d416fb535817dbb7630cfd57c8d807e5d833f23e61",
-    "SpeckitAllocate.lean": "b6be7f1436344ede7ac6e07b7c6025626ff03e69574b30549f6294b6843f89c3",
+    "SpeckitAllocate.lean": "9daca034d264ed93c86c498fcf8cc770bf66c6de2eb21fde978f2aa78751085a",
     "SpeckitBase.lean": "39c8c5c5343901110040285c977a0e7931d2f2917fbe30b62d57a771f239b564",
     "SpeckitLanes.lean": "a61d4faad0b6516718990a481d86fb67f8f2f6325b74cf6759b0e81dd234f488",
-    "SpeckitMain.lean": "9127f19a2045f0996cc968e09b31a3a6dc2650ca64610cb473a5b416c5b08759",
+    "SpeckitMain.lean": "ff1160524ffba67457715a025a7913b8ce0e35a5213c120a11a2b92533509093",
     "SpeckitOrder.lean": "4d6823f4d21f1d110922152f1b89eb43bbef870ee6e8ffe70c7f141a28da9865",
-    "SpeckitStart.lean": "d68fc74fe2e09bad719178e5145c658cc38738d0e0995489b4b43bb559fd305e",
-    "Stage.lean": "495d1a6aa656da2e3d0a329fb9771d0a63657e16b48bd3a744e20166d381ebba",
+    "SpeckitStart.lean": "bd53e2d0045011dc818c0613895f0a6aa575bceb317dce34a3f0072965611df0",
+    "Stage.lean": "e75e1221c213df068d27ab5cbe1ab04944de8d05c1de254f950f84d59046ea21",
     "Successor.lean": "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean": "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
     "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",

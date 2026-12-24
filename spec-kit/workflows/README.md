@@ -216,7 +216,8 @@ on it, and the long tail comes last. A milestone that a person cannot inspect,
 or one that shows nothing about the purpose of the work, is a planning defect.
 
 `speckit-flow next` reports `over_budget` when the bound unit has used more
-time than its budget. The implementer then submits `task_too_large`
+time than its budget, including the hours of an earlier binding of the same
+tasks that a [planning revision](#planning-revision) released. The implementer then submits `task_too_large`
 ([Task decomposition](#task-decomposition)). An overrun of a milestone's total
 sends the rest of that milestone back to planning. Neither budget grows during
 execution.
@@ -242,6 +243,33 @@ run's assigned tasks are checked, the commission that admitted them admits
 this returned unit. A run that states no tasks takes its assigned tasks from
 that commission, and admits only a unit that its own latest contribution
 review returned, before any unit lands after that review.
+
+A run can come back to `execute` when all its assigned tasks are checked. A
+correction then goes into a returned unit, as above. If there is nothing to
+change, advance with `executed`: the commit step makes no commit, and the run
+goes on to `converge` and the next review.
+
+##### Planning revision
+
+A bound unit keeps the paths, the budget and the tasks that the plan had when
+it was bound, so that the worker cannot widen its own work. When the plan is
+wrong, the feature's planner corrects it on `main` in a commit of its own, and
+an independent reviewer approves that commit. Update the checkout, unstage the
+unit's paths, and record the correction in the run:
+
+```sh
+speckit-flow advance RUN_ID OCCURRENCE task_done --plan-revision SHA --authority LOCATOR
+speckit-flow bind RUN_ID
+```
+
+`SHA` is the planner's commit and `LOCATOR` is the place of its approval. Use
+`executed` instead of `task_done` when no assigned task is left unchecked. The
+first command releases the old binding without a commit, and the second one
+binds the corrected record. The work in the working tree stays, and so do the
+hours already used. If the commit of the unit was already refused, record the
+correction with `speckit-flow resume RUN_ID --plan-revision SHA --authority LOCATOR`.
+The run then stands at `converge`; answer `tasks_appended` to return to
+`execute`, and bind. An unchanged record is not released.
 
 The agent stages its changes and its
 task checkboxes and lists its files in `commit-paths.txt`. Alternatively,
