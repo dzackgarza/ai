@@ -12,16 +12,9 @@ from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 HOOKS = REPOSITORY / "hooks"
-POLICY = "spec-kit/workflows/README.md"
-RULES = (
-    "One focused case",
-    "Smallest specimen first",
-    "Full suites last",
-    "No larger limit",
-    "No division of one run",
-    "No polling",
-    "Unavoidable builds",
-)
+POLICY = "docs/feedback-loops.md"
+ADDRESS = f"https://raw.githubusercontent.com/dzackgarza/ai/main/{POLICY}"
+STOPPED = f"\nStopped: this command is too long for a feedback loop. Read {ADDRESS} before the next command.\n"
 SHORT = {"command_limit_seconds": 2, "command_limit_build_seconds": 6}
 
 
@@ -65,29 +58,13 @@ class CommandLimitTest(unittest.TestCase):
     def alive(self, seconds: str) -> bool:
         return subprocess.run(["pgrep", "-f", f"^sleep {seconds}$"], capture_output=True).returncode == 0
 
-    def assert_explains_and_names_the_policy(self, output: str) -> None:
-        self.assertRegex(output, r"(?s)\nWhy: \S.*\nNext: \S.*\nPolicy, with the reason for each rule: ")
-        address = re.search(rf"https://github\.com/dzackgarza/ai/blob/main/{re.escape(POLICY)}#(\S+)", output)
-        self.assertIsNotNone(address, output)
-        self.assertIn("specs/000-feedback-loop/spec.md", output)
-        read = re.search(r"curl -fsSL https://raw\.githubusercontent\.com/dzackgarza/ai/main/(\S+) \| (sed .+)", output)
-        self.assertIsNotNone(read, output)
-        with (REPOSITORY / read[1]).open() as policy:
-            section = subprocess.run(["bash", "-c", read[2]], stdin=policy, capture_output=True, text=True, check=True)
-        heading, _, rules = section.stdout.partition("\n")
-        self.assertEqual(heading.removeprefix("### ").lower().replace(" ", "-"), address[1])
-        explained = {}
-        for paragraph in rules.strip().split("\n\n"):
-            if name := re.match(r"\*\*(.+?)\.\*\*", paragraph):
-                explained[name[1]] = "\nWhy: " in paragraph
-        self.assertEqual(explained, dict.fromkeys(RULES, True))
+    def test_the_address_in_the_messages_is_the_policy(self) -> None:
+        self.assertTrue((REPOSITORY / POLICY).read_text().startswith("# Feedback loops\n"))
 
     def test_a_long_command_and_its_children_are_ended_and_the_agent_is_told(self) -> None:
         code, output, seconds = self.run_command("echo started; (sleep 31.1; echo survived) & sleep 31.2; echo survived")
         self.assertEqual(code, -signal.SIGTERM)
-        self.assertIn("started\n\nThis command reached the 2-second limit", output)
-        self.assertNotIn("survived", output)
-        self.assert_explains_and_names_the_policy(output)
+        self.assertEqual(output, f"started\n{STOPPED}")
         self.assertLess(seconds, 4)
         self.assertFalse(self.alive("31.1") or self.alive("31.2"))
 
@@ -115,14 +92,11 @@ class CommandLimitTest(unittest.TestCase):
     def test_a_listed_build_has_the_longer_limit(self) -> None:
         code, output, _ = self.run_command("long_build lake update; echo built $?; sleep 33.2; echo survived")
         self.assertEqual(code, -signal.SIGTERM)
-        self.assertIn("built 3\n\nThis command reached the 2-second limit", output)
-        self.assertNotIn("survived", output)
+        self.assertEqual(output, f"built 3\n{STOPPED}")
 
     def test_other_commands_are_refused_the_longer_limit(self) -> None:
         code, output, _ = self.run_command("long_build sleep 33.1")
-        self.assertEqual(code, 2)
-        self.assertIn("\nlake update\n", output)
-        self.assert_explains_and_names_the_policy(output)
+        self.assertEqual((code, output), (2, f"long_build does not cover this command. Read {ADDRESS}.\n"))
 
 
 if __name__ == "__main__":
