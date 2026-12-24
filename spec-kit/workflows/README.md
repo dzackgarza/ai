@@ -1845,6 +1845,18 @@ repository. Another repository needs three things: a `units.yml` workflow that r
 repository's name, and an entry in `SETTINGS` that says how a workspace is made. A unit marked
 `Role: review` is left out, because no command decides whether a judgment is right.
 
+New units come from a program too, because the statements of a planned task are fixed and only
+their proofs need an agent. At the root of a built checkout of lean-categories,
+
+    open_units_cut.py specs/FEATURE/records/MILESTONE.md TASK [--fields FILE] --write
+
+([scripts/open_units_cut.py](../../scripts/open_units_cut.py)) writes the definitions that the
+section gives in full, and for each statement one record and one entry in `tasks.md`. Lean says
+which statements it accepts, which are on main already and which rest on which. A statement that
+cannot be cut stands in the task's section with its reason. A value that the section leaves open is
+one of the reasons: whoever plans the feature gives it there, because a value that an agent picks
+to finish a unit would become the definition for everything after it.
+
 `just openmath-cycle-on` makes a host run a pass every 15 minutes, after
 `just openmath-cycle-check` has tried what the pass needs: GitHub, the
 `openmath-status` sign-in and the systemd units. `just openmath-cycle-off`

@@ -95,6 +95,7 @@ jobs:
               test_openmath_cycle_reap
               test_openmath_disk_due
               test_open_units_check
+              test_open_units_cut
               test_observed_claims
               test_portfolio_cycle
               test_repository_issue_cycle
