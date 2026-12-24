@@ -134,6 +134,36 @@ class ObservedClaimsTest(unittest.TestCase):
             self.assertEqual(seen.returncode, 1, failing)
         self.assertIn("must succeed", seen.stderr)
 
+    def regression(self, chosen):
+        run = self.work / ".specify/workflows/runs" / RUN
+        state = json.loads((run / "state.json").read_text())
+        state["step_results"] = {step: {"output": {"choice": choice}} for step, choice in chosen.items()}
+        (run / "state.json").write_text(json.dumps(state))
+        return run / "commit-message.txt"
+
+    def test_the_failing_test_of_a_defect_is_run_before_the_correction(self):
+        message = self.regression({"reproduce": "red_verified"})
+        self.assertIn("No commit names the failing test", self.observe("reproduced").stderr)
+        cases = {"grep -q green made.txt": 0, "true": 1, "absent-program": 1, "timeout 0.1 sleep 5": 1}
+        for command, status in cases.items():
+            message.write_text(f"Show the defect\n\nRegression: {command}\n")
+            seen = self.observe("reproduced")
+            self.assertEqual(seen.returncode, status, command + seen.stderr)
+        self.assertIn("exit status 124", seen.stderr)
+
+    def test_the_test_that_showed_the_defect_succeeds_at_the_end(self):
+        self.git("commit", "-q", "--allow-empty", "-m", "Show the defect\n\nRegression: grep -q green made.txt")
+        self.assertEqual(self.observe("reproduced").returncode, 0)
+        red = {"reproduce": "red_verified"}
+        self.regression({**red, "execute": "executed"})
+        self.assertIn("must succeed now", self.observe("accepted").stderr)
+        self.regression({**red, "execute": "task_done"})
+        self.assertEqual(self.observe("accepted").returncode, 0)
+        (self.work / "made.txt").write_text("green\n")
+        self.regression({**red, "execute": "executed"})
+        seen = self.observe("accepted")
+        self.assertEqual(json.loads(seen.stdout)["corrected"]["command"], "grep -q green made.txt", seen.stderr)
+
     def test_a_plan_whose_acceptance_reads_the_commit_is_refused(self):
         self.bound("```console\n$ git show :made.txt\n```\nHEAD moves.")
         record = self.work / ".specify/workflows/runs" / RUN / "state.json"

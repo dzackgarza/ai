@@ -3660,7 +3660,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("reproduce", state["gate"]["step_id"].split(":"), state)
         (self.workspace / "regression.txt").write_text("red\n")
         self.git("add", "regression.txt")
-        (run / "commit-message.txt").write_text("Reproduce the fixture defect\n")
+        (run / "commit-message.txt").write_text(
+            "Reproduce the fixture defect\n\nRegression: grep -q green regression.txt\n"
+        )
         result, state = self.flow(
             "advance", state["run_id"], state["occurrence_id"], "red_verified"
         )
@@ -3739,7 +3741,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(focused.stdout.strip(), "focused assertion ran")
         (self.workspace / "regression.txt").write_text("red\n")
         self.git("add", "regression.txt")
-        (run / "commit-message.txt").write_text("Reproduce the fixture defect\n")
+        (run / "commit-message.txt").write_text(
+            "Reproduce the fixture defect\n\nRegression: grep -q green regression.txt\n"
+        )
         result, state = self.flow(
             "advance", state["run_id"], state["occurrence_id"], "red_verified"
         )

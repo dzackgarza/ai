@@ -2,8 +2,8 @@
 
 [breaches.tsv](../../spec-kit/workflows/breaches.tsv) lists each point at which a workflow breaks one of
 the [laws](../../docs/workflow-laws.md). The build computes it. This page puts each of its
-328 breaches into exactly one group by what closes it, so that a change is aimed at the cause and
-nobody writes two repairs for one cause. It was made from the list at `a637be18`. A row that is no longer
+323 breaches into exactly one group by what closes it, so that a change is aimed at the cause and
+nobody writes two repairs for one cause. It was made from the list at `c3a97161`. A row that is no longer
 in `breaches.tsv` is closed.
 
 A breach is closed when the workflow changed. A new name for a gate or a result, a claim declared as
@@ -22,7 +22,7 @@ forms, group A first, because D, E and most of I read what it files.
 | D. The end of another run, reported by the agent | 8 | yes |
 | E. An exception or a permission that the one who gains from it takes | 28 | yes |
 | F. A program step already looks at it, and the declaration says that none does | 32 | no |
-| G. A claim that a program can compute | 32 | no |
+| G. A claim that a program can compute | 27 | no |
 | H. A statement that no program observes | 46 | yes |
 | I. A file on the record that an agent writes | 57 | with its content |
 
@@ -159,8 +159,7 @@ Who: Repair units, one for each line of the table. They do not need the clerk's 
 | drive-agent | launch | `launched` (L5 L10) |
 | drive-agent | await | `session_ended` (L5 L10) |
 | hourly-github-implementation | execute | `delivery.json` (L18) |
-| openmath-orchestrator | act | `acted` (L17) |
-| owner-sdd | reproduce | `red_verified` (L5 L10); `red_committed` (L5 L10); `already_fixed` (L5 L10) |
+| owner-sdd | reproduce | `already_fixed` (L5 L10) |
 | owner-sdd | execute | `executed` (L5 L10) |
 | research-plan | design | `submitted` (L5 L10); `commits.txt` (L18) |
 | research-plan | specify | `submitted` (L5 L10); `commits.txt` (L18) |
@@ -172,11 +171,10 @@ Who: Repair units, one for each line of the table. They do not need the clerk's 
 
 | Claim | How the program computes it |
 | --- | --- |
-| `red_verified`, `red_committed`, `already_fixed` (`owner-sdd`, `reproduce`) | The agent submits the one test command. The program runs it: on the commit before the correction it must fail, and for `already_fixed` it must pass now. This is the comparison that `flow observe accepted` makes for a planned command, so extend that function and do not write a second one. |
+| `already_fixed` (`owner-sdd`, `reproduce`) | The program runs a red test itself (`flow observe reproduced`) and runs it again at `executed`. For a defect that is repaired already no commit names the test. `speckit-flow advance` takes the command as an argument, and the same step runs it; it must succeed. |
 | `submitted` with `commits.txt` (`research-plan`, `research-task`) | `flow review capture` records the starting revision. The program lists the commits from there to the candidate and no longer reads the file. Commits of other agents that are already on the remote's main are left out by that fact, and the reviewer sees which ones were left out. The function is `scopedCandidate` in `ResearchReview.lean`, which belongs to the program around the clerk: agree the change with its owner. |
 | `completion.txt`, `delivery.json` | The program asks the remote whether the commit is on main, or which pull request has this head. `flow observe delivered` does the first. |
 | `executed` (`owner-sdd`) | The program reads whether the list has an open unit left. The ticks count once the step that ran the unit's acceptance sets them. |
-| `acted` (`openmath-orchestrator`) | The gate asks the agent to run one generated script. A shell step runs it, and the gate and the brief go. |
 | `launched`, `session_ended` (`drive-agent`) | The program reads the worker engine's own log: that a first turn exists, and how the session ended. |
 
 ## H. A statement that no program observes

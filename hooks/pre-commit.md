@@ -7,7 +7,8 @@ Read the repository's `AGENTS.md` (for chat-on-steroids, **Workflow-owned Git
 checkpoints**) and [Native Git checkpoints](../spec-kit/workflows/README.md#native-git-checkpoints).
 Stage only the current committable work unit and advance its native stage.
 For a new defect reproduction, stage the failing regression and select
-`red_verified`; the native workflow makes the red commit. A repository that is
+`red_verified`; the native workflow runs the test that the commit message names
+(`Regression: COMMAND`) and makes the red commit. A repository that is
 not yet enrolled is a defect: enroll it (`git config speckit.nativeGit true`)
 and align its justfile and hooks, as `AGENTS.global.md` *Git delivery* states.
 

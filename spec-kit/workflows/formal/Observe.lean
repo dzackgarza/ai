@@ -6,7 +6,7 @@ the agent, and the step after it reads the repository. A step here prints what i
 where the claim does not hold, so that the run cannot go on with the claim alone.
 
 An observer reads only what a commit or a remote holds. A file that the agent leaves for the
-observer proves nothing.
+observer proves nothing. The message of the next commit names only the command to run.
 -/
 
 namespace OpenMath.Observe
@@ -208,16 +208,59 @@ def performed (block : List Demand) : IO (List (Nat × List String)) := do
   let (found, held) := (out.stdout.splitOn "\n").foldl step ([], ([] : List String))
   return found ++ (if found.length < block.length then [(out.exitCode.toNat, held)] else [])
 
+/-- The command of a defect's failing test, from the message of the commit that brings the test. -/
+def regressionOf (message : String) : Option String :=
+  (lines message).findSome? fun line => (after "Regression: " (strip line)).bind (filled ∘ strip)
+
+/-- A failing test must have run: the shell answers 126 or 127 for a command that it cannot start, and
+`timeout` answers 124 for one that did not finish. -/
+def failed (code : Nat) : Bool := code != 0 && ![124, 126, 127].contains code
+
+/-- The regression that the message of the next commit names, or else the newest one that is committed. -/
+def regression (run : String) : IO (Option String) := do
+  let message := runs / run / "commit-message.txt"
+  if ← message.pathExists then
+    if let some next := regressionOf (← IO.FS.readFile message) then return some next
+  return regressionOf (← git ["log", "-1", "--format=%B", "--grep=^Regression: "])
+
+def witnessed (command : String) (holds : Nat → Bool) (want : String) : IO Json := do
+  let some (code, printed) := (← performed [⟨command, []⟩]).head?
+    | throw (IO.userError s!"`{command}` did not run.")
+  IO.eprintln s!"$ {command}\n{"\n".intercalate printed}\nexit status {code}"
+  if !holds code then throw (IO.userError s!"The regression `{command}` ended with exit status {code}. {want}")
+  return Json.mkObj [("command", .str command), ("status", toJson code)]
+
+/-- The agent says that a test shows the defect: the program runs it before the correction. -/
+def reproduced (run : String) : IO Json := do
+  let some command ← regression run
+    | throw (IO.userError ("No commit names the failing test. Write the one command that runs it as the line "
+        ++ s!"`Regression: COMMAND` in the message of its commit and run speckit-flow resume {run}."))
+  return Json.mkObj [("reproduced", ← witnessed command failed
+    ("A test that shows the defect runs and fails before the correction. Correct the test or the command, "
+      ++ s!"stage the correction and run speckit-flow resume {run}."))]
+
+def choiceOf (state : Json) (step : String) : Json :=
+  get (get (get (get state "step_results") step) "output") "choice"
+
+/-- The whole work of a defect is done only when the test that showed the defect succeeds. -/
+def corrected (run : String) (state : Json) : IO Json := do
+  if choiceOf state "execute" != .str "executed"
+      || !["red_verified", "red_committed"].contains (text (choiceOf state "reproduce")) then return .null
+  let some command := regressionOf (← git ["log", "-1", "--format=%B", "--grep=^Regression: "]) | return .null
+  witnessed command (· == 0) ("The test that showed the defect must succeed now. Correct the unit, stage the "
+    ++ s!"correction and run speckit-flow resume {run}.")
+
 /-- The agent says that the bound unit is done: the acceptance that planning committed is carried out.
 A task whose acceptance shows no command is named in the result, so that its reviewer knows. -/
 def accepted (run : String) : IO Json := do
   let state ← stateOf run
+  let corrected ← corrected run state
   let some binding ← boundRecord run
     | if hasTaskList state then
-        return Json.mkObj [("accepted", .null), ("reason", .str "no unit is bound; the commit step reads the task list")]
-      return Json.mkObj [("accepted", .null), ("reason", .str "the run has no task list; its reviewer judges the work")]
+        return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str "no unit is bound; the commit step reads the task list")]
+      return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str "the run has no task list; its reviewer judges the work")]
   if let some revision ← releasedRevision run (some binding) then
-    return Json.mkObj [("accepted", .null), ("reason", .str s!"the plan of {revision} released the unit")]
+    return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str s!"the plan of {revision} released the unit")]
   let list ← git ["show", "HEAD:" ++ text (get binding "feature") ++ "/tasks.md"]
   let mut seen : List (String × Json) := []
   for task in Reap.names (get binding "tasks") do
@@ -232,7 +275,7 @@ def accepted (run : String) : IO Json := do
             ++ s!"\nThe output is above. Correct the unit, stage the correction and run speckit-flow resume {run}. "
             ++ "When the acceptance itself is wrong, its planner corrects it (runbook, Planning revision)."))
     seen := seen ++ [(task, toJson (blocks.flatten.map (·.command)))]
-  return Json.mkObj [("accepted", Json.mkObj seen)]
+  return Json.mkObj [("accepted", Json.mkObj seen), ("corrected", corrected)]
 
 /-- A command that reads `HEAD` cannot be part of an acceptance: the unit is examined before its commit. -/
 def early (list : String) : List String :=
@@ -264,7 +307,8 @@ def run (arguments : List String) : IO Json := do
   | ["published"] => published
   | ["accepted"] => accepted name
   | ["planned"] => planned name
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned")
+  | ["reproduced"] => reproduced name
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with

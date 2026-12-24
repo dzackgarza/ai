@@ -152,8 +152,6 @@ L5	owner-sdd	intake	design-source	breach
 L5	owner-sdd	intake	source	breach	
 L5	owner-sdd	intake	diagnose	breach	
 L5	owner-sdd	authorization	implement	breach	
-L5	owner-sdd	reproduce	red_verified	breach	
-L5	owner-sdd	reproduce	red_committed	breach	
 L5	owner-sdd	reproduce	already_fixed	breach	
 L5	owner-sdd	product-ideation	framed	breach	
 L5	owner-sdd	interaction-design	proposed	breach	
@@ -187,9 +185,9 @@ L9	owner-sdd	audit-contribution	review	breach
 L10	owner-sdd	intake	feature	unjudged	
 L10	owner-sdd	intake	revise	unjudged	
 L10	owner-sdd	authorization	plan_only	unjudged	
-L10	owner-sdd	reproduce	red_verified	breach	
-L10	owner-sdd	reproduce	red_committed	breach	
 L10	owner-sdd	reproduce	already_fixed	breach	
+L10	owner-sdd	reproduce	red_verified	unjudged	witness-regression
+L10	owner-sdd	reproduce	red_committed	unjudged	witness-regression
 L10	owner-sdd	reproduce	prepare_focused	unjudged	
 L10	owner-sdd	product-ideation	framed	breach	
 L10	owner-sdd	interaction-design	proposed	breach	
@@ -240,6 +238,7 @@ L18	owner-sdd	intake	request.md	breach
 L18	owner-sdd	intake	intake.json	breach	
 L18	owner-sdd	intake	commit-message.txt	unjudged	
 L18	owner-sdd	intake	commit-paths.txt	unjudged	
+L18	owner-sdd	reproduce	commit-message.txt	unjudged	
 L18	owner-sdd	product-ideation	product-design.md	breach	
 L18	owner-sdd	interaction-design	product-design.md	breach	
 L18	owner-sdd	review-product-design	design-review-N.md	breach	

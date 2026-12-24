@@ -58,7 +58,10 @@ commits and pushes. The agent stages only its attributable paths and puts the
 ordinary commit message in the run directory's `commit-message.txt`, then
 advances the actual author stage. For a newly reproduced defect select
 `red_verified`; the graph commits and publishes the red checkpoint before
-implementation. Subsequent writing/implementation checkpoints and the
+implementation. The message of that commit names the one command that runs the
+failing test, as the line `Regression: COMMAND`. The graph runs the command
+before the correction, where it must fail, and again at `executed`, where it
+must succeed: a red state that only its author reports proves nothing. Subsequent writing/implementation checkpoints and the
 independently accepted final contribution use the same native shell steps.
 The native commit step records the actual SHA, tree and parent as its JSON
 output. At a push checkpoint the step fetches the owned `main`. When it

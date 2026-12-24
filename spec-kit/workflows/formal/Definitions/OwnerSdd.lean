@@ -71,9 +71,10 @@ def workflow : Workflow := {
           first := "red_verified",
           alternatives := ["red_committed", "already_fixed", "prepare_focused"],
           conduct := {
-            outcomes := [.claim "red_verified", .claim "red_committed", .claim "already_fixed",
-              .route "prepare_focused"] },
-          brief := .text ("Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify the intended failure. In a repository using native Git stages, stage the red proof and select red_verified; the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed. Existing independently verified red evidence may be reused. For an already repaired report, verify historical reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure. If not reproduced, continue investigating; do not move on merely because a test is green. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-reproduce; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a red result.")
+            outcomes := [.shown "red_verified" "witness-regression", .shown "red_committed" "witness-regression",
+              .claim "already_fixed", .route "prepare_focused"],
+            uses := ["commit-message.txt"] },
+          brief := .text ("Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify the intended failure. In a repository using native Git stages, stage the red proof and select red_verified; the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed. Write the one command that runs the test as a line of its own in the message of the commit that brings the test (commit-message.txt in the run directory, or your own red commit): `Regression: COMMAND`. The program runs this command now, and it must fail; it runs the same command when you say that the whole work is executed, and it must succeed then. A test that is committed already is used when its commit has that line. For an already repaired report, verify historical reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure. If not reproduced, continue investigating; do not move on merely because a test is green. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-reproduce; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a red result.")
         },
         .branch "prepare-if-requested-reproduce" (condition! "{{ steps.reproduce.output.choice == 'prepare_focused' }}") [
           .shell "prepare-focused-reproduce" {
@@ -86,6 +87,16 @@ def workflow : Workflow := {
           }
         ] []
       ],
+      .branch "witness-if-red" (condition! "{{ steps.reproduce.output.choice == 'red_verified' or steps.reproduce.output.choice == 'red_committed' }}") [
+        .shell "witness-regression" {
+          json := true,
+          timeout := some 1800,
+          env := [
+            ("SPECKIT_GIT_RUN", "{{ context.run_id }}")
+          ],
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe reproduced"
+        }
+      ] [],
       .branch "git-after-reproduce" (condition! "{{ steps.reproduce.output.choice == 'red_verified' }}") [
         .shell "git-commit-reproduce" {
           json := true,
