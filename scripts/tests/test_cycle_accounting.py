@@ -77,6 +77,47 @@ class AccountingTest(unittest.TestCase):
             refused = subprocess.run([str(FLOW), "account-cycle", scratch], capture_output=True, text=True)
             self.assertEqual((refused.returncode, refused.stderr.strip()), (1, "Recovery coverage"))
 
+    def test_a_cycle_of_waits_is_refused_after_its_account_is_written(self):
+        waits = {
+            run: {**{key: value for key, value in row.items() if key != "delivery"},
+                  "wait": {"kind": "dependency", "operation": "read input", "evidence": "missing"}}
+            for run, row in self.results.items()
+        }
+        lanes = {PROJECT: {"lanes": {".": [{
+            "run_id": "one", "state": "blocked", "updated": "2026-12-01T00:00:00+00:00", "work_unit": "a:T001"}]}}}
+        with tempfile.TemporaryDirectory() as scratch:
+            runs = Path(scratch)
+            for index, status in enumerate(("completed", "running")):
+                run = runs / f"0000000{index}"
+                run.mkdir()
+                (run / "openmath-lanes.json").write_text(json.dumps(lanes))
+                (run / "state.json").write_text(json.dumps({
+                    "run_id": run.name, "workflow_id": "openmath-orchestrator", "status": status,
+                    "created_at": f"2026-12-20T0{index}:00:00+00:00", "updated_at": f"2026-12-20T0{index}:00:00+00:00",
+                    "step_results": {"check-returns": {"status": "completed", "output": {"data": waits}}}}))
+            (run / "plan.json").write_text(json.dumps({"decisions": self.decisions}))
+            (run / "facts.json").write_text(json.dumps(self.facts))
+            stalled = subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)
+            self.assertEqual(stalled.returncode, 1, stalled.stdout)
+            self.assertIn("Stalled cycle", stalled.stderr)
+            self.assertLessEqual(set(self.decisions), set(json.loads((run / "continuations.json").read_text())))
+            lanes[PROJECT]["lanes"]["."][0]["updated"] = "2026-12-20T00:30:00+00:00"
+            (run / "openmath-lanes.json").write_text(json.dumps(lanes))
+            advanced = subprocess.run([str(FLOW), "account-cycle", run], capture_output=True, text=True)
+            self.assertEqual(advanced.returncode, 0, advanced.stderr)
+
+    def test_the_monitor_result_is_a_native_run_outside_the_fleet(self):
+        self.decisions["monitor"] = {
+            "key": "monitor", "repository": "dzackgarza/ai", "checkout": ".", "kind": "work", "work": "repair"}
+        with self.assertRaises(ValueError):
+            self.evaluate()
+        work = {"monitor": {"outcome": "done", "evidence": "a note"}}
+        with self.assertRaisesRegex(ValueError, "native run"):
+            self.account({"decisions": self.decisions}, self.facts, {}, work, self.results)
+        work["monitor"]["evidence"] = "/repo/.specify/workflows/runs/aaaa1111/state.json"
+        account = self.account({"decisions": self.decisions}, self.facts, {}, work, self.results)
+        self.assertEqual(account["monitor"]["outcome"], "performed")
+
     def test_stale_and_borrowed_evidence(self):
         for k in ("work_unit", "holder", "step", "updated", "repository", "checkout", "delivery"):
             with self.subTest(k=k), patch.dict(self.results["two"], {k: "id/one"}):

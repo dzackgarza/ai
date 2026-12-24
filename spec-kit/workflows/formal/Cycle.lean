@@ -76,6 +76,8 @@ def require (ok : Bool) (detail : String) : Except String Unit :=
 
 def sameSet (a b : List String) : Bool := a.all b.contains && b.all a.contains
 
+def supervision : String := "monitor"
+
 def timer := "openmath-cycle.timer"
 
 def settle (facts work returns : Json) (lanes results : List (String × Json))
@@ -89,7 +91,7 @@ def settle (facts work returns : Json) (lanes results : List (String × Json))
   let known := match (get facts "repositories").getObjVal? (text repo) with
     | .ok _ => true
     | .error _ => false
-  require (known && get decision "key" == .str key && repo == get lane "repository")
+  require ((known || key == supervision) && get decision "key" == .str key && repo == get lane "repository")
     s!"Changed decision {key}"
   let (outcome, proof) ← match action with
     | .wait => do
@@ -101,6 +103,9 @@ def settle (facts work returns : Json) (lanes results : List (String × Json))
       let done := get proof "outcome" == .str "done"
       require ((done || get proof "outcome" == .str "obstacle") && !blank (text (get proof "evidence")))
         s!"Invalid host result {key}"
+      require (key != supervision || !done
+          || ((text (get proof "evidence")).splitOn "/.specify/workflows/runs/").length > 1)
+        "Name the native run that answers the monitor"
       pure (if done then .performed else .obstacle, proof)
     | .recover => do
       let proof := get returns (text (get lane "run_id"))
@@ -146,7 +151,8 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
     if truthy (get repo "issue") || truthy (get repo "repair") || truthy (get repo "head")
         || get repo "allocation" != .str "not_ready" then
       require (assigned.contains (.str name)) s!"Unaccounted repository {name}"
-  let active : List String := (decisions.filter fun (_, d) => get d "kind" != .str "wait").map
+  let active : List String := (decisions.filter fun (key, d) =>
+      key != supervision && get d "kind" != .str "wait").map
     fun (_, d) => (get d "repository").compress
   require (decide active.Nodup) "Multiple active decisions for one repository"
   require (lanes.all fun (key, _) => (decisions.lookup key).isSome) "A run has no current disposition"
@@ -183,6 +189,35 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
 def account (input : Json) : Except String Json := do
   let (subjects, returns, record) ← collect input
   if accounted subjects returns then return record else throw "Unbound return"
+
+def moves (record : Json) : Bool :=
+  let proof := get record "evidence"
+  let wait := if truthy (get proof "wait") then get proof "wait" else proof
+  [Json.str "delivered", .str "performed"].contains (get record "outcome")
+    || (get record "outcome" == .str "paused"
+      && [Json.str "owner_pause", .str "pause", .str "active_writer"].contains (get wait "kind"))
+
+def progressed (advanced : Bool) (record : Json) : Bool :=
+  advanced || (entries record).any fun (_, row) => moves row
+
+def conclude (advanced : Bool) (input : Json) : Except String Json := do
+  let record ← account input
+  if progressed advanced record then return record
+  else throw "Stalled cycle: no lane advanced, no remedy was commissioned and no owner decision is recorded"
+
+theorem concluded_progress {advanced : Bool} {input record : Json}
+    (ok : conclude advanced input = .ok record) :
+    account input = .ok record ∧ progressed advanced record = true := by
+  unfold conclude at ok
+  cases found : account input with
+  | error message => simp [found, bind, Except.bind] at ok
+  | ok value =>
+    simp only [found, bind, Except.bind] at ok
+    split at ok
+    · rename_i holds
+      simp only [pure, Except.pure, Except.ok.injEq] at ok
+      exact ⟨by rw [ok], by rw [← ok]; exact holds⟩
+    · simp [throw, throwThe, MonadExceptOf.throw] at ok
 
 theorem account_accounted {input record : Json} (ok : account input = .ok record) :
     ∃ subjects returns, collect input = .ok (subjects, returns, record) ∧

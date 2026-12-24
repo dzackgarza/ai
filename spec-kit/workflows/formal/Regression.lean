@@ -36,6 +36,8 @@ def main : IO Unit := do
   bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .text "speckit-flow start --workflow review"}]}
   bad {ex with steps := [.gate "c" {verdict := "judge_result", first := "done", brief := .start "here " "review" " now"}]}
   bad {ex with steps := [.shell "s" {run := "echo test", env := [("A","a"), ("A","b")]}]}
+  for run in ["if true; then echo a; fi", "case a in a) echo a ;; esac", "echo a || echo b"] do
+    bad {ex with steps := [.shell "s" {run := run}]}
   bad {ex with steps := [.branch "b" ⟨"{{ inputs.request == 'abc' }}", .eq "inputs.request" "xyz"⟩ [.halt "d" "halt"] []]}
   bad {ex with steps := [.halt "d" "quote'bad"]}
   let before := {ex with steps := [.branch "b" (condition! "{{ steps.bind-review.output.data.flag == true }}")

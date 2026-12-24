@@ -71,6 +71,9 @@ def catalog : List (String × Workflow) := [
   ("WorkflowDesign", Definitions.WorkflowDesign.workflow),
   ("Writing", Definitions.Writing.workflow)]
 
+theorem successors_admitted :
+    catalog.all (fun entry => (entry.2.inputs.map Input.key).contains "supersedes") = true := by decide
+
 def extra : List (String × Extension.Program) := [
   ("Branch", Extensions.Branch.program),
   ("Campaign", Extensions.Campaign.program),
@@ -262,15 +265,28 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
       ("spec-kit/workflows/formal/manifest.json", staged / "manifest.json")]).map fun (target, file) =>
         (repo / target, file)
 
+def drifts (found : Option ByteArray) (wanted : ByteArray) : Bool := found != some wanted
+
+def permitted (write : Bool) (changed : List String) : Option String :=
+  if !write && !changed.isEmpty then some s!"Run just generate-workflows. Drift in {", ".intercalate changed}" else none
+
+theorem check_exact {changed : List String} (ok : permitted false changed = none) : changed = [] := by
+  cases changed with
+  | nil => rfl
+  | cons => simp [permitted] at ok
+
+theorem drift_found {found : Option ByteArray} {wanted : ByteArray} (stable : drifts found wanted = false) :
+    found = some wanted := by
+  simpa [drifts] using stable
+
 def publish (repo : System.FilePath) (files : List (System.FilePath × System.FilePath)) (write : Bool) : IO Unit := do
   let mut changed : List (System.FilePath × ByteArray) := []
   for (target, file) in files do
     let wanted ← IO.FS.readBinFile file
-    if !(← target.pathExists) then changed := changed ++ [(target, wanted)]
-    else if (← IO.FS.readBinFile target) != wanted then changed := changed ++ [(target, wanted)]
-  if !write && !changed.isEmpty then
-    throw (IO.userError
-      s!"Run just generate-workflows. Drift in {", ".intercalate (changed.map fun (target, _) => target.toString)}")
+    let found ← if ← target.pathExists then some <$> IO.FS.readBinFile target else pure none
+    if drifts found wanted then changed := changed ++ [(target, wanted)]
+  if let some reason := permitted write (changed.map fun (target, _) => target.toString) then
+    throw (IO.userError reason)
   for (target, wanted) in changed do
     if let some parent := target.parent then IO.FS.createDirAll parent
     let unfinished := System.FilePath.mk (target.toString ++ ".generating")

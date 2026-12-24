@@ -878,7 +878,7 @@ check-allocator-model:
     done
     exit $status
 
-[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator Prerequisite and Research pass; negative controls must fail.")]
+[doc("Model-check the orchestration decision procedure with TLC: Decision, HoldDecision, Orchestrator, Prerequisite, Research and DeadHold pass; negative controls must fail.")]
 check-orchestrator-model:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -888,12 +888,13 @@ check-orchestrator-model:
     meta=$(mktemp -d)
     trap 'trash "$meta"' EXIT
     status=0
-    for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0; do
-        IFS=: read -r cfg expected <<< "$row"
+    for row in Decision:0 Research:0 OldResearch:12 OldDecision:12 HoldDecision:0 Orchestrator:0 FixedPriority:13 PerCheckout:12 Prerequisite:0 \
+        DeadHold:0:DeadHold SuppressedDisk:13:DeadHold ExhaustionOnly:13:DeadHold; do
+        IFS=: read -r cfg expected module <<< "$row"
         code=0
         started=$SECONDS
         java -Xmx512m -XX:+UseParallelGC -cp "$jar" tlc2.TLC -workers 1 -fp 0 -seed 0 \
-            -metadir "$meta/$cfg" -config "$cfg.cfg" Orchestrator.tla > "$meta/$cfg.txt" 2>&1 || code=$?
+            -metadir "$meta/$cfg" -config "$cfg.cfg" "${module:-Orchestrator}.tla" > "$meta/$cfg.txt" 2>&1 || code=$?
         echo "$cfg: exit $code, expected $expected, $((SECONDS - started))s"
         if [ "$code" != "$expected" ]; then
             cat "$meta/$cfg.txt"

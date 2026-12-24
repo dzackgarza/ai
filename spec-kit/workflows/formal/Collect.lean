@@ -488,6 +488,21 @@ def due (fleet : Json) : IO (List Json) := do
     found := found ++ [Json.mkObj [("target", target), ("line", line)]]
   return found
 
+def monitored (run : System.FilePath) (fleet : Json) (now : Int) : IO (List Json) := do
+  let lanes ← Monitor.read fleet
+  let mut history : List (List Monitor.Lane) := []
+  let earlier ← Collect.history run "openmath-lanes.json"
+  for directory in earlier.take Monitor.repeats do
+    history := history ++ [← Monitor.read (← load (directory / "openmath-lanes.json"))]
+  let stall ← match earlier, history with
+    | last :: _, after :: before :: _ => do
+      let account := last / "continuations.json"
+      if ← account.pathExists then
+        pure (Monitor.cycleStall (last.fileName.getD "") before after (← load account))
+      else pure []
+    | _, _ => pure []
+  return Monitor.findings Monitor.bound now Monitor.repeats history lanes ++ stall
+
 def collect (run : System.FilePath) : IO Unit := do
   let fleet ← load (run / "openmath-lanes.json")
   let base := observe fleet (← load (run / "allocations.json")) (← load (run / "meter.json"))
@@ -498,7 +513,7 @@ def collect (run : System.FilePath) : IO Unit := do
   let now ← epoch #[]
   let measured := times.any fun time => now - time < 86400
   let candidates ← if !measured && (repairs lanes).isEmpty then due (roster fleet lanes) else pure []
-  let stopped := Monitor.violations Monitor.bound now (← Monitor.read fleet)
+  let stopped ← monitored run fleet now
   let observed := (((base.setObjVal! "pending_receipts" (← pending run)).setObjVal! "recurring"
     (← recurring run)).setObjVal! "maintenance" (maintenance lanes measured candidates)).setObjVal! "monitor"
     (toJson stopped)
@@ -512,6 +527,8 @@ def collect (run : System.FilePath) : IO Unit := do
 def main : List String → IO UInt32
   | ["collect", run] => guarded (collect run)
   | ["pending", run] => guarded do IO.println (← pending run).compress
+  | ["monitor", run] => guarded do
+    IO.println (toJson (← monitored run (← load (System.FilePath.mk run / "openmath-lanes.json")) (← epoch #[]))).compress
   | ["recurring", run] => guarded do IO.println (← recurring run).compress
   | ["disk-due", snapshot] => guarded do
     for candidate in ← due (← load snapshot) do

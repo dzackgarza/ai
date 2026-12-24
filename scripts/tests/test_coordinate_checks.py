@@ -52,6 +52,30 @@ class CoordinateChecksTest(unittest.TestCase):
         capacity = {"status": "completed", "output": {"data": {"open": {"fixture/project": "not ready"}}}}
         return self.state("cccc", workflow_id="coordinate-workstream", status="running", step_results={"check-capacity": capacity})
 
+    def test_two_wakes_with_the_same_unmet_outcome_select_the_design_route(self):
+        def wake(run, hour, holds, **steps):
+            data = {"check-capacity": {"status": "completed", "output": {"data": {"open": {"14bb1eab": holds}}}}}
+            self.state(run, workflow_id="coordinate-workstream", created_at=f"2026-12-20T{hour:02d}:00:00+00:00",
+                       inputs={"work_unit": f"fleet:{run}"}, step_results={**data, **steps})
+
+        def stuck():
+            done = self.coordinate("outcome", "cccc")
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return json.loads(done.stdout)
+
+        self.state("cccc", workflow_id="coordinate-workstream", inputs={"work_unit": "fleet:now"})
+        self.assertFalse(stuck()["stuck"])
+        wake("aaaa", 1, "blocked")
+        self.assertFalse(stuck()["stuck"])
+        wake("bbbb", 2, "blocked")
+        found = stuck()
+        self.assertEqual((found["stuck"], found["keys"]), (True, ["14bb1eab"]))
+        self.assertIn("workflow-design route", found["report"])
+        wake("dddd", 3, "running")
+        self.assertFalse(stuck()["stuck"])
+        wake("eeee", 4, "running", **{"use-workflow": {"status": "completed"}})
+        self.assertFalse(stuck()["stuck"])
+
     def test_uptake_needs_a_recovery_line_for_an_open_key(self):
         (self.pending() / "work.md").write_text("No link.\n")
         checked = self.coordinate("uptake", "cccc")

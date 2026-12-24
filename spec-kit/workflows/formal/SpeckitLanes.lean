@@ -1,3 +1,4 @@
+import Successor
 import SpeckitBase
 import Ordered
 
@@ -115,7 +116,7 @@ def recordRefusal (start : Start) (reason : String) : IO Unit := do
     ("reason", .str reason), ("time", .str (← now))]
   IO.FS.writeFile path (spaced 1 0 (known.mergeObj (Json.mkObj [(identity, entry)])) ++ "\n")
 
-def handoverLimit : Nat := 2
+def handoverLimit : Nat := Successor.limit
 
 def assignmentLine (holder : String) : String :=
   s!"The orchestration cycle hands this run to {holder}. Do the pending stage now, without a confirmation from anyone, and " ++

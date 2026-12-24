@@ -5,10 +5,11 @@ namespace OpenMath.Definitions.WorkflowDesign
 def workflow : Workflow := {
   id := "workflow-design",
   name := "Design and improve a recurring workflow",
-  version := "1.4.1",
+  version := "1.4.2",
   description := "Ground a workflow intervention in recorded cases and check delivery against its agreed scope.",
   inputs := [
     .required "work_unit",
+    .optional "supersedes",
     .optional "resume_context" "work.md",
     .optional "block_reason",
     .optional "block_resolution",

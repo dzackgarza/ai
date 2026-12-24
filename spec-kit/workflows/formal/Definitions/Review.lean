@@ -5,10 +5,11 @@ namespace OpenMath.Definitions.Review
 def workflow : Workflow := {
   id := "review",
   name := "Independent review of one frozen request",
-  version := "1.0.1",
+  version := "1.0.2",
   description := "A fresh agent judges one frozen review request against the registered policies and writes the verdict into the request directory.",
   inputs := [
     .required "work_unit",
+    .optional "supersedes",
     .required "request",
     .optional "reconstruct_result",
     .optional "judge_result"

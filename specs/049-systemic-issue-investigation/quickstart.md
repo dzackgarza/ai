@@ -36,19 +36,15 @@ FOCUS_TIMEOUT="${FOCUS_TIMEOUT:-60}"
 
 ## 1. Type-model prerequisite
 
-**Before:** `contracts/systemic_investigation_types.py` defines the owned sums and boundaries but no production behavior.
+**Before:** [`Contract.lean`](../../spec-kit/workflows/formal/Contract.lean) states the owned records and boundaries.
 
 **Action (focused):**
 
 ```bash
-just mypy --python-executable opencode/.venv/bin/python \
-  --strict --no-incremental \
-  specs/049-systemic-issue-investigation/contracts/systemic_investigation_types.py
-focus t001-strict-models just test-native-operations \
-  NativeOperationTypeTest.test_strict_models_reject_illegal_states
+cd spec-kit/workflows/formal && lake build Contract Investigation Occurrence
 ```
 
-**After:** Exit zero reports no issues. `Any`, casts, unchecked domain payloads and same-run causal review are not available to the implementation.
+**After:** Exit zero. The build checks the records and their theorems, and same-run causal review is refused (`review_user_refused`).
 
 ## 2. Causal positive, F2 control and false-label negative
 

@@ -301,7 +301,6 @@ def main : List String → IO UInt32
   | ["observe", run] => reported "observe" (observed run)
   | ["prepare-review", run, request] => reported "prepare-review" (prepare run request)
   | ["assess", run, request] => reported "assess" (assess run request)
-  | ["seal", run] => reported "seal" (close run)
   | ["verify", run] => reported "verify" (verify run)
   | ["invalidate", run] => reported "invalidate" (invalidate run)
   | ["sealed", path] => reported "sealed" (discard <| intact path)

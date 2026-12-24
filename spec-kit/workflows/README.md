@@ -491,7 +491,11 @@ and select the authoritative run ID explicitly.
 
 The `intake` gate of `owner-sdd.yml` defines the routes and selects one from
 the actual requirements and current evidence. The graph selects the stages of
-each route. The gate messages state the obligations of each stage, including
+each route. Before the gate advances, record the observations in `intake.json`
+of the run directory, with the fields that the gate message names.
+[Intake.lean](formal/Intake.lean) computes the route from them, and
+`speckit-flow advance` refuses a missing record or another route. The gate
+messages state the obligations of each stage, including
 the bug route's reproduction before correction and the reuse of verified
 evidence. A pure question is not an execution assignment (see
 `AGENTS.global.md`). On the planning routes, the `authorization` gate
@@ -602,7 +606,10 @@ not predicate inputs.
 
 The typed predicate admits only the exact F1 question and F2 edit records. Every
 other case is predicate-unsettled. `commission-owner` seals a typed commission for
-the exact owner, assignment, route and delivery. The `investigation-loop` of
+the exact owner, assignment, route and delivery. `flow investigation seal` refuses
+a delivery that the commission's checkout does not admit: `native-main` with its
+remote where `speckit.nativeGit` is set, otherwise `existing-workflow-delivery`
+with the repair workflow. The `investigation-loop` of
 `systemic-investigation.yml` sets the order of the stages: the independent causal
 assessment of a predicate-unsettled case before any commission, `diagnosis-only`
 delivery without a product edit, enforcement verification after delivery, and
@@ -937,10 +944,11 @@ the last three returns to execution, and `delivery-not-complete` fails the run
 after 10 passes without verified delivery. The gate messages state the
 obligations of each stage.
 
-**Loop bound procedure.** A run that failed at a loop bound, or whose native
-step failed again at two consecutive resumes (state `stuck`), retains its work
-unit and evidence. After diagnosing and correcting the cause of
-nonconvergence, explicitly continue the same assignment with
+**Successor procedure.** [Successor.lean](formal/Successor.lean) decides which
+stopped run admits a successor, for every shared workflow, and proves that each
+stopped run reaches one. A refused start names the command that continues the
+run. The run retains its work unit and evidence. After diagnosing and correcting
+the cause of the stop, continue the same assignment with
 `speckit-flow start --workflow WORKFLOW --supersede FAILED_RUN_ID WORK_UNIT`
 using the predecessor's exact identity and workflow. Ordinary `start` returns
 the existing run; `next FAILED_RUN_ID` resolves to its linked successor. Do not
@@ -1646,7 +1654,14 @@ when the corresponding directory is absent. `select-lane`
 ([formal/Orchestrator.lean](formal/Orchestrator.lean)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
 with at most one action per repository. All other open occurrences retain
-their identity and disposition. Command receipts release the recovery steps.
+their identity and disposition. [Monitor.lean](formal/Monitor.lean) states the
+violations of the progress properties. `collect` records them in `facts.json`,
+and each one enters the decision `monitor` of `dzackgarza/ai`, which is separate
+from the action of a repository. `cycle-action-evidence` accepts that decision
+only with the native run that answers it, and fails a cycle that advances no lane,
+commissions no remedy and records no owner decision. A coordinator wake reads the
+same violations, and `flow coordinate outcome RUN` sends the coordination procedure
+to `workflow-design` when two consecutive wakes record the same unmet outcome. Command receipts release the recovery steps.
 The separate `host-work` gate follows recovery and requires a result with
 evidence for every host operation before the cycle can finish. Held runs take the same form: `recover` asks
 what the holder's return achieved, the obstacle, the next source and the files
@@ -2869,17 +2884,19 @@ adequate local responses. An unavailable provider, a nonreturning checker
 and the truth of the underlying research remain external obligations.
 
 The generated [round model](openmath-cycle/OrderedSystem.tla) uses the
-same admission, service and resume predicates as the emitted Python.
+same admission, service and resume predicates as the Lean programs.
 Its finite fault scenarios complement the general Lean proofs. The
 [allocator](allocator/AllocatorProof.tla) has separate TLAPS obligations.
 [Orchestrator.tla](openmath-cycle/Orchestrator.tla) imports the generated
 round directly. Its configurations test local routing and the original
-failures of omission, starvation and multiple agents in one repository. The production
-policy has no age queue or shared numerical ceiling.
+failures of omission, starvation and multiple agents in one repository.
+[DeadHold.tla](openmath-cycle/DeadHold.tla) models the hold, its remedy and the
+monitor. Its configurations `SuppressedDisk.cfg` and `ExhaustionOnly.cfg` encode
+two former rules and must give a counterexample. `just check-orchestrator-model`
+runs both models. The production policy has no age queue or shared numerical ceiling.
 
-The manifest checks the workflow documents, generated guards, order scan,
-adapter sources and proofs together. The release gate detects drift. It
-does not certify every Python operation or authenticate the external
-events. The integrated `Discharge.step` theorem applies to a run supplied
+The manifest checks the workflow documents, generated guards, order scan
+and proofs together. The release gate detects drift. It
+does not authenticate the external events. The integrated `Discharge.step` theorem applies to a run supplied
 with those observations. Native actions use the emitted projections and
 their own provider checks.

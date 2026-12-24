@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from intake_fixture import observe_route
 from pathlib import Path
 
 import yaml
@@ -313,6 +314,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         ).stdout.strip()
 
     def flow(self, *args):
+        observe_route(self.workspace, args)
         result = subprocess.run(
             ["speckit-flow", *args],
             cwd=self.workspace,
@@ -548,6 +550,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         frozen_dir = self.workspace / "commission-lifecycle"
         frozen_dir.mkdir()
         (frozen_dir / "git-stage.py").symlink_to(HELPER)
+        (frozen_dir / "formal").symlink_to(HELPER.parent / "formal")
 
         def guard(step):
             return {
@@ -691,6 +694,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         frozen_dir = self.workspace / "frozen-workflow"
         frozen_dir.mkdir()
         (frozen_dir / "git-stage.py").symlink_to(HELPER)
+        (frozen_dir / "formal").symlink_to(HELPER.parent / "formal")
         frozen = frozen_dir / "owner-sdd.yml"
         frozen.write_text(yaml.safe_dump(definition))
         issue = "dzackgarza/fixture#1"
@@ -900,11 +904,31 @@ class TaskBoundCommitTest(unittest.TestCase):
         frozen_dir = self.workspace / "frozen-workflow"
         frozen_dir.mkdir()
         (frozen_dir / "git-stage.py").symlink_to(HELPER)
+        (frozen_dir / "formal").symlink_to(HELPER.parent / "formal")
         frozen = frozen_dir / "writing.yml"
         frozen.write_text(yaml.safe_dump(definition))
         issue = "dzackgarza/fixture#1"
         feature = "specs/001-fixture"
         unit = f"{feature}:T002:first/card.md"
+        path = self.workspace / feature / "tasks.md"
+        plan = self.workspace / feature / "plan.md"
+        card = self.workspace / "first/card.md"
+        card.parent.mkdir()
+        card.write_text("# Card\n")
+        plan.write_text("Use the `writing` workflow with public source extensions .md\n")
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(card), str(plan))
+        self.git("commit", "-qm", "Add the card")
+        path.write_text(
+            "# Work unit [#1](https://github.com/dzackgarza/fixture/issues/1)\n\n"
+            f"BASE: `{self.git('rev-parse', 'HEAD')}`\n\n"
+            "- [x] T001 Write first/a.txt\n"
+            "- [ ] T002 Correct all 1 public source artifacts under `first` "
+            "from `first/card.md` through `first/card.md` inclusive at BASE\n"
+        )
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Land the first unit")
+        self.env.pop("SPECKIT_TRIVIAL")
         issue_investigation, _ = self.commission(
             issue,
             workflow="source-transfer",
@@ -1349,7 +1373,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             "advance", run.name, state["occurrence_id"], "executed"
         )
         self.assertEqual(result.returncode, 1, state)
-        self.assertIn("009-service/tasks.md:T001", self.step_error(run))
+        self.assertIn("009-service/tasks.md:T001", result.stderr)
         self.assertEqual(json.loads((run / "binding.json").read_text()), unit)
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
 
@@ -1403,7 +1427,7 @@ class TaskBoundCommitTest(unittest.TestCase):
                 ),
                 ["T001", "T002"],
             ),
-            (TASKS.replace("- [ ] T002", "- [x] T002"), ["T001", "T002"]),
+            (TASKS.replace("- [ ] T002", "- [x] T002"), ["Checked after an unfinished task", "T002"]),
             (TASKS.replace("Unit 2: T002", "Unit 2: T003"), ["T002", "T003"]),
             (TASKS.replace('["T001"]', '["T001", "T001"]'), ["T001", "T002"]),
             (TASKS.replace('["T001"]', '["T099"]'), ["T002", "T099"]),
@@ -2833,6 +2857,28 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
             self.git("rev-parse", "HEAD"),
         )
+
+    def test_a_landed_unit_prepares_from_the_task_list_at_the_head(self):
+        path = self.workspace / "specs/003-preparation/tasks.md"
+        corrected = path.read_text()
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        path.write_text(corrected.replace("Focused preparation: just _prepare-focused\n", ""))
+        self.git("commit", "-qm", "Plan without a preparation", str(path))
+        self.git("push", "-q", "origin", "main")
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.native_run("specs/003-preparation")
+        result, binding = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(binding["tasks"], ["T001"])
+        path.write_text(corrected.replace("- [ ] T001", "- [x] T001"))
+        self.git("commit", "-qm", "Correct and land the bound unit", str(path))
+        self.env.pop("SPECKIT_TRIVIAL")
+        _, state = self.flow("next", run.name)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "prepare_focused")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        attempt = json.loads((run / "focused-preparation.jsonl").read_text())
+        self.assertEqual((attempt["command"], attempt["exit_code"]), (["just", "_prepare-focused"], 0))
 
     def test_bug_route_prepares_focused_tests_before_its_red_proof(self):
         self.commission(

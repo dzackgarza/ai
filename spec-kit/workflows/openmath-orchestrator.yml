@@ -1,10 +1,9 @@
-schema_version: '1.0'
+schema_version: "1.0"
 workflow:
   id: openmath-orchestrator
   name: OpenMath orchestration cycle
-  version: 7.0.1
-  description: Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute
-    every lane's and every held run's action deterministically and take all actions of the cycle together.
+  version: 7.1.0
+  description: Collect each lane's plain fields, ask the agent the typed questions that need its reading, compute every lane's and every held run's action deterministically and take all actions of the cycle together.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -13,210 +12,209 @@ inputs:
     required: true
   supersedes:
     type: string
-    default: ''
+    default: ""
   block_reason:
     type: string
-    default: ''
+    default: ""
   block_resolution:
     type: string
-    default: ''
+    default: ""
   recover_result:
     type: string
-    default: ''
+    default: ""
   answer_result:
     type: string
-    default: ''
+    default: ""
   act_result:
     type: string
-    default: ''
+    default: ""
   host_result:
     type: string
-    default: ''
+    default: ""
 steps:
-- id: agents
-  type: shell
-  strict: true
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator stop'
-- id: collect
-  type: shell
-  strict: true
-  timeout: 900
-  output_format: json
-  env:
-    RUN: '{{ context.run_id }}'
-  run: |-
-    set -eu
-    run=".specify/workflows/runs/$RUN"
-    [ -f "$run/openmath-lanes.json" ] || "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" lanes > "$run/openmath-lanes.json"
-    [ -f "$run/allocations.json" ] || "$HOME/ai/scripts/speckit-flow" allocate --lanes "$run/openmath-lanes.json" > /dev/null
-    openmath-status meter > "$run/meter.json"
-    openmath-status vm agents --json > "$run/agents.json"
-    openmath-status vm resources --json > "$run/resources.json"
-    "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator collect "$run"
-- id: questionnaire
-  type: if
-  condition: '{{ steps.collect.output.data.ask == ''yes'' }}'
-  then:
-  - id: answer
-    type: gate
-    verdict_input: answer_result
-    message: |-
-      Read the complete questions.json for this run. The list below groups questions by the first word of subject when several groups exist. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
-
-      Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.
-
-      Each file maps applicable question IDs to `{"value": VALUE, "evidence": "LOCATOR"}`. Use booleans for bool, listed options for enum and nonempty strings for locator and text. Cite a file and line, issue comment URL or chat turn. Omit inapplicable answers. Check the evidence. The native step validates all groups together and writes answers.json. On error have the responsible reader correct only its file, then run `speckit-flow resume {{ context.run_id }}`. Never reuse another cycle's answers.
-
-      {{ steps.collect.output.data.questionnaire }}
-
-      answered: answers.d covers every applicable question exactly once.
-    options:
-    - answered
-    - reject
-    on_reject: retry
-  - id: check-answers
+  - id: agents
     type: shell
     strict: true
     output_format: json
-    env:
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator answers ".specify/workflows/runs/$RUN"'
-- id: select-lane
-  type: shell
-  strict: true
-  output_format: json
-  env:
-    RUN: '{{ context.run_id }}'
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator decide ".specify/workflows/runs/$RUN"'
-- id: lane-actions
-  type: if
-  condition: '{{ steps.select-lane.output.data.has_commands == ''yes'' }}'
-  then:
-  - id: act
-    type: gate
-    verdict_input: act_result
-    message: |-
-      The select-lane step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.
-
-      {{ steps.select-lane.output.data.listing }}
-
-      acted: actions.sh has recorded the command receipts. Advance immediately so held runs can continue. The host-work gate owns all work.json entries.
-    options:
-    - acted
-    - reject
-    on_reject: retry
-  - id: check-actions
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator stop'
+  - id: collect
     type: shell
     strict: true
+    timeout: 900
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator command-receipts ".specify/workflows/runs/$RUN"'
-- id: inspect-holds
-  type: shell
-  strict: true
-  output_format: json
-  env:
-    CYCLE: '{{ context.run_id }}'
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator inspect-holds "$CYCLE"'
-- id: stalled-assignments
-  type: if
-  condition: '{{ steps.inspect-holds.output.data.due == ''yes'' }}'
-  then:
-  - id: ask-holds
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator holds ".specify/workflows/runs/$RUN"'
-  - id: recover-questions
+    run: |-
+      set -eu
+      run=".specify/workflows/runs/$RUN"
+      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator snapshot "$run"
+      openmath-status meter > "$run/meter.json"
+      openmath-status vm agents --json > "$run/agents.json"
+      openmath-status vm resources --json > "$run/resources.json"
+      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator collect "$run"
+  - id: questionnaire
     type: if
-    condition: '{{ steps.ask-holds.output.data.ask == ''yes'' }}'
+    condition: '{{ steps.collect.output.data.ask == ''yes'' }}'
     then:
-    - id: recover
-      type: gate
-      verdict_input: recover_result
-      message: |-
-        Read the complete recover-questions.json for the held runs in inspect-holds of this cycle's state.json. The list below groups questions by the first word of subject when several groups exist. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
+      - id: answer
+        type: gate
+        verdict_input: answer_result
+        message: |-
+          Read the complete questions.json for this run. The list below groups questions by the first word of subject when several groups exist. You choose no action: the select-lane step computes every lane's action, the daily disk pass and its chat from these answers and the plain fields of the snapshot. Read the lane's block, run directory, owning issue and the holder's chat as each question needs, with `openmath-status log` and `openmath-status files get` for the worker side, and the disk measurement in the snapshot for the disk pass. Do not send anything.
 
-        Read the exact holder's latest return, its native occurrence and source with `openmath-status log` and `openmath-status files get`. Use the actual issue and approved task order. A delivery receipt establishes transport only: inspect-holds gives since_delivery, and unchanged means the native run did not move after the last delivery. An idle chat's last tool call without its result leaves that operation unresolved; inspect the original output path, run and job. A status read or repeated plan is a status-only return; acknowledgement, dispatch and swarm labels establish nothing. A changed source that compiled still needs its export, independent review and publication.
+          Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.
 
-        If research_operation is present, distinguish the holder's own unfinished assignment from a missing input. Check the live source and assignment again. Classify a concrete change or check by its result, and a report without either as status-only. A difficult proof within the assignment does not require a new source authority. Name the next consumer of the last checked result and the library result or source argument to reuse. Respect the boundary between defining a statement and proving it.
+          Each file maps applicable question IDs to `{"value": VALUE, "evidence": "LOCATOR"}`. Use booleans for bool, listed options for enum and nonempty strings for locator and text. Cite a file and line, issue comment URL or chat turn. Omit inapplicable answers. Check the evidence. The native step validates all groups together and writes answers.json. On error have the responsible reader correct only its file, then run `speckit-flow resume {{ context.run_id }}`. Never reuse another cycle's answers.
 
-        For the next source, name the exact first source and declaration, the next consuming declaration after a partial result, or for a wrong premise the owning issue correction, the primary source locator and the distinction to test in the actual target. For a missing definition name the fully qualified declaration with its module, source, Lean type and consuming expression. Missing definitions go to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Never clear a worker block. A completed download alone does not establish a usable toolchain. For a blocked maintenance run, only the shared environment owner's provider check, printed for this run and provider UID, establishes the prerequisite; host checks and inventory do not.
+          {{ steps.collect.output.data.questionnaire }}
 
-        Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/recover-questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `recover-answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.
-
-        Each file maps applicable question IDs to `{"value": VALUE, "evidence": "LOCATOR"}`. Use booleans for bool, listed options for enum and nonempty strings for locator and text. Cite a file and line, issue comment URL or chat turn. Omit inapplicable answers. Check the evidence. The native step validates all groups together and writes recover-answers.json. On error have the responsible reader correct only its file, then run `speckit-flow resume {{ context.run_id }}`. Never reuse another cycle's answers.
-
-        {{ steps.ask-holds.output.data.questionnaire }}
-
-        answered: recover-answers.d covers every applicable question exactly once.
-      options:
-      - answered
-      - reject
-      on_reject: retry
-  - id: compose
+          answered: answers.d covers every applicable question exactly once.
+        options:
+          - answered
+          - reject
+        on_reject: retry
+      - id: check-answers
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator answers ".specify/workflows/runs/$RUN"'
+  - id: select-lane
     type: shell
     strict: true
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator compose ".specify/workflows/runs/$RUN"'
-  - id: check-dispatch
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator decide ".specify/workflows/runs/$RUN"'
+  - id: lane-actions
+    type: if
+    condition: '{{ steps.select-lane.output.data.has_commands == ''yes'' }}'
+    then:
+      - id: act
+        type: gate
+        verdict_input: act_result
+        message: |-
+          The select-lane step computed these actions from the snapshot and your answers. Run `bash .specify/workflows/runs/{{ context.run_id }}/actions.sh` once. It runs each command below in order, skips a command whose earlier run succeeded, and records each output and exit status under receipts/ in this cycle's run directory. Exit status 3 of `openmath-status say --if-idle` means the chat became busy before delivery; that lane waits for the next cycle. Compose no message and send nothing else.
+
+          {{ steps.select-lane.output.data.listing }}
+
+          acted: actions.sh has recorded the command receipts. Advance immediately so held runs can continue. The host-work gate owns all work.json entries.
+        options:
+          - acted
+          - reject
+        on_reject: retry
+      - id: check-actions
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator command-receipts ".specify/workflows/runs/$RUN"'
+  - id: inspect-holds
     type: shell
     strict: true
     output_format: json
     env:
       CYCLE: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator check-dispatch "$CYCLE"'
-  - id: dispatch
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator dispatch ".specify/workflows/runs/$RUN"'
-  - id: check-returns
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator inspect-holds "$CYCLE"'
+  - id: stalled-assignments
+    type: if
+    condition: '{{ steps.inspect-holds.output.data.due == ''yes'' }}'
+    then:
+      - id: ask-holds
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator holds ".specify/workflows/runs/$RUN"'
+      - id: recover-questions
+        type: if
+        condition: '{{ steps.ask-holds.output.data.ask == ''yes'' }}'
+        then:
+          - id: recover
+            type: gate
+            verdict_input: recover_result
+            message: |-
+              Read the complete recover-questions.json for the held runs in inspect-holds of this cycle's state.json. The list below groups questions by the first word of subject when several groups exist. You choose no send and no wait: the compose step computes each run's remedy, wait and recovery.md from your answers and the hold's plain fields, check-dispatch checks them, and dispatch sends them. Read without sending messages or writing to any worker.
+
+              Read the exact holder's latest return, its native occurrence and source with `openmath-status log` and `openmath-status files get`. Use the actual issue and approved task order. A delivery receipt establishes transport only: inspect-holds gives since_delivery, and unchanged means the native run did not move after the last delivery. An idle chat's last tool call without its result leaves that operation unresolved; inspect the original output path, run and job. A status read or repeated plan is a status-only return; acknowledgement, dispatch and swarm labels establish nothing. A changed source that compiled still needs its export, independent review and publication.
+
+              If research_operation is present, distinguish the holder's own unfinished assignment from a missing input. Check the live source and assignment again. Classify a concrete change or check by its result, and a report without either as status-only. A difficult proof within the assignment does not require a new source authority. Name the next consumer of the last checked result and the library result or source argument to reuse. Respect the boundary between defining a statement and proving it.
+
+              For the next source, name the exact first source and declaration, the next consuming declaration after a partial result, or for a wrong premise the owning issue correction, the primary source locator and the distinction to test in the actual target. For a missing definition name the fully qualified declaration with its module, source, Lean type and consuming expression. Missing definitions go to the statement planner, faulty premises to the source authority, tools to the installation owner and unused review receipts to their original consumer. Never clear a worker block. A completed download alone does not establish a usable toolchain. For a blocked maintenance run, only the shared environment owner's provider check, printed for this run and provider UID, establishes the prerequisite; host checks and inventory do not.
+
+              Give each group to a local `general` reader in parallel. Supply this gate's evidence requirements and the exact path `.specify/workflows/runs/{{ context.run_id }}/recover-questions.json`. Each reader filters by the first word of subject, reads the primary evidence, and writes only its own `recover-answers.d/GROUP.json` beside the questions file. Use the group name with slashes replaced by underscores. Include the daily group when listed. Never delegate gate decisions, dispatch, worker edits or research tasks.
+
+              Each file maps applicable question IDs to `{"value": VALUE, "evidence": "LOCATOR"}`. Use booleans for bool, listed options for enum and nonempty strings for locator and text. Cite a file and line, issue comment URL or chat turn. Omit inapplicable answers. Check the evidence. The native step validates all groups together and writes recover-answers.json. On error have the responsible reader correct only its file, then run `speckit-flow resume {{ context.run_id }}`. Never reuse another cycle's answers.
+
+              {{ steps.ask-holds.output.data.questionnaire }}
+
+              answered: recover-answers.d covers every applicable question exactly once.
+            options:
+              - answered
+              - reject
+            on_reject: retry
+      - id: compose
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator compose ".specify/workflows/runs/$RUN"'
+      - id: check-dispatch
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          CYCLE: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator check-dispatch "$CYCLE"'
+      - id: dispatch
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator dispatch ".specify/workflows/runs/$RUN"'
+      - id: check-returns
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          CYCLE: '{{ context.run_id }}'
+          DECISION: '{{ steps.dispatch.output.data.decision }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator check-returns "$CYCLE" "$DECISION"'
+  - id: host-operations
+    type: if
+    condition: '{{ steps.select-lane.output.data.has_work == ''yes'' }}'
+    then:
+      - id: host-work
+        type: gate
+        verdict_input: host_result
+        message: |-
+          The native dispatch steps are finished. Perform the following host operations under their existing authority. Give independent items to local `general` subagents in parallel. Check the named operation at its source. For GitHub evidence use the allowed `gh issue view` with comments or a bounded local reader. Never delegate dispatch, unblocking or research work.
+
+          {{ steps.select-lane.output.data.tasks }}
+
+          One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {"outcome": "done" or "obstacle", "evidence": "LOCATOR"}. When a command receipt is unresolved, include the exact provider_result requested for that cycle, key, command and chat. A missing or ambiguous result is an obstacle. An unavailable capability is an obstacle. Retain any valid results already written for this run.
+
+          recorded: every listed operation has a result and evidence.
+        options:
+          - recorded
+          - reject
+        on_reject: retry
+      - id: check-host-work
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator receipts ".specify/workflows/runs/$RUN"'
+  - id: cycle-action-evidence
     type: shell
     strict: true
     output_format: json
     env:
       CYCLE: '{{ context.run_id }}'
-      DECISION: '{{ steps.dispatch.output.data.decision }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator check-returns "$CYCLE" "$DECISION"'
-- id: host-operations
-  type: if
-  condition: '{{ steps.select-lane.output.data.has_work == ''yes'' }}'
-  then:
-  - id: host-work
-    type: gate
-    verdict_input: host_result
-    message: |-
-      The native dispatch steps are finished. Perform the following host operations under their existing authority. Give independent items to local `general` subagents in parallel. Check the named operation at its source. For GitHub evidence use the allowed `gh issue view` with comments or a bounded local reader. Never delegate dispatch, unblocking or research work.
-
-      {{ steps.select-lane.output.data.tasks }}
-
-      One local writer saves `.specify/workflows/runs/{{ context.run_id }}/work.json` keyed by item ID. Each value is {"outcome": "done" or "obstacle", "evidence": "LOCATOR"}. When a command receipt is unresolved, include the exact provider_result requested for that cycle, key, command and chat. A missing or ambiguous result is an obstacle. An unavailable capability is an obstacle. Retain any valid results already written for this run.
-
-      recorded: every listed operation has a result and evidence.
-    options:
-    - recorded
-    - reject
-    on_reject: retry
-  - id: check-host-work
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      RUN: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" orchestrator receipts ".specify/workflows/runs/$RUN"'
-- id: cycle-action-evidence
-  type: shell
-  strict: true
-  output_format: json
-  env:
-    CYCLE: '{{ context.run_id }}'
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" account-cycle ".specify/workflows/runs/$CYCLE"'
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" account-cycle ".specify/workflows/runs/$CYCLE"'

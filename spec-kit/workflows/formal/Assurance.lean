@@ -10,6 +10,20 @@ import Orchestrator
 import Tasks
 import Discharge
 import Handoffs
+import Monitor
+import Successor
+import Intake
+import SpeckitMain
+import Stage
+import Coordinate
+import Returns
+import Dispatch
+import Reap
+import Driver
+import Research
+import Install
+import Manifest
+import Design
 
 namespace OpenMath.Assurance
 
@@ -19,8 +33,6 @@ structure Finding where
   scope : String
   theorems : List Lean.Name
 
-/-- Historical requirements in audit order. The heading preserves the requirement.
-    The scope states what the cited formal result actually covers. -/
 def register : List Finding := [
   ⟨1, "The first unfinished task governs recovery as well as initial dispatch.",
     "Submission and recovery target the first outstanding item or its prerequisite.",
@@ -332,13 +344,82 @@ def register : List Finding := [
      ``OpenMath.Orchestrator.judged, ``OpenMath.Orchestrator.answered, ``OpenMath.Orchestrator.silent, ``OpenMath.Orchestrator.known]⟩,
   ⟨99, "Progress must hold for each outstanding repository and task, rather than for some enabled action.",
     "Four adequate local rounds settle one ledger. Plan termination requires accepted steps and a finite refusal budget.",
-    [``OpenMath.Supervision.no_starvation, ``OpenMath.Ordered.progress, ``OpenMath.Recovery.revisit_consumer]⟩]
+    [``OpenMath.Supervision.no_starvation, ``OpenMath.Ordered.progress, ``OpenMath.Recovery.revisit_consumer]⟩,
+  ⟨100, "A stopped lane is reported when its hold outlives the bound, and no stopped remedy hides it.",
+    "The monitor reads one lane record and the earlier one. The bound is 24 hours. Requires accurate update times.",
+    [``OpenMath.Monitor.first_violation, ``OpenMath.Monitor.fresh_passes, ``OpenMath.Monitor.stays_dead,
+     ``OpenMath.Monitor.held_still, ``OpenMath.Monitor.stopped_remedy_silent, ``OpenMath.Monitor.answered_moving,
+     ``OpenMath.Monitor.answered_expires, ``OpenMath.Monitor.moving_alive, ``OpenMath.Monitor.unchanged_reported,
+     ``OpenMath.Decide.violation_routed]⟩,
+  ⟨101, "A cycle that advances no lane, commissions no remedy and records no owner decision is not a success.",
+    "The account of the cycle and its conclusion.",
+    [``OpenMath.Cycle.concluded_progress, ``OpenMath.Cycle.account_accounted]⟩,
+  ⟨102, "Every stopped run has a reachable successor.",
+    "A pure total decision on the recorded state, its age and its resumes. Exhaustion is reached after two resumes.",
+    [``OpenMath.Successor.reassignment_total, ``OpenMath.Successor.aborted_supersedes, ``OpenMath.Successor.exhausted_supersedes,
+     ``OpenMath.Successor.resumed_twice, ``OpenMath.Successor.resume_exhausts, ``OpenMath.Successor.block_expires,
+     ``OpenMath.Successor.halted_not_running, ``OpenMath.Successor.refusal_has_path]⟩,
+  ⟨103, "The intake route follows from recorded observations.",
+    "The program computes the route. The author states the observations.",
+    [``OpenMath.Intake.diagnosis_repairs_nothing, ``OpenMath.Intake.defect_reproduced_first, ``OpenMath.Intake.behavior_never_source,
+     ``OpenMath.Intake.analyze_current, ``OpenMath.Intake.unit_uses_artifacts]⟩,
+  ⟨104, "The start and finish of a native run keep the repository order.",
+    "The decisions of the speckit-flow program. Git, itree and the engine supply the facts.",
+    [``OpenMath.Speckit.leading_first, ``OpenMath.Speckit.abandoned_lapses, ``OpenMath.Speckit.held_keeps,
+     ``OpenMath.Speckit.start_unowned, ``OpenMath.Speckit.hand_owned, ``OpenMath.Speckit.executed_complete,
+     ``OpenMath.Speckit.continuation_bound, ``OpenMath.Speckit.guarded_listed]⟩,
+  ⟨105, "A Git checkpoint admits only its own commissioned unit.",
+    "A commission is pending, names this checkout, and has a delivery that this checkout admits when it is sealed.",
+    [``OpenMath.Stage.admits_pending, ``OpenMath.Stage.admits_here, ``OpenMath.Stage.admits_delivery,
+     ``OpenMath.Stage.sealed_admissible, ``OpenMath.Stage.preparation_delivers, ``OpenMath.Stage.milestones_bounded,
+     ``OpenMath.Stage.ownPaths_definitions]⟩,
+  ⟨106, "A causal conclusion needs evidence and an independent review.",
+    "The checks on the recorded investigation. The truth of the evidence remains external.",
+    [``OpenMath.Investigation.foreign_undecided, ``OpenMath.Investigation.own_review_refused, ``OpenMath.Investigation.adverse_unsealable,
+     ``OpenMath.Investigation.passage_starts, ``OpenMath.Contract.review_user_refused]⟩,
+  ⟨107, "An accepted reduction uses only the permitted axioms and leaves no construction uncovered.",
+    "The records of the Lean compiler are inputs.",
+    [``OpenMath.Proof.checked_permitted, ``OpenMath.Proof.uncovered_none]⟩,
+  ⟨108, "A task graph is acyclic, and a decomposition keeps the task that it splits.",
+    "The parsed task documents are inputs.",
+    [``OpenMath.Tasks.acyclic, ``OpenMath.Tasks.sorted_acyclic, ``OpenMath.Tasks.offered_head,
+     ``OpenMath.Tasks.publication_published, ``OpenMath.Tasks.Split.exact, ``OpenMath.Tasks.Split.keeps,
+     ``OpenMath.Tasks.Split.carries, ``OpenMath.Tasks.Split.reviewed_only]⟩,
+  ⟨109, "A coordinator reports a repeated unchanged outcome as stuck and closes only established work.",
+    "The recorded wakes and evidence files are inputs.",
+    [``OpenMath.Coordinate.stuck_repeated, ``OpenMath.Coordinate.one_wake_free, ``OpenMath.Coordinate.started_ready_closed,
+     ``OpenMath.Coordinate.owner_in_runs, ``OpenMath.Coordinate.established_evidence]⟩,
+  ⟨110, "A recovery is sent only through its guard, and an accepted return agrees with its record.",
+    "The provider confirms the delivery.",
+    [``OpenMath.Holds.send_guarded, ``OpenMath.Holds.recovery_available, ``OpenMath.Holds.recovery_new,
+     ``OpenMath.Holds.unsettled_waits, ``OpenMath.Dispatch.matched_holder, ``OpenMath.Dispatch.named_plain,
+     ``OpenMath.Dispatch.snapshot_kept, ``OpenMath.Returns.unchanged_blocked, ``OpenMath.Returns.agrees_intervened]⟩,
+  ⟨111, "An unknown owner is never treated as an absent one.",
+    "The process and session inventories are inputs.",
+    [``OpenMath.Occurrence.unplaced_unknown, ``OpenMath.Occurrence.unowned_unknown, ``OpenMath.Occurrence.unpreserved_source_keeps_migration,
+     ``OpenMath.Reap.paused_not_actionable, ``OpenMath.Reap.resolved_unblocked]⟩,
+  ⟨112, "The cycle driver starts a cycle only from a fresh measurement and keeps each outstanding session.",
+    "The meter and session readings are inputs.",
+    [``OpenMath.Driver.allowed_declared, ``OpenMath.Driver.unobserved_outstanding, ``OpenMath.Driver.held_outstanding,
+     ``OpenMath.Driver.measured_fresh, ``OpenMath.Driver.drained_known]⟩,
+  ⟨113, "A review verdict follows from its findings and the registered policy.",
+    "The reviewer states the findings.",
+    [``OpenMath.Review.mathematical_delivery, ``OpenMath.Review.routed_accepted, ``OpenMath.Review.routed_finding]⟩,
+  ⟨114, "The research extension keeps a blind review blind and stops at its allowance.",
+    "The extension's schemas check the record formats.",
+    [``OpenMath.Research.inside_root, ``OpenMath.Research.scopeChars_bounded, ``OpenMath.Research.spent_unavailable,
+     ``OpenMath.Research.favorable_listed, ``OpenMath.Research.halted_action, ``OpenMath.Research.blind_open,
+     ``OpenMath.Research.dropLast_surface, ``OpenMath.Research.links_checked]⟩,
+  ⟨115, "An installation writes only listed paths, and the installed definitions equal the accepted ones.",
+    "Git and the file system supply the contents. Generate.lean proves the matching property of the generator beside it.",
+    [``OpenMath.Install.scoped_member, ``OpenMath.Install.revised_length, ``OpenMath.Install.mode_kept,
+     ``OpenMath.Install.install_exposed, ``OpenMath.Manifest.verified_exact, ``OpenMath.Design.studied_specs]⟩]
 
 open Lean in
 run_cmd do
-  let expected := (List.range 99).map (· + 1)
+  let expected := (List.range 115).map (· + 1)
   unless register.map Finding.id == expected do
-    throwError "Expected exactly the ordered audit IDs 1 through 99"
+    throwError "Expected exactly the ordered audit IDs 1 through 115"
   let env ← getEnv
   for row in register do
     if row.theorems.isEmpty || row.obligation.trimAscii.isEmpty || row.scope.trimAscii.isEmpty then

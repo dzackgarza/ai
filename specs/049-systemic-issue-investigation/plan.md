@@ -13,7 +13,7 @@ Deliver one native route from issue intake through causal admission, exact owner
 
 The order is strict. Causal/typed admission and commission-aware delegation land before any worker implementation. Detached preflight, effective Orchestrator denials and bounded ownership-aware recovery precede fresh-cycle operation. The two exact unattended roots are migrated before general timer enablement. OpenMath reconciliation reuses its current driver and routes. Scoped installation and original-consumer acceptance finish the bounded contribution.
 
-The type-model prerequisite is [`data-model.md`](data-model.md), including its strict-checked [`contracts/systemic_investigation_types.py`](contracts/systemic_investigation_types.py). [`research.md`](research.md) records native mechanisms, current defects and rejected alternatives. [`quickstart.md`](quickstart.md) fixes original before/action/after acceptance.
+The type-model prerequisite is [`data-model.md`](data-model.md), including its contract [`Contract.lean`](../../spec-kit/workflows/formal/Contract.lean). [`research.md`](research.md) records native mechanisms, current defects and rejected alternatives. [`quickstart.md`](quickstart.md) fixes original before/action/after acceptance.
 
 ## Technical Context
 
@@ -57,8 +57,7 @@ specs/049-systemic-issue-investigation/
 ├── contracts/
 │   ├── causal-admission.md
 │   ├── native-operations.md
-│   ├── cycle-and-migration.md
-│   └── systemic_investigation_types.py
+│   └── cycle-and-migration.md
 └── checklists/
     └── requirements.md
 ```

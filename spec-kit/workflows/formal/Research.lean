@@ -1112,7 +1112,24 @@ def answered (operation : String) (action : IO Json) : IO UInt32 := do
     IO.eprintln (Json.mkObj [("error", toString error), ("operation", operation)]).compress
     return 2
 
+def linkChecks (recorded : Bool) (directory path : String) : List (List String) :=
+  let source := "git+https://github.com/mathlib-initiative/literature-links@v1.0.2"
+  let dashes := String.ofList ['-', '-']
+  if recorded then [[dashes ++ "from", source, "literature-links", "validate", dashes ++ "root", directory, path]] else []
+
+theorem links_checked (recorded : Bool) (directory path : String) :
+    (linkChecks recorded directory path).isEmpty = !recorded := by
+  cases recorded <;> rfl
+
+def links (directory : String) : IO UInt32 := do
+  let path := directory ++ "/literature-links.jsonl"
+  for arguments in linkChecks (← System.FilePath.pathExists path) directory path do
+    let code ← (← IO.Process.spawn { cmd := "uvx", args := arguments.toArray }).wait
+    if code != 0 then return code
+  return 0
+
 def main : List String → IO UInt32
+  | ["links", directory] => links directory
   | ["packet", root] => answered "packet" (packet root)
   | ["inspect", root] => answered "inspect" (inspect root)
   | ["check", root] => answered "check" (check root)

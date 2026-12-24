@@ -243,6 +243,20 @@ def executionOrder (feature taskList : String) (read : String → IO (Option Str
     invalid s!"{source} omits unfinished tasks: {", ".intercalate sorted}"
   return order
 
+def leading (pending expected : List String) : Bool :=
+  !expected.isEmpty && pending.take expected.length == expected
+
+theorem leading_first {pending expected : List String} (ok : leading pending expected = true) :
+    pending.head? = expected.head? ∧ ∃ rest, pending = expected ++ rest := by
+  simp only [leading, Bool.and_eq_true, beq_iff_eq] at ok
+  have joined : pending = expected ++ pending.drop expected.length := by
+    conv => lhs; rw [← List.take_append_drop expected.length pending, ok.2]
+  refine ⟨?_, _, joined⟩
+  rw [joined]
+  cases expected with
+  | nil => simp at ok
+  | cons head tail => rfl
+
 def assignmentError (feature : String) (tasks : List String) (current : String)
     (read : String → IO (Option String)) (completed : Bool := false) : IO String := do
   let work : IO String := do
@@ -252,7 +266,7 @@ def assignmentError (feature : String) (tasks : List String) (current : String)
     let prior := found.map fun (key, done) => (key, if completed && expected.contains key then false else done)
     let first ← orderedHead prior
     let pending := (prior.filter (!·.2)).map (·.1)
-    if expected.isEmpty || first != expected.head? || pending.take expected.length != expected then
+    if first != expected.head? || !leading pending expected then
       return s!"The first unfinished assignment is {named first}, not {quotedList expected}"
     return ""
   match ← work.toBaseIO with
@@ -397,12 +411,24 @@ def readyTasks (repository feature : String) (candidate : Option String := none)
       stop (s!"{feature}/tasks.md at HEAD has no ready unit: " ++ "; ".intercalate (Reap.names (get graph "waiting")))
     return ready.map fun unit => ",".intercalate (Reap.names (get unit "tasks"))
 
+def lapsed (state : String) (holder : Bool) (age : Int) : Bool :=
+  ["paused", "review_issued"].contains state && !holder && decide (Monitor.bound * 1000 < age)
+
+theorem abandoned_lapses {state : String} {age : Int} (paused : ["paused", "review_issued"].contains state = true)
+    (old : Monitor.bound * 1000 < age) : lapsed state false age = true := by
+  simp only [lapsed, paused, old, decide_true, Bool.not_false, Bool.and_self]
+
+theorem held_keeps (state : String) (age : Int) : lapsed state true age = false := by
+  simp [lapsed]
+
 def runHolds (openRuns : List (String × Json)) : IO (List (String × Json) × List Json) := do
   let now ← instant "now"
   let mut unheld : List (String × Json) := []
   for (checkout, entry) in openRuns do
-    if ["paused", "review_issued"].contains (text (get entry "state")) && !Reap.has entry "holder" then
-      if now - (← instant (text (get entry "updated"))) > 86400000 then unheld := unheld ++ [(checkout, entry)]
+    let state := text (get entry "state")
+    if ["paused", "review_issued"].contains state then
+      if lapsed state (Reap.has entry "holder") (now - (← instant (text (get entry "updated")))) then
+        unheld := unheld ++ [(checkout, entry)]
   let held := (openRuns.filter fun pair => !ended.contains (text (get pair.2 "state")) && !unheld.contains pair).map
     fun (checkout, entry) => Json.mkObj (("checkout", Json.str checkout) ::
       (["run_id", "work_unit", "state", "holder", "block"].filterMap fun key =>

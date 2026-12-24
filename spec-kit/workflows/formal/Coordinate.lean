@@ -1,3 +1,4 @@
+import Collect
 import Driver
 import Stage
 import Design
@@ -159,6 +160,52 @@ def returned (cycle : Json) : List (String × Json) :=
   let result := get (get cycle "step_results") "check-returns"
   if get result "status" == .str "completed" then entries (get (get result "output") "data") else []
 
+def measured (state : Json) : List (String × Json) :=
+  let steps := get state "step_results"
+  let data := fun (step : String) => get (get (get steps step) "output") "data"
+  let kept := (entries (get (data "check-capacity") "open")).map fun (key, value) =>
+    (key, match value with
+      | .obj fields => Json.mkObj (fields.toList.filter fun field =>
+          !["cycle", "previous_wait", "previous_delivery"].contains field.1)
+      | other => other)
+  let recovery := get (data "portfolio-cycle") "recovery"
+  kept ++ (["drops", "driverless"].filter fun field => truthy (get recovery field)).map fun field =>
+    (field, get recovery field)
+
+def stuck : List (List (String × Json)) → List String
+  | latest :: prior :: _ => (latest.filter fun item => prior.any (· == item)).map Prod.fst
+  | _ => []
+
+theorem stuck_repeated {latest prior : List (String × Json)} {rest : List (List (String × Json))} {key : String}
+    (found : key ∈ stuck (latest :: prior :: rest)) :
+    ∃ item ∈ latest, item.1 = key ∧ prior.any (· == item) = true := by
+  simp only [stuck, List.mem_map, List.mem_filter] at found
+  obtain ⟨item, ⟨member, same⟩, named⟩ := found
+  exact ⟨item, member, named, same⟩
+
+theorem one_wake_free (wake : List (String × Json)) : stuck [wake] = [] := rfl
+
+def workstream (unit : String) : String := (unit.splitOn ":").headD ""
+
+def redesigned (state : Json) : Bool :=
+  get (get (get state "step_results") "use-workflow") "status" == .str "completed"
+
+def outcome (run : String) : IO Json := do
+  let directory := record run
+  let current ← parsed (directory / "state.json")
+  let unit := workstream (text (get (get current "inputs") "work_unit"))
+  let here ← Driver.resolved directory.toString
+  let mut wakes : List (System.FilePath × Json) := []
+  for other in ← states ".specify/workflows/runs" do
+    if (← Driver.resolved other.1.toString) != here && get other.2 "workflow_id" == .str "coordinate-workstream"
+        && workstream (text (get (get other.2 "inputs") "work_unit")) == unit then wakes := wakes ++ [other]
+  let open_ := ((newest "created_at" wakes).map (·.2)).takeWhile (!redesigned ·)
+  let keys := stuck (open_.map measured)
+  let report := if keys.isEmpty then "" else
+    "The last two wakes of this workstream recorded the same unmet outcome for " ++ ", ".intercalate keys
+      ++ ". That is a violation of the coordination procedure. This wake takes the workflow-design route for the coordination procedure itself.\n\n"
+  return Json.mkObj [("stuck", .bool !keys.isEmpty), ("keys", named keys), ("report", .str report)]
+
 def capacity (run : String) : IO Json := do
   let directory := record run
   let current ← parsed (directory / "state.json")
@@ -213,6 +260,8 @@ def capacity (run : String) : IO Json := do
     for (repository, item) in entries allocations do
       if openAllocation item then
         opened := put opened repository (if has item "reason" then get item "reason" else get item "state")
+    let violations ← Collect.monitored place fleet (← Collect.epoch #[])
+    if !violations.isEmpty then opened := put opened "monitor" (.arr violations.toArray)
     let mut checked : List (String × (String × Json)) := []
     let mut earlier : List (String × Json) := []
     for each in cycles do
@@ -448,10 +497,11 @@ def command : List String → IO Json
   | ["portfolio", unit, run] => portfolio unit run
   | ["existing", run] => existing run
   | ["usable", run] => usable run
+  | ["outcome", run] => outcome run
   | ["capacity", run] => capacity run
   | ["uptake", run] => uptake run
   | ["fulfilled", run] => fulfilled run
-  | _ => refused "usage: flow coordinate portfolio UNIT RUN | existing RUN | usable RUN | capacity RUN | uptake RUN | fulfilled RUN"
+  | _ => refused "usage: flow coordinate portfolio UNIT RUN | existing RUN | usable RUN | outcome RUN | capacity RUN | uptake RUN | fulfilled RUN"
 
 def main (arguments : List String) : IO UInt32 := do
   try

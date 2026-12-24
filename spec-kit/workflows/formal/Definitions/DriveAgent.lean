@@ -5,10 +5,11 @@ namespace OpenMath.Definitions.DriveAgent
 def workflow : Workflow := {
   id := "drive-agent",
   name := "Drive an autonomous worker session",
-  version := "1.2.4",
+  version := "1.2.5",
   description := "Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine session of a worker agent",
   inputs := [
     .required "work_unit" "Stable identity of this driven session",
+    .optional "supersedes",
     .optional "block_reason",
     .optional "block_resolution",
     .optional "ground_result",

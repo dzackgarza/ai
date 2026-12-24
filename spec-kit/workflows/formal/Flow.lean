@@ -78,7 +78,7 @@ def matchesEpoch (input : Json) : Except String Json := do
 def decisions : List (String × (Json → Except String Json)) :=
   [("ordered-head", orderedHead), ("authorized", authorized), ("delivered", delivered),
    ("can-resume", canResume), ("matches-epoch", matchesEpoch),
-   ("account-cycle", Cycle.account),
+   ("account-cycle", fun input => Cycle.conclude (Wire.truthy (Wire.get input "advanced")) input),
   ("ordered-decisions", fun input => .ok (Json.mkObj (Decide.orderedDecisions (Wire.get input "observed")
      (Wire.get input "answers") (Wire.get input "attempts") (Wire.text (Wire.get input "run"))))),
    ("effect-enabled", fun input => .ok (toJson (Decide.effectEnabled (Wire.get input "need")
@@ -125,6 +125,16 @@ def accountCycle (root : System.FilePath) : IO UInt32 := do
     let records := Wire.entries account
     let named := fun (outcomes : List String) => toJson
       ((records.filter fun (_, r) => outcomes.contains (Wire.text (Wire.get r "outcome"))).map Prod.fst)
+    let snapshot := root / "openmath-lanes.json"
+    let advanced ← match ← Collect.history root "openmath-lanes.json" with
+      | last :: _ => do
+        let before ← Monitor.read (← Orchestrator.load (last / "openmath-lanes.json"))
+        let after ← Monitor.read (← Orchestrator.load snapshot)
+        pure !(Monitor.stalled before after)
+      | [] => pure true
+    if let .error stall := Cycle.conclude advanced input then
+      IO.eprintln stall
+      return 1
     IO.println (Json.mkObj [
       ("actions", named ["delivered", "performed"]),
       ("recorded", named ["paused", "obstacle", "unresolved"]),
@@ -160,6 +170,7 @@ def main : List String → IO UInt32
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments
   | "orchestrator" :: arguments => OpenMath.Returns.main arguments
+  | ["investigation", "seal", run] => OpenMath.Investigation.reported "seal" (OpenMath.Stage.close run)
   | "investigation" :: arguments => OpenMath.Investigation.main arguments
   | "occurrence" :: arguments => OpenMath.Occurrence.main arguments
   | "reap" :: arguments => OpenMath.Reap.main arguments

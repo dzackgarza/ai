@@ -25,12 +25,12 @@ def installable : List String :=
    "opencode/scripts/maintenance/openmath-launch.patch", "opencode/scripts/tests/test_opencode_service_startup.py",
    "opencode/scripts/tests/test_rate_limit_fallback.py", "opencode/scripts/tests/test_rate_limit_fallback_runtime.py",
    "opencode/scripts/tests/test_service_environment.py", "scripts/home-clean",
-   "scripts/install-delivered-source", "scripts/native_operations.py",
+   "scripts/install-delivered-source",
    "scripts/openmath-cycle-reap", "scripts/openmath-disk-due",
    "scripts/prepare-tree.sh", "scripts/repository-issue-cycle-reap",
    "scripts/speckit-flow", "scripts/systemic_investigation.py",
    "scripts/tests/test_install_delivered_source.py", "scripts/tests/test_native_conflict_resolution.py",
-   "scripts/tests/test_native_operations.py", "scripts/tests/test_openmath_allocate.py",
+   "scripts/tests/test_openmath_allocate.py",
    "scripts/tests/test_openmath_cycle_reap.py", "scripts/tests/test_openmath_disk_due.py",
    "scripts/tests/test_openmath_orchestrator.py", "scripts/tests/test_orchestrator_permissions.py",
    "scripts/tests/test_owner_sdd_gate_options.py", "scripts/tests/test_publication_config_boundary.py",
@@ -45,6 +45,8 @@ def installable : List String :=
    "spec-kit/workflows/allocator/NoTaskHold.cfg", "spec-kit/workflows/allocator/UnitHold.cfg",
    "spec-kit/workflows/coordinate-workstream.yml", "spec-kit/workflows/git-stage.py",
    "spec-kit/workflows/mathematical-monograph.yml",
+   "spec-kit/workflows/openmath-cycle/DeadHold.cfg", "spec-kit/workflows/openmath-cycle/DeadHold.tla",
+   "spec-kit/workflows/openmath-cycle/ExhaustionOnly.cfg", "spec-kit/workflows/openmath-cycle/SuppressedDisk.cfg",
    "spec-kit/workflows/openmath-cycle/Decision.cfg", "spec-kit/workflows/openmath-cycle/HoldDecision.cfg",
    "spec-kit/workflows/openmath-cycle/OldDecision.cfg", "spec-kit/workflows/openmath-cycle/Orchestrator.cfg",
    "spec-kit/workflows/openmath-cycle/Orchestrator.tla", "spec-kit/workflows/openmath-cycle/Prerequisite.cfg",
@@ -57,7 +59,7 @@ def installable : List String :=
    "specs/016-openmath-allocator/plan.md", "specs/016-openmath-allocator/spec.md",
    "specs/049-systemic-issue-investigation/checklists/requirements.md", "specs/049-systemic-issue-investigation/contracts/causal-admission.md",
    "specs/049-systemic-issue-investigation/contracts/cycle-and-migration.md", "specs/049-systemic-issue-investigation/contracts/native-operations.md",
-   "specs/049-systemic-issue-investigation/contracts/systemic_investigation_types.py", "specs/049-systemic-issue-investigation/data-model.md",
+   "specs/049-systemic-issue-investigation/data-model.md",
    "specs/049-systemic-issue-investigation/debt.md", "specs/049-systemic-issue-investigation/plan.md",
    "specs/049-systemic-issue-investigation/quickstart.md", "specs/049-systemic-issue-investigation/research.md",
    "specs/049-systemic-issue-investigation/spec.md", "specs/049-systemic-issue-investigation/tasks.md"]
@@ -452,12 +454,25 @@ def attributed (author run published : String) : IO Unit := do
   IO.println (Json.mkObj (changes.map fun (path, commits) =>
     (path, toJson (commits.map fun (parent, commit) => [parent, commit])))).compress
 
+def deliverable (exposed : Bool) : List (List String) := if exposed then [["install"]] else []
+
+theorem install_exposed (exposed : Bool) : ["install"] ∈ deliverable exposed ↔ exposed = true := by
+  cases exposed <;> decide
+
+def project : IO UInt32 := do
+  let shown ← IO.Process.output { cmd := "just", args := #[String.ofList ['-', '-'] ++ "show", "install"] }
+  for recipe in deliverable (shown.exitCode == 0) do
+    let code ← (← IO.Process.spawn { cmd := "just", args := recipe.toArray }).wait
+    if code != 0 then return code
+  return 0
+
 def main : List String → IO UInt32
   | ["delivered", author, target] => do
     try delivered author target
     catch error =>
       IO.eprintln s!"Installation refused: {error}"
       return 1
+  | ["project"] => project
   | ["scoped"] => do
     IO.println (toJson installable).compress
     return 0
@@ -469,7 +484,7 @@ def main : List String → IO UInt32
       IO.eprintln s!"Installation refused: {error}"
       return 1
   | _ => do
-    IO.eprintln "usage: flow install delivered AUTHOR TARGET | scoped | attributable AUTHOR RUN PUBLISHED"
+    IO.eprintln "usage: flow install delivered AUTHOR TARGET | project | scoped | attributable AUTHOR RUN PUBLISHED"
     return 2
 
 end OpenMath.Install
