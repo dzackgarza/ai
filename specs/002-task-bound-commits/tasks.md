@@ -60,7 +60,7 @@ Acceptance: just _accept-002 v1.1
 ### Unit 6: T007
 Paths: scripts/tests/test_task_bound_commits.py, specs/002-task-bound-commits/tasks.md
 Budget: 2h
-- [ ] T007 id = "T007"
+- [x] T007 id = "T007"
     order = 4
     prerequisites = []
     requirements = ["FR-017", "FR-010"]
