@@ -128,7 +128,7 @@ class OpenMathUnitsTest(unittest.TestCase):
         records.mkdir(parents=True)
         needs = {1: [], 2: ["T1"], 3: []}
         (work / "specs/005-facts/tasks.md").write_text("https://github.com/o/r/issues/30\n\n" + "".join(
-            TASK.format(n=n, task=f"T{n}", path=f"Fact{n}.lean", needs=json.dumps(needs[n])) for n in needs))
+            TASK.format(n=n, task=f"T{n}", path=f"Fact{n}.lean`, `specs/005-facts/tasks.md", needs=json.dumps(needs[n])) for n in needs))
         for n in needs:
             (records / f"T{n}.md").write_text(RECORD.format(n=n, task=f"T{n}", path=f"Fact{n}.lean"))
         (work / "justfile").write_text("test-commit:\n    true\n\ntest:\n    ! grep -rn breaks --include=*.lean .\n")

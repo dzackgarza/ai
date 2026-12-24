@@ -132,7 +132,8 @@ def read_units(root: Path) -> dict[str, Unit]:
         for block in blocks:
             if block.startswith("### "):
                 found = re.search(r"^Paths: (.*)$", block, re.MULTILINE)
-                paths = tuple(p.strip(" `") for p in found[1].split(",")) if found else ()
+                named = [p.strip(" `") for p in found[1].split(",")] if found else []
+                paths = tuple(p for p in named if p != f"specs/{feature}/tasks.md")  # the landing ticks the unit there
                 continue
             head = re.match(r"- \[([ xX])\] (T\d+\w*)", block)
             agent = re.search(r"Agent: (open-standard|open-high)\b", block)
