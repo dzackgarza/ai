@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.WorkflowDesign
 def workflow : Workflow := {
   id := "workflow-design",
   name := "Design and improve a recurring workflow",
-  version := "1.4.2",
+  version := "1.5.0",
   description := "Ground a workflow intervention in recorded cases and check delivery against its agreed scope.",
   inputs := [
     .required "work_unit",
@@ -118,6 +118,10 @@ def workflow : Workflow := {
             "\n" ++
             "Record 'Finding: ID' per finding in work.md. Bind the actual decision with 'Workflow: NAME' and 'Decision: STEP_ID' on separate lines. Use the shared workflow and the specific gate, guard or branch to change or reuse. For a new decision give its intended ID. Only choose reuse when the existing decision already suffices.\n" ++
             "\n" ++
+            "{{ steps.authority.output.data.questions }}\n" ++
+            "\n" ++
+            "Answer these in plan.md for each step that it adds or changes. For the bound decision also record in work.md, on separate lines, 'Shortcut: SENTENCE' with what the hurried agent does instead, 'Refused by: STEP_ID' with the program step that refuses it, and 'Not done: RESULT' with the result of that decision by which the agent says so. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.\n" ++
+            "\n" ++
             "{{ steps.objective.output.data.content }}\n" ++
             "\n" ++
             "Private intake\n" ++
@@ -195,9 +199,11 @@ def workflow : Workflow := {
             ("NAME", "{{ steps.proposal.output.data.name }}"),
             ("DECISION", "{{ steps.proposal.output.data.decision }}"),
             ("DIGEST", "{{ steps.proposal.output.data.digest }}"),
-            ("ROUTE", "{{ steps.plan.output.choice }}")
+            ("ROUTE", "{{ steps.plan.output.choice }}"),
+            ("REFUSED_BY", "{{ steps.proposal.output.data.refused_by }}"),
+            ("NOT_DONE", "{{ steps.proposal.output.data.not_done }}")
           ],
-          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design installed \"$NAME\" \"$DECISION\" \"$DIGEST\" \"$ROUTE\""
+          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design installed \"$NAME\" \"$DECISION\" \"$DIGEST\" \"$ROUTE\" \"$REFUSED_BY\" \"$NOT_DONE\""
         },
         .gate "evaluate" {
           verdict := "evaluate_result",
@@ -205,6 +211,8 @@ def workflow : Workflow := {
           alternatives := ["revise"],
           guarded := true,
           brief := .text ("Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
+              "\n" ++
+              "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Choose revise when the step still accepts it, or when none stands where the plan could supply a check or a result.\n" ++
               "\n" ++
               "{{ steps.installed.output.data.after }}\n" ++
               "\n" ++

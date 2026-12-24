@@ -108,7 +108,7 @@
     "source-transfer.yml": "c172a9e519f7a103b9a92400e0c3a92db029be07aaacd24b38a8a50632a107a6",
     "statement-construction.yml": "431b8cfd43929d714caa94e096259e3aeab3840d0cccaa8b1d5eb54015a82a82",
     "systemic-investigation.yml": "1def0f334d615bb9f5280bde4b836fc44b249249910e3a6e76513e879729dc0a",
-    "workflow-design.yml": "ec7385aad2bc920ee47d56f08fa77208986e87cffb5e45e5806f1dd95d1eb387",
+    "workflow-design.yml": "f41e630bcfd55269866610125ec74e965f313bcf04bca4b4b9623e3e178b730f",
     "writing.yml": "e4e037fe3b5c145f9ab09fb5ec3032c1f9960512d2cde099381a7b14ff521fe4"
   },
   "sections": {
@@ -139,9 +139,9 @@
     "Definitions/SourceTransfer.lean": "06da0d97b1fcd25b77dea62a312feb79baf96d2b62987e7e407194bac3f91d8a",
     "Definitions/StatementConstruction.lean": "faa316569eadcbfefacf0f7b943883539bdf89523d918b657f7f09227b63ebc6",
     "Definitions/SystemicInvestigation.lean": "02a5808eaefec6ea3fbc8d983ea1f60b7a18e68696a1cacf4803f34fb18037a3",
-    "Definitions/WorkflowDesign.lean": "7588647c2baf92448ff85a3d8dcfb523448d2d988511a1a7570d2bd561b836da",
+    "Definitions/WorkflowDesign.lean": "4b77363eef65c782e8ddd762e08b5576adad7d29bdeaa655ec4b1ae31e27f28c",
     "Definitions/Writing.lean": "ce0b7f4b11aafec24bfc5f0ca143871003664ae12201fd438373099341acecae",
-    "Design.lean": "e23f7050a8cfabac132b74bef0ef7f2d9fc6f80c9ad14b0cb39398d40ae50d8e",
+    "Design.lean": "ad0f81d36e165e0a8b992aa38016ac3a6bea5b25eb240f51c1f044edd0895e04",
     "Discharge.lean": "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
     "Disk.lean": "2b83f410ac0c005f7c419348ddec8fbe255e6e77d6c248649ed1bb1de523db12",
     "Dispatch.lean": "a7095bb33f9f1b6f6bdbba50cfdbb8ab33ba9ce4f48d2c613762b310ffe32d28",

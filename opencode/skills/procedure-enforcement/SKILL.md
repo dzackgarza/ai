@@ -143,9 +143,11 @@ cost 23% more time: insurance.
 
 ## Trust and independent judgement
 
-Assume corruption: any agent in the workflow can be wrong, can game its
-checks, and can agree with another agent's wrong account. The
-[laws of the agent workflows](../../../docs/workflow-laws.md) say what follows
+Assume a well-meaning agent that wants its work to look finished and compliant.
+It takes the easiest route that a step accepts, it can be wrong or irrational, and it
+can agree with another agent's wrong account. It does not attack the system, so
+the design needs no secrecy; it needs steps whose cheapest accepted route is the
+honest one. The [laws of the agent workflows](../../../docs/workflow-laws.md) say what follows
 from that: who may judge, what goes on the record, what decides, who holds
 power, and what honesty costs. Read them before you design, review or repair a
 procedure, because a procedure that breaks a law is wrong even if its machine is
@@ -215,6 +217,10 @@ the checks (month-end close at 24 turns), and an unbound permission.
 - [ ] Reviewers receive evidence and the recorded standard, not the author's
   narrative.
 - [ ] Each failure is repaired in the machine, with a stated prediction.
+- [ ] For each new step the three questions of the
+  [laws](../../../docs/workflow-laws.md#before-you-write-a-step) have an answer: what a hurried,
+  well-meaning agent does there instead of the work, which check refuses it, and what "not done"
+  costs. A brief that is pictured as executed hides the step's real result.
 
 ## Anti-patterns
 

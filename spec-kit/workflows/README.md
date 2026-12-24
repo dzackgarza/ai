@@ -603,7 +603,12 @@ unfinished run with `speckit-flow next RUN_ID`.
 
 The feature owns the scope, dated findings and decision. Keep the original
 request private. The decision ID names the precise gate, branch or check
-in the shared definition. A design receipt covers delivery of the change.
+in the shared definition. The plan also says what a hurried, well-meaning agent
+will do at that decision instead of the work, which program step refuses it, and
+by which result the agent can say "not done"
+([the questions](../../docs/workflow-laws.md#before-you-write-a-step)). `design
+installed` compares both names with the delivered definition, because a check that
+only the plan mentions refuses nothing. A design receipt covers delivery of the change.
 Operational acceptance stays with the original assignment.
 
 ## Coordination

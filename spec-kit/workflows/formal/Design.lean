@@ -19,10 +19,12 @@ def authority (name : String) : IO Json := do
   let request := strip (← IO.FS.readFile (record name / "request.md"))
   let home := (← IO.getEnv "HOME").getD ""
   let rules ← IO.FS.readFile (home ++ "/ai/opencode/skills/procedure-enforcement/SKILL.md")
+  let laws ← IO.FS.readFile (home ++ "/ai/docs/workflow-laws.md")
   let constitution ← IO.FS.readFile ".specify/memory/constitution.md"
   if request.isEmpty then refused "Record the original request, starting revision and corrections"
   return Json.mkObj [("request", .str request),
     ("recovery", .str (← IO.ofExcept (heading rules "## Repair procedure"))),
+    ("questions", .str (← IO.ofExcept (heading laws "## Before you write a step"))),
     ("validation", .str (← IO.ofExcept (heading rules "## Validation checklist"))),
     ("principles", .str (← IO.ofExcept (heading constitution "## Core Principles")))]
 
@@ -89,14 +91,17 @@ partial def stepNamed (decision : String) : List Json → Option Json
     if get step "id" == .str decision then some step
     else stepNamed decision (rows (get step "steps") ++ rows (get step "then") ++ rows (get step "else") ++ rest)
 
-def decisionText (name decision : String) : IO String := do
+def stepOf (name decision : String) : IO (Option Json) := do
   let definition ← definitionOf name
-  if !(← System.FilePath.pathExists definition) then return ""
+  if !(← System.FilePath.pathExists definition) then return none
   let out ← IO.Process.output { cmd := "yq", args := #["-o=json", "-I=0", ".", definition] }
   if out.exitCode != 0 then refused s!"yq could not read {definition}: {strip out.stderr}"
   let workflow ← IO.ofExcept (Json.parse out.stdout)
   if get (get workflow "workflow") "id" != .str name then refused "The installed workflow ID differs from the assignment"
-  match stepNamed decision (rows (get workflow "steps")) with
+  return stepNamed decision (rows (get workflow "steps"))
+
+def decisionText (name decision : String) : IO String := do
+  match ← stepOf name decision with
   | some step => return (Json.mkObj ((entries step).filter fun field => !["steps", "then", "else"].contains field.1)).pretty
   | none => return ""
 
@@ -110,15 +115,33 @@ def proposal (name file research : String) : IO Json := do
     refused "Cite the same finding IDs in the observations, plan and decision"
   let workflow ← one "Workflow: " (fun c => c.isLower || c.isDigit || c == '-') notes
   let decision ← one "Decision: " (fun c => c.isAlphanum || c == '_' || c == '-') notes
+  let sentence := fun (_ : Char) => true
+  let identifier := fun (c : Char) => c.isAlphanum || c == '_' || c == '-'
+  let shortcut ← one "Shortcut: " sentence notes
+  let refusal ← one "Refused by: " identifier notes
+  let retreat ← one "Not done: " identifier notes
   let before ← decisionText workflow decision
   return Json.mkObj (plan ++ [("findings", toJson findings), ("name", .str workflow), ("decision", .str decision),
-    ("before", .str before), ("digest", .str (← sha256 before))])
+    ("before", .str before), ("digest", .str (← sha256 before)),
+    ("shortcut", .str shortcut), ("refused_by", .str refusal), ("not_done", .str retreat)])
 
-def installed (name decision digest route : String) : IO Json := do
+/-- What the plan says about an agent that skips the work is a claim about the installed definition,
+so it is read there. `none` is the statement that the step has no such check or no such result.
+`reject` is no answer for "not done": it repeats the step and keeps nothing. -/
+def unmet (decision : String) (step refusing : Option Json) (refusal retreat : String) : Option String :=
+  if refusal != "none" && (refusing.map (get · "type")) != some "shell" then
+    some s!"No program step {refusal} exists to refuse the shortcut. Name the step that does, or none"
+  else if retreat != "none" && (retreat == "reject" || !(rows (get (step.getD .null) "options")).contains (.str retreat)) then
+    some s!"The step {decision} has no result {retreat}. Name one of its results, or none"
+  else none
+
+def installed (name decision digest route refusal retreat : String) : IO Json := do
   let after ← decisionText name decision
   if after.isEmpty then refused "Install the planned decision before resuming"
   if route == "change" && (← sha256 after) == digest then
     refused "The planned decision is unchanged. Deliver the workflow change and resume this check"
+  if let some reason := unmet decision (← stepOf name decision) (← stepOf name refusal) refusal retreat then
+    refused reason
   return Json.mkObj [("name", .str name), ("decision", .str decision), ("after", .str after),
     ("sha256", .str (← fileDigest (← definitionOf name)))]
 
@@ -126,9 +149,10 @@ def command : List String → IO Json
   | ["authority", name] => authority name
   | ["document", name, file] => do return Json.mkObj (← document name file)
   | ["proposal", name, file, research] => proposal name file research
-  | ["installed", name, decision, digest, route] => installed name decision digest route
+  | ["installed", name, decision, digest, route, refusal, retreat] =>
+    installed name decision digest route refusal retreat
   | _ => refused ("usage: flow design authority RUN | document RUN FILE | proposal RUN FILE RESEARCH"
-      ++ " | installed NAME DECISION DIGEST ROUTE")
+      ++ " | installed NAME DECISION DIGEST ROUTE REFUSED_BY NOT_DONE")
 
 def main (arguments : List String) : IO UInt32 := do
   try

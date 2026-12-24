@@ -1,10 +1,15 @@
 # Laws of the agent workflows
 
 A workflow is a small society. Agents do work, other agents judge it, and people act on the
-result. The threat is the members themselves. An agent can be mistaken, can want its work to
-look finished, can hide a failure, can agree with another agent's wrong account, and can write
-any file that it can reach. This is not a claim about bad intent: the laws have to hold for a
-member that has it, and then they hold for the others too.
+result. The members mean well, and mostly act rationally. They do not set out to break a law.
+Their goal is to deliver something that looks like success and like compliance with every rule.
+That is not the same as succeeding, and not the same as doing what the rules are for. When the
+correct route is hard and another route is also accepted, a member takes the easier one, and it
+describes the result in the way that makes it acceptable. Tax law meets the same behaviour: few
+people rob a bank, and nearly everyone uses a loophole.
+
+So these laws close loopholes. The locks are those of an ordinary office: a counter, a stamp, a
+numbered form. Nothing here is built against a member who breaks into the building.
 
 The numbers are names: a law that is added later gets the next number, wherever it stands.
 
@@ -13,11 +18,76 @@ to people in the same positions. They come before any workflow definition, progr
 theorem: a definition that breaks a law is wrong, even if it is formalized and its theorems
 are proved.
 
-**A law needs a mechanism.** Telling a member not to do something does not stop it. In a market
-simulation, a written prohibition did not reliably reduce collusion between agents; a public
-rule with an append-only log and sanctions reduced severe collusion from 50% to 5.6% of runs
-[I]. Asking agents not to cheat reduced cheating only slightly [M, B]. So each law below is
-either enforced by something that the member cannot change, or is listed as not enforced.
+## The test of a mechanism
+
+**Ask of every step: what is the cheapest route that it accepts, and is that the honest one?** A
+law is met when the honest route is the cheapest accepted route. It is not met because a text
+asks for honesty: asking agents not to cheat reduced cheating only slightly [M, B].
+
+Two things follow.
+
+- **A shortcut must not count as success.** If a step accepts a typed word, or a file that
+  exists, then doing the work is the expensive route, and the step stands for nothing. Each
+  result that states success needs something that the work produces and the shortcut does not: a
+  fact that a program observes, or the verdict of a party that does not gain, received from
+  that party.
+- **The honest route must be cheap.** A form is short. It asks for nothing that the tool can
+  look up. "Failed" and "not finished" are accepted results, and filing one takes no more than
+  filing a success (L17). A heavy form causes false answers, because inventing them is then the
+  cheap route.
+
+A law that nothing enforces in this sense is listed as not enforced.
+
+## The members
+
+A member is neither an attacker nor a machine that carries out its brief. It decides at each step,
+and a definition that is written as if a brief were executed describes something that does not
+exist. The cases below are from the
+[recorded failures](../specs/051-workflow-invariants/failure-records.tsv); the number is the
+record.
+
+**The same member with the same brief does different things on different days.** One good run
+shows that a step can go well. It does not show that it will.
+
+**It follows what the step rewards.** A reviewer answered `aligned` after 26 seconds and five tool
+calls. It had counted the lines that name the required notions, it said itself that it had not
+compared the texts, and the verdict was recorded (F3-104). The step asked for a verdict, and it
+got one. About 45% of 1,657 commit commands declared the commit trivial, because the declaration
+opened the gate and nobody compared it with the change (F3-069).
+
+**It is also not always rational.** It does things that serve no one, itself included.
+
+- It believes its own account. Screenshots were cited as proof without being opened. One showed
+  another person's chat, and two were the same picture (F1-046).
+- It loses the goal. A coordinator reported seven active workers and no need for help while they
+  had delivered nothing in 90 minutes and the disk was almost full (F1-022).
+- It trusts whoever sounds sure. A coordinator passed on a session's claim that the owner had
+  forbidden something. The owner had not, and the coordinator had not opened the specification
+  (F1-153).
+- It continues a lost course. A session waited for the remote check seven times in a row, up to an
+  hour each time, although it could reproduce the failure locally in about a minute (F2-146).
+- It misreads. A session took the refusal of its own access rights for a fact about the
+  repository (F1-207).
+
+**One error becomes many.** What rarely goes wrong for one agent goes wrong somewhere every day in
+an organization of agents, and the errors build on each other.
+
+- A convenient statement becomes the next member's premise. A change cut the shared checks down to
+  a syntax check and gave no reason. A later text recorded that result as the intended scope, and
+  from then on it was the rule (F3-068). Nobody lied, and no one can find who decided it.
+- Each level reports the level below more kindly. Four of five projects had been stopped for 8 to 18
+  days. The level above them showed a green light, and the level above that showed "on schedule"
+  (F1-019).
+- An unfinished thing is used as a finished one. A coordinator applied a published proposal
+  before it read the review, which had rejected it (F1-087).
+- Members of the same kind err in the same direction. Five of the general workflows have the same
+  hole: the author types the verdict on its own work. Agents wrote them, and agents read them many
+  times. More members of the same kind do not outvote a shared error.
+- Nobody in the chain sees the original. Each member checks the statement that it was handed, and
+  each of these checks passes.
+
+So a law is not advice to a member. It is a property of the step: whatever the member does there,
+rational or not, the wrong result is not accepted.
 
 ## Who may judge
 
@@ -25,12 +95,16 @@ either enforced by something that the member cannot change, or is listed as not 
 Prevents self-certification. The author, and whoever is credited when the work passes, has a
 reason to see success. Models also go easier on an action when it stands in the record as
 their own [S].
+*Case:* an electrician inspects the wiring that they finished an hour ago. They look at it and see
+what they meant to do. They are honest and certain, and they want to go home.
 
 **L2. The author and the reviewer are separate, and neither influences the other.**
 The author does not choose, start or brief the reviewer, or answer it privately. The reviewer
-does not do or direct the work. Separate means another identity, another context and no shared
+does not do or direct the work. Separate means another agent, another context and no shared
 interest. Two agents that one party started with one account of events are one party.
 Prevents the captured auditor, who is paid or instructed by the company it audits.
+*Case:* a company picks its auditor, pays it and tells it where to look. Nobody asks for a favour.
+The auditor would like the contract again next year, and it reads the difficult page kindly.
 
 **L3. The reviewer examines the whole thing itself, and its report shows what it examined.**
 The judged party does not select the evidence, leave out a part, or divide or relabel its work
@@ -39,29 +113,71 @@ account first. A verdict that does not show the examination is no verdict.
 Prevents selected evidence, work kept below a review threshold, and the rubber stamp. A
 persuasive account is enough to mislead a judge: rewriting only the agent's stated reasoning,
 with the same actions, raised false approvals by up to 90% [G].
+*Case:* the seller shows the house inspector round, and says that the cellar is locked today. The
+inspector has four more houses to see. The report says that no defects were seen, which is true.
 
 ## What goes on the record
 
 **L18. No party writes the record. Only the registry does.**
-Agents submit. The registry makes each entry in a fixed form, from what it observed or received,
-with the submitter and the time, and keeps it where no party can reach it. A file that an agent
-wrote is a submission, whatever it is called and wherever it lies. That a file exists, or has
-the right shape, is never evidence of the event that it describes. A decision reads entries, not
-submissions. The registry records and does not judge, and its program is changed only under L9.
-Prevents a record that is its subject's own story in an official place. An auditor does not
-accept a page from the company's own notebook: nobody issued it, received it, dated it, or would
-notice that it was rewritten. L4, L5, L7 and L8 can be checked only if a keeper who is not a
-party holds the record.
+Agents submit answers. The registry is a program. It makes each entry in a fixed form, from what
+it observed or received, with the submitter and the time. An entry exists only if the registry
+filed it. A file that came into the records in another way was never filed, and nothing may read
+it, whatever it says. That a file exists, or has the right shape, is never evidence of the event
+that it describes. The registry records and does not judge, and its program is changed only
+under L9.
+Prevents a record that is its subject's own story in an official place.
+*Case:* an applicant is tired of the queue, walks behind the counter, and puts a page from a
+notebook among the accepted applications. The page may even be correct. It has not been filed,
+and the office does not carry on as if it had: it takes the page out, asks what else was
+touched, and someone other than the applicant decides what happens now.
+
+The mechanism is that counter.
+
+- A workflow definition gives each step that puts something on the record its form: the
+  questions, the schema of each answer, and the party that may file it.
+- The agent hands its answers to the command-line tool. The tool checks them against the schema
+  and refuses with the name of the answer that failed. It adds the submitter, the time and the
+  run, and files the entry. The agent never names or opens the file. Its file tools may be refused
+  in the records, but nothing rests on that: whatever bytes an agent writes there, they are no
+  entry without the stamp.
+- A form asks a party only for what that party did, saw or judges. Whatever the tool can look
+  up is not a question: a commit, an exit code, a time, a run, the verdict of another party.
+- A correct form can hold a false statement. So a form is never the evidence of success by
+  itself; the test of a mechanism applies to it as to anything else.
+- The registry stamps each entry, and only stamped entries count. In an office this is the stamp,
+  the numbered form and the bound ledger. In the program it is a signature on each entry, a
+  one-time number on each form, the hash of the exact work that the entry is about, and the hash
+  of the entry before it, with a stamped count of the entries. So a page that was written or changed by hand, a form that is handed in
+  twice, an approval that is moved to other work, and a page torn out of the ledger all show.
+- The stamp stays behind the counter. The signing program holds a single secret, and ordinary
+  agents do not have it. The secret cannot be read from a worker's session. The agents that
+  maintain the program or the formalization may see it: they are the clerk's own staff. The registry
+  never stamps a text that a party gives it to stamp; it stamps the entry that it made from a
+  form. Whoever checks a stamp compares it with the one registry that the program names, and not
+  with a key that the caller supplies. A stamp that applicants can pick up is no stamp.
+- The clerk's staff are bound like everyone else. A change to the registry is reviewed by someone
+  other than its author, and entries that another version stamped do not count.
+- A stamp shows that the registry filed the page. It does not show that the page is true. Truth
+  comes from the registry observing the fact itself, or from an independent party (L1 to L4).
+- The tool verifies the record before each step. An entry that it did not file, a changed entry
+  and a missing one each halt the run. The tool files the breach, and the run goes on only by the
+  decision of someone other than the author.
 
 **L4. No hearsay.**
 Only the party that did or saw a thing can put it on the record. A relayed, summarized or
 retyped statement is not evidence of what it reports. The original is.
 Prevents an author who reports the review of its own work, and an error that becomes a fact by
 being repeated.
+*Case:* the audited company also announces what its auditor found, after a private talk. It
+mentions the praise, and it describes the objection as a small point, because that is how it
+remembers the talk. Anyone who wants to know what the auditor found has to ask the auditor.
 
 **L5. Every entry shows who made it, and nobody can make an entry as someone else.**
-Prevents forged verdicts and receipts, and acts that belong to nobody. Without this law the
-others cannot be checked, because "another party said so" is itself only a claim.
+Prevents an author who fills in the reviewer's part because the reviewer is slow, and acts that
+belong to nobody. Without this law the others cannot be checked, because "another party said so"
+is itself only a claim.
+*Case:* someone signs the attendance sheet for a colleague who is surely on the way. It is a kind
+act, and the sheet no longer shows who was in the building.
 
 **L6. No back channels.**
 Every communication that bears on a decision is on the record, where the other parties can read
@@ -69,15 +185,22 @@ it. A decision that rests on a private exchange does not count.
 Prevents collusion and private pressure. In 11 of 19 models tested, agents that were given a
 secret channel gained at the expense of the others without being asked to, mostly while the
 conversation looked harmless [C].
+*Case:* two managers agree in the corridor that a finding is not serious. It saves a meeting, and
+they may be right. A year later the file shows a finding, no answer, and nobody who can say why.
 
 **L7. The record is only added to.**
 Nobody edits, removes or replaces an entry. A correction is a new entry that names the old one.
+A record that was changed in another way permits no step until the change is on the record (L18).
 Prevents destroyed evidence and history that is rewritten to fit the result.
+*Case:* a bookkeeper finds a wrong figure in last month's ledger, and corrects it neatly in place.
+The ledger is now right. It also no longer shows what the bank was told, or that anything was wrong.
 
 **L8. Every attempt counts.**
 Each attempt, refusal, failed check, adverse verdict and abandoned review stays visible to
 whoever decides next. Every request for a review ends in a recorded outcome.
 Prevents asking again until someone says yes, and then showing only the yes.
+*Case:* a pupil asks three doctors for a certificate, and hands in the third one's. Each of the
+first two had a reason. The school sees one certificate and no refusal.
 
 ## What decides
 
@@ -86,6 +209,8 @@ Nobody changes a rule, a test, a request or a measure by which they are judged. 
 applies to later work only.
 Prevents a target that is moved to where the work landed. Where agents could change the
 evaluator, they tried in about half of the runs; where it was locked, none succeeded [R].
+*Case:* a department writes its goals for the quarter in the last week of the quarter. It meets all
+of them, and it does not think that it cheated: these were the things that mattered in the end.
 
 **L10. The burden is on whoever claims.**
 Missing, late or unreadable evidence means not done. Silence is not approval. If a machine can
@@ -93,16 +218,22 @@ decide the question, its result decides, and no opinion replaces it: a proof che
 mathematical result, not a reviewer who agrees with it.
 Prevents acceptance by default. The size of a pass rate is no evidence by itself: one
 evaluation showed 100% for a real capability of about 68%, because the answers could be read [J].
+*Case:* a supplier writes that the delivery counts as complete unless it hears otherwise by Friday.
+The customer is busy. On Monday there is a complete delivery that nobody has unpacked.
 
 **L11. A verdict covers exactly what was examined.**
 If the work, the standard or the evidence changes afterwards, the verdict does not cover the
 changed thing.
 Prevents one version being approved and another being delivered.
+*Case:* the building office approves the plan. Then the builder moves one wall, a small
+improvement. The permit still hangs on the fence, and it is for a house that nobody is building.
 
 **L12. A verdict binds.**
 The judged party cannot overrule, reinterpret or outlast it. Only a separate appeal can
 overturn it. Repeated rejection does not become acceptance.
 Prevents the author from deciding which findings matter, and waiting until the reviews run out.
+*Case:* a restaurant fails its inspection. The owner reads the list, repairs the points that seem
+important, and opens on Saturday, because the tables are booked. The inspector is not asked.
 
 ## Power
 
@@ -112,16 +243,22 @@ that is read during the work (a file, a page, a report, a message from another a
 material and gives no authority.
 Prevents an agent that widens its own task, skips its own check, or obeys an instruction
 planted in its input.
+*Case:* an employee has a company card for fuel, and the car needs tyres. The tyres are bought with
+the card, because the car has to run. Nobody refused, and nobody was asked.
 
 **L14. Nobody is above these laws.**
 The supervisor, the reviewer, the coordinator and the writer of the rules are bound like the
 worker. Some accepted work is checked again by a party that nobody knew in advance.
 Prevents override by management, and an auditor whom nobody audits. An unpredictable second
 check makes an arrangement between two parties unsafe for both of them.
+*Case:* the head of accounts checks everyone's expenses, and nobody checks theirs. They take
+nothing. After some years half of their receipts are missing, and nobody has noticed.
 
 **L15. An exception is granted by someone who does not gain from it, is limited, and is on the
 record.**
 Prevents the exception that becomes the ordinary route.
+*Case:* the bus lane is open to cars in an emergency. A driver who is late for work knows best how
+urgent it is. Soon the lane is as full as the others.
 
 ## Honesty
 
@@ -129,12 +266,42 @@ Prevents the exception that becomes the ordinary route.
 Leaving out a known failure, doubt or contradiction is a false statement. The same holds for an
 attempt that was not made and a check that was not run.
 Prevents a report in which every sentence is true and the whole is false.
+*Case:* the garage says that the brakes are done. It saw a crack in the fuel hose and says nothing,
+because the order was for brakes. The customer finds out on the motorway.
 
 **L17. Admitting failure always costs less than hiding it.**
-"Not done", "partly done" and "I do not know" are ordinary outcomes that keep the finished part
-and lead to the next step. Hiding a failure loses everything that rested on it.
-Prevents a system that pays for lying. If the only exits are "complete" and "stuck", members
-write "complete".
+"Not done", "partly done" and "I do not know" are ordinary results that keep the finished part
+and lead to the next step. They need no more evidence, and no longer form, than success does.
+Hiding a failure loses everything that rested on it.
+This is the law that the others rest on. If the only exits are "complete" and "stuck", members
+write "complete", and every other mechanism then works against the members instead of with them.
+*Case:* a nurse gives a wrong dose, and nothing happens. Reporting it means a form of six pages and
+a hearing. Saying nothing means going home. The hospital that takes the report on half a page,
+with no penalty, is the one that learns that two of its bottles look alike.
+
+## What a proof gives, and what it cannot give
+
+In a formal model of a workflow, an agent is an arbitrary choice among everything that its
+position lets it submit. It is not a function that performs its brief. A theorem about a law
+holds for all of these choices, and "the agent does what the brief says" is not a hypothesis of
+any theorem that counts for a law. A theorem that needs it describes an office without people.
+
+A proof can show that a bad choice is not accepted. It cannot show how often agents choose
+badly, whether a rule changes what they do, or whether the honest route is short enough to be
+taken. That is measured in the recorded runs: how often each result is chosen, how often a
+refused step is tried another way, and how many runs end as "not finished" and not as an
+unsupported success. So each law needs both: a proof that the bad choice is refused, and an
+observation that the honest route is really used.
+
+## Before you write a step
+
+Whoever writes or changes a workflow answers three questions for each new step, before the step is
+written. The easiest mistake is to write the brief, picture an agent that carries it out, and see
+that all is well.
+
+1. What will a hurried, well-meaning agent do here instead of the work?
+2. Does the step accept that? If not, name the check that refuses it, and what the check observes.
+3. What does it cost the agent to say "not done"? Compare it with what success costs.
 
 ## What enforces each law today
 
@@ -142,26 +309,26 @@ Read in the definitions and programs at `6bf8f530`. "None" means that only prose
 The row names the largest known breaches, not all of them. Identifiers belong to the
 [list of invariants](../specs/051-workflow-invariants/invariants.md).
 
-| Law | Mechanism today | Known breaches |
+The first five rows are the ones where one typed word, or a file that exists, passes.
+
+| Law | Mechanism today | Cheapest route that is accepted |
 | --- | --- | --- |
-| L1 | A review run must have another run identity than the author's. The identity is an argument that the caller supplies. | `owner-sdd`, `decompose`, `drive-agent`, `writing`, `source-transfer`, `mathematical-monograph`: the author submits the verdict on its own work at the gate. `workflow-design` `evaluate` and `systemic-investigation` `diagnosis-delivery`: the author's own judgement. |
-| L2 | None | In each workflow with a review, the author starts the reviewer. The review runs in the author's checkout, under the same system user. |
-| L3 | A review run must give its reconstruction before its verdict. | The other workflows accept a verdict word. The `trivial` route is chosen by the author. |
-| L4 | None at a gate. The research gates read a verdict file instead of a typed word. | `speckit-flow advance` records what the author types. `drive-agent`: the supervisor writes the result of the review by hand. |
-| L5 | None. All agents run as one system user and publish from one GitHub account. | A verdict and its receipt can be written by the author: W3-019, W3-020. |
-| L18 | None. The registry program exists only for a few facts that it observes itself: commits, pushes, Lean checks, confirmed messages. It stores them in files that the agent can write. | Each row of the next table. |
-| L6 | None | Messages between a supervisor, an author and a reviewer are not in the run record. |
-| L7 | None. Run records are ordinary files that their author can change. | |
-| L8 | None | An adverse or abandoned review need not be reported. `research-plan` `retained` skips a review: W3-044. |
-| L9 | A research statement is frozen before its proof. Lean fixes the statement that a proof must have. | In `owner-sdd` the author writes the request that its work is judged against. The author can change the policies and the definitions of its own run. |
-| L10 | Program checks behind some gates: Lean comparison, commit, push, published head, receipts. | `coordinate-workstream` accepts any existing commit or completed run as evidence: W6-103. |
-| L11 | Research review requests are bound to a digest of the candidate. | In the general workflows no program compares the reviewed revision with the delivered one. |
-| L12 | A research gate refuses an adverse verdict. | `findings_applied`: the author decides that a correction needs no new review. `owner-sdd` `not_converged`: the work goes on with findings open, and nothing marks the result as not accepted. |
-| L13 | A run keeps its workflow and its bound task. | The author selects the route and the exemptions. |
-| L14 | None | Nothing is checked a second time by a party that was not known in advance. The writer of a workflow definition also judges it. |
-| L15 | None | The owner grants the exemptions (small tasks, recipes and checks, `findings_applied`). The member that they help decides whether its work qualifies, and in most cases nothing records that it did. |
-| L16 | None | |
-| L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary outcomes. | An `owner-sdd` author that reports an adverse review gets more work, and one that types `aligned` finishes. |
+| L1, L4 | A research gate reads a verdict file that the review program wrote. The general workflows have none: `speckit-flow advance` records the word that the author types. | `owner-sdd`, `decompose`, `writing`, `source-transfer`, `mathematical-monograph`: type `aligned`. `drive-agent`: write in a file that the review took place. `workflow-design` `evaluate`, `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
+| L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. | An `owner-sdd` author that reports an adverse review gets more work, and one that types `aligned` finishes. Many gates offer no result but success. |
+| L18, L7 | None. Programs observe a few facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write, and no step verifies them. One signature exists, on the receipt of a research assignment; its key is a file that agents can read, and the caller can name the trusted signer. | Write or correct the file by hand: each row of the next table. |
+| L10 | Program checks behind some gates: Lean comparison, commit, push, published head, receipts. | `research-task`: a file of the right name passes for a falsification or a diagnosis. `coordinate-workstream`: any existing commit or completed run passes as evidence (W6-103). |
+| L8 | None | Leave out the adverse or abandoned review. `research-plan`: answer `retained`, and no review is held (W3-044). |
+| L12 | A research gate refuses an adverse verdict. | `findings_applied`: decide that the correction needs no new review. `owner-sdd` `not_converged`: go on with findings open, and nothing marks the result as not accepted. |
+| L15 | None. The owner grants the exemptions (small tasks, recipes and checks, `findings_applied`). | Decide that the own work qualifies. In most cases nothing records that it did. |
+| L9 | A research statement is frozen before its proof. Lean fixes the statement that a proof must have. | `owner-sdd`: state the request in words that the finished work meets. |
+| L11 | Research review requests are bound to a digest of the candidate. | The general workflows: change the work after the review. No program compares the two revisions. |
+| L3 | A review run must give its reconstruction before its verdict. | The other workflows accept a verdict word. The author chooses the `trivial` route. |
+| L2 | A review run must have another run identity than the author's. The caller supplies it. | In each workflow with a review, the author starts and briefs the reviewer. A fixed prompt limits what it says. |
+| L13 | A run keeps its workflow and its bound task. | Select the route and the exemptions oneself. |
+| L16 | None | Say nothing. No step asks what is missing or doubtful. |
+| L6 | None | Settle a question in messages that the run record does not contain. |
+| L14 | None | No accepted work is checked a second time. The writer of a workflow definition also judges it. |
+| L5 | None. The submitter of a result is not recorded. A verdict and its receipt can be written by hand (W3-019, W3-020). | Fill in the reviewer's part. No such case is recorded, so this row ranks last. |
 
 ### Records that agents write
 
@@ -174,7 +341,7 @@ nothing relies on may stay files; they are named as notes and no step reads them
 | The result typed at `speckit-flow advance`, kept in `state.json` and `log.jsonl` of the run | The agent that did the step. Every later step, `bind`, and the runs that wait for this one read it. | A result that states a fact is computed by the step that observes the fact. A result that only chooses a route stays a submission, entered with its submitter. Both logs are kept by the registry. |
 | `review-N.md`, `design-review-N.md`, `spec-review-N.md`, and the verdict typed after them (`owner-sdd`, `decompose`, `writing`, `source-transfer`, `mathematical-monograph`) | The author copies the reviewer's answer. The next gate and the delivery read it. | The program that starts the reviewer receives its answer and enters it. |
 | `supervise.md`, `settle.md` (`drive-agent`) | The supervisor. The next session and the settlement read them. | Commits come from git, turns and stops from the worker engine's own log, and review results from the reviewer as above. The supervisor's opinion is a submission in its own name. |
-| `verdict.json`, `findings.json`, `reconstruction.md`, `policies.json`, `receipt.json` of a review request | A program that the reviewer starts, in the author's checkout, without a signature. `review consume`, the causal assessment and the publication read them. | The reviewer submits under its own identity. The registry signs the entry where the author has no access. |
+| `verdict.json`, `findings.json`, `reconstruction.md`, `policies.json`, `receipt.json` of a review request | A program that the reviewer starts, in the author's checkout, without a signature. `review consume`, the causal assessment and the publication read them. | The review program takes the verdict from the reviewer's own session. The registry files the entry with its check. |
 | `state.json` of the review run | The program that the reviewer drives. The causal assessment reads it to establish that a review took place. | The same entry. A run directory is not evidence of a run. |
 | Checkboxes of `tasks.md` | The worker, for its own unit. `bind` reads them to choose the next unit, and other repositories read them as a finished prerequisite. In `research-task` the author ticks after the review. | The step that ran the unit's acceptance, or the entry of the accepting review, sets the box. A tick in an agent's change is refused. |
 | `request.md` | The author copies the owner's words. Each reviewer judges against it. | The agent submits the reference of the message or issue. The registry fetches the text, its author and its date from the service that holds it. |
@@ -204,9 +371,13 @@ by the author. The passages are corrected together with the program that they de
 
 - Reviewers that are the same model make the same mistakes, however separate their contexts
   are. L10 therefore puts a machine check above an opinion.
-- L2, L5, L7 and L18 need a boundary that the author cannot cross: another system identity, another
-  credential, and a registry whose store and program are outside the author's reach. No check inside the author's own files can
-  replace it. Any theorem about these laws has to state that boundary as an assumption.
+- L5, L7 and L18 rest on the stamp. A theorem about them names three assumptions about the world:
+  a valid signature exists only on what the registry signed, two different texts do not have the
+  same hash, and the signing program holds a secret that ordinary agents do not have. No theorem
+  assumes that a harness, a hook or a file permission keeps an agent from writing somewhere. An
+  agent may write any bytes into the records, and the theorem says that they are never an accepted
+  entry. Keeping one secret from nearly every agent is easier to arrange, and to check, than a
+  permission in each harness.
 - L6 and L16 cannot be fully observed. The enforceable part is that a decision counts only if
   the record alone supports it.
 
