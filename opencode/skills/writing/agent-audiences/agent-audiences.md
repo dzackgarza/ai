@@ -34,6 +34,7 @@ The linked section owns the rule; examples illustrate its application.
 | `AGENT021` | [Create evaluations first](#create-evaluations-first) |
 | `AGENT022` | [Separate Worker Concerns from Orchestrator Concerns](#separate-worker-concerns-from-orchestrator-concerns) |
 | `AGENT023` | [Develop iteratively with Claude](#develop-iteratively-with-claude) |
+| `AGENT024` | [State the reason in the policy](#state-the-reason-in-the-policy) |
 
 > Guidance for creating effective documentation and instructions that LLMs can discover,
 > understand, and use successfully.
@@ -97,7 +98,7 @@ Otherwise, the skill should be purely prescriptive.
 
 Most skills operate at the object level (e.g., extracting a PDF, writing a test,
 compiling LaTeX). In these skills, do not explain the psychology of LLMs to an LLM.
-State the rule directly.
+State the rule directly, with its reason in the work ([`AGENT024`](#state-the-reason-in-the-policy)).
 Avoid meta-writing like “LLMs often struggle with …” or “This rule exists because models
 tend to...”.
 
@@ -109,7 +110,7 @@ tend to...”.
 **Concise/Prescriptive example (Correct for an object-level skill)**:
 
 > Never use simple fallbacks like pdftotext or pymupdf.
-> Use MinerU for PDF extraction.
+> Use MinerU for PDF extraction, because the other tools lose formulas without an error message.
 
 **When Meta-Commentary is Appropriate:** If a skill is explicitly about agent behavior,
 failure modes, or introspection (e.g., an [[llm-failure-modes/SKILL|llm-failure-modes]] skill or an
@@ -172,6 +173,14 @@ Neither an explanation nor a required output format proves that the check happen
 Verify that the evidence actually changes the decision. The
 [coverage and semantic drift lesson](../llm-failure-modes/coverage-and-semantic-drift.md)
 demonstrates this combination of teaching, acceptance rules, and bounded repair.
+
+### State the reason in the policy
+
+**Policy ID: `AGENT024`**
+
+A policy states its reason, because an agent that has only the order can obey its words
+and defeat its purpose. Every other text points to the policy
+([[writing/documentation/documentation#one-source-of-truth|`DOC005`]]).
 
 ### Test across models
 

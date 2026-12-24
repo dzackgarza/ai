@@ -468,7 +468,7 @@ the skill better based on their feedback.
    you can try getting rid of the parts of the skill that are making it do that and
    seeing what happens.
 
-3. **Explain the why to the writer; build the control for the worker.** Understand the
+3. **Give the worker the reason (`AGENT024`) and the control.** Understand the
    user's correction deeply enough to preserve its causal model, including metaphors that
    expose why an ordinary rule will fail. Do not infer that a smart target will apply the
    explanation impartially. When the skill exists because the target's judgment is

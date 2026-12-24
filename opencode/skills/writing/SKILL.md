@@ -41,7 +41,7 @@ repository, write the artifact there; a chat response does not deliver it.
 | `CITE-10` | [[mathematics/writing/policy/references/citations|Scholarly attribution and priority]] |
 | `CLARITY001`–`CLARITY019` | [[writing/clarity/clarity#policy-index|Clarity policy index]] |
 | `DOC001`–`DOC056` | [[writing/documentation/documentation#policy-index|Documentation policy index]] |
-| `AGENT001`–`AGENT023` | [[writing/agent-audiences/agent-audiences#policy-index|Agent-audience policy index]] |
+| `AGENT001`–`AGENT024` | [[writing/agent-audiences/agent-audiences#policy-index|Agent-audience policy index]] |
 | `HUMAN001`–`HUMAN030` | [[writing/humanization/humanization#policy-index|Humanization policy index]] |
 | `COPY001`–`COPY014` | [[writing/technical-copy/technical-copy#policy-index|Technical-copy policy index]] |
 | `SOURCE001`–`SOURCE015` | [[writing/source-fidelity/source-fidelity#policy-index|Source-fidelity policy index]] |

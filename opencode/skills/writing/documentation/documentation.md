@@ -181,7 +181,10 @@ Keep or add:
 
 **Policy ID: `DOC005`**
 
-Documentation should point at canonical sources instead of cloning them.
+Documentation should point at canonical sources instead of cloning them. The same holds
+for each text that applies a policy: the message of a hook or tool, a prompt, a
+specification, a code comment. It gives the event and the address of the policy, and no
+reason, advice or summary, because a copy changes separately from its source.
 
 Use this rule:
 
