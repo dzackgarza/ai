@@ -143,6 +143,8 @@ class OpenMathUnitsTest(unittest.TestCase):
             self.now += 1000
             program.Lane(self.github, agents, self.state, self.now).step()
             self.state = json.loads(json.dumps(self.state))
+            if not self.state["units"] and "- [ ]" not in self.main("show", "main:specs/005-facts/tasks.md"):
+                return  # a further step finds nothing to do
 
     def main(self, *args: str) -> str:
         return subprocess.run(["git", *args], cwd=self.folder / "origin.git", check=True, capture_output=True, text=True).stdout

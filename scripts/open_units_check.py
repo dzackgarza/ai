@@ -395,13 +395,11 @@ def commit(unit: Unit, review: dict | None) -> None:
         "-c", "core.hooksPath=/dev/null", "commit", "-q", "-F", "-", input=message)
 
 
-def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: frozenset[str] = frozenset(),
-            alone: bool = False) -> dict:
+def attempt(chosen: list[Unit], reviews: dict | None, before: frozenset[str] = frozenset()) -> tuple[dict, list[Unit]]:
     """Test the units one after another, each on top of those that passed, and commit the ones that pass.
 
-    `before` names the units that this run has already committed. `alone` says that the gate passes without this unit.
+    `before` names the units that this run has already committed.
     """
-    base = git("rev-parse", "HEAD").stdout.strip()
     results, passed = {}, []
     for unit in chosen:
         here = before | {u.task for u in passed}
@@ -423,28 +421,35 @@ def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: 
             results[unit.task] = {"status": "failed" if why else "passed", "output": why or "",
                                   "sha": git("rev-parse", ref).stdout.strip()}
             print(why or "passed", file=sys.stderr, flush=True)
-    if not gate or not passed:
-        return results
-    status, output = run(gate)
-    git("reset", "-q", "--hard", "HEAD")
-    if status == 0:
+    return results, passed
+
+
+def land(chosen: list[Unit], reviews: dict, gate: str) -> dict:
+    """Commit the units that pass, when the gate passes on the result. When it fails, find out what breaks it."""
+    base = git("rev-parse", "HEAD").stdout.strip()
+
+    def refusal() -> str | None:
+        status, output = run(gate)
+        git("reset", "-q", "--hard", "HEAD")
+        return f"$ {gate}\n{output[-OUTPUT_KEPT:]}\nexit status {status}" if status else None
+
+    results, passed = attempt(chosen, reviews)
+    if not passed or refusal() is None:
         return results
     git("reset", "-q", "--hard", base)
-    if not alone:
-        without, main = run(gate)
-        git("reset", "-q", "--hard", base)
-        if without:  # no unit can answer for this
-            for unit in passed:
-                results[unit.task].update(status=MAIN_FAILS, output=f"$ {gate}\n{main[-OUTPUT_KEPT:]}\nexit status {without}")
-            return results
-    if len(passed) == 1:
-        results[passed[0].task].update(
-            status="failed", output=f"$ {gate}\n{output[-OUTPUT_KEPT:]}\nexit status {status}")
-        return results
-    # One unit of the batch breaks the gate; alone, each unit answers for itself.
+    why = refusal()
+    if why:  # no unit can answer for this
+        return results | {unit.task: {**results[unit.task], "status": MAIN_FAILS, "output": why} for unit in passed}
+    # A unit of the batch breaks the gate; alone, each unit answers for itself.
+    before: frozenset[str] = frozenset()
     for unit in passed:
-        results |= attempt([unit], reviews, gate, before, alone=True)
-        if results[unit.task]["status"] == "passed":
+        base = git("rev-parse", "HEAD").stdout.strip()
+        one, good = attempt([unit], reviews, before)
+        results |= one
+        if good and (why := refusal()):
+            git("reset", "-q", "--hard", base)
+            results[unit.task].update(status="failed", output=why)
+        elif good:
             before |= {unit.task}
     return results
 
@@ -565,7 +570,7 @@ def main() -> None:
             if why and not unit.done:
                 results[unit.task] = {"status": "failed", "output": why}
                 chosen.remove(unit)
-    json.dump(results | attempt(chosen, reviews, args.gate if reviews else None), sys.stdout, indent=1)
+    json.dump(results | (attempt(chosen, None)[0] if reviews is None else land(chosen, reviews, args.gate)), sys.stdout, indent=1)
     print()
 
 
