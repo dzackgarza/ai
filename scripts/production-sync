@@ -15,9 +15,16 @@ for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
         systemctl --user daemon-reload
     fi
     formal="$repo/spec-kit/workflows/formal"
-    if [ -f "$formal/lakefile.toml" ] && { [ ! -x "$formal/.lake/build/bin/flow" ] || git -C "$repo" diff --name-only "$before" "$after" | grep -q "^spec-kit/workflows/formal/"; }; then
-        if ! (cd "$formal" && lake build flow >&2); then
-            echo "production-sync: lake build flow failed in $formal" >&2; status=1
+    if [ -f "$formal/lakefile.toml" ]; then
+        # The stamp names the sources of the last successful build, so a failed or interrupted build runs again.
+        sources=$(git -C "$repo" rev-parse HEAD:spec-kit/workflows/formal)
+        stamp="$formal/.lake/build/flow.sources"
+        if [ ! -x "$formal/.lake/build/bin/flow" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$sources" ]; then
+            if (cd "$formal" && lake build flow >&2); then
+                echo "$sources" > "$stamp"
+            else
+                echo "production-sync: lake build flow failed in $formal" >&2; status=1
+            fi
         fi
     fi
 done
