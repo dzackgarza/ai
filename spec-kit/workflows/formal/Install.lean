@@ -44,7 +44,7 @@ def installable : List String :=
    "spec-kit/workflows/allocator/NoStatementGate.cfg", "spec-kit/workflows/allocator/NoStatementSuccessor.cfg",
    "spec-kit/workflows/allocator/NoTaskHold.cfg", "spec-kit/workflows/allocator/UnitHold.cfg",
    "spec-kit/workflows/coordinate-workstream.yml", "spec-kit/workflows/git-stage.py",
-   "spec-kit/workflows/mathematical-monograph.yml", "spec-kit/workflows/openmath-cycle.py",
+   "spec-kit/workflows/mathematical-monograph.yml",
    "spec-kit/workflows/openmath-cycle/Decision.cfg", "spec-kit/workflows/openmath-cycle/HoldDecision.cfg",
    "spec-kit/workflows/openmath-cycle/OldDecision.cfg", "spec-kit/workflows/openmath-cycle/Orchestrator.cfg",
    "spec-kit/workflows/openmath-cycle/Orchestrator.tla", "spec-kit/workflows/openmath-cycle/Prerequisite.cfg",

@@ -188,11 +188,6 @@ def holderOf (fleet item : Json) : IO Json := do
 def joined (home name : String) : String :=
   if name == "." then home ++ "/repo/lean-toolchain" else home ++ "/repo/" ++ name ++ "/lean-toolchain"
 
-def stateCheck : String :=
-  "import json,sys; s=json.load(open(sys.argv[1])); e=json.loads(sys.argv[2]); "
-    ++ "sys.exit(0 if all(s.get(k)==v for k,v in e.items()) and s['inputs']['work_unit']==sys.argv[3] "
-    ++ "and s['inputs']['block_reason']==sys.argv[4] else 1)"
-
 def preparation (item request : Json) (home payload digest : String) : String × String :=
   let run := text (get item "run_id")
   let checkout := text (get item "checkout")
@@ -208,7 +203,7 @@ def preparation (item request : Json) (home payload digest : String) : String ×
       ++ " ]]; then printf \"Refusing preparation: run=%s actual_uid=%s actual_home=%s\\n\" " ++ Decide.quote run
       ++ " \"$(id -u)\" \"$HOME\" >&2; exit 1; fi",
     "cd \"$HOME/repo\"/" ++ Decide.quote checkout,
-    Decide.join ["python3", "-c", stateCheck, native ++ "/state.json", expected, text (get item "work_unit"),
+    Decide.join [Dispatch.installed home, "orchestrator", "held", native ++ "/state.json", expected, text (get item "work_unit"),
       text (get item "block")]]
     ++ pins ++ ["mkdir " ++ Decide.quote receipt, "cd " ++ Decide.quote receipt,
     "printf %s " ++ Decide.quote payload ++ " > bootstrap.sh",

@@ -1632,7 +1632,7 @@ The native step merges the files and checks every applicable question before
 using the answers. It rejects overlapping IDs and never fills gaps from a
 previous cycle or an earlier aggregate. A single answers file remains valid
 when the corresponding directory is absent. `select-lane`
-([openmath-cycle.py](openmath-cycle.py)) computes every lane's action and
+([formal/Orchestrator.lean](formal/Orchestrator.lean)) computes every lane's action and
 command lines from those answers, with the daily disk pass; `act` runs them
 with at most one action per repository. All other open occurrences retain
 their identity and disposition. Command receipts release the recovery steps.

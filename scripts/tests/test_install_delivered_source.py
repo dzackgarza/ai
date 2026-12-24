@@ -856,7 +856,7 @@ steps:
         self.replay(
             portable(BASE),
             True,
-            scope_path="spec-kit/workflows/openmath-cycle.py",
+            scope_path="spec-kit/workflows/openmath-orchestrator.yml",
             scope_text="accepted OpenMath orchestration\n",
         )
 

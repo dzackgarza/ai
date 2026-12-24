@@ -209,10 +209,9 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             'os.execv(Path(__file__).with_name("native-driver"), sys.argv)\n'
         )
         self.runner.chmod(0o755)
-        for name in ("openmath-orchestrator.yml", "openmath-cycle.py"):
-            shutil.copy2(
-                source / "spec-kit/workflows" / name, shared / "spec-kit/workflows"
-            )
+        shutil.copy2(
+            source / "spec-kit/workflows/openmath-orchestrator.yml", shared / "spec-kit/workflows"
+        )
         binary = "spec-kit/workflows/formal/.lake/build/bin"
         (shared / binary).mkdir(parents=True, exist_ok=True)
         if not (shared / binary / "flow").exists():

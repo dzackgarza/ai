@@ -15,7 +15,6 @@ NATIVE = ROOT.parent
 REPO = NATIVE.parents[1]
 FLOW = REPO / "scripts/speckit-flow"
 TABLE = ROOT / "Table.lean"
-CYCLE = NATIVE / "openmath-cycle.py"
 MODEL = NATIVE / "openmath-cycle/Orchestrator.tla"
 MANIFEST = ROOT / "manifest.json"
 SOURCES = ROOT / "Definitions"
@@ -252,7 +251,7 @@ def generate(out):
     files = {**native, **installed, **outputs}
     for path, s in pieces.items():
         files[path] = path.read_text().replace(current_section(path), s, 1).encode()
-    checked = [CYCLE, FLOW, NATIVE / "itree_records.py", NATIVE / "git-stage.py",
+    checked = [FLOW, NATIVE / "itree_records.py", NATIVE / "git-stage.py",
                REPO / "scripts/openmath-cycle-reap",
                NATIVE / "allocator/Allocator.tla", NATIVE / "allocator/AllocatorProof.tla"]
     manifest = dict(sources=sources(),

@@ -80,7 +80,7 @@ def deliver (run : System.FilePath) (item approved : Json) (chat : String) (seen
     let bound := truthy (get item "bind_holder")
     let bind := if bound then " " ++ join ["--holder", holder] else ""
     let arguments := join ["receive-recovery", checkout, id, if bound then "" else holder, readback]
-    let receive := if sibling then s!"~/ai/spec-kit/workflows/openmath-cycle.py {arguments} && " else ""
+    let receive := if sibling then s!"~/ai/spec-kit/workflows/formal/.lake/build/bin/flow orchestrator {arguments} && " else ""
     let path := s!".specify/workflows/runs/{id}/recovery.md"
     let verify := join ["printf", "%s\\n", s!"{readback}  {path}"] ++ " | sha256sum -c -"
     let final := quote (if truthy (get item "maintenance") then retest else proceed)
@@ -166,8 +166,55 @@ def dispatch (run : System.FilePath) : IO Unit := do
   IO.println (Json.mkObj [("decision", if delivered then "intervened" else "waiting"),
     ("targets", (entries (get approved "targets")).length)]).compress
 
+def installed (home : String) : String := home ++ "/ai/spec-kit/workflows/formal/.lake/build/bin/flow"
+
+def named (run : String) : Bool := run != "" && run != "." && run != ".." && !run.contains '/'
+
+theorem named_plain {run : String} (ok : named run = true) : run.contains '/' = false := by
+  simp only [named, Bool.and_eq_true, Bool.not_eq_true'] at ok
+  exact ok.2
+
+def unlinked (path : System.FilePath) : IO Bool := do
+  return (← IO.FS.realPath path) == path
+
+def receive (checkout run holder digest : String) : IO Unit := do
+  let some home ← IO.getEnv "HOME" | throw (IO.userError "HOME is not set")
+  let root ← IO.FS.realPath (home ++ "/repo")
+  let here ← IO.FS.realPath (← IO.currentDir)
+  let listed ← IO.Process.output
+    { cmd := "git", args := #["worktree", "list", "--porcelain", "-z"], cwd := some root }
+  let relative ← IO.Process.output
+    { cmd := "realpath", args := #["-m", "--relative-to", root.toString, here.toString] }
+  if listed.exitCode != 0 || strip relative.stdout != checkout
+      || !(listed.stdout.splitOn (String.singleton (Char.ofNat 0))).contains s!"worktree {here}" then
+    throw (IO.userError "Recovery requires the assigned Git worktree")
+  unless named run do throw (IO.userError "Invalid recovery run")
+  let directory := here / ".specify/workflows/runs" / run
+  let state := directory / "state.json"
+  unless (← state.pathExists) && (← unlinked state) && get (← load state) "run_id" == .str run do
+    throw (IO.userError "Recovery requires the assigned native run")
+  if holder != "" && strip (← IO.FS.readFile (directory / "holder")) != holder then
+    throw (IO.userError "The recovery holder changed")
+  let source := root / (← staged checkout run digest)
+  unless (← unlinked source) do throw (IO.userError "Recovery cannot follow a link to its attachment")
+  if (← fileDigest source) != digest then throw (IO.userError "Recovery attachment changed after readback")
+  let copy := directory / s!"recovery-{digest}.part"
+  IO.FS.writeBinFile copy (← IO.FS.readBinFile source)
+  IO.FS.rename copy (directory / "recovery.md")
+  IO.FS.removeFile source
+
+def held (state expected unit block : String) : IO Bool := do
+  let found ← load state
+  let .ok wanted := Json.parse expected | return false
+  let inputs := get found "inputs"
+  return (entries wanted).all (fun (name, value) => get found name == value)
+    && get inputs "work_unit" == .str unit && get inputs "block_reason" == .str block
+
 def main : List String → IO UInt32
   | ["dispatch", run] => guarded (dispatch run)
+  | ["receive-recovery", checkout, run, holder, digest] => guarded (receive checkout run holder digest)
+  | ["held", state, expected, unit, block] => do
+    return if (← held state expected unit block) then 0 else 1
   | arguments => Holds.main arguments
 
 end OpenMath.Dispatch

@@ -73,11 +73,11 @@ def holds (run : System.FilePath) : IO Unit := do
 def recoveryBody (item row : Json) : String :=
   let listed := ", ".intercalate ((rows (get row "corrections")).map shown)
   let corrections := if listed.isEmpty then "none" else listed
-  s!"# Current action\\n\\n{shown (get row "action")}\\n\\n"
+  s!"# Current action\n\n{shown (get row "action")}\n\n"
     ++ s!"Run {shown (get item "run_id")} in {shown (get item "repository")} {shown (get item "checkout")} at step {shown (get item "step")}. "
     ++ s!"Original assignment: {shown (get item "work_unit")}. Source: {shown (get row "source")}. "
-    ++ s!"Consumer: {shown (get row "consumer")}. Corrections: {corrections}.\\n"
-    ++ "Keep the original subject, acceptance criteria and review boundary. No later task.\\n"
+    ++ s!"Consumer: {shown (get row "consumer")}. Corrections: {corrections}.\n"
+    ++ "Keep the original subject, acceptance criteria and review boundary. No later task.\n"
 
 def action (item row : Json) (cause next : String) : String :=
   let source := shown (get row "source")
