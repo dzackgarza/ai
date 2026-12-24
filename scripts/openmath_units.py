@@ -142,7 +142,7 @@ First make the workspace. Run this block as it stands, in one shell:
 
 {workspace}
 
-Then read `{record}` there. It has the complete statement of the unit; write exactly the files that its section "Write" names. This message is a complete assignment: it needs no Spec Kit run. The commit, the review and the merge are done elsewhere from the files that you leave in the workspace, so run no git command that changes anything after the block, and leave out the steps of the record that stage or commit.
+Then read `{record}` there. It has the complete statement of the unit; write exactly the files that its section "Write" names. This message is a complete assignment: it needs no Spec Kit run. The commit, the review and the merge are done elsewhere from the files that you leave in the workspace, so leave out the steps of the record that commit. After the block the only git command that changes something is `git add` of the unit's files. Run it before each `just test-commit`, because that check reads what is staged: without it, it passes on nothing or judges the text of an earlier try.
 
 Work only in ~/repo/.scratch/units/{slot}. Other agents compile on this machine at the same time and share its packages and its small disk: run no `lake update`, no `lake clean` and no full `just build`, and copy no package or toolchain.
 
@@ -174,7 +174,7 @@ This is why it was refused:
 {output}
 ~~~
 
-Correct the files, run every command of the section "Check" of `{record}`, and end with the same JSON block as before."""
+Correct the files, stage them, run every command of the section "Check" of `{record}`, and end with the same JSON block as before."""
 
 REVIEW = """Review finished units of {repository}. Another agent wrote them. A program compares every statement with the record, builds the files, and runs the record's checks, so repeat none of that. Read for what a program cannot decide.
 
