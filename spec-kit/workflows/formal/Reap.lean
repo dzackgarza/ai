@@ -313,7 +313,7 @@ def watch (messages : List Json) (order : Json) (holder state : String) :
       let progress := get part "state"
       if progress == .null then throw "A tool message part has no state"
       let argv ← match get (get progress "input") "command" with
-        | .str command => words command
+        | .str command => pure ((words command).toOption.getD [])
         | _ => pure []
       let tool := text (get part "name")
       let moves := tool == "shell" && argv.length ≥ 2 && argv.head? == some "speckit-flow"
