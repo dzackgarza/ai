@@ -126,7 +126,7 @@ mkdir -p .lake && ln -sfn ../../base/.lake/packages .lake/packages
 [ -d .lake/build ] || (here=$PWD/.lake && cd ../base/.lake && find build -type f -name '*.olean*' ! -name '*.hash' -print0 | xargs -0 cp -l --parents -t "$here" && find build -type f ! -name '*.setup.json' \( ! -name '*.olean*' -o -name '*.hash' \) -print0 | xargs -0 cp --parents -t "$here")
 ready() { cmp -s lake-manifest.json ../base/.lake/ready; }
 ready || (flock 9; ready || (cd ../base && git checkout -qf --detach origin/main && MATHLIB_BUILD_STORE_MIN_FREE_GB=12 just cache && cp lake-manifest.json .lake/ready)) 9>../base.lock >../base.log 2>&1 || cat <<'END'
-This machine has no compiled Mathlib for the current pins (../base.log says why). Start no `lake build` and no `just cache`: they would compile Mathlib from its source, which fills the disk and stops every agent here. Run the commands of "Check" that need no Lean build. The check run on GitHub builds your files, and it decides; count the Lean commands as left to it and say so in `report`.
+This machine has no compiled Mathlib for the current pins (../base.log says why). Start no `lake build` and no `just cache`: they would compile Mathlib from its source, which fills the disk and stops every agent here. Run the commands of "Check" that need no Lean build. The check run on GitHub builds your files, and it decides; name the Lean commands in `report` as left to it. When every other command passed, `status` is `complete`: `incomplete` takes the unit from you, and the next model meets the same disk.
 END""",
     },
     "dzackgarza/ai": {
