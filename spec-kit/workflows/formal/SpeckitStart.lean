@@ -231,7 +231,8 @@ def shapes : List (String × Shape) :=
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
    ("resume", { options := checkpoint, least := 1, most := 1 }),
    ("check-proof", { options := ["report"], flags := ["attempt"], least := 1, most := 1 }),
-   ("attempt", { least := 1, most := 1 }), ("check-reduction", { least := 1, most := 1 })]
+   ("attempt", { least := 1, most := 1 }), ("check-reduction", { least := 1, most := 1 }),
+   ("construction-assignment", { least := 1, most := 1 })]
   ++ proofCommands.map fun name => (name, { least := 1, most := 1 })
 
 

@@ -33,12 +33,7 @@ steps:
     UNIT: '{{ inputs.work_unit }}'
   run: |-
     set -eu
-    PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
-    import json, os, runpy, subprocess, sys
-    from pathlib import Path
-    flow = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))
-    print(json.dumps(flow["construction_assignment"](os.environ["UNIT"])))
-    PYTHON
+    "$HOME/ai/scripts/speckit-flow" construction-assignment "$UNIT"
 - id: construct
   type: gate
   verdict_input: construct_result
@@ -66,19 +61,4 @@ steps:
     UNIT: '{{ inputs.work_unit }}'
   run: |-
     set -eu
-    PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
-    import json, os, runpy, subprocess, sys
-    from pathlib import Path
-    flow = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))
-    current = flow["construction_assignment"](os.environ["UNIT"])
-    directory = flow["run_directory"](os.environ["CHILD"])
-    frozen = json.loads((directory / "state.json").read_text())["step_results"]["bind-parent"]["output"]["data"]
-    project, module, name = Path(current["project"]), current["module"], current["name"]
-    if frozen != current:
-        raise SystemExit("Construction assignment changed since binding")
-    export = directory / "construction.ndjson"
-    revision = flow["export_lean_source"](project, module, [name], directory / "source", export)
-    subprocess.run(["lake","check","--from-export",str(export),"--paranoid"], cwd=project, stdout=sys.stderr, check=True)
-    published = flow["owner_publication"](project, revision)
-    print(published.model_dump_json())
-    PYTHON
+    "$HOME/ai/scripts/speckit-flow" construction-publication "$CHILD"

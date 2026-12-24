@@ -215,57 +215,7 @@ steps:
       run: |-
         set -eu
         "$HOME/ai/scripts/prepare-lean-statement" --project "$LEAN_PROJECT" --statement-module "$LEAN_MODULE" --proposition "$LEAN_PROPOSITION" --output "$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement"
-        PYTHONPATH="$HOME/ai/scripts" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'
-        import json, os, runpy, subprocess
-        from pathlib import Path
-        parent = os.environ["NATIVE_RUN_ID"]
-        project = Path(os.environ["LEAN_PROJECT"])
-        runs = Path(".specify/workflows/runs")
-        rejected = runpy.run_path(str(Path.home() / "ai/scripts/speckit-flow"))["rejected_self_reference"]
-        parents = {parent: json.loads((runs / parent / "state.json").read_text())}
-        assigned = json.loads((runs / parent / "premises.json").read_text())["constructions"]
-        if not isinstance(assigned, dict):
-            raise SystemExit("Expected the constructions keyed by declaration")
-        required = set()
-        for path in runs.glob("*/state.json"):
-            child = json.loads(path.read_text())
-            if child["workflow_id"] != "statement-construction" or not child["inputs"]["work_unit"].startswith("construction:" + parent + ":"):
-                continue
-            if rejected(child, parents):
-                continue
-            if child["status"] != "completed":
-                raise SystemExit("Finish the assigned construction " + child["run_id"])
-            artifact = child["step_results"]["verify-construction"]["output"]["data"]
-            if not artifact["verified"] or Path(artifact["project"]) != project:
-                raise SystemExit("Unpublished construction " + child["run_id"])
-            subprocess.run(["git", "merge-base", "--is-ancestor", artifact["revision"], "HEAD"], cwd=project, check=True)
-            frozen = child["step_results"]["bind-parent"]["output"]["data"]
-            name = frozen["name"]
-            if frozen["target"] != os.environ["LEAN_PROPOSITION"] or frozen["assignment"] != assigned.get(name):
-                raise SystemExit("Construction does not match the statement assignment: " + name)
-            required.add(name)
-        if required != set(assigned):
-            raise SystemExit("Missing checked construction: " + ", ".join(sorted(set(assigned) - required)))
-        if required:
-            export = runs / parent / "lean-statement/statement.ndjson"
-            names = {0: ""}
-            unused = set(required)
-            with export.open() as stream:
-                for line in stream:
-                    row = json.loads(line)
-                    if "in" in row and "str" in row:
-                        part = row["str"]
-                        prefix = names.get(part["pre"])
-                        if prefix is not None:
-                            names[row["in"]] = (prefix + "." if prefix else "") + part["str"]
-                    for key in ("def", "opaque", "thm"):
-                        if key in row:
-                            unused.discard(names.get(row[key]["name"]))
-                    for item in row.get("inductive", {}).get("types", []):
-                        unused.discard(names.get(item["name"]))
-            if unused:
-                raise SystemExit("Missing from the checked proposition's dependency export: " + ", ".join(sorted(unused)))
-        PYTHON
+        "$HOME/ai/scripts/speckit-flow" statement-constructions "$NATIVE_RUN_ID" > /dev/null
     - id: check-premises
       type: shell
       strict: true

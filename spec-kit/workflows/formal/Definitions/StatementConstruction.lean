@@ -26,12 +26,7 @@ def workflow : Workflow := {
         ("CHILD", "{{ context.run_id }}")
       ],
       run := "set -eu\n" ++
-        "PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'\n" ++
-        "import json, os, runpy, subprocess, sys\n" ++
-        "from pathlib import Path\n" ++
-        "flow = runpy.run_path(str(Path.home() / \"ai/scripts/speckit-flow\"))\n" ++
-        "print(json.dumps(flow[\"construction_assignment\"](os.environ[\"UNIT\"])))\n" ++
-        "PYTHON"
+        "\"$HOME/ai/scripts/speckit-flow\" construction-assignment \"$UNIT\""
     },
     .gate "construct" {
       verdict := "construct_result",
@@ -55,22 +50,7 @@ def workflow : Workflow := {
         ("CHILD", "{{ context.run_id }}")
       ],
       run := "set -eu\n" ++
-        "PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'\n" ++
-        "import json, os, runpy, subprocess, sys\n" ++
-        "from pathlib import Path\n" ++
-        "flow = runpy.run_path(str(Path.home() / \"ai/scripts/speckit-flow\"))\n" ++
-        "current = flow[\"construction_assignment\"](os.environ[\"UNIT\"])\n" ++
-        "directory = flow[\"run_directory\"](os.environ[\"CHILD\"])\n" ++
-        "frozen = json.loads((directory / \"state.json\").read_text())[\"step_results\"][\"bind-parent\"][\"output\"][\"data\"]\n" ++
-        "project, module, name = Path(current[\"project\"]), current[\"module\"], current[\"name\"]\n" ++
-        "if frozen != current:\n" ++
-        "    raise SystemExit(\"Construction assignment changed since binding\")\n" ++
-        "export = directory / \"construction.ndjson\"\n" ++
-        "revision = flow[\"export_lean_source\"](project, module, [name], directory / \"source\", export)\n" ++
-        "subprocess.run([\"lake\",\"check\",\"--from-export\",str(export),\"--paranoid\"], cwd=project, stdout=sys.stderr, check=True)\n" ++
-        "published = flow[\"owner_publication\"](project, revision)\n" ++
-        "print(published.model_dump_json())\n" ++
-        "PYTHON"
+        "\"$HOME/ai/scripts/speckit-flow\" construction-publication \"$CHILD\""
     }
   ]
 }

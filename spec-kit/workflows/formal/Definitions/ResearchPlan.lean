@@ -150,57 +150,7 @@ def workflow : Workflow := {
           ],
           run := "set -eu\n" ++
             "\"$HOME/ai/scripts/prepare-lean-statement\" --project \"$LEAN_PROJECT\" --statement-module \"$LEAN_MODULE\" --proposition \"$LEAN_PROPOSITION\" --output \"$PWD/.specify/workflows/runs/$NATIVE_RUN_ID/lean-statement\"\n" ++
-            "PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project --python 3.14 --with 'pydantic>=2' - <<'PYTHON'\n" ++
-            "import json, os, runpy, subprocess\n" ++
-            "from pathlib import Path\n" ++
-            "parent = os.environ[\"NATIVE_RUN_ID\"]\n" ++
-            "project = Path(os.environ[\"LEAN_PROJECT\"])\n" ++
-            "runs = Path(\".specify/workflows/runs\")\n" ++
-            "rejected = runpy.run_path(str(Path.home() / \"ai/scripts/speckit-flow\"))[\"rejected_self_reference\"]\n" ++
-            "parents = {parent: json.loads((runs / parent / \"state.json\").read_text())}\n" ++
-            "assigned = json.loads((runs / parent / \"premises.json\").read_text())[\"constructions\"]\n" ++
-            "if not isinstance(assigned, dict):\n" ++
-            "    raise SystemExit(\"Expected the constructions keyed by declaration\")\n" ++
-            "required = set()\n" ++
-            "for path in runs.glob(\"*/state.json\"):\n" ++
-            "    child = json.loads(path.read_text())\n" ++
-            "    if child[\"workflow_id\"] != \"statement-construction\" or not child[\"inputs\"][\"work_unit\"].startswith(\"construction:\" + parent + \":\"):\n" ++
-            "        continue\n" ++
-            "    if rejected(child, parents):\n" ++
-            "        continue\n" ++
-            "    if child[\"status\"] != \"completed\":\n" ++
-            "        raise SystemExit(\"Finish the assigned construction \" + child[\"run_id\"])\n" ++
-            "    artifact = child[\"step_results\"][\"verify-construction\"][\"output\"][\"data\"]\n" ++
-            "    if not artifact[\"verified\"] or Path(artifact[\"project\"]) != project:\n" ++
-            "        raise SystemExit(\"Unpublished construction \" + child[\"run_id\"])\n" ++
-            "    subprocess.run([\"git\", \"merge-base\", \"--is-ancestor\", artifact[\"revision\"], \"HEAD\"], cwd=project, check=True)\n" ++
-            "    frozen = child[\"step_results\"][\"bind-parent\"][\"output\"][\"data\"]\n" ++
-            "    name = frozen[\"name\"]\n" ++
-            "    if frozen[\"target\"] != os.environ[\"LEAN_PROPOSITION\"] or frozen[\"assignment\"] != assigned.get(name):\n" ++
-            "        raise SystemExit(\"Construction does not match the statement assignment: \" + name)\n" ++
-            "    required.add(name)\n" ++
-            "if required != set(assigned):\n" ++
-            "    raise SystemExit(\"Missing checked construction: \" + \", \".join(sorted(set(assigned) - required)))\n" ++
-            "if required:\n" ++
-            "    export = runs / parent / \"lean-statement/statement.ndjson\"\n" ++
-            "    names = {0: \"\"}\n" ++
-            "    unused = set(required)\n" ++
-            "    with export.open() as stream:\n" ++
-            "        for line in stream:\n" ++
-            "            row = json.loads(line)\n" ++
-            "            if \"in\" in row and \"str\" in row:\n" ++
-            "                part = row[\"str\"]\n" ++
-            "                prefix = names.get(part[\"pre\"])\n" ++
-            "                if prefix is not None:\n" ++
-            "                    names[row[\"in\"]] = (prefix + \".\" if prefix else \"\") + part[\"str\"]\n" ++
-            "            for key in (\"def\", \"opaque\", \"thm\"):\n" ++
-            "                if key in row:\n" ++
-            "                    unused.discard(names.get(row[key][\"name\"]))\n" ++
-            "            for item in row.get(\"inductive\", {}).get(\"types\", []):\n" ++
-            "                unused.discard(names.get(item[\"name\"]))\n" ++
-            "    if unused:\n" ++
-            "        raise SystemExit(\"Missing from the checked proposition's dependency export: \" + \", \".join(sorted(unused)))\n" ++
-            "PYTHON"
+            "\"$HOME/ai/scripts/speckit-flow\" statement-constructions \"$NATIVE_RUN_ID\" > /dev/null"
         },
         .shell "check-premises" {
           json := true,

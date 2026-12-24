@@ -667,10 +667,96 @@ def compareProof (proof : Json) (report : String) : IO Json := do
   IO.FS.writeFile report (result.compress ++ "\n")
   return result
 
+def constructionPublication (state : Native) : IO Json := do
+  let current ← constructionAssignment (state.given "work_unit")
+  let directory ← runDirectory state.id
+  let frozen := get (get (get (get state.record "step_results") "bind-parent") "output") "data"
+  if frozen != current then refused "Construction assignment changed since binding"
+  let project := text (get current "project")
+  let target := (directory / "construction.ndjson").toString
+  let revision ← exportLeanSource project (text (get current "module")) [text (get current "name")]
+    (directory / "source").toString target
+  shown project ["lake", "check", "--from-export", target, "--paranoid"]
+  ownerPublication project revision
+
+def uncovered (assigned required : List String) : List String := assigned.filter fun name => !required.contains name
+
+theorem uncovered_none {assigned required : List String} (ok : uncovered assigned required = []) {name : String}
+    (member : name ∈ assigned) : name ∈ required := by
+  simp only [uncovered, List.filter_eq_nil_iff] at ok
+  simpa using ok name member
+
+def index (value : Json) : Option Nat :=
+  match value with
+  | .num found => if found.exponent == 0 && found.mantissa ≥ 0 then some found.mantissa.toNat else none
+  | _ => none
+
+def exported (names : Std.HashMap Nat String) (row : Json) : Std.HashMap Nat String × List String :=
+  let part := get row "str"
+  let grown := match index (get row "in"), index (get part "pre") with
+    | some own, some before =>
+      if !(part matches .obj _) then names else
+      match names[before]? with
+      | some stem => names.insert own ((if stem.isEmpty then "" else stem ++ ".") ++ text (get part "str"))
+      | none => names
+    | _, _ => names
+  let named := fun (value : Json) => ((index (get value "name")).bind fun found => grown[found]?).toList
+  let declared := ["def", "opaque", "thm"].flatMap fun key => named (get row key)
+  (grown, declared ++ (rows (get (get row "inductive") "types")).flatMap named)
+
+def unexported (file : System.FilePath) (required : List String) : IO (List String) := do
+  let stream ← IO.FS.Handle.mk file .read
+  let mut names : Std.HashMap Nat String := (∅ : Std.HashMap Nat String).insert 0 ""
+  let mut unused := required
+  let mut line ← stream.getLine
+  while !line.isEmpty do
+    let (grown, found) := exported names (← IO.ofExcept (Json.parse line))
+    names := grown
+    unused := unused.filter fun name => !found.contains name
+    line ← stream.getLine
+  return unused
+
+def ordered (names : List String) : List String := names.mergeSort fun a b => !decide (b < a)
+
+def statementConstructions (state : Native) : IO Json := do
+  let bound ← completedShell state "bind-lean-statement" statementBinding
+  let project := text (get bound "project")
+  let directory ← runDirectory state.id
+  let assigned := get (← Orchestrator.load (directory / "premises.json")) "constructions"
+  if !(assigned matches .obj _) then refused "Expected the constructions keyed by declaration"
+  let mut required : List String := []
+  for entry in (← Stage.runs.readDir).toList do
+    if ← Stage.isFile (entry.path / "state.json") then
+      let child ← Orchestrator.load (entry.path / "state.json")
+      let unit := text (get (get child "inputs") "work_unit")
+      if get child "workflow_id" == .str "statement-construction" && unit.startsWith s!"construction:{state.id}:" then
+        if !rejectedSelfReference child [(state.id, state.record)] then
+          let run := text (get child "run_id")
+          if get child "status" != .str "completed" then refused ("Finish the assigned construction " ++ run)
+          let artifact := get (get (get (get child "step_results") "verify-construction") "output") "data"
+          if !truthy (get artifact "verified") || get artifact "project" != .str project then
+            refused ("Unpublished construction " ++ run)
+          if !(← passes project "git" ["merge-base", "--is-ancestor", text (get artifact "revision"), "HEAD"]) then
+            refused ("The construction of " ++ run ++ " is not in the checked project")
+          let frozen := get (get (get (get child "step_results") "bind-parent") "output") "data"
+          let name := text (get frozen "name")
+          if get frozen "target" != get bound "proposition" || get frozen "assignment" != get assigned name then
+            refused ("Construction does not match the statement assignment: " ++ name)
+          required := required ++ [name]
+  let names := (entries assigned).map (·.1)
+  if !(uncovered names required).isEmpty || !(uncovered required names).isEmpty then
+    refused ("Missing checked construction: " ++ ", ".intercalate (ordered (uncovered names required)))
+  if !required.isEmpty then
+    let unused ← unexported (directory / "lean-statement" / "statement.ndjson") required.eraseDups
+    if !unused.isEmpty then
+      refused ("Missing from the checked proposition's dependency export: " ++ ", ".intercalate (ordered unused))
+  return Json.mkObj [("constructions", toJson (ordered names))]
+
 def actions : List (String × (Native → IO Json)) :=
   [("proof-assignment", proofAssigned), ("statement-inputs", statementInputs), ("proof-inputs", proofInputs),
    ("proof-config", proofConfig), ("proof-export", proofExport), ("statement-publication", statementPublication),
-   ("proof-publication", proofPublication)]
+   ("proof-publication", proofPublication), ("construction-publication", constructionPublication),
+   ("statement-constructions", statementConstructions)]
 
 def reason (problem : IO.Error) : String :=
   let message := toString problem
