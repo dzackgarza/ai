@@ -1,0 +1,420 @@
+#!/usr/bin/env python3
+"""Check finished units of open agents and commit the ones that pass, without a model.
+
+A unit is a task whose description says `Agent: open-standard` or `Agent: open-high`,
+with the complete statement in specs/FEATURE/records/units/TASK.md. Its finished text is
+the one commit of the branch `unit/NUMBER/TASK` of the same repository.
+
+    open_units_check.py check TASK...           test each branch on the current commit
+    open_units_check.py land --reviews FILE --gate COMMAND TASK...
+                                                also commit each one that passes
+
+A unit passes when all of these hold:
+
+- the branch changes only the files under `Paths:` of the unit;
+- the file is the text of the record, with proofs in its gaps, and what is added beside
+  the gaps is a private theorem;
+- no added line has `sorry`, an axiom, or another construct that avoids the kernel or runs
+  a program while Lean reads the file;
+- every command of the record's `## Check` exits 0, and `just test-commit` passes.
+
+`land` also needs, for each unit, a review by a model that did not write it, of the same
+commit. It tests the units again, because main has moved since the first check, and runs
+the gate on the result. A unit that fails is left out with its output, and the others go
+on. `land` commits and does not push: the tests run what an agent wrote, so the caller
+keeps the right to push outside of them. The results are JSON on standard output:
+{TASK: {"status": ..., "output": ..., "sha": ...}}.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
+AVOIDS_KERNEL = re.compile(
+    r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern|opaque|csimp|skipKernelTC|run_tac|run_cmd|"
+    r"run_meta|by_elab|elab|elab_rules|initialize|builtin_initialize|simproc|dsimproc|IO)\b|#eval"
+)
+COMMAND = re.compile(
+    r"^[ \t]*(@\[|((public|protected|noncomputable|scoped|local|meta)\s+)*"
+    r"(theorem|lemma|def|abbrev|structure|class|inductive|example|namespace|section|variable|universe|import)\b)"
+    r"|^(open|set_option|end)\b|\b(instance|attribute|notation|infix[lr]?|macro|macro_rules|syntax|declare_syntax_cat)\b"
+    r"|\bprivate\s+(?!theorem\b|lemma\b)",
+    re.MULTILINE,
+)
+LEAN_COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.DOTALL)
+OUTPUT_KEPT = 6000
+
+
+@dataclass(frozen=True)
+class Unit:
+    task: str
+    feature: str
+    record: str
+    agent: str
+    prerequisites: tuple[str, ...]
+    paths: tuple[str, ...]
+    issue: str
+    done: bool
+    title: str
+
+
+def git(*args: str, check: bool = True, **kw) -> subprocess.CompletedProcess:
+    got = subprocess.run(["git", *args], capture_output=True, text=True, check=False, **kw)
+    if check and got.returncode:
+        sys.exit(f"git {' '.join(args)}: {got.stderr.strip()}")
+    return got
+
+
+def section(record: str, name: str) -> str:
+    # A heading inside a fenced block belongs to the text of the block.
+    held = FENCE.sub(lambda m: re.sub(r"[^\n]", "x", m[0]), record)
+    start = re.search(rf"^## {name}\s*$", held, re.MULTILINE)
+    if not start:
+        return ""
+    end = re.search(r"^## ", held[start.end():], re.MULTILINE)
+    return record[start.end(): start.end() + end.start() if end else len(record)]
+
+
+def read_units(root: Path) -> dict[str, Unit]:
+    """Every open unit of the repository, by `FEATURE-NUMBER/TASK`."""
+    units = {}
+    for tasks in sorted(root.glob("specs/*/tasks.md")):
+        text, feature = tasks.read_text(), tasks.parent.name
+        paths: tuple[str, ...] = ()
+        blocks = re.split(r"(?m)^(?=### |- \[[ xX]\] )", text)
+        issue = re.search(r"issues/(\d+)", text) or re.search(r"issues/(\d+)", (tasks.parent / "spec.md").read_text())
+        checked = {m[1] for m in re.finditer(r"^- \[[xX]\] (T\d+\w*)", text, re.MULTILINE)}
+        for block in blocks:
+            if block.startswith("### "):
+                found = re.search(r"^Paths: (.*)$", block, re.MULTILINE)
+                paths = tuple(p.strip(" `") for p in found[1].split(",")) if found else ()
+                continue
+            head = re.match(r"- \[([ xX])\] (T\d+\w*)", block)
+            agent = re.search(r"Agent: (open-standard|open-high)\b", block)
+            record = tasks.parent / "records" / "units" / f"{head[2]}.md" if head else None
+            if not head or not agent or not record.is_file():
+                continue
+            wanted = re.search(r"^\s*prerequisites = (\[.*?\])\s*$", block, re.MULTILINE)
+            title = record.read_text().split("\n", 1)[0].lstrip("# ").split(": ", 1)[-1].strip()
+            key = f"{feature.split('-')[0]}/{head[2]}"
+            units[key] = Unit(
+                key, feature, str(record.relative_to(root)), agent[1],
+                tuple(p for p in json.loads(wanted[1]) if p not in checked) if wanted else (),
+                paths, issue[1] if issue else "", head[2] in checked, title,
+            )
+    return units
+
+
+def branch(task: str) -> str:
+    return f"unit/{task}"
+
+
+# ---- the text of the record ------------------------------------------------------------
+
+
+def wanted_text(record: str, before: dict[str, str]) -> dict[str, str] | None:
+    """The files that the record states, with its gaps. None when its form is not one of these."""
+    write = section(record, "Write")
+    pieces = FENCE.split(write)
+    prose, blocks = pieces[0::4], pieces[3::4]
+    create = re.search(r"Create `([^`]+)` with (?:this content|exactly this text)", prose[0])
+    if create:
+        return {create[1]: blocks[0]} if len(blocks) == 1 else None
+    change = re.search(r"Change `([^`]+)`\.|In `([^`]+)`(?:, section [\w-]+,)? (?:insert|replace)\b", prose[0])
+    path = change and (change[1] or change[2])
+    if path not in before:
+        return None
+    text, i = before[path], 0
+    while i < len(blocks):
+        say, block = prose[i].strip().split("\n\n")[-1], blocks[i]
+        after = re.search(r"[Ii]nsert directly after the line `(.*)`:$", say)
+        ahead = re.search(r"[Ii]nsert directly before the line `(.*)`, with one empty line between:$", say)
+        if after or ahead:
+            line = (after or ahead)[1] + "\n"
+            if text.count(line) != 1:
+                return None
+            text = text.replace(line, line + block if after else block.rstrip("\n") + "\n\n" + line)
+        elif re.search(r"replace$", say) and i + 1 < len(blocks) and prose[i + 1].strip() == "by":
+            places = [m.start() for m in re.finditer(re.escape(block), text)]
+            line = re.search(r"line (\d+)", say)
+            if not places or (len(places) > 1 and not line):
+                return None
+            line = int(line[1]) if line else 0
+            place = min(places, key=lambda p: abs(text.count("\n", 0, p) + 1 - line))
+            text = text[:place] + blocks[i + 1] + text[place + len(block):]
+            i += 1
+        elif say == "Delete these lines and one empty line after them:":
+            if text.count(block + "\n") != 1:
+                return None
+            text = text.replace(block + "\n", "")
+        else:
+            return None
+        i += 1
+    return {path: text}
+
+
+def first_difference(want: str, got: str, gap: str) -> str | None:
+    """Where `got` leaves the stated text, except for proofs at the gaps and private theorems."""
+    pieces: list[tuple[str, str]] = []  # the text, and what may start the text before it
+    closed, proof, term = r"\s*(private\s|$)", r"\s*:=", ""
+    before = closed
+    for paragraph in re.split(r"\n[ \t]*\n", want.strip("\n")):
+        parts = paragraph.split(gap)
+        for n, part in enumerate(parts):
+            part = part.strip("\n") if n == 0 else part.strip()
+            opens = n < len(parts) - 1
+            starts = term
+            if opens:  # `:= by` before a gap may become `:=` and a term
+                starts = proof if re.search(r":=\s*by\s*$", part) else term
+                part = re.sub(r"\s*(:=)?\s*\bby\s*$", "", part).rstrip()
+            if part:
+                pieces.append((part, before))
+                before = starts if opens else closed
+            elif opens:
+                before = starts
+
+    def wrong(added: str, start: str) -> bool:
+        bare = LEAN_COMMENT.sub("", added)
+        return bool(COMMAND.search(bare)) or not re.match(start, bare)
+
+    # A short piece, such as a closing bracket, can also occur inside a proof, so every place is tried.
+    reached, seen, todo = (0, 0), set(), [(0, 0)]
+    while todo:
+        n, at = state = todo.pop()
+        if state in seen:
+            continue
+        seen.add(state)
+        reached = max(reached, state)
+        if n == len(pieces):
+            if not wrong(got[at:], before):
+                return None
+            continue
+        part, start = pieces[n]
+        place = got.find(part, at)
+        while place >= 0 and not wrong(got[at:place], start):
+            todo.append((n + 1, place + len(part)))
+            place = got.find(part, place + 1)
+    n, at = reached
+    if n == len(pieces):
+        return f"This is after the end of the stated text:\n{got[at:].strip()[:1500]}"
+    place = got.find(pieces[n][0], at)
+    if place < 0:
+        return f"The stated text is missing or changed:\n{pieces[n][0][:1500]}"
+    return f"This is not in the record, and it is not a private theorem:\n{got[at:place].strip()[:1500]}"
+
+
+# ---- the tests of one unit --------------------------------------------------------------
+
+
+def run(command: str) -> tuple[int, str]:
+    got = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", command], check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        env={**os.environ, "LEAN_ADMISSION_BOUNDARY": "delivery", "LEAN_TEST_TIMEOUT": "900s", "LEAN_COMMIT_BUDGET": "900s"},
+    )
+    return got.returncode, got.stdout
+
+
+def shown(command: str) -> str:
+    """The commands without the text that they read; the record has it."""
+    return re.sub(r"(<<'EOF').*?\nEOF\b", r"\1 …", command.strip(), flags=re.DOTALL)
+
+
+def record_commands(record: str) -> list[str]:
+    """The commands of `## Check`: its shell blocks, or the commands of its numbered points."""
+    check = section(record, "Check")
+    shell = [m[3] for m in FENCE.finditer(check) if m[2] in ("sh", "bash")]
+    if shell:
+        return shell
+    commands = []
+    for point in re.split(r"(?m)^(?=\d+\. )", check):
+        text = FENCE.sub("", point)
+        file = re.search(r"Write the text below to `([^`]+)`", text)
+        block = FENCE.search(point)
+        if file and block:
+            Path(file[1]).parent.mkdir(parents=True, exist_ok=True)
+            Path(file[1]).write_text(block[3])
+        for command in re.findall(r"`((?:just test-file|python3 -m) [^`]+)`", text):
+            commands.append(command)
+    return commands
+
+
+def failure(unit: Unit, ref: str) -> str | None:
+    """Put the unit's change on the current commit and test it. None when it passes."""
+    record = Path(unit.record).read_text()
+    changed = git("diff", "--name-only", f"{ref}^", ref).stdout.split()
+    tasks = f"specs/{unit.feature}/tasks.md"
+    outside = [p for p in changed if p not in unit.paths and p != tasks]
+    if outside:
+        return "The branch changes files that are not under `Paths:` of the unit: " + ", ".join(outside)
+    own = [p for p in changed if p != tasks]
+    if not own:
+        return "The branch changes no file of the unit."
+    before = {p: Path(p).read_text() for p in own if Path(p).is_file()}
+    patch = git("diff", "--binary", f"{ref}^", ref, "--", *own).stdout
+    applied = git("apply", "--3way", "--index", "-", input=patch, check=False)
+    if applied.returncode:
+        return "The change does not apply to the current main:\n" + applied.stderr
+    gap = re.search(r"Replace each comment `([^`]+)`", record)
+    marker = gap[1] if gap else "-- to prove"
+    want = wanted_text(record, before) or {}
+    for path, text in want.items():
+        if not Path(path).is_file():
+            return f"The branch does not have the file {path}."
+        found = first_difference(text, Path(path).read_text(), marker)
+        if found:
+            return f"{path} differs from the record.\n{found}"
+    line = unchecked_line(patch, record)
+    if line:
+        return f"An added line avoids the kernel's check or runs a program:\n{line}"
+    commands = record_commands(record)
+    exact = set(want) == set(own) and not any(marker in text for text in want.values())
+    if not commands and not exact:
+        return "The record has no command under `## Check`, so nothing decides whether the unit is right."
+    for command in commands + ["just test-commit"]:
+        status, output = run(command)
+        if status or re.search(r"declaration uses .?sorry", output):
+            return f"$ {shown(command)}\n{output[-OUTPUT_KEPT:]}\nexit status {status}"
+    left = git("diff", "--name-only").stdout.split()
+    if left:
+        return "The checks changed tracked files: " + ", ".join(left)
+    return None
+
+
+def unchecked_line(patch: str, record: str) -> str | None:
+    stated = {line.strip() for line in record.splitlines()}
+    lean = False
+    for line in patch.splitlines():
+        if line.startswith("+++ "):
+            lean = line.endswith(".lean")
+        elif lean and line.startswith("+") and line[1:].strip() not in stated:
+            if AVOIDS_KERNEL.search(line[1:].split("--")[0]):
+                return line[1:]
+    return None
+
+
+def clean() -> None:
+    git("reset", "-q", "--hard", "HEAD")
+
+
+def in_order(units: dict[str, Unit], names: list[str]) -> list[Unit]:
+    chosen, left = [], [units[n] for n in names if n in units]
+    while left:
+        waiting = {(u.feature, u.task.split("/")[1]) for u in left}
+        ready = [u for u in left if not any((u.feature, p) in waiting for p in u.prerequisites)]
+        if not ready:
+            sys.exit("The prerequisites form a cycle: " + ", ".join(u.task for u in left))
+        chosen += ready
+        left = [u for u in left if u not in ready]
+    return chosen
+
+
+# ---- the two commands --------------------------------------------------------------------
+
+
+def commit(unit: Unit, review: dict | None) -> None:
+    task = unit.task.split("/")[1]
+    message = unit.title
+    if review:
+        tasks = Path(f"specs/{unit.feature}/tasks.md")
+        text, count = re.subn(rf"(?m)^- \[ \] {task}\b", f"- [x] {task}", tasks.read_text())
+        if count != 1:
+            sys.exit(f"{tasks} has {count} open entries {task}")
+        tasks.write_text(text)
+        git("add", str(tasks))
+        message += (f" (#{unit.issue})" if unit.issue else "") + (
+            f"\n\n{task} of specs/{unit.feature}. Written by {review['writer']}, reviewed by {review['reviewer']}.\n"
+            f"Its stated text and the checks of {unit.record}\nwere tested by open_units_check.py.\n"
+        )
+    git("-c", "user.name=github-actions[bot]",
+        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+        "-c", "core.hooksPath=/dev/null", "commit", "-q", "-F", "-", input=message)
+
+
+def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: frozenset[str] = frozenset()) -> dict:
+    """Test the units one after another, each on top of those that passed, and commit the ones that pass.
+
+    `before` names the units that this run has already committed.
+    """
+    base = git("rev-parse", "HEAD").stdout.strip()
+    results, passed = {}, []
+    for unit in chosen:
+        here = before | {u.task for u in passed}
+        missing = [p for p in unit.prerequisites if f"{unit.task.split('/')[0]}/{p}" not in here]
+        ref = f"origin/{branch(unit.task)}"
+        if unit.done:
+            results[unit.task] = {"status": "done", "output": "The task is already checked."}
+        elif missing:
+            results[unit.task] = {"status": "waits", "output": "Open prerequisites: " + ", ".join(missing)}
+        elif git("rev-parse", "-q", "--verify", f"{ref}^", check=False).returncode:
+            results[unit.task] = {"status": "failed", "output": f"There is no branch {branch(unit.task)} with a parent."}
+        else:
+            print(f"--- {unit.task}: {unit.title}", file=sys.stderr, flush=True)
+            why = failure(unit, ref)
+            if why is None:
+                commit(unit, reviews and reviews[unit.task])
+                passed.append(unit)
+            git("reset", "-q", "--hard", "HEAD")
+            results[unit.task] = {"status": "failed" if why else "passed", "output": why or "",
+                                  "sha": git("rev-parse", ref).stdout.strip()}
+            print(why or "passed", file=sys.stderr, flush=True)
+    if not gate or not passed:
+        return results
+    status, output = run(gate)
+    git("reset", "-q", "--hard", "HEAD")
+    if status == 0:
+        return results
+    git("reset", "-q", "--hard", base)
+    if len(passed) == 1:
+        results[passed[0].task].update(
+            status="failed", output=f"$ {gate}\n{output[-OUTPUT_KEPT:]}\nexit status {status}")
+        return results
+    # One unit of the batch breaks the gate; alone, each unit answers for itself.
+    for unit in passed:
+        results |= attempt([unit], reviews, gate, before)
+        if results[unit.task]["status"] == "passed":
+            before |= {unit.task}
+    return results
+
+
+def review_failure(unit: Unit, review: dict) -> str | None:
+    if not review.get("reviewer") or not review.get("writer") or review["reviewer"] == review["writer"]:
+        return "No review by a model that did not write the unit."
+    if review.get("sha") != git("rev-parse", "-q", "--verify", f"origin/{branch(unit.task)}", check=False).stdout.strip():
+        return "The branch changed after its review."
+    return None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("action", choices=["check", "land"])
+    parser.add_argument("tasks", nargs="+", metavar="TASK", help="NUMBER/TASK, such as 005/T693")
+    parser.add_argument("--reviews", type=Path, help="JSON: {TASK: {writer, reviewer, sha}}")
+    parser.add_argument("--gate", help="the repository's complete check")
+    args = parser.parse_args()
+    if git("status", "--porcelain", "--untracked-files=no").stdout:
+        sys.exit("The checkout has changes; run this in a clean one.")
+    units = read_units(Path("."))
+    results = {t: {"status": "failed", "output": "No unit has this name on main."} for t in args.tasks if t not in units}
+    chosen = in_order(units, [t for t in args.tasks if t in units])
+    reviews = None
+    if args.action == "land":
+        if not args.reviews or not args.gate:
+            parser.error("land needs --reviews and --gate")
+        reviews = json.loads(args.reviews.read_text())
+        for unit in list(chosen):
+            why = review_failure(unit, reviews.get(unit.task) or {})
+            if why and not unit.done:
+                results[unit.task] = {"status": "failed", "output": why}
+                chosen.remove(unit)
+    json.dump(results | attempt(chosen, reviews, args.gate if reviews else None), sys.stdout, indent=1)
+    print()
+
+
+if __name__ == "__main__":
+    main()
