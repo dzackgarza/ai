@@ -1011,7 +1011,7 @@ check-orchestrator-model:
 
 [doc("Run one Python test file, or one case of it, within 60 seconds.")]
 test-file file case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ case }}
+    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ replace(case, "::", ".") }}
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
