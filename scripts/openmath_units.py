@@ -138,7 +138,7 @@ Then read `{record}` there. It has the complete statement of the unit; write exa
 
 Work only in ~/repo/.scratch/units/{slot}. Other agents compile on this machine at the same time and share its packages and its small disk: run no `lake update`, no `lake clean` and no full `just build`, and copy no package or toolchain.
 
-The names, types and statements in the record are fixed, because later units use them, and a program compares your file with the record word for word. Prove them as they stand. A helper lemma may be added when it is `private`. Leave no `sorry` and add no axiom. When a statement does not compile or is false, report the exact statement with the error or the counterexample. That is a useful result; a statement that was weakened to make it compile is refused.
+The names, types and statements in the record are fixed, because later units use them, and a program compares your file with the record word for word. Prove them as they stand. A helper may be added when it is a `private theorem` or `private lemma`. Write what a helper `def` would say out in the lemma, because a new definition can take the place of a name in the statement and change what it says. Leave no `sorry` and add no axiom. When a statement does not compile or is false, report the exact statement with the error or the counterexample. That is a useful result; a statement that was weakened to make it compile is refused.
 
 Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section. Send the block below only after every command has ended, also when a first build takes minutes: your files are read as soon as it arrives.
 {before}
