@@ -4,7 +4,7 @@
 
 <!-- itree-task-document:v1:start -->
 ## Milestone v1.0: A unit commit holds only its bound unit's files
-Deliverable: One commit per bound unit with only its listed files, and the agent's own commit and push pass the hook (landed). FR-006, FR-011 to FR-016 and the sections Push-check correction, Conflict-record refresh and Exact assignment recovery landed through other runs with their own cases.
+Deliverable: One commit per bound unit with only its listed files, and the agent's own commit and push pass the hook (landed). FR-006, FR-011 to FR-016 and the sections Push-check correction and Conflict-record refresh landed through other runs with their own cases.
 Inspect: `just test-task-bound-commits TaskBoundCommitTest.test_two_units_land_as_two_bound_commits` prints `OK`; `git show --stat e2167aab d7789137 ee3ca389` shows one unit per commit. A person sees that each commit carries one unit
 Acceptance: just _accept-002 v1.0
 
