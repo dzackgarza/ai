@@ -20,29 +20,48 @@ inductive Outcome where
   | adverse
 deriving DecidableEq, Repr
 
-structure Requirement where
-  met : Bool
-  shown : Bool
+/-- Why a reviewer could not see whether a requirement holds. -/
+inductive Unseen where
+  | command
+  | place
 deriving DecidableEq, Repr
 
-/-- What a reviewer returned. `shown` holds when the clerk found the cited file in the reviewed
-revision. -/
+inductive Found where
+  | shown
+  | unmet
+  | unverified (why : Unseen)
+deriving DecidableEq, Repr
+
+/-- What a reviewer returned. A requirement is `shown` when the clerk found the cited file in the reviewed
+revision. `earlier` has one value for each holding finding of the earlier reviews of the same unit: whether
+the reviewer shows in the reviewed files that it is settled. -/
 structure Answer where
   aligned : Bool
-  requirements : List Requirement
+  requirements : List Found
   holding : Bool
+  earlier : List Bool
 deriving Repr
 
 def judge (answer : Answer) : Outcome :=
-  if answer.aligned && !answer.holding && !answer.requirements.isEmpty
-      && answer.requirements.all fun found => found.met && found.shown then .aligned
+  if answer.aligned && !answer.holding && answer.earlier.all id && answer.requirements.contains .shown
+      && !answer.requirements.contains .unmet then .aligned
   else .adverse
 
-/-- One subject has one request, and one request has at most one review. -/
+/-- Who looks at what the reviewer could not see. -/
+def Unseen.checker : Unseen → String
+  | .command => "The orchestrator runs the command at the reviewed revision, or reads its hosted run."
+  | .place => "The orchestrator reads the place outside the repository that the requirement names."
+
+/-- One subject has one request. The reviews of a request are by different models. -/
 structure Situation where
   requested : Bool
-  review : Option Outcome
+  reviews : List (String × Outcome)
 deriving Repr
+
+def Situation.models (found : Situation) : Nat := (found.reviews.map Prod.fst).eraseDups.length
+
+/-- One model misses what another finds. -/
+def reviewers : Nat := 2
 
 inductive Move where
   | request
@@ -52,11 +71,10 @@ inductive Move where
 deriving DecidableEq, Repr
 
 def decide (found : Situation) : Move :=
-  if !found.requested then .request else
-  match found.review with
-  | none => .wait
-  | some .adverse => .correct
-  | some .aligned => .accept
+  if !found.requested then .request
+  else if found.models < reviewers then .wait
+  else if found.reviews.all fun review => review.2 == .aligned then .accept
+  else .correct
 
 inductive Role where
   | worker
@@ -76,23 +94,45 @@ def files : Role → Form → Bool
   | .reviewer, .review => true
   | _, _ => false
 
-/-- A review passes only when the reviewer says so, holds nothing back, and shows each requirement in
-the reviewed files. -/
+/-- A review passes only when the reviewer says so, holds nothing back, settles each earlier finding, shows a
+requirement in the reviewed files and finds none unmet. -/
 theorem aligned_shown {answer : Answer} (passes : judge answer = .aligned) :
-    answer.aligned = true ∧ answer.holding = false ∧ answer.requirements ≠ []
-      ∧ ∀ found ∈ answer.requirements, found.met = true ∧ found.shown = true := by
+    answer.aligned = true ∧ answer.holding = false ∧ (∀ settled ∈ answer.earlier, settled = true)
+      ∧ .shown ∈ answer.requirements ∧ .unmet ∉ answer.requirements := by
   unfold judge at passes
   split at passes
   · rename_i good
-    simp only [Bool.and_eq_true, Bool.not_eq_true', List.isEmpty_eq_false_iff, List.all_eq_true] at good
-    exact ⟨good.1.1.1, good.1.1.2, good.1.2, good.2⟩
+    simp only [Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true, id_eq, List.contains_eq_mem,
+      decide_eq_true_eq, decide_eq_false_iff_not] at good
+    exact ⟨good.1.1.1.1, good.1.1.1.2, good.1.1.2, good.1.2, good.2⟩
   · cases passes
 
-theorem accepted_iff (found : Situation) :
-    decide found = .accept ↔ found.requested = true ∧ found.review = some .aligned := by
-  unfold decide
-  cases found.requested <;> simp
-  split <;> simp_all
+/-- What a reviewer cannot see does not refuse the work. -/
+theorem unverified_passes {answer : Answer} (why : Unseen) (passes : judge answer = .aligned) :
+    judge { answer with requirements := answer.requirements ++ [.unverified why] } = .aligned := by
+  have found := aligned_shown passes
+  simp [judge, found.1, found.2.1, found.2.2.2.1, found.2.2.2.2]
+  exact fun open_ => Bool.noConfusion (found.2.2.1 false open_)
+
+theorem accepted_by_all {found : Situation} (accepts : decide found = .accept) :
+    found.requested = true ∧ reviewers ≤ found.models ∧ ∀ review ∈ found.reviews, review.2 = .aligned := by
+  unfold decide at accepts
+  split at accepts
+  · cases accepts
+  · split at accepts
+    · cases accepts
+    · split at accepts
+      · rename_i asked enough all
+        exact ⟨by simpa using asked, Nat.not_lt.mp enough, by simpa using all⟩
+      · cases accepts
+
+/-- One adverse review is enough to refuse the work, whatever the others say. -/
+theorem adverse_refuses {found : Situation} {review : String × Outcome} (filed : review ∈ found.reviews)
+    (against : review.2 = .adverse) : decide found ≠ .accept := by
+  intro accepts
+  have := (accepted_by_all accepts).2.2 review filed
+  rw [against] at this
+  cases this
 
 theorem author_files_no_review : files .worker .review = false := rfl
 
@@ -217,16 +257,43 @@ def opened (trust : Trust) (token : Json) : IO Json := temporary fun directory =
 def requestOf (register : List Json) (subject : Json) : Option Json :=
   register.find? fun entry => get entry "form" == .str "request" && get entry "subject" == subject
 
-def reviewOf (register : List Json) (request : Json) : Option Json :=
-  register.find? fun entry => get entry "form" == .str "review" && get entry "request" == get request "number"
+def reviewsOf (register : List Json) (request : Json) : List Json :=
+  register.filter fun entry => get entry "form" == .str "review" && get entry "request" == get request "number"
     && get entry "unfinished" == .null
 
 def outcomeOf (review : Json) : Outcome := if get review "outcome" == .str "aligned" then .aligned else .adverse
 
-def situation (register : List Json) (subject : Json) : Situation :=
-  match requestOf register subject with
-  | none => { requested := false, review := none }
-  | some request => { requested := true, review := (reviewOf register request).map outcomeOf }
+def modelOf (review : Json) : String := text (get (get review "reviewer") "model")
+
+def situation (register : List Json) (request : Json) : Situation :=
+  { requested := true, reviews := (reviewsOf register request).map fun review => (modelOf review, outcomeOf review) }
+
+/-- One judgement of each policy from the reviews of one request. A policy that one of them fails is failed. -/
+def jointPolicies (answers : List Json) : Json :=
+  let judged := answers.map fun answer => rows (get answer "policies")
+  let policies := (judged.headD []).zipIdx.map fun (first, index) =>
+    let same := judged.filterMap (·[index]?)
+    let failed := same.filter fun entry => get entry "result" != .str "pass"
+    Json.mkObj [("policy", get first "policy"), ("result", .str (if failed.isEmpty then "pass" else "fail")),
+      ("evidence", .arr ((same.flatMap fun entry => rows (get entry "evidence")).eraseDups).toArray),
+      ("finding", .str (" ".intercalate ((failed.map fun entry => text (get entry "finding")).eraseDups)))]
+  Json.mkObj [("policies", .arr policies.toArray),
+    ("publication", ((answers.map (get · "publication")).find? (· != .null)).getD .null)]
+
+/-- What the reviews of a request say together, once enough models have answered. -/
+def reviewOf (register : List Json) (request : Json) : Option Json :=
+  let filed := reviewsOf register request
+  let outcome : Option Outcome := match decide (situation register request) with
+    | .accept => some .aligned
+    | .correct => some .adverse
+    | _ => none
+  outcome.map fun outcome =>
+    let answers := filed.map (get · "answer")
+    Json.mkObj [("reviews", .arr (filed.map (get · "number")).toArray),
+      ("outcome", .str (if outcome == .aligned then "aligned" else "adverse")),
+      ("answer", if get (get request "subject") "phase" == .str "contribution" then .arr answers.toArray
+        else jointPolicies answers),
+      ("unverified", .arr (filed.flatMap fun review => rows (get review "unverified")).toArray)]
 
 def ownRepository : Schema := .text "GitHub repository of the owner" fun value =>
   value.startsWith "dzackgarza/" && (value.splitOn "/").length == 2
@@ -304,6 +371,16 @@ def fetched (git : List String) (repository revision : String) : IO Unit := do
 
 def lines (value : String) : List String := (value.splitOn "\n").filter fun line => !blank line
 
+/-- The name in a credit line, without the address. -/
+def writer (credit : String) : String := strip ((credit.splitOn "<").headD "")
+
+def plain (name : String) : String := String.ofList ((name.toList.filter Char.isAlphanum).map Char.toLower)
+
+/-- Whether a commit credits the model as one of its writers. -/
+def wrote (writers : List String) (model : String) : Bool :=
+  let short := plain ((model.splitOn "/").getLastD "")
+  writers.any fun name => !short.isEmpty && ((plain name).splitOn short).length > 1
+
 /-- The commits of a contribution are those that name one of its runs. The clerk reads them from GitHub. -/
 def observed (desk : Desk) (subject : Json) : IO Json := do
   let repository := text (get subject "repository")
@@ -326,11 +403,14 @@ def observed (desk : Desk) (subject : Json) : IO Json := do
       demand (!named.isEmpty) (s!"No commit up to {revision} names one of the runs {", ".intercalate runs} in its "
         ++ "Spec-Kit-Run trailer. A review reads the commits of the work; commit through the workflow first.")
       pure named
+  let credits ← done "git" (git ++ ["show", dashes ++ "no-patch",
+    dashes ++ "format=%(trailers:key=Co-Authored-By,valueonly)"] ++ commits)
   let base ← match commits.head? with
     | some first => do pure (strip (← done "git" (git ++ ["rev-parse", first ++ "^"])))
     | none => pure revision
   let others := (lines (← done "git" (git ++ ["rev-list", s!"{base}..{revision}"]))).filter fun found => !commits.contains found
-  return Json.mkObj [("base", .str base), ("commits", toJson commits), ("others", toJson others)]
+  return Json.mkObj [("base", .str base), ("commits", toJson commits), ("others", toJson others),
+    ("writers", toJson ((if commits.isEmpty then [] else lines credits).map writer).eraseDups)]
 
 def present (desk : Desk) (subject : Json) (path : String) : IO Bool := do
   let some revision := (get subject "revision").getStr?.toOption | return path.isEmpty
@@ -338,7 +418,22 @@ def present (desk : Desk) (subject : Json) (path : String) : IO Bool := do
   let git ← mirror desk.home desk.source (text (get subject "repository"))
   return (← ran "git" (git ++ ["cat-file", "-e", s!"{revision}:{path}"])).1 == 0
 
-def answered (desk : Desk) (subject answer : Json) : IO (Json × Outcome) := do
+/-- The holding findings of the earlier reviews of the unit, each by the number of its review and its id. -/
+def held (register : List Json) (asked : Json) : List (Nat × String) :=
+  let requests := rows (get asked "earlier")
+  (register.filter fun entry => get entry "form" == .str "review" && requests.contains (get entry "request")).flatMap
+    fun review => ((rows (get (get review "answer") "findings")).filter fun finding => get finding "holding" == .bool true).map
+      fun finding => (natural (get review "number"), text (get finding "id"))
+
+def unseen (reason : String) : Option Unseen :=
+  match reason with
+  | "command" => some .command
+  | "place" => some .place
+  | _ => none
+
+/-- The answer, its outcome, and what somebody else still has to look at. -/
+def answered (desk : Desk) (register : List Json) (asked answer : Json) : IO (Json × Outcome × List Json) := do
+  let subject := get asked "subject"
   if get subject "phase" != .str "contribution" then
     let found ← IO.ofExcept (check Forms.policies.schema answer)
     let judged := rows (get found "policies")
@@ -348,14 +443,28 @@ def answered (desk : Desk) (subject answer : Json) : IO (Json × Outcome) := do
       demand (!(rows (get entry "evidence")).isEmpty) s!"{text (get entry "policy")} has no evidence locator."
       demand (get entry "result" == .str "pass" || !blank (text (get entry "finding")))
         s!"{text (get entry "policy")} failed without a finding."
-    return (found, if judged.all fun entry => get entry "result" == .str "pass" then .aligned else .adverse)
+    return (found, if judged.all fun entry => get entry "result" == .str "pass" then .aligned else .adverse, [])
   let found ← IO.ofExcept (check Forms.contribution.schema answer)
-  let mut requirements : List Requirement := []
+  let mut requirements : List Found := []
+  let mut remaining : List Json := []
   for entry in rows (get found "requirements") do
-    let shown ← present desk subject (text (get entry "path"))
-    requirements := requirements ++ [{ met := get entry "status" == .str "met", shown }]
+    match get entry "status", unseen (text (get entry "unseen")) with
+    | .str "met", _ =>
+      requirements := requirements ++ [if ← present desk subject (text (get entry "path")) then .shown else .unmet]
+    | .str "unverified", some why =>
+      requirements := requirements ++ [.unverified why]
+      remaining := remaining ++ [Json.mkObj [("requirement", get entry "requirement"), ("source", get entry "source"),
+        ("check", .str why.checker)]]
+    | _, _ => requirements := requirements ++ [.unmet]
+  let mut earlier : List Bool := []
+  for (review, id) in held register asked do
+    let settling := (rows (get found "earlier")).find? fun entry =>
+      get entry "review" == toJson review && get entry "id" == .str id && get entry "settled" == .bool true
+    earlier := earlier ++ [← match settling with
+      | some entry => present desk subject (text (get entry "path"))
+      | none => pure false]
   let holding := (rows (get found "findings")).any fun finding => get finding "holding" == .bool true
-  return (found, judge { aligned := get found "verdict" == .str "aligned", requirements, holding })
+  return (found, judge { aligned := get found "verdict" == .str "aligned", requirements, holding, earlier }, remaining)
 
 def now : IO String := do return strip (← done "date" ["-u", "+%FT%TZ"])
 
@@ -397,7 +506,8 @@ def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
       discard <| done "chmod" ["644", place.toString]
   let facts ← observed desk subject
   let earlier := register.filter fun entry => get entry "form" == .str "request"
-    && (rows (get (get entry "subject") "runs")).any runs.contains
+    && ((rows (get (get entry "subject") "runs")).any runs.contains
+      || ["repository", "unit", "phase"].all fun key => get (get entry "subject") key == get subject key)
   append desk register [("form", .str "request"), ("subject", subject), ("facts", facts),
     ("earlier", .arr (earlier.map (get · "number")).toArray)]
 
@@ -408,15 +518,21 @@ def review (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
       && get entry "number" == get form "request"
     | refused s!"The register has no request {(get form "request").compress}."
   demand (reviewOf register asked).isNone
-    s!"Request {(get form "request").compress} already has its review. A request takes one review."
+    s!"Request {(get form "request").compress} already has its reviews. A request takes {reviewers}."
   if get form "answer" == .null then
     demand (!blank (text (get form "unfinished"))) "Say why the review did not finish."
     return ← append desk register [("form", .str "review"), ("request", get form "request"),
       ("unfinished", get form "unfinished")]
   let reviewer ← IO.ofExcept (check reviewerForm (get form "reviewer"))
-  let (answer, outcome) ← answered desk (get asked "subject") (get form "answer")
+  let model := text (get reviewer "model")
+  demand (!((reviewsOf register asked).map modelOf).contains model)
+    s!"{model} already reviewed request {(get form "request").compress}. The next review is by another model."
+  demand (!wrote ((rows (get (get asked "facts") "writers")).map text) model)
+    s!"The commits of request {(get form "request").compress} credit {model}. A writer does not review the work."
+  let (answer, outcome, remaining) ← answered desk register asked (get form "answer")
   append desk register [("form", .str "review"), ("request", get form "request"), ("reviewer", reviewer),
-    ("answer", answer), ("outcome", .str (if outcome == .aligned then "aligned" else "adverse"))]
+    ("answer", answer), ("outcome", .str (if outcome == .aligned then "aligned" else "adverse")),
+    ("unverified", .arr remaining.toArray)]
 
 /-- The text that the assignment names as its authority, as GitHub has it. -/
 def authorityOf (desk : Desk) (repository role locator : String) : IO (String × Json) := do

@@ -17,9 +17,13 @@ def contribution : Form := {
   id := "contribution-review", filer := .reviewer,
   fields := [⟨"verdict", .judgement, among ["aligned", "tasks_appended"]⟩,
     ⟨"requirements", .judgement, .list (.record "requirement" true [need "requirement" stated, need "source" stated,
-      need "status" (among ["met", "unmet", "unverified"]), preset "path" string "", preset "line" (.integer 0) 0])⟩,
+      need "status" (among ["met", "unmet", "unverified"]), preset "unseen" (among ["", "command", "place"]) "",
+      preset "path" string "", preset "line" (.integer 0) 0])⟩,
     ⟨"findings", .shortfall, .list (.record "finding" true [need "id" stated, need "holding" .flag, need "source" stated,
-      preset "path" string "", preset "line" (.integer 0) 0, need "finding" stated, need "correction" stated])⟩],
+      preset "path" string "", preset "line" (.integer 0) 0, need "finding" stated, need "correction" stated])⟩,
+    ⟨"earlier", .shortfall, .list (.record "earlier" true [need "review" (.integer 1), need "id" stated,
+      need "settled" .flag, preset "path" string "", preset "line" (.integer 0) 0])⟩],
+  absent := [("earlier", .arr #[])],
   looked := [("commits", .commit), ("base", .commit), ("outcome", .status), ("filed", .time)] }
 
 /-- What a reviewer that nobody briefed says of a research candidate, one policy after the other. -/

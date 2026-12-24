@@ -1,124 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-here=/usr/local/lib/clerk
 register=/var/lib/clerk
-PATH=$HOME/.opencode/bin:/usr/local/bin:/usr/bin:/bin
+PATH=/usr/local/bin:/usr/bin:/bin
 number=${1:-}
 if [[ ! $number =~ ^[1-9][0-9]{0,5}$ ]]; then
   echo "Use review-request NUMBER, the number of a request in the register." >&2
   exit 2
 fi
-entry=$register/entries/$(printf '%06d' "$number").json
-jq -e '.form == "request"' "$entry" > /dev/null
-field() { jq -r "$1" "$entry"; }
+jq -e '.form == "request"' "$register/entries/$(printf '%06d' "$number").json" > /dev/null
 umask 077
 cd "$HOME"
-mkdir -p "$HOME/reviews"
+mkdir -p reviews
 if [ "${2:-}" != read ]; then
-  exec 9> "$HOME/reviews/$number.lock"
+  exec 9> "reviews/$number.lock"
   if ! flock -n 9; then
     echo "The review of request $number is running." >&2
     exit 3
   fi
-  setsid "$0" "$number" read < /dev/null > "$HOME/reviews/$number.log" 2>&1 &
+  setsid "$0" "$number" read < /dev/null > "reviews/$number.log" 2>&1 &
   exit 0
 fi
-file() { jq -n "$@" | sudo -n -u clerk /usr/local/bin/clerk review; }
-work=$(mktemp -d "$HOME/reviews/$number-XXXXXX")
+file() { sudo -n -u clerk /usr/local/bin/clerk review; }
 closed=
 unfinished() {
   if [ -z "$closed" ]; then
-    file --argjson request "$number" --arg reason "$1" '{request: $request, unfinished: $reason}' > /dev/null || true
+    jq -n --argjson request "$number" --arg reason "$1" '{request: $request, unfinished: $reason}' | file > /dev/null || true
   fi
+  closed=yes
 }
 trap 'unfinished "The reading stopped before it had an answer."' EXIT
-cd "$work"
-mkdir review
-cd review
-mkdir authority evidence earlier before after files
-cp "$entry" request-entry.json
-jq '.subject' "$entry" > subject.json
-jq '.facts' "$entry" > facts.json
-jq -r '.subject.files | to_entries[] | "\(.value) \(.key)"' "$entry" | while read -r digest name; do
-  cp "$register/files/$digest" "files/$name"
-done
-repository=$(field .subject.repository)
-revision=$(field '.subject.revision // empty')
-base=$(field '.facts.base // empty')
-if [ "$(field .subject.phase)" = contribution ]; then
-  git init -q --bare ../candidate
-  candidate() { git -C ../candidate "$@"; }
-  candidate remote add origin "https://github.com/$repository"
-  candidate fetch -q origin "${revision:-HEAD}"
-  revision=${revision:-FETCH_HEAD}
-  base=${base:-$revision}
-  field '.facts.commits[]' | while read -r commit; do candidate show --format=fuller "$commit"; done > contribution.patch
-  field '.facts.others[]' | while read -r commit; do
-    candidate show --stat --format='commit %H%nrun %(trailers:key=Spec-Kit-Run,valueonly,separator=%x2C)%n%n%B' "$commit"
-  done > others.txt
-  candidate archive "$base" | tar -x -C before
-  candidate archive "$revision" | tar -x -C after
-  find before after -type l -delete
-  find before after \( -name opencode.json -o -name opencode.jsonc -o -name .opencode -o -name AGENTS.md \
-    -o -name CLAUDE.md \) -prune -print | while read -r config; do mv "$config" "$config.candidate"; done
+found=$(mktemp "reviews/$number-XXXXXX.json")
+problem=
+sudo -n -u "$(cat /usr/local/lib/clerk/reader)" /usr/local/bin/review-chat "$number" > "$found" 2> "$found.problem" || problem=yes
+filed=$(jq -s --argjson request "$number" \
+  '[.[] | select(.form == "review" and .request == $request) | .reviewer.model // empty]' "$register"/entries/*.json)
+while read -r review; do
+  if ! printf '%s' "$review" | file; then problem=yes; fi
+done < <(jq -c --argjson filed "$filed" '.request as $request | .reviews[] | select(.model as $model | $filed | index($model) | not)
+  | {request: $request, answer, reviewer: {model, started, ended, transcript, prompt}}' "$found")
+if [ -n "$problem" ]; then
+  unfinished "$(head -c 500 "$found.problem" | tr '\n' ' ')The review needs another reading."
+  exit 1
 fi
-field '.subject.authority[]' | while read -r locator; do
-  if [[ $locator =~ ^https://github.com/(dzackgarza/[A-Za-z0-9._-]+/issues/[0-9]+)([^0-9].*)?$ ]]; then
-    place=${BASH_REMATCH[1]}
-    name=authority/$(printf '%s' "$place" | tr '/' '-').json
-    if curl -fsS "https://api.github.com/repos/$place" | jq '{url: .html_url, title, author: .user.login, created_at, updated_at, state, body}' > "$name" &&
-      curl -fsS "https://api.github.com/repos/$place/comments?per_page=100" |
-        jq '.[] | {url: .html_url, author: .user.login, created_at, updated_at, body}' >> "$name"; then
-      continue
-    fi
-  fi
-  printf '%s\n' "$locator" >> authority/not-read.txt
-done
-field '.earlier[]' | while read -r earlier; do
-  cp "$register/entries/$(printf '%06d' "$earlier").json" "earlier/$earlier-request.json"
-  for answer in "$register"/entries/*.json; do
-    if jq -e --argjson earlier "$earlier" '.form == "review" and .request == $earlier' "$answer" > /dev/null; then
-      cp "$answer" "earlier/$earlier-review-$(basename "$answer")"
-    fi
-  done
-done
-cp "$here/opencode.json" opencode.json
-prompt=$here/contribution.md
-if [ "$(field .subject.phase)" != contribution ]; then prompt=$here/policies.md; fi
-
-models=(opencode/big-pickle opencode/deepseek-v4.1-flash-free opencode/nemotron-3.5-super-vl-free)
-last() { jq -rs --arg type "$1" "[.[] | select(.type == \$type) | $2] | last // \"\"" "$3"; }
-reason="No model returned an answer that the clerk accepts."
-for model in "${models[@]}"; do
-  name=../${model#*/}
-  started=$(date -u +%FT%TZ)
-  session=()
-  message=$(cat "$prompt")
-  for part in 1 2 3 4 5 6; do
-    timeout 1100 opencode run --format json --model "$model" "${session[@]}" "$message" > "$name.$part" 2>> "$name.err" < /dev/null || true
-    cat "$name.$part" >> "$name.jsonl"
-    if [ "$(last error .error.type "$name.$part")" != provider.free-limit ]; then break; fi
-    reason="The free use of the models was exhausted before the review had an answer."
-    wait=$(last error .error.retryAfterMs "$name.$part")
-    if [[ ! $wait =~ ^[0-9]+$ ]] || [ "$wait" -gt 21600000 ] || [ "$part" = 6 ]; then break; fi
-    sleep $((wait / 1000 + 60))
-    session=(--session "$(last error .sessionID "$name.$part")")
-    message="Continue the review where it stopped."
-  done
-  last text .part.text "$name.jsonl" > ../answer.txt || : > ../answer.txt
-  sed -n '/^```json$/,/^```$/p' ../answer.txt | sed '/^```/d' > ../answer.json
-  if ! jq -e 'type == "object"' ../answer.json > /dev/null 2>&1; then continue; fi
-  if filed=$(file --argjson request "$number" --slurpfile answer ../answer.json --arg model "$model" --arg started "$started" \
-    --arg ended "$(date -u +%FT%TZ)" --arg transcript "$(sha256sum < "$name.jsonl" | cut -d' ' -f1)" \
-    --arg prompt "$(sha256sum < "$prompt" | cut -d' ' -f1)" \
-    '{request: $request, answer: $answer[0], reviewer: {model: $model, started: $started, ended: $ended,
-      transcript: $transcript, prompt: $prompt}}'); then
-    closed=yes
-    echo "$filed"
-    exit 0
-  fi
-done
-unfinished "$reason"
 closed=yes
-exit 1
