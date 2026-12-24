@@ -20,3 +20,8 @@
 | Run 8b29fc63 analysis, F3 | Unit 4 declares `AGENTS.md`, a symlink to the owner-voiced `AGENTS.global.md`. | Unit 4. |
 | Run 8b29fc63 analysis, F4 | Units 1 to 3 land before enrollment, outside the native unit step; `tasks.md` does not say so. | Next spec revision. |
 | Run 8b29fc63 analysis, L1, L3, L4 | FR-010 precedes FR-009; the T001 parser test does not check the FR-001 text; no user stories or SC-IDs. | Next spec revision. |
+| Run 8081c71c contribution review 1, D1 | `test_review_return_binds_under_commissioned_scope_of_issue_run` needs 90 s (five engine advances, 36.9 s measured); `just test-file` stops every case at 60 s, so the bound lives only in the ai#202 plan. | `test-file` recipe of `~/ai/justfile` or spec 000, which states test timing. |
+| Run 8081c71c contribution review 1, D2 | The replacement red test c2a9ff6a landed through `git-commit-execute`, not `red_verified`; the `red_verified` commit 7481adc5 did not reproduce the case. | Bug route of owner-sdd: a route to replace a red regression. |
+| Run 8081c71c contribution review 1, D3 | ai#202 named a neighbouring sage-indefinite-port defect (landing a unit whose work and review exist needs a new investigation and four reviews) that no ai issue records. | The sage-indefinite-port work, which observed it. |
+| Run 8081c71c contribution review 1, D4 | Bind admits the one inserted unit after the run's latest `tasks_appended` review; it does not compare that unit with the review report. | Owner, if returned units must match the report. |
+| Run 8081c71c contribution review 1, D5 | The three ai#202 tests take 39 s to 56 s, above the 30 s that test-guidelines names as typical; the engine advances are the measured cause. | Engine cost of `speckit-flow advance` in fixtures. |
