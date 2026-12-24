@@ -382,7 +382,7 @@ structure Settings where
   commandLimit : Nat
   publication : Publication
   restartAfter : Nat := 0
-  restart : List String := ["openmath-status", "vm", "restart"]
+  client : String := "openmath-status"
 
 def cleared : Array (String × Option String) :=
   #[("GIT_INDEX_FILE", none), ("SPECKIT_GIT_RUN", none), ("SPECKIT_GIT_STEP", none),
@@ -750,10 +750,33 @@ def linkLost (problem : String) : Bool :=
 
 def linkFile (settings : Settings) : System.FilePath := settings.state ++ "/link-lost.json"
 
+def scratchFile (settings : Settings) : System.FilePath := settings.state ++ "/scratch.json"
+
+/-- Records, at a measured wake, which projects' `.scratch` holds entries. `vm restart`
+deletes every `.scratch`, and the files API cannot show whether a checkout there is clean
+and pushed, so any entry, or a listing that fails, keeps the VM from being restarted. -/
+def scratchRecord (settings : Settings) (allocations : Json) : IO Unit := do
+  let mut held : List (String × Json) := []
+  let mut unknown : List (String × Json) := []
+  for (repository, _) in entries allocations do
+    let argv := [settings.client, "files", "list", repository, ".scratch", "--json"]
+    match ← (runCommand argv settings.checkout settings.commandLimit).toBaseIO with
+    | .ok listed =>
+      match Json.parse listed with
+      | .ok (.arr found) => if !found.isEmpty then held := held ++ [(repository, toJson found.size)]
+      | _ => unknown := unknown ++ [(repository, .str "the listing is not a JSON array")]
+    | .error problem =>
+      let said := toString problem
+      if (said.toLower.splitOn "no such file").length == 1 then
+        unknown := unknown ++ [(repository, .str (clip said))]
+  record (scratchFile settings)
+    (Json.mkObj [("at", .str (← moment second)), ("held", Json.mkObj held), ("unknown", Json.mkObj unknown)])
+
 /-- The sentence a failed measurement adds when the team VM has lost its platform link.
 The first such failure records when the loss was first seen. Once the loss has lasted
 `restartAfter` seconds (0: never), the cycle runs the restart of openmath-status TRAPS.md,
-which ends every process on the VM, and a later loss is timed afresh. -/
+which ends every process on the VM and deletes every project's `.scratch`, but only when the
+last measured wake found every `.scratch` empty. A later loss is timed afresh. -/
 def lostLink (settings : Settings) (problem : String) : IO String := do
   if !linkLost problem then return ""
   let file := linkFile settings
@@ -770,9 +793,16 @@ def lostLink (settings : Settings) (problem : String) : IO String := do
     return s!"{lost}, and this cycle does not restart the VM; "
   if now - since < Int.ofNat (settings.restartAfter * 1000) then
     return s!"{lost}; the cycle restarts the VM once the loss lasts {settings.restartAfter} seconds; "
-  match ← (runCommand settings.restart settings.checkout settings.commandLimit).toBaseIO with
+  let kept ← readJson (scratchFile settings)
+  if !isObject kept then
+    return s!"{lost}; the cycle has no record of each project's .scratch, which a restart deletes, so it does not restart the VM; "
+  let blocking := (entries (get kept "held") ++ entries (get kept "unknown")).map (·.1)
+  if !blocking.isEmpty then
+    return s!"{lost}; at {text (get kept "at")} the .scratch of {", ".intercalate blocking} held entries or could not be listed, and a restart deletes it, so the cycle does not restart the VM; "
+  match ← (runCommand [settings.client, "vm", "restart"] settings.checkout settings.commandLimit).toBaseIO with
   | .ok said =>
     IO.FS.removeFile file
+    IO.FS.removeFile (scratchFile settings)
     return s!"{lost}; the cycle restarted the VM, which ended every process on it: {clip said}; "
   | .error failure => return s!"{lost}; the VM restart failed: {clip (toString failure)}; "
 
@@ -839,6 +869,7 @@ def measuredWake (settings : Settings) (event : Event) : IO Report := do
   let fleet ← match ← (preflight settings event).toBaseIO with
     | .ok found => do
       linkHeld settings
+      if settings.restartAfter > 0 then scratchRecord settings found.allocations
       pure found
     | .error problem => do
       let lost ← lostLink settings (toString problem)
@@ -897,15 +928,13 @@ def main (arguments : List String) : IO UInt32 := do
   let some commandLimit := (option "--command-limit" "300").toNat? | usage "--command-limit takes seconds"
   let some restartAfter := (option "--restart-lost-link-after" "0").toNat?
     | usage "--restart-lost-link-after takes seconds"
-  let restart := match flags.find? (·.1 == "--vm-restart") with
-    | some found => [found.2]
-    | none => ["openmath-status", "vm", "restart"]
+  let client := option "--vm-client" "openmath-status"
   let source := option "--ai-checkout" productionSource
   let meter := match flags.find? (·.1 == "--meter") with
     | some found => [found.2]
     | none => [productionMeter, "meter"]
   let publication : Publication := { repository := option "--results-repository" "dzackgarza/openmath-status", issue, api := option "--github-api" githubApi }
-  let settings : Settings := { checkout := option "--checkout" productionCheckout, lanes := option "--lanes-script" (productionSource ++ "/spec-kit/workflows/formal/.lake/build/bin/flow"), allocator := option "--speckit-flow" (productionSource ++ "/scripts/speckit-flow"), state := option "--state-dir" productionState, source, opencode := option "--opencode" productionClient, meter, sessionLimit, commandLimit, publication, restartAfter, restart }
+  let settings : Settings := { checkout := option "--checkout" productionCheckout, lanes := option "--lanes-script" (productionSource ++ "/spec-kit/workflows/formal/.lake/build/bin/flow"), allocator := option "--speckit-flow" (productionSource ++ "/scripts/speckit-flow"), state := option "--state-dir" productionState, source, opencode := option "--opencode" productionClient, meter, sessionLimit, commandLimit, publication, restartAfter, client }
   try
     if ← production settings operation then requireDriver
     match operation with
