@@ -356,9 +356,11 @@ def runContext (run : String) (state : Json) : IO Claim := do
   let identity := normalizedIdentity (text (get inputs "work_unit"))
   let path := runs / run / "binding.json"
   let binding ← if ← isFile path then IO.ofExcept (Json.parse (← IO.FS.readFile path)) else pure .null
-  let feature := ((filled (text (get inputs "feature_directory"))).orElse fun _ =>
+  let record := runs / run / "feature"
+  let recorded ← if ← isFile record then pure (filled (strip (← IO.FS.readFile record))) else pure none
+  let feature := (((filled (text (get inputs "feature_directory"))).orElse fun _ =>
     filled (text (get binding "feature"))).orElse fun _ =>
-      if identity.startsWith "specs/" then some ((identity.splitOn ":").headD "") else none
+      if identity.startsWith "specs/" then some ((identity.splitOn ":").headD "") else none).orElse fun _ => recorded
   let stated := listed (text (get inputs "task_ids"))
   let held := if Reap.has binding "derived_scope" then "derived_scope" else "tasks"
   return { workflow := text (get state "workflow_id"), identity, feature,
