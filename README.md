@@ -69,7 +69,8 @@ See [Cursor CLI announcement](https://cursor.com/blog/cli) for details.
 # Set up symlinks and environment variables
 just install
 
-# Register the private Just recipe check and both Stop hooks for Claude Code and Codex
+# Register the private Just recipe check and both Stop hooks for Claude Code and Codex,
+# and the command time limit for Claude Code
 python3 hooks/install-just-privacy.py
 
 # Build the OpenCode config and validate the agents (required)
@@ -91,6 +92,31 @@ In Codex, use `/hooks` to review and trust the user `Stop` handlers for
 `unfinished-work.py` and `process-narration.py`, and the `PreToolUse` handler
 for `just-privacy.py`. The latter checks direct shell calls against the selected
 justfile. Git hooks and public recipes can invoke their private helpers.
+
+[command-limit.py](hooks/command-limit.py) limits how long an agent's shell command
+can run. It is a process outside the model. A `SessionStart` hook starts one for each
+Claude Code process, and it stops with that process. The limit applies to foreground
+and background commands of the main agent and of its subagents, and to the processes
+that a command leaves behind. At the limit, the process writes a message to the
+command's error output and ends the whole session of that command. The message tells
+the agent to use a smaller specimen or a different method.
+[command-limit.json](hooks/command-limit.json) holds the limit in seconds, the message,
+and the toolchain and dependency builds that have a longer limit. Start such a build
+in the background as `hooks/command-limit.py build <command>`. The process reads this
+file when it starts.
+
+A project's cloud threads do not run the hooks of a settings file. In a cloud
+container, an agent starts the limit with one command, and the limit then applies to
+each later command in that container and to commands that already run:
+
+```bash
+git clone --quiet --depth 1 https://github.com/dzackgarza/ai ~/.cache/ai-hooks && python3 ~/.cache/ai-hooks/hooks/command-limit.py
+```
+
+In a cloud container the limit also ends commands that `setsid` detached. On a
+personal machine it does not, because a desktop program that an agent opened looks
+the same. The limit does not apply to Codex commands. `just test-command-limit` runs
+the tests.
 
 Edit the Stop hook clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex
