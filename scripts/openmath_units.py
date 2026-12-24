@@ -86,6 +86,7 @@ REVIEW_TEXT = 80_000  # characters of record and change in one message to a revi
 CHECKS = 8  # runs at the same time; the other workflows of the account need runners too
 TRIES = 2
 NOT_STARTED_AFTER = 900
+JOB_ENDS_WITHIN = 1800  # a chat can be idle while its own background job runs; the end of the job starts it again
 SILENT_AFTER = 3 * 3600  # an agent that runs longer than this is replaced
 RETRY_BROKEN_RUN = 3600
 
@@ -139,7 +140,7 @@ Work only in ~/repo/.scratch/units/{slot}. Other agents compile on this machine 
 
 The names, types and statements in the record are fixed, because later units use them, and a program compares your file with the record word for word. Prove them as they stand. A helper lemma may be added when it is `private`. Leave no `sorry` and add no axiom. When a statement does not compile or is false, report the exact statement with the error or the counterexample. That is a useful result; a statement that was weakened to make it compile is refused.
 
-Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section. Wait for each command to end, also when a first build takes minutes: your files are read as soon as you send your last message, so a check that is still running in the background then has shown nothing, and the unit goes back as unfinished.
+Run the first command of the record's section "Check" after each proof, because the first error is then the one that you just made. When the files are complete, run every command of that section. Send the block below only after every command has ended, also when a first build takes minutes: your files are read as soon as it arrives.
 {before}
 End your last message with a block of this form. `status` is `complete` when every command of "Check" passed, `false-statement` when you have a counterexample or a type error in the text of the record itself, and `incomplete` otherwise; `report` has the error or the counterexample. `incomplete` is a normal result: the next agent continues from your files and your report, so the first error that you could not solve is worth more to it than a success that the checks refuse.
 
@@ -420,6 +421,7 @@ class Lane:
         self.held: dict[str, dict] = state.setdefault("units", {})
         self.runs: dict[str, dict] = state.setdefault("runs", {})
         self.answered: dict[str, str] = state.setdefault("answered", {})  # the last reply read from each chat
+        self.unfinished: dict[str, tuple] = state.setdefault("unfinished", {})  # a last reply without an answer, and when it was first seen
         self.events: list[dict] = state.setdefault("events", [])  # what the branch of records does not have yet
         self.idle: list[str] = state.setdefault("idle", [])  # chats that answered and still hold a place on the machine
         self.done: list[str] | None = state.get("done")  # units that were on main at the last step
@@ -643,6 +645,11 @@ class Lane:
             reply = self.agents.reply(chat)
             # Just after a message, a chat can still be idle with its answer to the message before.
             if digest(reply) != self.answered.get(chat):
+                last, since_when = self.unfinished.get(chat, (None, self.now))
+                if not last_json(reply) and (last != digest(reply) or self.now - since_when < JOB_ENDS_WITHIN):
+                    self.unfinished[chat] = (digest(reply), since_when if last == digest(reply) else self.now)
+                    return None
+                self.unfinished.pop(chat, None)
                 self.answered[chat] = digest(reply)
                 self.idle.append(chat)
                 return reply

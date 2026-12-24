@@ -259,6 +259,21 @@ class OpenMathUnitsTest(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             lane.ready_reply(chat, 0.0, states)
 
+    def test_a_message_without_the_block_is_not_the_answer_while_a_job_can_run(self) -> None:
+        agents = Agents(proves, accepts)
+        lane = program.Lane(self.github, agents, self.state, 0.0)
+        chat = agents.new("Write the unit 005/T1 [ -d .scratch/units/lane-1 ]", FIRST)
+        answer = agents.chats[chat]["reply"]
+        agents.chats[chat]["reply"] = "The check runs in the background; I read its result when it ends."
+        self.assertIsNone(lane.ready_reply(chat, 0.0, agents.states()))
+        self.assertEqual(lane.idle, [])  # stopping the chat would end the job
+        agents.chats[chat]["reply"] = answer
+        self.assertEqual(lane.ready_reply(chat, 0.0, agents.states()), answer)
+        agents.chats[chat]["reply"] = "I stop here."
+        self.assertIsNone(lane.ready_reply(chat, 0.0, agents.states()))
+        lane.now = program.JOB_ENDS_WITHIN + 1.0
+        self.assertEqual(lane.ready_reply(chat, 0.0, agents.states()), "I stop here.")
+
     def test_a_main_that_fails_its_own_check_is_no_failure_of_a_unit(self) -> None:
         agents = Agents(proves, accepts)
         folder = self.folder / "work"
