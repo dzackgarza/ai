@@ -298,7 +298,7 @@ Budget: 2h
 Paths: scripts/tests/test_production_sync.py, scripts/production-sync, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T023 id = "T023"
+- [x] T023 id = "T023"
     order = 22
     prerequisites = []
     requirements = ["R1"]
