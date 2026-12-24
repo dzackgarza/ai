@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.5.0
+  version: 1.6.0
   description: Ground a workflow intervention in recorded cases and check delivery against its agreed scope.
 requires:
   speckit_version: '>=1.4.4'
@@ -41,9 +41,6 @@ inputs:
     type: string
     default: ""
   evaluate_result:
-    type: string
-    default: ""
-  reconsider_result:
     type: string
     default: ""
 steps:
@@ -351,19 +348,6 @@ steps:
     type: if
     condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice == ''revise'' }}'
     then:
-      - id: reconsider
-        type: gate
-        verdict_input: reconsider_result
-        message: Identify which deliverable or required check still fails. Use the existing planning owner for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before closing. Assess future behaviour during ordinary use. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
-        options:
-          - resolved
-          - not_done
-          - reject
-        on_reject: retry
-      - id: reconsider-not-done
-        type: if
-        condition: '{{ steps.reconsider.output.choice == ''not_done'' }}'
-        then:
-          - id: reconsider-not-done-failure
-            type: shell
-            run: printf '%s\n' 'The step reconsider was answered with not_done; a successor run takes the work up' >&2; exit 1
+      - id: incomplete-delivery-failure
+        type: shell
+        run: printf '%s\n' 'Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.md and plan.md' >&2; exit 1

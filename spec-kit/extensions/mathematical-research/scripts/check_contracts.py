@@ -86,6 +86,12 @@ class ArtifactContracts(unittest.TestCase):
     def test_prohibited_material_is_rejected(self) -> None:
         with self.assertRaises(ContractError):
             self.packet("reconstruct", {"materials": [{"kind": "candidate_proof", "path": str(self.proof)}]})
+        copied = self.project / "background-notes.md"
+        copied.write_bytes(self.proof.read_bytes())
+        with self.assertRaises(ContractError) as refused:
+            self.packet("reconstruct", {"subject": {"statement": str(self.statement), "proof": str(self.proof)},
+                                        "materials": [{"kind": "background", "path": str(copied)}]})
+        self.assertIn("may not read the proof of its subject", str(refused.exception))
 
     def test_nested_branch_artifacts_and_evidence_are_frozen(self) -> None:
         packet = self.packet("seeds")

@@ -411,7 +411,6 @@ L5	workflow-design	plan	change	breach
 L5	workflow-design	plan	reuse	breach	
 L5	workflow-design	implement	delivered	breach	
 L5	workflow-design	evaluate	complete	breach	
-L5	workflow-design	reconsider	resolved	breach	
 L10	workflow-design	frame	framed	breach	
 L10	workflow-design	observe	recorded	unjudged	observations
 L10	workflow-design	diagnose	compared	unjudged	objective
@@ -420,7 +419,6 @@ L10	workflow-design	plan	reuse	breach
 L10	workflow-design	implement	delivered	breach	
 L10	workflow-design	bind	bound	unjudged	installed
 L10	workflow-design	evaluate	complete	breach	
-L10	workflow-design	reconsider	resolved	breach	
 L18	workflow-design	frame	request.md	breach	
 L18	workflow-design	observe	state.json	unjudged	
 L18	workflow-design	observe	commit-message.txt	unjudged	

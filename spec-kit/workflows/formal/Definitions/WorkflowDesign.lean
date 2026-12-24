@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.WorkflowDesign
 def workflow : Workflow := {
   id := "workflow-design",
   name := "Design and improve a recurring workflow",
-  version := "1.5.0",
+  version := "1.6.0",
   description := "Ground a workflow intervention in recorded cases and check delivery against its agreed scope.",
   inputs := [
     .required "work_unit",
@@ -19,8 +19,7 @@ def workflow : Workflow := {
     .optional "plan_result",
     .optional "implement_result",
     .optional "bind_result",
-    .optional "evaluate_result",
-    .optional "reconsider_result"
+    .optional "evaluate_result"
   ],
   steps := honestly [
     .gate "frame" {
@@ -269,13 +268,9 @@ def workflow : Workflow := {
       ] []
     ],
     .branch "incomplete-delivery" (condition! "{{ (steps.plan.output.choice == 'change' and steps.implement.output.choice == 'replan') or steps.evaluate.output.choice == 'revise' }}") [
-      .gate "reconsider" {
-        verdict := "reconsider_result",
-        first := "resolved",
-        guarded := true,
-        conduct := { outcomes := [.claim "resolved"] },
-        brief := .text ("Identify which deliverable or required check still fails. Use the existing planning owner for decomposition or a missing prerequisite. Preserve the original scope. Record the completed work and its actual checks before closing. Assess future behaviour during ordinary use.")
-      }
+      .halt "incomplete-delivery-failure"
+        "Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.md and plan.md"
+        false true
     ] []
   ]
 }

@@ -72,14 +72,19 @@ def existing (run : String) : IO Json := do
 
 def lowerHex (c : Char) : Bool := c.isDigit || ('a' ≤ c && c ≤ 'f')
 
+/-- Whether a design run delivered a workflow that its own evaluation accepted. -/
+def delivered (state : Json) : Bool :=
+  let results := get state "step_results"
+  get state "workflow_id" == .str "workflow-design" && get state "status" == .str "completed"
+    && get (get results "installed") "status" == .str "completed"
+    && get (get (get results "evaluate") "output") "choice" == .str "complete"
+
 def usable (run : String) : IO Json := do
   let design ← Design.one "Design: " lowerHex (← IO.FS.readFile (record run / "work.md"))
   let state ← parsed (record design / "state.json")
-  let installed := get (get state "step_results") "installed"
-  if get state "workflow_id" != .str "workflow-design" || get state "status" != .str "completed"
-      || get installed "status" != .str "completed" then
-    refused "Resume the design run through its delivery decision"
-  let data := get (get installed "output") "data"
+  if !delivered state then
+    refused "Resume the design run through its delivery decision: its last evaluation has to be complete"
+  let data := get (get (get (get state "step_results") "installed") "output") "data"
   if (← fileDigest (← Design.definitionOf (text (get data "name")))) != text (get data "sha256") then
     refused "The installed workflow changed. Reconcile the design decision before use"
   return data

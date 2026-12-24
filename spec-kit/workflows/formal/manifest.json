@@ -108,11 +108,11 @@
     "source-transfer.yml": "ea78452a440c0f5ace541adafc83c83605f1aeabe02024c6f5e602a58b8e42b3",
     "statement-construction.yml": "7ae60481642ebf866d70384fbf4e9a524f48ab6bd8be5503b410541e66135536",
     "systemic-investigation.yml": "f477f9c6792da37bfd0e3c999d0b3f97a2c46ffeb6f63368eec9c968e701f3ef",
-    "workflow-design.yml": "43b68c279b2d0129367b9f13d598ef3e690f5cf0a91ece9b03f273e88fa9db7e",
+    "workflow-design.yml": "3d06aca2f083577e7c597c95959d26676e2e02a0253807d7bdb4099949662bfb",
     "writing.yml": "36f17ab534cc86bdf0169f653b659c0c12eb956b8d95d1abd305796113c1e15f"
   },
   "sections": {
-    "spec-kit/workflows/formal/Table.lean": "de3373fbc6b8cf236af5764f6f229b8391940287e72f4f6ac238b33c6edc30ed",
+    "spec-kit/workflows/formal/Table.lean": "5ef8640dff6287b5766b16011039ee3f4c41f1aae031fc143b859fd5ea337bb8",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
@@ -127,7 +127,7 @@
     "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Contribution.lean": "5fd2563316413d5ff16f1628321ec313039ce45e68d50ab081a0090da783a060",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
-    "Coordinate.lean": "6e1c6eb2f64ed90ddd17ea3b553143aa9d5ac0e422e3f2018d586b42df173d43",
+    "Coordinate.lean": "19ed6072aa11db327cc9dea2bfa86bd2aa289b2bc3397809db0759c1fc04c850",
     "Cycle.lean": "7e3b4ff79ede702f74258f2f42852d8faa98dbd3106f75a5503649bb8313919e",
     "Decide.lean": "27d00a4d3638729f0748ffd27c844963b9653686747b696321e4f70ccda4ee4d",
     "Definitions/CoordinateWorkstream.lean": "c8cb0eaba6a5dfae99f8ba69bd63a8c6302009b19ba71cc2149c375af77d7667",
@@ -144,7 +144,7 @@
     "Definitions/SourceTransfer.lean": "c7f78e6e05f537dccc602b67e666d17bfaa71021f8bc41c809bb2d8c8790a283",
     "Definitions/StatementConstruction.lean": "807dbe43b0fc969bdce366806480c73bd5ef97f569969d8010016ad992e7a573",
     "Definitions/SystemicInvestigation.lean": "48eff99b36bf5ac7c8d912e32fd5334717bf7738c31e97f2684a72684311b2e3",
-    "Definitions/WorkflowDesign.lean": "ddcdf3333082e6e5d6489c836e6c247cad8113ad8ea78d24b46ad707c2041baf",
+    "Definitions/WorkflowDesign.lean": "b32a63192458b6bbbb64dfe6adb7b6a0394803a54e756cd68e245224f321ba76",
     "Definitions/Writing.lean": "669ddec27d42df78a306a13e26bea93ee18a742f3e0cc39c38b6bb51e25ee8e9",
     "Design.lean": "0529801cffbd9e3ae26a3249ade0dbe002bed1961b83f6932204ea6449d3649f",
     "Discharge.lean": "fd37ca4cdb7a3b43aee1fa6ce3847962b467a0c527d162edf74991b964ffa196",
@@ -226,7 +226,7 @@
     "RegisterDesk.lean": "7e444177ab05c06e333e0ed88d13d33fa38159ca5b879f9513a7eaa9564db794",
     "Regression.lean": "902f30c9a6d7ac12314d5250527831bba546313265222f44e3930e5a48ce9240",
     "Replay.lean": "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
-    "Research.lean": "4bbabace3f8929378a73134a7c00e5d4380f32eb3d72e694326f9efee7ce867b",
+    "Research.lean": "24f9cd4371f76fbda620721ccc91fd75e37b1a20c56e42e9c7836413372ac08e",
     "ResearchReview.lean": "e9bf3354a0de82a9a7a960f3fdebf2506fc37f4f485a7e74578a7185352b50a3",
     "Returns.lean": "9dc600ad5e2d0f3253018227bde514b5544d8c5ba5853f74c8c4608433fd4580",
     "SpeckitAllocate.lean": "ff429fc21edc2fa6c3cdbc7cf4a13da150c2ec2698038509dcd64e2ad1d845c5",

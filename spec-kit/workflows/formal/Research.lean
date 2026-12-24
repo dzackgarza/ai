@@ -172,10 +172,18 @@ def validateValue (root : String) (value : Json) (schema : String) : IO Unit :=
     handle.flush
     validate root path.toString schema
 
+/-- A review round needs one integration, and `campaign_rounds` limits the integrations. The rounds that the review
+loop admits are limited by `review_rounds` and by one round more than the repairs. -/
+def roundsCovered (campaign review repair : Nat) : Bool := min review (repair + 1) ≤ campaign
+
 def contractAt (root campaign : String) : IO Bound := do
   let path := campaign ++ "/contract.json"
   let contract ← loadRecord path
   validate root path "contract.schema.json"
+  let limits ← record (← field contract "bounds") "bounds"
+  let limit := fun (name : String) => ((get limits name).getNat?.toOption).getD 0
+  demand (roundsCovered (limit "campaign_rounds") (limit "review_rounds") (limit "repair_rounds"))
+    s!"campaign_rounds is {limit "campaign_rounds"}. Each review round needs one integration: raise it to at least {min (limit "review_rounds") (limit "repair_rounds" + 1)}, or lower review_rounds or repair_rounds"
   let project ← resolve (← string (← field contract "project_root") "project_root")
   demand (← System.FilePath.isDir project) s!"Missing project: {project}"
   let sources ← (← array (← field contract "source_roots") "source_roots").mapM fun value => do
@@ -215,6 +223,12 @@ def subjectFields : List String :=
 def subjectKinds : List (String × String) :=
   [("statement", "statement"), ("proof", "candidate_proof"), ("formal_target", "formal_target"),
     ("formal_proof", "formal_proof"), ("manuscript", "manuscript"), ("statement_surface", "statement_surface")]
+
+/-- The part of the subject that a stage may not read and whose content the given file repeats. A file that the
+subject also presents as a part which the stage may read is no copy: a manuscript can be the proof. -/
+def withheld (allowed : List String) (fingerprints : Json) (digest : String) : Option String :=
+  let repeated := subjectKinds.filter fun part => get fingerprints part.1 == .str digest
+  if repeated.any (allowed.contains ·.2) then none else (repeated.head?).map (·.1)
 
 def subjectFingerprints (subject : Json) (base : String) (roots : List String) : IO Json := do
   let mut found : List (String × Json) := []
@@ -420,8 +434,10 @@ def packet (root : String) : IO Json := do
     seen := (source, kind) :: seen
     let copy := s!"{inputDirectory}/{padded index}-{baseName source}"
     frozenCopy source copy
-    listed := listed ++ [Json.mkObj [("source", source), ("path", copy), ("kind", kind),
-      ("sha256", .str (← fileDigest copy))]]
+    let digest ← fileDigest copy
+    if let some part := withheld allowed hashes digest then
+      reject s!"{stage} may not read the {part} of its subject, and the {kind} {source} has the same content"
+    listed := listed ++ [Json.mkObj [("source", source), ("path", copy), ("kind", kind), ("sha256", .str digest)]]
   let mut authors : List String := []
   for item in verified do
     if authoring.contains (text (get item "stage")) then
@@ -806,8 +822,9 @@ def positive : List (String × String) := [
   ("semantics", "matched"), ("fresh_read", "clear"), ("sources", "ready"), ("fidelity", "clear"),
   ("prose", "clear"), ("ownership", "clear"), ("clause_audit", "clear")]
 
-def adverse : List String :=
-  ["defect", "counterexample", "inconclusive", "mismatch", "unresolved", "mathematical_gap", "revise"]
+/-- Each decision of an examination other than its favorable one leaves a finding that needs an answer. -/
+def unfavorable (examination decision : String) : Bool :=
+  (positive.lookup examination).any (· != decision)
 
 def favorable (examination outcome disposition goal : String) : Bool :=
   positive.lookup examination == some outcome
@@ -864,7 +881,7 @@ def finish (root : String) : IO Json := do
       s!"Required favorable examination of the current artifact is absent: {str stage}"
   let addressed ← record (fetch conclusion "dispositions" empty) "dispositions"
   for ((path, receipt), result) in collected.zip results do
-    if (keys.lookup (str (← field receipt "stage"))).isSome && adverse.contains (str (← field result "decision")) then
+    if unfavorable (str (← field receipt "stage")) (str (← field result "decision")) then
       demand (has addressed path) s!"A preserved examination needs an explicit evidence-backed disposition: {path}"
       let stated ← record (get addressed path) "finding disposition"
       demand (["repaired", "objection_rejected", "evidence_for_refutation", "route_not_used"].contains

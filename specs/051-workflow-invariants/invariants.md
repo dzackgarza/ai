@@ -14,39 +14,39 @@ the method.
 <!-- counts -->
 | Mark | Reason | Program entries | General entries | Law entries |
 | --- | --- | --- | --- | --- |
-| proved | A theorem states the whole entry about a function that the running program calls | 58 | 0 | 0 |
-| open | false: a counterexample is given | 191 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 526 | 40 | 8 |
+| proved | A theorem states the whole entry about a function that the running program calls | 62 | 0 | 0 |
+| open | false: a counterexample is given | 184 | 0 | 15 |
+| open | not-stated: no theorem and no known counterexample | 529 | 40 | 8 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 | 9 |
 | open | part proved: a theorem about a running function covers only a part of the entry | 23 | 0 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
 | **Total** | | **903** | **40** | **36** |
 
-Together: 979 entries, 58 proved, 921 open.
+Together: 979 entries, 62 proved, 917 open.
 
 Entries that serve each law. An entry can serve several.
 
 | Law | Entries | Proved | Of the open ones, false |
 | --- | --- | --- | --- |
 | L1 | 13 | 2 | 5 |
-| L2 | 18 | 0 | 8 |
+| L2 | 18 | 0 | 7 |
 | L3 | 6 | 0 | 3 |
 | L4 | 10 | 0 | 4 |
 | L5 | 28 | 1 | 10 |
 | L6 | 6 | 0 | 2 |
 | L7 | 8 | 0 | 0 |
-| L8 | 11 | 0 | 2 |
+| L8 | 11 | 0 | 1 |
 | L9 | 12 | 0 | 2 |
-| L10 | 61 | 6 | 21 |
+| L10 | 61 | 6 | 20 |
 | L11 | 26 | 0 | 10 |
-| L12 | 14 | 1 | 5 |
+| L12 | 14 | 1 | 3 |
 | L13 | 20 | 2 | 3 |
 | L14 | 10 | 0 | 2 |
 | L15 | 9 | 1 | 1 |
 | L16 | 7 | 0 | 2 |
 | L17 | 13 | 0 | 3 |
 | L18 | 21 | 0 | 8 |
-| none: correctness of one program | 752 | 46 | 138 |
+| none: correctness of one program | 752 | 50 | 134 |
 <!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one
