@@ -46,7 +46,7 @@ the records that the programs use, after the duplicated Python is deleted.
   the interpreter of the generated definitions.
 - The laptop and rack run Lean through the `sage-research` container
   (`sage-docker` launchers of `dzackgarza/ai-review-ci`). Its elan home is
-  root-owned and holds one toolchain, the Mathlib pin, now 4.37.0-rc2.
+  root-owned and holds one toolchain, the Mathlib pin, now 4.38.0-rc2.
   `formal/lean-toolchain` names that toolchain, so each host and CI build the
   same package. When the container moves to a new pin, move
   `formal/lean-toolchain` with it and regenerate.

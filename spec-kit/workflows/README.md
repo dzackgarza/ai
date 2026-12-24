@@ -2789,7 +2789,7 @@ protocol in isolation and always reports `sealed=false`. See
 
 ## Formal checks of the shared workflows
 
-`just check-workflow-proofs` uses the installed Spec Kit parser, Lean 4.37,
+`just check-workflow-proofs` uses the installed Spec Kit parser, Lean 4.38,
 TLAPS 1.5 and the TLC of the `tla-toolbox` system package. Set `LEAN_BIN`, `TLAPM`, `TLA2TOOLS` or `SPECIFY_PYTHON`
 to select the corresponding executables. The check never calls a workflow.
 The [Lean loader](formal/Load.lean) decodes the generated shared graphs and compares them with the authored control programs. The
