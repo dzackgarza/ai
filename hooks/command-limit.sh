@@ -21,13 +21,14 @@ uv python install
 uv sync
 uv tool install
 '
+command_limit_policy=https://raw.githubusercontent.com/dzackgarza/ai/main/docs/feedback-loops.md
 
 command_limit_start() {
   command_limit_pid=$({
     sleep "$1"
     trap '' TERM
     if kill -0 "$$" 2>/dev/null; then
-      printf '\n%s\n' "This command reached the $1-second limit on agent commands and was ended with every process it started. Do not run it again with a longer limit. Use a smaller specimen that shows the same fact, or a different method. Do not wait or poll for CI or for another process: end the turn or do other work. Only a toolchain or dependency build that cannot be smaller has a longer limit. Run it in the background as: long_build <command>" >&2
+      printf '\n%s\n' "Stopped: this command is too long for a feedback loop. Read $command_limit_policy before the next command." >&2
     fi
     exec 2>/dev/null
     id=$COMMAND_LIMIT_ID
@@ -46,7 +47,7 @@ long_build() {
   if ! printf '%s\n' "$command_limit_builds" | grep . | while read -r build; do
     case "$* " in "$build "*) echo listed ;; esac
   done | grep -q listed; then
-    printf '%s\n' "long_build accepts only these toolchain and dependency builds:$command_limit_builds" >&2
+    printf '%s\n' "long_build does not cover this command. Read $command_limit_policy." >&2
     return 2
   fi
   kill "$command_limit_pid"

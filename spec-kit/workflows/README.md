@@ -2258,7 +2258,8 @@ review under [Review findings](#review-findings), including `SOURCE014` for tran
 
 ### Focused feedback and evidence reuse
 
-Select one exact case or one small relevant file during implementation. Use the
+[Feedback loops](../../docs/feedback-loops.md) is the policy that selects the check for a
+run. During implementation, select one exact case or one small relevant file. Use the
 repository's focused recipe with complete logs and a 60-second default process bound.
 Plan any necessary slower scenario from its measured setup/runtime cost. Give each
 worker the selector, process bound, one red and one post-fix run, log path, and explicit

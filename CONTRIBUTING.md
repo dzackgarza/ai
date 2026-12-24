@@ -26,7 +26,7 @@ without the check. The warranted decision in that case was to omit it.
 
 ### CTX001: deliver the context permitted for the receiving role
 
-Apply `AGENT002`, `AGENT005`, `AGENT021`, and `AGENT022` in
+Apply `AGENT002`, `AGENT005`, `AGENT021`, `AGENT022`, and `AGENT024` in
 [writing-for-agent-audiences](opencode/skills/writing/agent-audiences/agent-audiences.md)
 when authoring or reviewing agent-facing contributions.
 
