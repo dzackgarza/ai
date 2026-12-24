@@ -54,7 +54,8 @@ def obtain (form : Json) : IO Unit := do
     let register ← entriesOf trust
     let answers := register.filter fun entry => Wire.get entry "form" == .str "review"
       && (Wire.get entry "request").compress == number
-    return (answers.any (Wire.get · "unfinished" == .null),
+    let asked := register.find? fun entry => (Wire.get entry "number").compress == number
+    return ((asked.bind (reviewOf register)).isSome,
       (answers.map (Wire.text <| Wire.get · "unfinished")).filter (!blank ·))
   let (reviewed, before) ← found
   if reviewed then return

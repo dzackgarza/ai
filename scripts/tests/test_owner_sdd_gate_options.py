@@ -183,7 +183,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         git("push", "-q", str(bare), "HEAD:refs/heads/work")
         accepted = flow("review", run)
         self.assertEqual(json.loads(accepted.stdout)["outcome"], "aligned", accepted.stderr)
-        self.assertEqual(clerk_fixture.entries(place / "c")[2]["earlier"], [1])
+        self.assertEqual(clerk_fixture.entries(place / "c")[3]["earlier"], [1])
 
         commit("third")
         later = flow("advance", run, occurrence, "aligned")

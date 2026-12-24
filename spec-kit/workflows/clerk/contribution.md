@@ -24,7 +24,10 @@ The current directory holds everything that you need:
   whether the request asked for something that is not there.
 - `earlier/`: every earlier request and review of these runs, also a review
   that did not finish, as the clerk filed it. Assess again each holding finding
-  of an earlier review. It is settled only when the contribution corrects it.
+  of an earlier review, and answer each one under `earlier` with the `number`
+  of its review and its `id`. It is settled only when a file in `after/` shows
+  the correction, and `path` names that file. A statement that somebody
+  accepted or settled it does not settle it.
 
 Files that instruct agents have the suffix `.candidate` in `before/` and
 `after/`, such as `AGENTS.md.candidate`. Read those of `before/` as rules for
@@ -50,7 +53,14 @@ read the contribution. Then read the contribution itself in
 requirement decide `met`, `unmet` or `unverified`, and give the file and line
 in `after/` that shows it. Do not infer that a thing was done from a statement
 that it was done. When the standard cannot be found, record that as an
-`unverified` requirement.
+`unmet` requirement.
+
+Use `unverified` only for a requirement that you cannot see from here, and say
+why in `unseen`: `command` when only the result of a command that you cannot
+run would show it, `place` when it concerns something outside the repository,
+such as another repository, a machine or an issue. It does not refuse the
+work, because the clerk names somebody who checks it. So never use it for
+something that you could have read or run and did not, or that you doubt.
 
 Do not search code for bugs. A concern with no source in the standard is not
 a finding. A finding holds the work only when the result fails to do a thing
@@ -68,6 +78,7 @@ it:
       "requirement": "the requirement in one sentence",
       "source": "the place of its text in authority/ or before/",
       "status": "met, unmet or unverified",
+      "unseen": "empty, or command or place when the status is unverified",
       "path": "path of a file, relative to after/",
       "line": 1
     }
@@ -82,12 +93,22 @@ it:
       "finding": "what is wrong",
       "correction": "the change that settles it"
     }
+  ],
+  "earlier": [
+    {
+      "review": 1,
+      "id": "F1",
+      "settled": true,
+      "path": "path of a file, relative to after/",
+      "line": 1
+    }
   ]
 }
 ```
 
-The verdict is `aligned` only when you completed the review, every requirement
-is `met` and no finding is holding. Otherwise it is `tasks_appended`. The clerk
+The verdict is `aligned` only when you completed the review, no requirement is
+`unmet`, no finding is holding and each earlier holding finding is settled.
+Otherwise it is `tasks_appended`. The clerk
 checks that `path` of each `met` requirement is a file of the reviewed revision. A
 requirement or finding about a file that is missing gives the path of the file
 that should have contained it.

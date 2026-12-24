@@ -78,8 +78,8 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
 
 def report (run : String) (entry answer : Json) : Json :=
   let aligned := get answer "outcome" == .str "aligned"
-  Json.mkObj [("request", get entry "number"), ("review", get answer "number"), ("outcome", get answer "outcome"),
-    ("answer", get answer "answer"),
+  Json.mkObj [("request", get entry "number"), ("reviews", get answer "reviews"), ("outcome", get answer "outcome"),
+    ("answer", get answer "answer"), ("unverified", get answer "unverified"),
     ("next", .str (if aligned then s!"speckit-flow advance {run} OCCURRENCE aligned"
       else s!"speckit-flow advance {run} OCCURRENCE tasks_appended, then correct the holding findings in execute"))]
 
