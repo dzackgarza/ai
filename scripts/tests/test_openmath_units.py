@@ -431,6 +431,16 @@ class OpenMathUnitsTest(unittest.TestCase):
         lane.held = {task: {"state": "candidate"} for task in lane.units}
         self.assertEqual(lane.batch("candidate", 9), ["005/T3"])
 
+    def test_a_program_stays_a_program(self) -> None:
+        github, unit = self.github, self.github.refresh()["005/T1"]
+        first = github.push(unit, {"old.sh": "#!/bin/sh\n", "plain.txt": "text\n"}, "a model")
+        self.assertEqual(github.git("ls-tree", "--format=%(objectmode) %(path)", first, "old.sh", "plain.txt"),
+                         "100755 old.sh\n100644 plain.txt")
+        github.git("push", "-q", "origin", f"{first}:refs/heads/main")
+        unit = github.refresh()["005/T1"]
+        second = github.push(unit, {"old.sh": "echo no first line\n"}, "a model")
+        self.assertEqual(github.git("ls-tree", "--format=%(objectmode)", second, "old.sh"), "100755")
+
     def test_the_unit_that_others_wait_for_lands_first(self) -> None:
         lane = program.Lane(self.github, Agents(proves, accepts), self.state, 0.0)
         lane.units = {t: replace(unit, prerequisites=("T3",) if t == "005/T2" else ()) for t, unit in self.github.refresh().items()}

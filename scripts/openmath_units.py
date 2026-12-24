@@ -327,7 +327,10 @@ class GitHub:
         self.git("read-tree", "origin/main", env=index)
         for path, text in files.items():
             blob = self.git("hash-object", "-w", "--stdin", stdin=text)
-            self.git("update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=index)
+            # The text of a file doesn't say whether it can be run. Without its mode a script on main stops being one.
+            there = self.git("ls-files", "--format=%(objectmode)", "--", path, env=index)
+            mode = there or ("100755" if text.startswith("#!") else "100644")
+            self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", env=index)
         tree = self.git("write-tree", env=index)
         if tree == self.git("rev-parse", "origin/main^{tree}"):
             raise Failed("the files are the same as on main")
