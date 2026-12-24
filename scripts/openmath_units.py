@@ -215,7 +215,7 @@ class Failed(Exception):
 
 
 class NoPlace(Failed):
-    """The machine runs no more agents at the same time."""
+    """The machine runs no more agents at the same time, or its disk is full."""
 
 
 def run(*args: str, stdin: str | None = None, cwd: Path | None = None, env: dict | None = None) -> bytes:
@@ -390,7 +390,8 @@ class OpenMath:
         try:
             return run("openmath-status", *args, stdin=stdin).decode()
         except Failed as error:
-            raise (NoPlace if "vm_limit_exceeded" in str(error) else Failed)(str(error)) from error
+            full = "vm_limit_exceeded" in str(error) or "No space left on device" in str(error)
+            raise (NoPlace if full else Failed)(str(error)) from error
 
     def states(self) -> dict[str, str]:
         rows = json.loads(self.cli("status", "--json"))
@@ -479,9 +480,9 @@ class Lane:
         for task in tasks:
             try:
                 act(task)
-            except NoPlace:  # each refused start leaves an empty chat behind, so the others wait for the next step
+            except NoPlace as refused:  # each refused start leaves an empty chat behind, so the others wait for the next step
                 self.full = True
-                self.say("The machine has no place for another agent now.")
+                self.say(f"The machine has no place for another agent now: {str(refused)[-300:]}")
                 return
             except (Failed, ValueError, KeyError) as error:
                 self.say(f"{task}: {act.__name__}: {error}")
