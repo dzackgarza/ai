@@ -43,12 +43,20 @@ steps:
           ownership locator and the primary evidence locators. For a reported defect, reproduce it through the real affected
           boundary and record a reproduced locator, or record the decisive reason that a new failing regression is not
           appropriate. Do not invent a test merely because an edit was requested. Record the original request and corrections
-          in request.md in this run's directory. Choose recorded only when intake.json holds every binding. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-intake; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a reproduction.
+          in request.md in this run's directory. Choose recorded only when intake.json holds every binding. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository's private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-intake; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a reproduction. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
         options:
           - recorded
           - prepare_focused
+          - not_done
           - reject
         on_reject: retry
+      - id: intake-not-done
+        type: if
+        condition: '{{ steps.intake.output.choice == ''not_done'' }}'
+        then:
+          - id: intake-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step intake was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: prepare-if-requested-intake
         type: if
         condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
@@ -208,11 +216,19 @@ steps:
             message: |-
               Deliver the supported causal conclusion and structural owner recorded in diagnosis.json for
               {{ inputs.work_unit }}. This diagnosis-only assignment authorizes no repair and no product edit. Choose delivered
-              only when the conclusion, owner and evidence locators are complete in this run's directory.
+              only when the conclusion, owner and evidence locators are complete in this run's directory. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - delivered
+              - not_done
               - reject
             on_reject: retry
+          - id: diagnosis-delivery-not-done
+            type: if
+            condition: '{{ steps.diagnosis-delivery.output.choice == ''not_done'' }}'
+            then:
+              - id: diagnosis-delivery-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step diagnosis-delivery was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: commission-repair
         type: if
         condition: '{{ steps.isolate-root-cause.output.choice == ''mechanical'' or (steps.isolate-root-cause.output.choice == ''predicate-unsettled'' and steps.assess-causal.output.data.kind == ''accepted-independent-assessment'') }}'
@@ -228,11 +244,19 @@ steps:
               any existing red-regression checkpoint and the required original-operation acceptance. Enforcement stays
               pending: post-repair verification is not a precondition. The commission does not substitute for any planning or
               independent planning review its route requires, and a review workflow cannot own the repair. Choose sealed only
-              when commission-input.json is complete and every binding agrees with the admitted causal proof.
+              when commission-input.json is complete and every binding agrees with the admitted causal proof. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - sealed
+              - not_done
               - reject
             on_reject: retry
+          - id: commission-owner-not-done
+            type: if
+            condition: '{{ steps.commission-owner.output.choice == ''not_done'' }}'
+            then:
+              - id: commission-owner-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step commission-owner was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: seal-commission
             type: shell
             strict: true

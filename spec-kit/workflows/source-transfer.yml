@@ -53,19 +53,35 @@ steps:
   - id: read-skills
     type: gate
     verdict_input: read_skills_result
-    message: 'Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using `skill-cli get NAME` to locate them. Read the repository''s contribution rules and local skills for this text. A skill complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002` in `writing`; select its audience and purpose specialist. Read `writing`, `source-fidelity` and its worked cases. For mathematical text read `mathematical-writing-policy`, including the owners of `PR-75`, `PR-77`, `DIA-7`, `DEF-51`, `PROSE-17` and `CITE-4`. For scholarly text read `research-writing`, then its revision or synthesis leaf for the named operation. Read the Literature Links procedure when citations or formal counterparts are involved, within `SOURCE009` and the assigned source-access boundary.'
+    message: 'Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using `skill-cli get NAME` to locate them. Read the repository''s contribution rules and local skills for this text. A skill complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002` in `writing`; select its audience and purpose specialist. Read `writing`, `source-fidelity` and its worked cases. For mathematical text read `mathematical-writing-policy`, including the owners of `PR-75`, `PR-77`, `DIA-7`, `DEF-51`, `PROSE-17` and `CITE-4`. For scholarly text read `research-writing`, then its revision or synthesis leaf for the named operation. Read the Literature Links procedure when citations or formal counterparts are involved, within `SOURCE009` and the assigned source-access boundary. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
     options:
       - skills_read
+      - not_done
       - reject
     on_reject: retry
+  - id: read-skills-not-done
+    type: if
+    condition: '{{ steps.read-skills.output.choice == ''not_done'' }}'
+    then:
+      - id: read-skills-not-done-failure
+        type: shell
+        run: printf '%s\n' 'The step read-skills was answered with not_done; a successor run takes the work up' >&2; exit 1
   - id: read-source
     type: gate
     verdict_input: read_source_result
-    message: 'Work unit: {{ inputs.work_unit }}. Read and inventory the complete original sources under `SOURCE003` and `SOURCE011` of `source-fidelity`. Apply `SOURCE015` to source-reading delegation. Keep the inventory for comparison; do not write or edit the destination at this stage.'
+    message: 'Work unit: {{ inputs.work_unit }}. Read and inventory the complete original sources under `SOURCE003` and `SOURCE011` of `source-fidelity`. Apply `SOURCE015` to source-reading delegation. Keep the inventory for comparison; do not write or edit the destination at this stage. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
     options:
       - source_read
+      - not_done
       - reject
     on_reject: retry
+  - id: read-source-not-done
+    type: if
+    condition: '{{ steps.read-source.output.choice == ''not_done'' }}'
+    then:
+      - id: read-source-not-done-failure
+        type: shell
+        run: printf '%s\n' 'The step read-source was answered with not_done; a successor run takes the work up' >&2; exit 1
   - steps:
       - id: guard-commission-transfer
         type: shell
@@ -79,11 +95,19 @@ steps:
       - id: transfer
         type: gate
         verdict_input: transfer_result
-        message: 'Work unit: {{ inputs.work_unit }}. Perform the named transformation under `SOURCE001` and `SOURCE002` of `source-fidelity` and the selected specialist. Apply `SOURCE006` and `SOURCE007` to any verdict or correction, `SOURCE010` before developing or delegating additions, and `SOURCE009` before reference searches. Use Literature Links for the citations and correspondences the assignment calls for. On a return, repair the recorded findings against the same originals and operation.'
+        message: 'Work unit: {{ inputs.work_unit }}. Perform the named transformation under `SOURCE001` and `SOURCE002` of `source-fidelity` and the selected specialist. Apply `SOURCE006` and `SOURCE007` to any verdict or correction, `SOURCE010` before developing or delegating additions, and `SOURCE009` before reference searches. Use Literature Links for the citations and correspondences the assignment calls for. On a return, repair the recorded findings against the same originals and operation. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
         options:
           - written
+          - not_done
           - reject
         on_reject: retry
+      - id: transfer-not-done
+        type: if
+        condition: '{{ steps.transfer.output.choice == ''not_done'' }}'
+        then:
+          - id: transfer-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step transfer was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-after-transfer
         type: if
         condition: '{{ steps.transfer.output.choice == ''written'' }}'

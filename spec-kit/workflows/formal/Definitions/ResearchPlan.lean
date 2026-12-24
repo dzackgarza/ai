@@ -37,7 +37,7 @@ def workflow : Workflow := {
     .optional "await_statement_review_result",
     .optional "publish_statement_result"
   ],
-  steps := [
+  steps := honestly [
     .branch "mathematical-statement-route" (condition! "{{ inputs.domain == 'mathematical-research' or inputs.domain == 'lean-formalization' or inputs.domain == 'mathematical-computation' or inputs.domain == 'qual-corpus' or inputs.domain == 'lattice-records' or inputs.domain == 'research-contract' }}") [
       .shell "capture-mathematical-plan" {
         json := true,

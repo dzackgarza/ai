@@ -22,7 +22,7 @@ def workflow : Workflow := {
     .optional "reselect_result",
     .optional "repair_verification_result"
   ],
-  steps := [
+  steps := honestly [
     .gate "recover" {
       verdict := "recover_result",
       first := "ready",

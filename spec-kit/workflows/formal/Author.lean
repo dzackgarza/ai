@@ -87,6 +87,41 @@ structure Workflow where
   research : Bool := false
   prose : Bool := false
 
+/-- The words that offer the answer "not done" at a gate. -/
+def notDoneOffer : String := " When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. "
+  ++ "It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, "
+  ++ "its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished."
+
+def Brief.add : Brief → String → Brief
+  | .text s, more => .text (s ++ more)
+  | .start left workflow right, more => .start left workflow (right ++ more)
+
+mutual
+  /-- An agent that cannot finish needs an answer that says so and costs no more than a claim of
+  success (L17). Each gate without one gets the result `not_done`, which ends the run as not complete. The
+  program then starts a successor and does not resume the run. -/
+  def Instruction.honest : Instruction → List Instruction
+    | .gate id g =>
+      if (g.conduct.breaches .failureCheap).isEmpty then [.gate id g]
+      else
+        let key := s!"steps.{id}.output.choice"
+        [.gate id { g with
+            alternatives := g.alternatives ++ ["not_done"]
+            brief := g.brief.add notDoneOffer
+            conduct := { g.conduct with outcomes := g.conduct.outcomes ++ [.setback "not_done"] } },
+          .branch s!"{id}-not-done" ⟨"{{ " ++ key ++ " == 'not_done' }}", .eq key "not_done"⟩ [
+            .halt s!"{id}-not-done-failure" s!"The step {id} was answered with not_done; a successor run takes the work up"
+              false true] []]
+    | .branch id condition yes no => [.branch id condition (honestly yes) (honestly no)]
+    | .loop id condition iterations body => [.loop id condition iterations (honestly body)]
+    | s => [s]
+
+  /-- The steps of a workflow in which each gate offers an honest "not done". -/
+  def honestly : List Instruction → List Instruction
+    | [] => []
+    | h :: t => h.honest ++ honestly t
+end
+
 def Instruction.id : Instruction → String
   | .gate k _ | .shell k _ | .halt k .. | .branch k .. | .loop k .. => k
 

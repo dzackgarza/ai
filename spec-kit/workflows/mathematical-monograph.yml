@@ -50,11 +50,19 @@ steps:
   - id: read-skills
     type: gate
     verdict_input: read_skills_result
-    message: 'Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using `skill-cli get NAME` to locate them. Read the repository''s contribution rules and local skills for this text. A skill complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002` in `writing`; select its audience and purpose specialist. Read `writing`, `dzack-mathematical-writing` with its document-architecture reference, and `mathematical-writing-policy`, including the owners of `SEC-6`, `SEC-9`, `SEC-19`, `SEC-20` and `CITE-4`. Read `research-writing` for scholarly scope and attribution; load its other leaves only for their actual operation. Read `source-fidelity` when incorporating existing writing. Read the Literature Links procedure for source location and mathematical correspondences.'
+    message: 'Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using `skill-cli get NAME` to locate them. Read the repository''s contribution rules and local skills for this text. A skill complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002` in `writing`; select its audience and purpose specialist. Read `writing`, `dzack-mathematical-writing` with its document-architecture reference, and `mathematical-writing-policy`, including the owners of `SEC-6`, `SEC-9`, `SEC-19`, `SEC-20` and `CITE-4`. Read `research-writing` for scholarly scope and attribution; load its other leaves only for their actual operation. Read `source-fidelity` when incorporating existing writing. Read the Literature Links procedure for source location and mathematical correspondences. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
     options:
       - skills_read
+      - not_done
       - reject
     on_reject: retry
+  - id: read-skills-not-done
+    type: if
+    condition: '{{ steps.read-skills.output.choice == ''not_done'' }}'
+    then:
+      - id: read-skills-not-done-failure
+        type: shell
+        run: printf '%s\n' 'The step read-skills was answered with not_done; a successor run takes the work up' >&2; exit 1
   - steps:
       - id: guard-commission-develop-subject
         type: shell
@@ -68,11 +76,19 @@ steps:
       - id: develop-subject
         type: gate
         verdict_input: develop_subject_result
-        message: 'Work unit: {{ inputs.work_unit }}. Develop the actual manuscript toward the assigned mathematical aim under `dzack-mathematical-writing` and `SEC-6`, `SEC-9`, `SEC-19` and `SEC-20` of `mathematical-writing-policy`. Use the existing project and verified sources. Apply `CITE-4` and the Literature Links procedure to imported results and correspondences; apply the relevant `SOURCE` policies when incorporating existing writing. Produce the manuscript itself, including its mathematical development, rather than a separate outline in place of it. On a return, repair the recorded findings while preserving the assigned aim and reader.'
+        message: 'Work unit: {{ inputs.work_unit }}. Develop the actual manuscript toward the assigned mathematical aim under `dzack-mathematical-writing` and `SEC-6`, `SEC-9`, `SEC-19` and `SEC-20` of `mathematical-writing-policy`. Use the existing project and verified sources. Apply `CITE-4` and the Literature Links procedure to imported results and correspondences; apply the relevant `SOURCE` policies when incorporating existing writing. Produce the manuscript itself, including its mathematical development, rather than a separate outline in place of it. On a return, repair the recorded findings while preserving the assigned aim and reader. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
         options:
           - written
+          - not_done
           - reject
         on_reject: retry
+      - id: develop-subject-not-done
+        type: if
+        condition: '{{ steps.develop-subject.output.choice == ''not_done'' }}'
+        then:
+          - id: develop-subject-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step develop-subject was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-after-develop-subject
         type: if
         condition: '{{ steps.develop-subject.output.choice == ''written'' }}'

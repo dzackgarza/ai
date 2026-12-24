@@ -21,7 +21,7 @@ def workflow : Workflow := {
     .optional "deliver_result",
     .optional "supersedes"
   ],
-  steps := [
+  steps := honestly [
     .gate "intake" {
       verdict := "intake_result",
       first := "draft",

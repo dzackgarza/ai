@@ -15,7 +15,7 @@ def workflow : Workflow := {
     .optional "attribute_result",
     .optional "correct_result"
   ],
-  steps := [
+  steps := honestly [
     .shell "measure" {
       strict := false,
       json := true,

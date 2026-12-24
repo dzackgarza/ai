@@ -19,7 +19,7 @@ def workflow : Workflow := {
     .optional "write_tasks_result",
     .optional "supersedes"
   ],
-  steps := [
+  steps := honestly [
     .loop "decomposition-loop" (condition! "{{ steps.review-decomposition.output.choice != 'accepted' }}") 3 [
       .gate "plan-decomposition" {
         verdict := "plan_decomposition_result",

@@ -17,7 +17,7 @@ def workflow : Workflow := {
     .optional "block_resolution",
     .optional "construct_result"
   ],
-  steps := [
+  steps := honestly [
     .shell "bind-parent" {
       json := true,
       timeout := some 600,

@@ -12,7 +12,7 @@ def workflow : Workflow := {
     .optional "supersedes",
     .required "request"
   ],
-  steps := [
+  steps := honestly [
     .shell "bind-review" {
       json := true,
       timeout := some 120,

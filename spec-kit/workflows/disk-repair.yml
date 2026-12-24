@@ -1,10 +1,9 @@
-schema_version: '1.0'
+schema_version: "1.0"
 workflow:
   id: disk-repair
   name: Disk repair of a worker
   version: 4.4.0
-  description: Measure the shared VM once. Reclaim only owned disposable data and preserve the working research
-    environment.
+  description: Measure the shared VM once. Reclaim only owned disposable data and preserve the working research environment.
 requires:
   speckit_version: '>=1.4.4'
 inputs:
@@ -13,100 +12,95 @@ inputs:
     required: true
   supersedes:
     type: string
-    default: ''
+    default: ""
   block_reason:
     type: string
-    default: ''
+    default: ""
   block_resolution:
     type: string
-    default: ''
+    default: ""
   attribute_result:
     type: string
-    default: ''
+    default: ""
   correct_result:
     type: string
-    default: ''
+    default: ""
 steps:
-- id: measure
-  type: shell
-  timeout: 1800
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk measure 1073741824 80'
-- id: repair-if-due
-  type: if
-  condition: '{{ steps.measure.output.data.due == ''yes'' }}'
-  then:
-  - id: compiler-before
+  - id: measure
     type: shell
-    strict: true
-    timeout: 75
+    timeout: 1800
     output_format: json
-    env:
-      PHASE: before
-      RUN_ID: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk compilers "$PHASE" "$RUN_ID"'
-  - id: attribute
-    type: gate
-    verdict_input: attribute_result
-    message: Read the measure result in ~/repo/.specify/workflows/disk.json. The two roots describe the whole VM.
-      Use its existing stores, copies and uid directly. Names such as texlive inside versioned sources do not establish
-      duplication. Inspect the writer, actual content, owner and active consumers of each candidate before taking
-      action. Use stores.md only for proposed removals and for unresolved space pressure, with the responsible uid,
-      source and size. Refer to measure for the rest. A shared store or another uid's path belongs to its actual
-      owner. attributed means this project's disposable candidates and any specific outside dependency have been
-      identified. Check compiler-before for each consumer. An unavailable result is an existing installation failure.
-      Preserve the stores and partial downloads and route the exact diagnostic to the environment owner. No cleanup
-      may target a Lean project or any of its inputs.
-    options:
-    - attributed
-    - reject
-    on_reject: retry
-  - id: correct
-    type: gate
-    verdict_input: correct_result
-    message: Act only on this uid's inactive, proven disposable scratch from completed or superseded work. Use speckit-flow
-      reclaim for linked worktrees. Move disposable files with trash --trash-dir "$HOME/.local/share/disk-repair-trash/{{
-      context.run_id }}". The home trash is on the same filesystem and frees no space. compiler-after checks the
-      compilers while those files can still be restored, and empty-trash then empties that directory. Preserve active
-      and locked paths, repositories, authored sources, swarm records and data. The floor counts trashed bytes only
-      after empty-trash, so stop reclaiming scratch once the free space plus the size of that directory would meet
-      70% used. Never retire a research image, launcher, toolchain or package tree in this pass. The environment
-      owner alone can consolidate it after verifying the exact image digest, locked revisions and actual consumer
-      commands from every affected project against the replacement with the candidate unavailable. This includes
-      a successful Lean elaboration importing the pinned Mathlib in the assigned project. A stamp or listing is
-      insufficient. Send an unresolved dependency to the existing environment owner by recording the affected uid,
-      failing consumer and path in stores.md once. Record any removal and retained copy there. corrected means the
-      owned disposable work is complete. The next step checks the actual floor.
-    options:
-    - corrected
-    - reject
-    on_reject: retry
-  - id: compiler-after
-    type: shell
-    strict: true
-    timeout: 75
-    output_format: json
-    env:
-      PHASE: after
-      RUN_ID: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk compilers "$PHASE" "$RUN_ID"'
-  - id: empty-trash
-    type: shell
-    strict: true
-    output_format: json
-    env:
-      RUN_ID: '{{ context.run_id }}'
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk empty "$HOME/.local/share/disk-repair-trash/$RUN_ID"'
-  - id: floor
-    type: shell
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk floor 70'
-  - id: floor-not-met
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk measure 1073741824 80'
+  - id: repair-if-due
     type: if
-    condition: '{{ steps.floor.output.data.met != ''yes'' }}'
+    condition: '{{ steps.measure.output.data.due == ''yes'' }}'
     then:
-    - id: floor-not-met-failure
-      type: shell
-      strict: true
-      run: printf '%s\n' 'The disk is more than 70% used after this project removed its duplicates and leftovers;
-        stores.md of this run names the owner of each store that remains' >&2; exit 1
+      - id: compiler-before
+        type: shell
+        strict: true
+        timeout: 75
+        output_format: json
+        env:
+          PHASE: before
+          RUN_ID: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk compilers "$PHASE" "$RUN_ID"'
+      - id: attribute
+        type: gate
+        verdict_input: attribute_result
+        message: Read the measure result in ~/repo/.specify/workflows/disk.json. The two roots describe the whole VM. Use its existing stores, copies and uid directly. Names such as texlive inside versioned sources do not establish duplication. Inspect the writer, actual content, owner and active consumers of each candidate before taking action. Use stores.md only for proposed removals and for unresolved space pressure, with the responsible uid, source and size. Refer to measure for the rest. A shared store or another uid's path belongs to its actual owner. attributed means this project's disposable candidates and any specific outside dependency have been identified. Check compiler-before for each consumer. An unavailable result is an existing installation failure. Preserve the stores and partial downloads and route the exact diagnostic to the environment owner. No cleanup may target a Lean project or any of its inputs. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+        options:
+          - attributed
+          - not_done
+          - reject
+        on_reject: retry
+      - id: attribute-not-done
+        type: if
+        condition: '{{ steps.attribute.output.choice == ''not_done'' }}'
+        then:
+          - id: attribute-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step attribute was answered with not_done; a successor run takes the work up' >&2; exit 1
+      - id: correct
+        type: gate
+        verdict_input: correct_result
+        message: Act only on this uid's inactive, proven disposable scratch from completed or superseded work. Use speckit-flow reclaim for linked worktrees. Move disposable files with trash --trash-dir "$HOME/.local/share/disk-repair-trash/{{ context.run_id }}". The home trash is on the same filesystem and frees no space. compiler-after checks the compilers while those files can still be restored, and empty-trash then empties that directory. Preserve active and locked paths, repositories, authored sources, swarm records and data. The floor counts trashed bytes only after empty-trash, so stop reclaiming scratch once the free space plus the size of that directory would meet 70% used. Never retire a research image, launcher, toolchain or package tree in this pass. The environment owner alone can consolidate it after verifying the exact image digest, locked revisions and actual consumer commands from every affected project against the replacement with the candidate unavailable. This includes a successful Lean elaboration importing the pinned Mathlib in the assigned project. A stamp or listing is insufficient. Send an unresolved dependency to the existing environment owner by recording the affected uid, failing consumer and path in stores.md once. Record any removal and retained copy there. corrected means the owned disposable work is complete. The next step checks the actual floor. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
+        options:
+          - corrected
+          - not_done
+          - reject
+        on_reject: retry
+      - id: correct-not-done
+        type: if
+        condition: '{{ steps.correct.output.choice == ''not_done'' }}'
+        then:
+          - id: correct-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step correct was answered with not_done; a successor run takes the work up' >&2; exit 1
+      - id: compiler-after
+        type: shell
+        strict: true
+        timeout: 75
+        output_format: json
+        env:
+          PHASE: after
+          RUN_ID: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk compilers "$PHASE" "$RUN_ID"'
+      - id: empty-trash
+        type: shell
+        strict: true
+        output_format: json
+        env:
+          RUN_ID: '{{ context.run_id }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk empty "$HOME/.local/share/disk-repair-trash/$RUN_ID"'
+      - id: floor
+        type: shell
+        output_format: json
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" disk floor 70'
+      - id: floor-not-met
+        type: if
+        condition: '{{ steps.floor.output.data.met != ''yes'' }}'
+        then:
+          - id: floor-not-met-failure
+            type: shell
+            strict: true
+            run: printf '%s\n' 'The disk is more than 70% used after this project removed its duplicates and leftovers; stores.md of this run names the owner of each store that remains' >&2; exit 1

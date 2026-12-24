@@ -40,7 +40,7 @@ def workflow : Workflow := {
     .optional "specification_review_result",
     .optional "supersedes"
   ],
-  steps := [
+  steps := honestly [
     .gate "intake" {
       verdict := "intake_result",
       first := "feature",

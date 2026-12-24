@@ -41,7 +41,7 @@ def workflow : Workflow := {
     .optional "diagnose_attempt_result",
     .optional "preserve_unsettled_research_result"
   ],
-  steps := [
+  steps := honestly [
     .branch "mathematical-task-route" (condition! "{{ inputs.domain == 'mathematical-research' or inputs.domain == 'lean-formalization' or inputs.domain == 'mathematical-computation' or inputs.domain == 'qual-corpus' or inputs.domain == 'lattice-records' or inputs.domain == 'research-contract' }}") [
       .shell "capture-mathematical-task" {
         json := true,

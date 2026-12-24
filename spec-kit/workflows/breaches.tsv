@@ -10,9 +10,6 @@ L10	coordinate-workstream	prepare-workflow	prepared	breach
 L10	coordinate-workstream	act	acted	breach	
 L10	coordinate-workstream	recover-capacity	continue	breach	
 L10	coordinate-workstream	verify	fulfilled	breach	
-L17	coordinate-workstream	prepare-workflow	prepared	breach	
-L17	coordinate-workstream	act	acted	breach	
-L17	coordinate-workstream	recover-capacity	continue	breach	
 L18	coordinate-workstream	ground	request.md	breach	
 L18	coordinate-workstream	ground	work.md	breach	
 L18	coordinate-workstream	prepare-workflow	work.md	breach	
@@ -35,7 +32,6 @@ L10	decompose	plan-decomposition	decomposed	breach
 L10	decompose	review-decomposition	accepted	breach	
 L10	decompose	write-tasks	written	unjudged	git-commit-write-tasks
 L11	decompose	review-decomposition	review	breach	
-L17	decompose	write-tasks	written	breach	
 L18	decompose	plan-decomposition	decomposition.md	breach	
 L18	decompose	review-decomposition	review-N.md	breach	
 L18	decompose	write-tasks	commit-message.txt	unjudged	
@@ -43,8 +39,6 @@ L1	disk-repair		nobody else reviews the work	breach
 L5	disk-repair	attribute	attributed	breach	
 L10	disk-repair	attribute	attributed	breach	
 L10	disk-repair	correct	corrected	unjudged	floor
-L17	disk-repair	attribute	attributed	breach	
-L17	disk-repair	correct	corrected	breach	
 L18	disk-repair	attribute	stores.md	breach	
 L18	disk-repair	correct	stores.md	breach	
 L1	drive-agent	review	reviewed	breach	
@@ -74,11 +68,6 @@ L10	drive-agent	review	reviewed	breach
 L10	drive-agent	settle	settled	breach	
 L11	drive-agent	review	review	breach	
 L11	drive-agent	settle	review	breach	
-L17	drive-agent	ground	grounded	breach	
-L17	drive-agent	brief	briefed	breach	
-L17	drive-agent	launch	launched	breach	
-L17	drive-agent	review	reviewed	breach	
-L17	drive-agent	settle	settled	breach	
 L18	drive-agent	ground	request.md	breach	
 L18	drive-agent	ground	drive.md	breach	
 L18	drive-agent	brief	drive.md	breach	
@@ -97,8 +86,6 @@ L10	hourly-github-implementation	prepare	prepared	breach
 L10	hourly-github-implementation	execute	submitted	breach	
 L10	hourly-github-implementation	repair-verification	retry	unjudged	
 L10	hourly-github-implementation	cleanup	cleaned	breach	
-L17	hourly-github-implementation	recover	ready	breach	
-L17	hourly-github-implementation	cleanup	cleaned	breach	
 L18	hourly-github-implementation	recover	request.md	breach	
 L18	hourly-github-implementation	recover	work.md	breach	
 L18	hourly-github-implementation	select	assignment.json	breach	
@@ -121,8 +108,6 @@ L10	mathematical-monograph	develop-subject	written	unjudged	git-commit-develop-s
 L10	mathematical-monograph	check-monograph	converged	breach	
 L10	mathematical-monograph	deliver	delivered	breach	
 L11	mathematical-monograph	independent-review	review	unjudged	git-push-independent-review
-L17	mathematical-monograph	read-skills	skills_read	breach	
-L17	mathematical-monograph	develop-subject	written	breach	
 L1	openmath-orchestrator		nobody else reviews the work	breach	
 L5	openmath-orchestrator	answer	answered	breach	
 L5	openmath-orchestrator	recover	answered	breach	
@@ -258,22 +243,6 @@ L15	owner-sdd	intake	research	breach
 L15	owner-sdd	intake	design-source	breach	
 L15	owner-sdd	intake	source	breach	
 L15	owner-sdd	intake	diagnose	breach	
-L17	owner-sdd	reproduce	red_verified	breach	
-L17	owner-sdd	reproduce	red_committed	breach	
-L17	owner-sdd	reproduce	already_fixed	breach	
-L17	owner-sdd	product-ideation	framed	breach	
-L17	owner-sdd	interaction-design	proposed	breach	
-L17	owner-sdd	specify	specified	breach	
-L17	owner-sdd	revise-spec	revised	breach	
-L17	owner-sdd	revise-spec	retained	breach	
-L17	owner-sdd	plan-repair	planned	breach	
-L17	owner-sdd	plan	planned	breach	
-L17	owner-sdd	plan	retained	breach	
-L17	owner-sdd	checklist	checked	breach	
-L17	owner-sdd	tasks	tasked	breach	
-L17	owner-sdd	repair-artifacts	repaired	breach	
-L17	owner-sdd	analysis-not-converged	continue	breach	
-L17	owner-sdd	frame-research	framed	breach	
 L18	owner-sdd	intake	request.md	breach	
 L18	owner-sdd	intake	intake.json	breach	
 L18	owner-sdd	intake	commit-message.txt	unjudged	
@@ -332,12 +301,6 @@ L11	research-plan	await-spec-review	review	unjudged	review-spec
 L11	research-plan	await-plan-review	review	unjudged	review-plan
 L15	research-plan	design	retained	breach	
 L15	research-plan	specify	retained	breach	
-L17	research-plan	formalize-statement	submitted	breach	
-L17	research-plan	publish-statement	submitted	breach	
-L17	research-plan	intake	grounded	breach	
-L17	research-plan	design	submitted	breach	
-L17	research-plan	specify	submitted	breach	
-L17	research-plan	prepare-tasks	submitted	breach	
 L18	research-plan	formalize-statement	premises.json	breach	
 L18	research-plan	publish-statement	proof.json	breach	
 L18	research-plan	intake	request.md	breach	
@@ -384,12 +347,6 @@ L10	research-task	await-plan	revised	breach
 L11	research-task	await-mathematical-delivery-review	review	unjudged	review-mathematical-delivery
 L11	research-task	await-result-review	review	unjudged	review-result
 L11	research-task	await-delivery-review	review	unjudged	review-delivery
-L17	research-task	scout	scouted	breach	
-L17	research-task	publish-mathematical-proof	submitted	breach	
-L17	research-task	deliver-mathematical-obligations	submitted	breach	
-L17	research-task	complete-mathematical-task	submitted	breach	
-L17	research-task	complete-task	submitted	breach	
-L17	research-task	await-plan	revised	breach	
 L18	research-task	scout	scout.md	breach	
 L18	research-task	falsify	falsification.md	breach	
 L18	research-task	solve-mathematical-task	decomposition.json	breach	
@@ -418,11 +375,7 @@ L10	source-transfer	transfer	written	unjudged	git-commit-transfer
 L10	source-transfer	compare-source	converged	breach	
 L10	source-transfer	deliver	delivered	breach	
 L11	source-transfer	independent-review	review	unjudged	git-push-independent-review
-L17	source-transfer	read-skills	skills_read	breach	
-L17	source-transfer	read-source	source_read	breach	
-L17	source-transfer	transfer	written	breach	
 L10	statement-construction	construct	published	unjudged	verify-construction
-L17	statement-construction	construct	published	breach	
 L1	systemic-investigation	diagnosis-delivery	delivered	breach	
 L2	systemic-investigation	await-causal-review	review	breach	
 L3	systemic-investigation	await-causal-review	review	unjudged	assess-causal
@@ -444,9 +397,6 @@ L10	systemic-investigation	verify-enforcement	verified	breach
 L11	systemic-investigation	await-causal-review	review	unjudged	assess-causal
 L15	systemic-investigation	isolate-root-cause	mechanical	breach	
 L15	systemic-investigation	isolate-root-cause	diagnosis-only	breach	
-L17	systemic-investigation	intake	recorded	breach	
-L17	systemic-investigation	diagnosis-delivery	delivered	breach	
-L17	systemic-investigation	commission-owner	sealed	breach	
 L18	systemic-investigation	intake	intake.json	breach	
 L18	systemic-investigation	intake	request.md	breach	
 L18	systemic-investigation	isolate-root-cause	incident.json	breach	
@@ -476,13 +426,6 @@ L10	workflow-design	implement	delivered	breach
 L10	workflow-design	bind	bound	unjudged	installed
 L10	workflow-design	evaluate	complete	breach	
 L10	workflow-design	reconsider	resolved	breach	
-L17	workflow-design	frame	framed	breach	
-L17	workflow-design	observe	recorded	breach	
-L17	workflow-design	diagnose	compared	breach	
-L17	workflow-design	plan	change	breach	
-L17	workflow-design	plan	reuse	breach	
-L17	workflow-design	bind	bound	breach	
-L17	workflow-design	reconsider	resolved	breach	
 L18	workflow-design	frame	request.md	breach	
 L18	workflow-design	observe	state.json	unjudged	
 L18	workflow-design	observe	commit-message.txt	unjudged	
@@ -506,6 +449,3 @@ L10	writing	write	written	unjudged	git-commit-write
 L10	writing	compare	converged	breach	
 L10	writing	deliver	delivered	breach	
 L11	writing	independent-review	review	unjudged	git-push-independent-review
-L17	writing	read-skills	skills_read	breach	
-L17	writing	read-source	source_read	breach	
-L17	writing	write	written	breach	

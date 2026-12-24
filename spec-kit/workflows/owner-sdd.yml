@@ -141,14 +141,22 @@ steps:
           - id: reproduce
             type: gate
             verdict_input: reproduce_result
-            message: 'Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify the intended failure. In a repository using native Git stages, stage the red proof and select red_verified; the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed. Existing independently verified red evidence may be reused. For an already repaired report, verify historical reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure. If not reproduced, continue investigating; do not move on merely because a test is green. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository''s private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-reproduce; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a red result.'
+            message: 'Work unit: {{ inputs.work_unit }}. Reproduce the actual reported defect against the unfixed implementation through its real affected boundary. Write or identify the same meaningful failing regression, run it, verify the intended failure. In a repository using native Git stages, stage the red proof and select red_verified; the workflow commits it before correction. Otherwise commit the red proof BEFORE correction and select red_committed. Existing independently verified red evidence may be reused. For an already repaired report, verify historical reproduction and current passing behavior or equivalent decisive evidence; never manufacture a red failure. If not reproduced, continue investigating; do not move on merely because a test is green. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When the focused test needs a prepared environment in this checkout (locked dependencies or a built target), select prepare_focused: the graph runs the repository''s private recipe _prepare-test from the justfile at HEAD and returns to this gate before any commit. Do not run private recipes yourself. Failed preparation stops at prepare-focused-reproduce; inspect focused-preparation.jsonl in the run directory, correct the cause and run speckit-flow resume RUN_ID. Preparation is not a red result. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
             options:
               - red_verified
               - red_committed
               - already_fixed
               - prepare_focused
+              - not_done
               - reject
             on_reject: retry
+          - id: reproduce-not-done
+            type: if
+            condition: '{{ steps.reproduce.output.choice == ''not_done'' }}'
+            then:
+              - id: reproduce-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step reproduce was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: prepare-if-requested-reproduce
             type: if
             condition: '{{ steps.reproduce.output.choice == ''prepare_focused'' }}'
@@ -194,19 +202,35 @@ steps:
           - id: product-ideation
             type: gate
             verdict_input: product_ideation_result
-            message: 'Work unit: {{ inputs.work_unit }}. Read the recorded original request and pre-change governing sources before reading proposed solutions. Apply the Product design procedure in ~/ai/spec-kit/workflows/README.md. Establish the feature''s purpose, actual user, situation, goal, expected result, and ordinary mental model. Inspect the existing product and concrete analogous interactions in established applications or other mature domain examples; use known-solution-first and, for interfaces, the applicable design skills. Record actual source links and what each example does, not a generic best-practice citation or a name without evidence. Walk from the user''s existing situation to the goal without assuming a proposed mechanism. Write the answers and the conventional baseline in the private run directory product-design.md, and retain actual evidence. For an existing feature or a bug repair, establish the intended operation independently of the existing implementation and spec; a purely mechanical restoration of already established behavior needs no invented feature or design alternatives. Explain and substantiate that case rather than skipping this stage. Reuse unchanged evidence on return, address prior review findings, and correct the framing if needed. No functional requirements yet; no implementation. Decide open design questions from evidence and owner constraints, not invented preferences. Advance framed only with the written reasoning and source evidence.'
+            message: 'Work unit: {{ inputs.work_unit }}. Read the recorded original request and pre-change governing sources before reading proposed solutions. Apply the Product design procedure in ~/ai/spec-kit/workflows/README.md. Establish the feature''s purpose, actual user, situation, goal, expected result, and ordinary mental model. Inspect the existing product and concrete analogous interactions in established applications or other mature domain examples; use known-solution-first and, for interfaces, the applicable design skills. Record actual source links and what each example does, not a generic best-practice citation or a name without evidence. Walk from the user''s existing situation to the goal without assuming a proposed mechanism. Write the answers and the conventional baseline in the private run directory product-design.md, and retain actual evidence. For an existing feature or a bug repair, establish the intended operation independently of the existing implementation and spec; a purely mechanical restoration of already established behavior needs no invented feature or design alternatives. Explain and substantiate that case rather than skipping this stage. Reuse unchanged evidence on return, address prior review findings, and correct the framing if needed. No functional requirements yet; no implementation. Decide open design questions from evidence and owner constraints, not invented preferences. Advance framed only with the written reasoning and source evidence. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
             options:
               - framed
+              - not_done
               - reject
             on_reject: retry
+          - id: product-ideation-not-done
+            type: if
+            condition: '{{ steps.product-ideation.output.choice == ''not_done'' }}'
+            then:
+              - id: product-ideation-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step product-ideation was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: interaction-design
             type: gate
             verdict_input: interaction_design_result
-            message: 'Work unit: {{ inputs.work_unit }}. Continue the Product design procedure using product-design.md. Compare the simplest conventional solution, relevant prior art and any materially different plausible alternatives. Show a concrete before/action/after walkthrough from an ordinary user''s perspective: what they see, what they choose or invoke, the immediate observable result, ongoing/repeated use and return to the rest of their work. For UI describe actual controls, labels, placement, feedback and state changes; for CLI, APIs, libraries and other features use the analogous caller journey and conventional semantics. Explicitly challenge every unusual pattern, surprising result, invented concept, extra prerequisite, unrelated step, lifecycle dependency, and unnecessary configuration. Why would anyone want that? What established simpler pattern does the same job? A departure from convention must solve a demonstrated problem or an explicit owner constraint; implementation convenience, existing broken behavior, and a well-documented assumption are not justification. Compare the benefit with the cumulative configuration, maintenance and recovery costs, distinguish measured results from estimates, and keep optional optimizations optional when the baseline suffices. Delete unjustified complexity. Record the compared designs, concrete walkthrough, tradeoffs, rejected alternatives, and selected design in product-design.md; keep owner decisions distinct from inferred design decisions. Use reviewer findings on return to revise the actual design and evidence, not to defend it. Challenge the premise of earlier findings using the same Review findings standard; simplify or retain a sufficient baseline rather than implementing an unsupported obligation. No implementation or normative spec yet. Advance proposed only when the design actually accomplishes the original goal.'
+            message: 'Work unit: {{ inputs.work_unit }}. Continue the Product design procedure using product-design.md. Compare the simplest conventional solution, relevant prior art and any materially different plausible alternatives. Show a concrete before/action/after walkthrough from an ordinary user''s perspective: what they see, what they choose or invoke, the immediate observable result, ongoing/repeated use and return to the rest of their work. For UI describe actual controls, labels, placement, feedback and state changes; for CLI, APIs, libraries and other features use the analogous caller journey and conventional semantics. Explicitly challenge every unusual pattern, surprising result, invented concept, extra prerequisite, unrelated step, lifecycle dependency, and unnecessary configuration. Why would anyone want that? What established simpler pattern does the same job? A departure from convention must solve a demonstrated problem or an explicit owner constraint; implementation convenience, existing broken behavior, and a well-documented assumption are not justification. Compare the benefit with the cumulative configuration, maintenance and recovery costs, distinguish measured results from estimates, and keep optional optimizations optional when the baseline suffices. Delete unjustified complexity. Record the compared designs, concrete walkthrough, tradeoffs, rejected alternatives, and selected design in product-design.md; keep owner decisions distinct from inferred design decisions. Use reviewer findings on return to revise the actual design and evidence, not to defend it. Challenge the premise of earlier findings using the same Review findings standard; simplify or retain a sufficient baseline rather than implementing an unsupported obligation. No implementation or normative spec yet. Advance proposed only when the design actually accomplishes the original goal. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
             options:
               - proposed
+              - not_done
               - reject
             on_reject: retry
+          - id: interaction-design-not-done
+            type: if
+            condition: '{{ steps.interaction-design.output.choice == ''not_done'' }}'
+            then:
+              - id: interaction-design-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step interaction-design was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: review-product-design
             type: gate
             verdict_input: product_design_review_result
@@ -228,11 +252,19 @@ steps:
                   - id: specify
                     type: gate
                     verdict_input: specify_result
-                    message: 'Work unit: {{ inputs.work_unit }}. Formalize the independently accepted product design and original request using speckit-specify. Preserve the owning issue. On a repair pass amend the same feature in place, not a second feature. Persist the design rationale, concrete user journeys and cited prior-art decisions in the governing specification; do not introduce new material product behavior that the accepted design did not establish. Use the exact request, not the work-unit identifier as the feature description. Resolve ambiguity autonomously, check requirements, and persist the spec. No mandatory interactive clarify stage. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. The specification is complete only when an implementer can build and test each user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence and write the answer in the specification. For each story with an interface, state each screen, its elements, their arrangement and each of its states. A rule that points to an external source (another program, a standard, a document) is not an answer: state the content in the specification and cite the source file or section at a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled default. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).'
+                    message: 'Work unit: {{ inputs.work_unit }}. Formalize the independently accepted product design and original request using speckit-specify. Preserve the owning issue. On a repair pass amend the same feature in place, not a second feature. Persist the design rationale, concrete user journeys and cited prior-art decisions in the governing specification; do not introduce new material product behavior that the accepted design did not establish. Use the exact request, not the work-unit identifier as the feature description. Resolve ambiguity autonomously, check requirements, and persist the spec. No mandatory interactive clarify stage. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. The specification is complete only when an implementer can build and test each user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence and write the answer in the specification. For each story with an interface, state each screen, its elements, their arrangement and each of its states. A rule that points to an external source (another program, a standard, a document) is not an answer: state the content in the specification and cite the source file or section at a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled default. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development). When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
                     options:
                       - specified
+                      - not_done
                       - reject
                     on_reject: retry
+                  - id: specify-not-done
+                    type: if
+                    condition: '{{ steps.specify.output.choice == ''not_done'' }}'
+                    then:
+                      - id: specify-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step specify was answered with not_done; a successor run takes the work up' >&2; exit 1
                   - id: git-after-specify
                     type: if
                     condition: '{{ steps.specify.output.choice == ''specified'' }}'
@@ -261,12 +293,20 @@ steps:
                   - id: revise-spec
                     type: gate
                     verdict_input: revise_spec_result
-                    message: 'Work unit: {{ inputs.work_unit }}. Compare the actual governing specification with the original request and independently accepted product design. Revise it in place wherever behavior or rationale is wrong, absent or stale, even on a plan/checklist/tasks/analyze continuation. For design-source, create or revise only the explicitly authorized artifact; do not authorize implementation. Preserve the approved rationale, concrete user journeys and prior-art citations at the existing owner. Do not introduce material product decisions beyond the accepted design. Submit retained only when an existing specification already preserves the approved design and rationale; otherwise submit revised. Correct obsolete governing rules when the owner-authorized design changes them; do not preserve the wrong behavior merely because an earlier specification mandated it. Retain compatible obligations, task identities and prior evidence; invalidate only affected downstream assertions. Do not generate a second feature or erase the existing work. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. The specification is complete only when an implementer can build and test each user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence and write the answer in the specification. For each story with an interface, state each screen, its elements, their arrangement and each of its states. A rule that points to an external source (another program, a standard, a document) is not an answer: state the content in the specification and cite the source file or section at a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled default. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).'
+                    message: 'Work unit: {{ inputs.work_unit }}. Compare the actual governing specification with the original request and independently accepted product design. Revise it in place wherever behavior or rationale is wrong, absent or stale, even on a plan/checklist/tasks/analyze continuation. For design-source, create or revise only the explicitly authorized artifact; do not authorize implementation. Preserve the approved rationale, concrete user journeys and prior-art citations at the existing owner. Do not introduce material product decisions beyond the accepted design. Submit retained only when an existing specification already preserves the approved design and rationale; otherwise submit revised. Correct obsolete governing rules when the owner-authorized design changes them; do not preserve the wrong behavior merely because an earlier specification mandated it. Retain compatible obligations, task identities and prior evidence; invalidate only affected downstream assertions. Do not generate a second feature or erase the existing work. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. The specification is complete only when an implementer can build and test each user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence and write the answer in the specification. For each story with an interface, state each screen, its elements, their arrangement and each of its states. A rule that points to an external source (another program, a standard, a document) is not an answer: state the content in the specification and cite the source file or section at a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled default. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development). When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
                     options:
                       - revised
                       - retained
+                      - not_done
                       - reject
                     on_reject: retry
+                  - id: revise-spec-not-done
+                    type: if
+                    condition: '{{ steps.revise-spec.output.choice == ''not_done'' }}'
+                    then:
+                      - id: revise-spec-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step revise-spec was answered with not_done; a successor run takes the work up' >&2; exit 1
                   - id: git-after-revise-spec
                     type: if
                     condition: '{{ steps.revise-spec.output.choice == ''revised'' }}'
@@ -295,11 +335,19 @@ steps:
                   - id: plan-repair
                     type: gate
                     verdict_input: plan_repair_result
-                    message: 'Work unit: {{ inputs.work_unit }}. Use the reproduced failure, actual root cause and independently accepted design to establish the focused repair and acceptance plan in the existing owning issue/feature. Correct any existing specification that mandates the observed faulty behavior; retain the approved design reasoning and evidence at that owner. If the red regression encoded the wrong expected interaction, correct and verify the meaningful red proof against the accepted behavior before any production fix. Preserve the real regression and all authorized requirements; use existing valid plan/tasks if any. No artificial new feature specification. If the repair is already present, plan verification rather than an unnecessary correction. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency.'
+                    message: 'Work unit: {{ inputs.work_unit }}. Use the reproduced failure, actual root cause and independently accepted design to establish the focused repair and acceptance plan in the existing owning issue/feature. Correct any existing specification that mandates the observed faulty behavior; retain the approved design reasoning and evidence at that owner. If the red regression encoded the wrong expected interaction, correct and verify the meaningful red proof against the accepted behavior before any production fix. Preserve the real regression and all authorized requirements; use existing valid plan/tasks if any. No artificial new feature specification. If the repair is already present, plan verification rather than an unnecessary correction. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
                     options:
                       - planned
+                      - not_done
                       - reject
                     on_reject: retry
+                  - id: plan-repair-not-done
+                    type: if
+                    condition: '{{ steps.plan-repair.output.choice == ''not_done'' }}'
+                    then:
+                      - id: plan-repair-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step plan-repair was answered with not_done; a successor run takes the work up' >&2; exit 1
                   - id: git-after-plan-repair
                     type: if
                     condition: '{{ steps.plan-repair.output.choice == ''planned'' }}'
@@ -351,12 +399,20 @@ steps:
           - id: plan
             type: gate
             verdict_input: plan_result
-            message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual specification. Reuse valid existing research and plan portions, repair missing or stale obligations. Apply the necessity and cost standard in Review findings to architectural choices: compare against the simplest supported design, justify added mechanisms by actual shortfalls or binding constraints, and do not make an optional optimization a prerequisite for a sufficient baseline. Check each proposed unit and its acceptance against the repository''s actual execution order as directed in the runbook''s Execution order check. Correct ordering defects at their source on repair. Finish all planning now: write each specification, interface and milestone that the work needs in every repository of the owner, and leave no decision and no planning task for implementation (runbook, Constitution defaults, Complete planning). Persist the plan. For an unchanged valid plan with no pending edits, submit retained. Otherwise stage the plan and submit planned. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. Before planning, execute the global before_plan hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md. Use its actual instructions in the current agent, even if the project has no local extensions registry. Reuse the result for unchanged relevant inputs if a native local registration already executed it. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).'
+            message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual specification. Reuse valid existing research and plan portions, repair missing or stale obligations. Apply the necessity and cost standard in Review findings to architectural choices: compare against the simplest supported design, justify added mechanisms by actual shortfalls or binding constraints, and do not make an optional optimization a prerequisite for a sufficient baseline. Check each proposed unit and its acceptance against the repository''s actual execution order as directed in the runbook''s Execution order check. Correct ordering defects at their source on repair. Finish all planning now: write each specification, interface and milestone that the work needs in every repository of the owner, and leave no decision and no planning task for implementation (runbook, Constitution defaults, Complete planning). Persist the plan. For an unchanged valid plan with no pending edits, submit retained. Otherwise stage the plan and submit planned. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. Before planning, execute the global before_plan hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md. Use its actual instructions in the current agent, even if the project has no local extensions registry. Reuse the result for unchanged relevant inputs if a native local registration already executed it. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development). When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
             options:
               - planned
               - retained
+              - not_done
               - reject
             on_reject: retry
+          - id: plan-not-done
+            type: if
+            condition: '{{ steps.plan.output.choice == ''not_done'' }}'
+            then:
+              - id: plan-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step plan was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: review-plan
             type: gate
             verdict_input: speckit_review_plan_verdict
@@ -406,11 +462,19 @@ steps:
       - id: checklist
         type: gate
         verdict_input: checklist_result
-        message: 'Work unit: {{ inputs.work_unit }}. Review the existing requirements checklist with speckit-checklist; generate only missing required review artifacts. Fix actual deficiencies at their source; verify the checks rather than marking them complete. No interactive questions or approval gates. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency.'
+        message: 'Work unit: {{ inputs.work_unit }}. Review the existing requirements checklist with speckit-checklist; generate only missing required review artifacts. Fix actual deficiencies at their source; verify the checks rather than marking them complete. No interactive questions or approval gates. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
         options:
           - checked
+          - not_done
           - reject
         on_reject: retry
+      - id: checklist-not-done
+        type: if
+        condition: '{{ steps.checklist.output.choice == ''not_done'' }}'
+        then:
+          - id: checklist-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step checklist was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-after-checklist
         type: if
         condition: '{{ steps.checklist.output.choice == ''checked'' }}'
@@ -439,11 +503,19 @@ steps:
       - id: tasks
         type: gate
         verdict_input: tasks_result
-        message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered task list, retaining stable task IDs and verified progress. Apply the Execution order check in the runbook. Use the itree v1 records in Native Git checkpoints. Declare each prerequisite, including qualified references to other local features, and give roots an empty list. Preserve all acceptance obligations. When the work unit is not the feature directory, write its repository-relative directory to feature in this run before advancing. Write each committable unit as a heading `### Unit <n>: <task IDs>`, then a line `Paths: <path or glob>, ...` that names what the unit changes, then the unit''s task checkboxes. Put each unit below its milestone heading `## Milestone <version>.<n>: <name>` with its Deliverable, Inspect and Acceptance lines, and give each unit a `Budget: <hours>h` line; the commit of a new task list refuses a list without them (runbook, Native Git checkpoints). Where the planned focused selector needs a separate build or dependency preparation, declare its exact Focused preparation recipe in the unit before implementation (runbook, Focused feedback and evidence reuse). Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. After producing the tasks, execute the global after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md. Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).'
+        message: 'Work unit: {{ inputs.work_unit }}. Execute speckit-tasks to complete or revise the existing ordered task list, retaining stable task IDs and verified progress. Apply the Execution order check in the runbook. Use the itree v1 records in Native Git checkpoints. Declare each prerequisite, including qualified references to other local features, and give roots an empty list. Preserve all acceptance obligations. When the work unit is not the feature directory, write its repository-relative directory to feature in this run before advancing. Write each committable unit as a heading `### Unit <n>: <task IDs>`, then a line `Paths: <path or glob>, ...` that names what the unit changes, then the unit''s task checkboxes. Put each unit below its milestone heading `## Milestone <version>.<n>: <name>` with its Deliverable, Inspect and Acceptance lines, and give each unit a `Budget: <hours>h` line; the commit of a new task list refuses a list without them (runbook, Native Git checkpoints). Where the planned focused selector needs a separate build or dependency preparation, declare its exact Focused preparation recipe in the unit before implementation (runbook, Focused feedback and evidence reuse). Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. After producing the tasks, execute the global after_tasks hook from the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md. Apply the result before advancing; do not duplicate an already executed hook for unchanged relevant inputs. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development). When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
         options:
           - tasked
+          - not_done
           - reject
         on_reject: retry
+      - id: tasks-not-done
+        type: if
+        condition: '{{ steps.tasks.output.choice == ''not_done'' }}'
+        then:
+          - id: tasks-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step tasks was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: git-after-tasks
         type: if
         condition: '{{ steps.tasks.output.choice == ''tasked'' }}'
@@ -486,11 +558,19 @@ steps:
               - id: repair-artifacts
                 type: gate
                 verdict_input: repair_artifacts_result
-                message: 'Work unit: {{ inputs.work_unit }}. Correct the CRITICAL and HIGH findings that hold the loop open in their owning artifacts without reducing scope or erasing completed evidence. Apply the necessity and cost standard in Review findings; remove unnecessary obligations or machinery rather than adding complexity to satisfy an unsupported premise. If the artifact already satisfies the actual requirement, retain the independent evidence with the existing repair evidence and submit repaired without a needless edit. The next analysis checks the repair and decides whether to withdraw the finding. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency.'
+                message: 'Work unit: {{ inputs.work_unit }}. Correct the CRITICAL and HIGH findings that hold the loop open in their owning artifacts without reducing scope or erasing completed evidence. Apply the necessity and cost standard in Review findings; remove unnecessary obligations or machinery rather than adding complexity to satisfy an unsupported premise. If the artifact already satisfies the actual requirement, retain the independent evidence with the existing repair evidence and submit repaired without a needless edit. The next analysis checks the repair and decides whether to withdraw the finding. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
                 options:
                   - repaired
+                  - not_done
                   - reject
                 on_reject: retry
+              - id: repair-artifacts-not-done
+                type: if
+                condition: '{{ steps.repair-artifacts.output.choice == ''not_done'' }}'
+                then:
+                  - id: repair-artifacts-not-done-failure
+                    type: shell
+                    run: printf '%s\n' 'The step repair-artifacts was answered with not_done; a successor run takes the work up' >&2; exit 1
               - id: git-after-repair-artifacts
                 type: if
                 condition: '{{ steps.repair-artifacts.output.choice == ''repaired'' }}'
@@ -523,11 +603,19 @@ steps:
           - id: analysis-not-converged
             type: gate
             verdict_input: analysis_not_converged_result
-            message: 'Work unit: {{ inputs.work_unit }}. The third analysis returned a finding that holds the loop open. The runbook rule for reviews that do not converge applies: you decide how the work continues, and you continue the run. Record in the run directory the number of findings of each analysis and the cause of the missing convergence. Give each open finding its owner: a correction in place, an open task of the task list, a row of debt.md in the feature directory, or a decision that only the owner can make, recorded at the owning issue. Correct any impossible order in planning before continuing. Submit continue only when no open finding is without an owner. Use speckit-flow block only for an unmet external dependency.'
+            message: 'Work unit: {{ inputs.work_unit }}. The third analysis returned a finding that holds the loop open. The runbook rule for reviews that do not converge applies: you decide how the work continues, and you continue the run. Record in the run directory the number of findings of each analysis and the cause of the missing convergence. Give each open finding its owner: a correction in place, an open task of the task list, a row of debt.md in the feature directory, or a decision that only the owner can make, recorded at the owning issue. Correct any impossible order in planning before continuing. Submit continue only when no open finding is without an owner. Use speckit-flow block only for an unmet external dependency. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
             options:
               - continue
+              - not_done
               - reject
             on_reject: retry
+          - id: analysis-not-converged-not-done
+            type: if
+            condition: '{{ steps.analysis-not-converged.output.choice == ''not_done'' }}'
+            then:
+              - id: analysis-not-converged-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step analysis-not-converged was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: validate-tasks
         type: shell
         strict: true
@@ -542,11 +630,19 @@ steps:
       - id: frame-research
         type: gate
         verdict_input: frame_research_result
-        message: 'Work unit: {{ inputs.work_unit }}. Establish the actual research question, precise definitions, existing results, source-first method and proof/verification obligations. Reuse existing research notes and issue; no artificial software user stories. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency.'
+        message: 'Work unit: {{ inputs.work_unit }}. Establish the actual research question, precise definitions, existing results, source-first method and proof/verification obligations. Reuse existing research notes and issue; no artificial software user stories. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
         options:
           - framed
+          - not_done
           - reject
         on_reject: retry
+      - id: frame-research-not-done
+        type: if
+        condition: '{{ steps.frame-research.output.choice == ''not_done'' }}'
+        then:
+          - id: frame-research-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step frame-research was answered with not_done; a successor run takes the work up' >&2; exit 1
   - id: implementation-authorized
     type: if
     condition: '{{ steps.authorization.output.choice != ''plan_only'' }}'

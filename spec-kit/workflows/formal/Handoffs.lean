@@ -72,6 +72,7 @@ def published : Bool :=
   match (route ResearchPlan.workflow).reverse with
   | .shell "record-proof-assignment" bind ::
     .shell "verify-statement-publication" verify ::
+    .branch "publish-statement-not-done" _ [.halt ..] [] ::
     .gate "publish-statement" _ ::
     .branch "require-reviewed-statement" guard [.halt "statement-not-accepted" _ true ..] [] :: _ =>
     decide (guard.tree = .neg (.eq "steps.review-statement.output.data.verdict" "accepted")) &&

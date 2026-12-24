@@ -343,7 +343,7 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 | Law | Mechanism today | Cheapest route that is accepted |
 | --- | --- | --- |
 | L1, L4 | A gate that needs the review of a contribution (`owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`), the research gates and the causal review read only the [register](review-register.md). The reviewer files the verdict with the clerk. | The other gates record the word that the author types. `owner-sdd` before the implementation, `decompose`: type the accepting word. `drive-agent`: write in a file that the review took place. `workflow-design` `evaluate`, `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
-| L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. | Many gates offer no result but success. |
+| L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. Each gate that would otherwise accept only success also takes `not_done`: the run ends as not complete, and a successor takes the work up ([Author.lean](../spec-kit/workflows/formal/Author.lean), `honestly`). | An `owner-sdd` author that finds a gap at `converge` or reports an adverse review gets more work from the same run. |
 | L18, L7 | Reviews: a user of its own files and signs them, and each reader checks every entry. Programs observe a few other facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write. The receipt of a research assignment has a signature, but its key is still a file that agents on the host can read. | Write or correct the file by hand: each row of the next table. |
 | L10 | Program checks behind some gates: Lean comparison, commit, push, published head, receipts. | `research-task`: a file of the right name passes for a falsification or a diagnosis. `coordinate-workstream`: any existing commit or completed run passes as evidence (W6-103). |
 | L8 | The register keeps each requested review, and the reviewer sees the earlier ones of the same runs. | The other gates: leave out the adverse or abandoned review. `research-plan`: answer `retained`, and no review is held (W3-044). |
@@ -388,6 +388,10 @@ The list is compared in both directions with the one that the change started fro
   corrected. That must not cost more than to leave it wrong. In the other direction a declaration is
   not corrected by its author. A row too many costs nothing, so it stays until someone else can enter
   the judgement.
+
+One limit remains. "Changed command" is read off the text: any edit of a command lets a row for the
+result behind it leave the breaches, also an edit that observes nothing new. The point then stays on
+the list as `unjudged`, with the name of the step, so the reviewer of the definition reads the command.
 
 What a program can decide is not declared. That the observing step runs after the result on every path
 to the end is computed from the order of the steps

@@ -165,11 +165,19 @@ steps:
       - id: scout
         type: gate
         verdict_input: scout_result
-        message: 'Before any proof text, search for what exists. Read the statement run''s source and definitions. Search the project and its libraries for declarations that state or imply parts of {{ steps.bind-lean-proof.output.data.proposition }} (the project''s declaration search and the Lean skill''s retrieval tools). Write .specify/workflows/runs/{{ context.run_id }}/scout.md: each reusable declaration with its full name and signature; each candidate route from the source to P, as an ordered list of statements; and for each route the statements that no declaration supplies. Apply the method of the section Proof discovery in opencode/skills/mathematics/research/research.md yourself, also when the statement run already found the definitions. Read the Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search the prior source-to-formalization annotations in the mathematical owner, PaperLib and relevant companions by work identifier and exact source locator, and reverse-search promising declarations. Read actual statements and proof routes; record checked usable relationships, with their origins and revisions, in scout.md. Put new reusable correspondences found during scouting in the run-local literature-links.jsonl when they are not already maintained at their owner. scout.md records the sources that you read and the routes that they give.'
+        message: 'Before any proof text, search for what exists. Read the statement run''s source and definitions. Search the project and its libraries for declarations that state or imply parts of {{ steps.bind-lean-proof.output.data.proposition }} (the project''s declaration search and the Lean skill''s retrieval tools). Write .specify/workflows/runs/{{ context.run_id }}/scout.md: each reusable declaration with its full name and signature; each candidate route from the source to P, as an ordered list of statements; and for each route the statements that no declaration supplies. Apply the method of the section Proof discovery in opencode/skills/mathematics/research/research.md yourself, also when the statement run already found the definitions. Read the Literature Links procedure in $HOME/ai/spec-kit/workflows/README.md#literature-links. Search the prior source-to-formalization annotations in the mathematical owner, PaperLib and relevant companions by work identifier and exact source locator, and reverse-search promising declarations. Read actual statements and proof routes; record checked usable relationships, with their origins and revisions, in scout.md. Put new reusable correspondences found during scouting in the run-local literature-links.jsonl when they are not already maintained at their owner. scout.md records the sources that you read and the routes that they give. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.'
         options:
           - scouted
+          - not_done
           - reject
         on_reject: retry
+      - id: scout-not-done
+        type: if
+        condition: '{{ steps.scout.output.choice == ''not_done'' }}'
+        then:
+          - id: scout-not-done-failure
+            type: shell
+            run: printf '%s\n' 'The step scout was answered with not_done; a successor run takes the work up' >&2; exit 1
       - id: check-scout
         type: shell
         strict: true
@@ -317,11 +325,19 @@ steps:
           - id: publish-mathematical-proof
             type: gate
             verdict_input: publish_mathematical_proof_result
-            message: The native Lean Comparator has accepted the submitted proof or disproof of the producer's P. Publish that actual Lean source and its owned dependencies at lean-categories on origin/main through the authorized repository contribution path. Preserve P and the exact task assignment. Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work. Integrate and publish the substantive mathematical findings from the issue history and proof discovery at their existing source owners. When the originating research owner differs from the Lean owner, preserve the mathematical exposition and exact formal references there. Complete this work before the applicable delivery review, not after it. Apply the Literature Links publication procedure to the accepted proof or refutation and new reusable correspondences from scouting. Publish only checked mathematical relationships, referencing the actual committed declarations; a proof of Not P is a refutation, not a formal proof of the informal P. Do not publish only an acceptance report. The next shell recompiles the committed solution source privately and runs native Comparator again against the same reviewed statement export; publication is verified from actual Git source and remote main reachability.
+            message: The native Lean Comparator has accepted the submitted proof or disproof of the producer's P. Publish that actual Lean source and its owned dependencies at lean-categories on origin/main through the authorized repository contribution path. Preserve P and the exact task assignment. Apply Research preservation in AGENTS.global.md and the runbook Durable context and attributable work. Integrate and publish the substantive mathematical findings from the issue history and proof discovery at their existing source owners. When the originating research owner differs from the Lean owner, preserve the mathematical exposition and exact formal references there. Complete this work before the applicable delivery review, not after it. Apply the Literature Links publication procedure to the accepted proof or refutation and new reusable correspondences from scouting. Publish only checked mathematical relationships, referencing the actual committed declarations; a proof of Not P is a refutation, not a formal proof of the informal P. Do not publish only an acceptance report. The next shell recompiles the committed solution source privately and runs native Comparator again against the same reviewed statement export; publication is verified from actual Git source and remote main reachability. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - submitted
+              - not_done
               - reject
             on_reject: retry
+          - id: publish-mathematical-proof-not-done
+            type: if
+            condition: '{{ steps.publish-mathematical-proof.output.choice == ''not_done'' }}'
+            then:
+              - id: publish-mathematical-proof-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step publish-mathematical-proof was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: check-published-lean-result
             type: shell
             strict: true
@@ -350,11 +366,19 @@ steps:
                   - id: deliver-mathematical-obligations
                     type: gate
                     verdict_input: deliver_mathematical_obligations_result
-                    message: Complete the original assignment's remaining reader-facing, editorial, computational, record or external-consumer obligations for {{ inputs.feature_directory }}/{{ inputs.task_ids }}. Use the prescribed writing workflow for reader-facing work and perform the actual authorized publication or consumer action. Preserve the producer's P and the natively accepted proof or disproof. Apply Research preservation in AGENTS.global.md to the actual source contribution before submitting it for delivery review. Review the published mathematics, not just the private record. Record actual delivery evidence in this run's work.md and attributable feature-owner artifact commit SHAs in its existing commits.txt. That file may be empty when all source is at the separately verified Lean owner. Submit the actual delivered result for the existing independent delivery review; repair findings here without returning to statement planning.
+                    message: Complete the original assignment's remaining reader-facing, editorial, computational, record or external-consumer obligations for {{ inputs.feature_directory }}/{{ inputs.task_ids }}. Use the prescribed writing workflow for reader-facing work and perform the actual authorized publication or consumer action. Preserve the producer's P and the natively accepted proof or disproof. Apply Research preservation in AGENTS.global.md to the actual source contribution before submitting it for delivery review. Review the published mathematics, not just the private record. Record actual delivery evidence in this run's work.md and attributable feature-owner artifact commit SHAs in its existing commits.txt. That file may be empty when all source is at the separately verified Lean owner. Submit the actual delivered result for the existing independent delivery review; repair findings here without returning to statement planning. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
                     options:
                       - submitted
+                      - not_done
                       - reject
                     on_reject: retry
+                  - id: deliver-mathematical-obligations-not-done
+                    type: if
+                    condition: '{{ steps.deliver-mathematical-obligations.output.choice == ''not_done'' }}'
+                    then:
+                      - id: deliver-mathematical-obligations-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step deliver-mathematical-obligations was answered with not_done; a successor run takes the work up' >&2; exit 1
                   - id: prepare-mathematical-delivery-review
                     type: shell
                     strict: true
@@ -423,11 +447,19 @@ steps:
           - id: complete-mathematical-task
             type: gate
             verdict_input: complete_mathematical_task_result
-            message: The actual statement and native proof or disproof are published and the required delivery is complete. Verify that Research preservation in AGENTS.global.md and the runbook Durable context and attributable work has been satisfied in the published source. Do not mark a task complete while substantive mathematical findings remain solely in issue or run records. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory }}/tasks.md. Preserve all other tasks and governing requirement text. Record attributable feature-owner artifact commits in this run's existing commits.txt, empty when all source is at the separately verified Lean owner. Use the existing checklist-only completion commit and record its exact SHA in this run's completion.txt, then publish that commit to the feature owner's required branch. The following native steps verify the checked Lean source's publication, required delivery receipt, exact checklist transition and actual remote completion.
+            message: The actual statement and native proof or disproof are published and the required delivery is complete. Verify that Research preservation in AGENTS.global.md and the runbook Durable context and attributable work has been satisfied in the published source. Do not mark a task complete while substantive mathematical findings remain solely in issue or run records. Mark exactly the ordered assigned checkboxes {{ inputs.task_ids }} in {{ inputs.feature_directory }}/tasks.md. Preserve all other tasks and governing requirement text. Record attributable feature-owner artifact commits in this run's existing commits.txt, empty when all source is at the separately verified Lean owner. Use the existing checklist-only completion commit and record its exact SHA in this run's completion.txt, then publish that commit to the feature owner's required branch. The following native steps verify the checked Lean source's publication, required delivery receipt, exact checklist transition and actual remote completion. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
             options:
               - submitted
+              - not_done
               - reject
             on_reject: retry
+          - id: complete-mathematical-task-not-done
+            type: if
+            condition: '{{ steps.complete-mathematical-task.output.choice == ''not_done'' }}'
+            then:
+              - id: complete-mathematical-task-not-done-failure
+                type: shell
+                run: printf '%s\n' 'The step complete-mathematical-task was answered with not_done; a successor run takes the work up' >&2; exit 1
           - id: verify-completion-proof
             type: shell
             strict: true
@@ -741,11 +773,19 @@ steps:
                   - id: complete-task
                     type: gate
                     verdict_input: complete_task_result
-                    message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision }} ({{ inputs.plan_authority }}). The result and required delivery have been independently accepted. Mark only the assigned task boxes complete in their actual tasks.md. Commit that exact checkbox-only change, publish to the actual owner and record its commit SHA in this native run's completion.txt. The next native shell checks the exact checkbox transition and actual remote reviewed source. Do not close the original issue unless its complete acceptance is established.
+                    message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision }} ({{ inputs.plan_authority }}). The result and required delivery have been independently accepted. Mark only the assigned task boxes complete in their actual tasks.md. Commit that exact checkbox-only change, publish to the actual owner and record its commit SHA in this native run's completion.txt. The next native shell checks the exact checkbox transition and actual remote reviewed source. Do not close the original issue unless its complete acceptance is established. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
                     options:
                       - submitted
+                      - not_done
                       - reject
                     on_reject: retry
+                  - id: complete-task-not-done
+                    type: if
+                    condition: '{{ steps.complete-task.output.choice == ''not_done'' }}'
+                    then:
+                      - id: complete-task-not-done-failure
+                        type: shell
+                        run: printf '%s\n' 'The step complete-task was answered with not_done; a successor run takes the work up' >&2; exit 1
                   - id: verify-git-completion
                     type: if
                     condition: '{{ not (steps.review-result.output.data.publication.kind == ''independent'') }}'
@@ -805,11 +845,19 @@ steps:
               - id: await-plan
                 type: gate
                 verdict_input: await_plan_result
-                message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision }} ({{ inputs.plan_authority }}). Retain the exact task, actual source work and planning-defect evidence. The separate authorized planner owns any required correction and independent release. After actual approval of the corrected or refreshed plan advance revised with --plan-revision NEW_SHA --authority APPROVAL_LOCATOR --allocation ALLOCATION. The next native check uses the same assigned task IDs with that revision; no executor replan or task substitution.
+                message: Assigned {{ inputs.feature_directory }}/{{ inputs.task_ids }} at approved plan {{ inputs.plan_revision }} ({{ inputs.plan_authority }}). Retain the exact task, actual source work and planning-defect evidence. The separate authorized planner owns any required correction and independent release. After actual approval of the corrected or refreshed plan advance revised with --plan-revision NEW_SHA --authority APPROVAL_LOCATOR --allocation ALLOCATION. The next native check uses the same assigned task IDs with that revision; no executor replan or task substitution. When this step is not finished and you cannot finish it now, for whatever reason, submit not_done. It needs no evidence and no further work, and it counts as a correct answer. The run then ends as not complete, its commits and files stay, and a successor run takes the work up. Any other answer states that the step is finished.
                 options:
                   - revised
+                  - not_done
                   - reject
                 on_reject: retry
+              - id: await-plan-not-done
+                type: if
+                condition: '{{ steps.await-plan.output.choice == ''not_done'' }}'
+                then:
+                  - id: await-plan-not-done-failure
+                    type: shell
+                    run: printf '%s\n' 'The step await-plan was answered with not_done; a successor run takes the work up' >&2; exit 1
         id: execution-loop
         type: do-while
         condition: '{{ not ((steps.read-task.output.data.ready == true and steps.execute-task.output.choice == ''submitted'' and steps.check-task-authority.output.data.ready == true and steps.review-result.output.data.verdict == ''accepted'') and (steps.deliver-task.output.choice == ''submitted'' and steps.verify-publication.output.data.verified == true and ((not (steps.review-result.output.data.publication.kind == ''independent'')) or (steps.review-result.output.data.publication.kind == ''independent'' and steps.review-delivery.output.data.verdict == ''accepted''))) and ((not (steps.review-result.output.data.publication.kind == ''independent'') and steps.verify-git-task-completion.output.data.verified == true) or (steps.review-result.output.data.publication.kind == ''independent'' and steps.verify-external-task-completion.output.data.verified == true))) }}'

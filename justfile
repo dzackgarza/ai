@@ -995,6 +995,18 @@ check-workflow-definitions:
     set -euo pipefail
     bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" definitions
 
+[doc("Check the definitions, then that one gate no longer breaks the named laws: `just check-breaches owner-sdd deliver L5 L10`.")]
+check-breaches workflow gate +laws: check-workflow-definitions
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd "{{ justfile_directory() }}/spec-kit/workflows"
+    if ! grep -qE '^ *- id: {{ gate }}$' "{{ workflow }}.yml"; then
+        echo "{{ workflow }}.yml has no gate {{ gate }}" >&2; exit 1
+    fi
+    awk -F'\t' -v workflow='{{ workflow }}' -v gate='{{ gate }}' -v laws=' {{ laws }} ' '
+        $2 == workflow && $3 == gate && $5 == "breach" && index(laws, " " $1 " ") { print; left++ }
+        END { if (left) { print left " breaches left" > "/dev/stderr"; exit 1 } }' breaches.tsv
+
 [doc("Check that every invariant marked proved, or the named ones, has a proof about the running program.")]
 check-invariants *ids:
     @bash "{{ justfile_directory() }}/spec-kit/workflows/invariants/check.sh" {{ ids }}

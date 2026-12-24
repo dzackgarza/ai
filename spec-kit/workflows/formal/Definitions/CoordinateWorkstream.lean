@@ -19,7 +19,7 @@ def workflow : Workflow := {
     .optional "recover_capacity_result",
     .optional "prepare_workflow_result"
   ],
-  steps := [
+  steps := honestly [
     .shell "portfolio-entry" {
       json := true,
       env := [

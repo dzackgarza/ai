@@ -20,7 +20,7 @@ def workflow : Workflow := {
     .optional "review_result",
     .optional "settle_result"
   ],
-  steps := [
+  steps := honestly [
     .gate "ground" {
       verdict := "ground_result",
       first := "grounded",

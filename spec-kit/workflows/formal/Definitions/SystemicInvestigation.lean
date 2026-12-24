@@ -17,7 +17,7 @@ def workflow : Workflow := {
     .optional "commission_result",
     .optional "verify_result"
   ],
-  steps := [
+  steps := honestly [
     .loop "intake-loop" (condition! "{{ steps.intake.output.choice == 'prepare_focused' }}") 1000 [
       .gate "intake" {
         verdict := "intake_result",

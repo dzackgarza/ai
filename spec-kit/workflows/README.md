@@ -2898,6 +2898,12 @@ Every gate declares its `conduct`: what each result states, and who stands behin
   because an agent that cannot finish otherwise has only the claim left.
 - `.route`: a choice of the next step, which states no fact.
 
+Write the steps as `steps := honestly [ … ]`. This adds the answer `not_done` to each gate that offers
+no setback at the cost of a claim, says in the brief what it means, and adds the step that then ends
+the run as not complete. The run's work stays, and a successor run takes it up with `--supersede`. Without this answer an agent that
+cannot finish has only `reject`, which returns it to the same gate, or a false claim. Do not write the
+answer or its step by hand.
+
 `writes` names the files that the brief has the agent write, and `uses` the files that it reads. The
 build refuses a gate whose declaration leaves out a result or a file that the brief names, or relies
 on a step that does not exist. It refuses `.shown` where a run can end after the result without that
@@ -2908,7 +2914,8 @@ From these declarations the build computes [breaches.tsv](breaches.tsv): which o
 author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches
 the next agent that the claim is enough. A row that is gone is refused too, unless the workflow gives
 the reason: a new or changed command observes the result, the result or the file is dropped, or the
-clerk takes a form there. To give the gate another label repairs nothing. If you find that a
+clerk takes a form there. To give the gate another label repairs nothing. To see whether a gate is
+repaired, run `just check-breaches WORKFLOW GATE LAW…`. If you find that a
 declaration was too kind, correct it: in a workflow that otherwise reads as before the added breach is
 accepted. If a row was always wrong, leave it.
 

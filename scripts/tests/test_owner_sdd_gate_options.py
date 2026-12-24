@@ -281,6 +281,24 @@ class OwnerWorkflowGateTest(unittest.TestCase):
                 )
                 self.assertEqual((run / "workflow.yml").read_bytes(), original)
 
+    def test_an_unfinished_step_is_answered_with_not_done_and_a_successor_takes_the_work_up(self):
+        identity = "repair a writing manuscript"
+        self.commission(identity, "writing")
+        result, state = self.flow("start", "--workflow", "writing", identity)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("advance", state["run_id"], state["occurrence_id"], "draft")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("not_done", state["gate"]["options"])
+        predecessor = state["run_id"]
+        result, state = self.flow("advance", predecessor, state["occurrence_id"], "not_done")
+        self.assertEqual((result.returncode, state["status"]), (1, "failed"))
+        self.assertEqual(state["current_step_id"], "read-skills-not-done-failure")
+        result, successor = self.flow(
+            "start", "--workflow", "writing", "--supersede", predecessor, identity
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(successor["supersedes"], predecessor)
+
     def test_run_whose_native_step_repeats_its_failure_gets_a_linked_successor(self):
         env, _, _ = self.enrolled_feature()
         identity = "fixture repeated failure"

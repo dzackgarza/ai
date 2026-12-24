@@ -22,7 +22,7 @@ def workflow : Workflow := {
     .optional "evaluate_result",
     .optional "reconsider_result"
   ],
-  steps := [
+  steps := honestly [
     .gate "frame" {
       verdict := "frame_result",
       first := "framed",
