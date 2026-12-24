@@ -216,14 +216,30 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         if result != expected then refused s!"The recorded observations select {expected}, not {result}."
       if id == "execute" && workflow == "owner-sdd" && result == "task_too_large" then
         discard <| decompositionUnit run
+      let native ← Stage.stateOf run
+      let releasing := id == "execute" && workflow == "owner-sdd" && Stage.hasTaskList native && revised.isSome
+      if releasing && (!["executed", "task_done"].contains result || allocation.isSome) then
+        refused ("Only the await-plan and execute gates take a planning revision. At execute it goes with "
+          ++ "executed or task_done, with --authority and without --allocation.")
+      let release ← if releasing then
+          pure (some (← Stage.releaseUnit run (revised.getD "") (authority.getD "")))
+        else pure none
       if id == "execute" && workflow == "owner-sdd" && truthy (get saved "task_ids")
           && ["executed", "task_done"].contains result then
-        let bound ← loadJson (directory / "binding.json")
-        let source ← Proof.capture "." "git" ["show", s!"HEAD:{text (← needed bound "feature")}/tasks.md"]
+        let bindingPath := directory / "binding.json"
+        let (feature, owned) ← if releasing then do
+            let path ← if ← Stage.isFile bindingPath then
+                pure (text (← needed (← loadJson bindingPath) "feature") ++ "/tasks.md")
+              else Stage.taskList run native none
+            pure (Stage.parentOf path, ([] : List String))
+          else do
+            let bound ← loadJson bindingPath
+            pure (text (← needed bound "feature"), Reap.names (← needed bound "tasks"))
+        let source ← Proof.capture "." "git" ["show", s!"HEAD:{feature}/tasks.md"]
         let mine := (text (get saved "task_ids")).splitOn ","
-        let owned := Reap.names (← needed bound "tasks")
         let expected := completion (flushIds source true) mine owned
         if result != expected then refused s!"Use {expected}: this run owns only {text (get saved "task_ids")}."
+      if let some event := release then Stage.recordRelease run event
       if id == "await-plan" && result == "revised" then
         if !Stage.hex40 (revised.getD "") || (Orchestrator.strip (authority.getD "")).isEmpty
             || (allocation.getD "").isEmpty then
@@ -231,8 +247,8 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         inputs := set inputs "plan_revision" (revised.getD "")
         inputs := set inputs "plan_authority" (authority.getD "")
         inputs := set inputs "allocation" (allocation.getD "")
-      else if revised.isSome || authority.isSome || allocation.isSome then
-        refused "Only the await-plan gate may bind a corrected approved plan revision."
+      else if !releasing && (revised.isSome || authority.isSome || allocation.isSome) then
+        refused "Only the await-plan and execute gates take a planning revision."
       if id == "await-decomposition" && result != "reject" then
         inputs ← consumeDecomposition run (decomposition.getD "") result saved inputs
       else if decomposition.isSome then

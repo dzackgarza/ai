@@ -72,7 +72,7 @@ Budget: 2h
 ### Unit 7: T008
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/manifest.json, specs/002-task-bound-commits/tasks.md
 Budget: 4h
-- [ ] T008 id = "T008"
+- [x] T008 id = "T008"
     order = 5
     prerequisites = ["T007"]
     requirements = ["FR-017"]

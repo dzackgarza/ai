@@ -1655,6 +1655,75 @@ def recordedUnit (run step : String) (state : Json) : IO (Option String) := do
   | .str commit => return some commit
   | _ => return none
 
+def releaseBase (run : String) (binding : Option Json) : IO String := do
+  if let some bound := binding then return text (get bound "base_sha")
+  let replaced ← jsonLines (runs / run / "replaced-units.jsonl")
+  if let some last := (← landedUnits run).getLast? then
+    if let .str sha := followed replaced (get last "sha") then return sha
+  throw (IO.userError
+    s!"Run {run} has no bound or landed unit to release. Run speckit-flow bind {run}, then speckit-flow resume {run}.")
+
+def releaseUnit (run revision authority : String) : IO Json := do
+  if (strip authority).isEmpty then
+    throw (IO.userError "The planning authority is empty. Name the planner's accepted record with --authority.")
+  let file := runs / run / "binding.json"
+  let binding ← if ← isFile file then pure (some (← IO.ofExcept (Json.parse (← IO.FS.readFile file)))) else pure none
+  let base ← releaseBase run binding
+  let path ← match binding with
+    | some bound => pure (normal (text (get bound "feature")) ++ "/tasks.md")
+    | none => taskList run (← stateOf run) none
+  let named := s!"Planning revision {revision}"
+  if !hex40 revision || (← quietly ["cat-file", "-e", revision ++ "^{commit}"]).exitCode != 0 then
+    throw (IO.userError s!"{named} is not 40 hexadecimal digits that name a commit.")
+  if !(← ancestor revision "HEAD") then
+    throw (IO.userError s!"{named} is not on the history of HEAD. Pull the planner's commit first.")
+  if revision == base || !(← ancestor base revision) then
+    throw (IO.userError s!"{named} does not descend from the base {base} of the released work.")
+  let changed := outputLines (← git ["diff-tree", "--root", "--no-commit-id", "--name-only", "-r", "-m", revision])
+  if !changed.any (·.startsWith "specs/") then
+    throw (IO.userError s!"{named} changes no planning file under specs/.")
+  let replaced ← jsonLines (runs / run / "replaced-units.jsonl")
+  let recorded := ((← landedUnits run).map fun row => get row "sha")
+    ++ replaced.flatMap fun row => [get row "replaced", get row "commit"]
+  let body := lines (← git ["log", "-1", "--format=%B", revision])
+  if recorded.contains (.str revision) || body.any (strip · == "Spec-Kit-Run: " ++ run) then
+    throw (IO.userError s!"{named} is a commit of this run, not the planner's correction.")
+  if (← quietly ["diff", "--quiet", "HEAD", "--", path]).exitCode != 0
+      || (← quietly ["diff", "--cached", "--quiet", "--", path]).exitCode != 0 then
+    throw (IO.userError s!"{path} differs from HEAD in the working tree or the index. Restore it to HEAD first.")
+  if let some bound := binding then
+    let unit := text (get bound "unit")
+    let patterns := (Reap.names (get bound "paths")).map globbed
+    let staged := outputLines (← git (["diff", "--cached", "--name-only", "--no-renames", "--"] ++ patterns))
+    if !staged.isEmpty then
+      throw (IO.userError s!"There is a staged change to a path of the bound unit {unit}: {", ".intercalate staged}. Unstage it first.")
+    let tasks := (Reap.names (get bound "tasks")).mergeSort fun a b => !decide (b < a)
+    let listed ← IO.ofExcept (planned (← git ["show", "HEAD:" ++ path]))
+    if listed.any fun entry => entry.name == unit && entry.tasks.mergeSort (fun a b => !decide (b < a)) == tasks then
+      throw (IO.userError s!"HEAD's {path} still lists unit {unit} with its tasks {", ".intercalate tasks}. The planner has not replaced it.")
+  return Json.mkObj [("event", .str "unit_released"), ("step_id", .str "execute"),
+    ("unit", (binding.map fun bound => get bound "unit").getD (.str "")),
+    ("tasks", (binding.map fun bound => get bound "tasks").getD (.arr #[])),
+    ("plan_revision", .str revision), ("authority", .str authority)]
+
+def recordRelease (run : String) (event : Json) : IO Unit := do
+  let stamp ← Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u"]
+  let log ← IO.FS.Handle.mk (runs / run / "log.jsonl") .append
+  log.putStr (dumps (event.mergeObj (Json.mkObj [("timestamp", .str stamp)])) ++ "\n")
+  log.flush
+  removeIfPresent (runs / run / "binding.json")
+  removeIfPresent (runs / run / "commit-paths.txt")
+  removeIfPresent (runs / run / "commit-message.txt")
+
+def releasedRevision (run : String) : IO (Option String) := do
+  if ← isFile (runs / run / "binding.json") then return none
+  let mut found : Option String := none
+  for event in ← jsonLines (runs / run / "log.jsonl") do
+    if get event "event" == .str "unit_released" then found := some (text (get event "plan_revision"))
+    else if get event "event" == .str "step_completed" && get event "step_id" == .str "git-commit-execute"
+        && get event "status" == .str "completed" then found := none
+  return found
+
 def pushedTogether (run : String) (state : Json) (unit : String) : IO (List String × List String) := do
   let landed ← landedUnits run
   let own := (landed.filter fun row => get row "sha" == .str unit).map fun row => text (get row "unit")
@@ -1887,6 +1956,9 @@ def execute (operation : String) : IO Unit := do
       if named == "git-commit-execute" then
         let (run, _) ← activeStage operation
         if hasTaskList (← stateOf run) then
+          if let some revision ← releasedRevision run then
+            IO.println (dumps (Json.mkObj [("commit", .null), ("plan_revision", .str revision)]))
+            return
           IO.println (dumps (← recordDeliveredUnit run))
           return
       IO.println (dumps (Json.mkObj ([("skipped", Json.str "repository uses its existing delivery path")]
@@ -1905,6 +1977,9 @@ def execute (operation : String) : IO Unit := do
   if operation == "commit" then
     let file := runs / run / "commit-message.txt"
     if (step.splitOn ":").contains "git-commit-execute" && hasTaskList state then
+      if let some revision ← releasedRevision run then
+        IO.println (dumps (Json.mkObj [("commit", .null), ("plan_revision", .str revision)]))
+        return
       let message ← messageOf file
       if message.isEmpty then
         throw (IO.userError s!"Write the commit message of the bound unit in {file}, then: speckit-flow resume {run}")
