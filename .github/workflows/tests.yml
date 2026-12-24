@@ -27,10 +27,12 @@ jobs:
       - name: Install test dependencies
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q graphviz
+          sudo apt-get install -y -q elan graphviz
           uv tool install rust-just==1.59.0
           release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
           uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
+          elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
+          (cd spec-kit/workflows/formal && lake build flow)
           uv tool install trash-cli==0.23.11.10
           uv tool install ai-review-ci --from git+https://github.com/dzackgarza/ai-review-ci.git@c1678a64b930d50a6a4c67220abb750d67d952d2
           python3 -m pip install pyyaml graphql-core==3.2.6
@@ -51,10 +53,12 @@ jobs:
       - name: Install native reclamation dependencies
         run: |
           sudo -n apt-get update -q
-          sudo -n apt-get install -y -q fuse3 jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
+          sudo -n apt-get install -y -q elan fuse3 jq lsof psmisc rootlesskit rsync squashfs-tools squashfuse strace trash-cli uidmap
           uv tool install rust-just==1.59.0
           release=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' justfile)
           uv tool install specify-cli --from "git+https://github.com/dzackgarza/spec-kit.git@${release}"
+          elan toolchain install "$(cat spec-kit/workflows/formal/lean-toolchain)"
+          (cd spec-kit/workflows/formal && lake build flow)
           uv python install 3.14
           curl -fsSLo rclone.deb https://downloads.rclone.org/v1.75.2/rclone-v1.75.2-linux-amd64.deb
           echo "efbfe852181f7191eb3c9043ed1ab49c9b2d0ba045c61c926a5da111c939ec5c  rclone.deb" | sha256sum -c -

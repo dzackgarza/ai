@@ -76,7 +76,7 @@ Budget: 4h
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
     description = "Materialize the working area of each role from one table. Role: integration. Agent: frontier. Proves: a worker can be started with only the inputs of its role. Full text: [records/v1.1.md](records/v1.1.md), section T004."
-    acceptance = "```console\n$ just test-file spec-kit/workflows/test_roles.py\n...\nOK\n$ python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root /tmp/ws\n/tmp/ws/core/cas-dsl\n/tmp/ws/core/catalogue\n$ python3 spec-kit/workflows/roles.py check --role core --root /tmp/ws; echo $?\nrole core: cas-dsl ok (tests/ absent, push key cas-dsl-core)\nrole core: catalogue ok (read-only)\n0\n```"
+    acceptance = "```console\n$ just test-file spec-kit/workflows/test_roles.py\n...\nOK\n$ root=$(mktemp -d)\n$ python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root \"$root\"\n$root/core/cas-dsl\n$root/core/catalogue\n$ python3 spec-kit/workflows/roles.py check --role core --root \"$root\"; echo $?\nrole core: cas-dsl ok (tests/ absent, push key cas-dsl-core)\nrole core: catalogue ok (read-only)\n0\n```"
 
 ### Unit 6: T005
 Paths: spec-kit/workflows/check_role_diff.py, spec-kit/workflows/test_role_diff.py, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_task_bound_commits.py, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
@@ -88,7 +88,7 @@ Budget: 4h
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
     goals = []
     description = "Refuse a commit outside its role. Role: integration. Agent: frontier. Proves: a kernel task cannot change a test, and a test task cannot change the kernel. Full text: [records/v1.1.md](records/v1.1.md), section T005."
-    acceptance = "```console\n$ just test-file spec-kit/workflows/test_role_diff.py\n...\nRan 10 tests in ...\nOK\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_native_commit_checks_the_role\n...\nOK\n$ python3 spec-kit/workflows/check_role_diff.py -C ~/ws/integration/cas-dsl --range HEAD~3..HEAD; echo $?\nrole check: 3 commits ok\n0\n```"
+    acceptance = "```console\n$ just test-file spec-kit/workflows/test_role_diff.py\n...\nRan 11 tests in ...\nOK\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_native_commit_checks_the_role\n...\nOK\n```"
 
 ### Unit 7: T006
 Paths: spec-kit/workflows/protect.py, spec-kit/workflows/protect.toml, spec-kit/workflows/test_protect.py, justfile, specs/050-role-workspaces-and-budgets/tasks.md

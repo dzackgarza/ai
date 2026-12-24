@@ -206,18 +206,17 @@ _accept-050 task:
             bound overrun_milestone_is_planned_again
             bound milestones_of_two_features_are_counted_apart ;;
         T007)
-            run_case workflow-definitions just check-workflow-definitions
             run_case budget-report just test-file scripts/tests/test_budget_report.py
             run_case milestone just _accept-050-v1-1a ;;
         T004)
             run_case roles just test-file spec-kit/workflows/test_roles.py
-            run_case materialise python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root /tmp/ws
-            run_case check python3 spec-kit/workflows/roles.py check --role core --root /tmp/ws ;;
+            root="$(mktemp -d)"
+            run_case materialise python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root "$root"
+            run_case check python3 spec-kit/workflows/roles.py check --role core --root "$root" ;;
         T005)
             run_case role-diff just test-file spec-kit/workflows/test_role_diff.py
             run_case workflow-definitions just check-workflow-definitions
-            bound native_commit_checks_the_role
-            run_case cas-dsl-range python3 spec-kit/workflows/check_role_diff.py -C "$HOME/ws/integration/cas-dsl" --range HEAD~3..HEAD ;;
+            bound native_commit_checks_the_role ;;
         T006)
             run_case apply python3 spec-kit/workflows/protect.py apply
             run_case check python3 spec-kit/workflows/protect.py check

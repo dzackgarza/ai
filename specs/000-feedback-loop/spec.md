@@ -103,18 +103,18 @@ matter; a workflow run on that commit fails.
   corrects its README and publication, and AI T004 publishes in each repository with `speckit.nativeGit`;
   [#84](https://github.com/dzackgarza/ai/issues/84)).*
 - **FR-011**: A process outside the model MUST end each agent shell command that
-  runs longer than the `seconds` value of
-  [command-limit.json](../../hooks/command-limit.json), together with every process
+  runs longer than `command_limit_seconds` in
+  [command-limit.sh](../../hooks/command-limit.sh), together with every process
   that the command started. The limit applies to foreground and background commands,
-  to subagents, and to a command that sleeps or polls for CI or another process. The
-  agent MUST be told that the limit was reached and that the next step is a smaller
-  specimen or a different method. Only a toolchain or dependency build named in that
-  file has the longer `build_seconds` limit, and only through the `build` route of
-  `hooks/command-limit.py`. *Current state: met for Claude Code where the process
-  runs: the `SessionStart` hook starts it on a personal machine. Not met for a new
-  cloud thread until a command starts the process there: the `command-limit` plugin
-  has the hook for those threads, but no cloud thread has run it. Not met for a
-  command that `setsid` detached on a personal machine, or for Codex.*
+  to subagents, to monitored commands, and to a command that sleeps or polls for CI or
+  another process. The agent MUST be told that the limit was reached and that the next
+  step is a smaller specimen or a different method. Only a toolchain or dependency
+  build that `command_limit_builds` in that file names has the longer
+  `command_limit_build_seconds` limit, and only through the `long_build` function.
+  *Current state: met for Claude Code where the `SessionStart` hook runs. No cloud
+  thread has run the `command-limit` plugin yet. Not met for a command that `setsid`
+  detached on a personal machine, for commands that a hook or an MCP server starts,
+  or for Codex.*
 
 ## Success Criteria
 

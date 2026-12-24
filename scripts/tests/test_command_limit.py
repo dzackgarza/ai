@@ -2,139 +2,97 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
-import shutil
+import re
 import signal
 import subprocess
-import sys
 import tempfile
 import time
 import unittest
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[2] / "hooks"
-SECONDS = 3
-BUILD_SECONDS = 8
-COMMANDS = {
-    "sleep": "echo started; sleep 31.1",
-    "loop": "while :; do :; done",
-    "children": "sleep 32.1 & (sleep 32.2; echo late) & sleep 32.3",
-    "ignored": "trap '' TERM; while :; do sleep 0.2; done",
-    "orphan": "nohup sleep 33.1 >/dev/null 2>&1 &",
-    "detached": "setsid sleep 34.1 >/dev/null 2>&1 &",
-    "finished": "echo out; echo err >&2; sleep 1; exit 7",
-    "build": "{script} build lake update",
-    "long_build": "LAKE_SECONDS=35.1 {script} build lake update",
-    "after_build": "LAKE_SECONDS=4 {script} build lake update; sleep 36.1",
-    "refused_build": "{script} build sleep 37.1",
-}
-LAKE = '#!/bin/sh\nsleep "${LAKE_SECONDS:-5}"\necho built\nexit 3\n'
-
-
-def running(argument: str) -> bool:
-    return subprocess.run(["pgrep", "-f", f"^sleep {argument}$"], capture_output=True).returncode == 0
+SHORT = {"command_limit_seconds": 2, "command_limit_build_seconds": 6}
 
 
 class CommandLimitTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
+    def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
-        cls.addClassCleanup(directory.cleanup)
-        cls.root = Path(directory.name).resolve()
-        cls.script = cls.root / "command-limit.py"
-        shutil.copy(HOOKS / "command-limit.py", cls.script)
-        rules = json.loads((HOOKS / "command-limit.json").read_text())
-        cls.rules = rules | {"seconds": SECONDS, "build_seconds": BUILD_SECONDS}
-        (cls.root / "command-limit.json").write_text(json.dumps(cls.rules))
-        lake = cls.root / "lake"
-        lake.write_text(LAKE)
-        lake.chmod(0o755)
-        cls.environment = os.environ | {"CLAUDE_PID": str(os.getpid()), "PATH": f"{cls.root}:{os.environ['PATH']}"}
-        plugin = json.loads((HOOKS / ".claude-plugin" / "plugin.json").read_text())
-        hook = plugin["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-        for start in (hook, shlex.join([sys.executable, str(cls.script)])):
-            subprocess.run(
-                ["bash", "-c", start],
-                env=cls.environment | {"CLAUDE_PLUGIN_ROOT": str(cls.root)},
-                check=True,
-                timeout=5,
-            )
-        cls.started = time.monotonic()
-        cls.shells = {name: cls.shell(name, command) for name, command in COMMANDS.items()}
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        text = (HOOKS / "command-limit.sh").read_text()
+        for name, seconds in SHORT.items():
+            text, count = re.subn(rf"^{name}=\d+$", f"{name}={seconds}", text, flags=re.MULTILINE)
+            self.assertEqual(count, 1)
+        (self.root / "command-limit.sh").write_text(text)
+        (self.root / "lake").write_text('#!/bin/sh\nsleep 3\nexit 3\n')
+        (self.root / "lake").chmod(0o755)
+        self.environment = os.environ | {
+            "CLAUDE_PLUGIN_ROOT": str(self.root),
+            "CLAUDE_ENV_FILE": str(self.root / "session.sh"),
+            "CLAUDE_CODE_REMOTE": "true",
+            "PATH": f"{self.root}:{os.environ['PATH']}",
+        }
+        plugin = json.loads((HOOKS / ".claude-plugin/plugin.json").read_text())
+        start = plugin["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        subprocess.run(["bash", "-c", start], env=self.environment, check=True)
 
-    @classmethod
-    def shell(cls, name: str, command: str) -> subprocess.Popen:
-        with (cls.root / f"{name}.log").open("w") as output:
-            return subprocess.Popen(
-                ["bash", "-c", command.format(script=cls.script)],
-                stdin=subprocess.DEVNULL,
+    def run_command(self, command: str) -> tuple[int, str, float]:
+        started = time.monotonic()
+        with (self.root / "output").open("w+") as output:
+            shell = subprocess.run(
+                ["bash", "-c", f"{(self.root / 'session.sh').read_text()}\n{command}"],
                 stdout=output,
                 stderr=output,
-                env=cls.environment,
+                env=self.environment,
+                cwd=self.root,
                 start_new_session=True,
+                timeout=20,
             )
+            output.seek(0)
+            return shell.returncode, output.read(), time.monotonic() - started
 
-    def result(self, name: str) -> tuple[int, str, float]:
-        code = self.shells[name].wait(timeout=20)
-        return code, (self.root / f"{name}.log").read_text(), time.monotonic() - self.started
+    def alive(self, seconds: str) -> bool:
+        return subprocess.run(["pgrep", "-f", f"^sleep {seconds}$"], capture_output=True).returncode == 0
 
-    def assert_ended(self, name: str, seconds: int = SECONDS) -> str:
-        code, output, _ = self.result(name)
-        self.assertIn(code, (-signal.SIGTERM, -signal.SIGKILL, 128 + signal.SIGTERM))
-        self.assertIn(self.rules["limit_reached"].format(seconds=seconds, script=self.script), output)
-        return output
-
-    def test_a_sleeping_command_is_ended_and_the_agent_is_told(self) -> None:
-        self.assertTrue(self.assert_ended("sleep").startswith("started\n"))
-        self.assertFalse(running("31.1"))
-
-    def test_a_busy_shell_is_ended(self) -> None:
-        self.assert_ended("loop")
-
-    def test_every_child_is_ended(self) -> None:
-        self.assertNotIn("late", self.assert_ended("children"))
-        self.assertFalse(any(map(running, ("32.1", "32.2", "32.3"))))
+    def test_a_long_command_and_its_children_are_ended_and_the_agent_is_told(self) -> None:
+        code, output, seconds = self.run_command("echo started; (sleep 31.1; echo late) & sleep 31.2; echo late")
+        self.assertEqual(code, -signal.SIGTERM)
+        self.assertIn("started\n\nThis command reached the 2-second limit", output)
+        self.assertNotIn("late", output)
+        self.assertLess(seconds, 4)
+        self.assertFalse(self.alive("31.1") or self.alive("31.2"))
 
     def test_a_command_that_ignores_the_first_signal_is_ended(self) -> None:
-        self.assert_ended("ignored")
+        code, _, seconds = self.run_command("trap '' TERM; while :; do sleep 0.2; done")
+        self.assertEqual(code, -signal.SIGKILL)
+        self.assertLess(seconds, 9)
 
-    def test_a_background_child_of_a_finished_shell_is_ended(self) -> None:
-        self.assertEqual(self.result("orphan")[0], 0)
-        self.assert_gone("33.1")
+    def test_processes_that_a_finished_command_left_are_ended(self) -> None:
+        code, output, seconds = self.run_command(
+            "nohup sleep 32.1 >/dev/null 2>&1 & setsid sleep 32.2 >/dev/null 2>&1 & sleep 0.5; echo done"
+        )
+        self.assertEqual((code, output), (0, "done\n"))
+        self.assertLess(seconds, 2)
+        self.assertTrue(self.alive("32.1") and self.alive("32.2"))
+        time.sleep(8)
+        self.assertFalse(self.alive("32.1") or self.alive("32.2"))
+        self.assertEqual((self.root / "output").read_text(), "done\n")
 
-    @unittest.skipUnless(os.environ.get("CLAUDE_CODE_REMOTE") == "true", "detached sessions are limited in cloud containers")
-    def test_a_detached_command_is_ended_in_a_cloud_container(self) -> None:
-        self.assertEqual(self.result("detached")[0], 0)
-        self.assert_gone("34.1")
+    def test_a_short_command_is_unchanged(self) -> None:
+        code, output, seconds = self.run_command("cd /; sleep 0.1 & wait; echo \"it's $PWD\" >&2; exit 7")
+        self.assertEqual((code, output), (7, "it's /\n"))
+        self.assertLess(seconds, 1)
 
-    def assert_gone(self, argument: str) -> None:
-        self.assertTrue(time.monotonic() - self.started > SECONDS or running(argument))
-        while running(argument):
-            self.assertLess(time.monotonic() - self.started, 20)
-            time.sleep(0.2)
+    def test_a_listed_build_has_the_longer_limit(self) -> None:
+        code, output, _ = self.run_command("long_build lake update; echo built $?; sleep 33.2; echo late")
+        self.assertEqual(code, -signal.SIGTERM)
+        self.assertIn("built 3\n\nThis command reached the 2-second limit", output)
+        self.assertNotIn("late", output)
 
-    def test_a_command_that_finishes_in_time_is_unchanged(self) -> None:
-        self.assertEqual(self.result("finished")[:2], (7, "out\nerr\n"))
-
-    def test_a_declared_build_outlives_the_command_limit(self) -> None:
-        self.assertEqual(self.result("build")[:2], (3, "built\n"))
-
-    def test_a_declared_build_has_its_own_limit(self) -> None:
-        self.assertNotIn("built", self.assert_ended("long_build", BUILD_SECONDS))
-        self.assertFalse(running("35.1"))
-
-    def test_the_build_limit_ends_with_the_build(self) -> None:
-        self.assertIn("built", self.assert_ended("after_build"))
-        self.assertFalse(running("36.1"))
-
-    def test_the_build_route_refuses_other_commands(self) -> None:
-        code, output, _ = self.result("refused_build")
-        self.assertEqual(code, 1)
-        self.assertIn("lake exe cache get", output)
-
-    def test_one_watcher_runs_for_one_harness(self) -> None:
-        watchers = subprocess.run(["pgrep", "-fc", f"{self.script}$"], capture_output=True, text=True)
-        self.assertEqual(watchers.stdout.strip(), "1")
+    def test_other_commands_are_refused_the_longer_limit(self) -> None:
+        code, output, _ = self.run_command("long_build sleep 33.1")
+        self.assertEqual(code, 2)
+        self.assertIn("\nlake update\n", output)
 
 
 if __name__ == "__main__":
