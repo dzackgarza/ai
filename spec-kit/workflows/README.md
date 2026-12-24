@@ -2242,26 +2242,57 @@ review under [Review findings](#review-findings), including `SOURCE014` for tran
 
 ### Focused feedback and evidence reuse
 
-Select one exact case or one small relevant file during implementation. Use the
-repository's focused recipe with complete logs and a 60-second default process bound.
-Plan any necessary slower scenario from its measured setup/runtime cost. Give each
-worker the selector, process bound, one red and one post-fix run, log path, and explicit
-build/install ownership. Inspect the first failure before another changed hypothesis.
-File batches, regex unions, story loops, fan-out, and repeated flake trials are broader
-campaigns, even if described as focused. Keep them in the explicit milestone/CI plan.
+A run answers one question: is the current idea right? Until the run ends, the agent
+learns nothing. When the idea is wrong, the run time is lost, and so is all work that
+was built on the idea in the meantime. A small nontrivial case usually shows the same
+error in seconds, so many corrections fit in the time of one long run. The rules below
+keep the time short between an idea and the evidence against it. In a case that they do
+not name, choose the action that keeps this time short and that can still show that the
+idea is wrong.
+
+**One focused case.** Select one exact case or one small relevant file during
+implementation. Use the repository's focused recipe with complete logs and a 60-second
+default process bound. Plan any necessary slower scenario from its measured
+setup/runtime cost. Give each worker the selector, process bound, one red and one
+post-fix run, log path, and explicit build/install ownership. Inspect the first failure
+before another changed hypothesis. File batches, regex unions, story loops, fan-out, and
+repeated flake trials are broader campaigns, even if described as focused. Keep them in
+the explicit milestone/CI plan.
+Why: one failing case points at one cause. A batch takes longer, and its failures must
+be separated before any of them can correct the idea.
 
 **Smallest specimen first.** Show a fact on the smallest nontrivial specimen that can
 confirm or refute it: one case, one file or one small example. Do this before a larger
-computation, fixture suite or corpus. Parity with a complete upstream fixture suite is
-long-tail evidence, and it comes after the code is complete. When a command passes its
-process bound, do not run it again with a larger bound. Make the specimen smaller, or
-use a different method, such as the source, the documentation or a measurement of one
-step.
+computation or corpus.
+Why: the small case gives the answer while a correction is still cheap. It must stay
+nontrivial, because a trivial case passes whether or not the idea is right. E.g. a test
+of a lattice invariant on the zero lattice can pass with a wrong formula. Before the run,
+name the result that would show that the idea is wrong. If no result can do that, the
+specimen is too small.
+
+**Full suites last.** Parity with a complete upstream fixture suite comes after the code
+is complete.
+Why: a suite measures how much of the finished behavior agrees. While parts are missing,
+it fails for reasons that are already known, and its time gives no new correction.
+
+**No larger limit.** When a command passes its process bound, do not run it again with a
+larger bound. Make the specimen smaller, or use a different method, such as the source,
+the documentation or a measurement of one step.
+Why: a check that has no answer at its bound is usually too large for its question. A
+larger bound buys the same answer later.
+
+**No division of one run.** Do not cut a long run into pieces that each end before the
+limit.
+Why: the limit exists to give an early answer. The pieces give theirs only after the last
+one, so the wait is the same and the limit no longer shows it. A smaller case is
+different: its own result can change the next step.
 
 **No polling.** Do not sleep, watch or poll for CI, for a long command or for another
 agent. Read the state once. Then do work that does not need the result, or end the
 turn. E.g. a loop that reads a CI run each 15 seconds => push, record the run, and
 continue with the next independent item.
+Why: a wait holds the agent and tells it nothing new. The result is the same if the
+agent reads it later.
 
 **Unavoidable builds.** A build is unavoidable only when it installs or compiles a
 toolchain or a dependency that the focused check needs, and no smaller target supplies
@@ -2269,14 +2300,19 @@ it. E.g. a Lean toolchain, the Mathlib cache or a container image. The repositor
 targets, a test suite, a benchmark and a search are not unavoidable builds. Run an
 unavoidable build once for each change of its inputs, in the background, and through the
 declared preparation recipe where one exists.
+Why: such a build tests no idea of the agent, so a late end does not delay a correction,
+and it cannot be made smaller. The repository's own targets, tests, benchmarks and
+searches do test an idea.
 
-[command-limit.sh](../../hooks/command-limit.sh) enforces these three rules
-([ai feature000](../../specs/000-feedback-loop/spec.md) FR-011). It ends an agent command
-at 10 minutes and sends the agent to this section. That limit is a stop for a command
-that is already wrong; it does not replace the 60-second bound. The script lists the
-builds that have a longer limit. `long_build <command>` runs one of them. The list also
-has `speckit-flow advance` and `speckit-flow resume`, because these steps run declared
-checks and preparation that have their own bounds.
+[command-limit.sh](../../hooks/command-limit.sh) enforces these rules at 10 minutes
+([ai feature000](../../specs/000-feedback-loop/spec.md) FR-011). It ends the command and
+sends the agent to this section. The limit is outside the agent, because an agent that
+waits for a run cannot stop it. Ten minutes is not a budget: a command that reaches it
+was already wrong at the 60-second bound. The script lists the builds that have a longer
+limit, and `long_build <command>` runs one of them. The list is short, because each entry
+lets a command run for two hours with no answer. It also has `speckit-flow advance` and
+`speckit-flow resume`, because these steps run declared checks and preparation that have
+their own bounds.
 
 Every acceptance obligation must have valid evidence. Preserve evidence at its existing
 owner while the tested code, tests, fixtures, configuration, dependencies, and required

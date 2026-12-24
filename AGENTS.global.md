@@ -273,6 +273,7 @@ For example, the bounded Claude-usage diagnosis in `usage-limits` calls for insp
 | `justfile` | `justfile` |
 | JSON or YAML file | `config-file-editing` |
 | `SKILL.md` or linked skill file | `creating-skills`, `writing-for-agent-audiences` |
+| rule, order or refusal that an agent will read outside a skill: this file, a repository's `AGENTS.md`, a runbook or policy section, a prompt, the message of a hook or tool | `writing-for-agent-audiences`; each one states its reason (`AGENT024`) |
 | remote SSH (workstation, `bahamut`/`rack`) or tmux | `ssh-workstation-and-tmux` |
 | SageMath, Macaulay2, CoxIter, lattice, quadratic form, proof, LaTeX | `mathematics` |
 | math prose (passage, caption, page) or question/correction on one | `mathematical-writing-policy`, then repo writing house conventions |

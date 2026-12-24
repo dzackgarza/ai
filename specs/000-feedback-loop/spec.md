@@ -107,9 +107,12 @@ matter; a workflow run on that commit fails.
   [command-limit.sh](../../hooks/command-limit.sh), together with every process
   that the command started. The limit applies to foreground and background commands,
   to subagents, to monitored commands, and to a command that sleeps or polls for CI or
-  another process. The agent MUST be told that the limit was reached and that the next
-  step is a smaller specimen or a different method. That message, and the message that
-  refuses a build, MUST give the address of the policy
+  another process. The agent MUST be told that the limit was reached, why the limit
+  exists, and that the next step is a smaller specimen or a different method. The
+  message that refuses a build MUST tell why the list is short. In both messages the
+  reason comes before the next step, because an agent that has only the order can obey it
+  and still wait: it can cut one run into pieces, or use a specimen that cannot fail.
+  Both messages MUST give the address of the policy
   ([Focused feedback and evidence reuse](../../spec-kit/workflows/README.md#focused-feedback-and-evidence-reuse))
   and name this specification's path. Only a toolchain or dependency
   build that `command_limit_builds` in that file names has the longer

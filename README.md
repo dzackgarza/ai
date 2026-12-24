@@ -101,10 +101,11 @@ shell. The script starts a timer in the command's process group and does not cha
 the command. The limit applies to foreground, background and monitored commands of the
 main agent and of its subagents, and to the processes that a command leaves behind.
 At the limit, the timer writes a message to the command's error output and ends the
-process group. The message sends the agent to the feedback-loop policy, [Focused
-feedback and evidence reuse](spec-kit/workflows/README.md#focused-feedback-and-evidence-reuse),
-and to the feedback-loop specification of the repository that it works in. The timer writes no message when it ends only processes that a finished command
-left behind.
+process group. The message gives the reason for the limit, the next step, and the address
+of the feedback-loop policy, [Focused feedback and evidence
+reuse](spec-kit/workflows/README.md#focused-feedback-and-evidence-reuse). It also sends the
+agent to the feedback-loop specification of the repository that it works in. The timer
+writes no message when it ends only processes that a finished command left behind.
 
 Claude Code has its own limits: 10 minutes in the foreground, and in cloud sessions
 30 minutes to 2 hours in the background. Its settings can raise these limits but not
