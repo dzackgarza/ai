@@ -153,6 +153,13 @@ test-native-unit-acceptance:
         esac
         exit 0
     fi
+    if [[ "$feature" == "specs/002-task-bound-commits" ]]; then
+        case "$tasks" in
+            T007|T008|T009|T005|T006) just _accept-002 "$tasks" ;;
+            *) printf 'No fixed acceptance for feature 002 unit %s\n' "$tasks" >&2; exit 1 ;;
+        esac
+        exit 0
+    fi
     [[ "$feature" == "specs/049-systemic-issue-investigation" ]] || exit 0
     case "$tasks" in
         T001) just _accept-049-t001 ;;
@@ -225,6 +232,103 @@ _accept-050 task:
             run_case probe python3 spec-kit/workflows/protect.py probe cas-dsl
             run_case milestone just _accept-050-v1-1b ;;
         *) printf 'No fixed acceptance for feature 050 unit %s\n' "{{task}}" >&2; exit 1 ;;
+    esac
+
+[private]
+_accept-002 target:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
+    mkdir -p "$log_dir"
+    run_case() {
+        local name="$1"
+        shift
+        local log="$log_dir/{{target}}-$name.log"
+        printf 'command:' > "$log"
+        printf ' %q' "$@" >> "$log"
+        printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
+        local started="$SECONDS" status=0
+        "$@" >> "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s end: %s\n' "$status" "$((SECONDS - started))" "$(date -Iseconds)" >> "$log"
+        cat "$log"
+        [[ "$status" == 0 ]] || exit "$status"
+    }
+    bound() { run_case "$1" just test-task-bound-commits "TaskBoundCommitTest.test_$1"; }
+    red() {
+        local name="$1" reason="$2"
+        local log="$log_dir/{{target}}-$name.log" status=0
+        local started="$SECONDS"
+        just test-task-bound-commits "TaskBoundCommitTest.test_$name" > "$log" 2>&1 || status="$?"
+        printf 'exit=%s elapsed_seconds=%s\n' "$status" "$((SECONDS - started))" >> "$log"
+        cat "$log"
+        [[ "$status" != 0 ]] || { printf 'test_%s passed before its implementation\n' "$name" >&2; exit 1; }
+        grep -qF -- "$reason" "$log" || { printf 'test_%s failed without the reason: %s\n' "$name" "$reason" >&2; exit 1; }
+    }
+    feature=specs/002-task-bound-commits
+    case "{{target}}" in
+        T007)
+            red planning_revision_releases_a_bound_unit_the_planner_replaced 'Only the await-plan gate may bind a corrected approved plan revision'
+            red planning_revision_refusals 'Only the await-plan gate may bind a corrected approved plan revision'
+            red planning_revision_after_a_review_without_a_binding 'binding.json' ;;
+        T008)
+            run_case workflow-definitions just check-workflow-definitions
+            bound planning_revision_releases_a_bound_unit_the_planner_replaced
+            bound planning_revision_after_a_review_without_a_binding
+            bound planning_revision_refusals
+            bound review_return_binds_under_commissioned_scope_of_issue_run
+            bound two_units_land_as_two_bound_commits ;;
+        T009)
+            run_case workflow-definitions just check-workflow-definitions
+            run_case readme-route test "$(grep -c 'planning revision' spec-kit/workflows/README.md)" -ge 3
+            run_case readme-old-clause test "$(grep -c 'fresh allocator binding' spec-kit/workflows/README.md || true)" = 0
+            just _accept-002 v1.1 ;;
+        v1.0)
+            bound two_units_land_as_two_bound_commits ;;
+        v1.1)
+            bound planning_revision_releases_a_bound_unit_the_planner_replaced
+            bound planning_revision_after_a_review_without_a_binding
+            bound planning_revision_refusals ;;
+        T005|v1.2)
+            run_case enrolled bash -c "sed -n '/^install:/,/^[^ ]/p' justfile | grep -qF 'git config speckit.nativeGit true'"
+            git fetch -q origin main
+            units() {
+                local task="$1"
+                git log origin/main --format='%H' --grep "^Spec-Kit-Run: 930872a4$" --grep "^Spec-Kit-Tasks: $task$" --all-match
+            }
+            first=$(units T007); second=$(units T008)
+            [[ $(wc -w <<< "$first") == 1 && $(wc -w <<< "$second") == 1 ]] || {
+                printf 'Expected one commit each for T007 and T008 of run 930872a4 on origin/main\n' >&2; exit 1;
+            }
+            changed() {
+                git diff-tree --no-commit-id --name-only -r "$1" \
+                    | grep -v -e "^$feature/tasks.md$" -e '^records/timing/' -e '/records/timing/' | sort
+            }
+            declared() { sed -n "/^### Unit [0-9]*: $1$/,/^Budget:/s/^Paths: //p" "$feature/tasks.md" | tr ',' '\n' | sed 's/^ *//'; }
+            within() {
+                local path pattern found
+                while read -r path; do
+                    found=0
+                    while read -r pattern; do
+                        [[ -n "$pattern" ]] || continue
+                        if [[ "$path" == $pattern ]]; then found=1; break; fi
+                    done < <(declared "$2")
+                    [[ "$found" == 1 ]] || { printf '%s of %s is not in the Paths of %s\n' "$path" "$1" "$2" >&2; exit 1; }
+                done < <(changed "$1")
+            }
+            within "$first" T007
+            within "$second" T008
+            [[ -z $(comm -12 <(changed "$first") <(changed "$second")) ]] || {
+                printf 'The T007 and T008 commits share paths\n' >&2; exit 1;
+            }
+            run_case published git merge-base --is-ancestor "$second" origin/main ;;
+        T006|v1.3)
+            mirrors="${SPECKIT_MIRRORS:-$HOME/.local/share/speckit-allocate}"
+            mirror="$mirrors/dzackgarza/chat-on-steroids.git"
+            [[ -d "$mirror" ]] || git clone -q --bare --single-branch --filter=blob:none https://github.com/dzackgarza/chat-on-steroids.git "$mirror"
+            git -C "$mirror" fetch -q origin +main:main
+            list=$(git -C "$mirror" show main:specs/016-install-without-app/tasks.md)
+            run_case checked bash -c 'grep -q "^- \[x\] T001 " <<< "$1" && grep -q "^- \[x\] T002 " <<< "$1"' _ "$list" ;;
+        *) printf 'No fixed acceptance for feature 002 target %s\n' "{{target}}" >&2; exit 1 ;;
     esac
 
 [private]
