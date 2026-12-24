@@ -381,6 +381,8 @@ structure Settings where
   sessionLimit : Nat
   commandLimit : Nat
   publication : Publication
+  restartAfter : Nat := 0
+  restart : List String := ["openmath-status", "vm", "restart"]
 
 def cleared : Array (String × Option String) :=
   #[("GIT_INDEX_FILE", none), ("SPECKIT_GIT_RUN", none), ("SPECKIT_GIT_STEP", none),
@@ -743,6 +745,40 @@ def requireDriver : IO Unit := do
   unless binary == expected && allowed node configuration (← readText "/proc/self/cgroup") do
     throw (IO.userError "OpenMath driver requires its installed production service")
 
+def linkLost (problem : String) : Bool :=
+  ["waiting_for_link", "link was lost"].any fun mark => (problem.splitOn mark).length > 1
+
+def linkFile (settings : Settings) : System.FilePath := settings.state ++ "/link-lost.json"
+
+/-- The sentence a failed measurement adds when the team VM has lost its platform link.
+The first such failure records when the loss was first seen. Once the loss has lasted
+`restartAfter` seconds (0: never), the cycle runs the restart of openmath-status TRAPS.md,
+which ends every process on the VM, and a later loss is timed afresh. -/
+def lostLink (settings : Settings) (problem : String) : IO String := do
+  if !linkLost problem then return ""
+  let file := linkFile settings
+  let held ← readJson file
+  let now ← Reap.clock
+  let (since, stamp) ← match (get held "since").getInt?, get held "at" with
+    | .ok found, .str shown => pure (found, shown)
+    | _, _ => do
+      let shown ← moment second
+      record file (Json.mkObj [("since", toJson now), ("at", .str shown)])
+      pure (now, shown)
+  let lost := s!"the team VM has had no platform link since {stamp}"
+  if settings.restartAfter == 0 then
+    return s!"{lost}, and this cycle does not restart the VM; "
+  if now - since < Int.ofNat (settings.restartAfter * 1000) then
+    return s!"{lost}; the cycle restarts the VM once the loss lasts {settings.restartAfter} seconds; "
+  match ← (runCommand settings.restart settings.checkout settings.commandLimit).toBaseIO with
+  | .ok said =>
+    IO.FS.removeFile file
+    return s!"{lost}; the cycle restarted the VM, which ended every process on it: {clip said}; "
+  | .error failure => return s!"{lost}; the VM restart failed: {clip (toString failure)}; "
+
+def linkHeld (settings : Settings) : IO Unit := do
+  if ← (linkFile settings).pathExists then IO.FS.removeFile (linkFile settings)
+
 structure Fleet where
   allocations : Json
   snapshotPath : String
@@ -801,8 +837,12 @@ def measuredWake (settings : Settings) (event : Event) : IO Report := do
     checkpoint settings.state event "workflow release"
     Manifest.verify settings.source
   let fleet ← match ← (preflight settings event).toBaseIO with
-    | .ok found => pure found
-    | .error problem => unstarted s!"the measurement failed: {problem}"
+    | .ok found => do
+      linkHeld settings
+      pure found
+    | .error problem => do
+      let lost ← lostLink settings (toString problem)
+      unstarted s!"{lost}the measurement failed: {problem}"
   let report := fun (session : Bool) (published : String) =>
     ({ acting := fleet.acting, session, snapshot := fleet.snapshotPath, allocations := fleet.allocationsPath,
        sync, published } : Report)
@@ -855,12 +895,17 @@ def main (arguments : List String) : IO UInt32 := do
   let some issue := (option "--results-issue" "49").toNat? | usage "--results-issue takes a number"
   let some sessionLimit := (option "--session-limit" "3600").toNat? | usage "--session-limit takes seconds"
   let some commandLimit := (option "--command-limit" "300").toNat? | usage "--command-limit takes seconds"
+  let some restartAfter := (option "--restart-lost-link-after" "0").toNat?
+    | usage "--restart-lost-link-after takes seconds"
+  let restart := match flags.find? (·.1 == "--vm-restart") with
+    | some found => [found.2]
+    | none => ["openmath-status", "vm", "restart"]
   let source := option "--ai-checkout" productionSource
   let meter := match flags.find? (·.1 == "--meter") with
     | some found => [found.2]
     | none => [productionMeter, "meter"]
   let publication : Publication := { repository := option "--results-repository" "dzackgarza/openmath-status", issue, api := option "--github-api" githubApi }
-  let settings : Settings := { checkout := option "--checkout" productionCheckout, lanes := option "--lanes-script" (productionSource ++ "/spec-kit/workflows/formal/.lake/build/bin/flow"), allocator := option "--speckit-flow" (productionSource ++ "/scripts/speckit-flow"), state := option "--state-dir" productionState, source, opencode := option "--opencode" productionClient, meter, sessionLimit, commandLimit, publication }
+  let settings : Settings := { checkout := option "--checkout" productionCheckout, lanes := option "--lanes-script" (productionSource ++ "/spec-kit/workflows/formal/.lake/build/bin/flow"), allocator := option "--speckit-flow" (productionSource ++ "/scripts/speckit-flow"), state := option "--state-dir" productionState, source, opencode := option "--opencode" productionClient, meter, sessionLimit, commandLimit, publication, restartAfter, restart }
   try
     if ← production settings operation then requireDriver
     match operation with
@@ -931,6 +976,10 @@ def timed (id times : String) : String × Json := (id, parsed ("{\"time\":" ++ t
   (drained sessions [] owners).toOption.isNone
 #guard (drained [] [parsed "{\"id\":\"auto\",\"sessionID\":\"child\",\"status\":\"paused\"}"] owners).toOption.isNone
 #guard (drained [] [parsed "{\"id\":\"auto\",\"sessionID\":\"child\",\"status\":\"done\"}"] owners).toOption.isSome
+
+#guard linkLost "openmath-status status exited 124: The VM of team t is at stage waiting_for_link. If it stays there"
+#guard linkLost "code 1011: the team's VM's link was lost"
+#guard !linkLost "openmath-status status exited 124: The VM of team t is at stage starting."
 
 #guard clip "a | b\n c" == "a \\| b c"
 #guard clip "abcdef" 4 == "abc…"

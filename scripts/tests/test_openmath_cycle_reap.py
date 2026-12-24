@@ -164,7 +164,7 @@ def wake(
         "--results-repository", RESULTS_REPOSITORY,
         "--results-issue", str(RESULTS_ISSUE),
     ]
-    for name in ("session_limit", "command_limit"):
+    for name in ("session_limit", "command_limit", "restart_lost_link_after", "vm_restart"):
         if name in settings:
             argv += ["--" + name.replace("_", "-"), str(settings[name])]
     if github is None:
@@ -1099,6 +1099,66 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertFalse(report.actionable)
             self.assertEqual(len(github.comments), 2)
             self.assertIn("no ready unit", github.comments[1]["body"])
+
+    def test_a_lost_vm_link_is_restarted_once_it_outlasts_the_limit(self):
+        """A team VM that stays at stage `waiting_for_link` gets the restart of openmath-status TRAPS.md.
+
+        The client's message is the one it printed on rack from 2026-12-21: the stage and the
+        advice to restart. Without `--restart-lost-link-after` the cycle names the loss and never
+        restarts. With it, the first failing wake records when the loss was seen, a wake inside
+        the limit posts nothing new, and the first wake past the limit, timed from that first
+        sighting, runs the restart once and posts that it did. A loss seen after the restart is
+        timed afresh.
+        """
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lanes = executable(
+                root / "openmath-lanes",
+                "import sys\n"
+                "sys.exit('openmath-status status exited 124: The VM of team o-1 is at stage "
+                "waiting_for_link. If it stays there, run `openmath-status vm restart`; "
+                "the restart ends every process.')\n",
+            )
+            flow = executable(root / "speckit-flow", "raise SystemExit(1)\n")
+            restarts = root / "restarts"
+            restart = executable(
+                root / "vm-restart",
+                f"open({str(restarts)!r}, 'a').write('restart\\n')\nprint('Restarted the VM.')\n",
+            )
+            _, ai = ai_checkouts(root)
+            unset = {"vm_restart": restart}
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "waiting_for_link"):
+                    wake(unset, checkout, lanes, flow, root / "unset", ai, github)
+                time.sleep(1.1)
+            self.assertFalse(restarts.exists())
+            self.assertEqual(len(github.comments), 1)
+            self.assertIn("this cycle does not restart the VM", github.comments[0]["body"])
+            waiting = {"restart_lost_link_after": 3600, "vm_restart": restart}
+            state_dir = root / "preflight"
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "waiting_for_link"):
+                    wake(waiting, checkout, lanes, flow, state_dir, ai, github)
+            self.assertFalse(restarts.exists())
+            self.assertEqual(len(github.comments), 2)
+            self.assertIn("the cycle restarts the VM once the loss lasts 3600 seconds", github.comments[1]["body"])
+            time.sleep(1.1)
+            settings = {"restart_lost_link_after": 1, "vm_restart": restart}
+            with self.assertRaisesRegex(RuntimeError, "restarted the VM"):
+                wake(settings, checkout, lanes, flow, state_dir, ai, github)
+            self.assertEqual(restarts.read_text(), "restart\n")
+            self.assertEqual(len(github.comments), 3)
+            self.assertIn("the cycle restarted the VM, which ended every process on it: Restarted the VM.",
+                          github.comments[2]["body"])
+            with self.assertRaisesRegex(RuntimeError, "waiting_for_link"):
+                wake(settings, checkout, lanes, flow, state_dir, ai, github)
+            self.assertEqual(restarts.read_text(), "restart\n")
 
     def test_a_wake_that_the_meter_shows_cannot_run_starts_no_session(self):
         """A wake while the provider allowance is used up says so and starts nothing.
