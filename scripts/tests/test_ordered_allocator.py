@@ -103,6 +103,27 @@ class OrderedAllocatorTest(unittest.TestCase):
                     self.assertIn("refused" if combination[0] == "refused" else "held_by", result)
                 self.assertFalse(set(ORDER[1:]) & set(result["head"]["run_ids"]))
 
+    def test_only_a_unit_that_its_plan_gives_to_a_weaker_agent_starts_in_a_chat(self):
+        planned = "## Milestone v1\nRole: formalization. Agent: {milestone}.\n" + TEXT
+        for milestone, own, starts in [
+            ("weaker", "", True), ("frontier", "", False),
+            ("frontier", "  Role: core. Agent: weaker.\n", True), ("weaker", "  Role: core. Agent: frontier.\n", False),
+        ]:
+            text = planned.format(milestone=milestone).replace("First\n", f"First\n{own}", 1)
+            result = self.select(index([]), owned={**OWNED, "task_list": text})
+            with self.subTest(milestone=milestone, own=own):
+                if starts:
+                    self.assertEqual(result["action"]["task"], ORDER[0])
+                else:
+                    self.assertEqual(result["state"], "not_ready")
+                    self.assertEqual(result["agent"], "frontier")
+                    self.assertFalse({"action", "repair", "issue", "head"} & set(result), result)
+
+    def test_a_started_frontier_unit_keeps_its_run(self):
+        text = "## Milestone v1\nRole: core. Agent: frontier.\n" + TEXT
+        result = self.select(index([lane(ORDER[0], "unheld")]), owned={**OWNED, "task_list": text})
+        self.assertEqual(result["action"], {"kind": "hand", "run_id": ORDER[0], "checkout": "."})
+
     def test_subordinate_recovery_cannot_escape_the_owner(self):
         child = dict(lane("", "unheld"), run_id="child", feature="", workflow="review",
                      request=f".specify/workflows/runs/{ORDER[0]}/reviews/packet")

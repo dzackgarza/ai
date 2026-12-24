@@ -246,6 +246,8 @@ def projectReadiness (repository : String) (project : Json) (observed : Json := 
   | .ok action =>
     return (Json.mkObj [("state", .str "ready"), ("issue", link), ("head", ← head.get)]).mergeObj action
   | .error fields =>
+    if (fields.lookup "agent").isSome then
+      return Json.mkObj ([("state", Json.str "not_ready")] ++ fields)
     let known ← head.get
     let repaired := if (rows (get known "run_ids")).isEmpty && (fields.lookup "refused").isNone then
       put fields planning else fields

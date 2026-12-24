@@ -80,6 +80,38 @@ def taskStates (text : String) : IO (List (String × Bool)) := do
       states := states ++ [(found.id, found.mark != ' ')]
   return states
 
+/-- The first word after `Agent: ` in a line: `weaker` or `frontier` in an approved plan. -/
+def agentNamed (line : String) : Option String :=
+  match line.splitOn "Agent: " with
+  | _ :: rest :: _ => Stage.filled (String.ofList (rest.toList.takeWhile Char.isAlpha))
+  | _ => none
+
+/-- The kind of agent that a plan names for a task: in the task itself, otherwise in the text of its milestone. -/
+def taskAgent (listing task : String) : Option String := Id.run do
+  let mut milestone : Option String := none
+  let mut within : Option String := none
+  let mut found : Option String := none
+  for line in listing.splitOn "\n" do
+    if line.startsWith "## " then
+      milestone := none
+      within := none
+    else if line.startsWith "### " then within := none
+    if let some stated := taskLine line then
+      within := some stated.id
+      if stated.id == task then found := milestone
+    if let some agent := agentNamed line then
+      match within with
+      | some id => if id == task then found := some agent
+      | none => milestone := some agent
+  return found
+
+def assignedAgents : String := "\n".intercalate
+  ["## Milestone v1", "Role: formalization. Agent: weaker, except one file.", "### Unit 1: T001", "- [ ] T001 id = \"T001\"",
+   "### Unit 2: T002", "- [ ] T002 id = \"T002\"", "    description = \"Role: core. Agent: frontier. Proves: it.\"",
+   "## Milestone v2", "### Unit 3: T003", "- [ ] T003 id = \"T003\""]
+
+#guard ["T001", "T002", "T003"].map (taskAgent assignedAgents) == [some "weaker", some "frontier", none]
+
 def normalizeTasks (text : String) : String :=
   "\n".intercalate ((text.splitOn "\n").map fun line =>
     match taskLine line with
@@ -717,6 +749,10 @@ def featureAction (repository : String) (owned : Owned) (lanes bindings : Json) 
       get row "status" != .str "refused" && !ended.contains (text (get row "state")) && (parentRun row).isEmpty
         && (tasks.isEmpty || ((tasks.splitOn ",").contains selected && tasks != task)) then
     stop s!"Reconcile the existing assignment before admitting {unit}" planning
+  if openRuns.isEmpty then
+    if let some member := (task.splitOn ",").find? fun member => taskAgent owned.taskList member == some "frontier" then
+      stop (s!"{feature}:{member} is planned for a frontier agent. The orchestrator writes it or waits for its holder; "
+        ++ "OpenMath chats take the units that the plan marks weaker.") [("agent", .str "frontier")]
   let planText ← match get observed "plan" with
     | .str stated => pure stated
     | _ => Proof.capture owned.repository "git" ["show", s!"HEAD:{feature}/plan.md"]
