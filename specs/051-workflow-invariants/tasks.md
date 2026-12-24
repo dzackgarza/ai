@@ -207,7 +207,7 @@ Budget: 2h
 Paths: scripts/tests/test_home_trash_module.py, scripts/home-clean, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T016 id = "T016"
+- [x] T016 id = "T016"
     order = 15
     prerequisites = []
     requirements = ["R1"]
