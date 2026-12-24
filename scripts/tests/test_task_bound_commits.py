@@ -1619,6 +1619,58 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(unit["tasks"], ["T001"])
         self.assertIn("returned", unit)
 
+    def test_commissioned_scope_binds_returned_unit_of_unscoped_run(self):
+        feature = "specs/012-returned-commissioned"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            task_document(
+                202,
+                [
+                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+                ],
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the commissioned-return feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        run = self.native_run(feature)
+        self.commission_for_feature(feature, tasks=("T000",))
+        refused, _ = self.flow("bind", run.name)
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertFalse((run / "binding.json").exists())
+        returned = (
+            task_document(
+                202, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
+            )
+            .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
+            .split("<!-- itree-task-document:v1:end", 1)[0]
+            .replace("### Unit 1: T010", "### Unit 3: T010")
+            .replace("order = 0", "order = 1")
+        )
+        later = path.read_text().index("### Unit 2: T009")
+        text = path.read_text()
+        path.write_text(
+            text[:later] + returned + text[later:].replace("order = 1", "order = 2")
+        )
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T010"])
+        self.assertIn("returned", unit)
+        self.land(run, feature, "T010", "executed")
+        self.assertIn(
+            "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
+        )
+        result, state = self.flow("next", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if "execute" in state["gate"]["step_id"].split(":"):
+            refused, _ = self.flow("bind", run.name)
+            self.assertEqual(refused.returncode, 1, refused.stdout)
+            self.assertFalse((run / "binding.json").exists())
+
     def test_returned_unit_precedes_unfinished_units(self):
         feature = "specs/011-returned-ahead"
         path = self.workspace / feature / "tasks.md"
