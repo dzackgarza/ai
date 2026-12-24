@@ -52,10 +52,15 @@ def reviewReceipt : Schema :=
 def undecided (reason : String) : Json :=
   Json.mkObj [("kind", "predicate-unsettled"), ("reason", .str reason)]
 
+/-- The incident is dzackgarza/ai#141 itself or a part of it, and no issue whose number continues these digits. -/
+def recorded (incident : String) : Bool :=
+  let known := "dzackgarza/ai#141"
+  incident.startsWith known && !((incident.toList.drop known.length).head?.any Char.isDigit)
+
 def observe (seen settings stated holder : Json) : Json :=
   if !(get stated "kind" == .str "permission_admitted_action" && get holder "kind" == .str "harness-permission") then
     undecided "different-claim-or-owner"
-  else if !(text (get seen "incident")).startsWith "dzackgarza/ai#141" then undecided "unrecognized"
+  else if !recorded (text (get seen "incident")) then undecided "unrecognized"
   else if get (get seen "invocation") "session_id" != .str "ses_d87057280ffeX3NysMA50wKsMM" then
     undecided "conflicting"
   else if get (get seen "outcome") "completed_children" != get seen "completed_child_results" then
