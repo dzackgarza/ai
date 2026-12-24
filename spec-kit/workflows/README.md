@@ -2914,6 +2914,15 @@ build refuses a gate whose declaration leaves out a result or a file that the br
 on a step that does not exist. It refuses `.shown` where a run can end after the result without that
 step, or where the command of the step names a file that an agent writes.
 
+Look for an observer before you write one. The program
+[Observe.lean](formal/Observe.lean) holds the observers that several workflows share:
+`flow observe retained spec` and `flow observe retained plan` compare a file that is said to be
+unchanged with the version at HEAD, and `flow observe published` asks the remote for the commit that
+is said to be delivered. The gates `revise-spec`, `plan` and `deliver` of `owner-sdd` show the use: a
+branch that runs for this one result stands directly after the gate and runs the observer. An
+observer reads what a commit, a remote, a compiler or a test run holds. It never reads the agent's
+own account of the work, because then the agent is asked twice and nothing is looked at.
+
 From these declarations the build computes [breaches.tsv](breaches.tsv): which of the
 [laws](../../docs/workflow-laws.md) each gate breaks, and in the rows marked `unjudged` what only its
 author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches

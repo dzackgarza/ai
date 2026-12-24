@@ -98,7 +98,6 @@ L2	mathematical-monograph	independent-review	review	breach
 L3	mathematical-monograph	independent-review	review	unjudged	git-push-independent-review
 L5	mathematical-monograph	read-skills	skills_read	breach	
 L5	mathematical-monograph	check-monograph	converged	breach	
-L5	mathematical-monograph	deliver	delivered	breach	
 L6	mathematical-monograph	independent-review	review	unjudged	
 L8	mathematical-monograph	independent-review	review	unjudged	
 L9	mathematical-monograph	independent-review	review	breach	
@@ -106,7 +105,7 @@ L10	mathematical-monograph	intake	author	unjudged
 L10	mathematical-monograph	read-skills	skills_read	breach	
 L10	mathematical-monograph	develop-subject	written	unjudged	git-commit-develop-subject
 L10	mathematical-monograph	check-monograph	converged	breach	
-L10	mathematical-monograph	deliver	delivered	breach	
+L10	mathematical-monograph	deliver	delivered	unjudged	observe-delivery
 L11	mathematical-monograph	independent-review	review	unjudged	git-push-independent-review
 L1	openmath-orchestrator		nobody else reviews the work	breach	
 L5	openmath-orchestrator	answer	answered	breach	
@@ -162,11 +161,9 @@ L5	owner-sdd	product-ideation	framed	breach
 L5	owner-sdd	interaction-design	proposed	breach	
 L5	owner-sdd	review-product-design	accepted	breach	
 L5	owner-sdd	review-product-design	not_converged	breach	
-L5	owner-sdd	revise-spec	retained	breach	
 L5	owner-sdd	review-specification	aligned	breach	
 L5	owner-sdd	review-specification	aligned_replan	breach	
 L5	owner-sdd	review-specification	not_converged	breach	
-L5	owner-sdd	plan	retained	breach	
 L5	owner-sdd	review-plan	approve	breach	
 L5	owner-sdd	analyze	consistent	breach	
 L5	owner-sdd	analysis-not-converged	continue	breach	
@@ -175,7 +172,6 @@ L5	owner-sdd	execute	task_done	breach
 L5	owner-sdd	execute	executed	breach	
 L5	owner-sdd	await-decomposition	decomposed	breach	
 L5	owner-sdd	converge	converged	breach	
-L5	owner-sdd	deliver	delivered	breach	
 L6	owner-sdd	review-product-design	review	breach	
 L6	owner-sdd	review-specification	review	breach	
 L6	owner-sdd	review-plan	review	breach	
@@ -203,14 +199,14 @@ L10	owner-sdd	interaction-design	proposed	breach
 L10	owner-sdd	review-product-design	accepted	breach	
 L10	owner-sdd	review-product-design	not_converged	breach	
 L10	owner-sdd	specify	specified	unjudged	git-commit-specify
-L10	owner-sdd	revise-spec	retained	breach	
 L10	owner-sdd	revise-spec	revised	unjudged	git-commit-revise-spec
+L10	owner-sdd	revise-spec	retained	unjudged	observe-retained-spec
 L10	owner-sdd	plan-repair	planned	unjudged	git-commit-plan-repair
 L10	owner-sdd	review-specification	aligned	breach	
 L10	owner-sdd	review-specification	aligned_replan	breach	
 L10	owner-sdd	review-specification	not_converged	breach	
-L10	owner-sdd	plan	retained	breach	
 L10	owner-sdd	plan	planned	unjudged	git-commit-plan
+L10	owner-sdd	plan	retained	unjudged	observe-retained-plan
 L10	owner-sdd	review-plan	approve	breach	
 L10	owner-sdd	checklist	checked	unjudged	git-commit-checklist
 L10	owner-sdd	tasks	tasked	unjudged	git-commit-tasks
@@ -224,7 +220,7 @@ L10	owner-sdd	execute	prepare_focused	unjudged
 L10	owner-sdd	unit-landed	next_unit	unjudged	
 L10	owner-sdd	await-decomposition	decomposed	breach	
 L10	owner-sdd	converge	converged	breach	
-L10	owner-sdd	deliver	delivered	breach	
+L10	owner-sdd	deliver	delivered	unjudged	observe-delivery
 L11	owner-sdd	review-product-design	review	breach	
 L11	owner-sdd	review-specification	review	breach	
 L11	owner-sdd	review-plan	review	breach	
@@ -364,7 +360,6 @@ L3	source-transfer	independent-review	review	unjudged	git-push-independent-revie
 L5	source-transfer	read-skills	skills_read	breach	
 L5	source-transfer	read-source	source_read	breach	
 L5	source-transfer	compare-source	converged	breach	
-L5	source-transfer	deliver	delivered	breach	
 L6	source-transfer	independent-review	review	unjudged	
 L8	source-transfer	independent-review	review	unjudged	
 L9	source-transfer	independent-review	review	breach	
@@ -373,7 +368,7 @@ L10	source-transfer	read-skills	skills_read	breach
 L10	source-transfer	read-source	source_read	breach	
 L10	source-transfer	transfer	written	unjudged	git-commit-transfer
 L10	source-transfer	compare-source	converged	breach	
-L10	source-transfer	deliver	delivered	breach	
+L10	source-transfer	deliver	delivered	unjudged	observe-delivery
 L11	source-transfer	independent-review	review	unjudged	git-push-independent-review
 L10	statement-construction	construct	published	unjudged	verify-construction
 L1	systemic-investigation	diagnosis-delivery	delivered	breach	
@@ -437,7 +432,6 @@ L3	writing	independent-review	review	unjudged	git-push-independent-review
 L5	writing	read-skills	skills_read	breach	
 L5	writing	read-source	source_read	breach	
 L5	writing	compare	converged	breach	
-L5	writing	deliver	delivered	breach	
 L6	writing	independent-review	review	unjudged	
 L8	writing	independent-review	review	unjudged	
 L9	writing	independent-review	review	breach	
@@ -447,5 +441,5 @@ L10	writing	read-skills	skills_read	breach
 L10	writing	read-source	source_read	breach	
 L10	writing	write	written	unjudged	git-commit-write
 L10	writing	compare	converged	breach	
-L10	writing	deliver	delivered	breach	
+L10	writing	deliver	delivered	unjudged	observe-delivery
 L11	writing	independent-review	review	unjudged	git-push-independent-review

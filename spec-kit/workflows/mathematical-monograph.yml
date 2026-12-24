@@ -166,6 +166,17 @@ steps:
               - tasks_appended
               - reject
             on_reject: retry
+          - id: delivery
+            type: if
+            condition: '{{ steps.deliver.output.choice == ''delivered'' }}'
+            then:
+              - id: observe-delivery
+                type: shell
+                strict: true
+                output_format: json
+                env:
+                  SPECKIT_GIT_RUN: '{{ context.run_id }}'
+                run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe published'
     id: mathematical-monograph-loop
     type: do-while
     condition: '{{ steps.check-monograph.output.choice != ''converged'' or steps.independent-review.output.choice != ''aligned'' or steps.deliver.output.choice != ''delivered'' }}'

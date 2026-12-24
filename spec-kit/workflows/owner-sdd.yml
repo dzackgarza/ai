@@ -307,6 +307,17 @@ steps:
                       - id: revise-spec-not-done-failure
                         type: shell
                         run: printf '%s\n' 'The step revise-spec was answered with not_done; a successor run takes the work up' >&2; exit 1
+                  - id: retained-spec
+                    type: if
+                    condition: '{{ steps.revise-spec.output.choice == ''retained'' }}'
+                    then:
+                      - id: observe-retained-spec
+                        type: shell
+                        strict: true
+                        output_format: json
+                        env:
+                          SPECKIT_GIT_RUN: '{{ context.run_id }}'
+                        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe retained spec'
                   - id: git-after-revise-spec
                     type: if
                     condition: '{{ steps.revise-spec.output.choice == ''revised'' }}'
@@ -436,7 +447,7 @@ steps:
             run: printf '%s\n' 'The plan lacks independent approval. Correct the planning findings before generating tasks.' >&2; exit 1
       - id: git-after-plan
         type: if
-        condition: '{{ steps.plan.output.choice == ''planned'' }}'
+        condition: '{{ steps.plan.output.choice == ''planned'' or steps.plan.output.choice == ''retained'' }}'
         then:
           - id: git-commit-plan
             type: shell
@@ -455,6 +466,17 @@ steps:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-push-plan
             run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
+      - id: retained-plan
+        type: if
+        condition: '{{ steps.plan.output.choice == ''retained'' }}'
+        then:
+          - id: observe-retained-plan
+            type: shell
+            strict: true
+            output_format: json
+            env:
+              SPECKIT_GIT_RUN: '{{ context.run_id }}'
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe retained plan'
   - id: review-requirements
     type: if
     condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice == ''plan'' or steps.intake.output.choice == ''checklist'' or ((steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice == ''plan'' or steps.intake.output.choice == ''checklist'' or steps.intake.output.choice == ''tasks'' or steps.intake.output.choice == ''analyze'') and steps.review-specification.output.choice == ''aligned_replan'') }}'
@@ -818,6 +840,17 @@ steps:
                   - tasks_appended
                   - reject
                 on_reject: retry
+              - id: delivery
+                type: if
+                condition: '{{ steps.deliver.output.choice == ''delivered'' }}'
+                then:
+                  - id: observe-delivery
+                    type: shell
+                    strict: true
+                    output_format: json
+                    env:
+                      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+                    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe published'
         id: delivery-loop
         type: do-while
         condition: '{{ steps.converge.output.choice != ''converged'' or steps.audit-contribution.output.choice != ''aligned'' or steps.deliver.output.choice != ''delivered'' }}'

@@ -405,6 +405,12 @@ to the end is computed from the order of the steps
 ([Observed.lean](../spec-kit/workflows/formal/Observed.lean)). A step that reads a file which the
 workflow has an agent write is refused as an observer where its command names the file.
 
+The first claims that a program now looks at are "unchanged" for the specification and the plan in
+`owner-sdd`, and "delivered" in `owner-sdd`, `writing`, `source-transfer` and
+`mathematical-monograph` ([Observe.lean](../spec-kit/workflows/formal/Observe.lean)). "Delivered"
+there means that the commit is on main of the remote. It does not mean that the content is right.
+That stays the matter of the review.
+
 Three laws have no rows. This does not mean that they are kept. L7 concerns the store of the record,
 L14 the recheck of accepted work and the judge of a definition, and L16 what a report leaves out
 until there are forms that ask for it. None of them can be read off one gate. Two evasions are left to

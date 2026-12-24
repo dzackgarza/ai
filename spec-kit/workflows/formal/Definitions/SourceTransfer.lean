@@ -126,9 +126,16 @@ def workflow : Workflow := {
           first := "delivered",
           alternatives := ["tasks_appended"],
           guarded := true,
-          conduct := { outcomes := [.claim "delivered", .setback "tasks_appended"] },
+          conduct := { outcomes := [.shown "delivered" "observe-delivery", .setback "tasks_appended"] },
           brief := .text ("Work unit: {{ inputs.work_unit }}. Apply `WRITE003` in `writing` and Prose delivery in $HOME/ai/spec-kit/workflows/README.md#prose-delivery. Deliver only the candidate covered by valid independent review. Return tasks_appended for a remaining textual obligation; repair unchanged publication failures at this stage. Return delivered only after verifying the requested artifact and its publication. Apply `SOURCE012`, `SOURCE013` and `SOURCE014` of `source-fidelity` to source disposition, delivery and review coverage.")
-        }
+        },
+        .branch "delivery" (condition! "{{ steps.deliver.output.choice == 'delivered' }}") [
+          .shell "observe-delivery" {
+            json := true,
+            env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe published"
+          }
+        ] []
       ] []
     ],
     .branch "source-transfer-not-complete" (condition! "{{ steps.compare-source.output.choice != 'converged' or steps.independent-review.output.choice != 'aligned' or steps.deliver.output.choice != 'delivered' }}") [

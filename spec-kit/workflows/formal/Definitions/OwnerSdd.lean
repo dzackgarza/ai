@@ -168,9 +168,16 @@ def workflow : Workflow := {
               first := "revised",
               alternatives := ["retained"],
               conduct := {
-                outcomes := [.shown "revised" "git-commit-revise-spec", .claim "retained"] },
+                outcomes := [.shown "revised" "git-commit-revise-spec", .shown "retained" "observe-retained-spec"] },
               brief := .text ("Work unit: {{ inputs.work_unit }}. Compare the actual governing specification with the original request and independently accepted product design. Revise it in place wherever behavior or rationale is wrong, absent or stale, even on a plan/checklist/tasks/analyze continuation. For design-source, create or revise only the explicitly authorized artifact; do not authorize implementation. Preserve the approved rationale, concrete user journeys and prior-art citations at the existing owner. Do not introduce material product decisions beyond the accepted design. Submit retained only when an existing specification already preserves the approved design and rationale; otherwise submit revised. Correct obsolete governing rules when the owner-authorized design changes them; do not preserve the wrong behavior merely because an earlier specification mandated it. Retain compatible obligations, task identities and prior evidence; invalidate only affected downstream assertions. Do not generate a second feature or erase the existing work. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. The specification is complete only when an implementer can build and test each user story without a decision that the specification does not state. Run the coverage scan of speckit-clarify over every category of its taxonomy, with no questions: answer each Partial or Missing category from evidence and write the answer in the specification. For each story with an interface, state each screen, its elements, their arrangement and each of its states. A rule that points to an external source (another program, a standard, a document) is not an answer: state the content in the specification and cite the source file or section at a fixed revision. Write each decision that you make in the specification, as a requirement or as a labelled default. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).")
             },
+            .branch "retained-spec" (condition! "{{ steps.revise-spec.output.choice == 'retained' }}") [
+              .shell "observe-retained-spec" {
+                json := true,
+                env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe retained spec"
+              }
+            ] [],
             .branch "git-after-revise-spec" (condition! "{{ steps.revise-spec.output.choice == 'revised' }}") [
               .shell "git-commit-revise-spec" {
                 json := true,
@@ -241,7 +248,7 @@ def workflow : Workflow := {
           verdict := "plan_result",
           first := "planned",
           alternatives := ["retained"],
-          conduct := { outcomes := [.shown "planned" "git-commit-plan", .claim "retained"] },
+          conduct := { outcomes := [.shown "planned" "git-commit-plan", .shown "retained" "observe-retained-plan"] },
           brief := .text ("Work unit: {{ inputs.work_unit }}. Execute speckit-plan and required hooks against the actual specification. Reuse valid existing research and plan portions, repair missing or stale obligations. Apply the necessity and cost standard in Review findings to architectural choices: compare against the simplest supported design, justify added mechanisms by actual shortfalls or binding constraints, and do not make an optional optimization a prerequisite for a sufficient baseline. Check each proposed unit and its acceptance against the repository's actual execution order as directed in the runbook's Execution order check. Correct ordering defects at their source on repair. Finish all planning now: write each specification, interface and milestone that the work needs in every repository of the owner, and leave no decision and no planning task for implementation (runbook, Constitution defaults, Complete planning). Persist the plan. For an unchanged valid plan with no pending edits, submit retained. Otherwise stage the plan and submit planned. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. Before planning, execute the global before_plan hook by reading and applying the shared Frontier Simplify extension at ~/ai/spec-kit/extensions/frontier-simplify/commands/speckit.frontier-simplify.plan.md. Use its actual instructions in the current agent, even if the project has no local extensions registry. Reuse the result for unchanged relevant inputs if a native local registration already executed it. Behaviour comes first: write no runtime timing limit, timeout, retry rule, performance or scale target, or hardening item that the request does not state, and ask no question about one (runbook, Constitution defaults, Order of development).")
         },
         .gate "review-plan" {
@@ -257,7 +264,7 @@ def workflow : Workflow := {
       .branch "plan-not-approved" (condition! "{{ steps.review-plan.output.choice != 'approve' }}") [
         .halt "planning-not-delivered-failure" "The plan lacks independent approval. Correct the planning findings before generating tasks." true true
       ] [],
-      .branch "git-after-plan" (condition! "{{ steps.plan.output.choice == 'planned' }}") [
+      .branch "git-after-plan" (condition! "{{ steps.plan.output.choice == 'planned' or steps.plan.output.choice == 'retained' }}") [
         .shell "git-commit-plan" {
           json := true,
           env := [
@@ -274,6 +281,13 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_STEP", "git-push-plan")
           ],
           run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
+        }
+      ] [],
+      .branch "retained-plan" (condition! "{{ steps.plan.output.choice == 'retained' }}") [
+        .shell "observe-retained-plan" {
+          json := true,
+          env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe retained plan"
         }
       ] []
     ] [],
@@ -546,9 +560,16 @@ def workflow : Workflow := {
             first := "delivered",
             alternatives := ["tasks_appended"],
             guarded := true,
-            conduct := { outcomes := [.claim "delivered", .setback "tasks_appended"] },
+            conduct := { outcomes := [.shown "delivered" "observe-delivery", .setback "tasks_appended"] },
             brief := .text ("Work unit: {{ inputs.work_unit }}. Route: {{ steps.intake.output.choice }}. Perform the authorized delivery contract: verify the workflow's native Git publication where enabled; otherwise commit/push as required. Integrate, close the owning issue or deploy only where required and authorized. For diagnosis or research-only work deliver the requested findings and evidence; do not turn them into an implementation request. Verify the delivered result. Persist evidence at its existing owner. Return tasks_appended if any obligation remains, delivered only after verified delivery. Decide every open question yourself, with your best judgement, from evidence and existing contracts. Use speckit-flow block only for an unmet external dependency. Deliver only the revision/contribution that passed the full independent alignment review. Before publication verify that the reviewed contribution and applicable requirements have not changed. If merge, integration, formatter, hook, generated output, spec or governing rules change the reviewed result, inspect the changed inputs, preserve unaffected proof, and return to the review of the contribution and repeat affected acceptance. Documentation-only and unrelated formatter changes do not trigger whole-suite or build reruns. Return tasks_appended on any new gap or stale evidence; never declare delivered on unreviewed changes. Do not publish a known nonconforming contribution or close its issue before verification.")
-          }
+          },
+          .branch "delivery" (condition! "{{ steps.deliver.output.choice == 'delivered' }}") [
+            .shell "observe-delivery" {
+              json := true,
+              env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}")],
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe published"
+            }
+          ] []
         ] []
       ],
       .branch "delivery-not-complete" (condition! "{{ steps.converge.output.choice != 'converged' or steps.audit-contribution.output.choice != 'aligned' or steps.deliver.output.choice != 'delivered' }}") [

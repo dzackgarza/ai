@@ -9,6 +9,7 @@ import Reap
 import Driver
 import Stage
 import SpeckitMain
+import Observe
 import Design
 import Coordinate
 import Install
@@ -208,6 +209,7 @@ def run : List String → IO UInt32
       IO.eprintln problem
       return 1
   | "stage" :: arguments => OpenMath.Stage.main arguments
+  | "observe" :: arguments => OpenMath.Observe.main arguments
   | "speckit" :: arguments => OpenMath.Speckit.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"

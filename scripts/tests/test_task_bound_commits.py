@@ -376,6 +376,17 @@ class TaskBoundCommitTest(unittest.TestCase):
         path.write_text(path.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
         self.git("add", "specs/001-fixture/tasks.md")
 
+    def specify(self, feature):
+        """A run that retains the specification needs one at HEAD."""
+        paths = [f"{feature}/{name}" for name in ("spec.md", "plan.md")]
+        if all((self.workspace / path).exists() for path in paths):
+            return
+        for path in paths:
+            (self.workspace / path).write_text(f"# {path}\n")
+        self.git("add", *paths)
+        self.git("commit", "-q", "--no-verify", "-m", "Specify the feature", "--", *paths)
+        self.git("push", "-q", "--no-verify", "origin", "main")
+
     def native_run(self, feature, repository=REPOSITORY, **overrides):
         assigned = overrides.get("task_ids")
         self.commission_for_feature(
@@ -433,6 +444,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         route=None,
         investigation_identity=None,
     ):
+        if feature:
+            self.specify(feature)
         investigation_identity = investigation_identity or issue
         cache = getattr(self, "_investigation_ids", None)
         if cache is None:
@@ -1635,8 +1648,8 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("commit", "-qm", "Plan the milestone feature")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
-        planned = self.git("rev-parse", "HEAD")
         self.commission_for_feature(feature, tasks=("T001",))
+        planned = self.git("rev-parse", "HEAD")
         result, state = self.flow("start", self.issue_for_feature(feature))
         self.assertEqual(result.returncode, 0, result.stderr)
         run = self.workspace / ".specify/workflows/runs" / state["run_id"]
