@@ -12,14 +12,12 @@ def main (arguments : List String) : IO UInt32 := do
     register := place / "register", key := ← IO.FS.readFile (place / "key.asc"),
     clerk := act "worker", reviewer := [(place / "reviewer").toString], pause := 50 }
   OpenMath.Clerk.trusted.set trust
-  if ← (place / "signers").pathExists then
-    OpenMath.Review.allocator.set (← IO.FS.readFile (place / "signers"))
   match arguments with
   | "fixture" :: role :: rest =>
     try
       let duty := if role == "reviewer" then OpenMath.Clerk.Role.reviewer else .worker
       let source := (place / "github").toString ++ "/"
-      OpenMath.Clerk.serve { trust, home := place / "home", source, filer := role, role := duty } rest
+      OpenMath.Clerk.serve { trust, home := place / "home", source, api := s!"file://{place}/api/", filer := role, role := duty } rest
       return 0
     catch problem =>
       IO.eprintln problem

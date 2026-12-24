@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import shutil
@@ -8,6 +9,7 @@ from pathlib import Path
 
 import clerk_fixture
 
+ACCEPTANCE = "https://github.com/dzackgarza/project/issues/1#issuecomment-1"
 ALIGNED = {
     "verdict": "aligned",
     "requirements": [
@@ -32,6 +34,10 @@ class ReviewRegisterTests(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
         cls.git("init", "-q", "-b", "main")
         (cls.work / "a.txt").write_text("old\n")
+        (cls.work / "specs/001").mkdir(parents=True)
+        for name in ("spec.md", "plan.md"):
+            (cls.work / "specs/001" / name).write_text("Accepted.\n")
+        (cls.work / "specs/001/tasks.md").write_text("- [x] T001 Done\n- [ ] T002 Change a.txt\n")
         cls.git("add", ".")
         cls.git("commit", "-qm", "Start")
         (cls.work / "a.txt").write_text("new\n")
@@ -166,35 +172,87 @@ class ReviewRegisterTests(unittest.TestCase):
         restore()
         self.filed(self.request(unit="dzackgarza/project#2"), 3)
 
-    def test_an_assignment_signed_with_a_key_that_its_caller_names_is_refused(self):
-        key = self.place / "home/.local/state/speckit-review/authority"
-        key.parent.mkdir(parents=True)
-        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(key)], check=True)
-        signer = "speckit-research-review " + " ".join(key.with_suffix(".pub").read_text().split()[:2])
+    def assign(self, role="worker", duty="task", **changes):
+        form = {
+            "repository": "dzackgarza/project", "role": duty, "work_unit": "specs/001:T002",
+            "feature": "specs/001", "domain": "software", "authority": ACCEPTANCE, "tasks": ["T002"],
+            "plan_revision": self.revision, **changes,
+        }
+        return clerk_fixture.file(self.place, role, "assign", form)
+
+    def accept(self, revision=None):
+        clerk_fixture.publish(self.place, ACCEPTANCE, f"Reviewed revision: `{revision or self.revision}`")
+
+    def test_the_clerk_files_an_assignment_of_open_tasks_of_an_accepted_plan(self):
+        self.refused(self.assign(), "GitHub did not give")
+        self.accept("0" * 40)
+        self.refused(self.assign(), "does not name the plan revision")
+        self.accept()
+        self.refused(self.assign(role="reviewer"), "does not file this form")
+        self.refused(self.assign(tasks=["T001"], work_unit="specs/001:T001"), "T001 is not an open task")
+        self.refused(self.assign(work_unit="specs/001:T003"), "FEATURE:TASKS")
+        self.refused(self.assign(authority="the owner said so"), "is not an issue, an issue comment")
+        self.refused(self.assign(authority=ACCEPTANCE.replace("project", "other")), "is not an issue, an issue comment")
+        plan = f"https://github.com/dzackgarza/project/blob/{self.revision}/specs/001/tasks.md#L2"
+        self.refused(self.assign(authority=plan), "not its acceptance")
+        self.filed(self.assign(), 1)
+        self.filed(self.assign(), 1)
+        self.assertEqual(len(clerk_fixture.entries(self.place)), 1)
+        statement = {"duty": "planner", "work_unit": "specs/001:T002:statement", "domain": "mathematical-research"}
+        self.filed(self.assign(authority=plan, **statement), 2)
+
+    def test_a_run_takes_only_an_allocation_that_the_clerk_filed(self):
         subprocess.run(["git", "remote", "add", "origin", "https://github.com/dzackgarza/project"], cwd=self.work)
-        assigned = ["task", "specs/001:T001", "specs/001", "software", "a comment of the owner"]
-        role, unit, feature, domain, authority = assigned
-        env = {**os.environ, "HOME": str(self.place / "home"), "CLERK_FIXTURE": str(self.place)}
-        env |= {
-            "REVIEW_ROLE": role, "REVIEW_WORK_UNIT": unit, "REVIEW_FEATURE": feature, "REVIEW_DOMAIN": domain,
-            "REVIEW_AUTHORITY": authority, "REVIEW_TASKS": "T001", "REVIEW_PLAN": self.revision,
-            "REVIEW_SIGNERS": signer,
+        self.accept()
+        env = {
+            **os.environ, "CLERK_FIXTURE": str(self.place), "REVIEW_ROLE": "task",
+            "REVIEW_WORK_UNIT": "specs/001:T002", "REVIEW_FEATURE": "specs/001", "REVIEW_DOMAIN": "software",
+            "REVIEW_AUTHORITY": ACCEPTANCE, "REVIEW_TASKS": "T002", "REVIEW_PLAN": self.revision,
         }
 
-        def review(*arguments):
+        def review(*arguments, **changes):
             return subprocess.run(
-                [clerk_fixture.BINARY, "review", *arguments], cwd=self.work, env=env, capture_output=True, text=True
+                [clerk_fixture.BINARY, "review", *arguments], cwd=self.work, env={**env, **changes},
+                capture_output=True, text=True,
             )
 
-        token = review("authorize", "dzackgarza/project", *assigned, "T001", self.revision)
-        self.assertEqual(token.returncode, 0, token.stderr)
-        env["REVIEW_ALLOCATION"] = token.stdout.strip()
-        refused = review("check-plan")
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertIn("ssh-keygen -Y verify", refused.stderr)
-        (self.place / "signers").write_text(signer + "\n")
-        self.assertIn("specs/001/spec.md", review("check-plan").stderr)
+        fields = ["dzackgarza/project", "task", "specs/001:T002", "specs/001", "software", ACCEPTANCE, "T002"]
+        filed = review("authorize", *fields, self.revision)
+        self.assertEqual(filed.returncode, 0, filed.stderr)
+        token = filed.stdout.strip()
+        passed = review("check-plan", REVIEW_ALLOCATION=token)
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+        self.refused(review("check-plan", REVIEW_ALLOCATION=token, REVIEW_DOMAIN="research-infrastructure"),
+            "does not name this repository", "flow review authorize")
 
+        def carried(change):
+            parts = json.loads(base64.urlsafe_b64decode(token))
+            change(parts)
+            return base64.urlsafe_b64encode(json.dumps(parts).encode()).decode()
+
+        def written(parts):
+            parts["entry"] = parts["entry"].replace("software", "research-infrastructure")
+
+        self.refused(review("check-plan", REVIEW_ALLOCATION=carried(written), REVIEW_DOMAIN="research-infrastructure"),
+            "not an assignment that the clerk filed", "--allocation TOKEN")
+
+        other = self.place / "other"
+        clerk_fixture.establish(other)
+
+        def signed(parts):
+            entry = other / "entry.json"
+            entry.write_text(parts["entry"])
+            subprocess.run(["gpg", "--homedir", str(other / "home/.gnupg"), "--batch", "--armor", "--detach-sign",
+                str(entry)], check=True, capture_output=True)
+            parts["signature"] = (other / "entry.json.asc").read_text()
+
+        self.refused(review("check-plan", REVIEW_ALLOCATION=carried(signed)), "not an assignment that the clerk filed")
+        self.filed(self.request(), 2)
+
+        def request(parts):
+            parts["entry"], parts["signature"] = self.entry(2).read_text(), self.entry(2, ".asc").read_text()
+
+        self.refused(review("check-plan", REVIEW_ALLOCATION=carried(request)), "does not name this repository")
 
 
 if __name__ == "__main__":

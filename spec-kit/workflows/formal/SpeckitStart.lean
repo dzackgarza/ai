@@ -231,7 +231,7 @@ def shapes : List (String × Shape) :=
    ("advance", { options := ["plan-revision", "authority", "allocation", "decomposition"] ++ checkpoint, least := 3, most := 3 }),
    ("review", { least := 1, most := 1 }), ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
-   ("resume", { options := ["plan-revision", "authority"] ++ checkpoint, least := 1, most := 1 }),
+   ("resume", { options := ["plan-revision", "authority", "allocation"] ++ checkpoint, least := 1, most := 1 }),
    ("check-proof", { options := ["report"], flags := ["attempt"], least := 1, most := 1 }),
    ("attempt", { least := 1, most := 1 }), ("check-reduction", { least := 1, most := 1 }),
    ("construction-assignment", { least := 1, most := 1 }), ("prepare-statement", { least := 1, most := 1 })]

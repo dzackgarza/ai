@@ -4,6 +4,7 @@ The program under test is `flow-fixture`: the same modules as `flow`, with the r
 of the directory in CLERK_FIXTURE. The published program has no such choice.
 """
 
+import base64
 import json
 import os
 import subprocess
@@ -63,6 +64,21 @@ def establish(place):
 
 def answer(place, **wanted):
     (Path(place) / "answer.json").write_text(json.dumps(wanted))
+
+
+def publish(place, address, body):
+    """Give the GitHub of the test an issue comment with `body` at `address`."""
+    repository, _, comment = address.removeprefix("https://github.com/").partition("/issues/")
+    number, _, reply = comment.partition("#issuecomment-")
+    path = Path(place) / f"api/repos/{repository}/issues" / (f"comments/{reply}" if reply else number)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"html_url": address, "body": body, "user": {"login": "owner"},
+        "updated_at": "2026-01-01T00:00:00Z"}))
+
+
+def assignment(token):
+    """The entry that an allocation carries."""
+    return json.loads(json.loads(base64.urlsafe_b64decode(token))["entry"])
 
 
 def file(place, role, form, body, env=None):

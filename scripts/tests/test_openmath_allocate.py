@@ -1,4 +1,3 @@
-import base64
 import json
 import os
 import shlex
@@ -7,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+import clerk_fixture
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SAGE = "dzackgarza/sage"
@@ -67,19 +68,16 @@ class AllocateTest(unittest.TestCase):
             )
         binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
         binary.parent.mkdir(parents=True)
-        binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
+        binary.symlink_to(clerk_fixture.BINARY)
         shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
-        self.key = self.home / ".local/state/speckit-review/authority"
-        self.key.parent.mkdir(parents=True)
-        subprocess.run(
-            ["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.key)],
-            check=True,
-        )
+        self.clerk = self.home / "c"
+        fixture = clerk_fixture.establish(self.clerk)
         (self.home / ".gitconfig").write_text(
             "[user]\n\tname = Allocation fixture\n\temail = fixture@example.invalid\n"
         )
         self.env = {
             **os.environ,
+            **fixture,
             "HOME": str(self.home),
             "GIT_CONFIG_GLOBAL": str(self.home / ".gitconfig"),
             "GIT_CONFIG_SYSTEM": "/dev/null",
@@ -114,6 +112,9 @@ class AllocateTest(unittest.TestCase):
                 "children": [],
             }))
             self.answers[program][json.dumps(["tree", arguments[1], "--json"])] = str(tree)
+        if program == "gh" and arguments[-1].endswith("body}"):
+            for comment in map(json.loads, path.read_text().splitlines()):
+                clerk_fixture.publish(self.clerk, comment["html_url"], comment["body"])
         self.answers[program][json.dumps(arguments)] = str(path)
         stub = self.home / "bin" / program
         stub.write_text(
@@ -157,6 +158,7 @@ class AllocateTest(unittest.TestCase):
     def publish_origin(self, approved, origin):
         origin.parent.mkdir(parents=True, exist_ok=True)
         self.command("git", "clone", "-q", "--bare", approved, origin, cwd=self.home)
+        (self.clerk / "github/dzackgarza" / approved.name).symlink_to(origin)
 
     def worker(self, name):
         checkout = self.home / "repo" / name.split("/")[1]
@@ -283,35 +285,10 @@ class AllocateTest(unittest.TestCase):
         return json.loads((self.cycle / "allocations.json").read_text())
 
     def signed_binding(self, allocation):
-        receipt = json.loads(base64.urlsafe_b64decode(allocation))
-        signers = self.home / "signers"
-        signers.write_text(
-            "speckit-research-review "
-            + " ".join(self.key.with_suffix(".pub").read_text().split()[:2])
-            + "\n"
-        )
-        signature = self.home / "signature"
-        signature.write_text(receipt["signature"])
-        verified = subprocess.run(
-            [
-                "ssh-keygen",
-                "-Y",
-                "verify",
-                "-f",
-                str(signers),
-                "-I",
-                "speckit-research-review",
-                "-n",
-                "speckit-research-review",
-                "-s",
-                str(signature),
-            ],
-            input=receipt["payload"],
-            capture_output=True,
-            text=True,
-        )
-        self.assertEqual(verified.returncode, 0, verified.stderr)
-        return json.loads(receipt["payload"])
+        entry = clerk_fixture.assignment(allocation)
+        self.assertIn(entry, clerk_fixture.entries(self.clerk))
+        self.assertEqual(entry["form"], "assignment")
+        return entry["binding"]
 
     def test_the_next_task_after_a_completed_run_starts_in_the_checkout_of_its_exhausted_run(
         self,
@@ -370,17 +347,14 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(
             self.signed_binding(allocation),
             {
-                "kind": "allocation",
-                "binding": {
-                    "repository": SAGE,
-                    "role": "task",
-                    "work_unit": f"{SAGE_FEATURE}:T002",
-                    "feature": SAGE_FEATURE,
-                    "domain": "research-infrastructure",
-                    "authority": SAGE_AUTHORITY,
-                    "tasks": ["T002"],
-                    "plan_revision": self.plan,
-                },
+                "repository": SAGE,
+                "role": "task",
+                "work_unit": f"{SAGE_FEATURE}:T002",
+                "feature": SAGE_FEATURE,
+                "domain": "research-infrastructure",
+                "authority": SAGE_AUTHORITY,
+                "tasks": ["T002"],
+                "plan_revision": self.plan,
             },
         )
 
@@ -1142,6 +1116,7 @@ class AllocateTest(unittest.TestCase):
         self.plan = self.command(
             "git", "rev-parse", "HEAD", cwd=approved
         ).stdout.strip()
+        self.statement_authority = STATEMENT_INPUTS["authority"].replace(RESEARCH_REVISION, self.plan)
         self.publish_origin(approved, origin)
         comments = self.home / "research-comments.ndjson"
         comments.write_text(
@@ -1179,10 +1154,9 @@ class AllocateTest(unittest.TestCase):
 
     def completed_statement_run(self, checkout, recorded):
         state = json.loads(
-            (FIXTURES / "allocate-statement/statement-state.json").read_text()
+            (FIXTURES / "allocate-statement/statement-state.json").read_text().replace(RESEARCH_REVISION, self.plan)
         )
         state.update(status="completed", current_step_id="")
-        state["inputs"]["plan_revision"] = self.plan
         if recorded:
             assignment = {"solution_module": SOLUTION_MODULE, "budget": BUDGET}
             state["step_results"]["record-proof-assignment"] = {
@@ -1251,17 +1225,14 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(
             self.signed_binding(allocation),
             {
-                "kind": "allocation",
-                "binding": {
-                    "repository": RESEARCH,
-                    "role": "task",
-                    "work_unit": f"{RESEARCH_FEATURE}:T001",
-                    "feature": RESEARCH_FEATURE,
-                    "domain": "mathematical-research",
-                    "authority": RESEARCH_AUTHORITY,
-                    "tasks": ["T001"],
-                    "plan_revision": self.plan,
-                },
+                "repository": RESEARCH,
+                "role": "task",
+                "work_unit": f"{RESEARCH_FEATURE}:T001",
+                "feature": RESEARCH_FEATURE,
+                "domain": "mathematical-research",
+                "authority": RESEARCH_AUTHORITY,
+                "tasks": ["T001"],
+                "plan_revision": self.plan,
             },
         )
 
@@ -1328,6 +1299,7 @@ class AllocateTest(unittest.TestCase):
                         "plan_revision": self.plan,
                         "status": "completed",
                         **STATEMENT_INPUTS,
+                        "authority": self.statement_authority,
                     }
                 ],
             ),
@@ -1358,15 +1330,14 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(words[words.index("--supersede") + 1], STATEMENT)
         self.assertEqual(words[-1], STATEMENT_INPUTS["work_unit"])
         binding = self.signed_binding(words[words.index("--allocation") + 1])
-        self.assertEqual(binding["binding"]["role"], "planner")
-        self.assertEqual(binding["binding"]["plan_revision"], self.plan)
+        self.assertEqual(binding["role"], "planner")
+        self.assertEqual(binding["plan_revision"], self.plan)
 
     def test_the_statement_run_of_a_retired_statement_graph_is_superseded(self):
         checkout = self.research()
         state = json.loads(
-            (FIXTURES / "allocate-statement/statement-state.json").read_text()
+            (FIXTURES / "allocate-statement/statement-state.json").read_text().replace(RESEARCH_REVISION, self.plan)
         )
-        state["inputs"]["plan_revision"] = self.plan
         statement_checkout = checkout / STATEMENT_CHECKOUT
         directory = statement_checkout / ".specify/workflows/runs" / STATEMENT
         directory.mkdir(parents=True)
@@ -1410,7 +1381,7 @@ class AllocateTest(unittest.TestCase):
                 "--domain",
                 "mathematical-research",
                 "--authority",
-                STATEMENT_INPUTS["authority"],
+                self.statement_authority,
                 "--allocation",
                 "--lean-project",
                 STATEMENT_INPUTS["lean_project"],
@@ -1428,17 +1399,14 @@ class AllocateTest(unittest.TestCase):
         self.assertEqual(
             self.signed_binding(allocation),
             {
-                "kind": "allocation",
-                "binding": {
-                    "repository": RESEARCH,
-                    "role": "planner",
-                    "work_unit": STATEMENT_INPUTS["work_unit"],
-                    "feature": RESEARCH_FEATURE,
-                    "domain": "mathematical-research",
-                    "authority": STATEMENT_INPUTS["authority"],
-                    "tasks": ["T001"],
-                    "plan_revision": self.plan,
-                },
+                "repository": RESEARCH,
+                "role": "planner",
+                "work_unit": STATEMENT_INPUTS["work_unit"],
+                "feature": RESEARCH_FEATURE,
+                "domain": "mathematical-research",
+                "authority": self.statement_authority,
+                "tasks": ["T001"],
+                "plan_revision": self.plan,
             },
         )
 

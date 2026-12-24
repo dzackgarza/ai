@@ -43,42 +43,9 @@ def must (directory : String) (cmd : String) (args : List String) : IO Unit := d
     let line := " ".intercalate (cmd :: args)
     refused s!"Command '{line}' returned non-zero exit status {code}."
 
-structure TaskLine where
-  lead : Nat
-  mark : Char
-  id : String
+open OpenMath.Tasks (TaskLine taskLine bounded)
 
-def bounded (rest : List Char) : Bool := rest.head?.all fun c => !Stage.wordy c
-
-def label (chars : List Char) : Option String :=
-  match chars with
-  | 'T' :: more =>
-    let digits := more.takeWhile Char.isDigit
-    if digits.isEmpty then none else
-    match more.drop digits.length with
-    | letter :: beyond =>
-      if letter.isLower && bounded beyond then some (String.ofList ('T' :: digits ++ [letter]))
-      else if bounded (letter :: beyond) then some (String.ofList ('T' :: digits))
-      else none
-    | [] => some (String.ofList ('T' :: digits))
-  | _ => none
-
-def taskLine (line : String) : Option TaskLine :=
-  let chars := line.toList
-  let lead := (chars.takeWhile fun c => c == ' ' || c == '\t').length
-  match chars.drop lead with
-  | '-' :: ' ' :: '[' :: mark :: ']' :: ' ' :: rest =>
-    if !(mark == ' ' || mark == 'x' || mark == 'X') then none
-    else (label (rest.dropWhile (· == '*'))).map fun id => { lead, mark, id }
-  | _ => none
-
-def taskStates (text : String) : IO (List (String × Bool)) := do
-  let mut states : List (String × Bool) := []
-  for line in text.splitOn "\n" do
-    if let some found := taskLine line then
-      if (states.lookup found.id).isSome then refused s!"Duplicate task identity {found.id}"
-      states := states ++ [(found.id, found.mark != ' ')]
-  return states
+def taskStates (text : String) : IO (List (String × Bool)) := IO.ofExcept ((Tasks.boxes text).mapError IO.userError)
 
 /-- The kind of agent that a plan names for a task: in the task itself, otherwise in the text of its milestone. -/
 def taskAgent (listing task : String) : Option String := Id.run do
@@ -799,7 +766,6 @@ def featureAction (repository : String) (owned : Owned) (lanes bindings : Json) 
   let found := (allEntries lanes).filter fun (_, entry) => get entry "feature" == .str feature
   let frontier := fun (unit : String) =>
     (unit.splitOn ",").find? fun member => taskAgent owned.taskList member == some "frontier"
-  -- An open agent's unit does not wait for a turn that belongs to a frontier agent or to a blocked unit.
   let closed := fun (unit : String) => (frontier unit).isSome && !found.any fun (_, entry) =>
     get entry "status" != .str "refused" && get entry "tasks" == .str unit
   if grouped owned.taskList then

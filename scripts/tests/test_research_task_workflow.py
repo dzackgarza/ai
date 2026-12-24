@@ -193,12 +193,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 return result
 
             env.update(clerk_fixture.establish(home / "c"))
-            key = home / ".local/state/speckit-review/authority"
-            key.parent.mkdir(parents=True)
-            command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
-            signer = "speckit-research-review " + " ".join(
-                key.with_suffix(".pub").read_text().split()[:2]
-            )
             (shared / "scripts").mkdir()
             (shared / "spec-kit/workflows").mkdir(parents=True)
             runner = shared / "scripts/speckit-flow"
@@ -224,7 +218,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             binary.parent.mkdir(parents=True)
             binary.symlink_to(clerk_fixture.BINARY)
             shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
-            (home / "c/signers").write_text(signer + "\n")
             helper_blobs = set()
             shutil.copytree(
                 source / "spec-kit/workflows/review-policies",
@@ -323,7 +316,12 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 "https://github.com/dzackgarza/project",
             )
             command("git", "push", "-q", "origin", "main")
-            authority = "Local structural test fixture; not a real task approval or reviewer verdict."
+            authority = "https://github.com/dzackgarza/project/issues/1#issuecomment-1"
+
+            def accept(revision):
+                clerk_fixture.publish(home / "c", authority, f"Reviewed revision: `{revision}`")
+
+            accept(plan)
             identity = feature + ":T001"
             domain = (
                 "mathematical-research"

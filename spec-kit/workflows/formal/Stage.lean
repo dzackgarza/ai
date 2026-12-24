@@ -421,7 +421,7 @@ def unitHeading : String → Option (String × String) := headed "### Unit "
 
 def milestoneHeading : String → Option (String × String) := headed "## Milestone "
 
-def wordy (c : Char) : Bool := c.isAlphanum || c == '_' || c.toNat > 127
+export Tasks (wordy)
 
 structure Box where
   mark : Char

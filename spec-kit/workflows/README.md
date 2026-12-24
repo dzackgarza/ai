@@ -1278,7 +1278,7 @@ runbook.
 ### Binding an assignment
 
 In an OpenMath cycle the allocator is `speckit-flow allocate`, on the host of
-the signing key. `speckit-flow allocate --lanes SNAPSHOT` reads the cycle's
+the [clerk](../../docs/review-register.md). `speckit-flow allocate --lanes SNAPSHOT` reads the cycle's
 `openmath-lanes` snapshot and writes `allocations.json` beside it: for each
 repository, `ready` with the feature and its action, or `not_ready`,
 `tree_error` or `no_index` with the reason. It refuses a second run in a
@@ -1300,7 +1300,7 @@ with the reason for any other entry. Each field has one source:
 | Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
-| Allocation | `flow review authorize` of the fields above |
+| Allocation | `flow review authorize` of the fields above, which the clerk files as an assignment |
 
 The allocator refuses a field that has no source: the domain of a feature that
 has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
@@ -1329,13 +1329,20 @@ waits at `await-plan` for the independent approval of the corrected plan: `speck
 `planCheck` in `formal/ResearchReview.lean` (`flow review check-plan`)
 applies the same rule, and to untracked files as well.
 
-The allocator uses the existing rack review authority to authenticate the
-assignment once. This establishes the issuer and exact binding, not the
-validity of a proof or an independently approved plan. Before issuing it,
+`flow review authorize` hands the assignment to the clerk as a form. The clerk
+files it as an entry of the [register](../../docs/review-register.md) and signs
+it. The command prints the entry with its signature as one token, and that token
+is the allocation of the run. The clerk reads these facts from GitHub itself and
+refuses the form when one of them is false: the tasks are open in `tasks.md` at
+the plan revision, and the text at `AUTHORITY` names that revision. `AUTHORITY`
+is the locator of an issue or of an issue comment. For a planning assignment it
+can also be a file at a commit. The entry shows who filed which binding on which
+acceptance. It does not show that a proof is valid or that the plan was reviewed
+well: an agent can still type an acceptance comment. Before you file it,
 read the original owner-fixed plan or actual independent planning approval,
 the repository's task order, and real prerequisite evidence. Use its exact
 source locator as `AUTHORITY`. For a planning assignment, use the actual
-separate planning authorization instead. The signing key remains on rack.
+separate planning authorization instead. Only the clerk can read the signing key.
 
 For an execution round, the identity is the feature path followed by the
 assigned ordered task IDs; repository identity is part of the authenticated
@@ -1422,8 +1429,11 @@ of [`docker/sage-image.py`](https://github.com/dzackgarza/sage/blob/develop/dock
 so Lake's own sandbox is the only level; every other `lake` command runs in the image. Run
 these checks through that launcher on the VM. Do not use `--inadvisably-no-sandbox`.
 
-Allocation commands run on rack and start commands in the existing worker's actual
-workspace. The allocator sends the exact binding with the start command.
+Allocation commands run on the host of the clerk and start commands in the existing worker's actual
+workspace. Each later gate checks the token with the public key that is fixed in the
+program, so the worker's machine needs `gpg` and `gpgv` but not the register. A run whose
+token the program refuses stops there. File the assignment again and give the run the new
+token: `speckit-flow resume RUN --allocation TOKEN`. The allocator sends the exact binding with the start command.
 A software or infrastructure planning assignment uses the same authority with role `planner`, its
 actual feature and separately authorized planning work-unit identity. When
 an existing ordered task itself requires revising the governing plan or
@@ -1443,7 +1453,7 @@ speckit-flow start --workflow research-plan --feature "$FEATURE" \
 
 The native engine verifies the allocation and actual approved planning
 commit. Only the assigned task IDs may be completed; the worker must not
-sign or issue its own allocation or acceptance. In software and infrastructure, a returned planning defect
+file its own allocation or acceptance. In software and infrastructure, a returned planning defect
 uses the same execution run's `await-plan` gate and an actual independently
 approved corrected revision, source locator and fresh allocator binding.
 Preserve valid evidence and the same task identity. The allocator verifies actual order and prerequisites against the repository

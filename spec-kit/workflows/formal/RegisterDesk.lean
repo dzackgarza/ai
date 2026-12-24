@@ -16,21 +16,31 @@ Ah4HAheAAAoJEEky7uOP5fXZfhQA/RakyKB0cMBssLb3uYjkFSOPJYl9x32krvhs
 -----END PGP PUBLIC KEY BLOCK-----
 "
 
-def published : Trust := {
+def standing : Trust := {
   register := "/var/lib/clerk",
   key := key,
   clerk := ["sudo", "-n", "-u", "clerk", "/usr/local/bin/clerk"],
   reviewer := ["sudo", "-n", "-u", "agent-reviewer", "/usr/local/bin/review-request"],
   pause := 5000 }
 
-initialize trusted : IO.Ref Trust ← IO.mkRef published
+initialize trusted : IO.Ref Trust ← IO.mkRef standing
 
 def reviewDesk (filer : String) : Desk := {
-  trust := published,
+  trust := standing,
   home := "/home/clerk",
   source := "https://github.com/",
+  api := "https://api.github.com/",
   filer := filer,
   role := if filer == "agent-reviewer" then .reviewer else .worker }
+
+/-- Hands an assignment to the clerk and returns the filed entry with its signature. -/
+def assign (form : Json) : IO Json := do
+  let trust ← trusted.get
+  let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["assign"]) form.compress
+  demand (code == 0) s!"The clerk did not take the assignment. {Orchestrator.strip problem}"
+  let some number := (Orchestrator.strip output).toNat? | refused s!"The clerk answered {output}"
+  let path := trust.register / "entries" / entryName number
+  return carried (← IO.FS.readFile path) (← IO.FS.readFile (path.toString ++ ".asc"))
 
 /-- Hands the request to the clerk and starts the reviewer, which runs as its own user and goes on when
 this program stops. It returns when the register holds the review. The caller passes only the number of

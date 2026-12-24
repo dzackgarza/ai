@@ -205,7 +205,8 @@ A run executes the copy of its workflow definition that it froze at its start. A
 
 `research-review.py` is `flow review` ([ResearchReview.lean](ResearchReview.lean)). The research definitions
 (`research-plan`, `research-task`, `review`) call the installed binary, as every other workflow calls `flow`.
-The allocator calls `Review.authorize` directly. Proved there: a delivery review in a mathematical domain can
+The allocator calls `Review.authorize` directly, which files the assignment with the clerk
+([Register.lean](Register.lean)); this module holds no key. Proved there: a delivery review in a mathematical domain can
 return only `accepted` or `repair` (`mathematical_delivery`), a judgement with no finding is `accepted`
 (`routed_accepted`), and a judgement with a finding is `accepted` only if a policy names that route
 (`routed_finding`).

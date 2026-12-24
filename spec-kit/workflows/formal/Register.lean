@@ -1,8 +1,9 @@
 import Contract
 import Orchestrator
 import Forms
+import Tasks
 
-/-! The register of requests and reviews. The clerk is a user of its own on the review host. It alone
+/-! The register of requests, reviews and assignments. The clerk is a user of its own on the review host. It alone
 holds the signing key and writes the register. Every other user hands in a form through the clerk's
 command. The clerk checks the form, observes the facts, files the entry and signs it. A gate reads the
 register and nothing else. -/
@@ -65,11 +66,13 @@ deriving DecidableEq, Repr
 inductive Form where
   | request
   | review
+  | assignment
 deriving DecidableEq, Repr
 
-/-- The reviewer files reviews. Every other user files requests. -/
+/-- The reviewer files reviews. Every other user files requests and assignments. -/
 def files : Role → Form → Bool
   | .worker, .request => true
+  | .worker, .assignment => true
   | .reviewer, .review => true
   | _, _ => false
 
@@ -171,6 +174,10 @@ def entryName (number : Nat) : String :=
   let digits := toString number
   String.ofList (List.replicate (6 - digits.length) '0') ++ digits ++ ".json"
 
+/-- An entry of the register that travels with its signature, so that a machine without the register can
+check it. -/
+def carried (entry signature : String) : Json := Json.mkObj [("entry", .str entry), ("signature", .str signature)]
+
 def signed (trust : Trust) (path : System.FilePath) : IO Bool := temporary fun directory => do
   let ring := (directory / "clerk.gpg").toString
   discard <| done "gpg" [dashes ++ "homedir", directory.toString, dashes ++ "batch", dashes ++ "quiet",
@@ -198,6 +205,14 @@ def entriesOf (trust : Trust) : IO (List Json) := do
     demand (← signed trust (folder / last)) (s!"{folder / last} does not carry the clerk's signature. The clerk did "
       ++ "not file it, so no gate reads this register until the clerk's copy is restored.")
   return (found.map (·.2)).reverse
+
+/-- The content of a carried entry, or a refusal when the clerk did not sign it. -/
+def opened (trust : Trust) (token : Json) : IO Json := temporary fun directory => do
+  let path := directory / "entry.json"
+  IO.FS.writeFile path (text (get token "entry"))
+  IO.FS.writeFile (path.toString ++ ".asc") (text (get token "signature"))
+  demand (← signed trust path) "The clerk did not sign this entry."
+  load path
 
 def requestOf (register : List Json) (subject : Json) : Option Json :=
   register.find? fun entry => get entry "form" == .str "request" && get entry "subject" == subject
@@ -242,12 +257,50 @@ def mirror (home : System.FilePath) (source repository : String) : IO (List Stri
     discard <| done "git" ["-C", place.toString, "remote", "add", "origin", source ++ repository]
   return ["-C", place.toString]
 
+inductive Place where
+  | issue (path : String)
+  | file (revision path : String)
+
+/-- Where a published authority stands in its repository: an issue, a comment on one, or a file at a commit. -/
+def placed (repository locator : String) : Option Place :=
+  let numeral := fun (value : String) => !value.isEmpty && value.all Char.isDigit
+  (locator.dropPrefix? s!"https://github.com/{repository}/").bind fun rest =>
+    match rest.toString.splitOn "/" with
+    | ["issues", place] => match place.splitOn "#issuecomment-" with
+      | [number] => if numeral number then some (.issue s!"issues/{number}") else none
+      | [number, comment] => if numeral number && numeral comment then some (.issue s!"issues/comments/{comment}") else none
+      | _ => none
+    | "blob" :: commit :: parts =>
+      let path := (("/".intercalate parts).splitOn "#").headD ""
+      if (check revision (.str commit)).isOk && !path.isEmpty then some (.file commit path) else none
+    | _ => none
+
+def treePath : Schema := .text "path in the repository" fun value =>
+  (value.splitOn "/").all fun part => !["", ".", ".."].contains part
+
+def assignmentForm : Schema := .record "assignment" true [
+  need "repository" ownRepository, need "role" (among ["task", "planner"]), need "work_unit" stated,
+  need "feature" treePath, need "domain" stated, need "authority" stated,
+  need "tasks" (.list (.text "task" taskId)), need "plan_revision" (.optional revision)]
+
+/-- What an assignment binds. A planning assignment without tasks binds no revision. -/
+def bound (repository role unit feature domain authority : String) (tasks : List String) (plan : String) : Json :=
+  Json.mkObj ([("repository", .str repository.toLower), ("role", .str role), ("work_unit", .str unit),
+    ("feature", .str feature), ("domain", .str domain), ("authority", .str authority)]
+    ++ if tasks.isEmpty then [] else [("tasks", toJson tasks), ("plan_revision", .str plan)])
+
 structure Desk where
   trust : Trust
   home : System.FilePath
   source : String
+  api : String
   filer : String
   role : Role
+
+def fetched (git : List String) (repository revision : String) : IO Unit := do
+  let (code, _, problem) ← ran "git" (git ++ ["fetch", "-q", dashes ++ "filter=blob:none", "origin", revision])
+  demand (code == 0) (s!"GitHub does not have commit {revision} of {repository}. Push the branch that holds it, then "
+    ++ s!"repeat the command. {strip problem}")
 
 def lines (value : String) : List String := (value.splitOn "\n").filter fun line => !blank line
 
@@ -256,9 +309,7 @@ def observed (desk : Desk) (subject : Json) : IO Json := do
   let repository := text (get subject "repository")
   let some revision := (get subject "revision").getStr?.toOption | return .null
   let git ← mirror desk.home desk.source repository
-  let (code, _, problem) ← ran "git" (git ++ ["fetch", "-q", dashes ++ "filter=blob:none", "origin", revision])
-  demand (code == 0) (s!"GitHub does not have commit {revision} of {repository}. Push the branch that holds it, then "
-    ++ s!"repeat the command. {strip problem}")
+  fetched git repository revision
   let commits ← match get subject "commits" with
     | .arr listed => do
       for commit in listed.toList.map text do
@@ -367,6 +418,54 @@ def review (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   append desk register [("form", .str "review"), ("request", get form "request"), ("reviewer", reviewer),
     ("answer", answer), ("outcome", .str (if outcome == .aligned then "aligned" else "adverse"))]
 
+/-- The text that the assignment names as its authority, as GitHub has it. -/
+def authorityOf (desk : Desk) (repository role locator : String) : IO (String × Json) := do
+  match placed repository locator with
+  | some (.issue path) =>
+    let (code, answer, problem) ← ran "curl" ["-fsSL", dashes ++ "max-time", "60", s!"{desk.api}repos/{repository}/{path}"]
+    demand (code == 0) (s!"GitHub did not give {locator}. {strip problem}. Error 404: it does not exist or is not "
+      ++ "public. Error 403: this host used its hourly limit; repeat the command later.")
+    let found ← IO.ofExcept (Json.parse answer)
+    demand (get found "html_url" == .str locator) s!"GitHub has another address for {locator}."
+    return (text (get found "body"), Json.mkObj [("author", get (get found "user") "login"), ("updated", get found "updated_at")])
+  | some (.file commit path) =>
+    demand (role == "planner") (s!"{locator} is a file of the plan, not its acceptance. A task needs the issue comment that "
+      ++ "accepts the plan revision.")
+    let git ← mirror desk.home desk.source repository
+    fetched git repository commit
+    return (← done "git" (git ++ ["show", s!"{commit}:{path}"]), Json.mkObj [])
+  | none => refused (s!"{locator} is not an issue, an issue comment or a file at a commit of {repository}. Publish the "
+      ++ "acceptance of the plan as a comment on its issue and name the address of that comment.")
+
+/-- An assignment names open tasks of a pushed plan and the published text that accepts this plan. The
+clerk reads both from GitHub. -/
+def assignment (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
+  let found ← IO.ofExcept (check assignmentForm form)
+  let field := fun name => text (get found name)
+  let tasks := (rows (get found "tasks")).map text
+  let plan := field "plan_revision"
+  demand (tasks.eraseDups.length == tasks.length && tasks.isEmpty == plan.isEmpty)
+    "Name each task once, together with the revision of the plan that holds it."
+  demand (field "role" != "task" || field "work_unit" == field "feature" ++ ":" ++ ",".intercalate tasks && !tasks.isEmpty)
+    "The work unit of a task assignment is FEATURE:TASKS."
+  let binding := bound (field "repository") (field "role") (field "work_unit") (field "feature") (field "domain")
+    (field "authority") tasks plan
+  if let some earlier := register.find? fun entry => get entry "form" == .str "assignment"
+      && get entry "binding" == binding then
+    return natural (get earlier "number")
+  let (body, author) ← authorityOf desk (field "repository") (field "role") (field "authority")
+  if !tasks.isEmpty then
+    demand (field "role" == "planner" || (body.splitOn plan).length > 1)
+      s!"{field "authority"} does not name the plan revision {plan}. Publish the acceptance of this revision there first."
+    let git ← mirror desk.home desk.source (field "repository")
+    fetched git (field "repository") plan
+    let listing ← done "git" (git ++ ["show", s!"{plan}:{field "feature"}/tasks.md"])
+    let boxes ← IO.ofExcept ((Tasks.boxes listing).mapError IO.userError)
+    let closed := tasks.filter fun task => boxes.lookup task != some false
+    demand closed.isEmpty s!"{", ".intercalate closed} is not an open task of {field "feature"}/tasks.md at {plan}."
+  append desk register [("form", .str "assignment"), ("binding", binding),
+    ("accepted", author.mergeObj (Json.mkObj [("digest", .str (← sha256 body))]))]
+
 def startReviewer : String :=
   "The orchestrator starts the reviewer with: sudo -n -u agent-reviewer /usr/local/bin/review-request NUMBER"
 
@@ -376,7 +475,8 @@ def serve (desk : Desk) (arguments : List String) : IO Unit := do
   let kind ← match arguments with
     | ["request"] => pure Form.request
     | ["review"] => pure Form.review
-    | _ => refused "Use clerk request or clerk review, with the form as JSON on its input."
+    | ["assign"] => pure Form.assignment
+    | _ => refused "Use clerk request, clerk review or clerk assign, with the form as JSON on its input."
   demand (files desk.role kind) s!"{desk.filer} does not file this form."
   let form ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
   IO.Process.setCurrentDir desk.home
@@ -386,6 +486,7 @@ def serve (desk : Desk) (arguments : List String) : IO Unit := do
   let number ← match kind with
     | .request => request desk register form
     | .review => review desk register form
+    | .assignment => assignment desk register form
   lock.unlock
   IO.println number
 

@@ -179,13 +179,14 @@ The mechanism is that counter.
   and a missing one each halt the run. The tool files the breach, and the run goes on only by the
   decision of someone other than the author.
 
-Built today: the clerk, for the review of a contribution. `clerk` in
-`spec-kit/workflows/formal/ClerkMain.lean` runs as its own user on the review host, holds the one
-key, takes a request from the worker's user and a verdict from the reviewer's user, and signs and
-numbers each entry. The gate `audit-contribution` verifies the register and passes only on a
-review that the clerk filed for the exact revision; it takes no typed verdict. Not built: the
-verdicts of all other gates, assignments, check results and completions are still files that a
-session writes or a signature that a session can ask for. A person with the owner's login on the host
+Built today: the clerk, for the review of a contribution and for the assignment of research work.
+`clerk` in `spec-kit/workflows/formal/ClerkMain.lean` runs as its own user on the review host, holds
+the one key, takes a request or an assignment from the worker's user and a verdict from the
+reviewer's user, and signs and numbers each entry. The gate `audit-contribution` verifies the
+register and passes only on a review that the clerk filed for the exact revision; it takes no typed
+verdict. A research run starts and passes its gates only with an assignment that the clerk filed. Not
+built: the verdicts of all other gates, check results and completions are still files that a session
+writes. A person with the owner's login on the host
 can act as every user there. Containers and build jobs have no clerk of their own. The model in
 `spec-kit/workflows/formal/Clerk.lean` states the whole law and proves what follows from it.
 Sandboxes for workers are planned in ai issues 118 and 151.
@@ -351,7 +352,7 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 | --- | --- | --- |
 | L1, L4 | A gate that needs the review of a contribution (`owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`), the research gates and the causal review read only the [register](review-register.md). The reviewer files the verdict with the clerk. | The other gates record the word that the author types. `owner-sdd` before the implementation, `decompose`: type the accepting word. `drive-agent`: write in a file that the review took place. `workflow-design` `evaluate`, `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
 | L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. Each gate that would otherwise accept only success also takes `not_done`: the run ends as not complete, and a successor takes the work up ([Author.lean](../spec-kit/workflows/formal/Author.lean), `honestly`). | An `owner-sdd` author that finds a gap at `converge` or reports an adverse review gets more work from the same run. |
-| L18, L7 | Reviews: a user of its own files and signs them, and each reader checks every entry. Programs observe a few other facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write. The receipt of a research assignment has a signature, but its key is still a file that agents on the host can read. | Write or correct the file by hand: each row of the next table. |
+| L18, L7 | Reviews: a user of its own files and signs them, and each reader checks every entry. Programs observe a few other facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write. The clerk also files and signs each research assignment, but the acceptance comment that it names is typed under a login that agents share. | Write or correct the file by hand: each row of the next table. |
 | L10 | Program checks behind some gates: Lean comparison, commit, push, published head, receipts. | `research-task`: a file of the right name passes for a falsification or a diagnosis. `coordinate-workstream`: any existing commit or completed run passes as evidence (W6-103). |
 | L8 | The register keeps each requested review, and the reviewer sees the earlier ones of the same runs. | The other gates: leave out the adverse or abandoned review. `research-plan`: answer `retained`, and no review is held (W3-044). |
 | L12 | A gate that reads the register refuses an adverse verdict. | `owner-sdd` `not_converged`: go on with findings open, and nothing marks the result as not accepted. |

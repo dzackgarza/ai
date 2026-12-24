@@ -11,8 +11,6 @@ open OpenMath.Proof (refused)
 open OpenMath.Speckit (taskStates normalizeTasks assignmentError fed planChangesIn planRefusal)
 open OpenMath.Orchestrator (strip fileDigest sha256)
 
-def signer : String := "speckit-research-review"
-
 def phases : List String := ["design", "spec", "plan", "statement", "result", "delivery", "causal"]
 
 /-- The registered review policies, as the blob in the owner's workflow repository. -/
@@ -140,40 +138,13 @@ def piped (cmd : String) (args : List String) (input : String) : IO String := do
     refused s!"Command '{line}' returned non-zero exit status {out.exitCode}. {strip out.stderr}"
   return out.stdout
 
-/-- The one key that signs an assignment. No environment value, argument or file selects another. -/
-def assigning : String :=
-  "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc\n"
-
-initialize allocator : IO.Ref String ← IO.mkRef assigning
-
-def verifiedPayload (receipt : Json) : IO Json := do
-  let payload := text (get receipt "payload")
-  temporary fun directory => do
-    let signers := directory ++ "/signers"
-    let signature := directory ++ "/signature"
-    IO.FS.writeFile signers (← allocator.get)
-    IO.FS.writeFile signature (text (get receipt "signature"))
-    discard <| piped "ssh-keygen" ["-Y", "verify", "-f", signers, "-I", signer, "-n", signer, "-s", signature] payload
-  IO.ofExcept (Json.parse payload)
-
+/-- Files an assignment with the clerk. The token is the filed entry with the clerk's signature. -/
 def authorize (repository role unit feature domain authority tasks plan : String) : IO String := do
-  demand (ownerRepository repository) "Expected the actual GitHub owner/repository"
-  demand (["task", "planner"].contains role && !blank authority) "Actual assignment and approval locator required"
-  let fields : List (String × Json) := [("repository", .str repository.toLower), ("role", .str role), ("work_unit", .str unit),
-    ("feature", .str (← repoPath feature)), ("domain", .str domain), ("authority", .str authority)]
-  let assigned ← if role == "task" || Proof.domains.contains domain then do
-      let ids ← taskIds tasks
-      demand (Stage.hex40 plan) "Invalid assigned planning revision"
-      if role == "task" then demand (unit == feature ++ ":" ++ tasks) "Invalid assigned task identity"
-      pure [("tasks", toJson ids), ("plan_revision", Json.str plan)]
-    else do
-      demand (tasks.isEmpty && plan.isEmpty) "A planning assignment is not an execution assignment"
-      pure []
-  let payload := encode (Json.mkObj [("kind", .str "allocation"), ("binding", Json.mkObj (fields ++ assigned))])
-  let key := (← IO.getEnv "HOME").getD "" ++ "/.local/state/speckit-review/authority"
-  let signature ← piped "ssh-keygen" ["-Y", "sign", "-f", key, "-n", signer] payload
-  let token := encode (Json.mkObj [("payload", .str payload), ("signature", .str signature)])
-  return strip (← piped "basenc" ["--base64url", "-w", "0"] token)
+  let token ← Clerk.assign (Json.mkObj [("repository", .str repository), ("role", .str role), ("work_unit", .str unit),
+    ("feature", .str feature), ("domain", .str domain), ("authority", .str authority),
+    ("tasks", toJson (if tasks.isEmpty then [] else tasks.splitOn ",")),
+    ("plan_revision", if plan.isEmpty then .null else .str plan)])
+  return strip (← piped "basenc" ["--base64url", "-w", "0"] token.compress)
 
 def binding : IO Json := do
   let origin := strip (← git ["config", "--get", "remote.origin.url"])
@@ -184,20 +155,22 @@ def binding : IO Json := do
   let feature ← repoPath (← setting "REVIEW_FEATURE")
   let authority ← setting "REVIEW_AUTHORITY"
   demand (["planner", "task"].contains role && !blank authority) "Unknown assigned role or absent authority"
-  let fields : List (String × Json) := [("repository", .str repository.toLower), ("work_unit", .str unit), ("role", .str role),
-    ("feature", .str feature), ("domain", .str domain), ("authority", .str authority)]
-  let assigned ← if role == "task" || Proof.domains.contains domain then do
+  let (tasks, plan) ← if role == "task" || Proof.domains.contains domain then do
       let stated ← setting "REVIEW_TASKS"
       let ids ← taskIds stated
-      let plan ← commit (← setting "REVIEW_PLAN")
       if role == "task" then demand (unit == feature ++ ":" ++ stated) "Task identity differs from native binding"
-      pure [("tasks", toJson ids), ("plan_revision", Json.str plan)]
-    else pure []
-  let bound := Json.mkObj (fields ++ assigned)
+      pure (ids, ← commit (← setting "REVIEW_PLAN"))
+    else pure ([], "")
+  let bound := Clerk.bound repository role unit feature domain authority tasks plan
+  let words := [repository, role, unit, feature, domain, authority]
+    ++ if tasks.isEmpty then [] else [",".intercalate tasks, plan]
+  let repair := s!"File the assignment with the clerk: flow review authorize {Stage.shell words} . Then give the token to the "
+    ++ s!"failed run: speckit-flow resume RUN {Clerk.dashes}allocation TOKEN"
   let decoded ← piped "basenc" ["--base64url", "-d"] (← setting "REVIEW_ALLOCATION")
-  let allocation ← verifiedPayload (← IO.ofExcept (Json.parse decoded))
-  demand (allocation == Json.mkObj [("kind", .str "allocation"), ("binding", bound)])
-    "Allocation does not authorize this repository, role, task and plan"
+  let entry ← try Clerk.opened (← Clerk.trusted.get) (← IO.ofExcept (Json.parse decoded))
+    catch problem => refused s!"The allocation of this run is not an assignment that the clerk filed. {problem} {repair}"
+  demand (get entry "form" == .str "assignment" && get entry "binding" == bound)
+    s!"The assignment does not name this repository, role, task and plan. {repair}"
   return bound
 
 def tasksOf (bound : Json) : List String := (rows (get bound "tasks")).map text

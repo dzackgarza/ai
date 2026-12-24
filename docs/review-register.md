@@ -1,6 +1,7 @@
-# The register of reviews
+# The register of reviews and assignments
 
-A gate that needs an independent review reads the verdict from one register. No
+A gate that needs an independent review reads the verdict from one register. The
+assignments of research work are in the same register. No
 agent writes in it. The clerk writes in it: a program with its own user on the
 review host, and the only holder of the signing key. An agent hands in a form,
 as an applicant does at the counter of an office. The clerk checks the form,
@@ -15,8 +16,8 @@ to have the work reviewed.
 | User | Can | Cannot |
 | --- | --- | --- |
 | `clerk` | Read the key in its home. Write the register in `/var/lib/clerk`. | Log in. |
-| `agent-worker` | Read the register. Run `clerk request` as the clerk. | Read the clerk's home, write the register, file a review, start a reviewer. |
-| `agent-reviewer` | Read the register. Run `clerk review` as the clerk. | Read the clerk's home, write the register, file a request. |
+| `agent-worker` | Read the register. Run `clerk request` and `clerk assign` as the clerk. | Read the clerk's home, write the register, file a review, start a reviewer. |
+| `agent-reviewer` | Read the register. Run `clerk review` as the clerk. | Read the clerk's home, write the register, file a request or an assignment. |
 
 The users, one file in `/etc/sudoers.d` and the programs in `/usr/local` are
 made and removed by `scripts/review-host` in the coordinator repository. The
@@ -40,6 +41,10 @@ environment variable or file selects another key or register.
   adverse review is not removed by a second request.
 - A **review** names a request and holds the reviewer's answer. The clerk computes
   the outcome from the answer. A request takes one review.
+- An **assignment** names the repository, the feature, the tasks, the plan revision and
+  the acceptance of the plan. The clerk checks on GitHub that the tasks are open at that
+  revision and that the acceptance names it, and records who wrote the acceptance, when,
+  and its digest. The same assignment is filed once.
 - A review that did not finish is filed with the reason. The request stays open.
 
 Before it reads a verdict, the program checks the order of all entries and the
@@ -69,6 +74,17 @@ The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
 runs. It gets no message from the author. The clerk and the reviewer read GitHub
 without a credential, so the repository must be public and the commits pushed.
+
+The model that reviews can have a limit on its use. The reviewer then waits until the
+limit ends and continues the same review, which can take some hours. A review that
+still does not finish is filed as not finished.
+
+## Assign research work
+
+`speckit-flow allocate` and `flow review authorize` file the assignment and print the
+entry with its signature as one token. The run carries the token, and each gate of
+the run checks it with the fixed public key. So a run on another machine can check its
+assignment without the register.
 
 ## Other machines
 

@@ -20,7 +20,7 @@ def set (fields : List (String × String)) (key value : String) : List (String �
 
 def flushIds (source : String) (open_ : Bool) : List String :=
   (source.splitOn "\n").filterMap fun line =>
-    (taskLine line).bind fun found =>
+    (Tasks.taskLine line).bind fun found =>
       if found.lead == 0 && (!open_ || found.mark == ' ') then some found.id else none
 
 def completion (listed mine owned : List String) : String :=
@@ -196,6 +196,9 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     if !releasesUnit || get state "status" != .str "failed" then
       refused "A resume takes a planning revision only when the commit of a bound unit failed."
     Stage.recordRelease run (← Stage.releaseUnit run (revised.getD "") (authority.getD ""))
+  if command == "resume" && allocation.isSome && (get state "status" != .str "failed"
+      || !Reap.has (← runInputs run) "allocation") then
+    refused "A resume takes an allocation only when a step of an assigned run failed."
   if command == "resume" && get state "status" == .str "running" then
     recordInterruption run
     state ← current run
@@ -204,6 +207,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
   let mut inputs : List (String × String) := []
   for gate in stageGates do
     inputs := set inputs (text (← needed gate "verdict_input")) ""
+  if command == "resume" && allocation.isSome then inputs := set inputs "allocation" (allocation.getD "")
   let status := text (get state "status")
   let gate := get state "gate"
   if ["advance", "block", "unblock"].contains command then

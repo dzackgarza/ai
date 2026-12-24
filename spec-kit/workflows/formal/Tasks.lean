@@ -9,6 +9,45 @@ namespace OpenMath.Tasks
 
 open Wire
 
+def wordy (c : Char) : Bool := c.isAlphanum || c == '_' || c.toNat > 127
+
+structure TaskLine where
+  lead : Nat
+  mark : Char
+  id : String
+
+def bounded (rest : List Char) : Bool := rest.head?.all fun c => !wordy c
+
+def taskLabel (chars : List Char) : Option String :=
+  match chars with
+  | 'T' :: more =>
+    let digits := more.takeWhile Char.isDigit
+    if digits.isEmpty then none else
+    match more.drop digits.length with
+    | letter :: beyond =>
+      if letter.isLower && bounded beyond then some (String.ofList ('T' :: digits ++ [letter]))
+      else if bounded (letter :: beyond) then some (String.ofList ('T' :: digits))
+      else none
+    | [] => some (String.ofList ('T' :: digits))
+  | _ => none
+
+def taskLine (line : String) : Option TaskLine :=
+  let chars := line.toList
+  let lead := (chars.takeWhile fun c => c == ' ' || c == '\t').length
+  match chars.drop lead with
+  | '-' :: ' ' :: '[' :: mark :: ']' :: ' ' :: rest =>
+    if !(mark == ' ' || mark == 'x' || mark == 'X') then none
+    else (taskLabel (rest.dropWhile (· == '*'))).map fun id => { lead, mark, id }
+  | _ => none
+
+def boxes (listing : String) : Except String (List (String × Bool)) := do
+  let mut states : List (String × Bool) := []
+  for line in listing.splitOn "\n" do
+    if let some found := taskLine line then
+      if (states.lookup found.id).isSome then throw s!"Duplicate task identity {found.id}"
+      states := states ++ [(found.id, found.mark != ' ')]
+  return states
+
 structure Ref where
   task : String
   issue : Option String
