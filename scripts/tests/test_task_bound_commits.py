@@ -2712,6 +2712,36 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn(unit, message)
         self.assertIn(f"Spec-Kit-Run: {run.name}", message)
 
+    def stop_replacement_at(self, hook):
+        """Kill the push step once, from a Git hook that runs while the unit commit is being replaced."""
+        path = self.workspace / ".git/hooks" / hook
+        earlier = path.read_text().split("\n", 1)[1] if path.exists() else ""
+        path.write_text(
+            "#!/bin/sh\n"
+            "if [ -f .git/stop-once ]; then rm .git/stop-once; "
+            "kill -9 $(ps -o ppid= -p $PPID); exit 1; fi\n" + earlier
+        )
+        path.chmod(0o755)
+        (self.workspace / ".git/stop-once").touch()
+
+    def assert_stopped_replacement_finishes(self, hook):
+        run, unit = self.refused_lint_unit()
+        self.stop_replacement_at(hook)
+        result, state = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0, state)
+        self.assertFalse((self.workspace / ".git/stop-once").exists(), result.stderr)
+        self.assertNotEqual(self.git("rev-parse", "HEAD"), unit)
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.git("fetch", "-q", "origin")
+        self.assert_replaced_unit(run, unit, self.git("rev-parse", "origin/main"))
+
+    def test_push_step_that_stopped_before_its_replacement_commit_finishes_on_resume(self):
+        self.assert_stopped_replacement_finishes("pre-commit")
+
+    def test_push_step_that_stopped_after_its_replacement_commit_finishes_on_resume(self):
+        self.assert_stopped_replacement_finishes("post-commit")
+
     def test_push_check_correction_on_a_route_without_task_list(self):
         self.refuse_unnormalized_lint()
         state = self.to_execute("fixture push correction", ("source",))

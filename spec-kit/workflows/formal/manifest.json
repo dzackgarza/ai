@@ -428,6 +428,10 @@
       "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
     "Proof.lean":
       "500c3847422dda7ff62234d241ecbaaa3e2784fa4caa672b9caf7e91debdd063",
+    "Publish.lean":
+      "5e4c2ef7e11a883fdef6a39431321a90b4adb7168a2c93eb1e0300fdaa7edf5e",
+    "PublishProof.lean":
+      "c6dc9ff89f267ce0665d61f4645e00b0758d162257c7a75a9874b17bb94dd0b6",
     "Reap.lean":
       "4e8aca6742a8e3b6f2098b05b618ff74ff3555ae7c5d5de42ef60d3366cbc084",
     "Receiving.lean":
@@ -463,7 +467,7 @@
     "SpeckitStart.lean":
       "a1a97e7810bbdb1ea6cab29d3e1b0881906e4a53dceddd9ba1abb031b54f53f6",
     "Stage.lean":
-      "357cf2b57cdcc67574aca14c8e8102fe724738163fae88ff4bf4110972a5cf90",
+      "1fb6db5cfef69bf78b7acb2843585c26aabc067aca91c3f4639778e760c36f05",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":
@@ -485,7 +489,7 @@
     "check.sh":
       "07e419499ef41733855e9d74be29a5447e72ca2c193bf6306c2939414295bd34",
     "lakefile.toml":
-      "bd2f4fd159347131490152a399038bdee76ba4defd5ea0efcc7445893fde6c75",
+      "024e0a7fedeca65c1c90d97831c75c4d5bcd6f9d8efd81ea5669de030c6fa114",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
