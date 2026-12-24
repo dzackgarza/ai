@@ -15,10 +15,6 @@ run-name: Units ${{ inputs.action }} ${{ inputs.request }}
         description: Units such as 051/T001, separated by spaces
         type: string
         required: true
-      reviews:
-        description: For land, JSON with the writers, the reviewers and the reviewed commit of each unit
-        type: string
-        default: '{}'
       request:
         description: A name for this run, by which the caller finds it
         type: string
@@ -37,7 +33,6 @@ jobs:
     env:
       ACTION: ${{ inputs.action }}
       TASKS: ${{ inputs.tasks }}
-      REVIEWS: ${{ inputs.reviews }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,7 +46,8 @@ jobs:
           sudo apt-get install -y -q elan
           scripts/units-setup.sh
           # Git gives an error when no such branch exists; the checker reports a missing one by name.
-          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' || true
+          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' \
+            '+refs/heads/unit-record*:refs/remotes/origin/unit-record*' || true
       - uses: actions/cache@v4
         with:
           path: |
@@ -63,14 +59,13 @@ jobs:
         id: test
         run: |
           mkdir -p "$RUNNER_TEMP/units"
-          printf '%s' "$REVIEWS" > "$RUNNER_TEMP/units/reviews.json"
           echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # The checker resets the checkout, so it runs from a copy.
           cp scripts/open_units_check.py "$RUNNER_TEMP/open_units_check.py"
           read -r -a tasks <<< "${TASKS//$'\n'/ }"
           arguments=("$ACTION")
           if [ "$ACTION" = land ]; then
-            arguments+=(--reviews "$RUNNER_TEMP/units/reviews.json" --gate 'just check-workflow-definitions')
+            arguments+=(--gate 'just check-workflow-definitions')
           fi
           python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" "${tasks[@]}" > "$RUNNER_TEMP/units/results.json"
       - name: Put the commits on main
@@ -81,15 +76,13 @@ jobs:
           BASE: ${{ steps.test.outputs.base }}
         run: |
           [ "$(git rev-parse HEAD)" != "$BASE" ] || exit 0
-          # What agents wrote ran in this checkout, so the comparison uses new copies of the review data and the scripts.
+          # What agents wrote ran in this checkout, so the comparison uses new copies of the scripts.
           mkdir "$RUNNER_TEMP/trusted"
-          printf '%s' "$REVIEWS" > "$RUNNER_TEMP/trusted/reviews.json"
           for file in units-confirm.sh open_units_check.py; do
             gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$file?ref=$GITHUB_SHA" \
               -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/trusted/$file"
           done
-          bash "$RUNNER_TEMP/trusted/units-confirm.sh" "$GITHUB_WORKSPACE" "$BASE" \
-            "$RUNNER_TEMP/trusted/reviews.json" "$RUNNER_TEMP/trusted/clone"
+          bash "$RUNNER_TEMP/trusted/units-confirm.sh" "$GITHUB_WORKSPACE" "$BASE" "$RUNNER_TEMP/trusted/clone"
           # When main moved during the tests the push is refused, and the caller starts the landing again.
           status=unlanded
           if git -C "$RUNNER_TEMP/trusted/clone" push origin HEAD:refs/heads/main; then

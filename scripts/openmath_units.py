@@ -24,7 +24,11 @@ This program takes from a writer only the text of the files. It makes the commit
 reviewer's message with the change in it, and reads the verdict from the reviewer's own chat.
 Before a landing it reads that chat again from the service: it must hold this one message for
 this commit, answered by that model. So neither a writer nor an edit of the state file can
-approve a unit. After the landing it compares the commit on main with the reviewed one.
+approve a unit. The landing run reads the same answers from the branch `unit-records` and takes no
+word of its caller. That branch, like main, can be written with the account that every agent uses, so
+the run alone does not prove that a review happened; only this program compares with the chats.
+Therefore it also looks at main: it compares each landed commit with the reviewed one, and opens
+an issue for each unit that got there without its landing.
 Every attempt, refusal and verdict goes with its full text to the branch `unit-records`, and
 every commit that was tried stays under `refs/attempts/`.
 
@@ -45,6 +49,7 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -54,7 +59,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from open_units_check import Unit, branch, in_order, landing_failure, read_units
+from open_units_check import UNRECORDED, Unit, branch, in_order, landing_failure, last_json, read_units, reviewers_needed, unread
 
 REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
 PROJECT = REPOSITORY.split("/")[1]
@@ -175,7 +180,7 @@ End your last message with one block of this form, with an entry for every unit:
 {{{example}}}
 ```
 
-`verdict` is `accept` or `reject`; `findings` is empty for `accept`, and otherwise quotes each line with what is wrong with it."""
+`verdict` is `accept` or `reject`. `findings` is empty for `accept`, and otherwise quotes each line with what is wrong with it. `read` shows what the verdict rests on, because a verdict alone does not show that anybody read the change: for each changed file, copy at least one complete changed line without its `+` or `-`, and say in `means` what it says or uses and where the record has that. Take every comment, docstring and helper lemma that the writer added, and the line that carries each proof. A program compares the lines with the change and does not count an acceptance that quotes none."""
 
 REVIEWED = """## The unit {task}, commit {sha}
 
@@ -206,18 +211,6 @@ def run(*args: str, stdin: str | None = None, cwd: Path | None = None, env: dict
 
 def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
-
-
-def last_json(text: str) -> dict:
-    """The last fenced JSON object of an agent's message."""
-    for block in reversed(re.findall(r"```(?:json)?[ \t]*\n(.*?)\n[ \t]*```", text, re.DOTALL)):
-        try:
-            found = json.loads(block)
-        except ValueError:
-            continue
-        if isinstance(found, dict):
-            return found
-    return {}
 
 
 class GitHub:
@@ -257,10 +250,13 @@ class GitHub:
         landed = self.git("log", "-1", "--format=%H", f"--grep=^{unit.task.split('/')[1]} of specs/{unit.feature}\\.", "origin/main")
         return landing_failure(unit, reviewed, landed, self.git) if landed else "No landing commit on main names the unit."
 
+    def records_tip(self) -> str:
+        return self.git("for-each-ref", "--format=%(objectname)", f"refs/remotes/origin/{RECORDS}")
+
     def record(self, events: list[dict]) -> None:
         """Add the events to the branch of records, one file for each unit."""
         tip = f"refs/remotes/origin/{RECORDS}"
-        held = self.git("for-each-ref", "--format=%(objectname)", tip)
+        held = self.records_tip()
         index = {"GIT_INDEX_FILE": str(self.clone / ".git" / "record-index")}
         self.git("read-tree", *([held] if held else ["--empty"]), env=index)
         for task in dict.fromkeys(e["unit"] for e in events):
@@ -273,6 +269,7 @@ class GitHub:
         sha = self.git("commit-tree", self.git("write-tree", env=index), *(["-p", held] if held else []), env=who,
                        stdin="Record what happened to the units [skip ci]\n")
         self.git("push", "-q", "--no-verify", "origin", f"{sha}:refs/heads/{RECORDS}")
+        self.git("update-ref", tip, sha)  # the clone follows one branch, so a push does not move this name
 
     def saved_files(self, unit: Unit) -> dict[str, str]:
         """The finished files of the unit on the branch of saved proofs, on the text that main has now."""
@@ -331,10 +328,9 @@ class GitHub:
     def drop(self, task: str) -> None:
         self.git("push", "-q", "--no-verify", "origin", f":refs/heads/{branch(task)}")
 
-    def start(self, action: str, tasks: list[str], reviews: dict) -> str:
+    def start(self, action: str, tasks: list[str]) -> str:
         request = f"{action}-{time.time_ns() // 1_000_000}"
-        body = {"ref": "main", "inputs": {"action": action, "tasks": " ".join(tasks), "request": request,
-                                          "reviews": json.dumps(reviews)}}
+        body = {"ref": "main", "inputs": {"action": action, "tasks": " ".join(tasks), "request": request}}
         run("gh", "api", "-X", "POST", f"{self.api}/actions/workflows/units.yml/dispatches", "--input", "-",
             stdin=json.dumps(body))
         return request
@@ -387,6 +383,10 @@ class OpenMath:
     def say(self, chat: str, text: str) -> None:
         self.cli("say", f"{self.project}/{chat}", "--stdin", stdin=text)
 
+    def stop(self, chat: str) -> None:
+        """End the agent of a chat. The chat stays readable, and a message starts the agent again."""
+        self.cli("stop", f"{self.project}/{chat}")
+
     def reply(self, chat: str) -> str:
         return self.cli("log", f"{self.project}/{chat}", "--last-reply")
 
@@ -414,6 +414,11 @@ class Lane:
         self.runs: dict[str, dict] = state.setdefault("runs", {})
         self.answered: dict[str, str] = state.setdefault("answered", {})  # the last reply read from each chat
         self.events: list[dict] = state.setdefault("events", [])  # what the branch of records does not have yet
+        self.idle: list[str] = state.setdefault("idle", [])  # chats that answered and still hold a place on the machine
+        self.done: list[str] | None = state.get("done")  # units that were on main at the last step
+        self.keep_done = lambda: state.update(done=self.done)
+        self.tip = state.get("records")  # the last commit of this program on the branch of records
+        self.keep_tip = lambda: state.update(records=self.tip)
         self.units: dict[str, Unit] = {}
         self.said: list[str] = []
         self.read: dict[str, dict] = {}  # the transcripts of the review chats that this step has read
@@ -456,8 +461,20 @@ class Lane:
 
     def step(self, only: list[str] | None = None) -> None:
         self.units = self.github.refresh()
+        if self.done is None:  # a lost state: the branch of records still says what was reported
+            self.done = [t for t, u in self.units.items() if u.done and '"what": "on main' in
+                         (self.github.show(f"refs/remotes/origin/{RECORDS}:{t}.jsonl") or "")]
+            self.keep_done()
+        if self.tip and (found := self.github.records_tip()) != self.tip:
+            self.github.issue("The records of the units were changed by another program", (
+                f"The branch `{RECORDS}` was at {self.tip} when `scripts/openmath_units.py` of dzackgarza/ai last wrote it, and is at "
+                f"{found or 'no commit'} now. A landing run believes this branch, so compare the two commits, and compare each unit that "
+                "landed since with the chat of its reviewer.\n"))
+            self.tip = found
+            self.keep_tip()
         self.read_runs()
         self.each([t for t in self.held if t not in self.units or self.units[t].done], self.finish)
+        self.audit()
         branches = self.github.branches()
         open_units = [t for t, u in self.units.items() if not u.done and (not only or t in only)]
 
@@ -465,7 +482,8 @@ class Lane:
             entry, unit = self.held.get(task), self.units[task]
             if entry is None and task in branches:
                 # The message of the commit is a claim of whoever pushed it, so the writer stays unknown.
-                self.move(task, "candidate", sha=branches[task], writer=None)
+                self.github.put(task, branches[task])
+                self.move(task, "candidate", sha=branches[task], writer=None, writers=[UNRECORDED])
             elif entry is None:
                 files = self.github.saved_files(unit)
                 if files:
@@ -480,15 +498,25 @@ class Lane:
         self.each(self.of("writing"), lambda task: self.collect(task, states))
         for chat in {self.held[t]["review"]["chat"] for t in self.of("reviewing")}:
             self.each([chat], lambda chat: self.verdicts(chat, states))
+        self.each(list(self.idle), self.stop_chat)  # the machine runs a limited number of agents
         self.start_runs()
         self.start_reviews()
         self.start_writers(open_units)
+        try:
+            self.put_records()
+        except Failed as error:
+            self.say(f"The records wait for the next step: {error}")
+
+    def stop_chat(self, chat: str) -> None:
+        self.agents.stop(chat)
+        self.idle.remove(chat)
+
+    def put_records(self) -> None:
         if self.events:
-            try:
-                self.github.record(self.events)
-                self.events.clear()
-            except Failed as error:
-                self.say(f"The records wait for the next step: {error}")
+            self.github.record(self.events)
+            self.events.clear()
+            self.tip = self.github.records_tip()
+            self.keep_tip()
 
     def finish(self, task: str) -> None:
         entry, unit = self.held[task], self.units.get(task)
@@ -496,16 +524,26 @@ class Lane:
             why = self.github.landing(unit, entry["sha"])
         else:
             why = "This program did not land it."
-        self.note(task, "on main" if why is None else "on main without a proof of its review", why=why)
-        if why:
-            self.github.issue(f"The unit {task} is on main without a proof of its review", (
-                f"{why}\n\nThe unit was in the state `{entry['state']}` with the commit `{entry.get('sha')}`. Its history is "
-                f"`{task}.jsonl` on the branch `{RECORDS}`. Compare the text on main with the record of the unit, and run its checks.\n\n"
-                "Written by `scripts/openmath_units.py` of dzackgarza/ai.\n"))
         if entry.get("sha") and task in self.github.branches():
             self.github.drop(task)
+        self.on_main(task, why, f"The unit was in the state `{entry['state']}` with the commit `{entry.get('sha')}`.")
         del self.held[task]
         self.say(f"{task}: done on main" + (f": {why}" if why else ""))
+
+    def on_main(self, task: str, why: str | None, facts: str) -> None:
+        if why:
+            self.github.issue(f"The unit {task} is on main without a proof of its review", (
+                f"{why}\n\n{facts} Its history is `{task}.jsonl` on the branch `{RECORDS}`. Compare the text on main with "
+                "the record of the unit, and run its checks.\n\nWritten by `scripts/openmath_units.py` of dzackgarza/ai.\n"))
+        self.note(task, "on main" if why is None else "on main without a proof of its review", why=why)
+        self.done.append(task)
+        self.keep_done()
+
+    def audit(self) -> None:
+        """Report each unit that is new on main and that this program was not working on."""
+        for task in sorted(t for t, u in self.units.items() if u.done and t not in self.held and t not in self.done):
+            self.each([task], lambda task: self.on_main(task, "This program did not land it.", "This program had no work on the unit."))
+            self.say(f"{task}: on main, and this program did not land it")
 
     # ---- the workflow runs
 
@@ -557,9 +595,9 @@ class Lane:
             return sum(1 for one in self.runs.values() if one["action"] == action and one.get("broken")) >= 2
 
         def start(action: str, tasks: list[str], state: str) -> None:
-            reviews = {t: {"writers": self.held[t]["writers"], "reviewers": [one["model"] for one in self.held[t]["reviews"]],
-                           "sha": self.held[t]["sha"]} for t in tasks} if action == "land" else {}
-            request = self.github.start(action, tasks, reviews)
+            if action == "land":
+                self.put_records()  # the landing reads the reviews there
+            request = self.github.start(action, tasks)
             self.runs[request] = {"action": action, "tasks": tasks, "since": self.now}
             for task in tasks:
                 self.move(task, state, run=request)
@@ -584,6 +622,7 @@ class Lane:
             # Just after a message, a chat can still be idle with its answer to the message before.
             if digest(reply) != self.answered.get(chat):
                 self.answered[chat] = digest(reply)
+                self.idle.append(chat)
                 return reply
             if self.now - since < NOT_STARTED_AFTER:
                 return None
@@ -605,7 +644,7 @@ class Lane:
         said = last_json(reply).get(task) or {}
         # Every model that worked on the text is a writer, also when another one finished it.
         entry["writers"] = sorted({*entry["writers"], entry["writer"], *self.agents.transcript(entry["chat"])["models"]})
-        self.note(task, "answer of the writer", model=entry["writer"], chat=entry["chat"], text=reply)
+        self.note(task, "answer of the writer", model=entry["writer"], writers=entry["writers"], chat=entry["chat"], text=reply)
         report, status = str(said.get("report") or reply[-2000:]), said.get("status")
         wanted = [p for p in unit.paths if not p.endswith("tasks.md")]
         files = {p: self.agents.file(f".scratch/units/{entry['slot']}/{p}") for p in wanted}
@@ -635,7 +674,7 @@ class Lane:
             units.append(REVIEWED.format(task=task, sha=sha, record=record, text=text.strip(), change=change,
                                          fence="~" * max(4, longest + 1)))
         return REVIEW.format(repository=REPOSITORY, units="\n\n".join(units),
-                             example=", ".join(f'"{t}": {{"verdict": "accept", "findings": []}}' for t in commits))
+                             example=", ".join(f'"{t}": {{"verdict": "accept", "findings": [], "read": [{{"line": "...", "means": "..."}}]}}' for t in commits))
 
     def answer_of(self, review: dict) -> tuple[dict, str]:
         """The verdicts of a review and its last message, from the service. Raises when it is not the review that this program asked for."""
@@ -651,12 +690,13 @@ class Lane:
         """Read the reviews of an accepted unit again where they were written, because the state file proves nothing."""
         entry = self.held[task]
         try:
-            if len({review["model"] for review in entry["reviews"]}) < (1 if entry["writers"] else 2):
+            if len({review["model"] for review in entry["reviews"]}) < reviewers_needed(entry["writers"]):
                 raise Failed("Too few models accepted it.")
             for review in entry["reviews"]:
                 if review["commits"].get(task) != entry["sha"] or review["model"] in entry["writers"]:
                     raise Failed("The review is of another commit, or by a writer.")
-                if (self.answer_of(review)[0].get(task) or {}).get("verdict") != "accept":
+                answer = self.answer_of(review)[0].get(task) or {}
+                if answer.get("verdict") != "accept" or unread(answer, self.github.change(entry["sha"])):
                     raise Failed("The reviewer did not accept the unit.")
         except (Failed, KeyError) as error:
             self.move(task, "passed", reviews=[], why=f"The review does not hold: {error}")
@@ -680,19 +720,20 @@ class Lane:
         for task in tasks:
             entry, one = self.held[task], found.get(task) or {}
             findings = [str(f) for f in one.get("findings") or []]
-            self.note(task, "answer of the reviewer", model=review["model"], chat=chat, text=reply)
-            if one.get("verdict") == "accept":
+            self.note(task, "answer of the reviewer", sha=entry["sha"], model=review["model"], chat=chat, text=reply)
+            shown = unread(one, self.github.change(entry["sha"]))
+            if one.get("verdict") == "accept" and not shown:
                 entry["reviews"].append(review)
                 # Of two different models at least one is not the writer that nobody recorded.
-                self.move(task, "accepted" if entry["writers"] or len(entry["reviews"]) >= 2 else "passed")
+                self.move(task, "accepted" if len(entry["reviews"]) >= reviewers_needed(entry["writers"]) else "passed")
             elif one.get("verdict") == "reject" and findings:
                 self.fail(task, f"The reviewer {review['model']} found:\n- " + "\n- ".join(findings), entry["writer"])
             else:  # a review without a usable verdict decides nothing
-                useless(task, "The review has no verdict on this unit.")
+                useless(task, shown if one.get("verdict") == "accept" else "The review has no verdict on this unit.")
 
     def least_busy(self, models: list[str]) -> str:
         busy = [self.held[t]["writer"] for t in self.of("writing")] + [self.held[t]["review"]["model"] for t in self.of("reviewing")]
-        return min(models, key=lambda m: (busy.count(m), MODELS.index(m)))
+        return min(models, key=busy.count)
 
     def start_reviews(self) -> None:
         def start(tasks: list[str]) -> None:
@@ -701,7 +742,8 @@ class Lane:
             fresh = [m for m in MODELS if m not in barred]
             if not fresh:
                 raise Failed("no model is left that did not write the unit; read the last messages of the review chats")
-            model, commits = self.least_busy(fresh), {t: self.held[t]["sha"] for t in tasks}
+            # At random among the least busy ones, so that nobody knows before who will review a unit.
+            model, commits = self.least_busy(random.sample(fresh, len(fresh))), {t: self.held[t]["sha"] for t in tasks}
             chat = self.agents.new(self.review_text(commits), model)
             for task in tasks:
                 self.move(task, "reviewing", review={"model": model, "chat": chat, "commits": commits})

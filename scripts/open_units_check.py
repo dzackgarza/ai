@@ -6,9 +6,9 @@ with the complete statement in specs/FEATURE/records/units/TASK.md. Its finished
 the one commit of the branch `unit/NUMBER/TASK` of the same repository.
 
     open_units_check.py check TASK...           test each branch on the current commit
-    open_units_check.py land --reviews FILE --gate COMMAND TASK...
+    open_units_check.py land --gate COMMAND TASK...
                                                 also commit each one that passes
-    open_units_check.py confirm --reviews FILE --base COMMIT
+    open_units_check.py confirm --base COMMIT
                                                 compare the commits since COMMIT with the reviewed ones
 
 A unit passes when all of these hold:
@@ -23,7 +23,13 @@ A unit passes when all of these hold:
 
 Nothing that the writer says is read: a report of an agent about its own work is a claim.
 
-`land` also needs, for each unit, reviews of the same commit by models that did not write it.
+`land` also needs, for each unit, an accepting review of the same commit by a model that did not
+write it, and none that refuses it. It takes no word of the caller for this: it reads the answers of
+the reviewers on the branch `unit-records`, each with the lines of the change that it read, where openmath_units.py puts them from the reviewers' own
+chats. This proves what the branch says, and not that a chat said it. Whoever may push to the
+repository can write to that branch, and to main as well, because all agents publish from one
+account; openmath_units.py reports a unit on main that it did not land.
+
 It tests the units again, because main has moved since the first check, and runs
 the gate on the result. A unit that fails is left out with its output, and the others go
 on. `land` commits and does not push: the tests run what an agent wrote, so the caller
@@ -43,6 +49,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
+RECORDS = "origin/unit-records"  # what happened to each unit, one line for each event
+UNRECORDED = "an unrecorded agent"
 AVOIDS_KERNEL = re.compile(
     r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern|opaque|csimp|skipKernelTC|run_tac|run_cmd|"
     r"run_meta|by_elab|elab|elab_rules|initialize|builtin_initialize|simproc|dsimproc|IO|sorryAx|ofReduceBool|"
@@ -376,7 +384,7 @@ def commit(unit: Unit, review: dict | None) -> None:
         tasks.write_text(text)
         git("add", str(tasks))
         message += (f" (#{unit.issue})" if unit.issue else "") + (
-            f"\n\n{task} of specs/{unit.feature}. Written by {' and '.join(review['writers']) or 'an unrecorded agent'}, "
+            f"\n\n{task} of specs/{unit.feature}. Written by {' and '.join(review['writers']) or UNRECORDED}, "
             f"reviewed by {' and '.join(review['reviewers'])}.\n"
             f"The record of each attempt and review is {unit.task}.jsonl on the branch unit-records.\n"
             f"Its stated text and the checks of {unit.record}\nwere tested by open_units_check.py.\n"
@@ -432,13 +440,54 @@ def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: 
     return results
 
 
-def review_failure(unit: Unit, review: dict) -> str | None:
-    writers, reviewers = set(review.get("writers") or []), set(review.get("reviewers") or [])
-    # When it is not recorded who wrote the unit, one of two different reviewers is not the writer.
-    if len(reviewers) < (1 if writers else 2) or reviewers & writers:
-        return "No review by a model that did not write the unit."
-    if review.get("sha") != git("rev-parse", "-q", "--verify", f"origin/{branch(unit.task)}", check=False).stdout.strip():
-        return "The branch changed after its review."
+def last_json(text: str) -> dict:
+    """The last fenced JSON object of an agent's message."""
+    for block in reversed(re.findall(r"```(?:json)?[ \t]*\n(.*?)\n[ \t]*```", text, re.DOTALL)):
+        try:
+            found = json.loads(block)
+        except ValueError:
+            continue
+        if isinstance(found, dict):
+            return found
+    return {}
+
+
+def unread(answer: dict, change: str) -> str | None:
+    """Why an acceptance does not show that the change was read: it must quote a changed line of each file."""
+    def plain(line: object) -> str:
+        return " ".join(str(line).strip().lstrip("+-").split())
+
+    quotes = [plain(one.get("line")) for one in answer.get("read") or [] if isinstance(one, dict) and one.get("means")]
+    for part in re.split(r"(?m)^diff --git ", change)[1:]:
+        lines = {plain(line) for line in part.splitlines() if line[:1] in "+-" and not line.startswith(("+++ ", "--- "))}
+        if not {q for q in quotes if q} & lines:
+            return f"The acceptance quotes no changed line of {part.split()[0].removeprefix('a/')}."
+    return None
+
+
+def recorded_review(unit: Unit) -> dict:
+    """Who wrote the tip of the unit's branch and what each reviewer answered about it, from the branch of records."""
+    sha = git("rev-parse", "-q", "--verify", f"origin/{branch(unit.task)}", check=False).stdout.strip()
+    lines = git("show", f"{RECORDS}:{unit.task}.jsonl", check=False).stdout.splitlines()
+    events = [json.loads(line) for line in lines]
+    change = git("diff", "--unified=0", f"{sha}^", sha, check=False).stdout if sha else ""
+    answers = [(e["model"], last_json(e["text"]).get(unit.task) or {})
+               for e in events if e["what"] == "answer of the reviewer" and e.get("sha") == sha]
+    return {"sha": sha, "writers": sorted({w for e in events for w in e.get("writers", [])}),
+            "reviewers": sorted({m for m, a in answers if a.get("verdict") == "accept" and not unread(a, change)}),
+            "refused": sorted({m for m, a in answers if a.get("verdict") == "reject" and a.get("findings")})}
+
+
+def reviewers_needed(writers: list[str]) -> int:
+    """When it is not recorded who wrote a part of the unit, one of two different reviewers is not that writer."""
+    return 1 if writers and UNRECORDED not in writers else 2
+
+
+def review_failure(review: dict) -> str | None:
+    if review["refused"]:
+        return f"{' and '.join(review['refused'])} refused this commit."
+    if len(review["reviewers"]) < reviewers_needed(review["writers"]) or set(review["reviewers"]) & set(review["writers"]):
+        return f"{RECORDS} has no review of this commit by a model that did not write the unit."
     return None
 
 
@@ -465,17 +514,19 @@ def landing_failure(unit: Unit, reviewed: str, landed: str, git=lambda *args: gi
     return None
 
 
-def confirm(units: dict[str, Unit], reviews: dict, base: str) -> str | None:
+def confirm(units: dict[str, Unit], base: str) -> str | None:
     """Compare the new commits with the reviewed ones. The tests ran what agents wrote, so their result is a claim too."""
     commits = git("rev-list", "--reverse", f"{base}..HEAD").stdout.split()
-    left = dict(reviews)
+    seen = set()
     for landed in commits:
         subject = git("show", "-s", "--format=%b", landed).stdout
         named = re.search(r"^(T\d+\w*) of specs/(\d+)", subject, re.MULTILINE)
         task = named and f"{named[2]}/{named[1]}"
-        if task not in left:
+        if task not in units or task in seen:
             return f"The commit {landed} belongs to no reviewed unit."
-        why = review_failure(units[task], left[task]) or landing_failure(units[task], left.pop(task)["sha"], landed)
+        seen.add(task)
+        review = recorded_review(units[task])
+        why = review_failure(review) or landing_failure(units[task], review["sha"], landed)
         if why:
             return f"{task}: {why}"
     return None
@@ -485,7 +536,6 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("action", choices=["check", "land", "confirm"])
     parser.add_argument("tasks", nargs="*", metavar="TASK", help="NUMBER/TASK, such as 005/T693")
-    parser.add_argument("--reviews", type=Path, help="JSON: {TASK: {writers, reviewers, sha}}")
     parser.add_argument("--gate", help="the repository's complete check")
     parser.add_argument("--base", help="the commit of main that the landing started from")
     args = parser.parse_args()
@@ -493,16 +543,16 @@ def main() -> None:
         sys.exit("The checkout has changes; run this in a clean one.")
     units = read_units(Path("."))
     if args.action == "confirm":
-        sys.exit(confirm(units, json.loads(args.reviews.read_text()), args.base))
+        sys.exit(confirm(units, args.base))
     results = {t: {"status": "failed", "output": "No unit has this name on main."} for t in args.tasks if t not in units}
     chosen = in_order(units, [t for t in args.tasks if t in units])
     reviews = None
     if args.action == "land":
-        if not args.reviews or not args.gate:
-            parser.error("land needs --reviews and --gate")
-        reviews = json.loads(args.reviews.read_text())
+        if not args.gate:
+            parser.error("land needs --gate")
+        reviews = {unit.task: recorded_review(unit) for unit in chosen}
         for unit in list(chosen):
-            why = review_failure(unit, reviews.get(unit.task) or {})
+            why = review_failure(reviews[unit.task])
             if why and not unit.done:
                 results[unit.task] = {"status": "failed", "output": why}
                 chosen.remove(unit)

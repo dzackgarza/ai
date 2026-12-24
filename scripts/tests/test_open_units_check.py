@@ -88,10 +88,21 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertEqual(got.returncode, 0, got.stderr)
         return json.loads(got.stdout)
 
-    def land(self, reviews: dict, *tasks: str) -> dict:
-        path = self.root / ".git/reviews.json"
-        path.write_text(json.dumps(reviews))
-        return self.program("land", "--reviews", str(path), "--gate", "just test", *tasks)
+    def review(self, task: str, sha: str, writers: list[str], *answers: tuple[str, str], line: str = "/-- A fact. -/") -> None:
+        """Put the answers of the reviewers of a commit on the branch of records."""
+        events = [{"what": "answer of the writer", "writers": writers}] + [
+            {"what": "answer of the reviewer", "sha": sha, "model": model,
+             "text": f"I read it.\n\n```json\n{json.dumps({task: {'verdict': verdict, 'findings': ['line 1'], 'read': [{'line': line, 'means': 'the proof'}]}})}\n```"}
+            for model, verdict in answers]
+        env = {**os.environ, "GIT_INDEX_FILE": str(self.root / ".git/records")}
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=self.root, check=True, capture_output=True, text=True,
+                              input="".join(json.dumps(e) + "\n" for e in events)).stdout.strip()
+        subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{task}.jsonl"], cwd=self.root, check=True, env=env)
+        tree = subprocess.run(["git", "write-tree"], cwd=self.root, check=True, env=env, capture_output=True, text=True).stdout.strip()
+        self.git("update-ref", "refs/remotes/origin/unit-records", self.git("commit-tree", tree, "-m", "Records"))
+
+    def land(self, *tasks: str) -> dict:
+        return self.program("land", "--gate", "just test", *tasks)
 
     def refused(self, text: str, reason: str, **others: str) -> None:
         self.unit(1, text, **others)
@@ -134,13 +145,9 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertEqual({t: r["status"] for t, r in both.items()}, {"005/T1": "passed", "005/T2": "passed"})
 
     def test_land_commits_each_reviewed_unit_and_leaves_out_the_one_that_breaks_the_gate(self) -> None:
-        review = {"writers": ["A"], "reviewers": ["B"]}
-        reviews = {
-            "005/T1": {**review, "sha": self.unit(1)},
-            "005/T2": {**review, "sha": self.unit(2)},
-            "005/T3": {**review, "sha": self.unit(3, PROVED.format(n=3, proof="rfl -- breaks"))},
-        }
-        landed = self.land(reviews, "005/T3", "005/T2", "005/T1")
+        for n, proof in {1: "rfl", 2: "rfl", 3: "rfl -- breaks"}.items():
+            self.review(f"005/T{n}", self.unit(n, PROVED.format(n=n, proof=proof)), ["A"], ("B", "accept"))
+        landed = self.land("005/T3", "005/T2", "005/T1")
         self.assertEqual({t: r["status"] for t, r in landed.items()},
                          {"005/T1": "passed", "005/T2": "passed", "005/T3": "failed"})
         self.assertEqual(self.git("log", "--format=%s", "-3").split("\n"),
@@ -151,30 +158,39 @@ class OpenUnitsCheckTest(unittest.TestCase):
 
     def test_land_refuses_a_missing_own_or_outdated_review(self) -> None:
         sha = self.unit(1)
-        for review in (
-            {}, {"writers": ["A"], "reviewers": ["A"], "sha": sha}, {"writers": ["A"], "reviewers": ["B"], "sha": "0" * 40},
-            {"writers": ["A", "B"], "reviewers": ["B"], "sha": sha}, {"writers": [], "reviewers": ["B"], "sha": sha},
+        self.assertIn("no review", self.land("005/T1")["005/T1"]["output"])
+        for commit, writers, answers, why in (
+            (sha, ["A"], [("A", "accept")], "no review"),
+            ("0" * 40, ["A"], [("B", "accept")], "no review"),
+            (sha, ["A", "B"], [("B", "accept")], "no review"),
+            (sha, [], [("B", "accept")], "no review"),
+            (sha, ["A", "an unrecorded agent"], [("B", "accept"), ("B", "accept")], "no review"),
+            (sha, ["A"], [("C", "reject"), ("B", "accept")], "C refused"),
         ):
-            result = self.land({"005/T1": review}, "005/T1")["005/T1"]
-            self.assertEqual(result["status"], "failed", review)
+            self.review("005/T1", commit, writers, *answers)
+            result = self.land("005/T1")["005/T1"]
+            self.assertEqual(result["status"], "failed", answers)
+            self.assertIn(why, result["output"])
+        self.review("005/T1", sha, ["A"], ("B", "accept"), line="nothing of the change")
+        self.assertIn("no review", self.land("005/T1")["005/T1"]["output"])
         self.assertEqual(self.git("rev-list", "--count", "HEAD"), "1")
 
     def test_confirm_refuses_a_commit_that_is_not_the_reviewed_change(self) -> None:
         base, sha = self.git("rev-parse", "main"), self.unit(1)
-        reviews = {"005/T1": {"writers": ["A"], "reviewers": ["B"], "sha": sha}}
+        self.review("005/T1", sha, ["A"], ("B", "accept"))
         remote = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.git("clone", "-q", "--bare", "file://" + str(self.root), str(remote / "o/r.git"))
-        self.git("push", "-q", str(remote / "o/r.git"), "refs/remotes/origin/unit/005/T1:refs/heads/unit/005/T1")
-        self.land(reviews, "005/T1")
+        self.git("push", "-q", str(remote / "o/r.git"), "refs/remotes/origin/unit/005/T1:refs/heads/unit/005/T1",
+                 "refs/remotes/origin/unit-records:refs/heads/unit-records")
+        self.land("005/T1")
         landed = self.git("rev-parse", "HEAD")
-        path = self.root / ".git/reviews.json"
         env = {**os.environ, "PUSH_TOKEN": "none", "GITHUB_REPOSITORY": "o/r", "GIT_CONFIG_COUNT": "1",
                "GIT_CONFIG_KEY_0": f"url.file://{remote}/.insteadOf",
                "GIT_CONFIG_VALUE_0": "https://x-access-token:none@github.com/"}
 
         def confirmed() -> str:
             clone = tempfile.mkdtemp(dir=remote)
-            got = subprocess.run(["bash", str(PROGRAM.with_name("units-confirm.sh")), str(self.root), base, str(path), clone],
+            got = subprocess.run(["bash", str(PROGRAM.with_name("units-confirm.sh")), str(self.root), base, clone],
                                  check=False, capture_output=True, text=True, env=env)
             return "" if got.returncode == 0 else got.stderr or "no reason"
 

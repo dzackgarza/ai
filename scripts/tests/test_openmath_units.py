@@ -24,7 +24,7 @@ class Repository(program.GitHub):
         self.url, self.runs, self.issues = str(folder / "origin.git"), {}, []
         self.runner, self.broken = folder / "runner", False
 
-    def start(self, action: str, tasks: list[str], reviews: dict) -> str:
+    def start(self, action: str, tasks: list[str]) -> str:
         request = f"{action}-{len(self.runs)}"
         self.runs[request] = None
         if self.broken:
@@ -39,14 +39,12 @@ class Repository(program.GitHub):
         git("reset", "-q", "--hard", "origin/main")
         arguments = [action]
         if action == "land":
-            held = self.runner / ".git/reviews.json"
-            held.write_text(json.dumps(reviews))
-            arguments += ["--reviews", str(held), "--gate", "just test"]
+            arguments += ["--gate", "just test"]
         got = subprocess.run([sys.executable, str(PROGRAM), *arguments, *tasks], cwd=self.runner, check=True,
                              capture_output=True, text=True)
         self.runs[request] = json.loads(got.stdout)
         if action == "land":
-            subprocess.run([sys.executable, str(PROGRAM), "confirm", "--reviews", str(held), "--base", "origin/main"],
+            subprocess.run([sys.executable, str(PROGRAM), "confirm", "--base", "origin/main"],
                            cwd=self.runner, check=True)
             git("push", "-q", "origin", "HEAD:main")
             for one in self.runs[request].values():
@@ -65,7 +63,7 @@ class Agents:
     """Chats that have answered by the next step. `writes` and `reviews` give the answers of each model."""
 
     def __init__(self, writes, reviews):
-        self.writes, self.reviews, self.chats, self.files, self.sent = writes, reviews, {}, {}, []
+        self.writes, self.reviews, self.chats, self.files, self.sent, self.stopped = writes, reviews, {}, {}, [], []
 
     def turn(self, chat: str, text: str) -> None:
         held = self.chats[chat]
@@ -96,6 +94,9 @@ class Agents:
     def states(self) -> dict[str, str]:
         return dict.fromkeys(self.chats, "Idle")
 
+    def stop(self, chat: str) -> None:
+        self.stopped.append(chat)
+
     def reply(self, chat: str) -> str:
         return self.chats[chat]["reply"]
 
@@ -112,7 +113,9 @@ def proves(model: str, task: str, turn: int) -> tuple[str, str]:
 
 
 def accepts(model: str, task: str) -> dict:
-    return {"verdict": "accept", "findings": []}
+    n = task[-1]
+    return {"verdict": "accept", "findings": [], "read": [{"line": f"+{line}", "means": "it proves the fact"} for line in
+                                                          PROVED.format(n=n, proof="rfl").splitlines() if line.strip()]}
 
 
 class OpenMathUnitsTest(unittest.TestCase):
@@ -297,17 +300,55 @@ class OpenMathUnitsTest(unittest.TestCase):
         self.assertEqual(self.main("rev-parse", "unit/005/T3").strip(), entry["sha"])
         self.assertTrue(any("changed from outside" in e["what"] for e in self.records("005/T3")))
 
+    def put_on_main(self, task: str) -> None:
+        folder = self.folder / "work"
+        tasks = folder / "specs/005-facts/tasks.md"
+        tasks.write_text(tasks.read_text().replace(f"- [ ] {task}", f"- [x] {task}"))
+        for args in (["commit", "-qam", f"{task}\n\n{task} of specs/005-facts. Written by A, reviewed by B."],
+                     ["push", "-q", str(self.folder / "origin.git"), "HEAD:main"]):
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=folder, check=True)
+
     def test_a_unit_that_an_agent_puts_on_main_itself_is_reported(self) -> None:
         agents = Agents(proves, accepts)
         self.until(agents, "005/T3", "reviewing")
-        folder = self.folder / "work"
-        tasks = folder / "specs/005-facts/tasks.md"
-        tasks.write_text(tasks.read_text().replace("- [ ] T3", "- [x] T3"))
-        for args in (["commit", "-qam", "T3\n\nT3 of specs/005-facts. Written by A, reviewed by B."],
-                     ["push", "-q", str(self.folder / "origin.git"), "HEAD:main"]):
-            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=folder, check=True)
+        self.assertNotIn("005/T2", self.state["units"])
+        self.put_on_main("T3")
+        self.put_on_main("T2")  # nobody has worked on this one
+        self.steps(agents, 2)
+        self.assertEqual(sorted(title.split()[2] for title, _ in self.github.issues), ["005/T2", "005/T3"])
+        del self.state["done"]  # the records still say that both were reported
         self.steps(agents, 1)
-        self.assertIn("without a proof of its review", self.github.issues[0][0])
+        self.assertEqual(len(self.github.issues), 2)
+
+    def test_a_landing_that_the_program_did_not_start_needs_the_recorded_review(self) -> None:
+        agents = Agents(proves, accepts)
+        entry = self.until(agents, "005/T3", "reviewing")
+        request = self.github.start("land", ["005/T3"])
+        self.assertIn("no review of this commit", self.github.runs[request]["005/T3"]["output"])
+        # A forged record passes the run, because agents can write that branch. The program sees the result on main.
+        answer = "```json\n" + json.dumps({"005/T3": accepts(THIRD, "005/T3")}) + "\n```"
+        self.github.record([{"unit": "005/T3", "what": "answer of the reviewer", "sha": entry["sha"], "model": THIRD, "text": answer}])
+        self.github.start("land", ["005/T3"])
+        self.assertEqual(self.checked(), ["T3"])
+        self.steps(agents, 1)
+        self.assertEqual([title for title, _ in self.github.issues], [
+            "The records of the units were changed by another program", "The unit 005/T3 is on main without a proof of its review"])
+
+    def test_an_acceptance_that_quotes_nothing_of_the_change_does_not_count(self) -> None:
+        def reviews(model: str, task: str) -> dict:
+            shown = {FIRST: [], SECOND: [{"line": "theorem other := by", "means": "it is fine"}]}
+            return {**accepts(model, task), **({"read": shown[model]} if model in shown else {})}
+
+        self.steps(Agents(proves, reviews), 20)
+        self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        for message in self.main("log", "--format=%b%x00", "main").split("\0"):
+            if "reviewed by " in message:
+                self.assertNotIn(message.split("reviewed by ")[1].split(".\n")[0], (FIRST, SECOND))
+
+    def test_a_chat_that_answered_gives_its_place_free(self) -> None:
+        agents = Agents(proves, accepts)
+        self.steps(agents, 12)
+        self.assertEqual(sorted(agents.stopped), sorted(agents.chats))
 
 
 if __name__ == "__main__":

@@ -1774,12 +1774,22 @@ branches. So no text that a writer can reach decides anything:
 - `Lane.answer_of` reads the verdict from the service's own log of the reviewer's chat. It
   refuses a chat that got any other message or was answered by another model.
   `Lane.prove_review` reads it again before a landing, so an edited state file approves nothing.
+- An acceptance counts only when it quotes a changed line of each file and says what the line
+  means (`unread` compares the lines with the change), because the word `accept` alone does
+  not show that anybody read the unit. The reviewer is drawn at random among the models that
+  may review the unit.
+- The landing run takes no word of its caller. `recorded_review` reads the reviewers' answers
+  on the branch `unit-records` for exactly the tip of the unit's branch, and refuses a unit
+  that any reviewer refused at that commit. This proves what that branch says. It does not
+  prove that a chat said it, because every agent publishes from the account that can write
+  the branch.
 - `open_units_check.py` runs in the workflow's checkout of main and asks Lean which axioms
   each changed file uses. `units-confirm.sh` then compares the commits in a new clone with
   the reviewed ones, because the tests ran what agents wrote.
-- `Lane.step` puts a changed unit branch back. `Lane.finish` compares main with the reviewed
-  commit and opens an issue for a unit that came to main another way. It cannot prevent this:
-  whoever may push to the repository can push to main.
+- `Lane.step` puts a changed unit branch back, and opens an issue when another program wrote
+  `unit-records`. `Lane.finish` compares main with the reviewed commit, and `Lane.audit` looks
+  for units on main that the pass did not land; both open an issue for each one. They cannot
+  prevent this: whoever may push to the repository can push to main.
 - Each attempt, refusal and verdict is one line of `NUMBER/TASK.jsonl` on the branch
   `unit-records`, and each commit that was tried stays under `refs/attempts/`.
 
