@@ -118,7 +118,12 @@ cmp -s lake-manifest.json ../base/lake-manifest.json || flock ../base.lock sh -c
         "slots": 2,
         # The project is not connected to the repository; everybody can read it.
         "fetch": "git -C ~/repo remote get-url origin >/dev/null 2>&1 || git -C ~/repo remote add origin https://github.com/dzackgarza/ai.git\n" + FETCH,
-        "prepare": "git checkout -qf --detach origin/main && git clean -qfd\nscripts/units-setup.sh",
+        # The machine's own Lean is older than the one that this repository names, and its disk has no place
+        # for one more. Another project has installed it, readable for all projects.
+        "prepare": r"""git checkout -qf --detach origin/main && git clean -qfd
+scripts/units-setup.sh
+lean=$(sed 's/:/---/; s,/,--,' spec-kit/workflows/formal/lean-toolchain) && mkdir -p ~/.local/bin
+ln -sfn "$(ls -d /workspace/nucleus/work/projects/*/.elan/toolchains/"$lean"/bin | head -n 1)"/{lean,lake,leanc} ~/.local/bin/ && lean --version""",
     },
 }[REPOSITORY]
 
