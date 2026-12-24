@@ -8,6 +8,8 @@ the one commit of the branch `unit/NUMBER/TASK` of the same repository.
     open_units_check.py check TASK...           test each branch on the current commit
     open_units_check.py land --reviews FILE --gate COMMAND TASK...
                                                 also commit each one that passes
+    open_units_check.py confirm --reviews FILE --base COMMIT
+                                                compare the commits since COMMIT with the reviewed ones
 
 A unit passes when all of these hold:
 
@@ -16,13 +18,16 @@ A unit passes when all of these hold:
   the gaps is a private theorem;
 - no added line has `sorry`, an axiom, or another construct that avoids the kernel or runs
   a program while Lean reads the file;
-- every command of the record's `## Check` exits 0, and `just test-commit` passes.
+- every command of the record's `## Check` exits 0, and `just test-commit` passes;
+- the compiled module uses no axiom beyond the three of Lean's library.
 
-`land` also needs, for each unit, a review by a model that did not write it, of the same
-commit. It tests the units again, because main has moved since the first check, and runs
+Nothing that the writer says is read: a report of an agent about its own work is a claim.
+
+`land` also needs, for each unit, reviews of the same commit by models that did not write it.
+It tests the units again, because main has moved since the first check, and runs
 the gate on the result. A unit that fails is left out with its output, and the others go
 on. `land` commits and does not push: the tests run what an agent wrote, so the caller
-keeps the right to push outside of them. The results are JSON on standard output:
+keeps the right to push outside of them, and runs `confirm` there first. The results are JSON on standard output:
 {TASK: {"status": ..., "output": ..., "sha": ...}}.
 """
 
@@ -32,6 +37,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,8 +45,31 @@ from pathlib import Path
 FENCE = re.compile(r"^(`{3,}|~{3,})([\w-]*)\n(.*?)^\1[ \t]*$", re.DOTALL | re.MULTILINE)
 AVOIDS_KERNEL = re.compile(
     r"\b(sorry|admit|axiom|native_decide|unsafe|implemented_by|extern|opaque|csimp|skipKernelTC|run_tac|run_cmd|"
-    r"run_meta|by_elab|elab|elab_rules|initialize|builtin_initialize|simproc|dsimproc|IO)\b|#eval"
+    r"run_meta|by_elab|elab|elab_rules|initialize|builtin_initialize|simproc|dsimproc|IO|sorryAx|ofReduceBool|"
+    r"trustCompiler|bv_decide)\b|#eval|\+native\b"
 )
+# Asks Lean which axioms the compiled module rests on, because a name such as `sorryAx` can be hidden from a search.
+AXIOMS = """import Lean
+import {module}
+open Lean Elab Command
+run_cmd do
+  let env ← getEnv
+  let some module := env.getModuleIdx? `{module} | throwError "The module is not there."
+  let mut seen : Std.HashSet Name := {{}}
+  let mut left := env.header.moduleData[module]!.constNames
+  let mut found : Array Name := #[]
+  while !left.isEmpty do
+    let name := left.back!
+    left := left.pop
+    if seen.contains name then continue
+    seen := seen.insert name
+    if let some info := env.find? name then
+      if info.isAxiom && !([``propext, ``Classical.choice, ``Quot.sound].contains name) then found := found.push name
+      left := left ++ info.type.getUsedConstants
+      if let some value := info.value? (allowOpaque := true) then left := left ++ value.getUsedConstants
+      if let .inductInfo type := info then left := left ++ type.ctors.toArray
+  unless found.isEmpty do throwError "The module uses these axioms: {{found}}"
+"""
 COMMAND = re.compile(
     r"^[ \t]*(@\[|((public|protected|noncomputable|scoped|local|meta)\s+)*"
     r"(theorem|lemma|def|abbrev|structure|class|inductive|example|namespace|section|variable|universe|import)\b)"
@@ -284,10 +313,25 @@ def failure(unit: Unit, ref: str) -> str | None:
         status, output = run(command)
         if status or re.search(r"declaration uses .?sorry", output):
             return f"$ {shown(command)}\n{output[-OUTPUT_KEPT:]}\nexit status {status}"
+    for path in own:
+        found = path.endswith(".lean") and Path("lakefile.toml").is_file() and Path(path).is_file() and axiom_failure(path)
+        if found:
+            return found
     left = git("diff", "--name-only").stdout.split()
     if left:
         return "The checks changed tracked files: " + ", ".join(left)
     return None
+
+
+def axiom_failure(path: str) -> str | None:
+    """Which axioms the compiled module of `path` uses, beyond those of Lean's library."""
+    if not Path(".lake/build/lib/lean", path).with_suffix(".olean").is_file():
+        return f"The record's checks did not compile {path}, so nothing shows which axioms it uses."
+    with tempfile.TemporaryDirectory() as folder:
+        script = Path(folder, "Axioms.lean")
+        script.write_text(AXIOMS.format(module=path.removesuffix(".lean").replace("/", ".")))
+        status, output = run(f"lake env lean {script}")
+    return f"The axioms of {path}:\n{output[-OUTPUT_KEPT:]}" if status else None
 
 
 def unchecked_line(patch: str, record: str) -> str | None:
@@ -332,7 +376,9 @@ def commit(unit: Unit, review: dict | None) -> None:
         tasks.write_text(text)
         git("add", str(tasks))
         message += (f" (#{unit.issue})" if unit.issue else "") + (
-            f"\n\n{task} of specs/{unit.feature}. Written by {review['writer']}, reviewed by {review['reviewer']}.\n"
+            f"\n\n{task} of specs/{unit.feature}. Written by {' and '.join(review['writers']) or 'an unrecorded agent'}, "
+            f"reviewed by {' and '.join(review['reviewers'])}.\n"
+            f"The record of each attempt and review is {unit.task}.jsonl on the branch unit-records.\n"
             f"Its stated text and the checks of {unit.record}\nwere tested by open_units_check.py.\n"
         )
     git("-c", "user.name=github-actions[bot]",
@@ -387,23 +433,67 @@ def attempt(chosen: list[Unit], reviews: dict | None, gate: str | None, before: 
 
 
 def review_failure(unit: Unit, review: dict) -> str | None:
-    if not review.get("reviewer") or not review.get("writer") or review["reviewer"] == review["writer"]:
+    writers, reviewers = set(review.get("writers") or []), set(review.get("reviewers") or [])
+    # When it is not recorded who wrote the unit, one of two different reviewers is not the writer.
+    if len(reviewers) < (1 if writers else 2) or reviewers & writers:
         return "No review by a model that did not write the unit."
     if review.get("sha") != git("rev-parse", "-q", "--verify", f"origin/{branch(unit.task)}", check=False).stdout.strip():
         return "The branch changed after its review."
     return None
 
 
+def changed_lines(commit: str, tasks: str, git=lambda *args: git(*args).stdout) -> tuple[list[str], list[str]]:
+    """The lines that a commit adds and removes, with their files: those of the task list apart."""
+    lines: tuple[list[str], list[str]] = ([], [])
+    path = ""
+    for line in git("diff", "--unified=0", "--no-renames", "--no-ext-diff", "--full-index", f"{commit}^", commit).splitlines():
+        if line.startswith("diff --git "):
+            path = line
+        elif line[:1] in "+-" and not line.startswith(("+++ ", "--- ")) or line.startswith(("new file", "new mode", "deleted", "Binary")):
+            lines[path.endswith(f" b/{tasks}")].append(f"{path}: {line}")
+    return lines
+
+
+def landing_failure(unit: Unit, reviewed: str, landed: str, git=lambda *args: git(*args).stdout) -> str | None:
+    """Why `landed` is not the reviewed change with the task checked off, and nothing else."""
+    tasks, task = f"specs/{unit.feature}/tasks.md", unit.task.split("/")[1]
+    if changed_lines(landed, tasks, git)[0] != changed_lines(reviewed, tasks, git)[0]:
+        return f"The commit {landed} changes other lines than the reviewed commit {reviewed}."
+    marks = [line.split(": ", 1)[1] for line in changed_lines(landed, tasks, git)[1]]
+    if len(marks) != 2 or not marks[0].startswith(f"-- [ ] {task}") or marks[1] != marks[0].replace("-- [ ]", "+- [x]", 1):
+        return f"The commit {landed} changes more in {tasks} than the mark of {task}."
+    return None
+
+
+def confirm(units: dict[str, Unit], reviews: dict, base: str) -> str | None:
+    """Compare the new commits with the reviewed ones. The tests ran what agents wrote, so their result is a claim too."""
+    commits = git("rev-list", "--reverse", f"{base}..HEAD").stdout.split()
+    left = dict(reviews)
+    for landed in commits:
+        subject = git("show", "-s", "--format=%b", landed).stdout
+        named = re.search(r"^(T\d+\w*) of specs/(\d+)", subject, re.MULTILINE)
+        task = named and f"{named[2]}/{named[1]}"
+        if task not in left:
+            return f"The commit {landed} belongs to no reviewed unit."
+        why = review_failure(units[task], left[task]) or landing_failure(units[task], left.pop(task)["sha"], landed)
+        if why:
+            return f"{task}: {why}"
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("action", choices=["check", "land"])
-    parser.add_argument("tasks", nargs="+", metavar="TASK", help="NUMBER/TASK, such as 005/T693")
-    parser.add_argument("--reviews", type=Path, help="JSON: {TASK: {writer, reviewer, sha}}")
+    parser.add_argument("action", choices=["check", "land", "confirm"])
+    parser.add_argument("tasks", nargs="*", metavar="TASK", help="NUMBER/TASK, such as 005/T693")
+    parser.add_argument("--reviews", type=Path, help="JSON: {TASK: {writers, reviewers, sha}}")
     parser.add_argument("--gate", help="the repository's complete check")
+    parser.add_argument("--base", help="the commit of main that the landing started from")
     args = parser.parse_args()
     if git("status", "--porcelain", "--untracked-files=no").stdout:
         sys.exit("The checkout has changes; run this in a clean one.")
     units = read_units(Path("."))
+    if args.action == "confirm":
+        sys.exit(confirm(units, json.loads(args.reviews.read_text()), args.base))
     results = {t: {"status": "failed", "output": "No unit has this name on main."} for t in args.tasks if t not in units}
     chosen = in_order(units, [t for t in args.tasks if t in units])
     reviews = None

@@ -1759,11 +1759,29 @@ and exits; the next pass continues from its state file, from GitHub and from
 | Write a unit | an OpenMath agent | nothing: its own report is not evidence |
 | Put the files on `unit/NUMBER/TASK` | the pass | only the paths of the unit are taken |
 | Check | the `Units` workflow of the repository, with [open_units_check.py](../../scripts/open_units_check.py) | statements unchanged, no `sorry`, no new axiom, only the unit's files, the unit's commands pass |
-| Review | an OpenMath agent on another model than the writer's | `accept` or `reject` with findings |
+| Review | an OpenMath agent on a model that wrote no part of the unit; two of different models when the writer is not known | `accept` or `reject` with findings, read by the pass from the reviewer's chat |
 | Return a failure | the pass | the output or the findings go to the writer; after repeated failure to another model |
-| Land | the `Units` workflow | the same checks on the current main, and an accepting review of exactly that commit |
+| Land | the `Units` workflow | the same checks on the current main, an accepting review of exactly that commit, and a comparison of each new commit with the reviewed one |
 | Recover a stopped agent | the pass | an agent that is idle without an answer, or silent for hours, counts as a failure |
 | A unit that no model can write | the pass opens an issue in the repository | every model failed, or two models report a false statement |
+
+An agent wants its work to look finished, and it can write files, commit messages and
+branches. So no text that a writer can reach decides anything:
+
+- The pass makes the commit from the writer's files and writes the whole message to the
+  reviewer, with the record and the change in it. `Lane.review_text` gives the same text
+  for the same commit, so the message in the chat can be compared with it later.
+- `Lane.answer_of` reads the verdict from the service's own log of the reviewer's chat. It
+  refuses a chat that got any other message or was answered by another model.
+  `Lane.prove_review` reads it again before a landing, so an edited state file approves nothing.
+- `open_units_check.py` runs in the workflow's checkout of main and asks Lean which axioms
+  each changed file uses. `units-confirm.sh` then compares the commits in a new clone with
+  the reviewed ones, because the tests ran what agents wrote.
+- `Lane.step` puts a changed unit branch back. `Lane.finish` compares main with the reviewed
+  commit and opens an issue for a unit that came to main another way. It cannot prevent this:
+  whoever may push to the repository can push to main.
+- Each attempt, refusal and verdict is one line of `NUMBER/TASK.jsonl` on the branch
+  `unit-records`, and each commit that was tried stays under `refs/attempts/`.
 
 A failing unit never holds the others: each unit has its own branch, its own
 state and its own entry in the results. The agents of the units do not read the

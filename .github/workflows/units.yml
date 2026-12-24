@@ -16,7 +16,7 @@ run-name: Units ${{ inputs.action }} ${{ inputs.request }}
         type: string
         required: true
       reviews:
-        description: For land, JSON with writer, reviewer and the reviewed commit of each unit
+        description: For land, JSON with the writers, the reviewers and the reviewed commit of each unit
         type: string
         default: '{}'
       request:
@@ -60,9 +60,11 @@ jobs:
           key: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-${{ github.run_id }}
           restore-keys: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-
       - name: Test the units, and commit the reviewed ones
+        id: test
         run: |
           mkdir -p "$RUNNER_TEMP/units"
           printf '%s' "$REVIEWS" > "$RUNNER_TEMP/units/reviews.json"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           # The checker resets the checkout, so it runs from a copy.
           cp scripts/open_units_check.py "$RUNNER_TEMP/open_units_check.py"
           read -r -a tasks <<< "${TASKS//$'\n'/ }"
@@ -70,18 +72,27 @@ jobs:
           if [ "$ACTION" = land ]; then
             arguments+=(--reviews "$RUNNER_TEMP/units/reviews.json" --gate 'just check-workflow-definitions')
           fi
-          git rev-parse HEAD > "$RUNNER_TEMP/base"
           python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" "${tasks[@]}" > "$RUNNER_TEMP/units/results.json"
       - name: Put the commits on main
         if: inputs.action == 'land'
         env:
           GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.test.outputs.base }}
         run: |
-          [ "$(git rev-parse HEAD)" != "$(cat "$RUNNER_TEMP/base")" ] || exit 0
+          [ "$(git rev-parse HEAD)" != "$BASE" ] || exit 0
+          # What agents wrote ran in this checkout, so the comparison uses new copies of the review data and the scripts.
+          mkdir "$RUNNER_TEMP/trusted"
+          printf '%s' "$REVIEWS" > "$RUNNER_TEMP/trusted/reviews.json"
+          for file in units-confirm.sh open_units_check.py; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$file?ref=$GITHUB_SHA" \
+              -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/trusted/$file"
+          done
+          bash "$RUNNER_TEMP/trusted/units-confirm.sh" "$GITHUB_WORKSPACE" "$BASE" \
+            "$RUNNER_TEMP/trusted/reviews.json" "$RUNNER_TEMP/trusted/clone"
           # When main moved during the tests the push is refused, and the caller starts the landing again.
           status=unlanded
-          if git -c core.hooksPath=/dev/null push \
-              "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:refs/heads/main; then
+          if git -C "$RUNNER_TEMP/trusted/clone" push origin HEAD:refs/heads/main; then
             status=landed
             # A push with the token of a run starts no other run.
             gh workflow run workflow-proofs.yml --repo "$GITHUB_REPOSITORY" --ref main
