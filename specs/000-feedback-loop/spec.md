@@ -112,8 +112,9 @@ matter; a workflow run on that commit fails.
   file has the longer `build_seconds` limit, and only through the `build` route of
   `hooks/command-limit.py`. *Current state: met for Claude Code where the process
   runs: the `SessionStart` hook starts it on a personal machine. Not met for a new
-  cloud thread until a command starts the process there, for a command that `setsid`
-  detached on a personal machine, or for Codex.*
+  cloud thread until a command starts the process there: the `command-limit` plugin
+  has the hook for those threads, but no cloud thread has run it. Not met for a
+  command that `setsid` detached on a personal machine, or for Codex.*
 
 ## Success Criteria
 

@@ -1,0 +1,17 @@
+{
+  "name": "command-limit",
+  "description": "Ends an agent shell command that runs longer than the limit in command-limit.json.",
+  "repository": "https://github.com/dzackgarza/ai",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/command-limit.py\""
+          }
+        ]
+      }
+    ]
+  }
+}

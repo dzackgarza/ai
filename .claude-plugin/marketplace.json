@@ -1,0 +1,14 @@
+{
+  "name": "dzackgarza-ai",
+  "owner": {
+    "name": "dzackgarza"
+  },
+  "description": "Limits on agent work that run outside the model.",
+  "plugins": [
+    {
+      "name": "command-limit",
+      "source": "./hooks",
+      "description": "Ends an agent shell command that runs longer than the limit in command-limit.json."
+    }
+  ]
+}

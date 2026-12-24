@@ -105,10 +105,19 @@ and the toolchain and dependency builds that have a longer limit. Start such a b
 in the background as `hooks/command-limit.py build <command>`. The process reads this
 file when it starts.
 
-A project's cloud threads do not run the hooks of a settings file. In a cloud
-container, an agent starts the limit with one command, and the limit then applies to
-each later command in that container and to commands that already run. Run it again
-when the container is rebuilt; a second start in the same container does nothing:
+A project's cloud threads do not run the hooks of a repository's
+`.claude/settings.json`. They load the plugins of the claude.ai account. This
+repository is a plugin marketplace, and its `command-limit` plugin has the same
+`SessionStart` hook. To add it, open https://claude.ai/customize/plugins, select
+**Add > Add marketplace**, enter `dzackgarza/ai`, and add `command-limit`. Threads that
+start after that load the plugin. In a terminal, the equivalent command is
+`/plugin install command-limit --marketplace dzackgarza/ai`. No cloud thread has run
+this hook yet.
+
+Without the plugin, an agent in a cloud container starts the limit with one command.
+The limit then applies to each later command in that container and to commands that
+already run. Run it again when the container is rebuilt; a second start in the same
+container does nothing:
 
 ```bash
 [ -d ~/.cache/ai-hooks ] || git clone --quiet --depth 1 https://github.com/dzackgarza/ai ~/.cache/ai-hooks
