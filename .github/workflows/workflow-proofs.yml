@@ -56,4 +56,6 @@ jobs:
           chmod +x tlaps
           ./tlaps -d "$RUNNER_TEMP/proof-system"
           echo "$RUNNER_TEMP/proof-system/bin" >> "$GITHUB_PATH"
+          curl -fsSL -o tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          echo "TLA2TOOLS=$RUNNER_TEMP/tla2tools.jar" >> "$GITHUB_ENV"
       - run: just check-workflow-proofs

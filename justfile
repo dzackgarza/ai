@@ -859,11 +859,7 @@ check-workflow-proofs: check-allocator-model check-orchestrator-model
 check-allocator-model:
     #!/usr/bin/env bash
     set -euo pipefail
-    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
-    if [ ! -f "$jar" ]; then
-        mkdir -p "$(dirname "$jar")"
-        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-    fi
+    jar="${TLA2TOOLS:-/usr/share/java/tla-toolbox/tla2tools.jar}"
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
     cd "{{ justfile_directory() }}/spec-kit/workflows/allocator"
     meta=$(mktemp -d)
@@ -886,11 +882,7 @@ check-allocator-model:
 check-orchestrator-model:
     #!/usr/bin/env bash
     set -euo pipefail
-    jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
-    if [ ! -f "$jar" ]; then
-        mkdir -p "$(dirname "$jar")"
-        curl -sSfL -o "$jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-    fi
+    jar="${TLA2TOOLS:-/usr/share/java/tla-toolbox/tla2tools.jar}"
     echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
     cd "{{ justfile_directory() }}/spec-kit/workflows/openmath-cycle"
     meta=$(mktemp -d)

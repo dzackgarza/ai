@@ -27,7 +27,7 @@ cp "$root"/../allocator/{Allocator,AllocatorProof}.tla "$scratch/"
 cd "$scratch"
 "${TLAPM:-tlapm}" --nofp AllocatorProof.tla 2>&1 | tee proof.log
 grep -Eq 'All [1-9][0-9]* obligations proved\.' proof.log
-jar="$HOME/.cache/tla2tools/tla2tools-1.7.4.jar"
+jar="${TLA2TOOLS:-/usr/share/java/tla-toolbox/tla2tools.jar}"
 echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  $jar" | sha256sum -c --quiet
 cd "$root"
 bash "$root/ordered-model.sh" "$jar" "$scratch/ordered" "$WORKFLOW_TLA_DIR/OrderedSystem.tla"

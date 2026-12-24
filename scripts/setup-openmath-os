@@ -39,9 +39,11 @@ fi
 if ! command -v just >/dev/null; then
     uv tool install 'rust-just==1.46.0'
 fi
+if ! command -v lake >/dev/null; then
+    curl -fsSL https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
+    export PATH="$HOME/.elan/bin:$PATH"
+fi
 
-# disk-repair moves disposable files with trash and empties them with trash-empty; the
-# orchestrator's provider check expects this launcher and version in ~/.local/bin.
 "$(dirname "${BASH_SOURCE[0]}")/install-managed-trash"
 
 if ! command -v gh >/dev/null; then
