@@ -1,0 +1,81 @@
+name: Independent review
+run-name: review ${{ fromJSON(inputs.subject).run }} ${{ fromJSON(inputs.subject).revision }}
+on:
+  workflow_dispatch:
+    inputs:
+      subject:
+        description: The review subject that `speckit-flow review` computes, as canonical JSON
+        required: true
+        type: string
+permissions: {}
+concurrency:
+  group: review-${{ inputs.subject }}
+  cancel-in-progress: false
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ai
+          persist-credentials: false
+          sparse-checkout: |
+            spec-kit/workflows/README.md
+            spec-kit/workflows/independent-review
+          sparse-checkout-cone-mode: false
+      - name: Collect the subject, the standard and the earlier attempts
+        env:
+          SUBJECT: ${{ inputs.subject }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash ai/spec-kit/workflows/independent-review/collect.sh
+      - name: Install the pinned OpenCode
+        run: curl -fsSL https://opencode.ai/v2/install | bash -s -- --version 2.4.3 --no-modify-path
+      - name: Run the reviewer
+        run: bash ai/spec-kit/workflows/independent-review/read.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review
+          path: result
+          if-no-files-found: ignore
+  attest:
+    needs: read
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: review
+          path: result
+      - name: Write the record
+        id: record
+        env:
+          SUBJECT: ${{ inputs.subject }}
+          OUTCOME: ${{ needs.read.result }}
+        run: |
+          mkdir -p result
+          printf '%s' "$SUBJECT" > subject.json
+          test -s result/attempts.json || echo '[]' > result/attempts.json
+          jq -n --slurpfile subject subject.json --slurpfile attempts result/attempts.json \
+            --arg outcome "$OUTCOME" --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --argjson attempt "$GITHUB_RUN_ATTEMPT" --arg requester "$GITHUB_ACTOR" --arg procedure "$GITHUB_WORKFLOW_SHA" \
+            '{subject: $subject[0], outcome: $outcome, attempts: $attempts[0], run: $run, run_attempt: $attempt,
+              requester: $requester, procedure: $procedure}' > record.json
+          jq 'del(.attempts[].answer)' record.json
+          printf 'digest=sha256:%s\n' "$(sha256sum < subject.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@v4
+        with:
+          subject-name: independent-review
+          subject-digest: ${{ steps.record.outputs.digest }}
+          predicate-type: https://github.com/dzackgarza/ai/independent-review/v1
+          predicate-path: record.json
