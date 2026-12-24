@@ -49,48 +49,7 @@ def program : Extension.Program := {
       ]
     },
     .shell "examination-context" {
-      run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-        "from copy import deepcopy\n" ++
-        "base=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-        "items=json.loads(os.environ[\"MR_ITEMS_JSON\"])\n" ++
-        "if not isinstance(items,list) or not items:\n" ++
-        "    raise ValueError(\"The examination design must supply substantive work items\")\n" ++
-        "subject=base.get(\"subject\",{})\n" ++
-        "if not subject.get(\"statement\") or not subject.get(\"proof\") or \"dependencies\" not in subject:\n" ++
-        "    raise ValueError(\"Examinations require the exact statement, proof and dependency binding\")\n" ++
-        "questions={\"mathematical_hinge\":\"Exact inference and location\", \"relevant_hypotheses\":\"Hypotheses and quantitative scope\", \"discriminating_construction\":\"Discriminating mathematical investigation\", \"outcome_interpretation\":\"Interpret the possible outcomes\"}\n" ++
-        "allowed={\"target\",\"statement\",\"definition\",\"background\",\"source\",\"control\",\"candidate_proof\",\"construction\",\"formal_target\",\"formal_proof\",\"statement_surface\"}\n" ++
-        "blind={\"target\",\"statement\",\"definition\",\"background\",\"source\",\"control\"}\n" ++
-        "seen=set()\n" ++
-        "prepared=[]\n" ++
-        "for raw in items:\n" ++
-        "    action=raw.get(\"action\")\n" ++
-        "    if action not in {\"review\",\"reconstruct\"}:\n" ++
-        "        raise ValueError(\"This round permits only review and reconstruct examinations\")\n" ++
-        "    name=raw.get(\"scope_id\")\n" ++
-        "    if not name or name in seen:\n" ++
-        "        raise ValueError(\"Each independent examination needs its own neutral scope_id\")\n" ++
-        "    seen.add(name)\n" ++
-        "    selected=raw.get(\"materials\",[])\n" ++
-        "    permitted=blind if action==\"reconstruct\" else allowed\n" ++
-        "    if any(m.get(\"kind\") not in permitted for m in selected):\n" ++
-        "        raise ValueError(\"An examination was assigned material outside its information boundary\")\n" ++
-        "    if action==\"review\":\n" ++
-        "        parts=raw.get(\"constraints\",{})\n" ++
-        "        if any(not isinstance(parts.get(key),str) or not parts[key].strip() for key in questions):\n" ++
-        "            raise ValueError(\"A reviewer needs a mathematical hinge, hypotheses, discriminating construction and outcome interpretation\")\n" ++
-        "        attack=\"\\n\\n\".join(label+\":\\n\"+parts[key].strip() for key,label in questions.items())\n" ++
-        "        attack+=\"\\n\\nExamine these claims without adopting a predicted verdict. Preserve the original statement and investigate any actual defect the proposed attack reveals. A failed proposed counterexample is not a proof.\"\n" ++
-        "    else:\n" ++
-        "        attack=\"Derive or refute the exact supplied statement from its definitions and permitted background alone. Do not read the candidate proof, planning rationale, proof hints or any reviewer verdict. Preserve a complete independent derivation before comparison. An unresolved derivation does not refute the statement.\"\n" ++
-        "    item={\"scope_id\":name,\"action\":action,\"examination\":action,\"attack\":attack,\"subject\":deepcopy(subject),\"materials\":selected,\"receipts\":list(dict.fromkeys([*base.get(\"receipts\",[]),*raw.get(\"receipts\",[])]))}\n" ++
-        "    if base.get(\"formal_binding\") is not None:\n" ++
-        "        item[\"formal_binding\"]=base[\"formal_binding\"]\n" ++
-        "    prepared.append(item)\n" ++
-        "if sum(item[\"action\"]==\"reconstruct\" for item in prepared)>1 or not any(item[\"action\"]==\"review\" for item in prepared):\n" ++
-        "    raise ValueError(\"The round permits at most one new reconstruction and requires at least one candidate-specific proof examination\")\n" ++
-        "prepared.sort(key=lambda item:item[\"action\"]!=\"reconstruct\")\n" ++
-        "print(json.dumps(prepared,ensure_ascii=False))'",
+      run := Runtime.research "context examinations",
       timeout := some 60,
       env := [
         ("MR_BASE_JSON", "{{ steps.bind.output.data.input | to_json }}"),

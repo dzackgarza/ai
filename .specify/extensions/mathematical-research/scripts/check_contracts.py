@@ -1,17 +1,27 @@
 from __future__ import annotations
 
-import importlib.util
+import hashlib
 import json
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
 
-spec = importlib.util.spec_from_file_location("research", Path(__file__).with_name("research.py"))
-assert spec is not None and spec.loader is not None
-research = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(research)
+ROOT = Path(__file__).resolve().parents[1]
+FLOW = Path.home() / "ai/spec-kit/workflows/formal/.lake/build/bin/flow"
+
+
+class ContractError(ValueError):
+    pass
+
+
+def digest(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def value_digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
 
 
 class ArtifactContracts(unittest.TestCase):
@@ -28,7 +38,7 @@ class ArtifactContracts(unittest.TestCase):
         self.proof.write_text("PRIVATE ARGUMENT TO WITHHOLD\n")
         self.contract = {
             "format": 1, "campaign_id": "guard-exercise", "project_root": str(self.project),
-            "target": {"path": str(self.target), "sha256": research.digest(self.target)},
+            "target": {"path": str(self.target), "sha256": digest(self.target)},
             "goal": "report", "source_roots": [], "required_deliverables": ["explanation"],
             "required_examinations": ["fresh_read"],
             "bounds": {"campaign_rounds": 4, "branch_rounds": 2, "review_rounds": 3,
@@ -38,16 +48,20 @@ class ArtifactContracts(unittest.TestCase):
             "isolation": {"supplied_context": "fresh-process-packet", "enforcement": "prompt"},
         }
         (self.campaign / "contract.json").write_text(json.dumps(self.contract))
-        self.env = patch.dict(os.environ, {"MR_CAMPAIGN_DIR": str(self.campaign), "MR_SCOPE_ID": "exercise", "MR_NATIVE_RUN_ID": "local-guard-exercise"})
-        self.env.start()
+        self.env = {"MR_CAMPAIGN_DIR": str(self.campaign), "MR_SCOPE_ID": "exercise", "MR_NATIVE_RUN_ID": "local-guard-exercise"}
 
     def tearDown(self) -> None:
-        self.env.stop()
         self.temporary.cleanup()
 
+    def call(self, operation: str) -> dict:
+        done = subprocess.run([str(FLOW), "research", operation, str(ROOT)], env={**os.environ, **self.env}, capture_output=True, text=True, timeout=120)
+        if done.returncode != 0:
+            raise ContractError(done.stderr)
+        return json.loads(done.stdout)
+
     def packet(self, stage: str, inputs: dict | None = None, scope: str = "exercise") -> dict:
-        os.environ.update(MR_STAGE=stage, MR_SCOPE_ID=scope, MR_INPUT_JSON=json.dumps(inputs or {}))
-        return research.packet()
+        self.env.update(MR_STAGE=stage, MR_SCOPE_ID=scope, MR_INPUT_JSON=json.dumps(inputs or {}))
+        return self.call("packet")
 
     def returned(self, packet: dict, decision: str, fields: dict | None = None) -> dict:
         directory = Path(packet["packet_path"])
@@ -57,8 +71,8 @@ class ArtifactContracts(unittest.TestCase):
         result.update(decision=decision, next_action="none", first_unjustified_step=None)
         result.update(fields or {})
         (out / "result.json").write_text(json.dumps(result))
-        os.environ.update(MR_STAGE=packet["stage"], MR_SCOPE_ID=packet["scope_id"], MR_PACKET_PATH=str(directory))
-        return research.check()
+        self.env.update(MR_STAGE=packet["stage"], MR_SCOPE_ID=packet["scope_id"], MR_PACKET_PATH=str(directory))
+        return self.call("check")
 
     def test_blind_packet_withholds_proof_and_untyped_commentary(self) -> None:
         packet = self.packet("reconstruct", {"subject": {"statement": str(self.statement), "proof": str(self.proof), "private_outline": "PRIVATE ARGUMENT TO WITHHOLD"}, "constraints": {"claimant_view": "PRIVATE ARGUMENT TO WITHHOLD"}, "task": "PRIVATE ARGUMENT TO WITHHOLD", "attack": "Check the quantified boundary case."})
@@ -70,7 +84,7 @@ class ArtifactContracts(unittest.TestCase):
         self.assertEqual(manifest["constraints"], {})
 
     def test_prohibited_material_is_rejected(self) -> None:
-        with self.assertRaises(research.ContractError):
+        with self.assertRaises(ContractError):
             self.packet("reconstruct", {"materials": [{"kind": "candidate_proof", "path": str(self.proof)}]})
 
     def test_nested_branch_artifacts_and_evidence_are_frozen(self) -> None:
@@ -87,13 +101,15 @@ class ArtifactContracts(unittest.TestCase):
         packet = self.packet("review", {"subject": {"statement": str(self.statement), "proof": str(self.proof)}})
         checked = self.returned(packet, "survives")
         self.proof.write_text("A revised argument.\n")
-        with self.assertRaises(research.ContractError):
-            research.verify_receipt(Path(checked["receipt_path"]), self.campaign)
+        self.env["MR_RESULT_JSON"] = json.dumps([checked["receipt_path"]])
+        with self.assertRaises(ContractError) as refused:
+            self.call("decision")
+        self.assertIn("Stale input", str(refused.exception))
 
     def test_bound_cannot_be_reset_by_supplied_iteration(self) -> None:
         self.packet("sources", {"iteration": 1})
         self.packet("sources", {"iteration": 1})
-        with self.assertRaises(research.ContractError):
+        with self.assertRaises(ContractError):
             self.packet("sources", {"iteration": 1})
 
     def test_director_context_and_child_ancestry_survive_dispatch(self) -> None:
@@ -109,31 +125,31 @@ class ArtifactContracts(unittest.TestCase):
 
     def test_recovery_budget_is_inspected_without_consumption(self) -> None:
         self.packet("recover", scope="recovery")
-        os.environ["MR_RESULT_JSON"] = "[]"
-        available = research.decision()
+        self.env["MR_RESULT_JSON"] = "[]"
+        available = self.call("decision")
         self.assertTrue(available["available"])
         self.assertEqual(available["remaining"], 1)
         self.packet("recover", scope="recovery")
-        exhausted = research.decision()
+        exhausted = self.call("decision")
         self.assertFalse(exhausted["available"])
         self.assertEqual(exhausted["remaining"], 0)
 
     def test_result_representation_recovery_does_not_freeze_evidence(self) -> None:
         packet = self.packet("sources")
         directory = Path(packet["packet_path"])
-        os.environ["MR_PACKET_PATH"] = str(directory)
+        self.env["MR_PACKET_PATH"] = str(directory)
         (directory / "output" / "checkpoint.md").write_text("A completed exact source comparison.\n")
         (directory / "output" / "result.json").write_text("{")
-        inspected = research.inspect_result()
+        inspected = self.call("inspect")
         self.assertFalse(inspected["valid"])
         self.assertTrue(Path(inspected["diagnostic_path"]).is_file())
         self.assertFalse((self.campaign / "receipts").exists())
         result = json.loads((directory / "result-template.json").read_text())
         result.update(decision="ready", next_action="none", report="checkpoint.md")
         (directory / "output" / "result.json").write_text(json.dumps(result))
-        self.assertTrue(research.inspect_result()["valid"])
+        self.assertTrue(self.call("inspect")["valid"])
         self.assertFalse((self.campaign / "receipts").exists())
-        frozen = research.check()
+        frozen = self.call("check")
         self.assertTrue(Path(frozen["receipt_path"]).is_file())
 
     def test_blind_dependency_binding_does_not_expose_private_content(self) -> None:
@@ -145,7 +161,7 @@ class ArtifactContracts(unittest.TestCase):
         self.assertNotIn("proof", manifest["subject"])
         self.assertIn(str(dependency), [item["source"] for item in manifest["materials"]])
         self.assertNotIn(str(self.proof), [item["source"] for item in manifest["materials"]])
-        expected = research.subject_fingerprints(subject, self.project, [self.project])
+        expected = {"statement": digest(self.statement), "proof": digest(self.proof), "dependencies": value_digest(sorted([digest(dependency), digest(self.proof)]))}
         self.assertEqual(manifest["subject_hashes"], expected)
         self.assertEqual(manifest["receipt_context"], "integrity-only")
 
@@ -163,8 +179,8 @@ class ArtifactContracts(unittest.TestCase):
             subject["manuscript"] = str(changed)
         packet = self.packet("close", {"subject": subject, "receipts": [reader["receipt_path"]]}, "closer")
         closed = self.returned(packet, "delivered", {"deliverables": {"explanation": subject["manuscript"]}, "open_obligations": [], "dispositions": {}})
-        os.environ["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
-        return research.finish()
+        self.env["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
+        return self.call("finish")
 
     def test_report_completion_uses_transitive_current_reader(self) -> None:
         result = self.report_chain()
@@ -172,14 +188,14 @@ class ArtifactContracts(unittest.TestCase):
         self.assertTrue(Path(result["completion_path"]).is_file())
 
     def test_old_reader_cannot_approve_changed_manuscript(self) -> None:
-        with self.assertRaises(research.ContractError):
+        with self.assertRaises(ContractError):
             self.report_chain(changed_manuscript=True)
 
     def test_unresolved_is_not_completion(self) -> None:
         packet = self.packet("close")
         closed = self.returned(packet, "unresolved", {"open_obligations": ["The assigned proposition is still open."]})
-        os.environ["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
-        result = research.finish()
+        self.env["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
+        result = self.call("finish")
         self.assertIs(result["resolved"], False)
         self.assertEqual(result["completion_path"], "")
         self.assertFalse((self.campaign / "completion").exists())
@@ -189,9 +205,9 @@ class ArtifactContracts(unittest.TestCase):
         (self.campaign / "contract.json").write_text(json.dumps(self.contract))
         packet = self.packet("close", {"subject": {"statement": str(self.statement), "proof": str(self.proof)}})
         closed = self.returned(packet, "proved", {"deliverables": {"explanation": str(self.proof)}, "open_obligations": [], "dispositions": {}})
-        os.environ["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
-        with self.assertRaises(research.ContractError):
-            research.finish()
+        self.env["MR_RESULT_JSON"] = json.dumps([closed["receipt_path"]])
+        with self.assertRaises(ContractError):
+            self.call("finish")
 
 
 if __name__ == "__main__":

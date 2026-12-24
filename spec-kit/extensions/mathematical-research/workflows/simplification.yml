@@ -1,125 +1,118 @@
-schema_version: '1.0'
-workflow:
-  id: mr-simplification
-  name: Audited simplification
-  version: 0.1.1
-  description: Construct and adversarially audit a full-burden simplification; retain refuted mechanisms without
-    accepting them.
-requires:
-  speckit_version: '>=1.4.4,<2.0.0'
 inputs:
   campaign_dir:
-    type: string
     required: true
-  scope_id:
     type: string
-    default: campaign
   input_json:
-    type: string
     default: '{}'
-  integration:
     type: string
+  integration:
     default: auto
-steps:
-- id: bind
-  type: shell
-  strict: true
-  timeout: 300
-  env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: integrate
-    MR_INPUT_JSON: '{{ inputs.input_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_RESULT_JSON: '[]'
-  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-    decision
-  output_format: json
-- id: simplification-packet
-  type: shell
-  strict: true
-  timeout: 300
-  env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: simplify
-    MR_INPUT_JSON: '{"task":"Propose a complete target-preserving simplification and seriously try to break
-      it. Name every changed consumer, new lemma, parameter loss, and total mathematical work saved or introduced.","subject":{{
-      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials
-      | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json
-      }},"constraints":{{ steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
-      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-    packet
-  output_format: json
-- id: simplification-work
-  type: workflow
-  workflow: mr-execute
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    scope_id: '{{ inputs.scope_id }}'
-    input_json: '{"agent_args":{{ steps.simplification-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-- id: simplification-check
-  type: shell
-  strict: true
-  timeout: 300
-  env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: simplify
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.simplification-packet.output.data.packet_path }}'
-  run: uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py
-    check
-  output_format: json
-- id: audit-proposed-simplification
-  type: if
-  condition: '{{ steps.simplification-check.output.data.decision == ''candidate'' }}'
-  then:
-  - id: audit
-    type: workflow
-    workflow: mr-review
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      scope_id: '{{ inputs.scope_id }}-audit'
-      input_json: '{{ steps.simplification-check.output.data.continuation_json }}'
-      integration: '{{ inputs.integration }}'
+    type: string
+  scope_id:
+    default: campaign
+    type: string
 outputs:
   decision:
     value: '{{ steps.audit.output.decision | default(steps.simplification-check.output.data.decision) }}'
+  input-json:
+    value: '{{ steps.audit.output.input-json | default(steps.simplification-check.output.data.continuation_json)
+      }}'
+  items:
+    value: '{{ steps.audit.output.items | default(steps.simplification-check.output.data.items) }}'
+  material-json:
+    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material)
+      | to_json }}'
+  materials:
+    value: '{{ steps.audit.output.materials | default(steps.simplification-check.output.data.materials) }}'
+  next-action:
+    value: '{{ steps.audit.output.next-action | default(steps.simplification-check.output.data.next_action) }}'
   packet-path:
-    value: '{{ steps.audit.output.packet-path | default(steps.simplification-check.output.data.packet_path)
-      }}'
-  result-path:
-    value: '{{ steps.audit.output.result-path | default(steps.simplification-check.output.data.result_path)
-      }}'
+    value: '{{ steps.audit.output.packet-path | default(steps.simplification-check.output.data.packet_path) }}'
   receipt-path:
-    value: '{{ steps.audit.output.receipt-path | default(steps.simplification-check.output.data.receipt_path)
+    value: '{{ steps.audit.output.receipt-path | default(steps.simplification-check.output.data.receipt_path) }}'
+  report-material:
+    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material)
       }}'
+  result:
+    value: '{{ steps.audit.output.result | default(steps.simplification-check.output.data.result) }}'
+  result-path:
+    value: '{{ steps.audit.output.result-path | default(steps.simplification-check.output.data.result_path) }}'
   scope-id:
     value: '{{ steps.audit.output.scope-id | default(steps.simplification-check.output.data.scope_id) }}'
   state:
     value: '{{ steps.audit.output.state | default(steps.simplification-check.output.data.state) }}'
-  items:
-    value: '{{ steps.audit.output.items | default(steps.simplification-check.output.data.items) }}'
-  next-action:
-    value: '{{ steps.audit.output.next-action | default(steps.simplification-check.output.data.next_action)
-      }}'
   subject:
     value: '{{ steps.audit.output.subject | default(steps.simplification-check.output.data.subject) }}'
-  materials:
-    value: '{{ steps.audit.output.materials | default(steps.simplification-check.output.data.materials) }}'
-  result:
-    value: '{{ steps.audit.output.result | default(steps.simplification-check.output.data.result) }}'
-  report-material:
-    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material)
-      }}'
-  material-json:
-    value: '{{ steps.audit.output.report-material | default(steps.simplification-check.output.data.report_material)
-      | to_json }}'
-  input-json:
-    value: '{{ steps.audit.output.input-json | default(steps.simplification-check.output.data.continuation_json)
-      }}'
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
+schema_version: '1.0'
+steps:
+- env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_INPUT_JSON: '{{ inputs.input_json }}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_RESULT_JSON: '[]'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: integrate
+  id: bind
+  output_format: json
+  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
+  strict: true
+  timeout: 300
+  type: shell
+- env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_INPUT_JSON: '{"task":"Propose a complete target-preserving simplification and seriously try to break it.
+      Name every changed consumer, new lemma, parameter loss, and total mathematical work saved or introduced.","subject":{{
+      steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials |
+      default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{
+      steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
+      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: simplify
+  id: simplification-packet
+  output_format: json
+  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+  strict: true
+  timeout: 300
+  type: shell
+- id: simplification-work
+  input:
+    campaign_dir: '{{ inputs.campaign_dir }}'
+    input_json: '{"agent_args":{{ steps.simplification-packet.output.data.agent_args | to_json }}}'
+    integration: '{{ inputs.integration }}'
+    scope_id: '{{ inputs.scope_id }}'
+  type: workflow
+  workflow: mr-execute
+- env:
+    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+    MR_INPUT_JSON: '{}'
+    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+    MR_PACKET_PATH: '{{ steps.simplification-packet.output.data.packet_path }}'
+    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+    MR_STAGE: simplify
+  id: simplification-check
+  output_format: json
+  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  strict: true
+  timeout: 300
+  type: shell
+- condition: '{{ steps.simplification-check.output.data.decision == ''candidate'' }}'
+  id: audit-proposed-simplification
+  then:
+  - id: audit
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{{ steps.simplification-check.output.data.continuation_json }}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}-audit'
+    type: workflow
+    workflow: mr-review
+  type: if
+workflow:
+  description: Construct and adversarially audit a full-burden simplification; retain refuted mechanisms without
+    accepting them.
+  id: mr-simplification
+  name: Audited simplification
+  version: 0.1.1

@@ -39,21 +39,7 @@ def program : Extension.Program := {
         ("integration", "{{ inputs.integration }}")
       ],
       .shell "return-context" {
-        run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-          "x=json.loads(os.environ[\"MR_ASSIGNMENT_JSON\"])\n" ++
-          "r=json.loads(os.environ[\"MR_RETURN_JSON\"])\n" ++
-          "if r.get(\"subject\"): x[\"subject\"]=r[\"subject\"]\n" ++
-          "binding=r.get(\"result\",{}).get(\"formal_binding\")\n" ++
-          "if binding: x[\"formal_binding\"]=binding\n" ++
-          "receipt=r.get(\"receipt-path\",r.get(\"receipt_path\"))\n" ++
-          "if not receipt: raise ValueError(\"A returned mathematical assignment needs its frozen receipt\")\n" ++
-          "x[\"receipts\"]=list(dict.fromkeys([*x.get(\"receipts\",[]),receipt]))\n" ++
-          "materials=list(x.get(\"materials\",[]))\n" ++
-          "report=r.get(\"report-material\",r.get(\"report_material\"))\n" ++
-          "if report: materials.append(report)\n" ++
-          "materials.extend(r.get(\"materials\",[]))\n" ++
-          "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-          "print(json.dumps(x,ensure_ascii=False))'",
+        run := Runtime.research "context return",
         timeout := some 60,
         env := [
           ("MR_ASSIGNMENT_JSON", "{{ steps.assignment-start.output.data.input | to_json }}"),
@@ -75,10 +61,7 @@ def program : Extension.Program := {
         ]
       },
       .shell "direction-context" {
-        run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-          "x=json.loads(os.environ[\"MR_DIRECTOR_JSON\"])\n" ++
-          "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-          "print(json.dumps(x,ensure_ascii=False))'",
+        run := Runtime.research "context direction-task",
         timeout := some 60,
         env := [
           ("MR_DIRECTOR_JSON", "{{ steps.assignment-returned.output.data.director_input | to_json }}"),
@@ -113,33 +96,7 @@ def program : Extension.Program := {
         ]
       },
       .shell "successor" {
-        run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-          "r=json.loads(os.environ[\"MR_DIRECTOR_RETURN_JSON\"])\n" ++
-          "base=json.loads(os.environ[\"MR_DIRECTOR_INPUT_JSON\"])\n" ++
-          "items=r.get(\"items\",[])\n" ++
-          "if not isinstance(items,list) or len(items)>1:\n" ++
-          "    raise ValueError(\"A bounded lane may commission at most one immediate successor\")\n" ++
-          "next_action=r.get(\"next_action\",\"none\")\n" ++
-          "if (items and next_action!=\"explore\") or (not items and next_action!=\"none\"):\n" ++
-          "    raise ValueError(\"The lane must either commission one explore item or stop with none\")\n" ++
-          "item={}\n" ++
-          "if items:\n" ++
-          "    item=items[0]\n" ++
-          "    if item.get(\"action\")!=\"explore\" or not str(item.get(\"task\",\"\")).strip():\n" ++
-          "        raise ValueError(\"The successor needs a concrete exploratory question\")\n" ++
-          "    if not isinstance(item.get(\"subject\"),dict):\n" ++
-          "        raise ValueError(\"Select the successor mathematical subject explicitly\")\n" ++
-          "    materials=item.get(\"materials\",[])\n" ++
-          "    if any(m.get(\"path\")==os.environ[\"MR_PORTFOLIO_SNAPSHOT\"] for m in materials):\n" ++
-          "        raise ValueError(\"The controller snapshot is not worker background\")\n" ++
-          "    controls=json.loads(os.environ[\"MR_CONTROLS_JSON\"])\n" ++
-          "    item[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in [*controls,*materials]}.values())\n" ++
-          "    item[\"receipts\"]=list(dict.fromkeys([*base.get(\"receipts\",[]),*item.get(\"receipts\",[]),r[\"receipt_path\"]]))\n" ++
-          "    item[\"scope_id\"]=os.environ[\"MR_LANE_SCOPE\"]+\"-unit-\"+os.environ[\"MR_ROUND\"]\n" ++
-          "    if base.get(\"formal_binding\") is not None:\n" ++
-          "        item[\"formal_binding\"]=base[\"formal_binding\"]\n" ++
-          "can_continue=bool(items) and int(os.environ[\"MR_ROUND\"])<int(os.environ[\"MR_LIMIT\"])\n" ++
-          "print(json.dumps({\"continue\":can_continue,\"input_json\":json.dumps(item,ensure_ascii=False)},ensure_ascii=False))'",
+        run := Runtime.research "context successor",
         timeout := some 60,
         env := [
           ("MR_DIRECTOR_RETURN_JSON", "{{ steps.lane-director-check.output.data | to_json }}"),

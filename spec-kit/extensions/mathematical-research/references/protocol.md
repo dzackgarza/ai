@@ -2,7 +2,7 @@
 
 ## Authority and execution boundary
 
-Treat the installed [workflow YAML](../workflows/) as the authoritative graph. Native Spec Kit owns execution, child workflows, fan-out, loops, retries, and run state. The [role command](../commands/work.md) executes one assignment. The [helper](../scripts/research.py) prepares packets and checks artifact contracts; it is not a second workflow engine.
+Treat the installed [workflow YAML](../workflows/) as the authoritative graph. Native Spec Kit owns execution, child workflows, fan-out, loops, retries, and run state. The [role command](../commands/work.md) executes one assignment. The helper (`flow research`, in `spec-kit/workflows/formal/Research.lean` of the `ai` repository) prepares packets and checks artifact contracts; it is not a second workflow engine.
 
 Use the [README](../README.md) for installation and entry commands. Inside a packet, perform the assigned stage and return its artifacts. Do not relaunch the campaign, call a second scheduler, edit receipts, or advance parent run state.
 
@@ -79,9 +79,11 @@ Each lane keeps a stable continuation scope, bounded by campaign_rounds. Each su
 Native shell nodes invoke:
 
 ```sh
-uv run --project .specify/extensions/mathematical-research \
-  python .specify/extensions/mathematical-research/scripts/research.py OPERATION
+"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research OPERATION \
+  .specify/extensions/mathematical-research
 ```
+
+The helper checks a contract, a result and a proof binding against the schema files with the `jsonschema` command of this package's `uv` project.
 
 OPERATION is one of the following:
 

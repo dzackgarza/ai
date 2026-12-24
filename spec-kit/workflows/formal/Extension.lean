@@ -136,160 +136,32 @@ def Program.document (p : Program) : Json :=
 
 namespace Runtime
 
-def packet : String :=
-  "uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py packet"
+def research (operation : String) : String :=
+  "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" research " ++ operation
 
-def check : String :=
-  "uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py check"
+def helper (operation : String) : String := research (operation ++ " .specify/extensions/mathematical-research")
 
-def decision : String :=
-  "uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py decision"
+def packet : String := helper "packet"
 
-def planningContext : String :=
-  "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-  "x=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-  "rows=json.loads(os.environ[\"MR_ROWS_JSON\"])\n" ++
-  "anchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"])\n" ++
-  "if anchor is not None:\n" ++
-  "    rows=[anchor,*rows]\n" ++
-  "    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"]\n" ++
-  "    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n" ++
-  "    if binding: x[\"formal_binding\"]=binding\n" ++
-  "def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\n" ++
-  "materials=list(x.get(\"materials\",[])); receipts=list(x.get(\"receipts\",[]))\n" ++
-  "for r in rows:\n" ++
-  "    if r is None: continue\n" ++
-  "    material=field(r,\"report_material\")\n" ++
-  "    if material: materials.append(material)\n" ++
-  "    materials.extend(r.get(\"materials\",[]))\n" ++
-  "    subject=r.get(\"subject\",{})\n" ++
-  "    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n" ++
-  "        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n" ++
-  "    receipt=field(r,\"receipt_path\")\n" ++
-  "    if receipt: receipts.append(receipt)\n" ++
-  "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-  "x[\"receipts\"]=list(dict.fromkeys(receipts))\n" ++
-  "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-  "print(json.dumps(x,ensure_ascii=False))'"
+def check : String := helper "check"
 
-def attemptContext : String :=
-  "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-  "x=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-  "rows=json.loads(os.environ[\"MR_ROWS_JSON\"])\n" ++
-  "anchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"])\n" ++
-  "if anchor is not None:\n" ++
-  "    rows=[anchor,*rows]\n" ++
-  "    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"]\n" ++
-  "    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n" ++
-  "    if binding: x[\"formal_binding\"]=binding\n" ++
-  "def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\n" ++
-  "materials=list(x.get(\"materials\",[])); receipts=list(x.get(\"receipts\",[]))\n" ++
-  "for r in rows:\n" ++
-  "    if r is None: continue\n" ++
-  "    material=field(r,\"report_material\")\n" ++
-  "    if material: materials.append(material)\n" ++
-  "    materials.extend(r.get(\"materials\",[]))\n" ++
-  "    subject=r.get(\"subject\",{})\n" ++
-  "    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n" ++
-  "        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n" ++
-  "    receipt=field(r,\"receipt_path\")\n" ++
-  "    if receipt: receipts.append(receipt)\n" ++
-  "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-  "x[\"receipts\"]=list(dict.fromkeys(receipts))\n" ++
-  "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-  "print(json.dumps(x,ensure_ascii=False))'"
+def decision : String := helper "decision"
 
-def directionContext : String :=
-  "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-  "x=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-  "rows=json.loads(os.environ[\"MR_ROWS_JSON\"])\n" ++
-  "anchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"])\n" ++
-  "if anchor is not None:\n" ++
-  "    rows=[anchor,*rows]\n" ++
-  "    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"]\n" ++
-  "    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n" ++
-  "    if binding: x[\"formal_binding\"]=binding\n" ++
-  "def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\n" ++
-  "materials=list(x.get(\"materials\",[])); receipts=list(x.get(\"receipts\",[]))\n" ++
-  "for r in rows:\n" ++
-  "    if r is None: continue\n" ++
-  "    material=field(r,\"report_material\")\n" ++
-  "    if material: materials.append(material)\n" ++
-  "    materials.extend(r.get(\"materials\",[]))\n" ++
-  "    subject=r.get(\"subject\",{})\n" ++
-  "    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\")]:\n" ++
-  "        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n" ++
-  "    receipt=field(r,\"receipt_path\")\n" ++
-  "    if receipt: receipts.append(receipt)\n" ++
-  "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-  "x[\"receipts\"]=list(dict.fromkeys(receipts))\n" ++
-  "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-  "if os.environ.get(\"MR_ATTACK\"): x[\"attack\"]=os.environ[\"MR_ATTACK\"]\n" ++
-  "print(json.dumps(x,ensure_ascii=False))'"
+def planningContext : String := research "context planning"
 
-def auditContext : String :=
-  "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-  "x=json.loads(os.environ[\"MR_INPUT_JSON\"])\n" ++
-  "kinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\n" ++
-  "stage=os.environ[\"MR_EXAMINATION\"]\n" ++
-  "subject=x.get(\"subject\",{})\n" ++
-  "materials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in kinds]\n" ++
-  "if stage == \"statement_draft\":\n" ++
-  "    subject.pop(\"statement_surface\",None)\n" ++
-  "if stage in [\"fresh_read\",\"prose\",\"ownership\"]:\n" ++
-  "    selected=[m for m in materials if m.get(\"reader_visible\") is True and m[\"kind\"] in [\"manuscript\",\"definition\",\"background\",\"source\"]]\n" ++
-  "    if subject.get(\"manuscript\"):\n" ++
-  "        selected.append({\"path\":subject[\"manuscript\"],\"kind\":\"manuscript\"})\n" ++
-  "    if stage != \"fresh_read\" and subject.get(\"statement_surface\"):\n" ++
-  "        selected.append({\"path\":subject[\"statement_surface\"],\"kind\":\"statement_surface\"})\n" ++
-  "    if stage == \"prose\":\n" ++
-  "        selected.extend(m for m in materials if m[\"kind\"] == \"self_check\")\n" ++
-  "    materials=selected\n" ++
-  "else:\n" ++
-  "    materials=[m for m in materials if (m[\"kind\"] != \"manuscript\" or m[\"path\"] == subject.get(\"manuscript\")) and (m[\"kind\"] != \"statement_surface\" or m[\"path\"] == subject.get(\"statement_surface\"))]\n" ++
-  "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-  "x[\"subject\"]=subject\n" ++
-  "x.pop(\"task\",None)\n" ++
-  "x.pop(\"constraints\",None)\n" ++
-  "x.pop(\"attack\",None)\n" ++
-  "print(json.dumps(x,ensure_ascii=False))'"
+def attemptContext : String := research "context attempt"
 
-def allowedContext : String :=
-  "uv run --project .specify/extensions/mathematical-research python -c 'import json,os; x=json.loads(os.environ[\"MR_INPUT_JSON\"]); allowed=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"])); x[\"materials\"]=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in allowed]; print(json.dumps(x,ensure_ascii=False))'"
+def directionContext : String := research "context direction"
 
-def inspect : String :=
-  "uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py inspect"
+def auditContext : String := research "context audit"
 
-def continuationContext : String :=
-  "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-  "x=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-  "rows=json.loads(os.environ[\"MR_ROWS_JSON\"])\n" ++
-  "anchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"])\n" ++
-  "if anchor is not None:\n" ++
-  "    rows=[anchor,*rows]\n" ++
-  "    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"]\n" ++
-  "    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n" ++
-  "    if binding: x[\"formal_binding\"]=binding\n" ++
-  "def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\n" ++
-  "materials=list(x.get(\"materials\",[])); receipts=list(x.get(\"receipts\",[]))\n" ++
-  "for r in rows:\n" ++
-  "    if r is None: continue\n" ++
-  "    material=field(r,\"report_material\")\n" ++
-  "    if material: materials.append(material)\n" ++
-  "    materials.extend(r.get(\"materials\",[]))\n" ++
-  "    subject=r.get(\"subject\",{})\n" ++
-  "    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n" ++
-  "        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n" ++
-  "    receipt=field(r,\"receipt_path\")\n" ++
-  "    if receipt: receipts.append(receipt)\n" ++
-  "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-  "x[\"receipts\"]=list(dict.fromkeys(receipts))\n" ++
-  "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-  "x[\"action\"]=os.environ[\"MR_NEXT_ACTION\"]\n" ++
-  "print(json.dumps(x,ensure_ascii=False))'"
+def allowedContext : String := research "context allowed"
 
-def finish : String :=
-  "uv run --project .specify/extensions/mathematical-research python .specify/extensions/mathematical-research/scripts/research.py finish"
+def inspect : String := helper "inspect"
+
+def continuationContext : String := research "context continuation"
+
+def finish : String := helper "finish"
 
 def inputs : List Input := [
   .required "campaign_dir",

@@ -4,6 +4,9 @@ digraph workflow {
   label="mr-review-task";
   "mr-review-task/end" [label="Native return",shape=doublecircle];
   "mr-review-task/examination" [label="examination\nswitch",shape=diamond];
+  "mr-review-task/examination/reconstruct/independent-derivation" [label="independent-derivation\nworkflow\nmr-reconstruction",shape=box];
+  "mr-review-task/examination/reconstruct/independent-derivation" -> "mr-review-task/end" [label=""];
+  "mr-review-task/examination" -> "mr-review-task/examination/reconstruct/independent-derivation" [label="reconstruct"];
   "mr-review-task/examination/review/attempt-check" [label="attempt-check\nshell",shape=box];
   "mr-review-task/examination/review/attempt-check" -> "mr-review-task/end" [label=""];
   "mr-review-task/examination/review/attempt-work" [label="attempt-work\nworkflow\nmr-execute",shape=box];
@@ -13,9 +16,6 @@ digraph workflow {
   "mr-review-task/examination/review/allowed-context" [label="allowed-context\nshell",shape=box];
   "mr-review-task/examination/review/allowed-context" -> "mr-review-task/examination/review/attempt-packet" [label=""];
   "mr-review-task/examination" -> "mr-review-task/examination/review/allowed-context" [label="review"];
-  "mr-review-task/examination/reconstruct/independent-derivation" [label="independent-derivation\nworkflow\nmr-reconstruction",shape=box];
-  "mr-review-task/examination/reconstruct/independent-derivation" -> "mr-review-task/end" [label=""];
-  "mr-review-task/examination" -> "mr-review-task/examination/reconstruct/independent-derivation" [label="reconstruct"];
   "mr-review-task/examination/default/reject-unknown-examination" [label="reject-unknown-examination\nshell",shape=box];
   "mr-review-task/examination/default/reject-unknown-examination" -> "mr-review-task/end" [label=""];
   "mr-review-task/examination" -> "mr-review-task/examination/default/reject-unknown-examination" [label="default"];

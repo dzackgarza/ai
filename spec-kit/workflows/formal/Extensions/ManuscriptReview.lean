@@ -31,32 +31,7 @@ def program : Extension.Program := {
       ]),
     .fanIn "join-reviewers" ["reviewers"],
     .shell "findings-context" {
-      run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-        "x=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-        "rows=json.loads(os.environ[\"MR_ROWS_JSON\"])\n" ++
-        "anchor=json.loads(os.environ[\"MR_ANCHOR_JSON\"])\n" ++
-        "if anchor is not None:\n" ++
-        "    rows=[anchor,*rows]\n" ++
-        "    if anchor.get(\"subject\"): x[\"subject\"]=anchor[\"subject\"]\n" ++
-        "    binding=anchor.get(\"result\",{}).get(\"formal_binding\")\n" ++
-        "    if binding: x[\"formal_binding\"]=binding\n" ++
-        "def field(r,k): return r.get(k,r.get(k.replace(\"_\",\"-\")))\n" ++
-        "materials=list(x.get(\"materials\",[])); receipts=list(x.get(\"receipts\",[]))\n" ++
-        "for r in rows:\n" ++
-        "    if r is None: continue\n" ++
-        "    material=field(r,\"report_material\")\n" ++
-        "    if material: materials.append(material)\n" ++
-        "    materials.extend(r.get(\"materials\",[]))\n" ++
-        "    subject=r.get(\"subject\",{})\n" ++
-        "    for key,kind in [(\"statement\",\"statement\"),(\"proof\",\"candidate_proof\"),(\"formal_target\",\"formal_target\"),(\"formal_proof\",\"formal_proof\"),(\"manuscript\",\"manuscript\"),(\"statement_surface\",\"statement_surface\")]:\n" ++
-        "        if subject.get(key): materials.append({\"path\":subject[key],\"kind\":kind})\n" ++
-        "    receipt=field(r,\"receipt_path\")\n" ++
-        "    if receipt: receipts.append(receipt)\n" ++
-        "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in materials}.values())\n" ++
-        "x[\"receipts\"]=list(dict.fromkeys(receipts))\n" ++
-        "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-        "x[\"attack\"]=os.environ[\"MR_ATTACK\"]\n" ++
-        "print(json.dumps(x,ensure_ascii=False))'",
+      run := Runtime.research "context findings",
       timeout := some 60,
       env := [
         ("MR_BASE_JSON", "{{ inputs.input_json }}"),

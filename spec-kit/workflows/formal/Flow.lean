@@ -12,6 +12,7 @@ import SpeckitMain
 import Design
 import Coordinate
 import Install
+import Research
 import Returns
 import Cycle
 import Disk
@@ -150,6 +151,7 @@ def main : List String → IO UInt32
   | "coordinate" :: arguments => OpenMath.Coordinate.main arguments
   | "install" :: arguments => OpenMath.Install.main arguments
   | "review" :: arguments => OpenMath.Review.main arguments
+  | "research" :: arguments => OpenMath.Research.main arguments
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments

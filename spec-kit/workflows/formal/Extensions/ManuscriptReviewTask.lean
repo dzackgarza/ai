@@ -106,25 +106,7 @@ def program : Extension.Program := {
       ]),
       ("prose", [
         .shell "prose-context" {
-          run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-            "x=json.loads(os.environ[\"MR_INPUT_JSON\"])\n" ++
-            "kinds=set(json.loads(os.environ[\"MR_ALLOWED_KINDS\"]))\n" ++
-            "subject=x.get(\"subject\",{})\n" ++
-            "materials=[m for m in x.get(\"materials\",[]) if m[\"kind\"] in kinds]\n" ++
-            "selected=[m for m in materials if m[\"kind\"] in [\"target\",\"definition\",\"background\",\"source\",\"self_check\"]]\n" ++
-            "selected.extend(m for m in materials if m[\"kind\"] == \"manuscript\" and m.get(\"reader_visible\") is True)\n" ++
-            "field_kinds={\"statement\":\"statement\",\"proof\":\"candidate_proof\",\"formal_target\":\"formal_target\",\"formal_proof\":\"formal_proof\",\"manuscript\":\"manuscript\",\"statement_surface\":\"statement_surface\"}\n" ++
-            "for field,kind in field_kinds.items():\n" ++
-            "    path=subject.get(field)\n" ++
-            "    if path:\n" ++
-            "        entry=next((m for m in materials if m[\"path\"] == path and m[\"kind\"] == kind),None)\n" ++
-            "        selected.append(entry or {\"path\":path,\"kind\":kind})\n" ++
-            "x[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in selected}.values())\n" ++
-            "x[\"subject\"]=subject\n" ++
-            "x.pop(\"task\",None)\n" ++
-            "x.pop(\"constraints\",None)\n" ++
-            "x.pop(\"attack\",None)\n" ++
-            "print(json.dumps(x,ensure_ascii=False))'",
+          run := Runtime.research "context prose",
           timeout := some 60,
           env := [
             ("MR_INPUT_JSON", "{{ inputs.input_json }}"),

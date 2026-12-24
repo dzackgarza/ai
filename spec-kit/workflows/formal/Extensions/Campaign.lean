@@ -144,16 +144,7 @@ def program : Extension.Program := {
         }
       ] [],
       .shell "route-context" {
-        run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-          "x=json.loads(os.environ[\"MR_DIRECTED_JSON\"])\n" ++
-          "if x.get(\"action\") in [\"stop\",\"none\"]:\n" ++
-          "    assessment=json.loads(os.environ[\"MR_ASSESSMENT_JSON\"])\n" ++
-          "    x=json.loads(assessment[\"next_input_json\"])\n" ++
-          "    if assessment[\"decision\"]==\"external\": x[\"action\"]=\"external\"\n" ++
-          "    elif assessment[\"decision\"]==\"pause\": x[\"action\"]=\"none\"\n" ++
-          "    else:\n" ++
-          "        if x.get(\"action\") in [None,\"\",\"stop\",\"none\",\"close\"]: raise ValueError(\"A continuation requires a concrete permitted research action\")\n" ++
-          "print(json.dumps(x,ensure_ascii=False))'",
+        run := Runtime.research "context route",
         timeout := some 60,
         env := [
           ("MR_DIRECTED_JSON", "{{ steps.cycle-input.output.data.input | to_json }}"),
@@ -254,16 +245,7 @@ def program : Extension.Program := {
       ] []
     ] [],
     .shell "closure-context" {
-      run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-        "x=json.loads(os.environ[\"MR_DIRECTOR_JSON\"])\n" ++
-        "route=json.loads(os.environ[\"MR_ROUTE_JSON\"])\n" ++
-        "if route is not None and route.get(\"action\") in [\"stop\",\"none\"]: x=route\n" ++
-        "boundary=json.loads(os.environ[\"MR_BOUNDARY_JSON\"])\n" ++
-        "external=json.loads(os.environ[\"MR_EXTERNAL_JSON\"])\n" ++
-        "if boundary is not None: x=json.loads(boundary[\"continuation_json\"])\n" ++
-        "if external is not None: x=json.loads(external[\"input-json\"])\n" ++
-        "x[\"task\"]=os.environ[\"MR_TASK\"]\n" ++
-        "print(json.dumps(x,ensure_ascii=False))'",
+      run := Runtime.research "context closure",
       timeout := some 60,
       env := [
         ("MR_DIRECTOR_JSON", "{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json) }}"),

@@ -49,18 +49,7 @@ def program : Extension.Program := {
       ]
     },
     .shell "common-controls" {
-      run := "uv run --project .specify/extensions/mathematical-research python -c 'import json,os\n" ++
-        "from pathlib import Path\n" ++
-        "base=json.loads(os.environ[\"MR_BASE_JSON\"])\n" ++
-        "items=json.loads(os.environ[\"MR_ITEMS_JSON\"])\n" ++
-        "shared=json.loads(os.environ[\"MR_SHARED_MATERIALS_JSON\"])\n" ++
-        "controls=list({(m[\"path\"],m[\"kind\"]):m for m in [*base.get(\"materials\",[]),*shared] if m[\"kind\"]==\"control\"}.values())\n" ++
-        "limit=int(os.environ[\"MR_LANE_LIMIT\"])\n" ++
-        "selected=items[:limit]\n" ++
-        "for item in selected:\n" ++
-        "    item[\"materials\"]=list({(m[\"path\"],m[\"kind\"]):m for m in [*controls,*item.get(\"materials\",[])]}.values())\n" ++
-        "    if base.get(\"formal_binding\") is not None: item.setdefault(\"formal_binding\",base[\"formal_binding\"])\n" ++
-        "print(json.dumps({\"portfolio_id\":Path(os.environ[\"MR_SEED_RECEIPT\"]).parent.name,\"controls\":controls,\"items\":selected,\"retained_seed_count\":len(items)-len(selected)},ensure_ascii=False))'",
+      run := Runtime.research "context controls",
       timeout := some 60,
       env := [
         ("MR_BASE_JSON", "{{ inputs.input_json }}"),
