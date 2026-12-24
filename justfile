@@ -148,7 +148,7 @@ test-native-unit-acceptance:
     fi
     if [[ "$feature" == "specs/050-role-workspaces-and-budgets" ]]; then
         case "$tasks" in
-            T008) just _accept-050-t008 ;;
+            T008|T003|T009|T007|T004|T005|T006) just _accept-050 "$tasks" ;;
             *) printf 'No fixed acceptance for feature 050 unit %s\n' "$tasks" >&2; exit 1 ;;
         esac
         exit 0
@@ -168,7 +168,7 @@ test-native-unit-acceptance:
     esac
 
 [private]
-_accept-050-t008:
+_accept-050 task:
     #!/usr/bin/env bash
     set -euo pipefail
     log_dir=".specify/workflows/runs/$SPECKIT_GIT_RUN/acceptance"
@@ -176,7 +176,7 @@ _accept-050-t008:
     run_case() {
         local name="$1"
         shift
-        local log="$log_dir/T008-$name.log"
+        local log="$log_dir/{{task}}-$name.log"
         printf 'command:' > "$log"
         printf ' %q' "$@" >> "$log"
         printf '\nstart: %s\n' "$(date -Iseconds)" >> "$log"
@@ -186,12 +186,45 @@ _accept-050-t008:
         cat "$log"
         [[ "$status" == 0 ]] || exit "$status"
     }
-    run_case workflow-definitions just check-workflow-definitions
-    run_case waits-until-published just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_waits_until_published
-    run_case later-unit-does-not-stop-first just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first
-    run_case unknown-waits-and-is-named just test-task-bound-commits TaskBoundCommitTest.test_unknown_foreign_prerequisite_waits_and_is_named
-    run_case without-network just test-task-bound-commits TaskBoundCommitTest.test_foreign_prerequisite_without_network
-    run_case invalid-prerequisite-stops-publication just test-task-bound-commits TaskBoundCommitTest.test_invalid_prerequisite_stops_task_publication
+    bound() { run_case "$1" just test-task-bound-commits "TaskBoundCommitTest.test_$1"; }
+    case "{{task}}" in
+        T008)
+            run_case workflow-definitions just check-workflow-definitions
+            bound foreign_prerequisite_waits_until_published
+            bound foreign_prerequisite_of_a_later_unit_does_not_stop_the_first
+            bound unknown_foreign_prerequisite_waits_and_is_named
+            bound foreign_prerequisite_without_network
+            bound invalid_prerequisite_stops_task_publication ;;
+        T003)
+            run_case workflow-definitions just check-workflow-definitions
+            bound bound_unit_over_its_budget_is_visible
+            bound blocked_time_is_not_used
+            bound idle_time_is_not_used
+            bound landed_unit_carries_its_hours ;;
+        T009)
+            run_case workflow-definitions just check-workflow-definitions
+            bound overrun_milestone_is_planned_again
+            bound milestones_of_two_features_are_counted_apart ;;
+        T007)
+            run_case workflow-definitions just check-workflow-definitions
+            run_case budget-report just test-file scripts/tests/test_budget_report.py
+            run_case milestone just _accept-050-v1-1a ;;
+        T004)
+            run_case roles just test-file spec-kit/workflows/test_roles.py
+            run_case materialise python3 spec-kit/workflows/roles.py materialise --role core --task T197 --root /tmp/ws
+            run_case check python3 spec-kit/workflows/roles.py check --role core --root /tmp/ws ;;
+        T005)
+            run_case role-diff just test-file spec-kit/workflows/test_role_diff.py
+            run_case workflow-definitions just check-workflow-definitions
+            bound native_commit_checks_the_role
+            run_case cas-dsl-range python3 spec-kit/workflows/check_role_diff.py -C "$HOME/ws/integration/cas-dsl" --range HEAD~3..HEAD ;;
+        T006)
+            run_case apply python3 spec-kit/workflows/protect.py apply
+            run_case check python3 spec-kit/workflows/protect.py check
+            run_case probe python3 spec-kit/workflows/protect.py probe cas-dsl
+            run_case milestone just _accept-050-v1-1b ;;
+        *) printf 'No fixed acceptance for feature 050 unit %s\n' "{{task}}" >&2; exit 1 ;;
+    esac
 
 [private]
 _accept-000-t004:

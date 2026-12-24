@@ -6,7 +6,7 @@ The tasks below are the authority for the work of this feature. The first list w
 ## Milestone v1.1p: A unit binds while another waits for a task of another repository
 Deliverable: speckit-flow binds the units of a checkout whose task lists name tasks of other repositories; a unit whose prerequisite is not checked on main there waits and is named, and the other units are not stopped.
 Inspect: in a clone of lean-categories at main, speckit-flow start specs/010-public-api-functorial-transport:T040 goes on to its next stage, and speckit-flow start specs/010-public-api-functorial-transport:T024 names dzackgarza/ai-review-ci#589:T009 while that box is empty on ai-review-ci main; neither prints local providers. A person sees from the named prerequisite which repository must publish first
-Acceptance: just _accept-050-t008
+Acceptance: just _accept-050 T008
 
 ### Unit 1: T008
 Paths: spec-kit/workflows/formal/Tasks.lean, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitOrder.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
@@ -50,7 +50,7 @@ Budget: 4h
     acceptance = "```console\n$ just generate-workflows && just install-speckit-flow && just check-workflow-definitions; echo $?\n...\n0\n$ just test-task-bound-commits TaskBoundCommitTest.test_overrun_milestone_is_planned_again\n...\nOK\n$ just test-task-bound-commits TaskBoundCommitTest.test_milestones_of_two_features_are_counted_apart\n...\nOK\n```"
 
 ### Unit 4: T007
-Paths: spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_budget_report.py, dotfiles/systemd/budget-watch.service, dotfiles/systemd/budget-watch.timer, justfile, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
+Paths: spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_budget_report.py, scripts/tests/github_api.py, scripts/tests/github/**, dotfiles/systemd/budget-watch.service, dotfiles/systemd/budget-watch.timer, justfile, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T007 id = "T007"
     order = 3
