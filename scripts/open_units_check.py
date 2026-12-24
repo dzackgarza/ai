@@ -552,7 +552,7 @@ def main() -> None:
     parser.add_argument("tasks", nargs="*", metavar="TASK", help="NUMBER/TASK, such as 005/T693")
     parser.add_argument("--gate", help="the repository's complete check")
     parser.add_argument("--base", help="the commit of main that the landing started from")
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()  # Python 3.12 takes no TASK after an option otherwise
     if git("status", "--porcelain", "--untracked-files=no").stdout:
         sys.exit("The checkout has changes; run this in a clean one.")
     units = read_units(Path("."))
