@@ -3,3 +3,4 @@
 {"unit": "051/T005", "at": "2026-12-24T19:40:03Z", "what": "candidate", "sha": "79d6288f2904f1691100a6ce1d2479392bfc8039"}
 {"unit": "051/T005", "at": "2026-12-24T19:40:03Z", "what": "checking", "sha": "79d6288f2904f1691100a6ce1d2479392bfc8039", "run": "check-1798141281261"}
 {"unit": "051/T005", "at": "2026-12-24T19:49:18Z", "what": "failed", "sha": "79d6288f2904f1691100a6ce1d2479392bfc8039", "output": "An added line avoids the kernel's check or runs a program:\n  IO.ofExcept (stamp out.stdout)"}
+{"unit": "051/T005", "at": "2026-12-24T19:49:18Z", "what": "writing", "sha": "79d6288f2904f1691100a6ce1d2479392bfc8039", "slot": "lane-1"}
