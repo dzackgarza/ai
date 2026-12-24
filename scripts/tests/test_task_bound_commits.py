@@ -14,6 +14,20 @@ from github_api import GITHUB, GitHubGraphQL
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
+NEXT_UNIT_REFUSAL = (
+    "no matching valid commission admits owner-sdd for {issue}. "
+    "Continue with speckit-flow start --workflow systemic-investigation {issue}."
+)
+ROUTE_INPUTS = (
+    "intake_result",
+    "authorization_result",
+    "product_ideation_result",
+    "interaction_design_result",
+    "product_design_review_result",
+    "revise_spec_result",
+    "specification_review_result",
+    "analyze_result",
+)
 TO_EXECUTE = (
     "analyze",
     "implement",
@@ -376,7 +390,16 @@ class TaskBoundCommitTest(unittest.TestCase):
             "analyze_result": "consistent",
             **overrides,
         }
-        started = subprocess.run(
+        started = self.workflow_run(repository, inputs)
+        self.assertEqual(started.returncode, 0, started.stderr + started.stdout)
+        return (
+            self.workspace
+            / ".specify/workflows/runs"
+            / json.loads(started.stdout)["run_id"]
+        )
+
+    def workflow_run(self, repository, inputs):
+        return subprocess.run(
             [
                 "specify",
                 "workflow",
@@ -390,12 +413,6 @@ class TaskBoundCommitTest(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=30,
-        )
-        self.assertEqual(started.returncode, 0, started.stderr + started.stdout)
-        return (
-            self.workspace
-            / ".specify/workflows/runs"
-            / json.loads(started.stdout)["run_id"]
         )
 
     def issue_for_feature(self, feature):
@@ -1619,43 +1636,83 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(unit["tasks"], ["T001"])
         self.assertIn("returned", unit)
 
-    def test_commissioned_scope_binds_returned_unit_of_unscoped_run(self):
-        feature = "specs/012-returned-commissioned"
+    def plan_unscoped_feature(self, feature, rows):
         path = self.workspace / feature / "tasks.md"
         path.parent.mkdir()
-        path.write_text(
-            task_document(
-                202,
-                [
-                    ("T000", "x", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
-                    ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
-                ],
-            )
-        )
+        path.write_text(task_document(202, rows))
         self.env["SPECKIT_TRIVIAL"] = "1"
         self.git("add", str(path))
-        self.git("commit", "-qm", "Plan the commissioned-return feature")
+        self.git("commit", "-qm", f"Plan {feature}")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
-        run = self.native_run(feature)
-        self.commission_for_feature(feature, tasks=("T000",))
-        refused, _ = self.flow("bind", run.name)
-        self.assertEqual(refused.returncode, 1, refused.stdout)
-        self.assertFalse((run / "binding.json").exists())
-        returned = (
+        return path
+
+    def insert_unit(self, path, task, number, before):
+        text = path.read_text()
+        at = text.index(f"### Unit 2: {before}")
+        order = int(re.search(rf'id = "{before}"\n    order = (\d+)', text)[1])
+        addition = (
             task_document(
-                202, [("T010", " ", "ahead/**", ["T000"], "Correct ahead.txt", "Read it")]
+                202, [(task, " ", "ahead/**", ["T000"], f"Correct by {task}", "Read it")]
             )
             .split("<!-- itree-task-document:v1:start -->\n", 1)[1]
             .split("<!-- itree-task-document:v1:end", 1)[0]
-            .replace("### Unit 1: T010", "### Unit 3: T010")
-            .replace("order = 0", "order = 1")
+            .replace(f"### Unit 1: {task}", f"### Unit {number}: {task}")
+            .replace("order = 0", f"order = {order}")
         )
-        later = path.read_text().index("### Unit 2: T009")
-        text = path.read_text()
-        path.write_text(
-            text[:later] + returned + text[later:].replace("order = 1", "order = 2")
+        later = re.sub(
+            r"(?m)^    order = (\d+)$",
+            lambda match: f"    order = {int(match[1]) + 1}",
+            text[at:],
         )
+        path.write_text(text[:at] + addition + later)
+
+    def reach_execute_after(self, run, verdicts):
+        for verdict in verdicts:
+            result, state = self.flow("next", run.name)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            result, state = self.flow(
+                "advance", run.name, state["occurrence_id"], verdict
+            )
+            self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+
+    def refused_bind(self, run):
+        refused, _ = self.flow("bind", run.name)
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertFalse((run / "binding.json").exists())
+        return refused.stderr
+
+    def issue_run(self, feature, issue, tasks):
+        self.commission(issue, feature=feature, tasks=tasks)
+        inputs = dict(zip(ROUTE_INPUTS, TO_EXECUTE))
+        started = self.workflow_run(REPOSITORY, {"work_unit": issue, **inputs})
+        self.assertEqual(started.returncode, 1, started.stdout)
+        run = self.workspace / ".specify/workflows/runs" / json.loads(started.stdout)["run_id"]
+        bound, unit = self.flow("bind", run.name, "--feature", feature)
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("execute", state["gate"]["step_id"].split(":"), state)
+        return run, bound, unit
+
+    def test_review_return_binds_under_commissioned_scope_of_issue_run(self):
+        feature = "specs/012-returned-commissioned"
+        issue = "dzackgarza/fixture#202"
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
+        )
+        run, bound, unit = self.issue_run(feature, issue, ("T000",))
+        self.assertEqual(bound.returncode, 0, bound.stderr)
+        self.assertEqual(unit["tasks"], ["T000"])
+        self.land(run, feature, "T000", "executed")
+        self.reach_execute_after(run, ["converged", "tasks_appended"])
+        next_unit = NEXT_UNIT_REFUSAL.format(issue=issue)
+        self.assertIn(next_unit, self.refused_bind(run))
+        self.insert_unit(path, "T010", 3, "T009")
         result, unit = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(unit["tasks"], ["T010"])
@@ -1664,12 +1721,51 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn(
             "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
         )
-        result, state = self.flow("next", run.name)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        if "execute" in state["gate"]["step_id"].split(":"):
-            refused, _ = self.flow("bind", run.name)
-            self.assertEqual(refused.returncode, 1, refused.stdout)
-            self.assertFalse((run / "binding.json").exists())
+        self.reach_execute_after(run, ["tasks_appended"])
+        self.assertIn(next_unit, self.refused_bind(run))
+        self.insert_unit(path, "T011", 4, "T009")
+        self.assertIn(next_unit, self.refused_bind(run))
+
+    def test_insertion_while_a_commissioned_task_is_unchecked_stays_refused(self):
+        feature = "specs/013-unreturned-commissioned"
+        issue = "dzackgarza/fixture#202"
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T001", " ", "first/**", [], "Write first.txt", "Read first.txt"),
+                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
+        )
+        run, bound, unit = self.issue_run(feature, issue, ("T000", "T001"))
+        self.assertEqual(bound.returncode, 0, bound.stderr)
+        self.assertEqual(unit["tasks"], ["T000"])
+        self.land(run, feature, "T000", "executed")
+        self.insert_unit(path, "T010", 4, "T001")
+        refusal = NEXT_UNIT_REFUSAL.format(issue=issue)
+        self.assertIn(refusal, self.refused_bind(run))
+        self.reach_execute_after(run, ["converged", "tasks_appended"])
+        self.assertIn(refusal, self.refused_bind(run))
+
+    def test_return_of_another_run_admits_no_insertion(self):
+        feature = "specs/014-return-of-another-run"
+        issue = "dzackgarza/fixture#202"
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
+        )
+        run, bound, unit = self.issue_run(feature, issue, ("T000",))
+        self.assertEqual(bound.returncode, 0, bound.stderr)
+        self.land(run, feature, "T000", "executed")
+        self.reach_execute_after(run, ["converged", "tasks_appended"])
+        self.insert_unit(path, "T010", 3, "T009")
+        second, bound, _ = self.issue_run(feature, issue, ("T000",))
+        self.assertEqual(bound.returncode, 1, bound.stdout)
+        self.assertIn(NEXT_UNIT_REFUSAL.format(issue=issue), bound.stderr)
+        self.assertFalse((second / "binding.json").exists())
 
     def test_returned_unit_precedes_unfinished_units(self):
         feature = "specs/011-returned-ahead"
