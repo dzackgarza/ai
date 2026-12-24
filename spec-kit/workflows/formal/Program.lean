@@ -154,10 +154,11 @@ def accountCycle (root : System.FilePath) : IO UInt32 := do
     let snapshot := root / "openmath-lanes.json"
     let advanced ← match ← Collect.history root "openmath-lanes.json" with
       | last :: _ => do
-        let before ← Monitor.read (← Orchestrator.load (last / "openmath-lanes.json"))
-        let after ← Monitor.read (← Orchestrator.load snapshot)
-        pure !(Monitor.stalled before after)
-      | [] => pure true
+        let before ← Orchestrator.load (last / "openmath-lanes.json")
+        let after ← Orchestrator.load snapshot
+        let both := fun (lane : Monitor.Lane) => (Monitor.readTwice before after).contains lane.project
+        pure !(Monitor.stalled ((← Monitor.read before).filter both) ((← Monitor.read after).filter both))
+      | [] => pure false
     if let .error stall := Cycle.conclude advanced input then
       IO.eprintln stall
       return 1

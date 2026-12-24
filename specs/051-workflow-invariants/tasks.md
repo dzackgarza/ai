@@ -194,7 +194,7 @@ Budget: 2h
 Paths: scripts/tests/test_unread_runs_are_no_progress.py, spec-kit/workflows/formal/Monitor.lean, spec-kit/workflows/formal/Program.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T015 id = "T015"
+- [x] T015 id = "T015"
     order = 14
     prerequisites = []
     requirements = ["R1"]
