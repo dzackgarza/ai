@@ -45,11 +45,6 @@ MODIFIER = r"(?:@\[[^\]]*\]\s*|noncomputable\s+|protected\s+|private\s+)*"
 START = re.compile(rf"^(?:{MODIFIER}{KEYWORD}\b|/--)", re.MULTILINE)
 HEAD = re.compile(rf"(?:/--.*?-/\s*)?{MODIFIER}({KEYWORD})\b[ \t]*(?:([^\s:({{\[⦃]+))?", re.DOTALL)
 OPEN_FIELD = re.compile(r":=[ \t]*_[ \t]*(--[^\n]*)?$", re.MULTILINE)
-COPYRIGHT = """/-
-Copyright (c) 2026 Dzack Garza. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
--/
-"""
 ASK = """
 open Lean Meta Elab Command in
 run_cmd do
@@ -330,7 +325,7 @@ def folded(text: str) -> str:
 
 
 def lean_file(ctx: dict, imports: list[str], about: str, body: list[Declaration], says: dict) -> str:
-    text = COPYRIGHT + "module\n\n" + "".join(f"public import {m}\n" for m in imports)
+    text = "module\n\n" + "".join(f"public import {m}\n" for m in imports)
     text += f"\n@[expose] public section\n\n/-!\n{about.partition(chr(10))[0]}\n\n{textwrap.fill(about.partition(chr(10))[2].strip(), 98, break_on_hyphens=False)}\n-/\n\nnamespace {ctx['namespace']}\n\n"
     text += preamble(ctx) + "\n\n" if preamble(ctx) else ""
     for d in body:
