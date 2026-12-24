@@ -211,7 +211,7 @@
     "statement-construction.yml":
       "7ae60481642ebf866d70384fbf4e9a524f48ab6bd8be5503b410541e66135536",
     "systemic-investigation.yml":
-      "f477f9c6792da37bfd0e3c999d0b3f97a2c46ffeb6f63368eec9c968e701f3ef",
+      "babf1e4c5f8ec8ba30f04d1cf07d749a7caacb65a3c9976a142d7538b10bf538",
     "workflow-design.yml":
       "3d06aca2f083577e7c597c95959d26676e2e02a0253807d7bdb4099949662bfb",
     "writing.yml":
@@ -279,7 +279,7 @@
     "Definitions/StatementConstruction.lean":
       "807dbe43b0fc969bdce366806480c73bd5ef97f569969d8010016ad992e7a573",
     "Definitions/SystemicInvestigation.lean":
-      "48eff99b36bf5ac7c8d912e32fd5334717bf7738c31e97f2684a72684311b2e3",
+      "b6b87c7f46ccb9b14d034a91c1f42ef226892ba042bb9e12e36091ba9df98590",
     "Definitions/WorkflowDesign.lean":
       "b32a63192458b6bbbb64dfe6adb7b6a0394803a54e756cd68e245224f321ba76",
     "Definitions/Writing.lean":
