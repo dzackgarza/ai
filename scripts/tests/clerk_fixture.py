@@ -1,7 +1,7 @@
 """A register, a clerk and a reviewer for one test, with a key of its own.
 
 The program under test is `flow-fixture`: the same modules as `flow`, with the register and the key
-of the directory in CLERK_FIXTURE. The published program has no such choice.
+of the directory in CLERK_FIXTURE. The published program has no such choice. `just test-file` builds it.
 """
 
 import base64
@@ -35,10 +35,6 @@ else:
 done = subprocess.run([BINARY, "fixture", "reviewer", "review"], input=json.dumps(form), text=True)
 sys.exit(done.returncode)
 """
-
-
-def build():
-    subprocess.run(["lake", "build", "flow-fixture"], cwd=FORMAL, check=True, capture_output=True)
 
 
 def establish(place):

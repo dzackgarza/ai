@@ -140,6 +140,22 @@ def seal(order, decision):
     return sealed
 
 
+def own_home(home):
+    """A home directory whose ~/ai is this checkout. The workflow calls the program in ~/ai, so with the
+    home of the machine a test fails where that directory is missing and judges another version where it is not."""
+    home.mkdir()
+    (home / "ai").symlink_to(REPOSITORY)
+    return {
+        "HOME": str(home),
+        "UV_CACHE_DIR": subprocess.check_output(
+            ["uv", "cache", "dir"], text=True
+        ).strip(),
+        "UV_PYTHON_INSTALL_DIR": os.environ.get(
+            "UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")
+        ),
+    }
+
+
 class SystemicInvestigationTest(unittest.TestCase):
     def test_existing_delivery_verifies_remote_default_ancestry(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -844,6 +860,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             )
             env = {
                 **os.environ,
+                **own_home(Path(directory) / "home"),
                 "SPECIFY_INIT_DIR": str(workspace),
                 "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
             }
@@ -938,6 +955,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             )
             env = {
                 **os.environ,
+                **own_home(Path(directory) / "home"),
                 "SPECIFY_INIT_DIR": str(workspace),
                 "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
             }
