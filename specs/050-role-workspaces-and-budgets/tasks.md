@@ -25,11 +25,23 @@ Deliverable: A command that prints the planned and used hours of every milestone
 Inspect: speckit-flow budget ~/ws/*/* prints one row for each milestone and each bound unit; git log -1 --format=%B of a landed unit shows its Spec-Kit-Budget trailer; systemctl --user list-timers budget-watch.timer shows the next run. A person sees from the planned and the used hours which milestone must be split or replanned
 Acceptance: just _accept-050-v1-1a
 
+### Unit 8: T010
+Paths: specs/050-role-workspaces-and-budgets/debt.md, specs/050-role-workspaces-and-budgets/tasks.md
+Budget: 1h
+- [x] T010 id = "T010"
+    order = 1
+    prerequisites = ["T008"]
+    requirements = []
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Record the findings D1, D2 and D3 of contribution review 1 of run 5903f907 (T008) at their owners in debt.md. Role: correction. Agent: frontier. Proves: each finding that the review did not hold has an owner."
+    acceptance = "```console\n$ grep -c 'Contribution review 1 (run 5903f907)' specs/050-role-workspaces-and-budgets/debt.md\n3\n```"
+
 ### Unit 2: T003
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/SpeckitLanes.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T003 id = "T003"
-    order = 1
+    order = 2
     prerequisites = []
     requirements = ["FR-001", "FR-002", "SC-001"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -41,7 +53,7 @@ Budget: 4h
 Paths: spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T009 id = "T009"
-    order = 2
+    order = 3
     prerequisites = ["T003"]
     requirements = ["FR-003", "FR-014"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -53,7 +65,7 @@ Budget: 4h
 Paths: spec-kit/workflows/formal/SpeckitStart.lean, spec-kit/workflows/formal/SpeckitMain.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_budget_report.py, scripts/tests/github_api.py, scripts/tests/github/**, dotfiles/systemd/budget-watch.service, dotfiles/systemd/budget-watch.timer, justfile, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T007 id = "T007"
-    order = 3
+    order = 4
     prerequisites = ["T009"]
     requirements = ["FR-004", "FR-005", "SC-001", "SC-002"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -70,7 +82,7 @@ Acceptance: just _accept-050-v1-1b
 Paths: spec-kit/workflows/roles.py, spec-kit/workflows/roles.toml, spec-kit/workflows/test_roles.py, docs/roles/*.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T004 id = "T004"
-    order = 4
+    order = 5
     prerequisites = []
     requirements = ["FR-006", "FR-007", "FR-008", "SC-003"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -82,7 +94,7 @@ Budget: 4h
 Paths: spec-kit/workflows/check_role_diff.py, spec-kit/workflows/test_role_diff.py, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, scripts/tests/test_task_bound_commits.py, spec-kit/workflows/README.md, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
 - [ ] T005 id = "T005"
-    order = 5
+    order = 6
     prerequisites = ["T004"]
     requirements = ["FR-009", "FR-010", "SC-004"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
@@ -94,7 +106,7 @@ Budget: 4h
 Paths: spec-kit/workflows/protect.py, spec-kit/workflows/protect.toml, spec-kit/workflows/test_protect.py, justfile, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 3h
 - [ ] T006 id = "T006"
-    order = 6
+    order = 7
     prerequisites = ["T004"]
     requirements = ["FR-011", "SC-005"]
     evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
