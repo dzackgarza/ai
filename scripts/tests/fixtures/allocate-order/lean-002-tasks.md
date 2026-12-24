@@ -40,4 +40,4 @@ of their definition-bearing tasks; tier-1 and independent source review still ap
 | Band | Owning feature | Task IDs in selection order |
 | --- | --- | --- |
 | Groundwork | [001](../001-catalogue-inputs-for-the-cas/tasks.md) | T001–T003, T084, T364, T342–T361, T362, T363, T088 |
-| Definitions | [005](../005-catalogue-foundation-and-release/tasks.md) | T001–T018 |
+| Definitions | [005](../005-catalogue-foundation-and-release/tasks.md) | T001–T026 |

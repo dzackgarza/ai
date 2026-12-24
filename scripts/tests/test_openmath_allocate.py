@@ -777,6 +777,23 @@ class AllocateTest(unittest.TestCase):
             )
         )
         self.answer("itree", ["next", leaf, "--json"], selected)
+        comments = self.home / "leaf-comments.ndjson"
+        comments.write_text(
+            json.dumps(
+                {
+                    "html_url": f"https://github.com/{leaf}/issues/1#issuecomment-1",
+                    "created_at": "2026-12-01T00:00:00Z",
+                    "body": "### Independent planning review — ACCEPT\n\n"
+                    "Reviewed revision: `363ba47a39d73fa9a707e04c88dfbbdb41f957c6`\n\nDomain: `research-contract`\n",
+                }
+            )
+            + "\n"
+        )
+        self.answer(
+            "gh",
+            ["api", "--paginate", f"repos/{leaf}/issues/1/comments", "--jq", ".[] | {html_url, created_at, body}"],
+            comments,
+        )
         self.allocate()
         entries = self.allocations()
         for repository in (lean, leaf):
