@@ -160,7 +160,7 @@ Differences from the Python program: JSON output has sorted keys; an uncaught fa
 
 ## Embedded programs
 
-Phase 6 moves each Python program that a definition holds as a string to a `flow` command. Moved: the two compiler checks of `disk-repair` (`flow disk compilers PHASE RUN`; `Disk.kept_compilers` proves that an accepted second check found each compiler of the first), the authority step of `systemic-investigation` (`flow investigation authority RUN_DIRECTORY`). The count of the programs that remain is `rg -c PYTHON Definitions`.
+Phase 6 moves each Python program that a definition holds as a string to a `flow` command. Moved: the two compiler checks of `disk-repair` (`flow disk compilers PHASE RUN`; `Disk.kept_compilers` proves that an accepted second check found each compiler of the first), the authority step of `systemic-investigation` (`flow investigation authority RUN_DIRECTORY`). The six programs of `workflow-design` (`Design.lean`, `flow design authority|document|proposal|installed`); the command reads an installed definition through `yq -o=json` and gives the planned decision as JSON text, and `Design.studied_specs` proves that an accepted work unit names a feature under `specs/`. The count of the programs that remain is `rg -c PYTHON Definitions`.
 
 ## Frozen runs
 

@@ -9,6 +9,7 @@ import Reap
 import Driver
 import Stage
 import SpeckitMain
+import Design
 import Cycle
 import Disk
 import Hourly
@@ -142,6 +143,7 @@ def main : List String → IO UInt32
       return 0
   | ["account-cycle", root] => OpenMath.Flow.accountCycle root
   | "disk" :: arguments => OpenMath.Disk.main arguments
+  | "design" :: arguments => OpenMath.Design.main arguments
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments

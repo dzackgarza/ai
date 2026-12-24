@@ -64,21 +64,7 @@ steps:
     output_format: json
     env:
       RUN: '{{ context.run_id }}'
-    run: |-
-      python3 - <<'PYTHON'
-      import json, os
-      from pathlib import Path
-      run = Path('.specify/workflows/runs') / os.environ['RUN']
-      request = (run / "request.md").read_text().strip()
-      rules = (Path.home() / "ai/opencode/skills/procedure-enforcement/SKILL.md").read_text()
-      constitution = Path(".specify/memory/constitution.md").read_text()
-      def section(source, heading):
-          start = source.index(heading)
-          return source[start:].split("\n## ", 1)[0].strip()
-      if not request:
-          raise SystemExit("Record the original request, starting revision and corrections")
-      print(json.dumps(dict(request=request, recovery=section(rules, "## Repair procedure"), validation=section(rules, "## Validation checklist"), principles=section(constitution, "## Core Principles"))))
-      PYTHON
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design authority "$RUN"'
   - id: observe
     type: gate
     verdict_input: observe_result
@@ -116,23 +102,7 @@ steps:
     env:
       DOCUMENT: research.md
       RUN: '{{ context.run_id }}'
-    run: |-
-      python3 - <<'PYTHON'
-      import json, os
-      from pathlib import Path
-      run = Path('.specify/workflows/runs') / os.environ['RUN']
-      import subprocess
-      unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
-      prefix, feature, intervention = unit.split(":", 2)
-      if prefix != "design" or not intervention.strip() or not feature.startswith("specs/") or ".." in Path(feature).parts:
-          raise SystemExit("Use design:specs/FEATURE:INTERVENTION for the process under study")
-      path = Path(feature) / os.environ["DOCUMENT"]
-      rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-      content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
-      if not content.strip() or content != path.read_text():
-          raise SystemExit(f"Commit the current {path} before continuing")
-      print(json.dumps(dict(path=str(path), revision=rev, content=content)))
-      PYTHON
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
   - id: diagnose
     type: gate
     verdict_input: diagnose_result
@@ -170,23 +140,7 @@ steps:
     env:
       DOCUMENT: spec.md
       RUN: '{{ context.run_id }}'
-    run: |-
-      python3 - <<'PYTHON'
-      import json, os
-      from pathlib import Path
-      run = Path('.specify/workflows/runs') / os.environ['RUN']
-      import subprocess
-      unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
-      prefix, feature, intervention = unit.split(":", 2)
-      if prefix != "design" or not intervention.strip() or not feature.startswith("specs/") or ".." in Path(feature).parts:
-          raise SystemExit("Use design:specs/FEATURE:INTERVENTION for the process under study")
-      path = Path(feature) / os.environ["DOCUMENT"]
-      rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-      content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
-      if not content.strip() or content != path.read_text():
-          raise SystemExit(f"Commit the current {path} before continuing")
-      print(json.dumps(dict(path=str(path), revision=rev, content=content)))
-      PYTHON
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
   - id: plan
     type: gate
     verdict_input: plan_result
@@ -231,48 +185,7 @@ steps:
       DOCUMENT: plan.md
       RESEARCH: '{{ steps.observations.output.data.path }}'
       RUN: '{{ context.run_id }}'
-    run: |-
-      python3 - <<'PYTHON'
-      import json, os
-      from pathlib import Path
-      run = Path('.specify/workflows/runs') / os.environ['RUN']
-      import subprocess
-      unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
-      prefix, feature, intervention = unit.split(":", 2)
-      if prefix != "design" or not intervention.strip() or not feature.startswith("specs/") or ".." in Path(feature).parts:
-          raise SystemExit("Use design:specs/FEATURE:INTERVENTION for the process under study")
-      path = Path(feature) / os.environ["DOCUMENT"]
-      rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-      content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
-      if not content.strip() or content != path.read_text():
-          raise SystemExit(f"Commit the current {path} before continuing")
-      import re
-      findings = re.findall(r"^Finding: (\S+)$", (run / "work.md").read_text(), re.M)
-      research = Path(os.environ["RESEARCH"]).read_text()
-      if not findings or any(not re.search(r"(?<!\w)" + re.escape(item) + r"(?!\w)", source) for item in findings for source in (research, content)):
-          raise SystemExit("Cite the same finding IDs in the observations, plan and decision")
-      notes = (run / "work.md").read_text()
-      name, = re.findall(r"^Workflow: ([a-z0-9-]+)$", notes, re.M)
-      decision, = re.findall(r"^Decision: ([A-Za-z0-9_-]+)$", notes, re.M)
-      import hashlib, yaml
-      definition = Path.home() / "ai/spec-kit/workflows" / (name + ".yml")
-      def decision_text():
-          if not definition.is_file():
-              return ""
-          workflow = yaml.safe_load(definition.read_text())
-          if workflow["workflow"]["id"] != name:
-              raise SystemExit("The installed workflow ID differs from the assignment")
-          pending = list(workflow["steps"])
-          while pending:
-              step = pending.pop()
-              if step["id"] == decision:
-                  return yaml.safe_dump({k: v for k, v in step.items() if k not in ("steps", "then", "else")}, allow_unicode=True, width=100)
-              for branch in ("steps", "then", "else"):
-                  pending.extend(step.get(branch, []))
-          return ""
-      before = decision_text()
-      print(json.dumps(dict(path=str(path), revision=rev, content=content, findings=findings, name=name, decision=decision, before=before, digest=hashlib.sha256(before.encode()).hexdigest())))
-      PYTHON
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design proposal "$RUN" "$DOCUMENT" "$RESEARCH"'
   - id: change-procedure
     type: if
     condition: '{{ steps.plan.output.choice == ''change'' }}'
@@ -333,35 +246,8 @@ steps:
         NAME: '{{ steps.proposal.output.data.name }}'
         ROUTE: '{{ steps.plan.output.choice }}'
         RUN: '{{ context.run_id }}'
-      run: |-
-        python3 - <<'PYTHON'
-        import json, os
-        from pathlib import Path
-        name, decision = os.environ["NAME"], os.environ["DECISION"]
-        import hashlib, yaml
-        definition = Path.home() / "ai/spec-kit/workflows" / (name + ".yml")
-        def decision_text():
-            if not definition.is_file():
-                return ""
-            workflow = yaml.safe_load(definition.read_text())
-            if workflow["workflow"]["id"] != name:
-                raise SystemExit("The installed workflow ID differs from the assignment")
-            pending = list(workflow["steps"])
-            while pending:
-                step = pending.pop()
-                if step["id"] == decision:
-                    return yaml.safe_dump({k: v for k, v in step.items() if k not in ("steps", "then", "else")}, allow_unicode=True, width=100)
-                for branch in ("steps", "then", "else"):
-                    pending.extend(step.get(branch, []))
-            return ""
-        after = decision_text()
-        if not after:
-            raise SystemExit("Install the planned decision before resuming")
-        changed = hashlib.sha256(after.encode()).hexdigest() != os.environ["DIGEST"]
-        if os.environ["ROUTE"] == "change" and not changed:
-            raise SystemExit("The planned decision is unchanged. Deliver the workflow change and resume this check")
-        print(json.dumps(dict(name=name, decision=decision, after=after, sha256=hashlib.sha256(definition.read_bytes()).hexdigest())))
-        PYTHON
+      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design installed "$NAME" "$DECISION" "$DIGEST"
+        "$ROUTE"'
     - id: evaluate
       type: gate
       verdict_input: evaluate_result
@@ -406,23 +292,7 @@ steps:
       env:
         DOCUMENT: research.md
         RUN: '{{ context.run_id }}'
-      run: |-
-        python3 - <<'PYTHON'
-        import json, os
-        from pathlib import Path
-        run = Path('.specify/workflows/runs') / os.environ['RUN']
-        import subprocess
-        unit = json.loads((run / "state.json").read_text())["inputs"]["work_unit"]
-        prefix, feature, intervention = unit.split(":", 2)
-        if prefix != "design" or not intervention.strip() or not feature.startswith("specs/") or ".." in Path(feature).parts:
-            raise SystemExit("Use design:specs/FEATURE:INTERVENTION for the process under study")
-        path = Path(feature) / os.environ["DOCUMENT"]
-        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        content = subprocess.check_output(["git", "show", f"{rev}:{path}"], text=True)
-        if not content.strip() or content != path.read_text():
-            raise SystemExit(f"Commit the current {path} before continuing")
-        print(json.dumps(dict(path=str(path), revision=rev, content=content)))
-        PYTHON
+      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" design document "$RUN" "$DOCUMENT"'
   id: design
   type: do-while
   condition: '{{ (steps.plan.output.choice == ''change'' and steps.implement.output.choice == ''replan'') or steps.evaluate.output.choice
