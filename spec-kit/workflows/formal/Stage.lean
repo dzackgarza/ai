@@ -1945,35 +1945,13 @@ def run (arguments : List String) : IO UInt32 := do
       else s!"'{named}' is not a valid Operation"))
   return 0
 
-def claimOf (data : Json) : Claim :=
-  let optional := fun (name : String) => match get data name with
-    | .str value => some value
-    | _ => none
-  { workflow := text (get data "workflow"), identity := text (get data "identity"), feature := optional "feature",
-    tasks := Reap.names (get data "tasks"), run := optional "run_id" }
-
-def maybe (value : Option String) : Json := (value.map Json.str).getD .null
-
 def answer (name : String) (data : Json) : IO Json := do
   match name with
-  | "remote-slug" => return .str (remoteSlug (text (get data "url")))
-  | "derived-issue" => return maybe (← derivedIssue (text (get data "identity")) (claimOf data).feature)
-  | "commission-matches" =>
-    let derived := match get data "derived" with
-      | .str value => some value
-      | _ => none
-    return .bool (← matching (← here) (get data "commission") (claimOf data) derived none)
-  | "find-commission" =>
-    let found ← findMatching true (claimOf data)
-    return .arr #[found.closed.getD .null, toJson found.unsealed, toJson found.occupied]
-  | "require-commission" => requireCommission true (claimOf data) (text (get data "attempted"))
   | "task-documents" =>
     let optional := fun (name : String) => match get data name with
       | .str value => some value
       | _ => none
     taskDocuments (text (get data "revision")) (optional "wanted") (optional "candidate")
-  | "tick" => return .str (tick (text (get data "text")) (Reap.names (get data "tasks")) (text (get data "mark")))
-  | "returned-unit" => return Json.mkObj (← returnedUnit (text (get data "head")) (text (get data "candidate")))
   | other => throw (IO.userError s!"Unknown stage reading {other}")
 
 def read (name : String) : IO UInt32 := do

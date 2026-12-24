@@ -8,6 +8,7 @@ import Occurrence
 import Reap
 import Driver
 import Stage
+import SpeckitMain
 import Cycle
 import Disk
 import Hourly
@@ -150,6 +151,7 @@ def main : List String → IO UInt32
   | "reap" :: arguments => OpenMath.Reap.main arguments
   | "driver" :: arguments => OpenMath.Driver.main arguments
   | "stage" :: arguments => OpenMath.Stage.main arguments
+  | "speckit" :: arguments => OpenMath.Speckit.main arguments
   | _ => do
     IO.eprintln "usage: flow decide NAME | flow account-cycle RUN"
     return 2

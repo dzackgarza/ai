@@ -1,7 +1,7 @@
 {
   "adapters": {
     "scripts/openmath-cycle-reap": "a34a79775e60a806fdc95cf0b8cdc27afec1a2340c707cb939a102f723173b11",
-    "scripts/speckit-flow": "9fc006fc1c67a5566799c76d43fe9e95288aee1543808b873814747555c892f7",
+    "scripts/speckit-flow": "f13233a42b1db9c6a6f838f18eaa4f1e708cbda48c04f561346934ab4fa5eff5",
     "spec-kit/workflows/allocator/Allocator.tla": "343e6d3e682e476639c1ce7ef0194944d559df34387db38c7f2675666725714b",
     "spec-kit/workflows/allocator/AllocatorProof.tla": "e2ab3e753eb9d1ebe5fb30fd034cb85668f7e43b200e42f180488510ea24dfff",
     "spec-kit/workflows/git-stage.py": "f49fb38945e293a6a3ad518291afd2fe97c750f62d10aee1aaf30fdeaa7891ac",
@@ -122,7 +122,7 @@
     "writing.yml": "a4e00179e175aedf18d77e81d721aa6aff982f8f069644fa80e2ba2902f09815"
   },
   "sections": {
-    "scripts/speckit-flow": "b8b47f50107d5723a7ca13eea0c6ddbd33a7d5c5b3eb94bb7638f133f3a9a702",
+    "spec-kit/workflows/formal/Table.lean": "2b8d3d40815e15ee66f2b86bb91c70d0629e02154cbb45fda2eab162858d0558",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla": "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
   "sources": {
@@ -191,7 +191,7 @@
     "Extensions/StatementSurface.lean": "c18bca11385790347db9a1db69b503169fa49bccf616e7623c9591b4ffea320b",
     "Fan.lean": "9820f34000540cdc5c8f0592a7a1c23a4e8529e960e8773bbd58d1be38bd7bcf",
     "Fleet.lean": "82f954e2bc0b3c26ab953f1673d2af8978e52b1996f0eab5a9b1f42f58581d24",
-    "Flow.lean": "efe14a4d16a4179b248625b0146cc00391fff892e0d45a2aff562b7fd8025205",
+    "Flow.lean": "9901f2b889eeb6244186b9e0839f77220d9c21c4d8fdc7c1ad2f5112e6ac8282",
     "FlowProof.lean": "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Guards.lean": "32bfb348fe1d203ace75e7f5f8ba11c3d9e2c5b67646a28b87bdfd23e66cff73",
     "Handoffs.lean": "35a13da589629af19b6fdeace8ac10af5deaa90eb71b2852dd715cb76c1cc99c",
@@ -209,21 +209,28 @@
     "Orchestrator.lean": "9048309bfa0a8db6e5e01d7186342da8bd073685ef174d05cfbbec5cf9311a59",
     "Ordered.lean": "6f9185c68264960d5e75ad1459e35bfc236c17b774e423472030900cd2996ddd",
     "Progress.lean": "071e0461c331c0ca5131b67bc32d0be57f281a63ea348eaf135c3db1c320c11f",
+    "Proof.lean": "8c0e03dc549e4f4f6a1967d462410144729e2d096e57f1ce75c0bb03d1962307",
     "Reap.lean": "12f4676893f4200dfe5f5691513bc194c620662648b32468d57f0131d7a2889a",
     "Recovery.lean": "a57801e1a07297ce057c27d1f839089b0f664534d2957b51ca313ca885c6f22b",
     "Refinement.lean": "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Regression.lean": "a9cd08e718e71df63cff0bcbb5103557f8c4757c2cccfe6ac625e580e9b40c87",
     "Replay.lean": "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
-    "Stage.lean": "6cf1f099246b2a096d8db4af86720a1b9d722d3081c2683575543cc78c6d50f1",
+    "SpeckitAllocate.lean": "2a6506c351dae3548405c89ece30093cbdd0786a1fc2d7150cbb3e8b082b66d4",
+    "SpeckitBase.lean": "fd4480fb663b6fa46ffc6e23586fbbf673098431e9bd3144efc822904a482107",
+    "SpeckitLanes.lean": "693cd5d0583821c70e79cf3a8572b34a0fe47f0e3d18dcf91d733b7506142d8f",
+    "SpeckitMain.lean": "b1cfcbc42726a5e5f73216322d358d7ede4b7d4dc732a6581a2b37b19d074fe5",
+    "SpeckitOrder.lean": "1b8130cbc453419ca18e231f3bcd7109ca3a12aafb7a6000f7b2320ab3e26a3c",
+    "SpeckitStart.lean": "07357d99684006716524f8ac862696872dd421468e98116c95c2551d4fcdb90f",
+    "Stage.lean": "2225a5619c473e4d6f74e3c6a455edd40427c5533af8a4d82761cc174aac88ee",
     "Supervision.lean": "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
     "System.lean": "0068dff2b6ce9ea65cc6e0029583976d8622050c744be362cade032c730a5551",
     "SystemModel.lean": "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "Tasks.lean": "ff8792aa700499f986adddb29d39a3a1ed9b2cd2ea701b70d13b88cb8f129608",
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
     "Wire.lean": "e98953610b341d29aaf95a89556ea198d7eb1356e920466145d8e683b3b561d4",
-    "build.py": "2eb270ac6fa12c29bf867cf95135ef20c3e279959b471ea06549813f56cbb835",
-    "check.sh": "2bf4e81d752a59c9f7be9e56d510b54f092a1e0c487552e772fccc7fa661671f",
-    "lakefile.toml": "c0c83ba786caed096181767fdd5d469594ecd3c935a82252fb0b663563631138",
+    "build.py": "d4bf70bb90017ee4198a449999ccb8a70ac4cdd7dab522abf8695abf2b88ba34",
+    "check.sh": "49bfe15715587ccba926c7a2ff537e23036107e50a98e83ee46439e424fc212d",
+    "lakefile.toml": "ec73703397c9d280e9dbbf39869560efcba6192e0391a80639e91abf28fc455e",
     "lean-toolchain": "dd887f346b2068798cec33dc94cd7c82c7c461a4e01f57dcc353f35f8a565c24",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }

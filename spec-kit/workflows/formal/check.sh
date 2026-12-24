@@ -20,7 +20,7 @@ cd "$root"
 bash "$root/ordered-model.sh" "$jar" "$scratch/ordered" "$WORKFLOW_TLA_DIR/OrderedSystem.tla"
 lake build flow
 tests="$root/../../../scripts/tests"
-uv run --with 'pydantic>=2' --with pyyaml python "$tests/test_ordered_allocator.py"
+"$parser" "$tests/test_ordered_allocator.py"
 "$parser" "$tests/test_openmath_ordered_actions.py"
 "$parser" "$tests/test_openmath_cycle_reap.py" WakePolicyTest
 "$parser" "$tests/test_cycle_accounting.py"

@@ -26,6 +26,7 @@ class DiskRepairTest(unittest.TestCase):
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(source / "spec-kit/workflows/disk-repair.yml", self.definitions)
+        shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", self.definitions / "formal")
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
         (self.workspace / ".specify/integration.json").write_text(json.dumps({
@@ -57,14 +58,13 @@ class DiskRepairTest(unittest.TestCase):
 
     def redefine(self, *changes):
         definition = self.definitions / "disk-repair.yml"
-        before = hashlib.sha256(definition.read_bytes()).hexdigest()
         text = definition.read_text()
         for old, new in changes:
             self.assertIn(old, text)
             text = text.replace(old, new)
         definition.write_text(text)
         after = hashlib.sha256(definition.read_bytes()).hexdigest()
-        self.runner.write_text(self.runner.read_text().replace(before, after))
+        (self.definitions / "formal/manifest.json").write_text(json.dumps({"native": {"disk-repair.yml": after}}))
 
     def advance(self, state, result):
         return json.loads(self.command(self.runner, "advance", state["run_id"], state["occurrence_id"], result).stdout)

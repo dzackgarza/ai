@@ -21,6 +21,10 @@ class CoordinationFulfilmentTest(unittest.TestCase):
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         shutil.copy2(source / "spec-kit/workflows/coordinate-workstream.yml", shared / "spec-kit/workflows")
+        binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
+        binary.parent.mkdir(parents=True)
+        binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
+        shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text("Follow the approved task order.\n")
         (self.workspace / ".specify/integration.json").write_text(

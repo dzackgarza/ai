@@ -1,16 +1,24 @@
 import json
-from contextlib import chdir
-import runpy
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(SCRIPTS))
-FLOW = runpy.run_path(str(SCRIPTS / "speckit-flow"))
-sys.path.pop(0)
+FLOW = SCRIPTS.parent / "spec-kit/workflows/formal/.lake/build/bin/flow"
+
+
+class Refused(Exception):
+    pass
+
+
+def read(name, payload, cwd=None):
+    done = subprocess.run(
+        [str(FLOW), "speckit", "read", name], input=json.dumps(payload), capture_output=True, text=True, cwd=cwd,
+    )
+    if done.returncode:
+        raise Refused(done.stderr.strip())
+    return json.loads(done.stdout)
 
 
 class StatementHandoffTest(unittest.TestCase):
@@ -21,7 +29,7 @@ class StatementHandoffTest(unittest.TestCase):
         self.inputs = self.statement["inputs"]
 
     def test_unreadable_or_missing_assignment_is_not_a_legacy_producer(self):
-        producer = FLOW["research_binding"](self.statement)
+        producer = read("research-binding", {"state": self.statement})
         self.assertNotIn("legacy_statement", producer)
         self.assertNotIn("solution_module", producer)
         for budget, module in [("0", "Solution"), ("21", "Solution"), ("6", "Bad..Name")]:
@@ -35,55 +43,58 @@ class StatementHandoffTest(unittest.TestCase):
                     "data": {"solution_module": module, "budget": budget},
                 },
             }
-            invalid = FLOW["research_binding"](self.statement)
+            invalid = read("research-binding", {"state": self.statement})
             self.assertIn("assignment_error", invalid)
             self.assertNotIn("solution_module", invalid)
 
     def test_a_failed_successor_does_not_reactivate_its_predecessor(self):
-        producer = FLOW["research_binding"](self.statement)
+        producer = read("research-binding", {"state": self.statement})
         producer.update(solution_module="Candidate.Solution", budget="6")
         failed = dict(producer, run_id="aa43", supersedes=producer["run_id"], status="failed")
-        result = FLOW["mathematical_action"](
-            "dzackgarza/research", {}, producer["feature"], producer["tasks"],
-            producer["plan_revision"], producer["domain"], producer["authority"],
-            [], [], {".scratch": [producer, failed]}, {},
-        )
-        self.assertIsInstance(result, FLOW["Stop"])
-        self.assertEqual([v["run_id"] for v in result.fields["statement_runs"]], ["aa43"])
+        result = read("mathematical-action", {
+            "feature": producer["feature"], "task": producer["tasks"], "revision": producer["plan_revision"],
+            "domain": producer["domain"], "authority": producer["authority"], "open_runs": [], "refusals": [],
+            "bindings": {".scratch": [producer, failed]}, "accepted": {},
+        })
+        self.assertNotIn("action", result)
+        self.assertEqual([v["run_id"] for v in result["stop"]["statement_runs"]], ["aa43"])
 
     def test_invalid_child_cannot_become_an_unfinishable_parent_obligation(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
-        self.enterContext(chdir(root))
         project = root / "lean-categories"
         subprocess.run(["git", "init", "-q", str(project)], check=True)
         subprocess.run(["git", "-C", str(project), "remote", "add", "origin",
                         "https://github.com/dzackgarza/lean-categories"], check=True)
         parent = self.statement["run_id"]
-        directory = Path(".specify/workflows/runs") / parent
+        directory = root / ".specify/workflows/runs" / parent
         directory.mkdir(parents=True)
         self.statement["status"] = "paused"
         self.inputs["lean_project"] = str(project)
         self.statement["step_results"]["bind-lean-statement"]["output"]["data"]["project"] = str(project)
         state = directory / "state.json"
         state.write_text(json.dumps(self.statement))
-        bind = FLOW["construction_assignment"]
-        with self.assertRaisesRegex(SystemExit, "own module"):
+        def bind(unit):
+            return read("construction-assignment", {"unit": unit}, root)
+
+        with self.assertRaisesRegex(Refused, "own module"):
             bind(f"construction:{parent}:{self.inputs['statement_module']}:Aux.data")
         unit = f"construction:{parent}:Aux:Aux.data"
-        with self.assertRaisesRegex(SystemExit, "Missing construction"):
+        with self.assertRaisesRegex(Refused, "Missing construction"):
             bind(unit)
         spec = dict(module="Aux", source="source", type="Type", consumer="application")
         (directory / "premises.json").write_text(json.dumps({"constructions": {"Aux.data": spec}}))
         self.assertEqual(bind(unit)["assignment"], spec)
         self.inputs["block_reason"] = "An explicit owner pause"
         state.write_text(json.dumps(self.statement))
-        with self.assertRaisesRegex(SystemExit, "live statement"):
+        with self.assertRaisesRegex(Refused, "live statement"):
             bind(unit)
 
     def test_failed_self_reference_is_neither_work_nor_a_completed_assignment(self):
         parent = self.statement["run_id"]
         parents = {parent: self.statement}
-        rejected = FLOW["rejected_self_reference"]
+        def rejected(child, parents):
+            return read("rejected-self-reference", {"child": child, "parents": parents})
+
         unit = f"construction:{parent}:{self.inputs['statement_module']}:Aux.data"
         failed = {"type": "shell", "status": "failed"}
         child = dict(workflow_id="statement-construction", inputs={"work_unit": unit},
@@ -104,7 +115,7 @@ class StatementHandoffTest(unittest.TestCase):
         producer = runs / self.statement["run_id"]
         producer.mkdir(parents=True)
         (producer / "state.json").write_text(json.dumps(self.statement))
-        self.assertIn("retained for its proof", FLOW["held"](root))
+        self.assertIn("retained for its proof", read("held", {"worktree": str(root)}))
         consumer = runs / "fab7"
         consumer.mkdir()
         inputs = dict(self.inputs, statement_run=self.statement["run_id"])
@@ -112,7 +123,7 @@ class StatementHandoffTest(unittest.TestCase):
         for revision in ["0" * 40, self.inputs["plan_revision"]]:
             inputs["plan_revision"] = revision
             (consumer / "state.json").write_text(json.dumps(proof))
-            reason = FLOW["held"](root)
+            reason = read("held", {"worktree": str(root)})
             if revision != self.inputs["plan_revision"]:
                 self.assertIn("retained for its proof", reason)
             else:

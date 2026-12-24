@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 NATIVE = ROOT.parent
 REPO = NATIVE.parents[1]
 FLOW = REPO / "scripts/speckit-flow"
+TABLE = ROOT / "Table.lean"
 CYCLE = NATIVE / "openmath-cycle.py"
 MODEL = NATIVE / "openmath-cycle/Orchestrator.tla"
 MANIFEST = ROOT / "manifest.json"
@@ -39,7 +40,7 @@ def fail(message):
 
 
 def sources():
-    paths = [*ROOT.glob("*.lean"), *SOURCES.glob("*.lean"), *EXTENSIONS.glob("*.lean"), ROOT / "lean-toolchain", ROOT / "lakefile.toml", ROOT / "build.py", ROOT / "check.sh", ROOT / "ordered-model.sh"]
+    paths = [*(p for p in ROOT.glob("*.lean") if p != TABLE), *SOURCES.glob("*.lean"), *EXTENSIONS.glob("*.lean"), ROOT / "lean-toolchain", ROOT / "lakefile.toml", ROOT / "build.py", ROOT / "check.sh", ROOT / "ordered-model.sh"]
     return {p.relative_to(ROOT).as_posix(): digest(p.read_bytes()) for p in sorted(paths)}
 
 
@@ -85,6 +86,7 @@ def compile_sources(scratch, replay):
         p = scratch / key
         p.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / key, p)
+    shutil.copyfile(TABLE, scratch / TABLE.name)
     library = tomllib.loads((ROOT / "lakefile.toml").read_text())["lean_lib"][0]
     if set(library["roots"]) - {"Definitions", "Extensions"} | {"Regression", "Flow"} != {p.stem for p in ROOT.glob("*.lean")}:
         fail("Unregistered Lean proof module in formal/")
@@ -123,35 +125,36 @@ def compile_sources(scratch, replay):
 
 def current_section(path):
     source = path.read_text()
-    start, end = {
-        FLOW: ("WORKFLOW_DIGESTS =", "WORKFLOWS = {name:"),
-        MODEL: ("ResearchGates ==", "ResearchFact(g) =="),
-    }[path]
+    if path == TABLE:
+        return source
+    start, end = "ResearchGates ==", "ResearchFact(g) =="
     a = source.index(start)
     b = source.index(end, a + len(start))
     return source[a:b]
 
 
-def pyset(items):
-    if not items:
-        return "set()"
-    return "{" + ", ".join(json.dumps(x) for x in sorted(items)) + "}"
+def strings(items):
+    return "[" + ", ".join(json.dumps(x, ensure_ascii=False) for x in sorted(items)) + "]"
 
 
-def sections(rows, native):
+def sections(rows):
     by_id = {w["document"]["workflow"]["id"]: w for w in rows}
-    prose = pyset(k for k, w in by_id.items() if w["prose"])
-    guarded = "".join(f'    "{k}": {pyset(w["guarded"])},\n' for k,w in by_id.items() if w["guarded"])
-    exhaust = pyset({x for w in rows for x in w["exhaustion"]})
+    prose = strings(k for k, w in by_id.items() if w["prose"])
+    guarded = ",\n".join(f'  ({json.dumps(k)}, {strings(w["guarded"])})' for k, w in by_id.items() if w["guarded"])
+    exhaust = strings({x for w in rows for x in w["exhaustion"]})
     routes = [(k, step) for k, w in by_id.items() for step in w["recovery"]]
-    digests = {k: digest(native[NATIVE / (k + ".yml")]) for k in by_id}
-    table = json.dumps(digests, indent=4, sort_keys=True)
     params = {k: {name: w["document"]["inputs"][name] for name in w["parameters"]}
               for k,w in by_id.items() if w["parameters"]}
-    flow = (f"WORKFLOW_DIGESTS = {table}\nWORKFLOW_PARAMETERS = {params!r}\nPROSE_WORKFLOWS = {prose}\n"
-            + "GUARDED_STEPS = {\n" + guarded + "}\n" + f"EXHAUSTION_STEPS = {exhaust}\n")
+    stated = json.dumps(json.dumps(params, sort_keys=True, ensure_ascii=False), ensure_ascii=False)
+    flow = ("namespace OpenMath.Table\n\n"
+            + f"def workflows : List String := {strings(by_id)}\n\n"
+            + f"def parameters : String := {stated}\n\n"
+            + f"def prose : List String := {prose}\n\n"
+            + f"def guarded : List (String × List String) := [\n{guarded}]\n\n"
+            + f"def exhaustion : List String := {exhaust}\n\n"
+            + "end OpenMath.Table\n")
     tla = "ResearchGates == {" + ",\n                  ".join(f'<<"{k}", "{step}">>' for k,step in routes) + "}\n\n"
-    return {FLOW: flow, MODEL: tla}
+    return {TABLE: flow, MODEL: tla}
 
 
 def validate_programs(name, steps):
@@ -241,7 +244,7 @@ def generate(out):
     extra = installations() - installed.keys()
     if extra:
         fail("Unregistered workflow installation " + ", ".join(str(x) for x in extra))
-    pieces = sections(rows, native)
+    pieces = sections(rows)
     outputs = {
         MODEL.parent / "OrderedSystem.tla": (out / "OrderedSystem.tla").read_bytes(),
         ROOT / "Assurance.md": (out / "Assurance.md").read_bytes(),

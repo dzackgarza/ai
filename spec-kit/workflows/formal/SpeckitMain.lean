@@ -1,0 +1,443 @@
+import SpeckitStart
+
+open Lean
+open OpenMath.Wire
+open OpenMath.Contract
+
+namespace OpenMath.Speckit
+
+open OpenMath.Proof (refused halt runDirectory)
+
+def working : List String :=
+  ["execute", "scout", "execute-task", "transfer", "write", "develop-subject", "implement", "prepare-focused",
+   "git-commit-execute", "git-push-execute"]
+
+def set (fields : List (String × String)) (key value : String) : List (String × String) :=
+  if (fields.lookup key).isSome then fields.map fun (name, old) => (name, if name == key then value else old)
+  else fields ++ [(key, value)]
+
+def flushIds (source : String) (open_ : Bool) : List String :=
+  (source.splitOn "\n").filterMap fun line =>
+    (taskLine line).bind fun found =>
+      if found.lead == 0 && (!open_ || found.mark == ' ') then some found.id else none
+
+def consumeDecomposition (run chosen result : String) (saved : Json) (initial : List (String × String)) :
+    IO (List (String × String)) := do
+  let mut inputs := initial
+  let consumed := (text (← needed saved "decompositions")).splitOn "," |>.filter (· != "")
+  if chosen.isEmpty || consumed.contains chosen then
+    refused s!"Name the completed decomposition run of this unit with {dashes}decomposition."
+  let decomposition ← loadJson ((← runDirectory chosen) / "state.json")
+  let given ← needed decomposition "inputs"
+  let results ← needed decomposition "step_results"
+  if get decomposition "workflow_id" != .str "decompose" || get decomposition "status" != .str "completed"
+      || get given "parent_run" != .str run
+      || get (get (get results "plan-decomposition") "output") "choice" != .str result then
+    refused "Implementation continues only on a completed decomposition run of this run with the same result."
+  let stated := text (get given "task_ids")
+  let directory := text (← needed given "feature_directory")
+  let bindingPath := (← runDirectory run) / "binding.json"
+  if ← Stage.isFile bindingPath then
+    let unit ← loadJson bindingPath
+    if directory != text (get unit "feature") || stated.splitOn "," != Reap.names (get unit "tasks") then
+      refused (s!"Decomposition {chosen} is of {directory} {stated}, not the stopped unit "
+        ++ s!"{text (get unit "feature")} {",".intercalate (Reap.names (get unit "tasks"))}.")
+  else if !stated.isEmpty then
+    refused s!"Decomposition {chosen} is of {stated}, not the whole work unit of {run}."
+  let mut replacements : List String := []
+  if result == "decomposed" then
+    let published := get (get (get results "git-commit-write-tasks") "output") "data"
+    let split := if Reap.has published "skipped" then get published "split" else published
+    replacements := Reap.names (get split "replacements")
+    if replacements.isEmpty || (!Reap.has published "skipped" && !truthy (get published "commit")) then
+      let scope := if stated.isEmpty then "" else s!" {dashes}tasks {stated}"
+      refused (s!"Decomposition {chosen} completed without publishing its reviewed split. Start its successor: "
+        ++ s!"speckit-flow start {dashes}workflow decompose {dashes}supersede {chosen} {dashes}parent {run} "
+        ++ s!"{dashes}feature {directory}{scope} decompose")
+    if !Reap.has published "skipped" then
+      let commit := text (get published "commit")
+      if !(← Proof.passes "." "git" ["merge-base", "--is-ancestor", commit, "HEAD"]) then
+        refused s!"The split commit {commit} of {chosen} is not in HEAD."
+  inputs := set inputs "decompositions" (",".intercalate (consumed ++ [chosen]))
+  if truthy (get saved "task_ids") && result == "decomposed" then
+    let bound ← loadJson bindingPath
+    let owned := Reap.names (← needed bound "tasks")
+    let path := s!"{text (← needed saved "feature_directory")}/tasks.md"
+    let before ← Proof.capture "." "git" ["show", s!"{text (← needed bound "base_sha")}:{path}"]
+    let after ← Proof.capture "." "git" ["show", s!"HEAD:{path}"]
+    let old := flushIds before false
+    let current := flushIds after false
+    let replaced := current.filter fun task => !old.contains task
+    if replaced.isEmpty || owned.any current.contains then
+      refused "The reviewed replacement units have not replaced the bound tasks."
+    if replaced != replacements then
+      refused (s!"HEAD replaces {",".intercalate owned} with {",".intercalate replaced}; decomposition {chosen} "
+        ++ s!"published {",".intercalate replacements}.")
+    let scope := (((text (get saved "task_ids")).splitOn ",").filter fun task => !owned.contains task) ++ replaced
+    inputs := set inputs "task_ids" (",".intercalate (current.filter scope.contains))
+  else if result == "decomposed" then
+    inputs := set inputs "feature_directory" directory
+    inputs := set inputs "task_ids" (",".intercalate replacements)
+  return inputs
+
+def step (args : Args) (successors : List (String × String)) : IO Unit := do
+  let run := args.position 0
+  let holder := (args.option "holder").getD ""
+  if (successors.lookup run).isSome then
+    let target := followed successors run
+    if args.command != "next" then refused s!"Run {run} was superseded. Continue {target}."
+    output (← describe (← current target) true holder)
+    return
+  let mut state ← current run
+  if args.command == "next" then
+    output (← describe state true holder)
+    return
+  if ["receive", "resume", "advance", "unblock"].contains args.command then requireRunOrder state
+  let mut command := args.command
+  let mut place := args.position 1
+  let mut result := args.position 2
+  let revised := args.option "plan-revision"
+  let authority := args.option "authority"
+  let allocation := args.option "allocation"
+  let decomposition := args.option "decomposition"
+  let paths := args.every "path"
+  let message := args.option "message"
+  if command == "receive" then
+    let (found, outcome) ← receiptAdvance run state
+    command := "advance"
+    place := found
+    result := outcome
+  if command == "resume" then requireNativeMain s!"speckit-flow resume {run}" (runNativeMainApplies run)
+  let workflow := text (get state "workflow_id")
+  if ["advance", "resume"].contains command && implementation.contains workflow then
+    let claim ← runCommissionContext run state
+    let guarded ← isGuarded workflow (text (get (get state "gate") "step_id")) (some state)
+    if command == "advance" && guarded then
+      discard <| Stage.requireCommission true claim s!"speckit-flow advance {run} {place} {result}"
+    else if command == "resume" then
+      let now := text (get state "current_step_id")
+      if guarded || guardedStep workflow now || (now.splitOn ":").any working.contains then
+        let closed ← Stage.requireCommission true claim s!"speckit-flow resume {run}"
+        correctiveContract run state closed
+  if (← IO.getEnv "SPECKIT_IMPLEMENTATION_ONLY") == some "1" then
+    let parts := (text (get state "current_step_id")).splitOn ":"
+    let given := !paths.isEmpty && (message.bind Stage.filled).isSome
+    let bare := paths.isEmpty && (message.bind Stage.filled).isNone
+    let status := text (get state "status")
+    let allowed := workflow == "owner-sdd" && (
+      (command == "advance" && status == "paused" && parts.contains "execute"
+        && ["task_done", "executed"].contains result && given)
+      || (command == "resume" && status == "failed"
+        && ((parts.contains "git-commit-execute" && given) || (parts.contains "git-push-execute" && bare))))
+    if !allowed then
+      refused ("This implementation worker may submit its task or retry its commit/push only. "
+        ++ "Report other gates or host-tool failures to the driver.")
+  if retired.contains workflow then
+    refused ("This obsolete workflow is preserved as historical evidence. "
+      ++ "Use the authorized successor with its exact task binding.")
+  if ← legacyStatement state (← runInputs run) then
+    refused "This statement run lacks proof assignment. Use its authorized statement successor."
+  if ← retiredMathematicalTask state then
+    refused ("This mathematical task has a retired planning-return route. Start its authorized one-way successor "
+      ++ "with a completed statement workflow; do not resume it.")
+  if workflow == "openmath-orchestrator" && !Reap.has (← runInputs run) "answer_result" then
+    refused s!"This cycle uses an earlier graph; preserve it and start its successor with {dashes}supersede."
+  if command == "block" && workflow == "openmath-orchestrator" then
+    refused ("A cycle has no blocker of its own. Record the blocker on the lane's run, in its checkout, "
+      ++ "and advance the cycle.")
+  let directory ← runDirectory run
+  let failedBlock := directory / "block"
+  if ["block", "unblock"].contains command && get state "status" == .str "failed" then
+    if place != text (get state "current_step_id") then
+      refused s!"Name the failed step: {Driver.said (get state "current_step_id")}"
+    let stated := Orchestrator.strip result
+    if command == "block" then
+      if (← Stage.isFile failedBlock) || stated.isEmpty then
+        refused "One blocker with specific evidence is recorded for a failed step."
+      IO.FS.writeFile failedBlock (stated ++ "\n")
+    else
+      if !(← Stage.isFile failedBlock) || stated.isEmpty then
+        refused "An existing blocker and specific resolution evidence are required."
+      IO.FS.writeFile (directory / "block-resolved") ((← IO.FS.readFile failedBlock) ++ stated ++ "\n")
+      IO.FS.removeFile failedBlock
+    IO.println (indented 0 (← describe state))
+    return
+  if command == "resume" && (← Stage.isFile failedBlock) then
+    refused ("This failed step is blocked. Record the actual resolution with speckit-flow unblock "
+      ++ "before the resume.")
+  if command == "resume" && get state "status" == .str "running" then
+    recordInterruption run
+    state ← current run
+  let saved ← runInputs run
+  let stageGates := gates (← needed (← definition run) "steps")
+  let mut inputs : List (String × String) := []
+  for gate in stageGates do
+    inputs := set inputs (text (← needed gate "verdict_input")) ""
+  let status := text (get state "status")
+  let gate := get state "gate"
+  if ["advance", "block", "unblock"].contains command then
+    if status != "paused" || !truthy gate || occurrence gate != place then
+      refused "Stale or invalid stage occurrence. Read speckit-flow next again."
+    let pending := text (get gate "step_id")
+    let [found] := stageGates.filter fun stage =>
+        get stage "id" == .str pending || (pending.splitOn ":").contains (text (get stage "id"))
+      | refused "Cannot resolve the pending native gate uniquely."
+    let verdict := text (get found "verdict_input")
+    let id := text (get found "id")
+    if command == "advance" then
+      if id == "execute" && workflow == "owner-sdd" && result == "task_too_large" then
+        discard <| decompositionUnit run
+      if id == "execute" && workflow == "owner-sdd" && truthy (get saved "task_ids")
+          && ["executed", "task_done"].contains result then
+        let bound ← loadJson (directory / "binding.json")
+        let source ← Proof.capture "." "git" ["show", s!"HEAD:{text (← needed bound "feature")}/tasks.md"]
+        let mine := (text (get saved "task_ids")).splitOn ","
+        let owned := Reap.names (← needed bound "tasks")
+        let waiting := (flushIds source true).filter fun task => mine.contains task && !owned.contains task
+        let expected := if waiting.isEmpty then "executed" else "task_done"
+        if result != expected then refused s!"Use {expected}: this run owns only {text (get saved "task_ids")}."
+      if id == "await-plan" && result == "revised" then
+        if !Stage.hex40 (revised.getD "") || (Orchestrator.strip (authority.getD "")).isEmpty
+            || (allocation.getD "").isEmpty then
+          refused "The corrected approved plan revision, authority and allocation are required at await-plan."
+        inputs := set inputs "plan_revision" (revised.getD "")
+        inputs := set inputs "plan_authority" (authority.getD "")
+        inputs := set inputs "allocation" (allocation.getD "")
+      else if revised.isSome || authority.isSome || allocation.isSome then
+        refused "Only the await-plan gate may bind a corrected approved plan revision."
+      if id == "await-decomposition" && result != "reject" then
+        inputs ← consumeDecomposition run (decomposition.getD "") result saved inputs
+      else if decomposition.isSome then
+        refused "Only the await-decomposition gate consumes a decomposition run."
+    let blocked := text (get saved "block_reason")
+    let stated := Orchestrator.strip result
+    if command == "block" then
+      if !Reap.has saved "block_reason" then
+        refused ("This run predates explicit blocker state; retain its pending stage and record the blocker "
+          ++ "at its owner.")
+      if !blocked.isEmpty then refused "This stage is already blocked; resolve that blocker first."
+      if stated.isEmpty then refused "Specific blocking evidence is required."
+      if get saved "resume_context" == .str "work.md" then requireWorkContext run place "blocked"
+      inputs := set (set (set inputs "block_reason" stated) "block_resolution" "") verdict "reject"
+    else if command == "unblock" then
+      if blocked.isEmpty || stated.isEmpty then
+        refused "An existing blocker and specific resolution evidence are required."
+      inputs := set (set inputs "block_reason" "") "block_resolution" stated
+    else
+      if !blocked.isEmpty then
+        refused ("This stage is blocked. Record the actual resolution with speckit-flow unblock "
+          ++ "before advancing.")
+      let options := Reap.names (get gate "options")
+      if !options.contains result then refused s!"Invalid result; expected one of {quotedList options}."
+      if get saved "resume_context" == .str "work.md" && result != "reject" then requireWorkContext run place result
+      inputs := set inputs verdict result
+  else if status != "failed" && !(status == "paused" && !truthy gate) then
+    refused "Only a failed or interrupted engine step may be resumed without a stage verdict."
+  if !paths.isEmpty || message.isSome then
+    if paths.isEmpty || !(message.bind Stage.filled).isSome then
+      refused s!"Use {dashes}path FILE (repeatable) together with {dashes}message."
+    if command == "advance" && !["task_done", "executed"].contains result then
+      refused "Checkpoint paths require a task completion verdict."
+    let code ← stage (["stage-unit", run, message.getD ""] ++ paths)
+    if code != 0 then halt code
+  let options := fun (fields : List (String × String)) => fields.flatMap fun (name, value) => ["--input", s!"{name}={value}"]
+  let failedAt := if status == "failed" then some (get state "current_step_id") else none
+  let mut resumed ← engine (["resume", run] ++ options inputs)
+  let repeats := directory / "failed-resumes"
+  if failedAt.isSome && get resumed "status" == .str "failed" && some (get resumed "current_step_id") == failedAt then
+    let count ← if ← Stage.isFile repeats then pure ((← counted repeats) + 1) else pure 1
+    IO.FS.writeFile repeats s!"{count}\n"
+  else if ← Stage.isFile repeats then IO.FS.removeFile repeats
+  if ((text (get (get resumed "gate") "step_id")).splitOn ":").contains "unit-landed" then
+    let passed := set (inputs.map fun (name, _) => (name, "")) "unit_landed_result" "next_unit"
+    resumed ← engine (["resume", run] ++ options passed)
+  output (← describe resumed true)
+
+def drive (args : Args) : IO Unit := do
+  let runs := rows (← needed (← engine ["status"]) "runs")
+  let sharedRuns := runs.filter fun row =>
+    shared (text (get row "workflow_id")) || retired.contains (text (get row "workflow_id"))
+  let mut successors : List (String × String) := []
+  for row in sharedRuns do
+    let run := text (get row "run_id")
+    let predecessor := text (get (← runInputs run) "supersedes")
+    if !predecessor.isEmpty then
+      if (successors.lookup predecessor).isSome then
+        refused "Competing successors; reconcile the actual work-unit owner."
+      successors := successors ++ [(predecessor, run)]
+  if args.command == "list" then
+    let mut summaries : List Json := []
+    for row in sharedRuns do
+      let run := text (get row "run_id")
+      let replaced := successors.lookup run
+      if !args.flag "all" && (get row "status" == .str "completed" || replaced.isSome) then continue
+      let mut summary ← describe (← current run)
+      if let some next := replaced then
+        summary := Json.mkObj (((entries summary).filter fun (key, _) =>
+          !["advance_command", "block_command", "unblock_command"].contains key)
+          ++ [("execution_state", .str "superseded"), ("successor_run_id", .str next)])
+      summaries := summaries ++ [row.mergeObj summary]
+    output (Json.mkObj [("runs", .arr summaries.toArray)])
+    return
+  if args.command == "start" then return ← start args sharedRuns successors
+  step args successors
+
+def checkouts (root : String) : IO (List String) := do
+  let mut found : List String := []
+  for top in Stage.unique (root :: (← worktrees (some root))) do
+    let listed ← IO.Process.output { cmd := "find", args := #[top, "-name", ".git", "-prune", "-o", "-type", "d",
+      "-path", "*/.specify/workflows/runs", "-print"] }
+    for path in Stage.outputLines listed.stdout do
+      found := found ++ [Stage.parentOf (Stage.parentOf (Stage.parentOf path))]
+  return sortedNames found
+
+def answer (name : String) (data : Json) : IO Json := do
+  let field := fun (key : String) => text (get data key)
+  match name with
+  | "readiness" => readiness (field "repository") (get data "project") (get data "observed")
+  | "allocate-check" => do
+    allocateCheck (field "snapshot") (field "repository") (get data "observed")
+    return .null
+  | "require-local-order" => do
+    requireLocalOrder (field "workflow") (get data "inputs") (field "step")
+    return .null
+  | "assignment-error" =>
+    return .str (← assignmentError (field "feature") (Reap.names (get data "tasks")) (field "current")
+      (fun path => pure (match get (get data "documents") path with
+        | .str found => some found
+        | _ => none)) (truthy (get data "completed")))
+  | "correction-exact" =>
+    return .bool (correctionExact (get data "commission") (field "workflow") (field "unit") (field "predecessor"))
+  | "artifact-head" => do
+    let (artifact, correction) ← artifactHead (Reap.names (get data "artifacts")) (get data "bindings")
+      (field "feature") (field "task")
+    return .arr #[(artifact.map Json.str).getD .null, correction.getD .null]
+  | "decomposition-unit" => do
+    match ← decompositionUnit (field "parent") with
+    | some (feature, tasks) => return toJson [feature, tasks]
+    | none => return .null
+  | "research-binding" => researchBinding (get data "state")
+  | "mathematical-action" => do
+    let runs := (rows (get data "open_runs")).map fun pair => (text (pair.getArrVal? 0 |>.toOption.getD .null),
+      pair.getArrVal? 1 |>.toOption.getD .null)
+    match ← (mathematicalAction (field "feature") (field "task") (field "revision") (field "domain") (field "authority")
+        runs (rows (get data "refusals")) (get data "bindings") (get data "accepted")).run with
+    | .ok action => return Json.mkObj [("action", action)]
+    | .error fields => return Json.mkObj [("stop", Json.mkObj fields)]
+  | "construction-assignment" => Proof.constructionAssignment (field "unit")
+  | "rejected-self-reference" =>
+    return .bool (Proof.rejectedSelfReference (get data "child") (entries (get data "parents")))
+  | "held" => return .str (← held (field "worktree"))
+  | "require-native-main" => do
+    requireNativeMain (field "attempted") (pure (truthy (get data "applies")))
+    return .null
+  | "check-reduction" =>
+    Proof.checkReduction (field "project") (field "solution_module") (field "proposition")
+      (← IO.ofExcept (check Proof.decomposition (get data "decomposition"))) (field "directory") (field "revision")
+  | other => refused s!"Unknown reading {other}"
+
+def dispatch (arguments : List String) : IO Unit := do
+  if let ["read", name] := arguments then
+    let data ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
+    IO.println (← answer name data).compress
+    return
+  let command :: rest := arguments | usage "the following arguments are required: command"
+  if command == "-h" || command == dashes ++ "help" then
+    IO.println ("usage: speckit-flow {" ++ ",".intercalate (shapes.map (·.1)) ++ "} ...")
+    IO.println "Drive a shared native Spec Kit workflow in the current agent; the workflow owns all transitions."
+    return
+  let some shape := shapes.lookup command | usage s!"argument command: invalid choice: '{command}'"
+  let args ← match parse shape rest { command } with
+    | .ok found => pure found
+    | .error problem => usage problem
+  if let some workflow := args.option "workflow" then
+    if !shared workflow then usage s!"argument {dashes}workflow: invalid choice: '{workflow}'"
+  if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
+    IO.Process.setCurrentDir (← IO.FS.realPath root)
+  let project : System.FilePath := ".specify"
+  if !["lanes", "reclaim", "allocate"].contains command then
+    if !(← project.isDir) then refused "Run from the root of an initialized Spec Kit project."
+    if (← project.symlinkMetadata).type == .symlink then refused "Run from the root of an initialized Spec Kit project."
+  let run := args.position 0
+  if ["advance", "resume"].contains command then
+    if ← Stage.isFile ((← runDirectory run) / "state.json") then
+      if ← connectorHosted then halt (← supervise run arguments)
+  if command == "allocate" then
+    let some snapshot := args.option "lanes" | usage s!"the following arguments are required: {dashes}lanes"
+    let repository := args.positionals.head?
+    let holder := args.option "holder"
+    if args.flag "check" && (repository.isNone || holder.isSome) then
+      usage s!"{dashes}check takes a repository and no holder."
+    if !args.flag "check" && repository.isNone != holder.isNone then
+      usage s!"allocate takes a repository and {dashes}holder together, or neither."
+    let handle ← IO.FS.Handle.mk snapshot .read
+    handle.lock
+    match args.flag "check", repository with
+    | true, some name => allocateCheck snapshot name
+    | false, some name => allocateStart snapshot name (holder.getD "")
+    | _, none => allocateCycle snapshot
+    handle.unlock
+    return
+  if command == "assign" then halt (← stage ("assign" :: run :: args.every "busy"))
+  if command == "bind" then
+    let state ← loadJson ((← runDirectory run) / "state.json")
+    let feature := args.option "feature"
+    let tasks := args.option "tasks"
+    if implementation.contains (text (get state "workflow_id")) then
+      let claim ← runCommissionContext run state
+      let stated := Stage.listed (text (get (← runInputs run) "task_ids"))
+      let named := (feature.bind Stage.filled).orElse fun _ => claim.feature
+      let wanted := ((tasks.bind Stage.filled).map fun listed => listed.splitOn ",").getD stated
+      discard <| Stage.requireCommission true { claim with feature := named, tasks := wanted } s!"speckit-flow bind {run}"
+    let bind := stage ["bind", run, feature.getD "", tasks.getD ""]
+    if (tasks.bind Stage.filled).isSome then
+      locked false none do halt (← bind)
+    halt (← bind)
+  if command == "check-proof" then
+    let some report := args.option "report" | usage s!"the following arguments are required: {dashes}report"
+    return ← Proof.checkProof run report (args.flag "attempt")
+  if command == "lanes" then
+    let root ← indexRoot
+    let index ← privateFile root (← commonDirectory) "lanes.json"
+    if !(← Stage.isFile index) then IO.FS.writeFile index "{}\n"
+    for directory in ← checkouts root do
+      IO.Process.setCurrentDir directory
+      locked false none (pure ())
+    IO.print (← IO.FS.readFile index)
+    return
+  if command == "reclaim" then
+    IO.println (spaced 1 0 (← reclaim))
+    return
+  if command == "attempt" then
+    IO.println (dumps (← Proof.countAttempt (← Proof.runState run)))
+    return
+  if command == "check-reduction" then return ← Proof.checkedReduction run
+  if let some action := Proof.actions.lookup command then
+    IO.println (← action (← Proof.runState run)).compress
+    return
+  let workflow := (args.option "workflow").getD "owner-sdd"
+  let starting := command == "start"
+  let chosen := fun (name : String) => args.option name
+  let stated : Start := {
+    workflow := workflow
+    unit := run
+    feature := chosen "feature"
+    tasks := chosen "tasks"
+    revision := chosen "plan-revision"
+    domain := chosen "domain"
+    authority := chosen "authority"
+    supersede := chosen "supersede"
+    statement := chosen "statement-run" }
+  locked (starting && (refusable ++ ["owner-sdd", "decompose"]).contains workflow)
+    (if starting then some stated else none) (drive args)
+
+def main (arguments : List String) : IO UInt32 := do
+  match ← (dispatch arguments).toBaseIO with
+  | .ok _ => return 0
+  | .error problem =>
+    let stated := toString problem
+    if let some code := Stage.after "\x00" stated then return (code.toNat?.getD 1).toUInt32
+    IO.eprintln ((Stage.after "\x01" stated).getD stated)
+    return 1
+
+end OpenMath.Speckit

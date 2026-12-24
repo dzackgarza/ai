@@ -70,6 +70,7 @@ class AllocateTest(unittest.TestCase):
         binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
         binary.parent.mkdir(parents=True)
         binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
+        shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
         self.key = self.home / ".local/state/speckit-review/authority"
         self.key.parent.mkdir(parents=True)
         subprocess.run(

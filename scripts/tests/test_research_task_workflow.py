@@ -207,6 +207,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
             binary.parent.mkdir(parents=True)
             binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
+            shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
             (helper.parent / "research-review.allowed-signers").write_text(
                 signer + "\n"
             )

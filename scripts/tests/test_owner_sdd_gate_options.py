@@ -39,7 +39,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def test_convergence_reaches_audit_gate_without_codex_cli(self):
         tools = self.workspace / "native-tools"
         tools.mkdir()
-        for name in ("speckit-flow", "specify", "uv", "python3", "git", "sh", "bash"):
+        for name in ("speckit-flow", "specify", "uv", "python3", "git", "sh", "bash", "sha256sum", "date"):
             if name == "speckit-flow":
                 executable = REPOSITORY / "scripts/speckit-flow"
                 self.assertTrue(executable.is_file(), executable)

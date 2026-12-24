@@ -266,18 +266,13 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             (repo / "sentinel.txt").write_text("original\n")
             git(repo, "add", "sentinel.txt")
             git(repo, "commit", "-qm", "initial")
-            snippet = (
-                "import importlib.machinery, importlib.util, sys\n"
-                f"sys.path.insert(0, {str(REPOSITORY / 'scripts')!r})\n"
-                f"loader = importlib.machinery.SourceFileLoader('speckit_flow_operational', {str(REPOSITORY / 'scripts/speckit-flow')!r})\n"
-                "spec = importlib.util.spec_from_loader('speckit_flow_operational', loader)\n"
-                "module = importlib.util.module_from_spec(spec)\n"
-                "sys.modules['speckit_flow_operational'] = module\n"
-                "loader.exec_module(module)\n"
-                "module.require_native_main('speckit-flow start fixture', lambda: True)\n"
-            )
+            reading = [
+                str(REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"), "speckit", "read", "require-native-main",
+            ]
+            asked = json.dumps({"attempted": "speckit-flow start fixture", "applies": True})
             on_main = subprocess.run(
-                [sys.executable, "-c", snippet],
+                reading,
+                input=asked,
                 cwd=repo,
                 env=clean_env(),
                 capture_output=True,
@@ -287,7 +282,8 @@ class SystemicOperationalAcceptanceTest(unittest.TestCase):
             self.assertEqual(on_main.returncode, 0, on_main.stdout + on_main.stderr)
             git(repo, "checkout", "-q", "--detach", "HEAD")
             detached = subprocess.run(
-                [sys.executable, "-c", snippet],
+                reading,
+                input=asked,
                 cwd=repo,
                 env=clean_env(),
                 capture_output=True,

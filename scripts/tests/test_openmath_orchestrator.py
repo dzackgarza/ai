@@ -217,6 +217,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         (shared / binary).mkdir(parents=True, exist_ok=True)
         if not (shared / binary / "flow").exists():
             (shared / binary / "flow").symlink_to(source / binary / "flow")
+        shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
         (self.workspace / ".specify/memory").mkdir(parents=True)
         (self.workspace / ".specify/memory/constitution.md").write_text(
             "Follow the approved task order.\n"
