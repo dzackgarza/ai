@@ -70,6 +70,14 @@ def issues (title : String) : List String :=
       else none
     | _ => none
 
+inductive Publication where
+  | published
+  | «open»
+  | absent
+  deriving BEq, DecidableEq, Repr
+
+def home (issue : String) : String := ((issue.splitOn "#").headD "").toLower
+
 def sweep (nodes : List String) (edges : List (String × String)) :
     Nat → Std.HashSet String → List String → List String
   | 0, _, out => out
@@ -158,7 +166,12 @@ structure Graph where
   edges : List (String × String)
   result : Json
 
-def validate (target : Option String) (documents : List Document) : Except String Graph := do
+def away (repository issue : String) : Bool := !repository.isEmpty && home issue != repository.toLower
+
+def absentNote : String := " (no task list on main there has it)"
+
+def validate (target : Option String) (documents : List Document) (repository : String := "")
+    (table : List (String × Publication) := []) : Except String Graph := do
   let mut owners : List (String × List String) := []
   let mut records : Array Record := #[]
   let mut index : Std.HashMap String Record := {}
@@ -188,14 +201,25 @@ def validate (target : Option String) (documents : List Document) : Except Strin
   let mut edges : Array (String × String) := #[]
   let mut seen : Std.HashSet (String × String) := {}
   let mut between : Array (String × String) := #[]
+  let mut outside : Array String := #[]
   for record in records do
     for ref in record.task.refs do
-      let provider ← match ref.issue with
-        | none => pure record.path
-        | some issue =>
-          match (owners.lookup issue).getD [] with
-          | [path] => pure path
-          | found => throw s!"{record.key} requires {issue}:{ref.task}, found {found.length} local providers {quoted found}"
+      let mut provider := record.path
+      if let some issue := ref.issue then
+        let found := (owners.lookup issue).getD []
+        let key := s!"{issue}:{ref.task}"
+        if found.isEmpty && away repository issue then
+          if record.task.complete then continue
+          if (table.lookup key).isSome then
+            if seen.contains (key, record.key) then
+              throw s!"{record.key} repeats prerequisite {key}"
+            seen := seen.insert (key, record.key)
+            unless outside.contains key do outside := outside.push key
+            edges := edges.push (key, record.key)
+            continue
+        match found with
+        | [path] => provider := path
+        | _ => throw s!"{record.key} requires {key}, found {found.length} local providers {quoted found}"
       let dependency := s!"{provider}:{ref.task}"
       let some source := index[dependency]?
         | throw s!"{record.key} requires missing {dependency}"
@@ -208,7 +232,7 @@ def validate (target : Option String) (documents : List Document) : Except Strin
         throw s!"{dependency} must precede {record.key} in {record.group}"
       if record.task.complete && !source.task.complete then
         throw s!"Completed {record.key} requires unfinished {dependency}"
-  let nodes := records.toList.map (·.key)
+  let nodes := records.toList.map (·.key) ++ outside.toList
   let groups (pairs : List (String × String)) := (pairs.flatMap fun (a, b) => [a, b]).eraseDups
   sorted "Task" nodes edges.toList
   sorted "Commit unit" (groups between.toList) between.toList
@@ -217,7 +241,11 @@ def validate (target : Option String) (documents : List Document) : Except Strin
     order.zip (order.drop 1)
   let execution := between.toList ++ sequence
   sorted "Execution order" (groups execution) execution
-  let complete (key : String) : Bool := (index[key]?.map (·.task.complete)).getD false
+  let complete (key : String) : Bool := match index[key]? with
+    | some record => record.task.complete
+    | none => table.lookup key == some .published
+  let named (key : String) : String :=
+    if table.lookup key == some .absent then key ++ absentNote else key
   let mut ready : List (String × List Json) := []
   let mut waiting : List (String × List String) := []
   for document in documents do
@@ -228,7 +256,7 @@ def validate (target : Option String) (documents : List Document) : Except Strin
     waiting := waiting ++ [(document.path, (units.filter fun unit =>
         leads head unit.1 && !(blockers edges.toList complete unit.1).isEmpty).map fun unit =>
       s!"{label document.path unit.2} requires "
-        ++ ", ".intercalate (blockers edges.toList complete unit.1))]
+        ++ ", ".intercalate ((blockers edges.toList complete unit.1).map named))]
   let mut byIssue : List (String × Json) := []
   for (issue, paths) in owners do
     let [path] := paths | throw s!"{issue} has multiple local plans {quoted paths}"
@@ -276,6 +304,39 @@ def legacyId (line : String) : Option String :=
   | _ => none
 
 def legacy (source : String) : List String := ((source.splitOn "\n").filterMap legacyId).eraseDups
+
+def box (line : String) : Option (String × Bool) :=
+  (legacyId line).map fun id => (id, ['x', 'X'].contains ((line.toList.drop 3).headD ' '))
+
+structure Listing where
+  issues : List String
+  boxes : List (String × Bool)
+
+def listing (source : String) : Listing :=
+  let lines := source.splitOn "\n"
+  ⟨issues (lines.headD ""), lines.filterMap box⟩
+
+def names (issue : String) (list : Listing) : Bool := list.issues.contains issue.toLower
+
+def boxed (list : Listing) (task : String) : Option Bool := list.boxes.lookup task
+
+def publication (lists : List Listing) (issue task : String) : Publication :=
+  match (lists.filter (names issue)).findSome? (boxed · task) with
+  | some true => .published
+  | some false => .«open»
+  | none => .absent
+
+theorem publication_published {lists : List Listing} {issue task : String}
+    (ok : publication lists issue task = .published) :
+    ∃ list ∈ lists, names issue list = true ∧ boxed list task = some true := by
+  unfold publication at ok
+  split at ok
+  · rename_i found
+    obtain ⟨list, member, holds⟩ := List.exists_of_findSome?_eq_some found
+    simp only [List.mem_filter] at member
+    exact ⟨list, member.1, member.2, holds⟩
+  · cases ok
+  · cases ok
 
 def fields := ["state", "requirements", "evidence", "goals", "description", "acceptance"]
 
@@ -437,6 +498,70 @@ def run (cmd : String) (args : Array String) : IO String := do
     throw (IO.userError s!"{cmd} {" ".intercalate args.toList} exited {out.exitCode}: {out.stderr.trimAscii}")
   return out.stdout
 
+def git (directory : String) (args : List String) : IO String := do
+  let out ← IO.Process.output { cmd := "git", args := args.toArray, cwd := some directory, stdin := .null }
+  if out.exitCode != 0 then throw (IO.userError out.stderr.trimAscii.toString)
+  return out.stdout
+
+def mirrors : IO String := do
+  match ← IO.getEnv "SPECKIT_MIRRORS" with
+  | some directory => if directory.isEmpty then fallback else pure directory
+  | none => fallback
+where fallback : IO String := do return s!"{(← IO.getEnv "HOME").getD ""}/.local/share/speckit-allocate"
+
+def mirror (repository : String) : IO String := do
+  let path := s!"{← mirrors}/{repository}.git"
+  if ← System.FilePath.isDir path then
+    let branch := (← git path ["symbolic-ref", "HEAD"]).trimAscii.toString
+    discard <| git path ["fetch", "-q", "origin", s!"+{branch}:{branch}"]
+    return path
+  match (System.FilePath.mk path).parent with
+  | some parent => IO.FS.createDirAll parent
+  | none => pure ()
+  discard <| git "." ["clone", "-q", "--bare", "--single-branch", "--filter=blob:none",
+    s!"https://github.com/{repository}.git", path]
+  return path
+
+def listsAt (path commit : String) : IO (List Listing) := do
+  let paths := ((← git path ["ls-tree", "-r", "--name-only", commit, "--", "specs"]).splitOn "\n").filter
+    fun name => match name.splitOn "/" with | ["specs", _, "tasks.md"] => true | _ => false
+  paths.mapM fun name => return listing (← git path ["cat-file", "blob", s!"{commit}:{name}"])
+
+def pinned : String := "refs/speckit/published"
+
+def listsOf (repository : String) : IO (List Listing) := do
+  let path := s!"{← mirrors}/{repository}.git"
+  match ← (mirror repository).toBaseIO with
+  | .ok _ =>
+    let head := (← git path ["rev-parse", "HEAD"]).trimAscii.toString
+    let lists ← listsAt path head
+    discard <| git path ["update-ref", pinned, head]
+    let time := (← IO.Process.output { cmd := "date", args := #["-u", "+%Y-%m-%dT%H:%M:%SZ"] }).stdout.trimAscii.toString
+    IO.FS.writeFile s!"{path}/published-at" (time ++ "\n")
+    return lists
+  | .error problem =>
+    unless ← System.FilePath.isDir path do throw problem
+    let some commit := (← (git path ["rev-parse", "--verify", "-q", pinned]).toBaseIO).toOption
+      | throw problem
+    let time := ((← (IO.FS.readFile s!"{path}/published-at").toBaseIO).toOption.getD "").trimAscii.toString
+    IO.eprintln s!"{repository}: fetch failed ({((toString problem).splitOn "\n").headD ""}); using the task lists read at {time}"
+    listsAt path commit.trimAscii.toString
+
+def wanted (repository : String) (documents : List Document) : List (String × String) :=
+  (documents.flatMap fun document => match document.content with
+    | .ok (_, tasks) => (tasks.filter (!·.complete)).flatMap fun task => task.refs.filterMap fun ref =>
+      ref.issue.bind fun issue => if away repository issue then some (issue, ref.task) else none
+    | .error _ => []).eraseDups
+
+def published (repository : String) (documents : List Document) : IO (List (String × Publication)) := do
+  let refs := wanted repository documents
+  let mut table := []
+  for name in (refs.map (home ·.1)).eraseDups do
+    let lists ← listsOf name
+    for (issue, task) in refs.filter (home ·.1 == name) do
+      table := table ++ [(s!"{issue}:{task}", publication lists issue task)]
+  return table
+
 def read (directory : System.FilePath) (sources : List (String × String)) (tree : Option Json) :
     IO Json := do
   let workflows := ((← IO.appPath).parent >>= (·.parent) >>= (·.parent) >>= (·.parent)
@@ -472,10 +597,12 @@ def answer (directory : System.FilePath) (data : Json) : IO Json := do
       ((rows (get request "reviewed")).map text))
   let readings ← read directory (sources (get data "documents")) none
   let target := match get data "target" with | .str path => some path | _ => none
-  let graph ← IO.ofExcept (validate target (gather readings (get data "documents")))
+  let documents := gather readings (get data "documents")
+  let repository := match get data "repository" with | .str name => name | _ => ""
+  let table ← published repository documents
+  let graph ← IO.ofExcept (validate target documents repository table)
   let output := text (get data "output")
-  IO.FS.writeFile (directory / "tasks.dot") (dot graph)
-  discard <| run "dot" #["-Tdot", "-o", output, (directory / "tasks.dot").toString]
+  IO.FS.writeFile output (dot graph)
   discard <| run "acyclic" #["-n", output]
   return graph.result
 

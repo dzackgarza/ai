@@ -1207,6 +1207,124 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("fixture#99:T003", error)
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
 
+    def provider(self, mark, transport="path"):
+        """Serve dzackgarza/provider from a local bare repository whose list has T001 of issue 3."""
+        root = self.workspace.parent
+        bare = root / "provider.git"
+        source = root / "provider"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(bare)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(source)], check=True)
+        (source / "specs/001-provider").mkdir(parents=True)
+        (source / "specs/001-provider/tasks.md").write_text(
+            task_document(
+                3, [("T001", mark, "provided/**", [], "Provide", "It is provided")]
+            ).replace("dzackgarza/fixture/issues/3", "dzackgarza/provider/issues/3")
+        )
+        for command in (["add", "specs"], ["commit", "-qm", "Plan the provider"], ["push", "-q", str(bare), "main"]):
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *command], cwd=source, env=self.env, check=True)
+        address = f"file://{bare}" if transport == "file" else str(bare)
+        settings = [(f"url.{address}.insteadOf", "https://github.com/dzackgarza/provider.git")]
+        if transport == "file":
+            subprocess.run(["git", "config", "uploadpack.allowFilter", "true"], cwd=bare, check=True)
+            settings.append(("protocol.file.allow", "always"))
+        self.env["GIT_CONFIG_COUNT"] = str(len(settings))
+        for index, (key, value) in enumerate(settings):
+            self.env[f"GIT_CONFIG_KEY_{index}"] = key
+            self.env[f"GIT_CONFIG_VALUE_{index}"] = value
+        self.env["SPECKIT_MIRRORS"] = str(root / "mirrors")
+        return source, bare
+
+    def publish_provider(self, source, bare):
+        path = source / "specs/001-provider/tasks.md"
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        for command in (["commit", "-qam", "Land T001"], ["push", "-q", str(bare), "main"]):
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *command], cwd=source, env=self.env, check=True)
+
+    def consumer(self, units):
+        feature = "specs/011-consumer"
+        (self.workspace / feature).mkdir()
+        (self.workspace / feature / "tasks.md").write_text(task_document(20, units))
+        self.git("add", feature)
+        subprocess.run(
+            ["git", "commit", "-qm", "Plan the consumer"],
+            check=True,
+            cwd=self.workspace,
+            env={**self.env, "SPECKIT_TRIVIAL": "1"},
+        )
+        return feature
+
+    def test_foreign_prerequisite_waits_until_published(self):
+        source, bare = self.provider(" ")
+        feature = self.consumer(
+            [("T001", " ", "consumer/**", ["dzackgarza/provider#3:T001"], "Consume", "It is consumed")]
+        )
+        run = self.native_run(feature, task_ids="T001")
+        result, _ = self.flow("bind", run.name)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("dzackgarza/provider#3:T001", result.stderr)
+        self.assertNotIn("local providers", result.stderr)
+        self.publish_provider(source, bare)
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T001"], result.stderr)
+        before = self.git("rev-parse", "HEAD")
+        self.land(run, feature, "T001", "executed")
+        self.assertNotEqual(self.git("rev-parse", "HEAD"), before)
+        self.assertIn("- [x] T001", self.git("show", f"HEAD:{feature}/tasks.md"))
+
+    def test_foreign_prerequisite_of_a_later_unit_does_not_stop_the_first(self):
+        self.provider(" ")
+        feature = self.consumer(
+            [
+                ("T001", " ", "first/**", [], "Start", "It starts"),
+                ("T002", " ", "second/**", ["T001", "dzackgarza/provider#3:T001"], "Consume", "It is consumed"),
+            ]
+        )
+        run = self.native_run(feature, task_ids="T001")
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T001"], result.stderr)
+
+    def test_unknown_foreign_prerequisite_waits_and_is_named(self):
+        self.provider(" ")
+        feature = self.consumer(
+            [("T001", " ", "consumer/**", ["dzackgarza/provider#3:T009"], "Consume", "It is consumed")]
+        )
+        run = self.native_run(feature, task_ids="T001")
+        result, _ = self.flow("bind", run.name)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(
+            "dzackgarza/provider#3:T009 (no task list on main there has it)", result.stderr
+        )
+
+    def test_foreign_prerequisite_without_network(self):
+        source, bare = self.provider(" ", transport="file")
+        feature = self.consumer(
+            [("T001", " ", "consumer/**", ["dzackgarza/provider#3:T001"], "Consume", "It is consumed")]
+        )
+        run = self.native_run(feature, task_ids="T001")
+        result, _ = self.flow("bind", run.name)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("dzackgarza/provider#3:T001", result.stderr)
+        mirror = self.workspace.parent / "mirrors/dzackgarza/provider.git"
+        read_at = (mirror / "published-at").read_text().strip()
+        self.assertTrue(read_at)
+        self.assertEqual(
+            subprocess.run(["git", "config", "remote.origin.promisor"], cwd=mirror, env=self.env,
+                           capture_output=True, text=True).stdout.strip(),
+            "true",
+        )
+        self.publish_provider(source, bare)
+        subprocess.run(["git", "fetch", "-q", "origin", "+refs/heads/main:refs/heads/main"],
+                       cwd=mirror, env=self.env, check=True)
+        bare.rename(bare.with_name("provider-gone.git"))
+        result, _ = self.flow("bind", run.name)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("dzackgarza/provider#3:T001", result.stderr)
+        notice = [line for line in result.stderr.splitlines() if read_at in line]
+        self.assertEqual(len(notice), 1, result.stderr)
+        self.assertIn("dzackgarza/provider", notice[0])
+
     def test_commit_rechecks_the_provider(self):
         run = self.native_run("specs/010-recording")
         result, unit = self.flow("bind", run.name)

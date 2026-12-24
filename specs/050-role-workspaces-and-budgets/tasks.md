@@ -11,7 +11,7 @@ Acceptance: just _accept-050 T008
 ### Unit 1: T008
 Paths: spec-kit/workflows/formal/Tasks.lean, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/SpeckitOrder.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/formal/PLAN.md, spec-kit/workflows/README.md, scripts/tests/test_task_bound_commits.py, specs/050-role-workspaces-and-budgets/tasks.md
 Budget: 4h
-- [ ] T008 id = "T008"
+- [x] T008 id = "T008"
     order = 0
     prerequisites = []
     requirements = ["FR-013", "SC-006"]

@@ -678,15 +678,17 @@ def asked (data : Json) : IO Json := do
   finally
     IO.FS.removeDirAll directory
 
+def ownSlug : IO Json := do return ((← originSlug).map Json.str).getD .null
+
 def taskGraph (run path revision : String) (candidate : Option String := none) : IO Json := do
   asked (Json.mkObj [("target", .str path), ("documents", ← taskDocuments revision (some path) candidate),
-    ("output", .str (runs / run / "dependencies.dot").toString)])
+    ("output", .str (runs / run / "dependencies.dot").toString), ("repository", ← ownSlug)])
 
 def assignmentGraph (revision : String) : IO Json := do
   let directory ← IO.FS.createTempDir
   try
     asked (Json.mkObj [("target", .null), ("documents", ← taskDocuments revision),
-      ("output", .str (directory / "dependencies.dot").toString)])
+      ("output", .str (directory / "dependencies.dot").toString), ("repository", ← ownSlug)])
   finally
     IO.FS.removeDirAll directory
 
