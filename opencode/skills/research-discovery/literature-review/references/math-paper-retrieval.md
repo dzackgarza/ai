@@ -27,7 +27,7 @@ and route extraction through the PDF workflow.
 2. Resolve the paper identity before downloading: DOI, arXiv ID, Zotero key, venue,
    year, and author list.
 
-3. Store PDFs under `~/pdfs` in a library-like subfolder tree.
+3. Add PDFs to the [[zotero/SKILL|Zotero]] library.
 
 4. Extract text with the routes of `reading-pdfs`; do not put extraction artifacts in
    source repositories.
@@ -41,7 +41,7 @@ Paper retrieval responsibilities are separate:
 
 - search: `literature-review` and `arxiv`,
 
-- download/storage: Zotero plus `~/pdfs`,
+- download/storage: [[zotero/SKILL|Zotero]],
 
 - extraction: `reading-pdfs`,
 

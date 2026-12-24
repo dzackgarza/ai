@@ -112,7 +112,7 @@ workflow:
 
 - resolve DOI/arXiv/Zotero identity before downloading,
 
-- store PDFs under `~/pdfs`,
+- add PDFs to the [[zotero/SKILL|Zotero]] library,
 
 - use [[reading-pdfs/SKILL|reading-pdfs]] to extract and read them.
 
