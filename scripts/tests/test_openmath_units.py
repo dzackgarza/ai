@@ -455,6 +455,16 @@ class OpenMathUnitsTest(unittest.TestCase):
         with self.assertRaisesRegex(program.Failed, "is not one of main"):
             github.push(unit, {"shared.txt": "text\n"}, "a model", "0" * 40)
 
+    def test_units_that_share_only_the_merged_file_are_written_side_by_side(self) -> None:
+        for merged, started in (("other.txt", 1), ("shared.txt", 2)):
+            agents = Agents(proves, accepts)
+            lane = program.Lane(self.github, agents, {}, 0.0)
+            lane.units = {t: replace(unit, prerequisites=(), paths=(*unit.paths, "shared.txt"))
+                          for t, unit in list(self.github.refresh().items())[:2]}
+            with unittest.mock.patch.dict(program.SETTINGS, merged=merged):
+                lane.start_writers(list(lane.units))
+            self.assertEqual(len(agents.chats), started)
+
     def test_the_unit_that_others_wait_for_lands_first(self) -> None:
         lane = program.Lane(self.github, Agents(proves, accepts), self.state, 0.0)
         lane.units = {t: replace(unit, prerequisites=("T3",) if t == "005/T2" else ()) for t, unit in self.github.refresh().items()}

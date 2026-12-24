@@ -125,6 +125,7 @@ cmp -s lake-manifest.json ../base/lake-manifest.json || flock ../base.lock sh -c
     },
     "dzackgarza/ai": {
         "slots": 2,
+        "merged": "spec-kit/workflows/formal/manifest.json",
         # The project is not connected to the repository; everybody can read it.
         "fetch": "git -C ~/repo remote get-url origin >/dev/null 2>&1 || git -C ~/repo remote add origin https://github.com/dzackgarza/ai.git\n" + FETCH,
         # The machine's own Lean is older than the one that this repository names, and its disk has no place
@@ -868,7 +869,10 @@ class Lane:
     def start_writers(self, open_units: list[str]) -> None:
         used = {self.held[t]["slot"] for t in self.of("writing")}
         free = [f"lane-{n}" for n in range(1, SETTINGS["slots"] + 1) if f"lane-{n}" not in used]
-        taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked") for p in self.units[t].paths}
+        # A file with a line of its own for each source: Git merges the lines of two units, so they need not wait.
+        merged = {SETTINGS.get("merged")}
+        taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked")
+                 for p in self.units[t].paths} - merged
 
         def start(task: str) -> None:
             unit, entry = self.units[task], self.held.get(task) or {"failures": {}}
@@ -893,7 +897,7 @@ class Lane:
                     before=AGAIN.format(**facts) if entry.get("output") else ""), writer)
                 self.move(task, "writing", slot=slot, writer=writer, chat=chat)
             free.pop(0)
-            taken.update(unit.paths)
+            taken.update(set(unit.paths) - merged)
 
         self.each(self.of("failed") + [t for t in open_units if t not in self.held], start)
 
