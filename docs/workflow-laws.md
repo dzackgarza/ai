@@ -373,6 +373,8 @@ The [list of breaches](../spec-kit/workflows/breaches.tsv) names each result, fi
 breaks a law, sorted by law. No one types it. Every gate declares what its results state and who
 stands behind them, [Laws.lean](../spec-kit/workflows/formal/Laws.lean) decides which laws that
 breaks, and the build compares the outcome with the list.
+What closes each of them, and which of them wait for the forms, is in
+[What closes each breach](../specs/051-workflow-invariants/breaches.md).
 
 The declaration is written by the author of the workflow about the author's own gate. By L1 and L4 it
 can therefore make a law broken, but not kept. So the list has two kinds of row, and both are open:
