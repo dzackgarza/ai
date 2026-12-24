@@ -1280,6 +1280,10 @@ test-skill-cli case="":
 test-stop-hooks case="":
     @python3 {{quote(justfile_directory() / "scripts/tests/test_stop_hooks.py")}} {{if case == "" { "" } else { quote("StopHookTest." + case) }}}
 
+[doc("Run the command time limit test file or one exact case in it.")]
+test-command-limit case="":
+    @timeout --kill-after=5s 60s python3 {{quote(justfile_directory() / "scripts/tests/test_command_limit.py")}} {{if case == "" { "" } else { quote("CommandLimitTest." + case) }}}
+
 [doc("Push the named local commits onto origin/main from a temporary clean worktree, when uncommitted changes of other agents block a merge in this checkout.")]
 push-commits +commits:
     #!/usr/bin/env bash
