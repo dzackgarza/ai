@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -382,6 +383,19 @@ class OpenMathUnitsTest(unittest.TestCase):
         agents = Agents(proves, accepts)
         self.steps(agents, 12)
         self.assertEqual(sorted(agents.stopped), sorted(agents.chats))
+
+
+class SideBySide(unittest.TestSuite):
+    """The tests in threads: each has its own folder and waits for Git nearly all of its time."""
+
+    def run(self, result: unittest.TestResult, debug: bool = False) -> unittest.TestResult:
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda test: test.run(result), self))
+        return result
+
+
+def load_tests(loader: unittest.TestLoader, tests: unittest.TestSuite, pattern: str | None) -> unittest.TestSuite:
+    return SideBySide(test for group in tests for test in group)
 
 
 if __name__ == "__main__":
