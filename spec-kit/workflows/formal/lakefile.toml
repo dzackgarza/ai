@@ -45,6 +45,8 @@ roots = [
   "Generate",
   "Definitions",
   "Extensions",
+  "Continuation",
+  "ContinuationRules",
 ]
 globs = [
   "Guards",
@@ -88,6 +90,8 @@ globs = [
   "Generate",
   "Definitions.+",
   "Extensions.+",
+  "Continuation",
+  "ContinuationRules",
 ]
 leanOptions = { warningAsError = true }
 weakLeanArgs = ["-s65536"]
