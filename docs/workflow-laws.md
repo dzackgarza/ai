@@ -179,9 +179,16 @@ The mechanism is that counter.
   and a missing one each halt the run. The tool files the breach, and the run goes on only by the
   decision of someone other than the author.
 
-Built today: none of this. The model in `spec-kit/workflows/formal/Clerk.lean` states it and proves
-what follows from it; no program uses it yet. Sandboxes for workers are planned in ai issues 118
-and 151.
+Built today: the clerk, for the review of a contribution. `clerk` in
+`spec-kit/workflows/formal/ClerkMain.lean` runs as its own user on the review host, holds the one
+key, takes a request from the worker's user and a verdict from the reviewer's user, and signs and
+numbers each entry. The gate `audit-contribution` verifies the register and passes only on a
+review that the clerk filed for the exact revision; it takes no typed verdict. Not built: the
+verdicts of all other gates, assignments, check results and completions are still files that a
+session writes or a signature that a session can ask for. A person with the owner's login on the host
+can act as every user there. Containers and build jobs have no clerk of their own. The model in
+`spec-kit/workflows/formal/Clerk.lean` states the whole law and proves what follows from it.
+Sandboxes for workers are planned in ai issues 118 and 151.
 
 **L4. No hearsay.**
 Only the party that did or saw a thing can put it on the record. A relayed, summarized or

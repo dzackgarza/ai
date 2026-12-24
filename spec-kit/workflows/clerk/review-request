@@ -64,7 +64,7 @@ if [ "$(field .subject.phase)" = contribution ]; then
     -o -name CLAUDE.md \) -prune -print | while read -r config; do mv "$config" "$config.candidate"; done
 fi
 field '.subject.authority[]' | while read -r locator; do
-  if [[ $locator =~ ^https://github.com/(dzackgarza/[A-Za-z0-9._-]+/issues/[0-9]+)(#.*)?$ ]]; then
+  if [[ $locator =~ ^https://github.com/(dzackgarza/[A-Za-z0-9._-]+/issues/[0-9]+)([^0-9].*)?$ ]]; then
     place=${BASH_REMATCH[1]}
     name=authority/$(printf '%s' "$place" | tr '/' '-').json
     if curl -fsS "https://api.github.com/repos/$place" | jq '{url: .html_url, title, author: .user.login, created_at, updated_at, state, body}' > "$name" &&
@@ -88,11 +88,25 @@ prompt=$here/contribution.md
 if [ "$(field .subject.phase)" != contribution ]; then prompt=$here/policies.md; fi
 
 models=(opencode/big-pickle opencode/deepseek-v4.1-flash-free opencode/nemotron-3.5-super-vl-free)
+last() { jq -rs --arg type "$1" "[.[] | select(.type == \$type) | $2] | last // \"\"" "$3"; }
+reason="No model returned an answer that the clerk accepts."
 for model in "${models[@]}"; do
   name=../${model#*/}
   started=$(date -u +%FT%TZ)
-  timeout 1100 opencode run --format json --model "$model" "$(cat "$prompt")" > "$name.jsonl" 2> "$name.err" < /dev/null || true
-  jq -rs '[.[] | select(.type == "text") | .part.text] | last // ""' "$name.jsonl" > ../answer.txt || : > ../answer.txt
+  session=()
+  message=$(cat "$prompt")
+  for part in 1 2 3 4 5 6; do
+    timeout 1100 opencode run --format json --model "$model" "${session[@]}" "$message" > "$name.$part" 2>> "$name.err" < /dev/null || true
+    cat "$name.$part" >> "$name.jsonl"
+    if [ "$(last error .error.type "$name.$part")" != provider.free-limit ]; then break; fi
+    reason="The free use of the models was exhausted before the review had an answer."
+    wait=$(last error .error.retryAfterMs "$name.$part")
+    if [[ ! $wait =~ ^[0-9]+$ ]] || [ "$wait" -gt 21600000 ] || [ "$part" = 6 ]; then break; fi
+    sleep $((wait / 1000 + 60))
+    session=(--session "$(last error .sessionID "$name.$part")")
+    message="Continue the review where it stopped."
+  done
+  last text .part.text "$name.jsonl" > ../answer.txt || : > ../answer.txt
   sed -n '/^```json$/,/^```$/p' ../answer.txt | sed '/^```/d' > ../answer.json
   if ! jq -e 'type == "object"' ../answer.json > /dev/null 2>&1; then continue; fi
   if filed=$(file --argjson request "$number" --slurpfile answer ../answer.json --arg model "$model" --arg started "$started" \
@@ -105,6 +119,6 @@ for model in "${models[@]}"; do
     exit 0
   fi
 done
-unfinished "No model returned an answer that the clerk accepts."
+unfinished "$reason"
 closed=yes
 exit 1
