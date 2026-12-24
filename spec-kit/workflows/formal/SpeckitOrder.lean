@@ -80,12 +80,6 @@ def taskStates (text : String) : IO (List (String × Bool)) := do
       states := states ++ [(found.id, found.mark != ' ')]
   return states
 
-/-- The first word after `Agent: ` in a line: `weaker` or `frontier` in an approved plan. -/
-def agentNamed (line : String) : Option String :=
-  match line.splitOn "Agent: " with
-  | _ :: rest :: _ => Stage.filled (String.ofList (rest.toList.takeWhile Char.isAlpha))
-  | _ => none
-
 /-- The kind of agent that a plan names for a task: in the task itself, otherwise in the text of its milestone. -/
 def taskAgent (listing task : String) : Option String := Id.run do
   let mut milestone : Option String := none
@@ -99,18 +93,34 @@ def taskAgent (listing task : String) : Option String := Id.run do
     if let some stated := taskLine line then
       within := some stated.id
       if stated.id == task then found := milestone
-    if let some agent := agentNamed line then
+    if let some agent := Tasks.agentNamed line then
       match within with
       | some id => if id == task then found := some agent
       | none => milestone := some agent
   return found
 
+/-- The tasks whose own text names an open agent. The text of a milestone does not
+count: a task stands apart only when its own record is complete. -/
+def apartTasks (listing : String) : List String := Id.run do
+  let mut within : Option String := none
+  let mut found : List String := []
+  for line in listing.splitOn "\n" do
+    if line.startsWith "## " || line.startsWith "### " then within := none
+    if let some stated := taskLine line then within := some stated.id
+    if let some id := within then
+      if Tasks.standsApart line && !found.contains id then found := found ++ [id]
+  return found
+
 def assignedAgents : String := "\n".intercalate
   ["## Milestone v1", "Role: formalization. Agent: weaker, except one file.", "### Unit 1: T001", "- [ ] T001 id = \"T001\"",
    "### Unit 2: T002", "- [ ] T002 id = \"T002\"", "    description = \"Role: core. Agent: frontier. Proves: it.\"",
-   "## Milestone v2", "### Unit 3: T003", "- [ ] T003 id = \"T003\""]
+   "## Milestone v2", "### Unit 3: T003", "- [ ] T003 id = \"T003\"",
+   "## Milestone v3", "Role: formalization. Agent: open-high.", "### Unit 4: T004", "- [ ] T004 id = \"T004\"",
+   "### Unit 5: T005", "- [ ] T005 id = \"T005\"", "    description = \"Agent: open-standard. Proves: it.\""]
 
 #guard ["T001", "T002", "T003"].map (taskAgent assignedAgents) == [some "weaker", some "frontier", none]
+#guard ["T004", "T005"].map (taskAgent assignedAgents) == [some "open-high", some "open-standard"]
+#guard apartTasks assignedAgents == ["T005"]
 
 def normalizeTasks (text : String) : String :=
   "\n".intercalate ((text.splitOn "\n").map fun line =>
@@ -237,23 +247,27 @@ def taskListPath (target : String) : Bool :=
   | ["specs", owner, "tasks.md"] => !owner.isEmpty
   | _ => false
 
-def executionOrder (feature taskList : String) (read : String → IO (Option String)) : IO (List (String × Bool)) := do
+def orderRows (owner listing : String) : IO (List (String × Ordered.Row)) := do
+  let apart := apartTasks listing
+  return (← taskStates listing).map fun (task, done) => (task, ⟨s!"{owner}:{task}", done, apart.contains task⟩)
+
+def executionOrder (feature taskList : String) (read : String → IO (Option String)) : IO (List Ordered.Row) := do
   let sources := (taskList.splitOn "\n").filterMap repositoryOrder
-  let mut boxes : List (String × List (String × Bool)) := [(feature, ← taskStates taskList)]
+  let mut boxes : List (String × List (String × Ordered.Row)) := [(feature, ← orderRows feature taskList)]
   if sources.isEmpty then
-    return ((boxes.lookup feature).getD []).map fun (task, done) => (s!"{feature}:{task}", done)
+    return ((boxes.lookup feature).getD []).map (·.2)
   let [stated] := sources | invalid s!"{feature}/tasks.md must name exactly one repository-wide order"
   let source := under feature stated
   if !source.startsWith "specs/" then invalid s!"Invalid repository-wide order path {source}"
   let some text ← read source | invalid s!"{feature}/tasks.md names the missing repository-wide order {source}"
-  let mut order : List (String × Bool) := []
+  let mut order : List Ordered.Row := []
   for (link, cell) in (text.splitOn "\n").filterMap orderRow do
     let target := under (directoryOf source) link
     if !taskListPath target then invalid s!"{source} has an invalid owning task list {target}"
     let owner := directoryOf target
     if (boxes.lookup owner).isNone then
       let some listed ← read target | invalid s!"{source} refers to the missing task list {target}"
-      boxes := boxes ++ [(owner, ← taskStates listed)]
+      boxes := boxes ++ [(owner, ← orderRows owner listed)]
     let states := (boxes.lookup owner).getD []
     let (found, residue) := spans cell
     if found.isEmpty || !residue.all (fun (c : Char) => c == ' ' || c == ',' || c == ';' || c == '`' || c == '\t') then
@@ -264,12 +278,12 @@ def executionOrder (feature taskList : String) (read : String → IO (Option Str
         | .error problem => invalid problem
       for task in ids do
         match states.lookup task with
-        | some done => order := order ++ [(s!"{owner}:{task}", done)]
+        | some row => order := order ++ [row]
         | none => invalid s!"{source} orders {owner}:{task}, absent from {target}"
   if order.isEmpty then invalid s!"{source} has no row of the repository-wide execution order"
-  let keys := order.map (·.1)
-  let omitted := (boxes.flatMap fun (owner, states) =>
-    (states.filter (!·.2)).map fun (task, _) => s!"{owner}:{task}").filter fun key => !keys.contains key
+  let keys := order.map (·.key)
+  let omitted := (boxes.flatMap fun (_, states) =>
+    (states.filter (!·.2.done)).map (·.2.key)).filter fun key => !keys.contains key
   if !omitted.isEmpty then
     let sorted := (Stage.unique omitted).mergeSort fun a b => !decide (b < a)
     invalid s!"{source} omits unfinished tasks: {", ".intercalate sorted}"
@@ -289,16 +303,27 @@ theorem leading_first {pending expected : List String} (ok : leading pending exp
   | nil => simp at ok
   | cons head tail => rfl
 
+def laneHead (rows : List Ordered.Row) : IO (Option String) :=
+  match Ordered.laneHead rows with
+  | .ok head => pure head
+  | .error problem => invalid problem
+
+/-- An assignment may hold unfinished tasks of open agents from any place in the
+order. Its other tasks must be the next ones of the lane. -/
+def turn (rows : List Ordered.Row) (first : Option String) (expected : List String) : Bool :=
+  let others := expected.filter fun key => !Ordered.standing rows key
+  let pending := ((Ordered.lane rows).filter (!·.2)).map (·.1)
+  !expected.isEmpty && (others.isEmpty || (first == others.head? && leading pending others))
+
 def assignmentError (feature : String) (tasks : List String) (current : String)
     (read : String → IO (Option String)) (completed : Bool := false) : IO String := do
   let work : IO String := do
     let found ← executionOrder feature current read
-    discard <| orderedHead found
+    discard <| laneHead found
     let expected := tasks.map fun task => s!"{feature}:{task}"
-    let prior := found.map fun (key, done) => (key, if completed && expected.contains key then false else done)
-    let first ← orderedHead prior
-    let pending := (prior.filter (!·.2)).map (·.1)
-    if first != expected.head? || !leading pending expected then
+    let prior := found.map fun row => if completed && expected.contains row.key then { row with done := false } else row
+    let first ← laneHead prior
+    if !turn prior first expected then
       return s!"The first unfinished assignment is {named first}, not {quotedList expected}"
     return ""
   match ← work.toBaseIO with
@@ -596,10 +621,11 @@ def owningFeature (repository : String) (issue : Json) : Deciding Owned := do
     | return { issue, repository := repo, feature := "", taskList := "", order := [], selected := none }
   let taskList ← Proof.capture repo "git" ["show", s!"HEAD:{feature}/tasks.md"]
   let found ← executionOrder feature taskList (shownAt repo)
-  let some key ← orderedHead found
+  let some key := (← laneHead found).orElse fun _ =>
+      (found.find? fun row => Ordered.standing found row.key).map (·.key)
     | stop s!"The governing order of {feature} has no unchecked task for open issue {url}" planning
   let (owner, selected) := rsplit key
-  let order := (found.filter fun (name, _) => (rsplit name).1 == owner).map fun (name, _) => (rsplit name).2
+  let order := (found.filter fun row => (rsplit row.key).1 == owner).map fun row => (rsplit row.key).2
   if owner == feature then
     return { issue, repository := repo, feature, taskList, order, selected := some selected }
   let specification := (← shownAt repo s!"{owner}/spec.md").getD ""
@@ -713,24 +739,35 @@ def featureAction (repository : String) (owned : Owned) (lanes bindings : Json) 
   let feature := owned.feature
   if feature.isEmpty then return ← issueAction owned.issue lanes head
   let boxes ← taskStates owned.taskList
-  let mut ordered : List (String × Bool) := []
+  let apart := apartTasks owned.taskList
+  let mut ordered : List Ordered.Row := []
   for name in owned.order do
     match boxes.lookup name with
-    | some done => ordered := ordered ++ [(name, done)]
+    | some done => ordered := ordered ++ [⟨name, done, apart.contains name⟩]
     | none => refused s!"'{name}'"
-  let first ← orderedHead ordered
+  let first := (← laneHead ordered).orElse fun _ =>
+    (ordered.find? fun row => Ordered.standing ordered row.key).map (·.key)
   if owned.selected.isNone || first != owned.selected then
     stop s!"Ambiguous first unfinished task in {feature}" planning
-  let selected := owned.selected.getD ""
+  let mut selected := owned.selected.getD ""
   let mut task := selected
+  let found := (allEntries lanes).filter fun (_, entry) => get entry "feature" == .str feature
+  let frontier := fun (unit : String) =>
+    (unit.splitOn ",").find? fun member => taskAgent owned.taskList member == some "frontier"
   if grouped owned.taskList then
     let outcome ← ExceptT.lift (readyTasks owned.repository feature).run
     let ready ← match outcome with
       | .ok found => pure found
       | .error fields => stop (text (get (Json.mkObj fields) "reason")) planning
-    if ready.length != 1 || ((ready.headD "").splitOn ",").headD "" != selected then
-      stop s!"{feature}:{selected} is not the first ready commit unit" planning
-    task := ready.headD ""
+    let next := ready.find? fun unit => (unit.splitOn ",").headD "" == selected
+    -- An open agent's unit does not wait for a turn that belongs to a frontier agent or to a blocked unit.
+    let waits := next.all fun unit => (frontier unit).isSome && !found.any fun (_, entry) =>
+      get entry "status" != .str "refused" && get entry "tasks" == .str unit
+    let free := ready.find? fun unit => (unit.splitOn ",").all apart.contains
+    let some chosen := if waits then free.orElse fun _ => next else next
+      | stop s!"{feature}:{selected} is not the first ready commit unit" planning
+    task := chosen
+    selected := (chosen.splitOn ",").headD ""
     setHead head [("task", .str task)]
   else
     let missing ← unmetAfter owned.taskList boxes selected
@@ -739,7 +776,6 @@ def featureAction (repository : String) (owned : Owned) (lanes bindings : Json) 
     get record "feature" == .str feature
   let runs := (sortedNames (recorded.map fun record => text (get record "run_id"))).filterMap fun run =>
     (recorded.reverse.find? fun record => get record "run_id" == .str run).map fun record => (run, record)
-  let found := (allEntries lanes).filter fun (_, entry) => get entry "feature" == .str feature
   let refusals := (found.filter fun (_, entry) => get entry "status" == .str "refused").map fun (checkout, entry) =>
     (Json.mkObj [("checkout", .str checkout)]).mergeObj entry
   let mut openRuns := found.filter fun (_, entry) => get entry "status" != .str "refused" && get entry "tasks" == .str task
@@ -750,9 +786,9 @@ def featureAction (repository : String) (owned : Owned) (lanes bindings : Json) 
         && (tasks.isEmpty || ((tasks.splitOn ",").contains selected && tasks != task)) then
     stop s!"Reconcile the existing assignment before admitting {unit}" planning
   if openRuns.isEmpty then
-    if let some member := (task.splitOn ",").find? fun member => taskAgent owned.taskList member == some "frontier" then
+    if let some member := frontier task then
       stop (s!"{feature}:{member} is planned for a frontier agent. The orchestrator writes it or waits for its holder; "
-        ++ "OpenMath chats take the units that the plan marks weaker.") [("agent", .str "frontier")]
+        ++ "OpenMath chats take the units that the plan marks weaker, open-standard or open-high.") [("agent", .str "frontier")]
   let planText ← match get observed "plan" with
     | .str stated => pure stated
     | _ => Proof.capture owned.repository "git" ["show", s!"HEAD:{feature}/plan.md"]

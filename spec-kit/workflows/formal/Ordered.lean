@@ -5,6 +5,11 @@ import Evidence
 The plan is the explicit ordered inventory of one repository. Its order is
 authoritative even when two elements have no dependency edge. The observed
 checkbox projection, admission and recovery all use the same head.
+
+Tasks that the plan gives to open agents are the exception. The planner has
+already fixed their statements and checks, so nothing is learned from the tasks
+written before them, and many agents finish them at the same time. They stand
+apart from the order and wait only for their prerequisites.
 -/
 
 namespace OpenMath.Ordered
@@ -92,6 +97,79 @@ theorem ordered_head_exact :
   · rename_i h; exact ⟨fun k => by contradiction, fun z => False.elim (h ⟨z.1,z.2.1⟩)⟩
 
 end
+
+/-- A task of an execution order. An `apart` task is one that its plan gives to
+an open agent. Many of them are written side by side, so their place in the
+list says nothing about when they finish: only their prerequisites order them.
+Every other task belongs to the lane, which keeps the written order. -/
+structure Row where
+  key : String
+  done : Bool
+  apart : Bool
+  deriving Repr, DecidableEq
+
+def lane (rows : List Row) : List (String × Bool) :=
+  (rows.filter fun row => !row.apart).map fun row => (row.key, row.done)
+
+def laneHead (rows : List Row) : Except String (Option String) :=
+  if (rows.map Row.key).Nodup ∧ rows.all (fun row => present row.key) then orderedHead (lane rows)
+  else .error "Duplicate or empty task identity"
+
+def standing (rows : List Row) (key : String) : Bool :=
+  rows.any fun row => row.key == key && row.apart && !row.done
+
+/-- The tasks outside the open agents' part obey the prefix rule of
+`ordered_head_exact`; an open agent's task has no influence on it. -/
+theorem lane_head_exact {rows : List Row} {candidate : Option String} :
+    laneHead rows = .ok candidate ↔ (rows.map Row.key).Nodup ∧
+      (∀ row ∈ rows, present row.key) ∧
+      ∃ done todo : List (String × Bool), lane rows = done ++ todo ∧
+        (∀ r ∈ done, r.2 = true) ∧ (∀ r ∈ todo, r.2 = false) ∧
+        candidate = todo.head?.map Prod.fst := by
+  unfold laneHead
+  simp only [List.all_eq_true]
+  split
+  · rename_i h
+    rw [and_iff_right h.1, and_iff_right h.2, ordered_head_exact]
+    have names : ((lane rows).map Prod.fst).Sublist (rows.map Row.key) := by
+      have same : (lane rows).map Prod.fst = (rows.filter fun row => !row.apart).map Row.key := by
+        simp [lane, Function.comp_def]
+      rw [same]
+      exact List.filter_sublist.map _
+    refine ⟨fun k => k.2.2, fun k => ⟨names.nodup h.1, ?_, k⟩⟩
+    intro r member
+    simp only [lane, List.mem_map, List.mem_filter] at member
+    obtain ⟨row, ⟨inside, _⟩, rfl⟩ := member
+    exact h.2 row inside
+  · rename_i h; exact ⟨fun k => by contradiction, fun z => False.elim (h ⟨z.1, z.2.1⟩)⟩
+
+def finish (key : String) (rows : List Row) : List Row :=
+  rows.map fun row => if row.key == key && row.apart then { row with done := true } else row
+
+theorem lane_finish (rows : List Row) (key : String) : lane (finish key rows) = lane rows := by
+  induction rows with
+  | nil => rfl
+  | cons row tail ih =>
+    simp only [lane, finish, List.map_cons] at ih ⊢
+    rcases row with ⟨name, done, _|_⟩
+    · simpa using ih
+    · by_cases same : name = key <;> simpa [same] using ih
+
+/-- Checking an open agent's task never moves the head of the lane and never
+turns an accepted list into a refused one. -/
+theorem apart_keeps_head (rows : List Row) (key : String) : laneHead (finish key rows) = laneHead rows := by
+  have keys : (finish key rows).map Row.key = rows.map Row.key := by
+    simp only [finish, List.map_map]
+    refine List.map_congr_left fun row _ => ?_
+    simp only [Function.comp]
+    split <;> rfl
+  have named : (finish key rows).all (fun row => present row.key) = rows.all fun row => present row.key := by
+    have through (list : List Row) :
+        (list.all fun row => present row.key) = (list.map Row.key).all present := by
+      simp [List.all_map, Function.comp_def]
+    rw [through, through, keys]
+  unfold laneHead
+  rw [keys, named, lane_finish]
 
 /-- A shorter path describes an aggregate obligation. An issue without a
 feature can be represented by the milestone field alone. The repository is

@@ -65,7 +65,7 @@ def requireLocalOrder (workflow : String) (inputs : Json) (step : String := "") 
       match ← (readyTasks cwd feature proposal).run with
       | .error fields => refused (text (get (Json.mkObj fields) "reason"))
       | .ok ready =>
-        if ready != [scope] then refused s!"Bind exactly the first unfinished committed unit {quotedList ready}"
+        if !ready.contains scope then refused s!"Bind exactly one ready committed unit of {quotedList ready}"
     else if assigned.length != 1 then refused "An ungrouped task list authorizes exactly one task."
     else
       let missing ← unmetAfter current boxes (assigned.headD "")
