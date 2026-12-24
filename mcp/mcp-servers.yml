@@ -57,22 +57,6 @@ common:
       app last wrote instead of deleting the section it owns.
     preserve: true
     enabled: true
-  aseprite:
-    description: 'Aseprite pixel-art control (diivi/aseprite-mcp): 104 tools for canvas,
-      drawing, layers, animation, palettes, export, plus a raw Lua escape hatch. Drives
-      the Aseprite binary in batch mode.'
-    command: uv
-    args:
-    - --directory
-    - '{env:HOME}/gitclones/aseprite-mcp'
-    - run
-    - -m
-    - aseprite_mcp
-    enabled: true
-    projects:
-    - ~/Dropbox/yipe-remake
-    env:
-      ASEPRITE_PATH: '{env:HOME}/gitclones/aseprite/build/bin/aseprite'
   octo:
     description: Lean declaration retrieval for statement construction; list scopes
       and confirm the served repository version before search.

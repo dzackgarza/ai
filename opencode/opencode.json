@@ -123,20 +123,6 @@
       "type": "remote",
       "url": "http://127.0.0.1:8123/mcp"
     },
-    "aseprite": {
-      "type": "local",
-      "command": [
-        "uv",
-        "--directory",
-        "{env:HOME}/gitclones/aseprite-mcp",
-        "run",
-        "-m",
-        "aseprite_mcp"
-      ],
-      "environment": {
-        "ASEPRITE_PATH": "{env:HOME}/gitclones/aseprite/build/bin/aseprite"
-      }
-    },
     "octo": {
       "type": "remote",
       "url": "https://search.octo.axiomatic-ai.com/mcp/"
