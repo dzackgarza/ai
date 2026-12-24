@@ -14,7 +14,7 @@ Every implementation-adjacent plan must be preceded by a pre-implementation mode
 plan. Use:
 
 - `type-system-prepass-template.md` as the required template.
-- `~/Modeling-with-Type-Systems.md` as the canonical playbook source.
+- `~/transcripts/Modeling-with-Type-Systems.md` as the canonical playbook source.
 - required typed stubs and at least one explicit compile-time checking step for those stubs and typed boundaries before task execution.
 
 This required pass defines the slice’s domain language before task ordering and captures:

@@ -68,7 +68,7 @@ Before drafting any implementation-adjacent plan, the planner must first produce
 pre-implementation modeling plan for the target slice. Use:
 
 - `references/type-system-prepass-template.md` as the required artifact structure.
-- The transcript `~/Modeling-with-Type-Systems.md` as the accepted model playbook source.
+- The transcript `~/transcripts/Modeling-with-Type-Systems.md` as the accepted model playbook source.
 
 This pre-pass is a required sequencing gate, not optional style guidance. It must:
 
