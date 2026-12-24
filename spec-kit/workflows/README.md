@@ -2899,12 +2899,17 @@ Every gate declares its `conduct`: what each result states, and who stands behin
 
 `writes` names the files that the brief has the agent write, and `uses` the files that it reads. The
 build refuses a gate whose declaration leaves out a result or a file that the brief names, or relies
-on a step that does not exist. It cannot see whether `.shown` is true of the step, so whoever reviews
-the definition reads that step. From these declarations the build computes which of the
-[laws](../../docs/workflow-laws.md) the gate breaks. [breaches.tsv](breaches.tsv) lists the existing
-breaches, and a change that adds one is refused: a workflow that accepts a claim teaches the next
-agent that the claim is enough. To correct a wrong declaration without changing what the workflow
-does is always accepted, and then adds the breach that was there before.
+on a step that does not exist. It refuses `.shown` where a run can end after the result without that
+step, or where the command of the step names a file that an agent writes.
+
+From these declarations the build computes [breaches.tsv](breaches.tsv): which of the
+[laws](../../docs/workflow-laws.md) each gate breaks, and in the rows marked `unjudged` what only its
+author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches
+the next agent that the claim is enough. A row that is gone is refused too, unless the workflow gives
+the reason: a new or changed command observes the result, the result or the file is dropped, or the
+clerk takes a form there. To give the gate another label repairs nothing. If you find that a
+declaration was too kind, correct it: in a workflow that otherwise reads as before the added breach is
+accepted. If a row was always wrong, leave it.
 
 The build discovers modules automatically. New public inputs become
 `--param NAME=VALUE` bindings at admission. The launcher reserves lifecycle,

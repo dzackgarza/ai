@@ -48,10 +48,53 @@ def main : IO Unit := do
   let gate : Laws.Conduct := { outcomes := [.claim "done"], writes := ["notes.md"] }
   unless Laws.Law.all.filter (!gate.keeps ·) == [.namedAuthor, .claimantProves, .failureCheap, .onlyClerkWrites] do
     throw (IO.userError "a bare claim keeps a law that it breaks")
-  let found := Laws.breaches (declared gate)
+  let found := (Laws.found (declared gate)).filter (·.broken)
   unless Laws.fresh found [] (fun _ => true) == found && (Laws.fresh found [] (fun _ => false)).isEmpty
-      && (Laws.fresh found (found.map Laws.Breach.row) (fun _ => true)).isEmpty do
+      && (Laws.fresh found (found.map (·.text) |>.filterMap Laws.Row.read) (fun _ => true)).isEmpty do
     throw (IO.userError "the list of breaches takes a new one, or refuses an old one")
+  -- A row leaves the list only when the workflow itself no longer has the way to pass.
+  let asks (g : Gate) (rest : List Instruction) : Workflow := {ex with steps := .gate "c" g :: rest}
+  let claimed : Gate := {
+    verdict := "judge_result", first := "done", brief := .text "Do it."
+    conduct := { outcomes := [.claim "done"] }}
+  let step (id run : String) := Instruction.shell id {run}
+  let kept := fun (before after : Workflow) => do
+    after.validate
+    let was ← Laws.Reading.of before.document
+    let is ← Laws.Reading.of after.document
+    return (Laws.vanished (fun _ => some (after, was, is)) (Laws.found after) (Laws.found before)).isEmpty
+  let checked := {claimed with conduct := { outcomes := [.shown "done" "check"] }}
+  let reworded := {checked with brief := .text "Do it now."}
+  let checking := asks claimed [step "check" "flow look"]
+  for (label, wanted, before, after) in [
+      ("a new label", false, checking, asks checked [step "check" "flow look"]),
+      ("a new label with other words in the brief", false, checking, asks reworded [step "check" "flow look"]),
+      ("a new label with another step changed", false, checking,
+        asks checked [step "check" "flow look", step "other" "flow other"]),
+      ("a claim called a route", false, checking,
+        asks {claimed with conduct := { outcomes := [.route "done"] }} [step "check" "flow look twice"]),
+      ("a check called a route", false, asks checked [step "check" "flow look"],
+        asks {claimed with conduct := { outcomes := [.route "done"] }} [step "check" "flow look"]),
+      ("a check called a claim", true, asks checked [step "check" "flow look"], checking),
+      ("a new check", true, asks claimed [], asks checked [step "check" "flow look"]),
+      ("a changed check", true, checking, asks checked [step "check" "flow look twice"]),
+      ("a new way to say not done", true, checking, asks {claimed with alternatives := ["stuck"], conduct := {
+        outcomes := [.claim "done", .setback "stuck"] }} [step "check" "flow look"]),
+      ("a file declared as used", false, declared gate, declared { gate with writes := [], uses := ["notes.md"] }),
+      ("a review dropped", false, declared { gate with review := some {} }, declared gate)] do
+    unless (← IO.ofExcept (kept before after)) == wanted do
+      throw (IO.userError s!"the list of breaches decides wrongly on {label}")
+  -- The step that observes a result runs after it on every path.
+  let asked := asks {checked with alternatives := ["stuck"], conduct := {
+    outcomes := [.shown "done" "check", .setback "stuck"] }}
+  let onDone := condition! "{{ steps.c.output.choice == 'done' }}"
+  IO.ofExcept (asked [.branch "b" onDone [step "check" "flow look"] []]).validate
+  bad (asked [.branch "b" onDone [] [step "check" "flow look"]])
+  bad (asked [.branch "b" (condition! "{{ inputs.request == 'x' }}") [step "check" "flow look"] []])
+  bad {ex with steps := step "check" "flow look" :: (asked []).steps}
+  bad (asks {checked with brief := noted, conduct := {
+    outcomes := [.shown "done" "check"], writes := ["notes.md"] }}
+    [step "check" "test -s \"$RUN/notes.md\""])
   bad {ex with steps := [.shell "s" {run := "echo test", env := [("A","a"), ("A","b")]}]}
   for run in ["if true; then echo a; fi", "case a in a) echo a ;; esac", "echo a || echo b"] do
     bad {ex with steps := [.shell "s" {run := run}]}

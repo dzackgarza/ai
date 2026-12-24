@@ -92,6 +92,25 @@ def Conduct.breaches (c : Conduct) (l : Law) : List String :=
     ++ (if l = .onlyClerkWrites
       then (c.writes ++ c.outcomes.flatMap (·.basis.files)).eraseDups else [])
 
+/-- What the declaration says to the gate's credit and no program can check: that the step really
+observes the fact, that a result states nothing about the work, and that a review comes about as
+stated. Each entry gives the law, the result or `review`, and the step that is relied on. Whoever
+reviews the definition judges these. The author's word does not make the law kept. -/
+def Conduct.unjudged (c : Conduct) (l : Law) : List (String × String) :=
+  (if l = .claimantProves then c.outcomes.filterMap fun o => match o.basis, o.act with
+      | .observed step, _ => some (o.choice, step)
+      | .word, .route => some (o.choice, "")
+      | _, _ => none
+    else [])
+  ++ match c.review with
+    | none => []
+    | some r => if r.breaks l then [] else match l with
+      | .ownExamination => [("review", r.examined.getD "")]
+      | .standardFirst => [("review", r.frozen.getD "")]
+      | .exactScope => [("review", r.bound.getD "")]
+      | .separateReviewer | .noBackChannel | .everyAttempt => [("review", "")]
+      | _ => []
+
 def Conduct.keeps (c : Conduct) (l : Law) : Bool := (c.breaches l).isEmpty
 
 /-- A party that gains claims success on its own word, and nobody else reviews in this workflow. -/

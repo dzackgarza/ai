@@ -73,6 +73,10 @@ def Form.asks (f : Form) (fact : Fact) : Bool := f.fields.any (·.fact == fact)
 def Form.schema (f : Form) : Schema :=
   .record f.id true (f.fields.map fun field => (field.key, field.schema, none))
 
+/-- The forms that a program takes and files today. Whoever makes the program take one enters it here,
+in the same change. A gate cannot rest on any other. -/
+def Form.taken : List String := []
+
 /-- What a result of a gate does. -/
 inductive Act where
   /-- Chooses what comes next and states nothing about the work. -/
@@ -95,7 +99,6 @@ inductive Act where
 instance : Repr Form := ⟨fun form _ => .text form.id⟩
 
 /-- What the next step relies on. -/
-
 inductive Basis where
   /-- The word that was chosen at the gate. -/
   | word
@@ -138,7 +141,8 @@ structure Review where
   standard : Party := .orchestrator
   /-- The step that fixes that request before the work. -/
   frozen : Option String := none
-  /-- The step that refuses a verdict without the reviewer's own examination. -/
+  /-- The step that refuses a verdict without the reviewer's own examination. `review/check` is the
+  step `check` of the workflow `review`, which the brief of this gate starts. -/
   examined : Option String := none
   /-- The step that compares what was reviewed with what is delivered. -/
   bound : Option String := none

@@ -1,4 +1,4 @@
-import Machine
+import Observed
 import Laws
 import Lean.Data.Json
 import Lean.Elab.Term
@@ -225,24 +225,48 @@ def branching (script : String) : Bool :=
   ((script.splitOn "\n").map (·.trimAscii.toString)).any fun line =>
     (["if ", "case ", "while ", "for ", "[ "].any fun word => line.startsWith word) || line.contains "||" || line.contains "&&"
 
-/-- What is wrong with the declared conduct: it has to cover each result of the gate, name steps of
-this workflow, and account for each record file that the brief names. -/
-def Gate.misdeclared (g : Gate) (steps : List String) : Option String :=
+/-- What is wrong with the declared conduct. It has to cover each result of the gate, name steps of
+this workflow and account for each record file that the brief names. A step that observes a result has
+to run after it on every path, and cannot do so by reading what an agent wrote. -/
+def Gate.misdeclared (id : String) (g : Gate) (w : Workflow) : Option String :=
   let c := g.conduct
+  let steps := w.nodes.map Instruction.id
   let relied := c.outcomes.filterMap (fun o => match o.basis with
       | .reads step _ | .observed step => some step
-      | _ => none) ++ (c.review.map fun r => r.frozen.toList ++ r.bound.toList).getD []
+      | _ => none)
+    ++ (c.review.map fun r => r.frozen.toList ++ r.examined.toList ++ r.bound.toList).getD []
+  let known := fun (step : String) => match step.splitOn "/" with
+    | [workflow, _] => g.brief.targets.contains workflow
+    | _ => steps.contains step
   let named := Laws.recordFiles g.brief.message
+  let written := w.nodes.flatMap fun s => match s with
+    | .gate _ other => other.conduct.writes
+    | _ => []
+  let observed := c.outcomes.filterMap fun o => match o.basis with
+    | .observed step => some (o.choice, step)
+    | _ => none
+  let reads := fun step => w.nodes.flatMap fun s => match s with
+    | .shell k cmd => if k = step then (commandFiles cmd.run).filter written.contains else []
+    | _ => []
   if c.outcomes.map (·.choice) != g.first :: g.alternatives then
     some "the conduct does not name the results of the gate in their order"
-  else if let some step := relied.find? (!steps.contains ·) then
-    some s!"the conduct relies on {step}, which is no step of this workflow"
+  else if let some step := relied.find? (!known ·) then
+    some s!"the conduct relies on {step}, which is no step of this workflow or of one that the brief starts"
+  else if let some (choice, step) := observed.find? fun (choice, step) => !w.code.shows id choice step then
+    some s!"the conduct says that {step} observes {choice}, but a run can end after {choice} without that step"
+  else if let some (choice, step) := observed.find? fun (_, step) => !(reads step).isEmpty then
+    some (s!"the conduct says that {step} observes {choice}, but that step reads "
+      ++ s!"{", ".intercalate (reads step)}, which an agent writes: declare `.noted`")
   else if let some file := named.find? (!(c.writes ++ c.uses).contains ·) then
     some s!"the brief names {file}; the conduct has to say whether the agent writes it or uses it"
   else if let some file := (c.writes ++ c.uses).find? (!named.contains ·) then
     some s!"the conduct declares {file}, which the brief does not name"
-  else if c.outcomes.any (·.basis matches .filed _) then
-    some "no program files forms yet, so declare the word or the file that the step accepts today"
+  else if let some form := c.outcomes.findSome? fun o => match o.basis with
+      | .filed form => if Laws.Form.taken.contains form.id && g.brief.message.contains form.id
+          then none else some form.id
+      | _ => none then
+    some (s!"no program takes the form {form}, or the brief does not name it: "
+      ++ "declare the word or the file that the step accepts today")
   else if c.form.any (!·.sound) then
     some "the form asks for what a program can look up, or for nothing"
   else none
@@ -270,7 +294,7 @@ def Workflow.validate (w : Workflow) : Except String Unit := do
     let location := w.id ++ "/" ++ s.id
     unless unique s.targets && !s.targets.contains w.id do throw s!"{location}: invalid child target"
     match s with
-    | .gate _ g =>
+    | .gate id g =>
       unless g.verdict ∈ verdicts && !consumed.contains g.verdict &&
           !["supersedes", "block_reason", "block_resolution", "resume_context"].contains g.verdict do
         throw s!"{location}: verdict must be a dedicated empty input"
@@ -279,7 +303,7 @@ def Workflow.validate (w : Workflow) : Except String Unit := do
         throw s!"{location}: invalid options or undeclared child launch"
       if g.commission && (w.implementation || !s.targets.isEmpty) then
         throw s!"{location}: a commission cannot await itself or another binding"
-      if let some reason := g.misdeclared (w.nodes.map Instruction.id) then throw s!"{location}: {reason}"
+      if let some reason := g.misdeclared id w then throw s!"{location}: {reason}"
     | .shell _ cmd =>
       unless unique (cmd.env.map Prod.fst) && cmd.timeout != some 0 && !cmd.run.trimAscii.isEmpty do
         throw s!"{location}: invalid environment, timeout or empty shell"

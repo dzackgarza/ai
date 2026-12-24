@@ -364,22 +364,45 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 The [list of breaches](../spec-kit/workflows/breaches.tsv) names each result, file and review that
 breaks a law, sorted by law. No one types it. Every gate declares what its results state and who
 stands behind them, [Laws.lean](../spec-kit/workflows/formal/Laws.lean) decides which laws that
-breaks, and the build compares the outcome with the list. A change that adds a breach fails the
-build. A repair takes its rows out of the list.
+breaks, and the build compares the outcome with the list.
 
-One addition is accepted: a breach in a workflow that behaves as before, found because a wrong
-declaration was corrected. To correct a declaration would otherwise cost more than to leave it
-wrong, and it would stay wrong (L17).
+The declaration is written by the author of the workflow about the author's own gate. By L1 and L4 it
+can therefore make a law broken, but not kept. So the list has two kinds of row, and both are open:
+
+- `breach`: an agent can pass there without the work, or its word is taken for a fact.
+- `unjudged`: the author says that the law is kept, and nobody else has judged it. The row names the
+  step that is said to observe the fact. Whoever reviews the definition has to read that step. No
+  review of a definition is on the record yet, so no such row can be closed today. A result that is
+  declared to state nothing, and a file that the brief is said only to use, have such a row too.
+
+The list is compared in both directions with the one that the change started from.
+
+- A new breach fails the build.
+- A row that is gone fails the build, unless the workflow itself gives the reason. The build reads the
+  reason from the text of the workflow before and after: the result or the file no longer exists, a
+  new or changed command now stands behind it, or the clerk takes a form there. For a missing "not
+  done" it is a result that the gate did not offer before. A new label for the same gate is no
+  reason, also where other words changed in the same workflow. The easiest way to shorten the list
+  has to be a repair (L17).
+- A breach in a workflow that reads as before is accepted, because then a wrong declaration was
+  corrected. That must not cost more than to leave it wrong. In the other direction a declaration is
+  not corrected by its author. A row too many costs nothing, so it stays until someone else can enter
+  the judgement.
+
+What a program can decide is not declared. That the observing step runs after the result on every path
+to the end is computed from the order of the steps
+([Observed.lean](../spec-kit/workflows/formal/Observed.lean)). A step that reads a file which the
+workflow has an agent write is refused as an observer where its command names the file.
 
 Three laws have no rows. This does not mean that they are kept. L7 concerns the store of the record,
 L14 the recheck of accepted work and the judge of a definition, and L16 what a report leaves out
-until there are forms that ask for it. None of them can be read off one gate. The declarations
-themselves are also only read by a reviewer: the build sees that a step named as the observer
-exists, and not that it observes the fact.
+until there are forms that ask for it. None of them can be read off one gate. Two evasions are left to
+the reviewer as well: a gate or a result under a new name, declared to state nothing, has an
+`unjudged` row in place of its breach, and a brief can describe a file without naming it.
 
 [Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the first forms, for the supervisor of a
-worker session. It also shows that a workflow can keep every law at once. No program files a form
-yet, so the build refuses a gate that claims to rest on one.
+worker session. It also shows that a workflow can keep every law at once. The build refuses a gate that
+rests on a form until a program takes that form (`Form.taken`). None does yet.
 
 ### Records that agents write
 
