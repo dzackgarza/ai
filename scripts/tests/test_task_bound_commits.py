@@ -379,7 +379,8 @@ class TaskBoundCommitTest(unittest.TestCase):
     def specify(self, feature):
         """A run that retains the specification needs one at HEAD."""
         paths = [f"{feature}/{name}" for name in ("spec.md", "plan.md")]
-        if all((self.workspace / path).exists() for path in paths):
+        paths = [path for path in paths if not (self.workspace / path).exists()]
+        if not paths:
             return
         for path in paths:
             (self.workspace / path).write_text(f"# {path}\n")
@@ -794,6 +795,7 @@ class TaskBoundCommitTest(unittest.TestCase):
                 self.fail(started.stdout + started.stderr + json.dumps(detail))
             return json.loads(started.stdout)["run_id"]
 
+        self.specify("specs/001-fixture")
         run_id = frozen_run()
         run = runs / run_id
         (run / "holder").write_text("old-holder\n")
@@ -1589,9 +1591,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("commit", "-qm", "Plan the milestone feature")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
-        planned = self.git("rev-parse", "HEAD")
         self.refuse_unnormalized_lint()
         run = self.native_run(feature)
+        planned = self.git("rev-parse", "HEAD")
 
         def land(task, name, text, verdict):
             self.commission_for_feature(feature, tasks=(task,))
@@ -3569,6 +3571,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("commit", "-qm", "Plan the fixture issue")
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
+        self.specify(feature)
         result, state = self.flow(*shlex.split(selection["command"])[1:])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         run_id = state["run_id"]

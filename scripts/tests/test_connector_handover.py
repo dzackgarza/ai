@@ -85,7 +85,7 @@ class ConnectorHandoverTest(unittest.TestCase):
         client = self.hosted("advance", self.run_id, self.gate["occurrence_id"], "no-such-result")
         out, err = client.communicate(timeout=40)
         self.assertEqual(client.returncode, 1, out + err)
-        self.assertIn("Invalid result; expected one of ['recorded', 'prepare_focused', 'reject'].", err)
+        self.assertIn("Invalid result; expected one of ['recorded', 'prepare_focused', 'not_done', 'reject'].", err)
         self.assertEqual((self.record("out"), self.record("err"), self.record("status")), (out, err, "1\n"))
         self.assertEqual(json.loads(self.flow("next", self.run_id).stdout)["occurrence_id"], self.gate["occurrence_id"])
 

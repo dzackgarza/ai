@@ -186,10 +186,10 @@ theorem follows_reads {expected printed : List String} (ok : follows expected pr
 /-- The acceptance of one task in the text of its list. -/
 def acceptanceOf (list task : String) : Except String String := do
   let _ :: body := (lines list).dropWhile fun line => (boxed line).all (·.id != task)
-    | throw s!"The committed task list does not hold {task}."
+    | throw s!"The planned task list does not hold {task}."
   let own := body.takeWhile fun line => (boxed line).isNone
   let some value := own.findSome? fun line => after "acceptance = " (strip line)
-    | throw s!"{task} has no acceptance in the committed task list."
+    | throw s!"{task} has no acceptance in the planned task list."
   return text (← Json.parse value)
 
 /-- Runs the commands of one block in one shell, as a person would who follows the plan. -/
@@ -250,6 +250,17 @@ def corrected (run : String) (state : Json) : IO Json := do
   witnessed command (· == 0) ("The test that showed the defect must succeed now. Correct the unit, stage the "
     ++ s!"correction and run speckit-flow resume {run}.")
 
+/-- The task list that planned a bound unit: the committed one, or for a returned unit, which its own commit
+brings, the addition whose hash the binding holds. -/
+def plannedList (binding : Json) : IO String := do
+  let path := text (get binding "feature") ++ "/tasks.md"
+  let committed ← git ["show", "HEAD:" ++ path]
+  if !Reap.has binding "returned" then return committed
+  let list := strip (tick (← IO.FS.readFile path) (Reap.names (get binding "tasks")) " ")
+  if (← returnedUnit committed list).lookup "returned" != (binding.getObjVal? "returned").toOption then
+    throw (IO.userError s!"{path} has changed outside the bound unit. Restore its other lines to HEAD first.")
+  return list
+
 /-- The agent says that the bound unit is done: the acceptance that planning committed is carried out.
 A task whose acceptance shows no command is named in the result, so that its reviewer knows. -/
 def accepted (run : String) : IO Json := do
@@ -261,7 +272,7 @@ def accepted (run : String) : IO Json := do
       return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str "the run has no task list; its reviewer judges the work")]
   if let some revision ← releasedRevision run (some binding) then
     return Json.mkObj [("accepted", .null), ("corrected", corrected), ("reason", .str s!"the plan of {revision} released the unit")]
-  let list ← git ["show", "HEAD:" ++ text (get binding "feature") ++ "/tasks.md"]
+  let list ← plannedList binding
   let mut seen : List (String × Json) := []
   for task in Reap.names (get binding "tasks") do
     let blocks := demands (← IO.ofExcept (acceptanceOf list task))
