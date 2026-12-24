@@ -164,7 +164,7 @@ def wake(
         "--results-repository", RESULTS_REPOSITORY,
         "--results-issue", str(RESULTS_ISSUE),
     ]
-    for name in ("session_limit", "command_limit"):
+    for name in ("session_limit", "command_limit", "restart_lost_link_after", "vm_client"):
         if name in settings:
             argv += ["--" + name.replace("_", "-"), str(settings[name])]
     if github is None:
@@ -1099,6 +1099,107 @@ print(json.dumps(json.loads((root / "responses.json").read_text())[request]))
             self.assertFalse(report.actionable)
             self.assertEqual(len(github.comments), 2)
             self.assertIn("no ready unit", github.comments[1]["body"])
+
+    def test_a_lost_vm_link_is_restarted_once_it_outlasts_the_limit(self):
+        """A team VM that stays at stage `waiting_for_link` gets the restart of openmath-status TRAPS.md.
+
+        The client's message is the one the cycle posted on rack on 2026-12-23: the stage and
+        the advice to restart. Without `--restart-lost-link-after` the cycle names the loss and
+        never restarts. With it, the first failing wake records when the loss was seen, and a
+        wake inside the limit posts nothing new. Past the limit, timed from that first sighting,
+        the restart also needs the last measured wake to have found every project's `.scratch`
+        empty, because the restart deletes it: an entry there keeps the VM running and the post
+        names the project. Once a measured wake finds `.scratch` empty, the first failing wake
+        past the limit runs the restart once and posts that it did; a later loss is timed afresh.
+        """
+        repository, issue = "dzackgarza/openmath-status", 7
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            IssueCommentsServer(repository, issue) as github,
+        ):
+            root = Path(directory)
+            checkout = root / "openmath-status"
+            checkout.mkdir()
+            lost = root / "lost"
+            snapshot = root / "snapshot.json"
+            snapshot.write_text(json.dumps({"dzackgarza/sage": {"lanes": {".": []}}}))
+            lanes = executable(
+                root / "openmath-lanes",
+                "import sys\n"
+                f"from pathlib import Path\n"
+                f"if Path({str(lost)!r}).exists():\n"
+                "    sys.exit('openmath-status status exited 124: The VM of team o-1 is at stage "
+                "waiting_for_link. If it stays there, run `openmath-status vm restart`; "
+                "the restart ends every process.')\n"
+                f"print(open({str(snapshot)!r}).read())\n",
+            )
+            flow = executable(
+                root / "speckit-flow",
+                "import json, sys\n"
+                "from pathlib import Path\n"
+                "target = Path(sys.argv[sys.argv.index('--lanes') + 1]).with_name('allocations.json')\n"
+                "target.write_text(json.dumps({'dzackgarza/sage': {'state': 'not_ready', 'reason': 'no ready unit'}}))\n",
+            )
+            scratch = root / "scratch.json"
+            restarts = root / "restarts"
+            client = executable(
+                root / "openmath-status-client",
+                "import sys\n"
+                "if sys.argv[1:3] == ['vm', 'restart']:\n"
+                f"    open({str(restarts)!r}, 'a').write('restart\\n')\n"
+                "    print('Restarted the VM.')\n"
+                "elif sys.argv[1:] == ['files', 'list', 'dzackgarza/sage', '.scratch', '--json']:\n"
+                f"    print(open({str(scratch)!r}).read())\n"
+                "else:\n"
+                "    sys.exit('unexpected call: ' + ' '.join(sys.argv[1:]))\n",
+            )
+            _, ai = ai_checkouts(root)
+            lost.touch()
+            unset = {"vm_client": client}
+            for _ in range(2):
+                with self.assertRaisesRegex(RuntimeError, "waiting_for_link"):
+                    wake(unset, checkout, lanes, flow, root / "unset", ai, github)
+                time.sleep(1.1)
+            self.assertFalse(restarts.exists())
+            self.assertEqual(len(github.comments), 1)
+            self.assertIn("this cycle does not restart the VM", github.comments[0]["body"])
+
+            state_dir = root / "preflight"
+            waiting = {"restart_lost_link_after": 3600, "vm_client": client}
+            settings = {"restart_lost_link_after": 1, "vm_client": client}
+
+            def lost_wake(chosen: dict, expected: str) -> str:
+                with self.assertRaisesRegex(RuntimeError, expected):
+                    wake(chosen, checkout, lanes, flow, state_dir, ai, github)
+                return github.comments[-1]["body"]
+
+            lost.unlink()
+            scratch.write_text(json.dumps([{"name": "wt387", "kind": "directory"}]))
+            wake(settings, checkout, lanes, flow, state_dir, ai, github)
+            lost.touch()
+            lost_wake(waiting, "waiting_for_link")
+            count = len(github.comments)
+            self.assertIn("the cycle restarts the VM once the loss lasts 3600 seconds", github.comments[-1]["body"])
+            lost_wake(waiting, "waiting_for_link")
+            self.assertEqual(len(github.comments), count)
+            time.sleep(1.1)
+            body = lost_wake(settings, "dzackgarza/sage held entries")
+            self.assertIn("so the cycle does not restart the VM", body)
+            self.assertFalse(restarts.exists())
+
+            lost.unlink()
+            scratch.write_text("[]")
+            wake(settings, checkout, lanes, flow, state_dir, ai, github)
+            lost.touch()
+            lost_wake(waiting, "waiting_for_link")
+            time.sleep(1.1)
+            body = lost_wake(settings, "restarted the VM")
+            self.assertIn("the cycle restarted the VM, which ended every process on it: Restarted the VM.", body)
+            self.assertEqual(restarts.read_text(), "restart\n")
+            lost_wake(settings, "the cycle restarts the VM once the loss lasts 1 seconds")
+            time.sleep(1.1)
+            lost_wake(settings, "no record of each project's .scratch")
+            self.assertEqual(restarts.read_text(), "restart\n")
 
     def test_a_wake_that_the_meter_shows_cannot_run_starts_no_session(self):
         """A wake while the provider allowance is used up says so and starts nothing.
