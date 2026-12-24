@@ -209,6 +209,10 @@ class Failed(Exception):
     pass
 
 
+class NoPlace(Failed):
+    """The machine runs no more agents at the same time."""
+
+
 def run(*args: str, stdin: str | None = None, cwd: Path | None = None, env: dict | None = None) -> bytes:
     got = subprocess.run(args, input=stdin.encode() if stdin is not None else None, capture_output=True,
                          cwd=cwd, env={**os.environ, **(env or {})}, check=False)
@@ -378,7 +382,10 @@ class OpenMath:
         self.project = project
 
     def cli(self, *args: str, stdin: str | None = None) -> str:
-        return run("openmath-status", *args, stdin=stdin).decode()
+        try:
+            return run("openmath-status", *args, stdin=stdin).decode()
+        except Failed as error:
+            raise (NoPlace if "vm_limit_exceeded" in str(error) else Failed)(str(error)) from error
 
     def states(self) -> dict[str, str]:
         rows = json.loads(self.cli("status", "--json"))
@@ -431,6 +438,7 @@ class Lane:
         self.main_fails: dict = state.setdefault("main_fails", {})  # the open report that main fails its own checks
         self.units: dict[str, Unit] = {}
         self.said: list[str] = []
+        self.full = False  # no place for another agent was left in this step
         self.read: dict[str, dict] = {}  # the transcripts of the review chats that this step has read
 
     # ---- helpers
@@ -464,6 +472,10 @@ class Lane:
         for task in tasks:
             try:
                 act(task)
+            except NoPlace:  # each refused start leaves an empty chat behind, so the others wait for the next step
+                self.full = True
+                self.say("The machine has no place for another agent now.")
+                return
             except (Failed, ValueError, KeyError) as error:
                 self.say(f"{task}: {act.__name__}: {error}")
 
@@ -511,7 +523,8 @@ class Lane:
         self.each(list(self.idle), self.stop_chat)  # the machine runs a limited number of agents
         self.start_runs()
         self.start_reviews()
-        self.start_writers(open_units)
+        if not self.full:
+            self.start_writers(open_units)
         try:
             self.put_records()
         except Failed as error:

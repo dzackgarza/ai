@@ -394,6 +394,17 @@ class OpenMathUnitsTest(unittest.TestCase):
             if "reviewed by " in message:
                 self.assertNotIn(message.split("reviewed by ")[1].split(".\n")[0], (FIRST, SECOND))
 
+    def test_a_full_machine_is_asked_once_in_a_step(self) -> None:
+        agents, asked = Agents(proves, accepts), []
+
+        def full(text: str, model: str) -> str:
+            asked.append(model)
+            raise program.NoPlace("at most 32 run at once")
+
+        agents.new = full
+        self.steps(agents, 1)
+        self.assertEqual(len(asked), 1)
+
     def test_a_chat_that_answered_gives_its_place_free(self) -> None:
         agents = Agents(proves, accepts)
         self.steps(agents, 12)
