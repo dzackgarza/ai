@@ -1,5 +1,6 @@
 import Lean
 import Assurance
+import Laws
 
 /-!
 Which theorems are about the program that runs.
@@ -108,6 +109,8 @@ def rowDefects (env : Environment) (running : NameSet) (row : Assurance.Finding)
 
 structure Entry where
   id : String
+  /-- The laws that the entry serves, or `program` where it is ordinary correctness of one program. -/
+  laws : List String
   mark : String
   proofs : List Name
 
@@ -117,10 +120,11 @@ def entries (text : String) : Except String (List Entry) := do
   let at' := fun (column : String) => match columns.idxOf? column with
     | some index => .ok index
     | none => .error s!"The list of invariants has no column {column}"
-  let (id, mark, proofs) := (← at' "id", ← at' "mark", ← at' "proofs")
+  let (id, law, mark, proofs) := (← at' "id", ← at' "law", ← at' "mark", ← at' "proofs")
   return rows.map fun row =>
     let cells := row.splitOn "\t"
     { id := cells.getD id "", mark := cells.getD mark "",
+      laws := ((cells.getD law "").splitOn " ").filter (!·.isEmpty),
       proofs := ((cells.getD proofs "").splitOn " ").filter (!·.isEmpty) |>.map String.toName }
 
 /-- The declaration of the proof of an entry, and its goal: `W1-022` is `W1_022`. -/
@@ -142,6 +146,16 @@ def entryDefects (env : Environment) (running : NameSet) (entry : Entry) : List 
       | some info => if stated && info.type == .const goal [] then [] else
         [named ++ s!"the type of {proof} is not {goal}"]
       | none => [])
+
+/-- An invariant that serves no law shows a missing law, unless it is ordinary correctness of one
+program. A law that no entry serves is a wish: nothing says what would keep it. -/
+def lawDefects (listed : List Entry) : List String :=
+  let laws := Laws.Law.all.map fun l => s!"L{l.number}"
+  (listed.filterMap fun entry =>
+    if entry.laws == ["program"] || (!entry.laws.isEmpty && entry.laws.all laws.contains) then none
+    else some s!"Invariant {entry.id}: the column `law` holds {entry.laws}. Name the laws of docs/workflow-laws.md that it serves, or `program`.")
+  ++ (laws.filter fun law => !listed.any (·.laws.contains law)).map
+    (s!"No invariant serves the law " ++ ·)
 
 /-- A goal must be a proposition about a live function. Otherwise its proof would prove a model. -/
 def goalDefects (env : Environment) (running : NameSet) (goal : Name) : List String :=

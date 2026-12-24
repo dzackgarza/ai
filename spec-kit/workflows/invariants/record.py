@@ -43,31 +43,45 @@ def record() -> None:
     )
 
     def kind(row: dict[str, str]) -> str:
-        return "general" if row["kind"] == "class" else "program"
+        return {"class": "general", "law": "law"}.get(row["kind"], "program")
 
     marks = Counter((row["mark"], row["reason"], kind(row)) for row in rows)
     lines = [
-        "| Mark | Reason | Program entries | General entries |",
-        "| --- | --- | --- | --- |",
+        "| Mark | Reason | Program entries | General entries | Law entries |",
+        "| --- | --- | --- | --- | --- |",
         f"| proved | A theorem states the whole entry about a function that the running program calls "
-        f"| {marks['proved', '', 'program']} | {marks['proved', '', 'general']} |",
+        f"| {marks['proved', '', 'program']} | {marks['proved', '', 'general']} | {marks['proved', '', 'law']} |",
     ]
     lines += [
-        f"| open | {reason}: {text} | {marks['open', reason, 'program']} | {marks['open', reason, 'general']} |"
+        f"| open | {reason}: {text} | {marks['open', reason, 'program']} | {marks['open', reason, 'general']} "
+        f"| {marks['open', reason, 'law']} |"
         for reason, text in REASONS.items()
     ]
     total = Counter(kind(row) for row in rows)
     done = sum(row["mark"] == "proved" for row in rows)
     lines += [
-        f"| **Total** | | **{total['program']}** | **{total['general']}** |",
+        f"| **Total** | | **{total['program']}** | **{total['general']}** | **{total['law']}** |",
         "",
         f"Together: {len(rows)} entries, {done} proved, {len(rows) - done} open.",
+        "",
+        "Entries that serve each law. An entry can serve several.",
+        "",
+        "| Law | Entries | Proved | Of the open ones, false |",
+        "| --- | --- | --- | --- |",
     ]
+    laws = sorted({law for row in rows for law in row["law"].split()}, key=lambda law: (law == "program", len(law), law))
+    for law in laws:
+        serving = [row for row in rows if law in row["law"].split()]
+        name = "none: correctness of one program" if law == "program" else law
+        lines += [
+            f"| {name} | {len(serving)} | {sum(row['mark'] == 'proved' for row in serving)} "
+            f"| {sum(row['reason'] == 'false' for row in serving)} |"
+        ]
     page = LIST / "invariants.md"
     before, rest = page.read_text().split("<!-- counts -->\n", 1)
     _, after = rest.split("<!-- end counts -->\n", 1)
     page.write_text(f"{before}<!-- counts -->\n" + "\n".join(lines) + f"\n<!-- end counts -->\n{after}")
-    print(lines[-1])
+    print(f"{len(rows)} entries, {done} proved")
 
 
 if __name__ == "__main__":
