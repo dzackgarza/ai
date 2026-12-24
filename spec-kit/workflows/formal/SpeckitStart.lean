@@ -86,6 +86,55 @@ def bindingKeys : List String :=
   ["feature_directory", "task_ids", "plan_revision", "domain", "plan_authority", "lean_project", "statement_module",
    "proposition", "statement_run", "solution_module", "parent_run"]
 
+def stopOf (run : String) (state inputs : Json) : IO Successor.Stop := do
+  let directory ← runDirectory run
+  let repeats := directory / "failed-resumes"
+  let resumes ← if ← Stage.isFile repeats then counted repeats else pure 0
+  let blocks := truthy (get inputs "block_reason") || (← Stage.isFile (directory / "block"))
+  let changed := (← stamped (directory / "state.json")).1
+  let blocked ← if blocks then pure (some ((← Reap.clock) / 1000 - changed)) else pure none
+  let exhaustion := exhaustionSteps.contains (text (get state "current_step_id"))
+  return { status := text (get state "status"), exhaustion, resumes, handed := ← handovers directory, blocked }
+
+def turnOf (run : String) (state inputs : Json) : IO Turn.State := do
+  let workflow := text (get state "workflow_id")
+  let status := match text (get state "status") with
+    | "paused" => if truthy (get state "gate") then .asked else .stopped
+    | "failed" => .failed
+    | "completed" => .completed
+    | "aborted" => .aborted
+    | _ => .begun
+  let blocked ← match status with
+    | .asked => pure (truthy (get inputs "block_reason"))
+    | .failed => Stage.isFile ((← runDirectory run) / "block")
+    | _ => pure false
+  return {
+    status, blocked,
+    blockable := workflow != "openmath-orchestrator" && (status == .failed || Reap.has inputs "block_reason"),
+    retired := ← retiredGraph state inputs,
+    spent := Successor.path (← stopOf run state inputs) == .supersede
+  }
+
+/-- The options of `start` that carry each bound input to a successor. An owner-sdd run binds through its work unit alone. -/
+def bindingOptions : List (String × String) :=
+  [("feature_directory", "feature"), ("task_ids", "tasks"), ("plan_revision", "plan-revision"), ("domain", "domain"),
+   ("plan_authority", "authority"), ("allocation", "allocation"), ("lean_project", "lean-project"),
+   ("statement_module", "statement-module"), ("proposition", "proposition"), ("statement_run", "statement-run"),
+   ("solution_module", "solution-module"), ("parent_run", "parent"), ("request", "request"), ("attempt_budget", "budget")]
+
+def turnCommand (run place workflow : String) (inputs : Json) : Turn.Act → String × List String
+  | .advance => ("advance_command", ["speckit-flow", "advance", run, place, "<one of gate.options>"])
+  | .resume => ("resume_command", ["speckit-flow", "resume", run])
+  | .block => ("block_command",
+      ["speckit-flow", "block", run, place, "<specific unmet external dependency and evidence>"])
+  | .unblock => ("unblock_command", ["speckit-flow", "unblock", run, place, "<resolution evidence>"])
+  | .succeed =>
+    let bound := if workflow == "owner-sdd" then [] else bindingOptions.flatMap fun (key, name) =>
+      if (text (get inputs key)).isEmpty then [] else [dashes ++ name, text (get inputs key)]
+    let successor := if retired.contains workflow then "<authorized successor workflow>" else workflow
+    ("successor_command", ["speckit-flow", "start", dashes ++ "workflow", successor, dashes ++ "supersede", run]
+      ++ bound ++ [((text (get inputs "work_unit")).splitOn "@").headD ""])
+
 def number (value : Json) : Float :=
   match value with
   | .num found => found.toFloat
@@ -166,21 +215,16 @@ def describe (initial : Json) (context : Bool := false) (holder : String := "") 
   if !reason.isEmpty && status == "paused" && truthy gate then
     execution := "blocked_dependency"
     state := state.mergeObj (Json.mkObj [("block", Json.mkObj [("reason", .str reason)])])
-  if ← retiredGraph state inputs then
-    return state.mergeObj (Json.mkObj [("execution_state", .str "retired_workflow")])
+  let turn ← turnOf run state inputs
+  let place := if turn.status == .asked then occurrence gate else text (get state "current_step_id")
+  let commands := (Turn.offers turn).map (turnCommand run place workflow inputs)
+  state := state.mergeObj (Json.mkObj (commands.map fun (name, words) => (name, toJson words)))
+  if let some (_, words) := commands.head? then
+    state := state.mergeObj (Json.mkObj [("next_command", toJson words)])
+  if turn.retired then return state.mergeObj (Json.mkObj [("execution_state", .str "retired_workflow")])
   state := state.mergeObj (Json.mkObj [("execution_state", .str execution)])
   if status == "paused" && truthy gate then
-    let place := occurrence gate
     state := state.mergeObj (Json.mkObj [("occurrence_id", .str place)])
-    if !reason.isEmpty then
-      state := state.mergeObj (Json.mkObj [("unblock_command",
-        toJson ["speckit-flow", "unblock", run, place, "<resolution evidence>"])])
-    else
-      state := state.mergeObj (Json.mkObj [("advance_command",
-        toJson ["speckit-flow", "advance", run, place, "<one of gate.options>"])])
-      if Reap.has inputs "block_reason" then
-        state := state.mergeObj (Json.mkObj [("block_command",
-          toJson ["speckit-flow", "block", run, place, "<specific unmet external dependency and evidence>"])])
     if get gate "step_id" == .str "clarify" then
       gate := gate.mergeObj (Json.mkObj [("message", .str (text (← needed gate "message") ++
         " Resolve ambiguity autonomously, with your best judgement, from existing evidence; do not invoke interactive questioning."))])
@@ -292,16 +336,6 @@ def workflowParameters (workflow : String) (values : List String) : IO (List (St
 
 def owns (row : Json) (identity : String) : IO Bool := do
   return (← workIdentity (text (← needed (← runInputs (text (get row "run_id"))) "work_unit"))) == identity
-
-def stopOf (run : String) (state inputs : Json) : IO Successor.Stop := do
-  let directory ← runDirectory run
-  let repeats := directory / "failed-resumes"
-  let resumes ← if ← Stage.isFile repeats then counted repeats else pure 0
-  let blocks := truthy (get inputs "block_reason") || (← Stage.isFile (directory / "block"))
-  let changed := (← stamped (directory / "state.json")).1
-  let blocked ← if blocks then pure (some ((← Reap.clock) / 1000 - changed)) else pure none
-  let exhaustion := exhaustionSteps.contains (text (get state "current_step_id"))
-  return { status := text (get state "status"), exhaustion, resumes, handed := ← handovers directory, blocked }
 
 def stopped (row : Json) : Bool := ["completed", "aborted"].contains (text (get row "status"))
 

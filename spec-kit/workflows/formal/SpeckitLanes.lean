@@ -1,6 +1,7 @@
 import Successor
 import SpeckitBase
 import Ordered
+import Turn
 
 open Lean
 open OpenMath.Wire
@@ -191,11 +192,20 @@ def legacyStatement (state inputs : Json) : IO Bool := do
   return stepIds (get ((rows body).getD 2 .null) "steps") == ["formalize-statement", "retain-statement-request",
     "check-lean-statement", "check-premises", "prepare-statement-review", "await-statement-review", "review-statement"]
 
-def retiredGraph (state inputs : Json) : IO Bool := do
-  if retired.contains (text (get state "workflow_id")) then return true
-  if ← retiredMathematicalTask state then return true
-  if ← legacyStatement state inputs then return true
-  return get state "workflow_id" == .str "openmath-orchestrator" && !Reap.has inputs "answer_result"
+def retirement (state inputs : Json) : IO (Option String) := do
+  if retired.contains (text (get state "workflow_id")) then
+    return some ("This obsolete workflow is preserved as historical evidence. "
+      ++ "Use the authorized successor with its exact task binding.")
+  if ← legacyStatement state inputs then
+    return some "This statement run lacks proof assignment. Use its authorized statement successor."
+  if ← retiredMathematicalTask state then
+    return some ("This mathematical task has a retired planning-return route. Start its authorized one-way successor "
+      ++ "with a completed statement workflow; do not resume it.")
+  if get state "workflow_id" == .str "openmath-orchestrator" && !Reap.has inputs "answer_result" then
+    return some s!"This cycle uses an earlier graph; preserve it and start its successor with {String.ofList ['-', '-']}supersede."
+  return none
+
+def retiredGraph (state inputs : Json) : IO Bool := return (← retirement state inputs).isSome
 
 def isoTime (seconds : Int) : IO String :=
   Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u", "-d", s!"@{seconds}"]

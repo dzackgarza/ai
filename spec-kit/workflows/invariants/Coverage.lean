@@ -5,8 +5,8 @@ import Laws
 /-!
 Which theorems are about the program that runs.
 
-`flow` is the program. A constant is live when the body of `main` reaches it without passing
-through the generator, which writes the definitions and decides nothing for a run. A theorem is
+`flow` and `clerk` are the programs. A constant is live when the body of `main` reaches it without
+passing through the generator, which writes the definitions and decides nothing for a run. A theorem is
 about the program when its statement names a live function that decides something. A theorem about
 a definition that no command reaches holds for a model only, whatever its name says, and does not
 show that the running workflow has the property.
@@ -42,10 +42,10 @@ partial def reached (env : Environment) (skipped : List Name) (seen : NameSet) :
     if seen.contains name || skipped.contains name || !local? env name then reached env skipped seen rest
     else reached env skipped (seen.insert name) (callees env name ++ rest)
 
-/-- The constants that a command of `flow` other than the generator reaches, and the functions of
+/-- The constants that `clerk`, or a command of `flow` other than the generator, reaches, and the functions of
 the generator itself, which `flow workflows check` runs. What the generator writes from is a model. -/
 def live (env : Environment) : NameSet :=
-  let running := reached env [`OpenMath.Generate.main] {} [`main]
+  let running := reached env [`OpenMath.Generate.main] {} [`main, `OpenMath.Clerk.serve, `OpenMath.Clerk.reviewDesk]
   match env.getModuleIdx? `Generate with
   | some index => env.header.moduleData[index.toNat]!.constNames.foldl NameSet.insert running
   | none => running
@@ -81,7 +81,7 @@ def defect (env : Environment) (running : NameSet) (name : Name) : Option String
   match env.find? name with
   | some (.thmInfo info) =>
     if about env running name then none
-    else some s!"{name} is about {subjects env (statement env info.type)}; no command of `flow` runs one of them"
+    else some s!"{name} is about {subjects env (statement env info.type)}; no command of `flow` or `clerk` runs one of them"
   | _ => some s!"{name} is not a theorem"
 
 /-- The axioms, other than the permitted ones, that the proofs of the given theorems use. -/
@@ -163,7 +163,7 @@ def goalDefects (env : Environment) (running : NameSet) (goal : Name) : List Str
   | some (.defnInfo d) =>
     if !d.type.isProp then [s!"{goal} is not a proposition"]
     else if (subjects env d.value).any running.contains then []
-    else [s!"{goal} is about {subjects env d.value}; no command of `flow` runs one of them"]
+    else [s!"{goal} is about {subjects env d.value}; no command of `flow` or `clerk` runs one of them"]
   | _ => [s!"{goal} is not a definition"]
 
 end OpenMath.Coverage

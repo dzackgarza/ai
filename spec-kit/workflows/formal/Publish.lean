@@ -79,6 +79,14 @@ def after (move : Move) (s found : State) : State :=
   | .forward | .merge => { found with held := s.held, replacing := .no, correction := s.correction, question := .none, remote := .contained }
   | .hold | .ask | .wait | .push => s
 
+/-- The tasks with which a guard asks for the commission of a run: those that the run states, else those of the
+bound unit. At the push step the unit is landed and its binding is gone, so the row of the landed unit names them. -/
+def scope (pushing : Bool) (stated bound landed : List String) : List String :=
+  if !stated.isEmpty then stated
+  else if !bound.isEmpty then bound
+  else if pushing then landed
+  else []
+
 /-- A bound on the moves that remain before the push or a question to the author. -/
 def remaining (s : State) : Nat :=
   match s.replacing, s.question with

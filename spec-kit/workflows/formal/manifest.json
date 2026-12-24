@@ -429,9 +429,9 @@
     "Proof.lean":
       "500c3847422dda7ff62234d241ecbaaa3e2784fa4caa672b9caf7e91debdd063",
     "Publish.lean":
-      "5e4c2ef7e11a883fdef6a39431321a90b4adb7168a2c93eb1e0300fdaa7edf5e",
+      "18dcca750295cccef1bb709baf62cd7dea76fbed485a2d7cb2f8f744a138846e",
     "PublishProof.lean":
-      "c6dc9ff89f267ce0665d61f4645e00b0758d162257c7a75a9874b17bb94dd0b6",
+      "53381cc069a1e22d56d13f989ed295a3febb8b08f51888fb37a77f0354506226",
     "Reap.lean":
       "4e8aca6742a8e3b6f2098b05b618ff74ff3555ae7c5d5de42ef60d3366cbc084",
     "Receiving.lean":
@@ -457,17 +457,17 @@
     "SpeckitAllocate.lean":
       "ff429fc21edc2fa6c3cdbc7cf4a13da150c2ec2698038509dcd64e2ad1d845c5",
     "SpeckitBase.lean":
-      "39c8c5c5343901110040285c977a0e7931d2f2917fbe30b62d57a771f239b564",
+      "685e3d081d6878b4061e0ae0f655d315ece60f3622e13bfb2375c605c445a036",
     "SpeckitLanes.lean":
-      "a61d4faad0b6516718990a481d86fb67f8f2f6325b74cf6759b0e81dd234f488",
+      "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "78e39c40503caf0b558e4c2ceedcdad40377de6195a3327417eef4f5bf23a9fe",
+      "0647c74e4ba5909597c56d56782a5f3c5ac543d0b0b643e91ab0c604d72aebcd",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "a1a97e7810bbdb1ea6cab29d3e1b0881906e4a53dceddd9ba1abb031b54f53f6",
+      "06518b671e8709b9c3cd56fe44cda36a308775e93c290d1ccb9bdfc87a657b9b",
     "Stage.lean":
-      "1fb6db5cfef69bf78b7acb2843585c26aabc067aca91c3f4639778e760c36f05",
+      "9364c7c2e480dde9da134d3453753c9567e2d247d70bd167145b27c4ba3e222f",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
     "Supervision.lean":
@@ -478,6 +478,10 @@
       "c736c7bad49bdc4136d6d99b6148ded1f955e58dab5fb644a428bf8d6c965a58",
     "Tasks.lean":
       "f9e7a7e48ca6dff319ccbd9de3e685a170b66ecd04df6d69723045080891afd3",
+    "Turn.lean":
+      "e2da137dbb2bd817ff49a2494e5a93b44ead50c540b559692c1d70d5dc58f6d7",
+    "TurnProof.lean":
+      "2dc5c6a77b72f86bd405e7d4f2ce0c6531af24ad6557fe53e0564ee6592a8a93",
     "UnitLife.lean":
       "46de945a35defc705d4aaa3dcac7c3a5f9d30818db796d81f761d0b160cae4f8",
     "UnitLifeProof.lean":
@@ -489,7 +493,7 @@
     "check.sh":
       "07e419499ef41733855e9d74be29a5447e72ca2c193bf6306c2939414295bd34",
     "lakefile.toml":
-      "024e0a7fedeca65c1c90d97831c75c4d5bcd6f9d8efd81ea5669de030c6fa114",
+      "edee955fa5151cba9c24f20657dfe75abf50e2677e5be002990f9c9eca770d7f",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":

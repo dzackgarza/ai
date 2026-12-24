@@ -16,7 +16,8 @@ def main : List String → IO UInt32
       |>.filterMap fun name => if name.endsWith ".lean" then some (name.dropEnd 5).toString else none
     let wanted := fun (id : String) => ids.isEmpty || ids.contains id
     let files := proofs.filter fun file => wanted (file.replace "_" "-")
-    let imports := #[{ module := `Flow }, { module := `Assurance }, { module := `Goals }]
+    let imports := #[{ module := `Flow }, { module := `Assurance }, { module := `Goals },
+        { module := `UnitLifeProof }, { module := `PublishProof }, { module := `TurnProof }]
       ++ (files.map fun file => { module := `Invariants ++ .mkSimple file : Import }).toArray
     let env ← importModules imports {}
     let listed ← IO.ofExcept (entries (← IO.FS.readFile
