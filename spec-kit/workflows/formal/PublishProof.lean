@@ -50,4 +50,13 @@ theorem interrupted_replacement (s : State) (free : s.held = false) (stopped : s
   rcases s with ⟨held, replacing, correction, others, question, answered, remote⟩
   cases replacing <;> simp_all [next]
 
+/-- The guard of a push never asks for the commission without tasks when a unit landed. -/
+theorem push_names_tasks {stated bound landed : List String} (unit : landed ≠ []) :
+    scope true stated bound landed ≠ [] := by
+  cases stated <;> cases bound <;> simp_all [scope]
+
+/-- The tasks of the landed unit are the ones asked for when the run states none and its binding is gone. -/
+theorem push_names_landed (landed : List String) : scope true [] [] landed = landed := by
+  simp [scope]
+
 end OpenMath.Publish

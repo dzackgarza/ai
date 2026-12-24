@@ -390,6 +390,46 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(successor["supersedes"], ended)
 
+    def test_next_names_the_command_that_carries_each_state_on(self):
+        result, state = self.flow("start", "--workflow", "drive-agent", "fleet:wake")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        run = state["run_id"]
+        stated = self.workspace / ".specify/workflows/runs" / run / "state.json"
+        step = json.loads(stated.read_text())["current_step_id"]
+
+        def become(status):
+            stated.write_text(json.dumps({**json.loads(stated.read_text()), "status": status}))
+
+        def offered(name):
+            result, state = self.flow("next", run)
+            self.assertEqual(state["next_command"][:2], ["speckit-flow", name], result.stdout + result.stderr)
+            return state["next_command"][1:]
+
+        def carry(name):
+            result, state = self.flow(*offered(name))
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            return state
+
+        self.assertEqual(offered("advance")[2], state["occurrence_id"])
+        self.assertEqual(self.flow("block", run, state["occurrence_id"], "The owner is absent")[0].returncode, 0)
+        result, _ = self.flow("advance", run, state["occurrence_id"], state["gate"]["options"][0])
+        self.assertIn("speckit-flow unblock", result.stderr)
+        carry("unblock")
+        offered("advance")
+        for status in ("running", "created"):
+            with self.subTest(status=status):
+                become(status)
+                self.assertEqual(carry("resume")["status"], "paused")
+                offered("advance")
+        become("failed")
+        offered("resume")
+        self.flow("block", run, step, "The service is absent")
+        self.assertIn("speckit-flow unblock", self.flow("resume", run)[0].stderr)
+        carry("unblock")
+        self.assertEqual(carry("resume")["status"], "paused")
+        become("aborted")
+        self.assertEqual(carry("start")["supersedes"], run)
+
     def test_a_writing_run_at_intake_passes_to_the_workflow_its_intake_names(self):
         identity = "transfer a supplied manuscript"
         investigation = self.commission(identity, "writing")
@@ -532,7 +572,6 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         env = {
             **os.environ,
             "GIT_SSH_COMMAND": str(transport),
-            # A host may rewrite GitHub addresses through these, past the local transport.
             "GIT_CONFIG_COUNT": "0",
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",

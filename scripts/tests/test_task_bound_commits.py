@@ -2592,6 +2592,24 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
 
+    def test_push_of_a_landed_unit_needs_a_commission_that_names_its_tasks(self):
+        run, unit = self.refused_lint_unit()
+        feature = "specs/013-push-correction"
+        before = self.git("ls-remote", "origin", "refs/heads/main")
+        self.commission_for_feature(feature, tasks=("T002",))
+        result, state = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0, state)
+        guarded = json.loads((run / "state.json").read_text())["step_results"]
+        refusal = json.dumps(guarded["git-push-execute"]) + result.stderr
+        self.assertIn(
+            "Refused native Git checkpoint git-push-execute", refusal
+        )
+        self.assertEqual(self.git("ls-remote", "origin", "refs/heads/main"), before)
+        self.commission_for_feature(feature, tasks=("T001",))
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, state))
+        self.assert_replaced_unit(run, unit, self.git("rev-parse", "HEAD"))
+
     def test_push_check_correction_of_an_exact_task_assignment(self):
         run, unit = self.refused_lint_unit(assigned=True)
         result, state = self.flow("resume", run.name)
@@ -2866,6 +2884,48 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         self.assertNotIn("execute", record["step_results"])
         self.assertNotIn("deliver", record["step_results"])
+
+    def test_plan_only_run_outside_native_git_ends_with_its_plan_on_main(self):
+        feature = "specs/001-fixture"
+        self.git("config", "speckit.nativeGit", "false")
+        run = self.native_run(
+            feature,
+            intake_result="tasks",
+            authorization_result="plan_only",
+            plan_result="retained",
+            speckit_review_plan_verdict="approve",
+            checklist_result="checked",
+        )
+        plan = self.workspace / feature / "spec.md"
+        plan.write_text(plan.read_text() + "\nThe service keeps its record.\n")
+        self.git("add", str(plan))
+        _, state = self.flow("next", run.name)
+        self.assertEqual(state["gate"]["step_id"].split(":")[-1], "tasks", state)
+
+        def failure(step):
+            record = json.loads((run / "state.json").read_text())
+            self.assertEqual(record["status"], "failed")
+            return record["step_results"][step]["output"]["stderr"]
+
+        result, _ = self.flow("advance", run.name, state["occurrence_id"], "tasked")
+        self.assertNotEqual(result.returncode, 0)
+        error = failure("git-commit-tasks")
+        self.assertIn(f"{feature}/spec.md", error)
+        self.assertIn("git push origin HEAD:main", error)
+        self.git("commit", "-q", "-m", "Plan the record of the service")
+        revision = self.git("rev-parse", "HEAD")
+        result, _ = self.flow("resume", run.name)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(revision, failure("git-push-tasks"))
+        self.git("push", "-q", "origin", "HEAD:main")
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        record = json.loads((run / "state.json").read_text())
+        self.assertEqual(
+            json.loads(record["step_results"]["git-push-tasks"]["output"]["stdout"]),
+            {"published": revision},
+        )
+        self.assertNotIn("execute", record["step_results"])
 
     def test_implement_assignment_still_reaches_execution(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)

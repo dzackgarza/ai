@@ -73,6 +73,16 @@ changes, stops the step with Git's message. When `HEAD` is not already on the
 remote `main`, the step pushes and the push hooks run. The step verifies that remote
 `main` contains the published commit.
 
+In another repository of the owner the workflow makes no commits, so the agent
+commits and publishes its planning files with the repository's own hooks. The
+planning checkpoints of `owner-sdd` still check it: a commit step refuses while
+a file is staged, a push step refuses while `HEAD` is not on the remote `main`,
+and each refusal names the files or the commit, the push command and
+`speckit-flow resume RUN_ID`. The result of the push step names the published
+commit. Without this check a run would end with a plan that exists only in one
+worktree. A file that was never staged is not seen, as in an enrolled
+repository.
+
 Work that must stop before its task is complete does not go through these steps,
 because they publish to `main` and their hooks accept only complete work. Save it as
 [Save unfinished work](../../opencode/skills/git-guidelines/operations/operations.md)
@@ -571,7 +581,9 @@ evidence. A pure question is not an execution assignment (see
 `AGENTS.global.md`). On the planning routes, the `authorization` gate
 records whether the assignment authorizes implementation or planning only. A
 `plan_only` run ends when its planning artifacts are reviewed, committed and
-pushed; the graph skips execution and delivery for it.
+pushed, by the workflow or by the agent as
+[Native Git checkpoints](#native-git-checkpoints) states; the graph skips
+execution and delivery for it.
 
 ## Resuming an assignment
 
@@ -2728,7 +2740,12 @@ native run state and the command lock from Git. Do not commit private inputs
 or run logs.
 
 `next` returns Spec Kit's exact gate, instruction, and occurrence ID
-(including nested loop scope). `advance` validates that occurrence and its
+(including nested loop scope). `next_command` is the command that carries the
+run on from any state that is not completed: a result for a gate, `resume` for a
+failed or interrupted step, `unblock` for a blocked one, and the start of a
+successor for a run that is aborted, retired or can no longer continue. The
+other `*_command` fields are the further commands that the program permits
+there. `advance` validates that occurrence and its
 permitted result, clears previous gate verdicts, and resumes the native
 graph. Author-stage results are assertions backed by evidence in the owning
 artifacts. Independent audit results come from the actual reviewer response;
@@ -2897,6 +2914,7 @@ remains to be proved. Use the following locations when changing behavior.
 | Producer, original consumer, recovery and effect eligibility | [Recovery.lean](formal/Recovery.lean) | Recheck the occurrence and authorization at the effect. Prove chain descent and return to the consumer. |
 | Bind, stage, commit, release and recovery of one unit | [UnitLife.lean](formal/UnitLife.lean) | `Stage.observe` reads the state, `UnitLife.decide` decides and `Stage.performWrites` writes in the listed order. A command holds no guard of its own, because the theorems in [UnitLifeProof.lean](formal/UnitLifeProof.lean) speak only about `decide`: every state has a permitted action, every refusal names one, and a step that stopped after any of its writes can be repeated. |
 | Push of the landed units: held milestone, correction of a refused unit, conflict with the remote main | [Publish.lean](formal/Publish.lean) | `Stage.observePush` reads the state, `Publish.next` names one move and `Stage.performMove` makes it, until the branch is ready. The theorems in [PublishProof.lean](formal/PublishProof.lean) speak only about `next`: the moves end, the push leaves no staged correction and no open question behind, a commit of another writer is never taken off the branch, the author is asked once about a pair of revisions, and a replacement that stopped is finished or taken back first. |
+| What a run may be told next: advance, resume, block, unblock, successor | [Turn.lean](formal/Turn.lean) | `turnOf` reads the state, `Turn.offers` gives the commands that `next` prints, and the commands ask `Turn.decide` before they act. The theorems in [TurnProof.lean](formal/TurnProof.lean) show that each run that is not completed is offered a permitted command that carries it on. A new state or a new refusal of a whole state belongs in `Turn.lean`, because a guard elsewhere can leave a run without a way on. |
 | Delivery, consumption, review, revision and publication | [Evidence.lean](formal/Evidence.lean) | Supply the exact authenticated journal, subject and issuer sequence. |
 | Resource, wake, service authority or escalation | [Supervision.lean](formal/Supervision.lean) | Preserve the original gate, accountable owner and bounded operation. |
 | Combined decisions, final acceptance and cycle accounting | [System.lean](formal/System.lean), [Discharge.lean](formal/Discharge.lean), [Cycle.lean](formal/Cycle.lean) | Project to the same managed run, exhaust producers, verify the original consumer and account for each decision. |

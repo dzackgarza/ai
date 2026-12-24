@@ -126,17 +126,21 @@ def git (arguments : List String) (input : Option String := none) (env : Array (
 def quietly (arguments : List String) : IO IO.Process.Output :=
   IO.Process.output { cmd := "git", args := arguments.toArray }
 
+def pushSlugs : IO (List (String × String)) := do
+  (((← git ["remote"]).splitOn "\n").filter (· != "")).mapM fun name => do
+    return (name, remoteSlug (← git ["remote", "get-url", "--push", name]))
+
+def ownedSlugs (slugs : List (String × String)) : List String :=
+  (slugs.filter fun pair => pair.2.startsWith "dzackgarza/").map (·.1)
+
 def destination : IO (Option String) := do
-  let remotes := ((← git ["remote"]).splitOn "\n").filter (· != "")
-  let mut slugs : List (String × String) := []
-  for name in remotes do
-    slugs := slugs ++ [(name, remoteSlug (← git ["remote", "get-url", "--push", name]))]
+  let slugs ← pushSlugs
   let owned := (slugs.filter (·.2 == target)).map (·.1)
   if !owned.isEmpty then
     if owned.length != 1 then throw (IO.userError "Select the one owned push remote.")
     return owned.head?
   if strip (← quietly ["config", "--get", "--bool", "speckit.nativeGit"]).stdout != "true" then return none
-  let native := (slugs.filter fun pair => pair.2.startsWith "dzackgarza/").map (·.1)
+  let native := ownedSlugs slugs
   if native.length != 1 then throw (IO.userError "Native Git requires exactly one owned push remote.")
   return native.head?
 
@@ -353,7 +357,24 @@ def requireCommission (strict : Bool) (claim : Claim) (attempted : String) : IO 
   throw (IO.userError
     s!"Refused {attempted}: no matching valid commission admits {claim.workflow} for {claim.identity}. Continue with {route}.")
 
-def runContext (run : String) (state : Json) : IO Claim := do
+def lines (text : String) : List String :=
+  let parts := ((text.replace "\r\n" "\n").replace "\r" "\n").splitOn "\n"
+  if parts.getLast? == some "" then parts.dropLast else parts
+
+def jsonLines (path : System.FilePath) : IO (List Json) := do
+  if !(← isFile path) then return []
+  let mut found : List Json := []
+  for line in lines (← IO.FS.readFile path) do
+    if !(strip line).isEmpty then found := found ++ [← IO.ofExcept (Json.parse line)]
+  return found
+
+/-- The tasks whose commission a unit needs: the scope that its binding derived, else its own tasks. -/
+def unitScope (unit : Json) : List String :=
+  Reap.names (get unit (if Reap.has unit "derived_scope" then "derived_scope" else "tasks"))
+
+def landedUnits (run : String) : IO (List Json) := jsonLines (runs / run / "units.jsonl")
+
+def runContext (run : String) (state : Json) (pushing : Bool := false) : IO Claim := do
   let inputs := get state "inputs"
   let identity := normalizedIdentity (text (get inputs "work_unit"))
   let path := runs / run / "binding.json"
@@ -363,10 +384,9 @@ def runContext (run : String) (state : Json) : IO Claim := do
   let feature := (((filled (text (get inputs "feature_directory"))).orElse fun _ =>
     filled (text (get binding "feature"))).orElse fun _ =>
       if identity.startsWith "specs/" then some ((identity.splitOn ":").headD "") else none).orElse fun _ => recorded
-  let stated := listed (text (get inputs "task_ids"))
-  let held := if Reap.has binding "derived_scope" then "derived_scope" else "tasks"
-  return { workflow := text (get state "workflow_id"), identity, feature,
-           tasks := if stated.isEmpty then Reap.names (get binding held) else stated, run := some run }
+  let landed := (← landedUnits run).getLast?.getD .null
+  return { workflow := text (get state "workflow_id"), identity, feature, run := some run,
+           tasks := Publish.scope pushing (listed (text (get inputs "task_ids"))) (unitScope binding) (unitScope landed) }
 
 def stateOf (run : String) : IO Json := do
   IO.ofExcept (Json.parse (← IO.FS.readFile (runs / run / "state.json")))
@@ -402,10 +422,6 @@ def marker : String := "<!-- itree-task-document:v1:end -->"
 def unitHours : Nat := 4
 
 def milestoneHours : Nat := 48
-
-def lines (text : String) : List String :=
-  let parts := ((text.replace "\r\n" "\n").replace "\r" "\n").splitOn "\n"
-  if parts.getLast? == some "" then parts.dropLast else parts
 
 def headed (start line : String) : Option (String × String) := do
   let rest ← after start line
@@ -1120,13 +1136,6 @@ def hoursSince (binding : Json) : IO JsonNumber := do
   let elapsed := (← Reap.clock) * 10 ^ digits - start * 1000
   return ⟨elapsed * 1000 / (3600000 * 10 ^ digits), 3⟩
 
-def jsonLines (path : System.FilePath) : IO (List Json) := do
-  if !(← isFile path) then return []
-  let mut found : List Json := []
-  for line in lines (← IO.FS.readFile path) do
-    if !(strip line).isEmpty then found := found ++ [← IO.ofExcept (Json.parse line)]
-  return found
-
 def earlierHours (run : String) (tasks : List String) : IO JsonNumber := do
   let mut sum : Int := 0
   for event in ← jsonLines (runs / run / "log.jsonl") do
@@ -1183,8 +1192,7 @@ def prepareFocused : IO UInt32 := do
     let binding ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
     let feature := text (get binding "feature")
     let tasks := Reap.names (get binding "tasks")
-    let held := if Reap.has binding "derived_scope" then Reap.names (get binding "derived_scope") else tasks
-    discard <| requireCommission false { claim with feature := some feature, tasks := held } attempted
+    discard <| requireCommission false { claim with feature := some feature, tasks := unitScope binding } attempted
     let plan ← IO.ofExcept (planned (← git ["show", "HEAD:" ++ feature ++ "/tasks.md"]))
     let unit := plan.find? fun unit => unit.name == text (get binding "unit") && unit.tasks == tasks
     let some recipe := (unit.bind (·.preparation)).bind filled
@@ -1340,8 +1348,6 @@ def ancestor (older newer : String) : IO Bool := do
   let done ← quietly ["merge-base", "--is-ancestor", older, newer]
   return done.exitCode == 0
 
-def landedUnits (run : String) : IO (List Json) := jsonLines (runs / run / "units.jsonl")
-
 def settle (path : System.FilePath) (content : String) : IO Unit := do
   let draft := System.FilePath.mk (path.toString ++ ".new")
   IO.FS.writeFile draft content
@@ -1368,8 +1374,10 @@ def performWrites (run : String) (commit : IO Json) (writes : List UnitLife.Writ
       let revision := get payload.result "commit"
       if !((← landedUnits run).any fun row => get row "sha" == revision) then
         let ledger ← IO.FS.Handle.mk (directory / "units.jsonl") .append
-        ledger.putStr (dumps (Json.mkObj [("unit", get payload.binding "unit"), ("tasks", get payload.binding "tasks"),
-          ("sha", revision), ("completed_commits", toJson (← completedCommits run))]) ++ "\n")
+        let scope := if Reap.has payload.binding "derived_scope" then
+          [("derived_scope", get payload.binding "derived_scope")] else []
+        ledger.putStr (dumps (Json.mkObj ([("unit", get payload.binding "unit"), ("tasks", get payload.binding "tasks"),
+          ("sha", revision), ("completed_commits", toJson (← completedCommits run))] ++ scope)) ++ "\n")
         ledger.flush
     | .event =>
       let stamp ← Driver.moment "+%Y-%m-%dT%H:%M:%S+00:00" #["-u"]
@@ -2196,12 +2204,29 @@ def checkpointSteps : List String :=
 
 def validatingSteps : List String := ["git-commit-tasks", "git-commit-repair-artifacts", "git-commit-write-tasks"]
 
+def planningSteps : List String :=
+  ["specify", "revise-spec", "plan", "plan-repair", "checklist", "tasks", "repair-artifacts"]
+
 def suffix (step : String) : String :=
   let commit := (after "git-commit-" step).getD step
   (after "git-push-" commit).getD commit
 
 def messageOf (path : System.FilePath) : IO String := do
   if ← isFile path then return strip (← IO.FS.readFile path) else return ""
+
+/-- What a planning checkpoint finds in an owned repository that the workflow does not commit for. -/
+def publishedPlanning (operation run : String) : IO (Option String) := do
+  let [remote] := ownedSlugs (← pushSlugs) | return none
+  let route := s!"The workflow makes no commits in this repository, because speckit.nativeGit is not set here. Commit the planning files with the repository's own hooks, publish them with git push {remote} HEAD:main, then: speckit-flow resume {run}"
+  let staged := outputLines (← git ["diff", "--cached", "--name-only", "--no-renames"])
+  if !staged.isEmpty then
+    throw (IO.userError s!"Planning files of this run are not committed: {", ".intercalate staged}. {route}")
+  if operation != "push" then return none
+  discard <| git ["fetch", ← git ["remote", "get-url", "--push", remote], "refs/heads/main"]
+  let revision ← git ["rev-parse", "HEAD"]
+  if !(← ancestor revision "FETCH_HEAD") then
+    throw (IO.userError s!"The planning commit {revision} of this run is not on {remote} main. {route}")
+  return some revision
 
 def execute (operation : String) : IO Unit := do
   let remote ← destination
@@ -2221,6 +2246,10 @@ def execute (operation : String) : IO Unit := do
         if hasTaskList (← stateOf run) then
           IO.println (dumps (← landUnit run step (← stateOf run) true))
           return
+      if planningSteps.contains (suffix named) then
+        if let some revision ← publishedPlanning operation (← activeStage operation).1 then
+          IO.println (dumps (Json.mkObj [("published", .str revision)]))
+          return
       IO.println (dumps (Json.mkObj ([("skipped", Json.str "repository uses its existing delivery path")]
         ++ split.toList.map fun found => ("split", found))))
   let (run, step) ← activeStage operation
@@ -2230,7 +2259,7 @@ def execute (operation : String) : IO Unit := do
     throw (IO.userError "Use main for native Git operations.")
   let state ← stateOf run
   if checkpointSteps.contains (suffix step) then
-    let claim ← runContext run state
+    let claim ← runContext run state (operation == "push")
     if implementation.contains claim.workflow then
       discard <| requireCommission false claim s!"native Git checkpoint {step} for {run}"
   let trailers := s!"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
