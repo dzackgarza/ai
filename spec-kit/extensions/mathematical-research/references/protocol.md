@@ -95,7 +95,7 @@ OPERATION is one of the following:
 | decision | Validate predecessor receipts and expose their results, input and remaining stage allowance to native expressions; it does not consume an allowance |
 | finish | Examine closing evidence against the contract and perform the actual goal-specific completion checks |
 
-These nodes receive MR_CAMPAIGN_DIR, MR_SCOPE_ID, MR_STAGE, and MR_INPUT_JSON. MR_NATIVE_RUN_ID records the native invocation. inspect and check also receive MR_PACKET_PATH. decision and finish receive MR_RESULT_JSON as receipt paths or an object containing receipts.
+These nodes receive MR_CAMPAIGN_DIR, MR_SCOPE_ID, MR_STAGE, and MR_INPUT_JSON. MR_NATIVE_RUN_ID records the native invocation. MR_RETURNS_TO names the step that starts work from the items of the return: lanes, successor or examinations. packet records it in the manifest, and check applies the conditions of this step before it freezes the return, so that its author can still correct it; the step applies the same conditions (formal/Receiving.lean). A composed scope with more than 160 characters keeps its first 95 and ends with the digest of the whole. inspect and check also receive MR_PACKET_PATH. decision and finish receive MR_RESULT_JSON as receipt paths or an object containing receipts.
 
 Use the native workflow to invoke these operations. Do not fabricate environment values, receipts, or verifier results to bypass a failed transition.
 

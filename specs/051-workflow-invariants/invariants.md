@@ -15,8 +15,8 @@ the method.
 | Mark | Reason | Program entries | General entries |
 | --- | --- | --- | --- |
 | proved | A theorem states the whole entry about a function that the running program calls | 58 | 0 |
-| open | false: a counterexample is given | 197 | 0 |
-| open | not-stated: no theorem and no known counterexample | 519 | 40 |
+| open | false: a counterexample is given | 190 | 0 |
+| open | not-stated: no theorem and no known counterexample | 526 | 40 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 |
 | open | part proved: a theorem about a running function covers only a part of the entry | 23 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 76 | 0 |

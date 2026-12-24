@@ -1,5 +1,6 @@
 import Contract
 import Collect
+import Receiving
 
 open Lean
 
@@ -13,6 +14,9 @@ def reject {α : Type} (message : String) : IO α := throw (IO.userError message
 
 def demand (condition : Bool) (message : String) : IO Unit := do
   unless condition do reject message
+
+def demandAll (checks : List (Bool × String)) : IO Unit := do
+  if let some message := refusal checks then reject message
 
 def record (value : Json) (label : String) : IO Json :=
   match value with
@@ -103,6 +107,11 @@ theorem scopeChars_bounded {name : List Char} (ok : scopeChars name = true) :
 
 def scopeId (name : String) : Bool := scopeChars name.toList
 
+/-- The workflows compose a scope from the scope of the parent, a scope_id and a run id, so its length
+has no bound. A longer one keeps its start and gets the digest of the whole. -/
+def bounded (name digest : String) : String :=
+  if name.length ≤ 160 then name else String.ofList (name.toList.take 95) ++ "-" ++ digest
+
 def identifier (part : String) : Bool :=
   match part.toList with
   | first :: rest => (first.isAlpha || first == '_')
@@ -141,7 +150,8 @@ def parsed (name fallback : String) : IO Json := do
 
 def environment (root : String) : IO Scope := do
   let campaign ← resolve (← setting "MR_CAMPAIGN_DIR")
-  let scope ← setting "MR_SCOPE_ID"
+  let composed ← setting "MR_SCOPE_ID"
+  let scope := bounded composed (← valueDigest composed)
   let stage ← setting "MR_STAGE"
   demand (scopeId scope) "Invalid scope ID"
   let stated ← record (← parsed "MR_INPUT_JSON" "{}") "MR_INPUT_JSON"
@@ -361,11 +371,15 @@ def packet (root : String) : IO Json := do
   let budget ← allowance scope.root campaign scope.scope stage bounds
   demand (get budget "available" == .bool true) s!"The {stage} iteration exceeds its authorized bound"
   let role ← string (← field policy "role") "role"
+  let returnsTo := (← IO.getEnv "MR_RETURNS_TO").getD ""
+  let receiver := Receiving.step returnsTo
+  demand (returnsTo == "" || receiver.isSome) s!"No step receives a return as '{returnsTo}'"
   let mut inputs := scope.inputs
   if has inputs "role" then demand (get inputs "role" == .str role) s!"Stage {stage} requires {role}"
   let dependencies ← receiptPaths (fetch inputs "receipts" nothing)
   let verified ← verifyReceipts dependencies campaign
   let mut subject ← record (fetch inputs "subject" empty) "subject"
+  if receiver == some .examinations then demandAll (Receiving.examinable subject)
   let binding := get inputs "formal_binding"
   if binding != .null then validateValue scope.root binding "proof-binding.schema.json"
   let target ← record (← field contract "target") "target"
@@ -442,6 +456,7 @@ def packet (root : String) : IO Json := do
     | none => pure Json.null
   let manifest := Json.mkObj [
     ("format", 1), ("packet_id", id), ("job_id", id), ("scope_id", scope.scope), ("stage", stage), ("role", role),
+    ("returns_to", returnsTo),
     ("native_run_id", .str ((← IO.getEnv "MR_NATIVE_RUN_ID").getD "")),
     ("contract_path", contractPath), ("contract_digest", .str (← fileDigest contractPath)),
     ("target_digest", ← field target "sha256"), ("created_at", .str (← now)), ("materials", .arr listed.toArray),
@@ -477,6 +492,7 @@ def packet (root : String) : IO Json := do
     ++ "Preserve the assigned target. Copy the JSON structure in "
     ++ s!"{tick}{directory}/result-template.json{tick} to {tick}{outputDirectory}/result.json{tick} and complete it. "
     ++ s!"Allowed decisions: {", ".intercalate (decisions.map str)}. "
+    ++ "Give each item its own scope_id. A subject with a proof also has its statement and its dependencies: the list of the files that it relies on, or an empty list. "
     ++ "Every decision needs the substantive report and its evidence; no vote, confidence, or subprocess exit establishes mathematics. "
     ++ "Paths in report/evidence refer to files in this output directory. Do not include hidden reasoning; provide the mathematical argument.\n\n"
     ++ "Read only the context authorized for this role; material permitted to another role is not permission for this assignment. "
@@ -592,6 +608,8 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     demand (has merged "statement") "This disposition requires the exact statement artifact"
   if (← array (fetch policy "proof_required" nothing) "proof_required").contains decision then
     demand (has merged "proof") "This disposition requires the candidate argument artifact"
+  let independent := truthy (← field policy "independent")
+  if !independent && has merged "proof" then demandAll (Receiving.examinable merged)
   if stage == "formalize" && decision == "candidate" then
     demand (has merged "formal_target" && has merged "formal_proof")
       "Formalization requires the exact formal statement and formal proof artifacts"
@@ -612,6 +630,14 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     return subject.setObjVal! "dependencies" (toJson paths)) result
   if !has (get result "subject") "author_job" && has (get result "subject") "proof" then
     result := result.setObjVal! "subject" ((get result "subject").setObjVal! "author_job" (← field manifest "job_id"))
+  let items ← array (fetch result "items" nothing) "items"
+  let receiver := Receiving.step (str (get manifest "returns_to"))
+  let limit := ((get (← field bound.contract "bounds") "parallel_branches").getNat?.toOption).getD 1
+  demandAll (Receiving.received receiver limit stage decision (get result "next_action") items
+    (if independent then assigned else get result "subject"))
+  demand (receiver != some .successor || items.all fun item => (Wire.rows (get item "materials")).all fun material =>
+      !inside (str (get material "path")) [campaign ++ "/portfolios"])
+    "The controller snapshot is not worker background"
   if !freeze then return Json.mkObj [("valid", true)]
   let receipts := s!"{campaign}/receipts/{← string (← field manifest "packet_id") "packet_id"}"
   let receiptPath := receipts ++ "/receipt.json"
@@ -966,8 +992,7 @@ def routed : IO Json := do
   let judged ← field assessment "decision"
   if judged == "external" then return next.setObjVal! "action" "external"
   if judged == "pause" then return next.setObjVal! "action" "none"
-  demand (![Json.null, "", "stop", "none", "close"].contains (get next "action"))
-    "A continuation requires a concrete permitted research action"
+  demandAll (Receiving.continuation (get next "action"))
   return next
 
 theorem halted_action {value : Json} (ok : halted value = true) :
@@ -984,59 +1009,27 @@ def closed : IO Json := do
   if external != .null then chosen ← IO.ofExcept (Json.parse (str (← field external "input-json")))
   return chosen.setObjVal! "task" (.str (← setting "MR_TASK"))
 
-def questions : List (String × String) := [
-  ("mathematical_hinge", "Exact inference and location"),
-  ("relevant_hypotheses", "Hypotheses and quantitative scope"),
-  ("discriminating_construction", "Discriminating mathematical investigation"),
-  ("outcome_interpretation", "Interpret the possible outcomes")]
-
-def blindKinds : List Json := ["target", "statement", "definition", "background", "source", "control"]
-
-def openKinds : List Json :=
-  blindKinds ++ (["candidate_proof", "construction", "formal_target", "formal_proof", "statement_surface"] : List Json)
-
-theorem blind_open (kind : Json) (member : kind ∈ blindKinds) : kind ∈ openKinds := by
-  simp only [openKinds, List.mem_append]
-  exact Or.inl member
-
 def examinations : IO Json := do
   let base ← loaded "MR_BASE_JSON"
   let items := Wire.rows (← loaded "MR_ITEMS_JSON")
-  demand (!items.isEmpty) "The examination design must supply substantive work items"
   let subject := if has base "subject" then get base "subject" else empty
-  demand (truthy (get subject "statement") && truthy (get subject "proof") && has subject "dependencies")
-    "Examinations require the exact statement, proof and dependency binding"
-  let mut seen : List Json := []
+  demandAll (Receiving.examinable subject ++ Receiving.scopes items ++ Receiving.examinations items)
   let mut prepared : List Json := []
   for raw in items do
     let action := get raw "action"
-    demand (action == "review" || action == "reconstruct") "This round permits only review and reconstruct examinations"
     let name := get raw "scope_id"
-    demand (truthy name && !seen.contains name) "Each independent examination needs its own neutral scope_id"
-    seen := name :: seen
     let selected := Wire.rows (get raw "materials")
-    let allowed := if action == "reconstruct" then blindKinds else openKinds
-    demand (selected.all fun material => allowed.contains (get material "kind"))
-      "An examination was assigned material outside its information boundary"
-    let attack ← if action == "review" then do
-        let parts := get raw "constraints"
-        let stated := fun (key : String) => match get parts key with
-          | .str value => strip value
-          | _ => ""
-        demand (questions.all fun (key, _) => stated key != "")
-          "A reviewer needs a mathematical hinge, hypotheses, discriminating construction and outcome interpretation"
-        pure ("\n\n".intercalate (questions.map fun (key, label) => label ++ ":\n" ++ stated key)
-          ++ "\n\nExamine these claims without adopting a predicted verdict. Preserve the original statement and investigate any actual defect the proposed attack reveals. A failed proposed counterexample is not a proof.")
-      else pure "Derive or refute the exact supplied statement from its definitions and permitted background alone. Do not read the candidate proof, planning rationale, proof hints or any reviewer verdict. Preserve a complete independent derivation before comparison. An unresolved derivation does not refute the statement."
+    let attack := if Receiving.reviews raw then
+        "\n\n".intercalate (Receiving.questions.map fun (key, label) =>
+          label ++ ":\n" ++ strip (text (get (get raw "constraints") key)))
+          ++ "\n\nExamine these claims without adopting a predicted verdict. Preserve the original statement and investigate any actual defect the proposed attack reveals. A failed proposed counterexample is not a proof."
+      else "Derive or refute the exact supplied statement from its definitions and permitted background alone. Do not read the candidate proof, planning rationale, proof hints or any reviewer verdict. Preserve a complete independent derivation before comparison. An unresolved derivation does not refute the statement."
     let receipts := (Wire.rows (get base "receipts") ++ Wire.rows (get raw "receipts")).eraseDups
     let item := Json.mkObj [("scope_id", name), ("action", action), ("examination", action), ("attack", .str attack),
       ("subject", subject), ("materials", .arr selected.toArray), ("receipts", .arr receipts.toArray)]
     prepared := prepared ++ [if get base "formal_binding" != .null
       then item.setObjVal! "formal_binding" (get base "formal_binding") else item]
-  let rebuilt := prepared.filter fun item => get item "action" == "reconstruct"
-  let reviewed := prepared.filter fun item => get item "action" != "reconstruct"
-  demand (rebuilt.length ≤ 1 && !reviewed.isEmpty)
-    "The round permits at most one new reconstruction and requires at least one candidate-specific proof examination"
+  let (rebuilt, reviewed) := prepared.partition Receiving.reconstructs
   return .arr (rebuilt ++ reviewed).toArray
 
 def returned : IO Json := do
@@ -1064,25 +1057,12 @@ def count (name : String) : IO Nat := do
 def successor : IO Json := do
   let result ← loaded "MR_DIRECTOR_RETURN_JSON"
   let base ← loaded "MR_DIRECTOR_INPUT_JSON"
-  let items ← match fetch result "items" nothing with
-    | .arr listed => pure listed.toList
-    | _ => reject "A bounded lane may commission at most one immediate successor"
-  demand (items.length ≤ 1) "A bounded lane may commission at most one immediate successor"
-  let next := fetch result "next_action" "none"
-  demand (if items.isEmpty then next == "none" else next == "explore")
-    "The lane must either commission one explore item or stop with none"
+  let items ← array (fetch result "items" nothing) "items"
+  demandAll (Receiving.successor items (fetch result "next_action" "none"))
   let round ← setting "MR_ROUND"
   let mut item := empty
   if let some chosen := items.head? then
-    demand (get chosen "action" == "explore" && !blank (str (get chosen "task")))
-      "The successor needs a concrete exploratory question"
-    demand (match get chosen "subject" with
-      | .obj _ => true
-      | _ => false) "Select the successor mathematical subject explicitly"
     let materials := Wire.rows (get chosen "materials")
-    let snapshot ← setting "MR_PORTFOLIO_SNAPSHOT"
-    demand (materials.all fun material => get material "path" != .str snapshot)
-      "The controller snapshot is not worker background"
     let controls := Wire.rows (← loaded "MR_CONTROLS_JSON")
     let receipts := (Wire.rows (get base "receipts") ++ Wire.rows (get chosen "receipts")
       ++ [← field result "receipt_path"]).eraseDups
@@ -1118,14 +1098,14 @@ def controls : IO Json := do
   let listed ← (Wire.rows (get base "materials") ++ shared).filterM fun material => do
     return (← field material "kind") == "control"
   let common ← distinct listed
-  let selected ← (items.take (← count "MR_LANE_LIMIT")).mapM fun item => do
+  demandAll (Receiving.scopes items ++ Receiving.lanes (← count "MR_LANE_LIMIT") items)
+  let selected ← items.mapM fun item => do
     let placed := item.setObjVal! "materials" (.arr (← distinct (common ++ Wire.rows (get item "materials"))).toArray)
     return if get base "formal_binding" != .null && !has placed "formal_binding"
       then placed.setObjVal! "formal_binding" (get base "formal_binding") else placed
   let receipt : System.FilePath := ← setting "MR_SEED_RECEIPT"
-  let retained : Nat := items.length - selected.length
   return Json.mkObj [("portfolio_id", .str ((receipt.parent.bind (·.fileName)).getD "")),
-    ("controls", .arr common.toArray), ("items", .arr selected.toArray), ("retained_seed_count", retained)]
+    ("controls", .arr common.toArray), ("items", .arr selected.toArray)]
 
 theorem dropLast_surface : (subjectKinds.dropLast.map (·.1)).contains "statement_surface" = false := by decide
 

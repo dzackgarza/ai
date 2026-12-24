@@ -559,7 +559,7 @@ def register : List Finding := [
     "The extension's schemas check the record formats.",
     [``OpenMath.Research.inside_root, ``OpenMath.Research.scopeChars_bounded,
       ``OpenMath.Research.spent_unavailable, ``OpenMath.Research.favorable_listed,
-      ``OpenMath.Research.halted_action, ``OpenMath.Research.blind_open,
+      ``OpenMath.Research.halted_action, ``OpenMath.Receiving.blind_open,
       ``OpenMath.Research.dropLast_surface, ``OpenMath.Research.links_checked],
     []⟩,
   ⟨115, "An installation writes only listed paths, and the installed definitions equal the accepted ones.",
