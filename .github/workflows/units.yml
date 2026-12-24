@@ -50,7 +50,8 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q elan
           scripts/units-setup.sh
-          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*'
+          # Git gives an error when no such branch exists; the checker reports a missing one by name.
+          git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*' || true
       - uses: actions/cache@v4
         with:
           path: |

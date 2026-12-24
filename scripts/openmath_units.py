@@ -62,7 +62,6 @@ MODELS = (
     "mistralai/mistral-5-nano",
 )
 BOT = ("github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com")
-SLOTS = 6  # workspaces on the project's machine; its disk is small
 CHECK_BATCH, LAND_BATCH, REVIEW_BATCH = 8, 16, 4
 CHECKS = 8  # runs at the same time; the other workflows of the account need runners too
 TRIES = 2
@@ -85,6 +84,7 @@ FETCH = "cd ~/repo && git fetch -q origin main '+refs/heads/unit/*:refs/remotes/
 # How a workspace is made in each repository.
 SETTINGS = {
     "dzackgarza/lean-categories": {
+        "slots": 4,  # workspaces at the same time; all projects share one small disk
         "fetch": FETCH,
         # Lean writes a compiled module as a new file and never into the old one, so a workspace links the
         # compiled modules of `base` and copies only the small files that Lake writes in place.
@@ -95,6 +95,7 @@ mkdir -p .lake && ln -sfn ../../base/.lake/packages .lake/packages
 cmp -s lake-manifest.json ../base/lake-manifest.json || flock ../base.lock sh -c 'cd ../base && git checkout -qf --detach origin/main && just cache'""",
     },
     "dzackgarza/ai": {
+        "slots": 2,
         # The project is not connected to the repository; everybody can read it.
         "fetch": "git -C ~/repo remote get-url origin >/dev/null 2>&1 || git -C ~/repo remote add origin https://github.com/dzackgarza/ai.git\n" + FETCH,
         "prepare": "git checkout -qf --detach origin/main && git clean -qfd\nscripts/units-setup.sh",
@@ -581,7 +582,7 @@ class Lane:
 
     def start_writers(self, open_units: list[str]) -> None:
         used = {self.held[t]["slot"] for t in self.of("writing")}
-        free = [f"lane-{n}" for n in range(1, SLOTS + 1) if f"lane-{n}" not in used]
+        free = [f"lane-{n}" for n in range(1, SETTINGS["slots"] + 1) if f"lane-{n}" not in used]
         taken = {p for t, e in self.held.items() if e["state"] not in ("failed", "parked") for p in self.units[t].paths}
 
         def start(task: str) -> None:
@@ -596,7 +597,7 @@ class Lane:
             again = bool(entry.get("sha"))
             take = f"git cherry-pick -n origin/{branch(task)} || git checkout -qf --detach origin/main\n" if again else ""
             facts = {"task": task, "record": unit.record, "output": entry.get("output", ""),
-                     "workspace": WORKSPACE.format(slot=slot, slots=SLOTS, take=take, **SETTINGS)}
+                     "workspace": WORKSPACE.format(slot=slot, take=take, **SETTINGS)}
             if writer in left and entry.get("chat"):
                 self.agents.say(entry["chat"], REPAIR.format(**facts))
                 self.move(task, "writing", slot=slot)
