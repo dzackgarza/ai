@@ -156,6 +156,9 @@ class OpenUnitsCheckTest(unittest.TestCase):
         for block in (text, text[:-1], text[:-2], text.replace("}]}, ", "}], ")):
             self.assertEqual(last_json(f"Read.\n```json\n{block}\n```\n"), whole)
         self.assertNotIn("005/T716", last_json(f"```json\n{text[:-30]}\n```"))  # cut in the middle of its text
+        lean = "The line is now:\n\n```lean\n  rfl\n```\n\nThe commands exit 0.\n\n"
+        self.assertEqual(last_json(f"{lean}```json\n{text}\n```"), whole)
+        self.assertEqual(last_json(lean), {})
 
     def test_check_builds_a_unit_on_its_prerequisite(self) -> None:
         self.unit(1), self.unit(2)
