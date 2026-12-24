@@ -1,0 +1,8 @@
+# A Lean program writes these files, and `just check-workflow-definitions` compares them with what it writes.
+# A review of a change leaves them out (scripts/open_units_check.py, `generated`).
+/.specify/extensions/mathematical-research/workflows/*.yml linguist-generated
+/.specify/workflows/*/workflow.yml linguist-generated
+/spec-kit/extensions/mathematical-research/workflows/*.yml linguist-generated
+/spec-kit/workflows/formal/Assurance.md linguist-generated
+/spec-kit/workflows/formal/manifest.json linguist-generated
+/spec-kit/workflows/openmath-cycle/OrderedSystem.tla linguist-generated

@@ -15,7 +15,7 @@ git config core.hooksPath /dev/null
 # later fetch that has read the old list then stops with an error.
 git config maintenance.auto false
 git remote add origin "https://x-access-token:$PUSH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
-git fetch --quiet --depth 1 origin "$base"
+git fetch --quiet --depth 1 origin "$base:refs/remotes/origin/main"
 git fetch --quiet --depth 2 origin '+refs/heads/unit/*:refs/remotes/origin/unit/*'
 git fetch --quiet --depth 1 origin '+refs/heads/unit-records:refs/remotes/origin/unit-records'
 git fetch --quiet --update-shallow "$workspace" HEAD

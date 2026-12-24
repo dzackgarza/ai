@@ -64,7 +64,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from open_units_check import ANEW, MAIN_FAILS, UNRECORDED, Unit, branch, in_order, landing_failure, last_json, read_units, reviewers_needed, unread
+from open_units_check import ANEW, MAIN_FAILS, UNRECORDED, Unit, branch, generated, in_order, landing_failure, last_json, read_units, reviewed_change, reviewers_needed, unread
 
 REPOSITORY = os.environ.get("OPENMATH_UNITS_REPOSITORY", "dzackgarza/lean-categories")
 PROJECT = REPOSITORY.split("/")[1]
@@ -270,7 +270,7 @@ class GitHub:
         return dict(row.split() for row in text.splitlines())
 
     def change(self, sha: str) -> str:
-        return self.git("diff", "--no-ext-diff", f"{sha}^", sha)
+        return reviewed_change(sha, self.git)
 
     def landing(self, unit: Unit, reviewed: str) -> str | None:
         """Why the unit is not on main as it was reviewed. Main is read, and not the answer of the landing run."""
@@ -781,6 +781,9 @@ class Lane:
             longest = max((len(m) for m in re.findall(r"~+", text + change)), default=0)
             units.append(REVIEWED.format(task=task, sha=sha, record=record, text=text.strip(), change=change,
                                          fence="~" * max(4, longest + 1)))
+            if made := generated(sha, self.github.git):
+                units[-1] += "\n\nThe unit also changes these files, which a program writes from the others. " \
+                             "The check wrote them again and compared, so they are not part of the review: " + ", ".join(made)
         return REVIEW.format(repository=REPOSITORY, units="\n\n".join(units),
                              example=", ".join(f'"{t}": {{"verdict": "accept", "findings": [], "read": [{{"line": "...", "means": "..."}}]}}' for t in commits))
 

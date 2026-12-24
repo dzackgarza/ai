@@ -473,6 +473,24 @@ class OpenMathUnitsTest(unittest.TestCase):
         with self.assertRaisesRegex(program.Failed, "is not one of main"):
             github.push(unit, {"shared.txt": "text\n"}, "a model", "0" * 40)
 
+    def test_a_generated_file_is_named_to_the_reviewer_and_not_shown(self) -> None:
+        github = self.github
+        unit = github.refresh()["005/T1"]
+        marks = github.push(unit, {".gitattributes": "made.yml linguist-generated\n"}, "x")
+        github.git("push", "-q", "origin", f"{marks}:refs/heads/main")
+        unit = github.refresh()["005/T1"]
+        # The commit marks a file of its own as generated too, and only main can do that.
+        sha = github.push(unit, {"made.yml": "long\n" * 9, "own.lean": "theorem own : True := trivial\n",
+                                 ".gitattributes": "made.yml linguist-generated\nown.lean linguist-generated\n"}, "x")
+        lane = program.Lane(github, Agents(proves, accepts), {}, 0.0)
+        lane.units = {"005/T1": unit}
+        text = lane.review_text({"005/T1": sha})
+        self.assertIn("+theorem own", text)
+        self.assertNotIn("+long", text)
+        self.assertTrue(text.partition("not part of the review: ")[2].startswith("made.yml\n"))
+        read = [{"line": line, "means": "m"} for line in ("theorem own : True := trivial", "own.lean linguist-generated")]
+        self.assertIsNone(program.unread({"read": read}, github.change(sha)))
+
     def test_units_that_share_only_the_merged_file_are_written_side_by_side(self) -> None:
         for merged, started in (("other.txt", 1), ("shared.txt", 2)):
             agents = Agents(proves, accepts)

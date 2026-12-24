@@ -70,6 +70,7 @@ class OpenUnitsCheckTest(unittest.TestCase):
             "test-commit:\n    git diff --cached --quiet && exit 1 || true\n\ntest:\n    ! grep -rn breaks --include=*.lean .\n")
         self.git("add", ".")
         self.git("commit", "-qm", "plan")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
 
     def git(self, *args: str) -> str:
         return subprocess.run(["git", *args], cwd=self.root, check=True, capture_output=True, text=True).stdout.strip()

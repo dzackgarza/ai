@@ -40,6 +40,32 @@ theorem pick_small (n : Nat) : (pick n).val < n + 2
 `just test-file LeanCategories/Doubling.lean` exits 0.
 """
 
+LATER = """
+## T005: State more facts
+Role: formalization
+Prerequisites: T001
+Paths: LeanCategories/Doubling/Later.lean, LeanCategories/All.lean
+Requirements: FR-001
+
+### Write
+Same namespace, importing the file of T001.
+
+```lean
+structure Frame where
+  low : Nat
+  small : low < 1
+def frame : Frame
+def two (n : Nat) : Nat := double (double n)
+theorem two_mono {a b : Nat} (h : a ≤ b) : double_mono h = double_mono h ∧ two a ≤ two b
+theorem zero_again : two 0 = 0
+def gap (n : Nat) : Nat := half n
+theorem gap_zero : gap 0 = 0
+```
+
+### Accept
+`just test-file LeanCategories/Doubling/Later.lean` exits 0.
+"""
+
 TASKS = """https://github.com/o/r/issues/1
 
 ### Unit 1: T001
@@ -124,6 +150,23 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.assertIn("pick", made["definitions"])
         self.assertIn("pick_small", made["units"].values())
         self.assertEqual(self.run_in("git", "status", "--short", "-uall"), "?? fields.toml\n")
+
+    def test_a_later_section_builds_on_the_units_of_an_earlier_one(self) -> None:
+        self.cut("--write")
+        record, tasks = self.feature / "records/v1.md", self.feature / "tasks.md"
+        record.write_text(record.read_text() + LATER)
+        tasks.write_text(tasks.read_text() + TASKS.partition("\n\n")[2].replace("Unit 1", "Unit 9").replace("T001", "T005"))
+        (self.root / "fields.toml").write_text('[body]\nframe = "where\\n  low := 0\\n  small := by\\n    -- to prove"\n')
+        made = json.loads(self.run_in(
+            sys.executable, str(PROGRAM), "specs/001-doubling/records/v1.md", "T005", "--fields", "fields.toml"))
+        self.assertEqual(sorted(made["units"].values()), ["frame", "two_mono", "zero_again"])
+        self.assertEqual(made["left out"]["gap_zero"], "It uses `gap`, which is left out.")
+        # `two_mono` names `double_mono`, a unit that is not on main: only its file imports that one.
+        files = made["files"]
+        self.assertNotIn("DoubleMono", files["LeanCategories/Doubling/Later/Basic.lean"])
+        named = {name: "DoubleMono" in files[f"LeanCategories/Doubling/Later/{file}.lean"]
+                 for name, file in {"frame": "Frame", "two_mono": "TwoMono", "zero_again": "ZeroAgain"}.items()}
+        self.assertEqual(named, {"frame": False, "two_mono": True, "zero_again": False})
 
 
 if __name__ == "__main__":

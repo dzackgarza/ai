@@ -154,7 +154,7 @@ def declarations(section: str) -> list[Declaration]:
         hint = " ".join(re.findall(r"(?<!/)--[ \t]*(.*)", text))
         bare = OPEN_FIELD.sub(f":= by\n    {GAP}", text)
         opened = GAP in bare
-        bare = "\n".join(l for l in re.sub(rf"[ \t]*(?<!/)--(?! to prove$)[^\n]*", "", bare).split("\n") if l.strip())
+        bare = "\n".join(l for l in re.sub(rf"[ \t]*(?<!/)--(?! to prove$)[^\n]*", "", bare, flags=re.MULTILINE).split("\n") if l.strip())
         body = re.search(r":=|\bwhere\b|^\s*\|", re.sub(r"\([^()]*\)|\{[^{}]*\}", "", bare), re.MULTILINE)
         if not body and head[1] not in ("structure", "class", "inductive"):
             bare, opened = bare + f" := by\n  {GAP}", True
@@ -162,21 +162,33 @@ def declarations(section: str) -> list[Declaration]:
     return result
 
 
-def context(section: str, fields: dict) -> dict:
+def context(record: str, section: str, fields: dict) -> dict:
     text = plain(section)
     write = text.partition("### Write")[2]
     first = write.split("\n\n**", 1)[0]
     modules = re.findall(r"`((?:Mathlib|LeanCategories)\.[\w.]+)`", first)
-    space = re.search(r"namespace `([\w.]+)`", text)
-    names = [n for m in re.findall(r"`open ([^`]+)`", write) for n in m.split()]
-    levels = [n for m in re.findall(r"`universe ([^`]+)`", write) for n in m.split()]
+    # "The same namespace" is the one of the last section before this one that names one, with what that section opens.
+    own = re.findall(r"namespace `([\w.]+)`", text)
+    before = [p for p in re.split(r"(?m)^(?=## T\d)", record.partition(section)[0]) if re.search(r"namespace `[\w.]+`", p)]
+    said = write if own or not before else plain(before[-1]) + write
+    space = (own or re.findall(r"namespace `([\w.]+)`", said) or [""])[0]
+    names = [n for m in re.findall(r"`open ([^`]+)`", said) for n in m.split()]
+    levels = [n for m in re.findall(r"`universe ([^`]+)`", said) for n in m.split()]
     return {
-        "namespace": fields.get("namespace") or (space[1] if space else sys.exit("The section names no namespace.")),
-        "imports": fields.get("imports") or [m for m in dict.fromkeys(modules) if m != (space and space[1])],
+        "namespace": fields.get("namespace") or space or sys.exit("The section names no namespace."),
+        "imports": fields.get("imports") or [f for m in dict.fromkeys(modules) if m != space for f in module_of(m)],
         "open": fields.get("open") or " ".join(dict.fromkeys(names)),
         "universe": fields.get("universe") or " ".join(dict.fromkeys(levels)),
         "variable": fields.get("variable", ""),
     }
+
+
+def module_of(name: str) -> list[str]:
+    """The module `name`, or the one that declares it. None when it is not on main: its statements then fail in Lean."""
+    if name.startswith("Mathlib.") or Path(name.replace(".", "/") + ".lean").is_file():
+        return [name]
+    space, _, short = name.rpartition(".")
+    return [f.removesuffix(".lean").replace("/", ".") for f in [declared_in(space, short)] if f]
 
 
 def sentences(section: str, name: str) -> str:
@@ -216,8 +228,9 @@ def ask(ctx: dict, chosen: list[Declaration]) -> bool:
     for m in re.finditer(r"^<stdin>:(\d+):\d+: error(?:\([^)]*\))?: (.*?)(?=^<stdin>:|^CUT |\Z)", output, re.MULTILINE | re.DOTALL):
         fine, d = False, lines.get(int(m[1]))
         if d is None:
-            sys.exit(f"Lean refuses the frame of the statements:\n{output[-3000:]}")
-        d.reason = d.reason or "Lean does not accept the statement: " + " ".join(m[2].split())[:300]
+            sys.exit(f"Lean refuses the text around the statements, on line {m[1]}: {m[2]}")
+        said = " ".join(m[2].split())
+        d.reason = d.reason or "Lean does not accept the statement: " + said[:300]
     if fine:
         for line in re.findall(r"^CUT (.*)$", output, re.MULTILINE):
             facts = json.loads(line)
@@ -230,14 +243,12 @@ def ask(ctx: dict, chosen: list[Declaration]) -> bool:
     return fine
 
 
-def on_main(ctx: dict, d: Declaration) -> str:
+def declared_in(space: str, name: str) -> str:
     """The file on main that declares this name in this namespace."""
-    if not d.name:
-        return ""
-    got = lean(["git", "grep", "-lE", rf"^[^-]*\b{KEYWORD.replace('?:', '')} {re.escape(d.name)}\b", "HEAD", "--", "*.lean"])[1]
+    got = lean(["git", "grep", "-lE", rf"^[^-]*\b{KEYWORD.replace('?:', '')} {re.escape(name)}\b", "HEAD", "--", "*.lean"])[1]
     for path in got.split():
         text = lean(["git", "show", path])[1]
-        if re.search(rf"^namespace {re.escape(ctx['namespace'])}\s*$", text, re.MULTILINE):
+        if re.search(rf"^namespace {re.escape(space)}\s*$", text, re.MULTILINE):
             return path.removeprefix("HEAD:")
     return ""
 
@@ -245,7 +256,7 @@ def on_main(ctx: dict, d: Declaration) -> str:
 def judge(ctx: dict, every: list[Declaration]) -> list[Declaration]:
     """Leave out what cannot be cut, and what rests on it, until nothing more goes."""
     for d in every:
-        path = on_main(ctx, d)
+        path = d.name and declared_in(ctx["namespace"], d.name)
         if path:
             sys.exit(f"{d.name} is on main already, in {path}. Take the rest of the section by hand or import that file.")
     while True:
@@ -253,6 +264,12 @@ def judge(ctx: dict, every: list[Declaration]) -> list[Declaration]:
         if not chosen:
             return []
         if not ask(ctx, chosen):
+            # Lean refuses a statement about a name that this section leaves out: the reason is that name.
+            for d in every:
+                unknown = re.search(r"[Uu]nknown identifier `(\w+)`|identifier `(\w+)` is unknown", d.reason)
+                name = unknown and (unknown[1] or unknown[2])
+                if any(e is not d and e.name == name and e.reason for e in every):
+                    d.reason = f"It uses `{name}`, which is left out."
             continue
         for d in chosen:
             whole = GAP in d.text and not re.search(rf":= by\n  {GAP}$", d.text)
@@ -389,16 +406,21 @@ def cut(record: Path, owner: str, fields: dict, limit: int, write: bool) -> dict
         parts = re.split(r"(?m)^(?=##+ )", (feature / "interface.md").read_text())
         source += "\n### Write\n" + "\n".join(p for p in parts if f"({owner})" in p.split("\n", 1)[0] or f" {owner})" in p.split("\n", 1)[0])
     target = next((p for p in re.findall(r"[\w/]+\.lean", re.search(r"(?m)^Paths: (.*)$", section)[1]) if not p.endswith("All.lean")), "")
-    folder, ctx = target.removesuffix(".lean"), context(section, fields)
+    folder, ctx = target.removesuffix(".lean"), context(record.read_text(), section, fields)
     known = open_files(feature.name)
     made = {Path(p): t.replace(GAP, "sorry") for p, (_, t) in known.items() if not Path(p).is_file()}
     every = declarations(source)
     for d in every:
         if d.name in fields.get("body", {}):
-            d.text, d.open = re.sub(rf" := by\n  {GAP}$", "", d.text) + " := " + fields["body"][d.name].strip(), False
+            body = fields["body"][d.name].strip()
+            d.text = re.sub(rf" := by\n  {GAP}$", "", d.text) + (" " if body.startswith("where") else " := ") + body
+            d.open = GAP in body
     # Files that a task of the feature will write and that its units have as parts.
     before = [p for t in re.findall(r"the file of (T\d+)", plain(section)) for p in known_of(record, t, known)]
-    ctx["imports"] = [*dict.fromkeys([*ctx["imports"], *(p.removesuffix(".lean").replace("/", ".") for p in before)])]
+    # Lean reads all of them for the statements. A file then imports only those that its own text uses.
+    ctx["parts"] = [p.removesuffix(".lean").replace("/", ".") for p in before if not p.endswith("/Basic.lean")]
+    ctx["fixed"] = [*dict.fromkeys([*ctx["imports"], *(p.removesuffix(".lean").replace("/", ".") for p in before if p.endswith("/Basic.lean"))])]
+    ctx["imports"] = ctx["fixed"] + ctx["parts"]
     try:
         for path, text in made.items():
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -429,6 +451,7 @@ def lay_out(record, owner, fields, limit, write, ctx, section, folder, known, ev
     says = {d.key: fields.get("says", {}).get(d.key, "") for d in every}
     notes = {d.key: " ".join(filter(None, [d.hint, sentences(section, d.name), fields.get("hints", {}).get(d.key, "")])) for d in chosen}
     home: dict[str, str] = {}  # the statement whose file holds the declaration, or Basic
+    task_of = {p.removesuffix(".lean").replace("/", "."): t for p, (t, _) in known.items()}
     for d in chosen:
         for used in d.facts["used"]:
             d.rests |= {used} if by[used].open else by[used].rests
@@ -436,9 +459,16 @@ def lay_out(record, owner, fields, limit, write, ctx, section, folder, known, ev
             named = {o.key for o in chosen[: order[d.key]] if o.name and re.search(rf"\b{re.escape(o.name)}\b", notes[d.key])}
             d.rests |= {n for n in named if by[n].open}
         home[d.key] = d.key if d.open else (max(d.rests, key=order.get) if d.rests else "Basic")
+    # A definition that uses an open unit of another task waits for it, as the first statement that uses the definition does.
+    for d in chosen:
+        if home[d.key] == "Basic" and (set(d.facts["modules"]) & set(task_of) or any(home[n] != "Basic" for n in d.facts["used"])):
+            user = next((u for u in chosen if u.open and d.key in u.facts["used"]), None)
+            home[d.key] = user.key if user else d.key
+            d.reason = "" if user else "It uses a unit that is not on main, and no statement of this section needs it."
     # A definition can stand after the statement that it rests on, and a later statement then needs that file.
     units = [d for d in chosen if d.open][: limit or None]
     basic = [d for d in chosen if home[d.key] == "Basic"]
+    parts = lambda held: [m for m in ctx["parts"] if any(m in d.facts["modules"] for d in held)]
     file = {d.key: camel(d.name or d.facts["name"].rsplit(".", 1)[-1]).removesuffix("Stdin") for d in chosen} | {"Basic": "Basic"}
     module = lambda key: f"{folder}/{file[key]}".replace("/", ".")
     first = next_task((feature / "tasks.md").read_text())
@@ -446,8 +476,7 @@ def lay_out(record, owner, fields, limit, write, ctx, section, folder, known, ev
     files: dict[str, str] = {}
     about = f"# {fields.get('about') or section.split(chr(10), 1)[0].split(': ', 1)[1]}\n\n"
     if basic:
-        files[f"{folder}/Basic.lean"] = lean_file(ctx, ctx["imports"], about + "The definitions, without the statements about them.", basic, says)
-    task_of = {p.removesuffix(".lean").replace("/", "."): t for p, (t, _) in known.items()}
+        files[f"{folder}/Basic.lean"] = lean_file(ctx, ctx["fixed"] + parts(basic), about + "The definitions, without the statements about them.", basic, says)
     records, blocks, title_of = {}, [], {}
     for d in units:
         own = [d] + [c for c in chosen if home[c.key] == d.key and c is not d]
@@ -456,7 +485,7 @@ def lay_out(record, owner, fields, limit, write, ctx, section, folder, known, ev
         if any(n not in ids for n in needs):
             d.reason = "Its prerequisite is not among the units of this cut."
             continue
-        imports = ([module("Basic")] if basic else ctx["imports"]) + [module(n) for n in sorted(needs, key=order.get)]
+        imports = ([module("Basic")] if basic else ctx["fixed"]) + parts(own) + [module(n) for n in sorted(needs, key=order.get)]
         path = f"{folder}/{file[d.key]}.lean"
         files[path] = lean_file(ctx, imports, about + (says[d.key] or f"The statement `{d.key}`."), own, says)
         earlier = {task_of[m] for c in own for m in c.facts["modules"] if m in task_of}

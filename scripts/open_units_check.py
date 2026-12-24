@@ -499,6 +499,24 @@ def entries(block: str) -> dict:
     return found
 
 
+def generated(sha: str, git=lambda *args: git(*args).stdout) -> list[str]:
+    """The files of the commit that a program writes from the others.
+
+    A person or an agent has nothing to judge in them, because the check of the unit writes them again and
+    compares. Their change can be longer than one message to a reviewer. Main says which files these are, in its
+    `.gitattributes`, so the commit cannot take a file out of its own review.
+    """
+    paths = git("diff", "--name-only", "--no-renames", f"{sha}^", sha).split("\n")
+    marks = git("check-attr", "--source=origin/main", "linguist-generated", "--", *filter(None, paths))
+    return [line.rsplit(": ", 2)[0] for line in marks.splitlines() if line.endswith(": set")]
+
+
+def reviewed_change(sha: str, git=lambda *args: git(*args).stdout) -> str:
+    """What a reviewer reads of a commit: its change without the generated files."""
+    left_out = [f":(exclude,top,literal){path}" for path in generated(sha, git)]
+    return git("diff", "--no-ext-diff", f"{sha}^", sha, "--", ".", *left_out)
+
+
 def unread(answer: dict, change: str) -> str | None:
     """Why an acceptance does not show that the change was read: it must quote a changed line of each file."""
     def plain(line: object) -> str:
@@ -517,7 +535,7 @@ def recorded_review(unit: Unit) -> dict:
     sha = git("rev-parse", "-q", "--verify", f"origin/{branch(unit.task)}", check=False).stdout.strip()
     lines = git("show", f"{RECORDS}:{unit.task}.jsonl", check=False).stdout.splitlines()
     events = [json.loads(line) for line in lines]
-    change = git("diff", "--unified=0", f"{sha}^", sha, check=False).stdout if sha else ""
+    change = reviewed_change(sha) if sha else ""
     answers = [(e["model"], last_json(e["text"]).get(unit.task) or {})
                for e in events if e["what"] == "answer of the reviewer" and e.get("sha") == sha]
     # Whoever worked on the files before the unit was written anew has no part in this commit.
