@@ -120,10 +120,12 @@ def proposal (name file research : String) : IO Json := do
   let shortcut ← one "Shortcut: " sentence notes
   let refusal ← one "Refused by: " identifier notes
   let retreat ← one "Not done: " identifier notes
+  let standard ← one "Standard: " sentence notes
   let before ← decisionText workflow decision
   return Json.mkObj (plan ++ [("findings", toJson findings), ("name", .str workflow), ("decision", .str decision),
     ("before", .str before), ("digest", .str (← sha256 before)),
-    ("shortcut", .str shortcut), ("refused_by", .str refusal), ("not_done", .str retreat)])
+    ("shortcut", .str shortcut), ("refused_by", .str refusal), ("not_done", .str retreat),
+    ("standard", .str standard)])
 
 /-- What the plan says about an agent that skips the work is a claim about the installed definition,
 so it is read there. `none` is the statement that the step has no such check or no such result.

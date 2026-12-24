@@ -132,7 +132,7 @@ def workflow : Workflow := {
             "\n" ++
             "{{ steps.authority.output.data.questions }}\n" ++
             "\n" ++
-            "Answer these in plan.md for each step that it adds or changes. For the bound decision also record in work.md, on separate lines, 'Shortcut: SENTENCE' with what the hurried agent does instead, 'Refused by: STEP_ID' with the program step that refuses it, and 'Not done: RESULT' with the result of that decision by which the agent says so. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.\n" ++
+            "Answer these in plan.md for each step that it adds or changes. For the bound decision also record in work.md, on separate lines, 'Shortcut: SENTENCE' with what the hurried agent does instead, 'Refused by: STEP_ID' with the program step that refuses it, 'Not done: RESULT' with the result of that decision by which the agent says so, and 'Standard: SENTENCE' with the known mechanism that the design uses, or with those you looked at and what each lacks. A mechanism that is made up for one workflow repeats mistakes that the known one removed. Write none for a check or a result that does not exist. The installed definition is compared with both names, so a planned name has to exist after delivery.\n" ++
             "\n" ++
             "{{ steps.objective.output.data.content }}\n" ++
             "\n" ++
@@ -229,7 +229,7 @@ def workflow : Workflow := {
             uses := ["request.md", "commit-message.txt"] },
           brief := .text ("Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
               "\n" ++
-              "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Choose revise when the step still accepts it, or when none stands where the plan could supply a check or a result.\n" ++
+              "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }} Choose revise when the step still accepts the shortcut, when none stands where the plan could supply a check or a result, or when the design makes up what a known mechanism already does.\n" ++
               "\n" ++
               "{{ steps.installed.output.data.after }}\n" ++
               "\n" ++

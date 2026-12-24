@@ -39,6 +39,7 @@ class WorkflowDesignTest(unittest.TestCase):
             f"Finding: {finding}\nWorkflow: disk-repair\nDecision: attribute\n"
             "Shortcut: Name a process without looking at what it wrote.\n"
             f"Refused by: {refused_by}\nNot done: {not_done}\n"
+            "Standard: Process accounting of the operating system.\n"
         )
 
     def git(self, *arguments):
@@ -93,6 +94,13 @@ class WorkflowDesignTest(unittest.TestCase):
         proposed = self.design("proposal", "aaaa1111", "plan.md", f"{FEATURE}/research.md")
         self.assertNotEqual(proposed.returncode, 0, proposed.stdout)
         self.assertIn("Shortcut: ", proposed.stderr)
+
+    def test_a_plan_that_names_no_standard_mechanism_is_refused(self):
+        notes = self.notes("F-1")
+        (self.run_directory / "work.md").write_text(notes[: notes.index("Standard: ")])
+        proposed = self.design("proposal", "aaaa1111", "plan.md", f"{FEATURE}/research.md")
+        self.assertNotEqual(proposed.returncode, 0, proposed.stdout)
+        self.assertIn("Standard: ", proposed.stderr)
 
     def test_a_check_or_result_that_the_installed_definition_lacks_is_refused(self):
         check = ("installed", "disk-repair", "attribute", "", "reuse")
