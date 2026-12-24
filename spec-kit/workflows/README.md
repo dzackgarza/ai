@@ -153,7 +153,17 @@ Budget: 3h
 ```
 
 Give roots `[]`. Use `"T001"` for a local prerequisite. A qualified reference
-requires one local provider with the owning issue URL in its title.
+`owner/name#N:T001` is met by the one local task list whose title links issue N.
+When no local list has it and the issue belongs to another repository, the workflow
+reads the task lists on `main` of that repository, in a mirror under
+`SPECKIT_MIRRORS` (default `~/.local/share/speckit-allocate`), and the reference is
+met when the box of that task is checked in the list whose first line links the
+issue. An open or absent task stops only the unit that names it; `bind` names it in
+full, and adds `(no task list on main there has it)` for an absent one. When the
+fetch fails, the lists of the last read are used, and one line names the repository
+and the time of that read. The prerequisite of a completed task in another
+repository is not looked up. A qualified reference to this repository with no
+local list is refused.
 
 The `prerequisites` field is the only statement of order. Planning exists to
 turn every need of the work into work: a need that no task of the plan meets
@@ -164,7 +174,8 @@ or decision is not such a need: the planning stage writes it now, in the
 repository that owns it. Implementation in another of the owner's repositories
 is a local task that links directly to the milestone in that repository which
 this planning stage has specified in full, and is accepted on that milestone's
-delivered result; it is dispatched like any other task. No task asks its
+delivered result; it is dispatched like any other task. A prerequisite may also
+name the task in that repository directly, as `owner/name#N:T005`. No task asks its
 implementer to plan, specify or decide ([Constitution defaults](#constitution-defaults),
 **Complete planning**). A
 difference between versions of a source or a tool is a reconciliation task,
@@ -214,7 +225,7 @@ execution.
 
 The workflow validates the staged task graph before publication and the
 committed graph after analysis. It uses the locked itree reader and NetworkX
-through `uv`, then Graphviz `dot` and `acyclic` on the run's `dependencies.dot`.
+through `uv`, then Graphviz `acyclic` on the run's `dependencies.dot`.
 Each task must belong to exactly one unit. Both tasks and whole commits must
 form acyclic graphs. Within a commit, list providers before consumers.
 

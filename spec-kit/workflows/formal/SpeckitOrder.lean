@@ -290,18 +290,6 @@ def planCheck (repository feature plan : String) (tasks : List String) : IO Stri
   assignmentError feature tasks current fun name => do
     return some (← Proof.capture repository "git" ["show", s!"{revision}:{name}"])
 
-def mirror (repository : String) : IO String := do
-  let home := (← IO.getEnv "HOME").getD ""
-  let path := s!"{home}/.local/share/speckit-allocate/{repository}.git"
-  if ← System.FilePath.isDir path then
-    let branch := Orchestrator.strip (← Proof.capture path "git" ["symbolic-ref", "HEAD"])
-    must path "git" ["fetch", "-q", "origin", s!"+{branch}:{branch}"]
-    return path
-  IO.FS.createDirAll (Stage.parentOf path)
-  let source := s!"https://github.com/{repository}.git"
-  must "." "git" ["clone", "-q", "--bare", "--single-branch", "--filter=blob:none", source, path]
-  return path
-
 def boundsAt (chars : List Char) : Option (String × String × String × String) := do
   let rest ← lit "all " chars
   let (count, rest) ← some1 Char.isDigit rest
@@ -395,8 +383,10 @@ def readyTasks (repository feature : String) (candidate : Option String := none)
       | some reason => stop reason
       | none => (throw problem : IO Json)
   let directory ← IO.FS.createTempDir
+  let origin ← IO.Process.output { cmd := "git", args := #["-C", repository, "remote", "get-url", "origin"] }
+  let slug := if origin.exitCode == 0 then Json.str (Stage.remoteSlug origin.stdout) else .null
   let request := Json.mkObj [("target", .str s!"{feature}/tasks.md"), ("documents", documents),
-    ("output", .str s!"{directory}/dependencies.dot")]
+    ("output", .str s!"{directory}/dependencies.dot"), ("repository", slug)]
   let result ← (Tasks.answer directory request).toBaseIO
   IO.FS.removeDirAll directory
   match result with
@@ -535,7 +525,7 @@ def rsplit (key : String) : String × String :=
 
 def owningFeature (repository : String) (issue : Json) : Deciding Owned := do
   let url := text (get issue "html_url")
-  let repo ← mirror repository
+  let repo ← Tasks.mirror repository
   let found ← IO.Process.output { cmd := "git", args := #["-C", repo, "grep", "-F", "-e", s!"]({url})", "HEAD", String.ofList ['-', '-'], "specs/*/spec.md"] }
   if found.exitCode != 0 && found.exitCode != 1 then refused found.stderr
   let features := sortedNames ((Stage.outputLines found.stdout).filterMap fun row =>
