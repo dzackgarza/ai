@@ -20,7 +20,7 @@ the records that the programs use, after the duplicated Python is deleted.
 
 | Need | Candidate | Status | Verdict |
 | --- | --- | --- | --- |
-| Build, executable targets, pinned dependencies | Lake, in the toolchain | `formal/` has no lakefile; `build.py` compiles each file with `lean -o` | Use |
+| Build, executable targets, pinned dependencies | Lake, in the toolchain | `formal/lakefile.toml` builds the library and the `flow` executable | Use |
 | JSON in and out with typed records | `Lean.Data.Json`, `deriving FromJson, ToJson` | Checked locally on Lean 4.37.0-rc2; `Evidence.lean` and `Replay.lean` already use it | Use; replaces the pydantic models |
 | Subprocesses (`git`, `gh`, `specify`, `openmath-status`) | `IO.Process.output` | Checked locally | Use |
 | File lock | `IO.FS.Handle.lock` | Checked locally; replaces `fcntl` | Use |
