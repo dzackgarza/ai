@@ -455,7 +455,7 @@ class Lane:
         entry.update(state=state, since=self.now, **facts)
         self.note(task, state, **{"sha": entry.get("sha"), **facts})
         self.save()  # a pass that is killed must not forget a chat or a run that it started
-        self.say(f"{task}: {state}")
+        self.say(f"{task}: {state}" + (f": {facts['why']}" if facts.get("why") else ""))
 
     def note(self, task: str, what: str, **facts) -> None:
         when = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(self.now))
@@ -598,7 +598,7 @@ class Lane:
                 elif got["status"] in ("landed", "done"):
                     self.move(task, "landed")
                 else:
-                    self.move(task, before)
+                    self.move(task, before, why=got.get("output"))
         keep = [r for r, one in self.runs.items()
                 if any(e.get("run") == r and e["state"] in ("checking", "landing") for e in self.held.values())
                 or one.get("broken") and self.now - one["since"] < RETRY_BROKEN_RUN]

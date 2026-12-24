@@ -55,11 +55,13 @@ jobs:
             spec-kit/workflows/invariants/.lake
           key: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-${{ github.run_id }}
           restore-keys: units-lake-${{ hashFiles('spec-kit/workflows/formal/lean-toolchain') }}-
-      - name: Test the units, and commit the reviewed ones
-        id: test
+      - name: Test the units, and land the reviewed ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/units"
-          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          results="$RUNNER_TEMP/units/results.json"
           # The checker resets the checkout, so it runs from a copy.
           cp scripts/open_units_check.py "$RUNNER_TEMP/open_units_check.py"
           read -r -a tasks <<< "${TASKS//$'\n'/ }"
@@ -67,32 +69,38 @@ jobs:
           if [ "$ACTION" = land ]; then
             arguments+=(--gate 'just check-workflow-definitions')
           fi
-          python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" "${tasks[@]}" > "$RUNNER_TEMP/units/results.json"
-      - name: Put the commits on main
-        if: inputs.action == 'land'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PUSH_TOKEN: ${{ github.token }}
-          BASE: ${{ steps.test.outputs.base }}
-        run: |
-          [ "$(git rev-parse HEAD)" != "$BASE" ] || exit 0
-          # What agents wrote ran in this checkout, so the comparison uses new copies of the scripts.
-          mkdir "$RUNNER_TEMP/trusted"
-          for file in units-confirm.sh open_units_check.py; do
-            gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$file?ref=$GITHUB_SHA" \
-              -H 'Accept: application/vnd.github.raw' > "$RUNNER_TEMP/trusted/$file"
+          # Another agent can push while the tests run. The units are then tested again on the new main, because a
+          # result for the old one says nothing about it.
+          for attempt in 1 2 3 4 5; do
+            git fetch --quiet --depth 1 origin main
+            git reset --quiet --hard FETCH_HEAD
+            base="$(git rev-parse HEAD)"
+            env -u GH_TOKEN -u PUSH_TOKEN \
+              python3 "$RUNNER_TEMP/open_units_check.py" "${arguments[@]}" "${tasks[@]}" > "$results"
+            if [ "$ACTION" = check ] || [ "$(git rev-parse HEAD)" = "$base" ]; then exit 0; fi
+            # What agents wrote ran in this checkout, so the comparison uses new copies of the scripts.
+            trusted="$RUNNER_TEMP/trusted-$attempt"
+            mkdir "$trusted"
+            for file in units-confirm.sh open_units_check.py; do
+              gh api "repos/$GITHUB_REPOSITORY/contents/scripts/$file?ref=$GITHUB_SHA" \
+                -H 'Accept: application/vnd.github.raw' > "$trusted/$file"
+            done
+            bash "$trusted/units-confirm.sh" "$GITHUB_WORKSPACE" "$base" "$trusted/clone"
+            if git -C "$trusted/clone" push origin HEAD:refs/heads/main; then
+              jq 'map_values(if .status == "passed" then .status = "landed" else . end)' "$results" > "$results.new"
+              mv "$results.new" "$results"
+              # A push with the token of a run starts no other run.
+              gh workflow run workflow-proofs.yml --repo "$GITHUB_REPOSITORY" --ref main
+              exit 0
+            fi
+            echo "Main moved or refused the push; attempt $attempt tests again on the new main."
           done
-          bash "$RUNNER_TEMP/trusted/units-confirm.sh" "$GITHUB_WORKSPACE" "$BASE" "$RUNNER_TEMP/trusted/clone"
-          # When main moved during the tests the push is refused, and the caller starts the landing again.
-          status=unlanded
-          if git -C "$RUNNER_TEMP/trusted/clone" push origin HEAD:refs/heads/main; then
-            status=landed
-            # A push with the token of a run starts no other run.
-            gh workflow run workflow-proofs.yml --repo "$GITHUB_REPOSITORY" --ref main
-          fi
-          jq --arg status "$status" 'map_values(if .status == "passed" then .status = $status else . end)' \
-            "$RUNNER_TEMP/units/results.json" > "$RUNNER_TEMP/units/r.json"
-          mv "$RUNNER_TEMP/units/r.json" "$RUNNER_TEMP/units/results.json"
+          why="The tests passed, but main moved or refused the push $attempt times, so nothing landed."
+          jq --arg why "$why" 'map_values(if .status == "passed" then .status = "unlanded" | .output = $why else . end)' \
+            "$results" > "$results.new"
+          mv "$results.new" "$results"
+          echo "::error::$why"
+          exit 1
       - name: Publish the results
         if: always()
         uses: actions/upload-artifact@v4
