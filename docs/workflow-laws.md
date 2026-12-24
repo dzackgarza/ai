@@ -144,24 +144,44 @@ The mechanism is that counter.
   up is not a question: a commit, an exit code, a time, a run, the verdict of another party.
 - A correct form can hold a false statement. So a form is never the evidence of success by
   itself; the test of a mechanism applies to it as to anything else.
-- The registry stamps each entry, and only stamped entries count. In an office this is the stamp,
-  the numbered form and the bound ledger. In the program it is a signature on each entry, a
-  one-time number on each form, the hash of the exact work that the entry is about, and the hash
-  of the entry before it, with a stamped count of the entries. So a page that was written or changed by hand, a form that is handed in
-  twice, an approval that is moved to other work, and a page torn out of the ledger all show.
-- The stamp stays behind the counter. The signing program holds a single secret, and ordinary
-  agents do not have it. The secret cannot be read from a worker's session. The agents that
-  maintain the program or the formalization may see it: they are the clerk's own staff. The registry
-  never stamps a text that a party gives it to stamp; it stamps the entry that it made from a
-  form. Whoever checks a stamp compares it with the one registry that the program names, and not
-  with a key that the caller supplies. A stamp that applicants can pick up is no stamp.
+- **Which forms lie on the counter depends on who you are.** The public side of a counter has
+  forms and nothing else. An author finds no form for a review there, so it cannot file one, and
+  nobody has to tell it not to. The party, the run and the work come from the environment that the
+  caller sits in. They are never something that the caller writes on the form.
+- **The clerk works in its own room.** The clerk, the worker and the reviewer are different users of
+  the operating system. The secret, the log and the records belong to the clerk's user, with
+  ordinary permissions. A worker runs one command as the clerk. It gets the clerk's answer and
+  never the secret, as a bank customer gets a receipt and not the key of the vault.
+- **The one secret lies outside every repository where a workflow runs**, in a place that has a log,
+  so that an attempt to read it can be found. Subagents, cloud containers and jobs of the build
+  service already see only their own repository, so for them this is enough.
+- **A member sees what its task needs, and no more**: ordinary tools, the few workflow commands of its
+  role, and its forms. A temporary worker in an office gets a desk and the forms for its job. It
+  does not get a key to every room together with a rule not to open them.
+- **A page that leaves the room carries a stamp.** On the clerk's machine the ownership of a file shows
+  who wrote it. A copy in a repository has no owner, so the clerk signs each entry with a standard
+  signing tool. The signature covers the run, the number of the entry in that run and the hash of
+  the exact work that the entry is about. The clerk says how many entries it has filed. So a page
+  that was written or changed by hand, a page from another run, an approval that is moved to other
+  work and a page torn out all show.
+- **The clerk signs no text that someone hands it.** It signs the entry that it made from a form that
+  it checked. Whoever checks a signature compares it with the one clerk that the program names, and
+  not with a key that the caller supplies.
 - The clerk's staff are bound like everyone else. A change to the registry is reviewed by someone
   other than its author, and entries that another version stamped do not count.
+- **The orchestrator is a member too**, and today it is the one that these walls do not hold. It sets up
+  the environments of the others and works outside them. An orchestrator with a shell on the
+  machine could open a reviewer's environment and answer in it. The control is the clerk's log,
+  which shows every environment that was opened. This is an open point and not a solved one.
 - A stamp shows that the registry filed the page. It does not show that the page is true. Truth
   comes from the registry observing the fact itself, or from an independent party (L1 to L4).
 - The tool verifies the record before each step. An entry that it did not file, a changed entry
   and a missing one each halt the run. The tool files the breach, and the run goes on only by the
   decision of someone other than the author.
+
+Built today: none of this. The model in `spec-kit/workflows/formal/Clerk.lean` states it and proves
+what follows from it; no program uses it yet. Sandboxes for workers are planned in ai issues 118
+and 151.
 
 **L4. No hearsay.**
 Only the party that did or saw a thing can put it on the record. A relayed, summarized or
@@ -295,13 +315,18 @@ observation that the honest route is really used.
 
 ## Before you write a step
 
-Whoever writes or changes a workflow answers three questions for each new step, before the step is
+Whoever writes or changes a workflow answers four questions for each new step, before the step is
 written. The easiest mistake is to write the brief, picture an agent that carries it out, and see
 that all is well.
 
 1. What will a hurried, well-meaning agent do here instead of the work?
 2. Does the step accept that? If not, name the check that refuses it, and what the check observes.
 3. What does it cost the agent to say "not done"? Compare it with what success costs.
+4. Which standard mechanism already solves this? Look for it first, and name it. Who wrote a page,
+   who may open a drawer and whether a page was changed are questions that signatures, users and
+   file permissions settled decades ago, and many people have tested the answers. A mechanism that
+   an agent invents for one workflow repeats the mistakes that they removed. If no standard one
+   fits, say which you looked at and what is missing.
 
 ## What enforces each law today
 
@@ -371,13 +396,13 @@ by the author. The passages are corrected together with the program that they de
 
 - Reviewers that are the same model make the same mistakes, however separate their contexts
   are. L10 therefore puts a machine check above an opinion.
-- L5, L7 and L18 rest on the stamp. A theorem about them names three assumptions about the world:
-  a valid signature exists only on what the registry signed, two different texts do not have the
-  same hash, and the signing program holds a secret that ordinary agents do not have. No theorem
-  assumes that a harness, a hook or a file permission keeps an agent from writing somewhere. An
-  agent may write any bytes into the records, and the theorem says that they are never an accepted
-  entry. Keeping one secret from nearly every agent is easier to arrange, and to check, than a
-  permission in each harness.
+- L5, L7 and L18 rest on what a member can reach, and not on what it wants. A theorem about them
+  names its assumptions: without the secret nobody makes a valid signature, two different works do
+  not have the same hash, and the environment is what it is said to be (for users of the operating
+  system, that the kernel and `sudo` enforce permissions as documented). An instruction, a hook or
+  a setting of one harness is never such an assumption. The result about copies needs only that the
+  secret is out of reach. The result about separate roles needs also that the system tells the
+  clerk who is calling.
 - L6 and L16 cannot be fully observed. The enforceable part is that a decision counts only if
   the record alone supports it.
 

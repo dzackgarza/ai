@@ -118,8 +118,10 @@
   "sources": {
     "Assurance.lean": "f4bca51d665d4b8cc01c14278d8e8f5533c0b9c10926ffa23f24945c35c1b984",
     "Author.lean": "6bb2ee625011cebd3d85d432e96a149336310bc44eba1bdc78d34a3b4730d37b",
+    "Clerk.lean": "93fa728d2c3759671a81d2626849258912118b4b09fe08e58202a9ea3fd4b882",
     "Collect.lean": "16f86206636b6f38a74c0c46cf148fcfd5edf0e765cb1812f7b38028e0bc96da",
     "Completion.lean": "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
+    "Conduct.lean": "e30b4cc13b732ad592d08bd9a691d6c8c0b7e55fe2a13d980fd32aaf28cafa7e",
     "Contract.lean": "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Control.lean": "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean": "6e1c6eb2f64ed90ddd17ea3b553143aa9d5ac0e422e3f2018d586b42df173d43",
@@ -195,6 +197,7 @@
     "Investigation.lean": "713f6b5c97f3f0d79fdfff24377373b4a1b67a58372a978b3e19c270f528c1e4",
     "Joins.lean": "b5771023b27f34f65761cb363e23027d79cb9ad6d4a047492fb53a44e8fb2975",
     "Lanes.lean": "d2cacf776f4997941bba3d8e57579de2b44cf639a5740a52c1dfcc53272a8b61",
+    "Laws.lean": "9dae6112b94709fbc7fe6b166c0bd4c7f562ba5731ee8f7ff7fc61af198d2a18",
     "Load.lean": "dd6b464c2475612d8ac25943cf0f67796b3da79f8718061a3c3d9f76c982b661",
     "Lower.lean": "ccb6b12b510cb0abb007392b5d1076b8085ddda363416e3efc970af49535e7a3",
     "Machine.lean": "9550b47a05f5082ae5c0a948548237ef270c85337089e124c7927642aa8fb128",
@@ -233,7 +236,7 @@
     "Upstream.lean": "655cfce05d666be28839b5becb969a9d617451ecce9d87dd72a83e2d99a9bef0",
     "Wire.lean": "8d9675a6472064fc0b86d9fc6dec6b908d1414fee17632a9a50cfa1724292e11",
     "check.sh": "07e419499ef41733855e9d74be29a5447e72ca2c193bf6306c2939414295bd34",
-    "lakefile.toml": "bebb4ccfe318bd9acd031d49d202c150f9366d9bf4ec26ac9b74cce99f5cd0bd",
+    "lakefile.toml": "128cc3191d5a86002cc2d692137978692d05a9aba60feea20fd5e6a350c0c3b3",
     "lean-toolchain": "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh": "e990e8506e897bf603e45da253bc8ae08f416d52cb8aa39ac98edd2f2e444370"
   }

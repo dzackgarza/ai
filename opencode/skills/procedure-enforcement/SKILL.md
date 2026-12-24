@@ -217,7 +217,7 @@ the checks (month-end close at 24 turns), and an unbound permission.
 - [ ] Reviewers receive evidence and the recorded standard, not the author's
   narrative.
 - [ ] Each failure is repaired in the machine, with a stated prediction.
-- [ ] For each new step the three questions of the
+- [ ] For each new step the four questions of the
   [laws](../../../docs/workflow-laws.md#before-you-write-a-step) have an answer: what a hurried,
   well-meaning agent does there instead of the work, which check refuses it, and what "not done"
   costs. A brief that is pictured as executed hides the step's real result.
