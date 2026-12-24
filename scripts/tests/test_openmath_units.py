@@ -110,7 +110,7 @@ class Agents:
         return {"asked": held["asked"], "models": [held["model"]], "reply": held["reply"]}
 
     def file(self, path: str) -> str | None:
-        return self.files.get(path)
+        return self.files.get(path, "origin/main" if path.endswith("/HEAD") else None)
 
 
 def proves(model: str, task: str, turn: int) -> tuple[str, str]:
@@ -440,6 +440,20 @@ class OpenMathUnitsTest(unittest.TestCase):
         unit = github.refresh()["005/T1"]
         second = github.push(unit, {"old.sh": "echo no first line\n"}, "a model")
         self.assertEqual(github.git("ls-tree", "--format=%(objectmode)", second, "old.sh"), "100755")
+
+    def test_a_file_that_main_changed_meanwhile_keeps_both_changes(self) -> None:
+        github, lines = self.github, [f"line {n}\n" for n in range(9)]
+        unit = github.refresh()["005/T1"]
+        github.git("push", "-q", "origin", f"{github.push(unit, {'shared.txt': ''.join(lines)}, 'x')}:refs/heads/main")
+        unit = github.refresh()["005/T1"]
+        written_on = github.git("rev-parse", "origin/main")
+        github.git("push", "-q", "origin", f"{github.push(unit, {'shared.txt': 'of main\n' + ''.join(lines)}, 'x')}:refs/heads/main")
+        unit = github.refresh()["005/T1"]
+        sha = github.push(unit, {"shared.txt": "".join(lines) + "of the unit\n"}, "a model", written_on)
+        changed = [line for line in github.change(sha).splitlines() if line[:1] in "+-" and line[:3] not in ("+++", "---")]
+        self.assertEqual(changed, ["+of the unit"])
+        with self.assertRaisesRegex(program.Failed, "is not one of main"):
+            github.push(unit, {"shared.txt": "text\n"}, "a model", "0" * 40)
 
     def test_the_unit_that_others_wait_for_lands_first(self) -> None:
         lane = program.Lane(self.github, Agents(proves, accepts), self.state, 0.0)

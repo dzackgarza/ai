@@ -321,10 +321,19 @@ class GitHub:
         except Failed:
             return None
 
-    def push(self, unit: Unit, files: dict[str, str], writer: str) -> str:
-        """Put the files on main as the one commit of the unit's branch."""
+    def push(self, unit: Unit, files: dict[str, str], writer: str, base: str = "origin/main") -> str:
+        """Put the files on `base`, the commit of main that they were written on, as the one commit of the unit's branch.
+
+        Main can change the same files while an agent writes. On the main of now, these whole files would undo that
+        change without a word. On their own base they are only what the writer changed, and the check applies this
+        to the main of now.
+        """
+        try:
+            self.git("merge-base", "--is-ancestor", base, "origin/main")
+        except Failed:
+            raise Failed(f"The commit {base[:12]} of the workspace is not one of main, so nothing shows what the writer changed.") from None
         index = {"GIT_INDEX_FILE": str(self.clone / ".git" / "unit-index")}
-        self.git("read-tree", "origin/main", env=index)
+        self.git("read-tree", base, env=index)
         for path, text in files.items():
             blob = self.git("hash-object", "-w", "--stdin", stdin=text)
             # The text of a file doesn't say whether it can be run. Without its mode a script on main stops being one.
@@ -332,13 +341,13 @@ class GitHub:
             mode = there or ("100755" if text.startswith("#!") else "100644")
             self.git("update-index", "--add", "--cacheinfo", f"{mode},{blob},{path}", env=index)
         tree = self.git("write-tree", env=index)
-        if tree == self.git("rev-parse", "origin/main^{tree}"):
+        if tree == self.git("rev-parse", f"{base}^{{tree}}"):
             raise Failed("the files are the same as on main")
         # Without a date the commit of the same files on the same main is the same commit.
-        when = self.git("show", "-s", "--format=%cI", "origin/main")
+        when = self.git("show", "-s", "--format=%cI", base)
         who = {f"GIT_{role}_{what}": value for role in ("AUTHOR", "COMMITTER") for what, value in
                (("NAME", BOT[0]), ("EMAIL", BOT[1]), ("DATE", when))}
-        sha = self.git("commit-tree", tree, "-p", "origin/main", env=who,
+        sha = self.git("commit-tree", tree, "-p", base, env=who,
                        stdin=f"{unit.title} [skip ci]\n\nWritten by {writer}; not reviewed.\n")
         self.put(unit.task, sha)
         return sha
@@ -732,11 +741,14 @@ class Lane:
         report, status = str(said.get("report") or reply[-2000:]), said.get("status")
         wanted = [p for p in unit.paths if not p.endswith("tasks.md")]
         files = {p: self.agents.file(f".scratch/units/{entry['slot']}/{p}") for p in wanted}
+        # What Git itself holds as the commit that the block of the message has checked out there.
+        base = self.agents.file(f".git/worktrees/{entry['slot']}/HEAD") or "of an unreadable HEAD"
         missing = [p for p, text in files.items() if text is None]
         problem = f"The workspace does not have {', '.join(missing)}." if missing else None
         entry["reviews"] = []
         try:  # also when the unit is not complete, because the next try starts from this branch
-            entry["sha"] = self.github.push(unit, {p: t for p, t in files.items() if t is not None}, entry["writer"])
+            entry["sha"] = self.github.push(unit, {p: t for p, t in files.items() if t is not None},
+                                             entry["writer"], base.strip())
         except Failed as error:
             problem = problem or str(error)
         if status == "false-statement":
