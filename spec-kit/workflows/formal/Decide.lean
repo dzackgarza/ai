@@ -466,6 +466,8 @@ where
     if pairs.any (·.1 == key) then pairs.map fun pair => if pair.1 == key then (key, value) else pair
     else pairs ++ [(key, value)]
 
+def graphOwner : String := "dzackgarza/ai"
+
 def orderedDecisions (observed answers attempts : Json) (run : System.FilePath) : List (String × Json) :=
   let maintenance := maintenanceNeed observed answers
   let order := (entries (get observed "repositories")).foldl (fun order (name, repository) =>
@@ -477,6 +479,20 @@ def orderedDecisions (observed answers attempts : Json) (run : System.FilePath) 
       { place order need with
           expected := if order.expected.any (·.1 == name) then order.expected
             else order.expected ++ [(name, "maintenance")] }
+  let acting := (assign (order.needs.map Prod.snd) observed order.expected).filterMap fun (_, decision) =>
+    if get decision "kind" == .str "wait" then none else some (get decision "repository")
+  let stopped := (rows (get observed "monitor")).filter fun lane => !acting.contains (get lane "project")
+  let order := if stopped.isEmpty || order.expected.any (·.1 == graphOwner) then order
+    else
+      let listed := "; ".intercalate (stopped.map fun lane =>
+        s!"{shown (get lane "project")} run {shown (get lane "run")} ({shown (get lane "workflow")}, {shown (get lane "state")} at {shown (get lane "step")})")
+      { place order (Json.mkObj [("key", "monitor"), ("repository", graphOwner), ("checkout", "."),
+          ("state", "dead_hold"), ("kind", "work"), ("work", .str (
+            s!"The runtime monitor found holds stopped for more than {Monitor.bound} seconds with no moving remedy: {listed}. "
+            ++ "For each hold, start a workflow-design run in " ++ graphOwner ++ " that reproduces the hold as a "
+            ++ "counterexample of its workflow graph and repairs the graph. Start the remediation workflow of the "
+            ++ "obstacle for the lane. Preserve each original task and its acceptance. A status note is not a result."))])
+        with expected := order.expected ++ [(graphOwner, "monitor")] }
   let decisions := assign (order.needs.map Prod.snd) observed order.expected
   order.dependencies.foldl (fun decisions (consumer, key) =>
     let action := (decisions.lookup key).getD .null

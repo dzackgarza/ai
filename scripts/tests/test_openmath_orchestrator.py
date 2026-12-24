@@ -729,6 +729,12 @@ class OpenMathOrchestratorTest(unittest.TestCase):
         data["resources"]["meter"]["rows"][0]["pct_used"] = 100
         state, plan = self.decide("cycle:wait-command-filter-full", data)
         self.assertEqual(plan["commands"], [])
+        stopped = plan["decisions"].pop("monitor")
+        self.assertEqual(stopped["kind"], "work")
+        self.assertEqual(stopped["repository"], "dzackgarza/ai")
+        self.assertIn("run 14bb1eab", stopped["work"])
+        self.assertIn("workflow-design", stopped["work"])
+        self.assertEqual([row["id"] for row in plan["work"]], ["monitor"])
         for decision in plan["decisions"].values():
             self.assertEqual(decision["kind"], "wait")
             self.assertFalse(set(decision) & {"command", "line", "chat"})
