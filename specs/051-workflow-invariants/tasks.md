@@ -259,7 +259,7 @@ Budget: 2h
 Paths: spec-kit/workflows/invariants/Cases/W6_024.lean, scripts/tests/test_coordinate_checks.py, spec-kit/workflows/formal/Coordinate.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T020 id = "T020"
+- [x] T020 id = "T020"
     order = 19
     prerequisites = []
     requirements = ["R1"]

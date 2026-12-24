@@ -50,7 +50,7 @@ class CoordinateChecksTest(unittest.TestCase):
         self.assertIn("The installed workflow changed", changed.stderr)
         revised = self.designed(digest, "revise")
         self.assertNotEqual(revised.returncode, 0, revised.stdout)
-        self.assertIn("its last evaluation has to be complete", revised.stderr)
+        self.assertIn("Start another design run", revised.stderr)
 
     def pending(self):
         capacity = {"status": "completed", "output": {"data": {"open": {"fixture/project": "not ready"}}}}

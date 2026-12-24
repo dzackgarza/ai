@@ -79,11 +79,17 @@ def delivered (state : Json) : Bool :=
     && get (get results "installed") "status" == .str "completed"
     && get (get (get results "evaluate") "output") "choice" == .str "complete"
 
+/-- Why the workflow of a design run is not usable, with an action that the state of the run permits. -/
+def undelivered (state : Json) : Option String :=
+  if delivered state then none
+  else if get state "status" == .str "completed" then
+    some "The design run is complete and delivered no workflow that its evaluation accepted. Start another design run and name it after `Design: ` in work.md"
+  else some "Resume the design run through its delivery decision: its last evaluation has to be complete"
+
 def usable (run : String) : IO Json := do
   let design ← Design.one "Design: " lowerHex (← IO.FS.readFile (record run / "work.md"))
   let state ← parsed (record design / "state.json")
-  if !delivered state then
-    refused "Resume the design run through its delivery decision: its last evaluation has to be complete"
+  if let some reason := undelivered state then refused reason
   let data := get (get (get (get state "step_results") "installed") "output") "data"
   if (← fileDigest (← Design.definitionOf (text (get data "name")))) != text (get data "sha256") then
     refused "The installed workflow changed. Reconcile the design decision before use"
