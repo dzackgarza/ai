@@ -231,7 +231,8 @@ def runCommissionContext (run : String) (state : Json) : IO Stage.Claim := do
   let feature := (Stage.filled (text (get inputs "feature_directory"))).orElse fun _ =>
     (Stage.filled (text (get binding "feature"))).orElse fun _ => fallback
   let stated := Stage.listed (text (get inputs "task_ids"))
-  let tasks := if stated.isEmpty then Reap.names (get binding "tasks") else stated
+  let held := if Reap.has binding "derived_scope" then "derived_scope" else "tasks"
+  let tasks := if stated.isEmpty then Reap.names (get binding held) else stated
   return { workflow := text (get state "workflow_id"), identity, feature, tasks, run := some run }
 
 def unitTasks (line : String) : Option (List String) :=

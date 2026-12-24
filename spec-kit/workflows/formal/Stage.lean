@@ -332,8 +332,9 @@ def runContext (run : String) (state : Json) : IO Claim := do
     filled (text (get binding "feature"))).orElse fun _ =>
       if identity.startsWith "specs/" then some ((identity.splitOn ":").headD "") else none
   let stated := listed (text (get inputs "task_ids"))
+  let held := if Reap.has binding "derived_scope" then "derived_scope" else "tasks"
   return { workflow := text (get state "workflow_id"), identity, feature,
-           tasks := if stated.isEmpty then Reap.names (get binding "tasks") else stated, run := some run }
+           tasks := if stated.isEmpty then Reap.names (get binding held) else stated, run := some run }
 
 def stateOf (run : String) : IO Json := do
   IO.ofExcept (Json.parse (← IO.FS.readFile (runs / run / "state.json")))
@@ -362,7 +363,7 @@ def taskRoutes : List String := ["feature", "revise", "plan", "checklist", "task
 
 def milestoneFields : List String := ["Deliverable", "Inspect", "Acceptance"]
 
-def bindingFields : List String := ["feature", "base_sha", "returned", "budget"]
+def bindingFields : List String := ["feature", "base_sha", "returned", "budget", "derived_scope"]
 
 def marker : String := "<!-- itree-task-document:v1:end -->"
 
@@ -1012,6 +1013,19 @@ def returnedUnit (head candidate : String) : IO (List (String × Json)) := do
   | some addition => return [("returned", .str (← sha256 addition))]
   | none => return []
 
+def reviewReturned (run : String) (state : Json) : IO Bool := do
+  let choice := get (get (get (get state "step_results") "audit-contribution") "output") "choice"
+  if choice != .str "tasks_appended" then return false
+  let lines := ((← IO.FS.readFile (runs / run / "log.jsonl")).splitOn "\n").filter (strip · != "")
+  let mut audit : Option Nat := none
+  let mut commit : Option Nat := none
+  for (line, index) in lines.zipIdx do
+    let event ← IO.ofExcept (Json.parse line)
+    if get event "event" != .str "step_completed" || get event "status" != .str "completed" then continue
+    if get event "step_id" == .str "audit-contribution" then audit := some index
+    if get event "step_id" == .str "git-commit-execute" then commit := some index
+  return audit.any fun reviewed => commit.all (· < reviewed)
+
 def replacedByDecomposition (state binding : Json) (feature : String) (plan : List Json) : IO Bool := do
   let inputs := get state "inputs"
   let consumed := text (get inputs "decompositions")
@@ -1075,7 +1089,10 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let claim ← runContext run state
   let early := listed (text (get inputs "task_ids"))
   let guarded := implementation.contains claim.workflow
-  if guarded then discard <| requireCommission false { claim with tasks := early } attempted
+  let admitted ← if guarded then pure (some (← requireCommission false { claim with tasks := early } attempted))
+    else pure none
+  let commissioned := (admitted.map fun whole =>
+    Reap.names (get (get (get whole "commission") "assignment") "tasks")).getD []
   let assigned := text (get inputs "task_ids")
   let recover := suppliedTasks.isSome && assigned.isEmpty && previous.isNone && status == "paused" && step == "intake"
     && truthy (get inputs "block_reason") && supplied.isSome
@@ -1101,15 +1118,19 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     throw (IO.userError (if waiting.isEmpty then s!"{path} has no unfinished unit." else waiting))
   let stated := if recover then suppliedTasks.getD "" else assigned
   let scope := if stated.isEmpty then (exactScope claim.identity).getD "" else stated
+  let derived := if scope.isEmpty then commissioned else []
   let first := (rows (get graph "ready")).take 1
-  let back := !scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") (unchecked committed)
-  let ready := if scope.isEmpty then first
-    else if back then first.filter fun unit => some unit == inserted
+  let reviewed ← if derived.isEmpty || returned.isEmpty then pure false else reviewReturned run state
+  let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") (unchecked committed))
+    || (reviewed && !overlap derived (unchecked committed))
+  let ready := if back then first.filter fun unit => some unit == inserted
+    else if scope.isEmpty then first
     else first.filter fun unit => (Reap.names (get unit "tasks")).all (scope.splitOn ",").contains
   let some unit := ready.head? | throw (IO.userError s!"{path}: the assigned tasks {scope} are not ready.")
   let tasks := Reap.names (get unit "tasks")
   if guarded then
-    discard <| requireCommission false { claim with feature := some feature, tasks := if back then early else tasks }
+    discard <| requireCommission false
+      { claim with feature := some feature, tasks := if back then (if early.isEmpty then derived else early) else tasks }
       attempted
   if recover then
     let owner := get (get graph "ready_by_issue") (text (get inputs "work_unit")).toLower
@@ -1125,7 +1146,8 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
       pure [("budget", Json.mkObj [("milestone", Json.str entry.id), ("hours", hours.json),
         ("bound_at", .num ⟨← Reap.clock, 3⟩)])]
     | none => pure []
-  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ [("base_sha", .str base), ("feature", .str feature)]))
+  let held := if back && !derived.isEmpty then [("derived_scope", toJson derived)] else []
+  let record := unit.mergeObj (Json.mkObj (returned ++ budget ++ held ++ [("base_sha", .str base), ("feature", .str feature)]))
   IO.FS.writeFile file (dumps record ++ "\n")
   IO.println (dumps record)
 
@@ -1174,7 +1196,8 @@ def prepareFocused : IO UInt32 := do
     let binding ← IO.ofExcept (Json.parse (← IO.FS.readFile file))
     let feature := text (get binding "feature")
     let tasks := Reap.names (get binding "tasks")
-    discard <| requireCommission false { claim with feature := some feature, tasks } attempted
+    let held := if Reap.has binding "derived_scope" then Reap.names (get binding "derived_scope") else tasks
+    discard <| requireCommission false { claim with feature := some feature, tasks := held } attempted
     let plan ← IO.ofExcept (planned (← git ["show", text (get binding "base_sha") ++ ":" ++ feature ++ "/tasks.md"]))
     let unit := plan.find? fun unit => unit.name == text (get binding "unit") && unit.tasks == tasks
     let some recipe := (unit.bind (·.preparation)).bind filled
