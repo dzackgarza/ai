@@ -1,9 +1,16 @@
 import json
+import os
+import shutil
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
-from specify_cli.workflows.engine import WorkflowDefinition, validate_workflow
+try:
+    from specify_cli.workflows.engine import WorkflowDefinition, validate_workflow
+except ModuleNotFoundError:
+    interpreter = Path(shutil.which("specify")).read_text().splitlines()[0][2:]
+    os.execv(interpreter, [interpreter, *sys.argv])
 
 REPO = Path(__file__).resolve().parents[2]
 FLOW = REPO / "spec-kit/workflows/formal/.lake/build/bin/flow"
