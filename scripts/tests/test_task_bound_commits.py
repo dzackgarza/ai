@@ -1573,6 +1573,53 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD^"), first)
         self.assertEqual(self.git("show", "HEAD:lint/a.txt"), "normalized")
 
+    def test_milestone_push_waits_in_a_run_started_on_its_issue(self):
+        feature = "specs/016-issue-milestone"
+        path = self.workspace / feature / "tasks.md"
+        path.parent.mkdir()
+        path.write_text(
+            with_milestone(
+                task_document(
+                    16,
+                    [
+                        ("T001", " ", "first.txt", [], "Write first.txt", "Read first.txt"),
+                        ("T002", " ", "use.txt", ["T001"], "Write use.txt", "Read use.txt"),
+                    ],
+                )
+            )
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("add", str(path))
+        self.git("commit", "-qm", "Plan the milestone feature")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        planned = self.git("rev-parse", "HEAD")
+        self.commission_for_feature(feature, tasks=("T001",))
+        result, state = self.flow("start", self.issue_for_feature(feature))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        run = self.workspace / ".specify/workflows/runs" / state["run_id"]
+        for verdict in TO_EXECUTE:
+            result, state = self.flow(
+                "advance", run.name, state["occurrence_id"], verdict
+            )
+        self.assertIn("names no feature directory", str(state["failure_output"]))
+        result, _ = self.flow("bind", run.name, "--feature", feature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, state)
+        (self.workspace / "first.txt").write_text("first\n")
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", "first.txt", str(path))
+        (run / "commit-paths.txt").write_text("first.txt\n")
+        (run / "commit-message.txt").write_text("Land T001\n")
+        _, state = self.flow("next", run.name)
+        result, state = self.flow("advance", run.name, state["occurrence_id"], "task_done")
+        self.assertEqual(result.returncode, 0, state)
+        self.assertNotEqual(self.git("rev-parse", "HEAD"), planned)
+        self.assertEqual(
+            self.git("--git-dir", str(self.hosted), "rev-parse", "main"), planned
+        )
+
     def test_bound_unit_over_its_budget_is_visible(self):
         feature = "specs/001-fixture"
         path = self.workspace / feature / "tasks.md"
