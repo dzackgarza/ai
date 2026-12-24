@@ -12,7 +12,7 @@ Acceptance: just check-invariants
 Paths: spec-kit/workflows/invariants/Invariants/W5_032a.lean, specs/051-workflow-invariants/tasks.md
 Budget: 2h
 
-- [ ] T001 id = "T001"
+- [x] T001 id = "T001"
     order = 0
     prerequisites = []
     requirements = ["R1"]
