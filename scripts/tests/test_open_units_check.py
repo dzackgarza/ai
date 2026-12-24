@@ -1,6 +1,7 @@
 """open_units_check.py on a small repository, with real Git and just."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -133,7 +134,7 @@ class OpenUnitsCheckTest(unittest.TestCase):
         self.assertEqual({t: r["status"] for t, r in both.items()}, {"005/T1": "passed", "005/T2": "passed"})
 
     def test_land_commits_each_reviewed_unit_and_leaves_out_the_one_that_breaks_the_gate(self) -> None:
-        review = {"writer": "A", "reviewer": "B"}
+        review = {"writers": ["A"], "reviewers": ["B"]}
         reviews = {
             "005/T1": {**review, "sha": self.unit(1)},
             "005/T2": {**review, "sha": self.unit(2)},
@@ -150,10 +151,50 @@ class OpenUnitsCheckTest(unittest.TestCase):
 
     def test_land_refuses_a_missing_own_or_outdated_review(self) -> None:
         sha = self.unit(1)
-        for review in ({}, {"writer": "A", "reviewer": "A", "sha": sha}, {"writer": "A", "reviewer": "B", "sha": "0" * 40}):
+        for review in (
+            {}, {"writers": ["A"], "reviewers": ["A"], "sha": sha}, {"writers": ["A"], "reviewers": ["B"], "sha": "0" * 40},
+            {"writers": ["A", "B"], "reviewers": ["B"], "sha": sha}, {"writers": [], "reviewers": ["B"], "sha": sha},
+        ):
             result = self.land({"005/T1": review}, "005/T1")["005/T1"]
             self.assertEqual(result["status"], "failed", review)
         self.assertEqual(self.git("rev-list", "--count", "HEAD"), "1")
+
+    def test_confirm_refuses_a_commit_that_is_not_the_reviewed_change(self) -> None:
+        base, sha = self.git("rev-parse", "main"), self.unit(1)
+        reviews = {"005/T1": {"writers": ["A"], "reviewers": ["B"], "sha": sha}}
+        remote = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.git("clone", "-q", "--bare", "file://" + str(self.root), str(remote / "o/r.git"))
+        self.git("push", "-q", str(remote / "o/r.git"), "refs/remotes/origin/unit/005/T1:refs/heads/unit/005/T1")
+        self.land(reviews, "005/T1")
+        landed = self.git("rev-parse", "HEAD")
+        path = self.root / ".git/reviews.json"
+        env = {**os.environ, "PUSH_TOKEN": "none", "GITHUB_REPOSITORY": "o/r", "GIT_CONFIG_COUNT": "1",
+               "GIT_CONFIG_KEY_0": f"url.file://{remote}/.insteadOf",
+               "GIT_CONFIG_VALUE_0": "https://x-access-token:none@github.com/"}
+
+        def confirmed() -> str:
+            clone = tempfile.mkdtemp(dir=remote)
+            got = subprocess.run(["bash", str(PROGRAM.with_name("units-confirm.sh")), str(self.root), base, str(path), clone],
+                                 check=False, capture_output=True, text=True, env=env)
+            return "" if got.returncode == 0 else got.stderr or "no reason"
+
+        self.assertEqual(confirmed(), "")
+
+        def forged(file: str, old: str, new: str) -> None:
+            self.git("reset", "-q", "--hard", landed)
+            held = self.root / file
+            held.write_text(held.read_text().replace(old, new))
+            self.git("commit", "-qa", "--amend", "--no-edit")
+
+        forged("Fact1.lean", "rfl", "sorry")
+        self.assertIn("changes other lines", confirmed())
+        forged("justfile", "true", "false")
+        self.assertIn("changes other lines", confirmed())
+        forged("specs/005-facts/tasks.md", "- [ ] T3", "- [x] T3")
+        self.assertIn("changes more in", confirmed())
+        self.git("reset", "-q", "--hard", landed)
+        self.git("commit", "-q", "--allow-empty", "-m", "Something else")
+        self.assertIn("belongs to no reviewed unit", confirmed())
 
 
 if __name__ == "__main__":
