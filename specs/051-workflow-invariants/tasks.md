@@ -25,7 +25,7 @@ Budget: 2h
 Paths: spec-kit/workflows/invariants/Invariants/W5_032b.lean, specs/051-workflow-invariants/tasks.md
 Budget: 3h
 
-- [ ] T002 id = "T002"
+- [x] T002 id = "T002"
     order = 1
     prerequisites = []
     requirements = ["R1"]
