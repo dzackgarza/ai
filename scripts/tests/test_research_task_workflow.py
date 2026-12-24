@@ -194,7 +194,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             for name in (
                 "lean_statement.py",
                 "lean_actions.py",
-                "commission_digest.py",
             ):
                 shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
             shutil.copy2(

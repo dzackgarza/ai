@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import subprocess
@@ -8,9 +9,13 @@ from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
-sys.path.insert(0, str(REPOSITORY / "scripts"))
 
-from commission_digest import commission_digest
+
+def commission_digest(commission):
+    return hashlib.sha256(
+        json.dumps(commission, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
+    ).hexdigest()
+
 
 REPAIR = "aaaa-1"
 INVESTIGATION = "bbbb-2"

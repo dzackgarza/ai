@@ -343,7 +343,6 @@ class NativeConflictResolutionTest(TaskBoundCommitTest):
         (runtime / "scripts").mkdir()
         for name in (
             "speckit-flow",
-            "commission_digest.py",
             "lean_actions.py",
             "lean_statement.py",
         ):
