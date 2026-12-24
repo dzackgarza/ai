@@ -252,7 +252,7 @@ def program : Extension.Program := {
         ("MR_ROUTE_JSON", "{{ steps.route-context.output.data | to_json }}"),
         ("MR_BOUNDARY_JSON", "{{ steps.boundary-saturation-check.output.data | to_json }}"),
         ("MR_EXTERNAL_JSON", "{{ steps.boundary-external.output | to_json }}"),
-        ("MR_TASK", "Assess the original immutable target and every required deliverable against the full verified receipt dependency closure. Inspect actual arguments, current examinations and the evidence for every adverse-finding disposition. Propose proved or refuted only with the matching native formal binding and independent semantic agreement, or delivered for the requested report. Preserve unresolved or cancelled when the completion condition is unmet. The finish guard executes the trusted native proof check.")
+        ("MR_TASK", "Assess the original immutable target and every required deliverable against the full verified receipt dependency closure. Inspect actual arguments, current examinations and the evidence for every adverse-finding disposition. Propose proved or refuted only with the matching native formal binding and independent semantic agreement, or delivered for the requested report. Preserve unresolved or cancelled when the completion condition is unmet. A deliverable is complete only when a current examination had this very file among its inputs; without one, return unresolved and name the file as an open obligation. The finish guard executes the trusted native proof check.")
       ]
     },
     .shell "closure-packet" {

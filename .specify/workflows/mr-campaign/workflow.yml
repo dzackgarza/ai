@@ -1,16 +1,372 @@
+schema_version: "1.0"
+workflow:
+  id: mr-campaign
+  name: Mathematical research campaign
+  version: 0.1.1
+  description: Fixed target and flexible research entry, exact native action handoffs, mathematical saturation routing within authorized bounds, and independent evidence-bound completion.
+requires:
+  speckit_version: '>=1.4.4,<2.0.0'
 inputs:
   campaign_dir:
+    type: string
     required: true
-    type: string
   input_json:
+    type: string
     default: '{}'
-    type: string
   integration:
+    type: string
     default: auto
-    type: string
   scope_id:
-    default: campaign
     type: string
+    default: campaign
+steps:
+  - id: bind
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{{ inputs.input_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RESULT_JSON: '[]'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
+  - id: contract-packet
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{"task":"Inspect the immutable campaign contract and exact target. Confirm permitted sources, independence constraints, controls, completion standard, deliverables and resource bounds. Do not modify the contract.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{ steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: contract
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+  - workflow: mr-execute
+    id: contract-work
+    type: workflow
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{"agent_args":{{ steps.contract-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}'
+  - id: contract-check
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.contract-packet.output.data.packet_path }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
+      MR_STAGE: contract
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: require-unambiguous-contract
+    type: if
+    condition: '{{ steps.contract-check.output.data.decision != ''ready'' }}'
+    then:
+      - id: stop-ambiguous-contract
+        type: shell
+        strict: true
+        run: exit 2
+  - id: initial-direction-context
+    type: shell
+    strict: true
+    timeout: 60
+    output_format: json
+    env:
+      MR_ANCHOR_JSON: '{{ steps.contract-check.output.data | to_json }}'
+      MR_BASE_JSON: '{{ inputs.input_json }}'
+      MR_ROWS_JSON: '[]'
+      MR_TASK: Choose the first concrete mathematical action for the supplied target, current artifacts, independence mode and permitted sources. Respect an explicitly requested entry action. Route to source work or formulation when needed; an existing candidate may go directly to its appropriate independent examination. Preserve source restrictions and the exact completion contract. Return next_action and a precise task or neutral attack, with deliberately selected materials and unchanged common controls.
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
+  - id: initial-director-packet
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{{ steps.initial-direction-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-initial-director-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+  - workflow: mr-execute
+    id: initial-director-work
+    type: workflow
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{"agent_args":{{ steps.initial-director-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}-initial-director'
+  - id: initial-director-check
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.initial-director-packet.output.data.packet_path }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-initial-director-{{ context.run_id }}'
+      MR_STAGE: integrate
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - steps:
+      - id: cycle-input
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json) }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_RESULT_JSON: '[]'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
+          MR_STAGE: integrate
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
+      - id: assess-internal-saturation
+        type: if
+        condition: '{{ steps.cycle-input.output.data.input.action in [''stop'', ''none''] }}'
+        then:
+          - id: cycle-saturation-context
+            type: shell
+            strict: true
+            timeout: 60
+            output_format: json
+            env:
+              MR_ANCHOR_JSON: "null"
+              MR_BASE_JSON: '{{ steps.cycle-input.output.data.input | to_json }}'
+              MR_ROWS_JSON: '[]'
+              MR_TASK: The director has proposed stopping or has no next action. Determine whether a different authorized examination can add mathematical information. Return continue with its exact actionable next_action and task/attack, external with the exact expert question, or pause with the unresolved obligation. Agreement counts do not establish saturation. The campaign still has its recorded remaining allowance.
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
+          - id: cycle-saturation-packet
+            type: shell
+            strict: true
+            timeout: 300
+            output_format: json
+            env:
+              MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+              MR_INPUT_JSON: '{{ steps.cycle-saturation-context.output.data | to_json }}'
+              MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+              MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}-{{ context.run_id }}'
+              MR_STAGE: saturation
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+          - workflow: mr-execute
+            id: cycle-saturation-work
+            type: workflow
+            input:
+              campaign_dir: '{{ inputs.campaign_dir }}'
+              input_json: '{"agent_args":{{ steps.cycle-saturation-packet.output.data.agent_args | to_json }}}'
+              integration: '{{ inputs.integration }}'
+              scope_id: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}'
+          - id: cycle-saturation-check
+            type: shell
+            strict: true
+            timeout: 300
+            output_format: json
+            env:
+              MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+              MR_INPUT_JSON: '{}'
+              MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+              MR_PACKET_PATH: '{{ steps.cycle-saturation-packet.output.data.packet_path }}'
+              MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}-{{ context.run_id }}'
+              MR_STAGE: saturation
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+      - id: route-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ASSESSMENT_JSON: '{{ steps.cycle-saturation-check.output.data | to_json }}'
+          MR_DIRECTED_JSON: '{{ steps.cycle-input.output.data.input | to_json }}'
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context route'
+      - id: perform-next-action
+        type: if
+        condition: '{{ steps.route-context.output.data.action not in [''close'', ''stop'', ''none''] }}'
+        then:
+          - workflow: mr-dispatch
+            id: next-action
+            type: workflow
+            input:
+              campaign_dir: '{{ inputs.campaign_dir }}'
+              input_json: '{{ steps.route-context.output.data | to_json }}'
+              integration: '{{ inputs.integration }}'
+              scope_id: '{{ inputs.scope_id }}-action-{{ steps.cycle-input.output.data.iteration }}'
+          - id: director-context
+            type: shell
+            strict: true
+            timeout: 60
+            output_format: json
+            env:
+              MR_ANCHOR_JSON: '{{ steps.next-action.output | to_json }}'
+              MR_BASE_JSON: '{{ steps.route-context.output.data | to_json }}'
+              MR_ROWS_JSON: '[]'
+              MR_TASK: Inspect the returned action and the relevant accumulated receipt ancestry against the original target. Preserve every unresolved finding, failed-route mechanism, common control and dependency interface. Choose the next concrete action and supply its task or neutral attack. Reopen affected consumers only. Use close solely to propose the final independent completion assessment, never because a process or loop ended.
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
+          - id: director-packet
+            type: shell
+            strict: true
+            timeout: 300
+            output_format: json
+            env:
+              MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+              MR_INPUT_JSON: '{{ steps.director-context.output.data | to_json }}'
+              MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+              MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
+              MR_STAGE: integrate
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+          - workflow: mr-execute
+            id: director-work
+            type: workflow
+            input:
+              campaign_dir: '{{ inputs.campaign_dir }}'
+              input_json: '{"agent_args":{{ steps.director-packet.output.data.agent_args | to_json }}}'
+              integration: '{{ inputs.integration }}'
+              scope_id: '{{ inputs.scope_id }}-campaign-cycle'
+          - id: director-check
+            type: shell
+            strict: true
+            timeout: 300
+            output_format: json
+            env:
+              MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+              MR_INPUT_JSON: '{}'
+              MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+              MR_PACKET_PATH: '{{ steps.director-packet.output.data.packet_path }}'
+              MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
+              MR_STAGE: integrate
+            run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+    id: campaign-loop
+    type: while
+    condition: '{{ (steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action)) != ''close'' and (steps.route-context.output.data.action | default(''continue'')) not in [''stop'', ''none''] and (steps.director-packet.output.data.iteration | default(0)) < steps.contract-packet.output.data.bounds.campaign_rounds }}'
+    max_iterations: 32
+  - id: assess-exhausted-campaign
+    type: if
+    condition: '{{ (steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action)) != ''close'' and (steps.route-context.output.data.action | default(''continue'')) not in [''stop'', ''none''] }}'
+    then:
+      - id: boundary-context
+        type: shell
+        strict: true
+        timeout: 60
+        output_format: json
+        env:
+          MR_ANCHOR_JSON: "null"
+          MR_BASE_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json) }}'
+          MR_ROWS_JSON: '[]'
+          MR_TASK: The configured campaign allowance has been consumed while the exact goal remains open. Identify the precise remaining obligation and distinguish resource exhaustion from mathematical repetition. Prepare an external question if useful. A proposed internal continuation is retained for a separately authorized attempt and cannot reset this allowance. Do not certify the original goal from exhaustion.
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
+      - id: boundary-saturation-packet
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{{ steps.boundary-context.output.data | to_json }}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-boundary-{{ context.run_id }}'
+          MR_STAGE: saturation
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+      - workflow: mr-execute
+        id: boundary-saturation-work
+        type: workflow
+        input:
+          campaign_dir: '{{ inputs.campaign_dir }}'
+          input_json: '{"agent_args":{{ steps.boundary-saturation-packet.output.data.agent_args | to_json }}}'
+          integration: '{{ inputs.integration }}'
+          scope_id: '{{ inputs.scope_id }}-boundary'
+      - id: boundary-saturation-check
+        type: shell
+        strict: true
+        timeout: 300
+        output_format: json
+        env:
+          MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+          MR_INPUT_JSON: '{}'
+          MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+          MR_PACKET_PATH: '{{ steps.boundary-saturation-packet.output.data.packet_path }}'
+          MR_SCOPE_ID: '{{ inputs.scope_id }}-boundary-{{ context.run_id }}'
+          MR_STAGE: saturation
+        run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+      - id: prepare-boundary-external-question
+        type: if
+        condition: '{{ steps.boundary-saturation-check.output.data.decision == ''external'' }}'
+        then:
+          - workflow: mr-external
+            id: boundary-external
+            type: workflow
+            input:
+              campaign_dir: '{{ inputs.campaign_dir }}'
+              input_json: '{{ steps.boundary-saturation-check.output.data.continuation_json }}'
+              integration: '{{ inputs.integration }}'
+              scope_id: '{{ inputs.scope_id }}-boundary-external'
+  - id: closure-context
+    type: shell
+    strict: true
+    timeout: 60
+    output_format: json
+    env:
+      MR_BOUNDARY_JSON: '{{ steps.boundary-saturation-check.output.data | to_json }}'
+      MR_DIRECTOR_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json) }}'
+      MR_EXTERNAL_JSON: '{{ steps.boundary-external.output | to_json }}'
+      MR_ROUTE_JSON: '{{ steps.route-context.output.data | to_json }}'
+      MR_TASK: Assess the original immutable target and every required deliverable against the full verified receipt dependency closure. Inspect actual arguments, current examinations and the evidence for every adverse-finding disposition. Propose proved or refuted only with the matching native formal binding and independent semantic agreement, or delivered for the requested report. Preserve unresolved or cancelled when the completion condition is unmet. A deliverable is complete only when a current examination had this very file among its inputs; without one, return unresolved and name the file as an open obligation. The finish guard executes the trusted native proof check.
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context closure'
+  - id: closure-packet
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{{ steps.closure-context.output.data | to_json }}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
+      MR_STAGE: close
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
+  - workflow: mr-execute
+    id: closure-work
+    type: workflow
+    input:
+      campaign_dir: '{{ inputs.campaign_dir }}'
+      input_json: '{"agent_args":{{ steps.closure-packet.output.data.agent_args | to_json }}}'
+      integration: '{{ inputs.integration }}'
+      scope_id: '{{ inputs.scope_id }}-closure'
+  - id: closure-check
+    type: shell
+    strict: true
+    timeout: 300
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_PACKET_PATH: '{{ steps.closure-packet.output.data.packet_path }}'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
+      MR_STAGE: close
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
+  - id: finish
+    type: shell
+    strict: true
+    timeout: 1800
+    output_format: json
+    env:
+      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
+      MR_INPUT_JSON: '{}'
+      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
+      MR_RESULT_JSON: '[{{ steps.closure-check.output.data.receipt_path | to_json }}]'
+      MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
+      MR_STAGE: close
+    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research finish .specify/extensions/mathematical-research'
 outputs:
   completion-path:
     value: '{{ steps.finish.output.data.completion_path | default('''') }}'
@@ -20,393 +376,3 @@ outputs:
     value: '{{ steps.closure-check.output.data.receipt_path }}'
   resolved:
     value: '{{ steps.finish.output.data.resolved }}'
-requires:
-  speckit_version: '>=1.4.4,<2.0.0'
-schema_version: '1.0'
-steps:
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{{ inputs.input_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_RESULT_JSON: '[]'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: bind
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{"task":"Inspect the immutable campaign contract and exact target. Confirm permitted sources,
-      independence constraints, controls, completion standard, deliverables and resource bounds. Do not modify the
-      contract.","subject":{{ steps.bind.output.data.input.subject | to_json }},"materials":{{ steps.bind.output.data.input.materials
-      | default([]) | to_json }},"receipts":{{ steps.bind.output.data.input.receipts | default([]) | to_json }},"constraints":{{
-      steps.bind.output.data.input.constraints | to_json }},"formal_binding":{{ steps.bind.output.data.input.formal_binding
-      | to_json }},"attack":{{ steps.bind.output.data.input.attack | default('''') | to_json }}}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: contract
-  id: contract-packet
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- id: contract-work
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    input_json: '{"agent_args":{{ steps.contract-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-    scope_id: '{{ inputs.scope_id }}'
-  type: workflow
-  workflow: mr-execute
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.contract-packet.output.data.packet_path }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-{{ context.run_id }}'
-    MR_STAGE: contract
-  id: contract-check
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- condition: '{{ steps.contract-check.output.data.decision != ''ready'' }}'
-  id: require-unambiguous-contract
-  then:
-  - id: stop-ambiguous-contract
-    run: exit 2
-    strict: true
-    type: shell
-  type: if
-- env:
-    MR_ANCHOR_JSON: '{{ steps.contract-check.output.data | to_json }}'
-    MR_BASE_JSON: '{{ inputs.input_json }}'
-    MR_ROWS_JSON: '[]'
-    MR_TASK: Choose the first concrete mathematical action for the supplied target, current artifacts, independence
-      mode and permitted sources. Respect an explicitly requested entry action. Route to source work or formulation
-      when needed; an existing candidate may go directly to its appropriate independent examination. Preserve source
-      restrictions and the exact completion contract. Return next_action and a precise task or neutral attack, with
-      deliberately selected materials and unchanged common controls.
-  id: initial-direction-context
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
-  strict: true
-  timeout: 60
-  type: shell
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{{ steps.initial-direction-context.output.data | to_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-initial-director-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: initial-director-packet
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- id: initial-director-work
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    input_json: '{"agent_args":{{ steps.initial-director-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-    scope_id: '{{ inputs.scope_id }}-initial-director'
-  type: workflow
-  workflow: mr-execute
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.initial-director-packet.output.data.packet_path }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-initial-director-{{ context.run_id }}'
-    MR_STAGE: integrate
-  id: initial-director-check
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- condition: '{{ (steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action))
-    != ''close'' and (steps.route-context.output.data.action | default(''continue'')) not in [''stop'', ''none'']
-    and (steps.director-packet.output.data.iteration | default(0)) < steps.contract-packet.output.data.bounds.campaign_rounds
-    }}'
-  id: campaign-loop
-  max_iterations: 32
-  steps:
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json)
-        }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_RESULT_JSON: '[]'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
-      MR_STAGE: integrate
-    id: cycle-input
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research decision .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - condition: '{{ steps.cycle-input.output.data.input.action in [''stop'', ''none''] }}'
-    id: assess-internal-saturation
-    then:
-    - env:
-        MR_ANCHOR_JSON: 'null'
-        MR_BASE_JSON: '{{ steps.cycle-input.output.data.input | to_json }}'
-        MR_ROWS_JSON: '[]'
-        MR_TASK: The director has proposed stopping or has no next action. Determine whether a different authorized
-          examination can add mathematical information. Return continue with its exact actionable next_action and
-          task/attack, external with the exact expert question, or pause with the unresolved obligation. Agreement
-          counts do not establish saturation. The campaign still has its recorded remaining allowance.
-      id: cycle-saturation-context
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
-      strict: true
-      timeout: 60
-      type: shell
-    - env:
-        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-        MR_INPUT_JSON: '{{ steps.cycle-saturation-context.output.data | to_json }}'
-        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-        MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}-{{ context.run_id
-          }}'
-        MR_STAGE: saturation
-      id: cycle-saturation-packet
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-      strict: true
-      timeout: 300
-      type: shell
-    - id: cycle-saturation-work
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{"agent_args":{{ steps.cycle-saturation-packet.output.data.agent_args | to_json }}}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}'
-      type: workflow
-      workflow: mr-execute
-    - env:
-        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-        MR_INPUT_JSON: '{}'
-        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-        MR_PACKET_PATH: '{{ steps.cycle-saturation-packet.output.data.packet_path }}'
-        MR_SCOPE_ID: '{{ inputs.scope_id }}-saturation-{{ steps.cycle-input.output.data.iteration }}-{{ context.run_id
-          }}'
-        MR_STAGE: saturation
-      id: cycle-saturation-check
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-      strict: true
-      timeout: 300
-      type: shell
-    type: if
-  - env:
-      MR_ASSESSMENT_JSON: '{{ steps.cycle-saturation-check.output.data | to_json }}'
-      MR_DIRECTED_JSON: '{{ steps.cycle-input.output.data.input | to_json }}'
-    id: route-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context route'
-    strict: true
-    timeout: 60
-    type: shell
-  - condition: '{{ steps.route-context.output.data.action not in [''close'', ''stop'', ''none''] }}'
-    id: perform-next-action
-    then:
-    - id: next-action
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ steps.route-context.output.data | to_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-action-{{ steps.cycle-input.output.data.iteration }}'
-      type: workflow
-      workflow: mr-dispatch
-    - env:
-        MR_ANCHOR_JSON: '{{ steps.next-action.output | to_json }}'
-        MR_BASE_JSON: '{{ steps.route-context.output.data | to_json }}'
-        MR_ROWS_JSON: '[]'
-        MR_TASK: Inspect the returned action and the relevant accumulated receipt ancestry against the original
-          target. Preserve every unresolved finding, failed-route mechanism, common control and dependency interface.
-          Choose the next concrete action and supply its task or neutral attack. Reopen affected consumers only.
-          Use close solely to propose the final independent completion assessment, never because a process or loop
-          ended.
-      id: director-context
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
-      strict: true
-      timeout: 60
-      type: shell
-    - env:
-        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-        MR_INPUT_JSON: '{{ steps.director-context.output.data | to_json }}'
-        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-        MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
-        MR_STAGE: integrate
-      id: director-packet
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-      strict: true
-      timeout: 300
-      type: shell
-    - id: director-work
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{"agent_args":{{ steps.director-packet.output.data.agent_args | to_json }}}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-campaign-cycle'
-      type: workflow
-      workflow: mr-execute
-    - env:
-        MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-        MR_INPUT_JSON: '{}'
-        MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-        MR_PACKET_PATH: '{{ steps.director-packet.output.data.packet_path }}'
-        MR_SCOPE_ID: '{{ inputs.scope_id }}-campaign-cycle-{{ context.run_id }}'
-        MR_STAGE: integrate
-      id: director-check
-      output_format: json
-      run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-      strict: true
-      timeout: 300
-      type: shell
-    type: if
-  type: while
-- condition: '{{ (steps.director-check.output.data.next_action | default(steps.initial-director-check.output.data.next_action))
-    != ''close'' and (steps.route-context.output.data.action | default(''continue'')) not in [''stop'', ''none'']
-    }}'
-  id: assess-exhausted-campaign
-  then:
-  - env:
-      MR_ANCHOR_JSON: 'null'
-      MR_BASE_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json)
-        }}'
-      MR_ROWS_JSON: '[]'
-      MR_TASK: The configured campaign allowance has been consumed while the exact goal remains open. Identify the
-        precise remaining obligation and distinguish resource exhaustion from mathematical repetition. Prepare an
-        external question if useful. A proposed internal continuation is retained for a separately authorized attempt
-        and cannot reset this allowance. Do not certify the original goal from exhaustion.
-    id: boundary-context
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context direction'
-    strict: true
-    timeout: 60
-    type: shell
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{{ steps.boundary-context.output.data | to_json }}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-boundary-{{ context.run_id }}'
-      MR_STAGE: saturation
-    id: boundary-saturation-packet
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - id: boundary-saturation-work
-    input:
-      campaign_dir: '{{ inputs.campaign_dir }}'
-      input_json: '{"agent_args":{{ steps.boundary-saturation-packet.output.data.agent_args | to_json }}}'
-      integration: '{{ inputs.integration }}'
-      scope_id: '{{ inputs.scope_id }}-boundary'
-    type: workflow
-    workflow: mr-execute
-  - env:
-      MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-      MR_INPUT_JSON: '{}'
-      MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-      MR_PACKET_PATH: '{{ steps.boundary-saturation-packet.output.data.packet_path }}'
-      MR_SCOPE_ID: '{{ inputs.scope_id }}-boundary-{{ context.run_id }}'
-      MR_STAGE: saturation
-    id: boundary-saturation-check
-    output_format: json
-    run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-    strict: true
-    timeout: 300
-    type: shell
-  - condition: '{{ steps.boundary-saturation-check.output.data.decision == ''external'' }}'
-    id: prepare-boundary-external-question
-    then:
-    - id: boundary-external
-      input:
-        campaign_dir: '{{ inputs.campaign_dir }}'
-        input_json: '{{ steps.boundary-saturation-check.output.data.continuation_json }}'
-        integration: '{{ inputs.integration }}'
-        scope_id: '{{ inputs.scope_id }}-boundary-external'
-      type: workflow
-      workflow: mr-external
-    type: if
-  type: if
-- env:
-    MR_BOUNDARY_JSON: '{{ steps.boundary-saturation-check.output.data | to_json }}'
-    MR_DIRECTOR_JSON: '{{ steps.director-check.output.data.next_input_json | default(steps.initial-director-check.output.data.next_input_json)
-      }}'
-    MR_EXTERNAL_JSON: '{{ steps.boundary-external.output | to_json }}'
-    MR_ROUTE_JSON: '{{ steps.route-context.output.data | to_json }}'
-    MR_TASK: Assess the original immutable target and every required deliverable against the full verified receipt
-      dependency closure. Inspect actual arguments, current examinations and the evidence for every adverse-finding
-      disposition. Propose proved or refuted only with the matching native formal binding and independent semantic
-      agreement, or delivered for the requested report. Preserve unresolved or cancelled when the completion condition
-      is unmet. The finish guard executes the trusted native proof check.
-  id: closure-context
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research context closure'
-  strict: true
-  timeout: 60
-  type: shell
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{{ steps.closure-context.output.data | to_json }}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
-    MR_STAGE: close
-  id: closure-packet
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research packet .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- id: closure-work
-  input:
-    campaign_dir: '{{ inputs.campaign_dir }}'
-    input_json: '{"agent_args":{{ steps.closure-packet.output.data.agent_args | to_json }}}'
-    integration: '{{ inputs.integration }}'
-    scope_id: '{{ inputs.scope_id }}-closure'
-  type: workflow
-  workflow: mr-execute
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_PACKET_PATH: '{{ steps.closure-packet.output.data.packet_path }}'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
-    MR_STAGE: close
-  id: closure-check
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research check .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 300
-  type: shell
-- env:
-    MR_CAMPAIGN_DIR: '{{ inputs.campaign_dir }}'
-    MR_INPUT_JSON: '{}'
-    MR_NATIVE_RUN_ID: '{{ context.run_id }}'
-    MR_RESULT_JSON: '[{{ steps.closure-check.output.data.receipt_path | to_json }}]'
-    MR_SCOPE_ID: '{{ inputs.scope_id }}-closure-{{ context.run_id }}'
-    MR_STAGE: close
-  id: finish
-  output_format: json
-  run: '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" research finish .specify/extensions/mathematical-research'
-  strict: true
-  timeout: 1800
-  type: shell
-workflow:
-  description: Fixed target and flexible research entry, exact native action handoffs, mathematical saturation routing
-    within authorized bounds, and independent evidence-bound completion.
-  id: mr-campaign
-  name: Mathematical research campaign
-  version: 0.1.1
