@@ -215,4 +215,95 @@ Budget: 2h
     goals = []
     description = "The cleaner of the home directory finds the module of the trash command. Role: repair. Agent: open-standard. Proves: W6-132. Full text: [records/units/T016.md](records/units/T016.md)."
     acceptance = "```console\n$ just test-file scripts/tests/test_home_trash_module.py\n```"
+
+### Unit 17: T017
+Paths: spec-kit/workflows/invariants/Cases/W4_037.lean, spec-kit/workflows/formal/Research.lean, spec-kit/workflows/formal/Extensions/Campaign.lean, spec-kit/extensions/mathematical-research/scripts/check_contracts.py, spec-kit/extensions/mathematical-research/workflows/campaign.yml, .specify/extensions/mathematical-research/workflows/campaign.yml, .specify/workflows/mr-campaign/workflow.yml, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 3h
+
+- [ ] T017 id = "T017"
+    order = 16
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A campaign closes only on deliverables that an examination read. Role: repair. Agent: open-high. Proves: W4-037, W4-038. Full text: [records/units/T017.md](records/units/T017.md)."
+    acceptance = "```console\n$ just check-invariants W4-037\n$ python3 spec-kit/extensions/mathematical-research/scripts/check_contracts.py\n```"
+
+### Unit 18: T018
+Paths: spec-kit/workflows/invariants/Cases/W4_073.lean, spec-kit/workflows/formal/Receiving.lean, spec-kit/workflows/formal/Extensions/Exposition.lean, spec-kit/extensions/mathematical-research/workflows/exposition.yml, .specify/extensions/mathematical-research/workflows/exposition.yml, .specify/workflows/mr-exposition/workflow.yml, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 2h
+
+- [ ] T018 id = "T018"
+    order = 17
+    prerequisites = ["T013"]
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "The number of units in the plan of an exposition is checked while the author can correct it. Role: repair. Agent: open-standard. Proves: W4-073. Full text: [records/units/T018.md](records/units/T018.md)."
+    acceptance = "```console\n$ just check-invariants W4-073\n```"
+
+### Unit 19: T019
+Paths: spec-kit/workflows/invariants/Cases/W6_078.lean, spec-kit/workflows/formal/Contract.lean, spec-kit/workflows/formal/Reap.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 2h
+
+- [ ] T019 id = "T019"
+    order = 18
+    prerequisites = ["T014"]
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "An assigned path means the same in the contract and in the cleanup of sessions. Role: repair. Agent: open-standard. Proves: W6-078, W6-157. Full text: [records/units/T019.md](records/units/T019.md)."
+    acceptance = "```console\n$ just check-invariants W6-078\n$ just test-file scripts/tests/test_operation_contract.py\n$ just test-file scripts/tests/test_repository_issue_cycle_reap.py\n$ just test-file scripts/tests/test_openmath_cycle_reap.py\n```"
+
+### Unit 20: T020
+Paths: spec-kit/workflows/invariants/Cases/W6_024.lean, scripts/tests/test_coordinate_checks.py, spec-kit/workflows/formal/Coordinate.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 2h
+
+- [ ] T020 id = "T020"
+    order = 19
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "The refusal of a design run that is complete names an action that is still possible. Role: repair. Agent: open-standard. Proves: W6-024. Full text: [records/units/T020.md](records/units/T020.md)."
+    acceptance = "```console\n$ just check-invariants W6-024\n$ just test-file scripts/tests/test_coordinate_checks.py\n```"
+
+### Unit 21: T021
+Paths: scripts/tests/test_disk_repair.py, spec-kit/workflows/formal/Disk.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 2h
+
+- [ ] T021 id = "T021"
+    order = 20
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "Emptying the trash of a repair run names what it could not remove. Role: repair. Agent: open-standard. Proves: W6-123. Full text: [records/units/T021.md](records/units/T021.md)."
+    acceptance = "```console\n$ just test-file scripts/tests/test_disk_repair.py\n```"
+
+### Unit 22: T022
+Paths: spec-kit/workflows/invariants/Cases/W6_076.lean, spec-kit/workflows/formal/Occurrence.lean, spec-kit/workflows/formal/manifest.json, specs/051-workflow-invariants/tasks.md
+Budget: 2h
+
+- [ ] T022 id = "T022"
+    order = 21
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A worker whose session ended without a result does not hold its operation. Role: repair. Agent: open-standard. Proves: W6-076. Full text: [records/units/T022.md](records/units/T022.md)."
+    acceptance = "```console\n$ just check-invariants W6-076\n$ just test-file scripts/tests/test_operation_contract.py\n$ just test-file scripts/tests/test_repository_issue_cycle_reap.py\n```"
+
+### Unit 23: T023
+Paths: scripts/tests/test_production_sync.py, scripts/production-sync, specs/051-workflow-invariants/tasks.md
+Budget: 2h
+
+- [ ] T023 id = "T023"
+    order = 22
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A failed build of the workflow program runs again at the next synchronisation. Role: repair. Agent: open-standard. Proves: W7-045. Full text: [records/units/T023.md](records/units/T023.md)."
+    acceptance = "```console\n$ just test-file scripts/tests/test_production_sync.py\n```"
 <!-- itree-task-document:v1:end -->
