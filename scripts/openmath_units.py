@@ -3,7 +3,7 @@
 
     openmath_units.py step [TASK...]  do everything that can be done now, then exit; with TASK, take up only these
     openmath_units.py status    what each unit waits for
-    openmath_units.py retry TASK...   give parked units to the agents again
+    openmath_units.py retry [TASK...] give parked units to the agents again, and start again what a broken run held back
 
 A unit is a task marked `Agent: open-standard` or `Agent: open-high` whose record has its
 complete statement (open_units_check.py says what a finished unit is). Each `step` reads
@@ -882,6 +882,8 @@ def main() -> None:
         elif args.action == "retry":
             for task in args.tasks:
                 state["units"][task].update(state="failed", failures={}, disputes={})
+            # Whoever repaired the workflow need not wait for the hour that a broken run holds the next one back.
+            state["runs"] = {r: one for r, one in state.get("runs", {}).items() if not one.get("broken")}
             save()
         else:
             try:

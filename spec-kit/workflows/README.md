@@ -1804,7 +1804,7 @@ rest of this runbook, because their message is their whole assignment.
 
     python3 scripts/openmath_units.py status          where each unit is, and its last failure
     python3 scripts/openmath_units.py step [TASK...]  one pass now, over these units or all
-    python3 scripts/openmath_units.py retry TASK...   start a parked unit again after its record is repaired
+    python3 scripts/openmath_units.py retry [TASK...] start a parked unit again after its record is repaired, and forget broken runs
 
 These act on lean-categories; with `OPENMATH_UNITS_REPOSITORY=dzackgarza/ai` they act on this
 repository. Another repository needs three things: a `units.yml` workflow that runs
