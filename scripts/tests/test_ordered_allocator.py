@@ -119,6 +119,27 @@ class OrderedAllocatorTest(unittest.TestCase):
                     self.assertEqual(result["agent"], "frontier")
                     self.assertFalse({"action", "repair", "issue", "head"} & set(result), result)
 
+    def test_a_unit_for_open_agents_is_handed_out_while_the_turn_belongs_to_a_frontier_agent(self):
+        for name in ("open-standard", "open-high"):
+            for head, chosen in (("frontier", ORDER[2]), ("weaker", ORDER[0])):
+                text = (f"## Milestone v1\nRole: core. Agent: {head}.\n" + TEXT
+                        + f'    description = "Agent: {name}. Proves: the statement."\n')
+                with self.subTest(agent=name, head=head):
+                    result = self.select(index([]), owned={**OWNED, "task_list": text})
+                    self.assertEqual(result["action"]["task"], chosen)
+                    if head == "frontier":
+                        held = self.select(index([lane(ORDER[2], "held")]), owned={**OWNED, "task_list": text})
+                        self.assertEqual(held["state"], "not_ready")
+                        self.assertNotIn("action", held)
+
+    def test_a_checked_unit_for_open_agents_leaves_no_hole_in_the_order(self):
+        marked = '    description = "Agent: open-high. Proves: the statement."\n'
+        text = TEXT.replace("[ ] T002", "[x] T002")
+        hole = self.select(index([]), owned={**OWNED, "task_list": text})
+        self.assertEqual(hole["state"], "not_ready")
+        self.assertIn("Checked after an unfinished task: T002", hole["reason"])
+        self.assertEqual(self.select(index([]), owned={**OWNED, "task_list": text + marked})["action"]["task"], ORDER[0])
+
     def test_a_started_frontier_unit_keeps_its_run(self):
         text = "## Milestone v1\nRole: core. Agent: frontier.\n" + TEXT
         result = self.select(index([lane(ORDER[0], "unheld")]), owned={**OWNED, "task_list": text})
@@ -183,6 +204,23 @@ class OrderedAllocatorTest(unittest.TestCase):
                             order(inputs, step)
             with self.assertRaisesRegex(Refused, "exactly one task"):
                 order({"work_unit": f"{FEATURE}:T121,T004a"})
+
+    def test_an_assignment_may_name_units_for_open_agents_out_of_order(self):
+        text = TEXT + '    description = "Agent: open-standard. Proves: the statement."\n'
+
+        def error(tasks, current=text, completed=False):
+            return read("assignment-error", {
+                "feature": FEATURE, "tasks": tasks, "current": current, "documents": {}, "completed": completed,
+            })
+
+        for tasks in (["T002"], ["T121"], ["T121", "T002"], ["T002", "T121"]):
+            self.assertFalse(error(tasks), tasks)
+        self.assertIn("first unfinished assignment", error(["T004a"]))
+        self.assertIn("first unfinished assignment", error(["T004a", "T002"]))
+        self.assertIn("first unfinished assignment", error(["T002"], TEXT))
+        done = text.replace("[ ] T002", "[x] T002")
+        self.assertFalse(error(["T002"], done, True))
+        self.assertIn("first unfinished assignment", error(["T002"], done))
 
     def test_debt_and_owned_files_keep_the_approved_plan(self):
         listed = (

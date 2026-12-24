@@ -231,9 +231,20 @@ Each task must belong to exactly one unit. Both tasks and whole commits must
 form acyclic graphs. Within a commit, list providers before consumers.
 
 Before the first edit, run `speckit-flow bind RUN_ID [--feature DIR]`.
-It writes the exact selected ready unit of a scoped assignment, or the first
-ready unit of a feature-wide assignment, to `binding.json`.
-List order breaks ties. Every prerequisite outside the unit must be checked
+It writes the first ready unit among the tasks that the assignment names, or
+the first ready unit of a feature-wide assignment, to `binding.json`.
+
+The units of a list land in the written order, because each one may use what
+the units before it taught. Units marked `Agent: open-standard` or
+`Agent: open-high` in the task's own `description` are different: their records
+already hold the finished statement and its check, and many agents write them at
+the same time. A finished one lands as soon as its prerequisites are checked,
+wherever it stands in the list, and the other units keep their order around it.
+When both kinds are ready, the unit whose turn it is comes first. A unit that
+mixes the two kinds is refused, because one commit cannot both wait for its turn
+and land ahead of it. The rule is `Ordered.laneHead` and `Tasks.offered`.
+
+Every prerequisite outside the unit must be checked
 in `HEAD`. The commit repeats this check. If no unit is ready, the command
 names unfinished prerequisites and leaves the run unbound. Have the owning
 run land the provider, then bind again. A review can return work by inserting
@@ -1276,8 +1287,8 @@ with the reason for any other entry. Each field has one source:
 | Unit | `itree next OWNER/REPO --json`; when it exits nonzero, its diagnostic is the `tree_error` reason |
 | Feature | The one `specs/NAME/spec.md` at the head of the default branch with an `Authority:` line that links the issue; when no `spec.md` has that line, the unit is the issue itself, its open runs are the lane entries whose work unit is the issue, and its fresh start uses `speckit-flow start --workflow owner-sdd --commission-first --holder CHAT OWNER/REPO#N`. Under the checkout lock the worker checks for an existing owner and the actual matching commission. An uncommissioned assignment enters systemic investigation for the same unit. A valid commission still requires normal implementation admission. Explicit successors retain `--supersede RUN`. When its `tasks.md` has a line ``Use the [... repository-wide ...](PATH)``, the owner of the first unchecked task in the rows of the table at PATH, in written row and task-ID order, each row ``\| BAND \| [NNN](LINK) \| TASK IDS \|`` with LINK a feature's `tasks.md` relative to the table file, with that feature's `Authority:` issue |
 | Readiness | The lane entries whose `feature` is the feature, refused starts excluded. An open run with a holder holds its own tasks (a prose run its artifact), not the feature; [Allocator.tla](allocator/Allocator.tla) models which are held and which are handed. An ended run is `retired_workflow` or `exhausted`; an unheld run is `paused` or `review_issued` with no holder and no advance for 24 hours |
-| Task | The first candidate that no open run holds. The candidates: the first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of each ready unit, as `speckit-flow assign` computes them; otherwise each unchecked task of the feature's `tasks.md` at the head, in list order, whose `After` clause (`**After:** T001–T002.`) names no unchecked task |
-| Agent | `Agent: weaker` or `Agent: frontier` in the task's text in `tasks.md`, otherwise in the text of its milestone. A `frontier` task without an open run is not offered to a chat; the entry has `agent` and starts no repair |
+| Task | The first candidate that no open run holds. When the first unchecked task belongs to a frontier agent and has no run, or waits for a prerequisite, the first ready unit for open agents takes its place. The candidates: the first unchecked task of the repository-wide order; otherwise, for an itree v1 task document, the first task of each ready unit, as `speckit-flow assign` computes them; otherwise each unchecked task of the feature's `tasks.md` at the head, in list order, whose `After` clause (`**After:** T001–T002.`) names no unchecked task |
+| Agent | `Agent: open-standard`, `Agent: open-high`, `Agent: weaker` or `Agent: frontier` in the task's text in `tasks.md`, otherwise in the text of its milestone. A `frontier` task without an open run is not offered to a chat; the entry has `agent` and starts no repair |
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |

@@ -826,9 +826,9 @@ def admitUnit (issue feature tasks : String) : IO Unit := do
   let some listing := ((get graph "ready").getObjVal? (feature ++ "/tasks.md")).toOption
     | throw (IO.userError s!"'{feature}/tasks.md'")
   let ready := rows listing
-  if ready.length != 1 || Reap.names (get (ready.headD .null) "tasks") != tasks.splitOn "," then
-    throw (IO.userError s!"{feature}:{tasks} is not the first unfinished committed unit")
-  let (owner, reason) ← assignmentOwner feature issue (ready.headD .null) ready (← assignmentRuns)
+  let some unit := ready.find? fun unit => Reap.names (get unit "tasks") == tasks.splitOn ","
+    | throw (IO.userError s!"{feature}:{tasks} is not a ready committed unit")
+  let (owner, reason) ← assignmentOwner feature issue unit ready (← assignmentRuns)
   if !reason.isEmpty || owner.isSome then
     let stated := if reason.isEmpty then ["Resume " ++ owner.getD ""] else reason
     throw (IO.userError ("Cannot start this unit: " ++ "; ".intercalate stated))
@@ -1181,15 +1181,17 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
   let stated := if recover then suppliedTasks.getD "" else assigned
   let scope := if stated.isEmpty then (exactScope claim.identity).getD "" else stated
   let derived := if scope.isEmpty then commissioned else []
-  let first := (rows (get graph "ready")).take 1
+  let offered := rows (get graph "ready")
+  let first := offered.take 1
   let reviewed ← if derived.isEmpty || returned.isEmpty then pure false else reviewReturned run state
   let back := (!scope.isEmpty && !returned.isEmpty && !overlap (scope.splitOn ",") (unchecked committed))
     || (reviewed && !overlap derived (unchecked committed))
+  let within := if scope.isEmpty then derived else scope.splitOn ","
   let ready := if back then first.filter fun unit => some unit == inserted
-    else if scope.isEmpty then first
-    else first.filter fun unit => (Reap.names (get unit "tasks")).all (scope.splitOn ",").contains
-  let some unit := ready.head?
-    | throw (IO.userError (s!"{path}: the assigned tasks {scope} are not ready."
+    else if within.isEmpty then first
+    else offered.filter fun unit => (Reap.names (get unit "tasks")).all within.contains
+  let some unit := if scope.isEmpty && !back then ready.head?.orElse fun _ => first.head? else ready.head?
+    | throw (IO.userError (s!"{path}: the assigned tasks {",".intercalate within} are not ready."
         ++ if scope.isEmpty || overlap (scope.splitOn ",") (unchecked committed) then ""
           else s!" They are checked. {returnedRoute run path}"))
   let tasks := Reap.names (get unit "tasks")
