@@ -20,7 +20,24 @@ structure Task where
   complete : Bool
   refs : List Ref
   acceptance : String
+  apart : Bool
   body : Json
+
+/-- The first word after `Agent: ` in a line of an approved plan: `frontier`,
+`weaker`, `open-standard` or `open-high`. -/
+def agentNamed (line : String) : Option String :=
+  match line.splitOn "Agent: " with
+  | _ :: rest :: _ =>
+    let name := String.ofList (rest.toList.takeWhile fun c => c.isAlpha || c == '-')
+    if name.isEmpty then none else some name
+  | _ => none
+
+/-- The planner marks a task `open-standard` or `open-high` when its record
+holds the finished statement and the check of it, so that an open agent can
+write it with no knowledge of its neighbours. -/
+def openAgent (name : String) : Bool := name == "open-standard" || name == "open-high"
+
+def standsApart (line : String) : Bool := (agentNamed line).any openAgent
 
 structure Group where
   name : String
@@ -47,6 +64,7 @@ def task (row : Json) : Task where
     ⟨text (get ref "task"), match get ref "issue" with | .str issue => some issue | _ => none,
       text (get ref "text")⟩
   acceptance := text (get row "acceptance")
+  apart := standsApart (text (get row "description"))
   body := row
 
 def content (path : String) (reading : Json) : Except String (Bool × List Task) :=
@@ -135,17 +153,33 @@ def blockers (edges : List (String × String)) (complete : String → Bool) (mem
 def leads (head : Option String) (members : List String) : Bool :=
   head.isSome && members.head? == head
 
-def offered (head : Option String) (edges : List (String × String)) (complete : String → Bool)
-    (units : List (List String × Group)) : List (List String × Group) :=
-  units.filter fun unit => leads head unit.1 && (blockers edges complete unit.1).isEmpty
+/-- An unfinished commit of open agents' tasks. -/
+def free (standing : String → Bool) (members : List String) : Bool :=
+  !members.isEmpty && members.all standing
 
-theorem offered_head {head : Option String} {edges : List (String × String)}
-    {complete : String → Bool} {units : List (List String × Group)} {unit : List String × Group}
-    (member : unit ∈ offered head edges complete units) :
-    unit.1.head? = head ∧ head.isSome = true ∧ blockers edges complete unit.1 = [] := by
-  simp only [offered, List.mem_filter, Bool.and_eq_true, leads, beq_iff_eq,
-    List.isEmpty_iff] at member
-  exact ⟨member.2.1.2, member.2.1.1, member.2.2⟩
+/-- The unit that has the next turn comes first, then the open agents' units in
+the order of the list. -/
+def due (head : Option String) (standing : String → Bool) (units : List (List String × Group)) :
+    List (List String × Group) :=
+  units.filter (leads head ·.1) ++ units.filter fun unit => !leads head unit.1 && free standing unit.1
+
+def offered (head : Option String) (standing : String → Bool) (edges : List (String × String))
+    (complete : String → Bool) (units : List (List String × Group)) : List (List String × Group) :=
+  (due head standing units).filter fun unit => (blockers edges complete unit.1).isEmpty
+
+theorem offered_exact {head : Option String} {standing : String → Bool} {edges : List (String × String)}
+    {complete : String → Bool} {units : List (List String × Group)} {unit : List String × Group} :
+    unit ∈ offered head standing edges complete units ↔
+      unit ∈ units ∧ blockers edges complete unit.1 = [] ∧
+        ((head.isSome = true ∧ unit.1.head? = head) ∨
+          (unit.1 ≠ [] ∧ ∀ task ∈ unit.1, standing task = true)) := by
+  have turn : leads head unit.1 = true ↔ head.isSome = true ∧ unit.1.head? = head := by
+    simp [leads]
+  have alone : free standing unit.1 = true ↔ unit.1 ≠ [] ∧ ∀ task ∈ unit.1, standing task = true := by
+    simp [free]
+  simp only [offered, due, List.mem_filter, List.mem_append, List.isEmpty_iff, Bool.and_eq_true,
+    Bool.not_eq_true', ← turn, ← alone]
+  cases leads head unit.1 <;> cases free standing unit.1 <;> simp [and_comm]
 
 def label (path : String) (unit : Group) : String :=
   s!"{path} unit {unit.name} ({", ".intercalate unit.tasks})"
@@ -184,8 +218,8 @@ def validate (target : Option String) (documents : List Document) (repository : 
     | [] => pure ()
     | [issue] => owners := place owners issue document.path
     | _ => throw s!"{document.path} names multiple owning issues"
-    let head ← Ordered.orderedHead (tasks.map fun task =>
-      (s!"{document.path}:{task.id}", task.complete))
+    let head ← Ordered.laneHead (tasks.map fun task =>
+      ⟨s!"{document.path}:{task.id}", task.complete, task.apart⟩)
     heads := heads ++ [(document.path, head)]
     unless document.units.flatMap (·.tasks) == tasks.map (·.id) do
       throw s!"{document.path} unit membership differs from the itree records"
@@ -193,6 +227,9 @@ def validate (target : Option String) (documents : List Document) (repository : 
       let members := tasks.filter fun task => unit.tasks.contains task.id
       if members.any fun task => some task.complete != members.head?.map (·.complete) then
         throw s!"Partially completed {label document.path unit}"
+      if members.any fun task => some task.apart != members.head?.map (·.apart) then
+        throw (s!"{label document.path unit} mixes tasks for open agents with other tasks. "
+          ++ "Only the open agents' tasks may land outside the written order, so one commit cannot hold both.")
       for task in members do
         let record : Record :=
           ⟨s!"{document.path}:{task.id}", document.path, task, label document.path unit⟩
@@ -237,7 +274,9 @@ def validate (target : Option String) (documents : List Document) (repository : 
   sorted "Task" nodes edges.toList
   sorted "Commit unit" (groups between.toList) between.toList
   let sequence := documents.flatMap fun document =>
-    let order := document.units.map (label document.path)
+    let apart (unit : Group) := unit.tasks.any fun id =>
+      (index[s!"{document.path}:{id}"]?).any (·.task.apart)
+    let order := (document.units.filter fun unit => !apart unit).map (label document.path)
     order.zip (order.drop 1)
   let execution := between.toList ++ sequence
   sorted "Execution order" (groups execution) execution
@@ -246,15 +285,17 @@ def validate (target : Option String) (documents : List Document) (repository : 
     | none => table.lookup key == some .published
   let named (key : String) : String :=
     if table.lookup key == some .absent then key ++ absentNote else key
+  let standing (key : String) : Bool :=
+    (index[key]?).any fun record => record.task.apart && !record.task.complete
   let mut ready : List (String × List Json) := []
   let mut waiting : List (String × List String) := []
   for document in documents do
     let head := ((heads.lookup document.path).getD none)
     let units := document.units.map fun unit =>
       (unit.tasks.map fun id => s!"{document.path}:{id}", unit)
-    ready := ready ++ [(document.path, (offered head edges.toList complete units).map (·.2.raw))]
-    waiting := waiting ++ [(document.path, (units.filter fun unit =>
-        leads head unit.1 && !(blockers edges.toList complete unit.1).isEmpty).map fun unit =>
+    ready := ready ++ [(document.path, (offered head standing edges.toList complete units).map (·.2.raw))]
+    waiting := waiting ++ [(document.path, ((due head standing units).filter fun unit =>
+        !(blockers edges.toList complete unit.1).isEmpty).map fun unit =>
       s!"{label document.path unit.2} requires "
         ++ ", ".intercalate ((blockers edges.toList complete unit.1).map named))]
   let mut byIssue : List (String × Json) := []
@@ -388,7 +429,8 @@ def checks (s : Split) : List (Bool × String) :=
   let kept := s.replaced.filter after.contains
   let unreviewed := (s.added.map (·.id)).filter fun id => !s.reviewed.contains id
   let lost := s.known.filter fun id => !s.replaced.contains id && !after.contains id
-  let head := Ordered.orderedHead (s.before.map fun task => (task.id, task.complete))
+  let rows : List Ordered.Row := s.before.map fun task => ⟨task.id, task.complete, task.apart⟩
+  let head := Ordered.laneHead rows
   [(missing.isEmpty, s!"{s.target} at HEAD has no {list missing}."),
    (kept.isEmpty, s!"{s.target} still holds the replaced {list kept}."),
    (!s.added.isEmpty, s!"{s.target} holds no replacement subtask."),
@@ -400,10 +442,11 @@ def checks (s : Split) : List (Bool × String) :=
      "Replaced tasks must form one contiguous ordered unit."),
    (after == s.expected && s.added.all (fun task => !task.complete),
      "Insert only unfinished replacements at the exact position of their parent."),
-   (s.before.isEmpty || head.toOption == some s.replaced.head?,
+   (s.before.isEmpty || head.toOption == some s.replaced.head?
+      || (head.toOption.isSome && free (Ordered.standing rows) s.replaced),
      match head with
      | .error reason => reason
-     | .ok _ => "Only the first unfinished unit may be decomposed."),
+     | .ok _ => "Only the first unfinished unit, or an unfinished unit for open agents, may be decomposed."),
    (s.replaced.all s.carried,
      s!"The acceptance of {list (s.replaced.filter fun id => !s.carried id)} is not word for word in the last subtask {(s.added.getLast?.map (·.id)).getD ""}."),
    (s.dropped.isEmpty, s!"The subtasks drop the incoming prerequisites {list s.dropped}.")]

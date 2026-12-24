@@ -174,6 +174,8 @@ class TaskBoundCommitTest(unittest.TestCase):
             "GIT_COMMITTER_NAME": "fixture",
             "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
         }
+        # A host may rewrite GitHub addresses through these, past the local transport.
+        self.env.pop("GIT_CONFIG_COUNT", None)
         self.env.pop("SPECKIT_TRIVIAL", None)
         self.env.pop("GIT_INDEX_FILE", None)
         self.env.pop("SPECKIT_GIT_RUN", None)
@@ -1393,6 +1395,47 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertIn("009-service/tasks.md:T001", result.stderr)
         self.assertEqual(json.loads((run / "binding.json").read_text()), unit)
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
+
+    def test_units_for_open_agents_land_out_of_order_in_one_commissioned_run(self):
+        feature = "specs/013-open"
+        issue = "dzackgarza/fixture#202"
+        rows = [
+            ("T001", " ", "core/**", [], "Agent: frontier. Write core.txt", "Read core.txt"),
+            ("T002", " ", "use/**", ["T001"], "Agent: open-high. Use core.txt", "Read use.txt"),
+            ("T003", " ", "one/**", [], "Agent: open-standard. Write one.txt", "Read one.txt"),
+            ("T004", " ", "two/**", ["T003"], "Agent: open-high. Write two.txt", "Read two.txt"),
+        ]
+        path = self.plan_unscoped_feature(feature, rows)
+        run, bound, unit = self.issue_run(feature, issue, ("T002", "T003", "T004"))
+        self.assertEqual(bound.returncode, 0, bound.stderr)
+        self.assertEqual(unit["tasks"], ["T003"])
+        self.land(run, feature, "T003", "task_done")
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T004"])
+        self.land(run, feature, "T004", "task_done")
+        self.assertIn("Spec-Kit-Tasks: T004", self.git("show", "-s", "--format=%B", "HEAD"))
+        self.assertIn(NEXT_UNIT_REFUSAL.format(issue=issue), self.refused_bind(run))
+        path.write_text(path.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.assertEqual(path.read_text().count("- [x]"), 3)
+
+    def test_a_unit_cannot_mix_open_agents_with_ordered_work(self):
+        feature = "specs/014-mixed"
+        path = self.plan_unscoped_feature(feature, [
+            ("T001", " ", "core/**", [], "Agent: frontier. Write core.txt", "Read core.txt"),
+            ("T002", " ", "core/**", [], "Agent: open-high. Use core.txt", "Read use.txt"),
+        ])
+        path.write_text(
+            path.read_text().replace("Unit 1: T001", "Unit 1: T001, T002").replace("### Unit 2: T002\nPaths: core/**\n", "")
+        )
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-qam", "Put both tasks in one unit")
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        self.commission("dzackgarza/fixture#202", feature=feature, tasks=("T001", "T002"))
+        refused, _ = self.flow("start", "--feature", feature, "--tasks", "T001,T002", "dzackgarza/fixture#202")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("open agents", refused.stderr)
 
     def test_cycles_and_membership_at_analysis(self):
         feature = "specs/001-fixture"

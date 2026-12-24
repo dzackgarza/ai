@@ -400,6 +400,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         env = {
             **os.environ,
             "GIT_SSH_COMMAND": str(transport),
+            # A host may rewrite GitHub addresses through these, past the local transport.
+            "GIT_CONFIG_COUNT": "0",
             "GIT_AUTHOR_NAME": "fixture",
             "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
             "GIT_COMMITTER_NAME": "fixture",
