@@ -1,5 +1,5 @@
 name = "invariants"
-defaultTargets = ["Goals", "Coverage", "Invariants"]
+defaultTargets = ["Goals", "Facts", "Coverage", "Invariants", "Cases"]
 
 [[require]]
 name = "workflows"
@@ -14,4 +14,13 @@ name = "Coverage"
 [[lean_lib]]
 name = "Invariants"
 globs = ["Invariants.+"]
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "Cases"
+globs = ["Cases.+"]
+leanOptions = { warningAsError = true }
+
+[[lean_lib]]
+name = "Facts"
 leanOptions = { warningAsError = true }

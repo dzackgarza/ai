@@ -78,6 +78,11 @@ def sameSet (a b : List String) : Bool := a.all b.contains && b.all a.contains
 
 def supervision : String := "monitor"
 
+/-- The decisions that take the turn of a repository: every one that is not a wait, except the
+decision of the monitor. -/
+def acting (decisions : List (String × Json)) : List (String × Json) :=
+  decisions.filter fun (key, decision) => key != supervision && get decision "kind" != .str "wait"
+
 def timer := "openmath-cycle.timer"
 
 def ends (unit key : String) : Bool := !key.isEmpty && unit.endsWith (":" ++ key)
@@ -189,9 +194,7 @@ def collect (input : Json) : Except String (List Decision × List Return × Json
     if truthy (get repo "issue") || truthy (get repo "repair") || truthy (get repo "head")
         || get repo "allocation" != .str "not_ready" then
       require (assigned.contains (.str name)) s!"Unaccounted repository {name}"
-  let active : List String := (decisions.filter fun (key, d) =>
-      key != supervision && get d "kind" != .str "wait").map
-    fun (_, d) => (get d "repository").compress
+  let active : List String := (acting decisions).map fun (_, d) => (get d "repository").compress
   require (decide active.Nodup) "Multiple active decisions for one repository"
   require (lanes.all fun (key, _) => (decisions.lookup key).isSome) "A run has no current disposition"
   require (!decisions.isEmpty) "No governed work or evidenced pause"

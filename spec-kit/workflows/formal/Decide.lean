@@ -591,8 +591,8 @@ def confirm (run : System.FilePath) (key : String) : IO Json := do
   let name := get decision "repository"
   unless [Json.str "recover", .str "start", .str "send", .str "new"].contains (get decision "kind")
       && has (get plan "decisions") key && decision == get (get plan "decisions") key
-      && ((entries (get plan "decisions")).filter fun (named, other) => named != Cycle.supervision &&
-        get other "repository" == name && get other "kind" != .str "wait").length == 1 do
+      && ((Cycle.acting (entries (get plan "decisions"))).filter fun (_, other) =>
+        get other "repository" == name).length == 1 do
     throw (IO.userError "the decision is no longer the unique ordered operation")
   let home := (← IO.getEnv "HOME").getD ""
   let check ← IO.Process.output { cmd := "timeout", args := #["120", s!"{home}/ai/scripts/speckit-flow",

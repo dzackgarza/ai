@@ -31,16 +31,11 @@ def assignmentInputs : List String :=
 
 def permittedAxioms : List String := ["propext", "Quot.sound", "Classical.choice"]
 
-def plainTask (value : String) : Bool :=
-  match value.toList with
-  | 'T' :: digits => !digits.isEmpty && digits.all Char.isDigit
-  | _ => false
-
 def distinct (items : List String) : Bool := items.eraseDups.length == items.length
 
 def taskIds : Schema := .text "TaskIds" fun value =>
   let ids := value.splitOn ","
-  ids.all plainTask && distinct ids
+  ids.all taskId && distinct ids
 
 def relativeFeature (value : String) : Bool :=
   !value.startsWith "/" && value != "." && !value.isEmpty && !(value.splitOn "/").contains ".."

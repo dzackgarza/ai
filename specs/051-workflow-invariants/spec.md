@@ -5,8 +5,8 @@
 **Status**: The list of invariants is complete as a first derivation and **has had no
 independent review**. The failure classes are in [failure-classes.md](failure-classes.md);
 the invariants with their marks are in [invariants.md](invariants.md) and
-[invariants.tsv](invariants.tsv). The independent review and the proof tasks
-are not started. The register is checked: see "The check".
+[invariants.tsv](invariants.tsv). The first units of work are in
+[tasks.md](tasks.md); most open entries have none yet. The register is checked: see "The check".
 
 **Owner**: [#158](https://github.com/dzackgarza/ai/issues/158), requirements R1 to R6.
 

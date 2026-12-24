@@ -102,17 +102,9 @@ def blob (revision path : String) : IO String := git ["show", s!"{revision}:{pat
 
 def listed (revision path : String) : IO String := git ["ls-tree", revision, String.ofList ['-', '-'], path]
 
-def taskId (value : String) : Bool :=
-  match value.toList with
-  | 'T' :: rest =>
-    let digits := rest.takeWhile Char.isDigit
-    let tail := rest.drop digits.length
-    !digits.isEmpty && (tail.isEmpty || (tail.length == 1 && tail.all Char.isLower))
-  | _ => false
-
 def taskIds (stated : String) : IO (List String) := do
   let ids := stated.splitOn ","
-  demand (ids.eraseDups.length == ids.length && ids.all taskId) "Invalid assigned task identities"
+  demand (ids.eraseDups.length == ids.length && ids.all Contract.taskId) "Invalid assigned task identities"
   return ids
 
 def named (c : Char) : Bool := (c.isAlphanum && c.toNat < 128) || c == '_' || c == '.' || c == '-'

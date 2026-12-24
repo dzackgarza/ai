@@ -95,8 +95,7 @@ def inspect (cycle : String) : IO Json := do
         for (run, _) in entries (get (get (get approval "output") "data") "targets") do
           if !history.any (·.1 == run) && !pending.any (·.1 == run) then
             pending := pending ++ [(run, directory.toString)]
-  let active := ((entries (get decided "decisions")).filter fun decision => get decision.2 "kind" != .str "wait").map
-    fun decision => text (get decision.2 "repository")
+  let active := (Cycle.acting (entries (get decided "decisions"))).map fun decision => text (get decision.2 "repository")
   if active.length != active.eraseDups.length then refused "Multiple competing actions for one repository"
   let mut holds : List Json := []
   for key in (rows (get decided "recover")).map text do

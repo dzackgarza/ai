@@ -10,7 +10,9 @@ if (($# == 0)); then
 else
     targets=(Goals Coverage)
     for id in "$@"; do
-        [[ ! -f "Invariants/${id//-/_}.lean" ]] || targets+=("Invariants.${id//-/_}")
+        for kind in Invariants Cases; do
+            [[ ! -f "$kind/${id//-/_}.lean" ]] || targets+=("$kind.${id//-/_}")
+        done
     done
     lake build "${targets[@]}" workflows/Flow workflows/Assurance >&2
 fi

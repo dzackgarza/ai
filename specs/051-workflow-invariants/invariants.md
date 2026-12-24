@@ -15,14 +15,14 @@ the method.
 | Mark | Reason | Program entries | General entries |
 | --- | --- | --- | --- |
 | proved | A theorem states the whole entry about a function that the running program calls | 57 | 0 |
-| open | false: a counterexample is given | 206 | 0 |
-| open | not-stated: no theorem and no known counterexample | 505 | 40 |
+| open | false: a counterexample is given | 205 | 0 |
+| open | not-stated: no theorem and no known counterexample | 512 | 40 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 |
 | open | part proved: a theorem about a running function covers only a part of the entry | 23 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 76 | 0 |
-| **Total** | | **897** | **40** |
+| **Total** | | **903** | **40** |
 
-Together: 937 entries, 57 proved, 880 open.
+Together: 943 entries, 57 proved, 886 open.
 <!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one
@@ -32,7 +32,7 @@ Together: 937 entries, 57 proved, 880 open.
   failure class, for all programs. Each is open: for each one at least one program that
   runs is not covered by a theorem.
 
-The 56 proved entries are about pure functions: the choice of a successor, the order
+The proved entries are about pure functions: the choice of a successor, the order
 of a task graph, the reading of a record. None of them states what a run does to a
 repository. No proved entry covers `bind`, `releaseUnit`, the commit step, the push step,
 the start of a run, an interruption, or two runs at the same time.
@@ -44,6 +44,9 @@ permitted afterwards (guard), who writes each variable (variable), what a second
 at the same time (concurrent), what the environment supplies (external), what a claim in a
 record shows (evidence), what ends each loop and wait (termination), and whether the writer
 and the readers of a record agree on its format (format).
+
+This table counts the first derivation. Later entries, whose ids end in a letter or which the
+column `unit` names, are not in it.
 
 | Program area | guard | variable | concurrent | external | evidence | termination | format | entries | proved |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -238,8 +241,23 @@ definitions, which runs when definitions are generated and not when a workflow r
 - Eight entries were removed because they stated no property: W5-003, W6-089, W6-108,
   W6-118, W6-130, W6-138, W6-145 and W6-150.
 
+## Units of work
+
+[tasks.md](tasks.md) holds the units, and `records/units/` holds one record for each. The
+column `unit` of the list names the unit of an entry. A record needs no other context than
+the files that it names. There are four kinds:
+
+- **proof**: prove a statement that is fixed in `Goals.lean`, about a function that runs.
+- **repair**: make a computed example hold for which the present program fails.
+- **extraction**: move one decision out of an IO function into a pure function with a given
+  signature, so that a theorem can be about it.
+- **review**: read one program without its author's list in mind, and report the properties
+  that the list does not have.
+
+An entry that is a large property has parts: `W5-032a` to `W5-032c` are parts of `W5-032`.
+The entry `W5-032` stays open until its own statement is proved from them.
+
 ## What is not done
 
-The independent search for missing invariants, the proof task for each open entry, and the
-correction of the rows in `Assurance.lean` whose theorems are not about running code are not
-started.
+Most open entries have no unit yet. The independent search for missing invariants has one
+unit (T008, for `Decide.lean`); the other programs have none yet.

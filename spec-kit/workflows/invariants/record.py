@@ -1,4 +1,7 @@
-"""Record the proofs of `Invariants/` in the list of invariants and refresh its counts.
+"""Record the proofs of `Invariants/` and the cases of `Cases/` in the list of invariants.
+
+A case is a computed example that a repair must satisfy. An entry with a counterexample whose
+cases now hold is no longer false: it stays open until its statement is proved.
 
 Run it after `just check-invariants` accepts the proofs. A proof unit does not run it, so that
 units which land at the same time do not edit one table.
@@ -33,6 +36,8 @@ def record() -> None:
             theorem = f"OpenMath.Invariants.{name}"
             if theorem not in row["proofs"].split():
                 row["proofs"] = f"{row['proofs']} {theorem}".strip()
+        elif row["reason"] == "false" and (HERE / "Cases" / f"{name}.lean").is_file():
+            row["reason"] = "not-stated"
     table.write_text(
         "".join("\t".join(line) + "\n" for line in [fields, *([row[f] for f in fields] for row in rows)])
     )
