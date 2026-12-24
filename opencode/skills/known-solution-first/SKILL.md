@@ -1,6 +1,6 @@
 ---
 name: known-solution-first
-description: "Use when an external project owns an error, tool, library, API, or diagnostic, or the user asks for parity, interop, a standard, or prior art."
+description: "Use when an external project owns an error, tool, library, API, or diagnostic, or the user asks for a tool, an app, parity, interop, a standard, or prior art."
 ---
 
 # Known-Solution-First Debugging
@@ -112,6 +112,19 @@ that solves the same problem, then the field's reference. Return with the standa
 and sourced. If the search genuinely finds no standard, that is a finding worth one
 sentence — but it is the outcome of a search, not a substitute for one.
 
+## When the Request Is for a Tool or an App
+
+1. **Search before you build.** Read the documentation of the platform in use, its plugins
+   and the open-source projects that do this. This takes minutes. A custom build takes days,
+   and then somebody must maintain it.
+2. **Answer first with what exists.** Name the tool, its source, how to run it, and which
+   requirements it does not meet. Do not start to build before this answer.
+3. **Use the existing project as the base.** Take it as a dependency, or fork it and extend
+   it. Do not write again what it already does.
+4. **The base is not the deliverable.** The deliverable is each requirement that the user
+   stated, in all messages about it. When the user adds a requirement or corrects one, write
+   the complete list into the new brief, because an agent delivers only what its brief holds.
+
 ## When the Request Asks for Parity or Interop
 
 The words: *parity*, *interop*, *compatibility*, *port*, *drop-in replacement*, or a
@@ -138,6 +151,10 @@ is specific to parity.
    output that only a setting or a data structure of the old implementation produces is not
    a requirement. Plans and tests use the user stories. A test that pins such an output is
    replaced or removed through [[test-guidelines/SKILL|test-guidelines]].
+6. **A defect that the reference does not have** shows that the copy departed from the
+   reference. Compare the two at that behaviour and restore what the copy changed. Do not
+   design a repair, because the reference already has the solution. When you adapt reference
+   code, keep its logic complete and change only the parts that connect it to the new host.
 
 ### Calibration: QuickTeX definition files
 

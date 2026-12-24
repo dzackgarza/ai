@@ -127,7 +127,8 @@ You **MUST** consider the user input before proceeding (if not empty).
 Use this outline only for nonmathematical work outside a bound native research-task run.
 
 Keep the edit loop on one exact case or one small relevant file. Use the repository's
-focused recipe, with a 60-second default process bound and complete saved output.
+focused recipe, as `docs/feedback-loops.md` of the `ai` repository explains, and save the
+complete output.
 Run the red proof once and the post-fix proof once; inspect the first failure before
 changing inputs or rerunning. A file list, regex union, story loop, parallel suite
 fan-out, or repeated flake hunt is a broader campaign and belongs only in an explicit
