@@ -50,7 +50,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-write-tasks")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-write-tasks" {
           json := true,
@@ -59,7 +59,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-write-tasks")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] []
     ] []

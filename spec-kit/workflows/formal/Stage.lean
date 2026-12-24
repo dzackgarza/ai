@@ -1025,8 +1025,8 @@ def replacedByDecomposition (state binding : Json) (feature : String) (plan : Li
     && (text (get asked "task_ids")).splitOn "," == bound
     && get (get (get (get child "step_results") "plan-decomposition") "output") "choice" == .str "decomposed"
 
-def nativeSteps (text : String) : Bool :=
-  ((text.splitOn "git-stage.py").drop 1).any fun tail =>
+def stageCalls (mark text : String) : Bool :=
+  ((text.splitOn mark).drop 1).any fun tail =>
     let chars := if tail.toList.head? == some (Char.ofNat 34) then tail.toList.drop 1 else tail.toList
     let gap := chars.takeWhile space
     let rest := String.ofList (chars.drop gap.length)
@@ -1034,6 +1034,9 @@ def nativeSteps (text : String) : Bool :=
       match after name rest with
       | some more => more.toList.head?.all (!wordy ·)
       | none => false
+
+def nativeSteps (text : String) : Bool :=
+  stageCalls "git-stage.py" text || stageCalls ("bin/flow" ++ String.singleton (Char.ofNat 34) ++ " stage") text
 
 def requireMainPreflight (run attempted : String) : IO Unit := do
   let branch := strip (← quietly ["symbolic-ref", "--short", "HEAD"]).stdout

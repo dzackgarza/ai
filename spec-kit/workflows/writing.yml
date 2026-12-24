@@ -95,7 +95,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: guard-commission-write
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
   - id: write
     type: gate
     verdict_input: write_result
@@ -119,7 +119,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-commit-write
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
     - id: git-push-write
       type: shell
       strict: true
@@ -128,7 +128,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-push-write
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
   - id: compare
     type: gate
     verdict_input: compare_result
@@ -174,7 +174,7 @@ steps:
         env:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
           SPECKIT_GIT_STEP: git-commit-independent-review
-        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
       - id: git-push-independent-review
         type: shell
         strict: true
@@ -183,7 +183,7 @@ steps:
         env:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
           SPECKIT_GIT_STEP: git-push-independent-review
-        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
   - id: deliver-if-aligned
     type: if
     condition: '{{ steps.compare.output.choice == ''converged'' and (steps.independent-review.output.choice == ''aligned''

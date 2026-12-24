@@ -220,7 +220,7 @@ steps:
         output_format: json
         env:
           SPECKIT_PREPARE_RUN: '{{ context.run_id }}'
-        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" prepare-focused
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage prepare-focused'
     id: reproduce-loop
     type: do-while
     condition: '{{ steps.reproduce.output.choice == ''prepare_focused'' }}'
@@ -236,7 +236,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-commit-reproduce
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
     - id: git-push-reproduce
       type: shell
       strict: true
@@ -245,7 +245,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-push-reproduce
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
 - id: product-development
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -372,7 +372,7 @@ steps:
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-commit-specify
-            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
           - id: git-push-specify
             type: shell
             strict: true
@@ -381,7 +381,7 @@ steps:
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-push-specify
-            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
       - id: revise-existing-spec
         type: if
         condition: '{{ steps.intake.output.choice == ''revise'' or steps.intake.output.choice == ''plan'' or steps.intake.output.choice
@@ -429,7 +429,7 @@ steps:
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-commit-revise-spec
-            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
           - id: git-push-revise-spec
             type: shell
             strict: true
@@ -438,7 +438,7 @@ steps:
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-push-revise-spec
-            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
       - id: repair-contract
         type: if
         condition: '{{ steps.intake.output.choice == ''bug'' }}'
@@ -470,7 +470,7 @@ steps:
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-commit-plan-repair
-            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
           - id: git-push-plan-repair
             type: shell
             strict: true
@@ -479,7 +479,7 @@ steps:
             env:
               SPECKIT_GIT_RUN: '{{ context.run_id }}'
               SPECKIT_GIT_STEP: git-push-plan-repair
-            run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+            run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
       - id: review-specification
         type: gate
         verdict_input: specification_review_result
@@ -601,7 +601,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-commit-plan
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
     - id: git-push-plan
       type: shell
       strict: true
@@ -610,7 +610,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-push-plan
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
 - id: review-requirements
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -642,7 +642,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-commit-checklist
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
     - id: git-push-checklist
       type: shell
       strict: true
@@ -651,7 +651,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-push-checklist
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
 - id: prepare-tasks
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -696,7 +696,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-commit-tasks
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
     - id: git-push-tasks
       type: shell
       strict: true
@@ -705,7 +705,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-push-tasks
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
 - id: feature-analysis
   type: if
   condition: '{{ steps.intake.output.choice == ''feature'' or steps.intake.output.choice == ''revise'' or steps.intake.output.choice
@@ -778,7 +778,7 @@ steps:
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
             SPECKIT_GIT_STEP: git-commit-repair-artifacts
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
         - id: git-push-repair-artifacts
           type: shell
           strict: true
@@ -787,7 +787,7 @@ steps:
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
             SPECKIT_GIT_STEP: git-push-repair-artifacts
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
     id: analysis-loop
     type: do-while
     condition: '{{ steps.analyze.output.choice == ''repair'' }}'
@@ -816,7 +816,7 @@ steps:
     output_format: json
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" validate-tasks
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage validate-tasks'
 - id: research-framing
   type: if
   condition: '{{ steps.intake.output.choice == ''research'' }}'
@@ -846,7 +846,7 @@ steps:
         env:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
           SPECKIT_GIT_STEP: guard-commission-execute
-        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
       - id: execute
         type: gate
         verdict_input: execute_result
@@ -932,7 +932,7 @@ steps:
           output_format: json
           env:
             SPECKIT_PREPARE_RUN: '{{ context.run_id }}'
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" prepare-focused
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage prepare-focused'
       - id: git-after-execute
         type: if
         condition: '{{ steps.execute.output.choice == ''task_done'' or steps.execute.output.choice == ''executed''
@@ -946,7 +946,7 @@ steps:
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
             SPECKIT_GIT_STEP: git-commit-execute
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
         - id: git-push-execute
           type: shell
           strict: true
@@ -955,7 +955,7 @@ steps:
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
             SPECKIT_GIT_STEP: git-push-execute
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
       - id: pause-after-unit
         type: if
         condition: '{{ steps.execute.output.choice == ''task_done'' }}'
@@ -1018,7 +1018,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: guard-commission-converge
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
     - id: converge
       type: gate
       verdict_input: converge_result
@@ -1094,7 +1094,7 @@ steps:
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
             SPECKIT_GIT_STEP: git-commit-audit-contribution
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
         - id: git-push-audit-contribution
           type: shell
           strict: true
@@ -1103,7 +1103,7 @@ steps:
           env:
             SPECKIT_GIT_RUN: '{{ context.run_id }}'
             SPECKIT_GIT_STEP: git-push-audit-contribution
-          run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+          run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
         - id: install-delivered
           type: shell
           strict: true
@@ -1122,7 +1122,7 @@ steps:
         env:
           SPECKIT_GIT_RUN: '{{ context.run_id }}'
           SPECKIT_GIT_STEP: guard-commission-deliver
-        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
       - id: deliver
         type: gate
         verdict_input: deliver_result

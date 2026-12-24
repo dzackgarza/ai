@@ -70,7 +70,7 @@ def workflow : Workflow := {
             env := [
               ("SPECKIT_PREPARE_RUN", "{{ context.run_id }}")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" prepare-focused"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage prepare-focused"
           }
         ] []
       ],
@@ -81,7 +81,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-reproduce")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-reproduce" {
           json := true,
@@ -90,7 +90,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-reproduce")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] []
     ] [],
@@ -126,7 +126,7 @@ def workflow : Workflow := {
                   ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                   ("SPECKIT_GIT_STEP", "git-commit-specify")
                 ],
-                run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
               },
               .shell "git-push-specify" {
                 json := true,
@@ -135,7 +135,7 @@ def workflow : Workflow := {
                   ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                   ("SPECKIT_GIT_STEP", "git-push-specify")
                 ],
-                run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
               }
             ] []
           ] [],
@@ -153,7 +153,7 @@ def workflow : Workflow := {
                   ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                   ("SPECKIT_GIT_STEP", "git-commit-revise-spec")
                 ],
-                run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
               },
               .shell "git-push-revise-spec" {
                 json := true,
@@ -162,7 +162,7 @@ def workflow : Workflow := {
                   ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                   ("SPECKIT_GIT_STEP", "git-push-revise-spec")
                 ],
-                run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
               }
             ] []
           ] [],
@@ -179,7 +179,7 @@ def workflow : Workflow := {
                   ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                   ("SPECKIT_GIT_STEP", "git-commit-plan-repair")
                 ],
-                run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
               },
               .shell "git-push-plan-repair" {
                 json := true,
@@ -188,7 +188,7 @@ def workflow : Workflow := {
                   ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                   ("SPECKIT_GIT_STEP", "git-push-plan-repair")
                 ],
-                run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+                run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
               }
             ] []
           ] [],
@@ -229,7 +229,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-plan")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-plan" {
           json := true,
@@ -238,7 +238,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-plan")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] []
     ] [],
@@ -255,7 +255,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-checklist")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-checklist" {
           json := true,
@@ -264,7 +264,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-checklist")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] []
     ] [],
@@ -281,7 +281,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-tasks")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-tasks" {
           json := true,
@@ -290,7 +290,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-tasks")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] []
     ] [],
@@ -315,7 +315,7 @@ def workflow : Workflow := {
                 ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                 ("SPECKIT_GIT_STEP", "git-commit-repair-artifacts")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
             },
             .shell "git-push-repair-artifacts" {
               json := true,
@@ -324,7 +324,7 @@ def workflow : Workflow := {
                 ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                 ("SPECKIT_GIT_STEP", "git-push-repair-artifacts")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
             }
           ] []
         ] []
@@ -341,7 +341,7 @@ def workflow : Workflow := {
         env := [
           ("SPECKIT_GIT_RUN", "{{ context.run_id }}")
         ],
-        run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" validate-tasks"
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage validate-tasks"
       }
     ] [],
     .branch "research-framing" (condition! "{{ steps.intake.output.choice == 'research' }}") [
@@ -361,7 +361,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "guard-commission-execute")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
           },
           .gate "execute" {
             verdict := "execute_result",
@@ -377,7 +377,7 @@ def workflow : Workflow := {
               env := [
                 ("SPECKIT_PREPARE_RUN", "{{ context.run_id }}")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" prepare-focused"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage prepare-focused"
             }
           ] [],
           .branch "git-after-execute" (condition! "{{ steps.execute.output.choice == 'task_done' or steps.execute.output.choice == 'executed' }}") [
@@ -388,7 +388,7 @@ def workflow : Workflow := {
                 ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                 ("SPECKIT_GIT_STEP", "git-commit-execute")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
             },
             .shell "git-push-execute" {
               json := true,
@@ -397,7 +397,7 @@ def workflow : Workflow := {
                 ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                 ("SPECKIT_GIT_STEP", "git-push-execute")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
             }
           ] [],
           .branch "pause-after-unit" (condition! "{{ steps.execute.output.choice == 'task_done' }}") [
@@ -426,7 +426,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "guard-commission-converge")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
         },
         .gate "converge" {
           verdict := "converge_result",
@@ -450,7 +450,7 @@ def workflow : Workflow := {
                 ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                 ("SPECKIT_GIT_STEP", "git-commit-audit-contribution")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
             },
             .shell "git-push-audit-contribution" {
               json := true,
@@ -459,7 +459,7 @@ def workflow : Workflow := {
                 ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
                 ("SPECKIT_GIT_STEP", "git-push-audit-contribution")
               ],
-              run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+              run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
             },
             .shell "install-delivered" {
               timeout := some 7200,
@@ -475,7 +475,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "guard-commission-deliver")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
           },
           .gate "deliver" {
             verdict := "deliver_result",

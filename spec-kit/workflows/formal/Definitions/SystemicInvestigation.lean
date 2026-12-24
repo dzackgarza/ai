@@ -36,7 +36,7 @@ def workflow : Workflow := {
           env := [
             ("SPECKIT_PREPARE_RUN", "{{ context.run_id }}")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" prepare-focused"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage prepare-focused"
         }
       ] []
     ],
@@ -109,7 +109,7 @@ def workflow : Workflow := {
             env := [
               ("SPECKIT_PREPARE_RUN", "{{ context.run_id }}")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" prepare-focused"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage prepare-focused"
           }
         ] []
       ],

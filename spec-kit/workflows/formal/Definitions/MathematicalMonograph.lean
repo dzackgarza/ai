@@ -39,7 +39,7 @@ def workflow : Workflow := {
           ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
           ("SPECKIT_GIT_STEP", "guard-commission-develop-subject")
         ],
-        run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
       },
       .gate "develop-subject" {
         verdict := "develop_subject_result",
@@ -54,7 +54,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-develop-subject")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-develop-subject" {
           json := true,
@@ -63,7 +63,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-develop-subject")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] [],
       .gate "check-monograph" {
@@ -88,7 +88,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "git-commit-independent-review")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
           },
           .shell "git-push-independent-review" {
             json := true,
@@ -97,7 +97,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "git-push-independent-review")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
           }
         ] []
       ] [],

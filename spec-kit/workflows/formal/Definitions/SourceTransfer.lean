@@ -45,7 +45,7 @@ def workflow : Workflow := {
           ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
           ("SPECKIT_GIT_STEP", "guard-commission-transfer")
         ],
-        run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
       },
       .gate "transfer" {
         verdict := "transfer_result",
@@ -60,7 +60,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-commit-transfer")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
         },
         .shell "git-push-transfer" {
           json := true,
@@ -69,7 +69,7 @@ def workflow : Workflow := {
             ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
             ("SPECKIT_GIT_STEP", "git-push-transfer")
           ],
-          run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
         }
       ] [],
       .gate "compare-source" {
@@ -94,7 +94,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "git-commit-independent-review")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" commit"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
           },
           .shell "git-push-independent-review" {
             json := true,
@@ -103,7 +103,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "git-push-independent-review")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" push"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
           }
         ] []
       ] [],

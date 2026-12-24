@@ -127,9 +127,11 @@ Acceptance for each program of phase 5:
 
 ## Git stage port
 
-`Stage.lean` (`flow stage OPERATION`) is the Git stage program: the two Git guards, the commission guard, `bind`, `assign`, `admit-unit`, `validate-tasks`, `prepare-focused`, `stage-unit`, `commit` and `push` with the merge of the remote `main` and the replacement of a refused unit commit. `git-stage.py` only starts it, because frozen runs and the Git hooks name that path. `speckit-flow` starts `flow stage` for `bind`, `assign`, `admit-unit` and `stage-unit`, and reads the remote slug, the derived issue, the commission match, the task documents, the box marks and the returned unit through `flow stage read NAME` until its own port. `assign` takes the reading `assignment` of `itree_records.py` (slug, issue tree, pending closing pull requests, first ready work unit); that adapter stays Python because the itree library is Python.
+`Stage.lean` (`flow stage OPERATION`) is the Git stage program: the two Git guards, the commission guard, `bind`, `assign`, `admit-unit`, `validate-tasks`, `prepare-focused`, `stage-unit`, `commit` and `push` with the merge of the remote `main` and the replacement of a refused unit commit. `git-stage.py` only starts it, because frozen runs and the Git hooks name that path. `flow speckit` starts `flow stage` for `bind`, `assign`, `admit-unit` and `stage-unit`, and reads the task documents of another repository through `flow stage read task-documents`. `assign` takes the reading `assignment` of `itree_records.py` (slug, issue tree, pending closing pull requests, first ready work unit); that adapter stays Python because the itree library is Python.
 
 Proved in `Stage.lean`: a commission that admits a claim is pending, names the claimed workflow and this checkout, and has the delivery of this checkout (`admits_pending`, `admits_here`, `admits_delivery`); an accepted plan holds no milestone above 48 hours (`milestones_bounded`); a commit that passes the guards without a run and without the trivial declaration changes workflow definitions only (`ownPaths_definitions`).
+
+The definitions call `"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage OPERATION`. `git-stage.py` stays only as the path that frozen runs name (Frozen runs); `Stage.nativeSteps` reads both forms in a frozen definition.
 
 ## speckit-flow port
 

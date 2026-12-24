@@ -99,7 +99,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: git-commit-observe
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
   - id: git-push-observe
     type: shell
     strict: true
@@ -108,7 +108,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: git-push-observe
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
   - id: observations
     type: shell
     strict: true
@@ -153,7 +153,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: git-commit-diagnose
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
   - id: git-push-diagnose
     type: shell
     strict: true
@@ -162,7 +162,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: git-push-diagnose
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
   - id: objective
     type: shell
     strict: true
@@ -213,7 +213,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: git-commit-plan
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
   - id: git-push-plan
     type: shell
     strict: true
@@ -222,7 +222,7 @@ steps:
     env:
       SPECKIT_GIT_RUN: '{{ context.run_id }}'
       SPECKIT_GIT_STEP: git-push-plan
-    run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
   - id: proposal
     type: shell
     strict: true
@@ -285,7 +285,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: guard-commission-implement
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" guard-commission
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage guard-commission'
     - id: implement
       type: gate
       verdict_input: implement_result
@@ -389,7 +389,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-commit-evaluate
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" commit
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage commit'
     - id: git-push-evaluate
       type: shell
       strict: true
@@ -398,7 +398,7 @@ steps:
       env:
         SPECKIT_GIT_RUN: '{{ context.run_id }}'
         SPECKIT_GIT_STEP: git-push-evaluate
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" push
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage push'
     - id: comparison
       type: shell
       strict: true

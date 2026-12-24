@@ -59,7 +59,7 @@ steps:
       output_format: json
       env:
         SPECKIT_PREPARE_RUN: '{{ context.run_id }}'
-      run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" prepare-focused
+      run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage prepare-focused'
   id: intake-loop
   type: do-while
   condition: '{{ steps.intake.output.choice == ''prepare_focused'' }}'
@@ -146,7 +146,7 @@ steps:
         output_format: json
         env:
           SPECKIT_PREPARE_RUN: '{{ context.run_id }}'
-        run: python3 "$SPECKIT_WORKFLOW_DIR/git-stage.py" prepare-focused
+        run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" stage prepare-focused'
     id: isolate-loop
     type: do-while
     condition: '{{ steps.isolate-root-cause.output.choice == ''prepare_focused'' }}'

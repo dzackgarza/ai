@@ -104,7 +104,7 @@ def workflow : Workflow := {
           ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
           ("SPECKIT_GIT_STEP", "guard-commission-scout")
         ],
-        run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+        run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
       },
       .gate "scout" {
         verdict := "scout_result",
@@ -445,7 +445,7 @@ def workflow : Workflow := {
               ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
               ("SPECKIT_GIT_STEP", "guard-commission-execute-task")
             ],
-            run := "python3 \"$SPECKIT_WORKFLOW_DIR/git-stage.py\" guard-commission"
+            run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage guard-commission"
           },
           .gate "execute-task" {
             verdict := "execute_task_result",
