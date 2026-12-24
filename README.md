@@ -93,17 +93,25 @@ In Codex, use `/hooks` to review and trust the user `Stop` handlers for
 for `just-privacy.py`. The latter checks direct shell calls against the selected
 justfile. Git hooks and public recipes can invoke their private helpers.
 
-[command-limit.py](hooks/command-limit.py) limits how long an agent's shell command
-can run. It is a process outside the model. A `SessionStart` hook starts one for each
-Claude Code process, and it stops with that process. The limit applies to foreground
-and background commands of the main agent and of its subagents, and to the processes
-that a command leaves behind. At the limit, the process writes a message to the
-command's error output and ends the whole session of that command. The message tells
-the agent to use a smaller specimen or a different method.
-[command-limit.json](hooks/command-limit.json) holds the limit in seconds, the message,
-and the toolchain and dependency builds that have a longer limit. Start such a build
-in the background as `hooks/command-limit.py build <command>`. The process reads this
-file when it starts.
+[command-limit.sh](hooks/command-limit.sh) limits how long an agent's shell command
+can run. A `SessionStart` hook copies it to the file that Claude Code names in
+[`CLAUDE_ENV_FILE`](https://code.claude.com/docs/en/hooks#persist-environment-variables).
+Claude Code runs the content of that file before each shell command, in the same
+shell. The script starts a timer in the command's process group and does not change
+the command. The limit applies to foreground, background and monitored commands of the
+main agent and of its subagents, and to the processes that a command leaves behind.
+At the limit, the timer writes a message to the command's error output and ends the
+process group. The message tells the agent to use a smaller specimen or a different
+method. The timer writes no message when it ends only processes that a finished command
+left behind.
+
+Claude Code has its own limits: 10 minutes in the foreground, and in cloud sessions
+30 minutes to 2 hours in the background. Its settings can raise these limits but not
+lower them. The hook lowers the background limit to the foreground limit.
+
+The start of the script holds the limits in seconds and the toolchain and dependency
+builds that have the longer limit. Start such a build in the background as
+`long_build <command>`.
 
 A project's cloud threads do not run the hooks of a repository's
 `.claude/settings.json`. They load the plugins of the claude.ai account. This
@@ -114,20 +122,10 @@ start after that load the plugin. In a terminal, the equivalent command is
 `/plugin install command-limit --marketplace dzackgarza/ai`. No cloud thread has run
 this hook yet.
 
-Without the plugin, an agent in a cloud container starts the limit with one command.
-The limit then applies to each later command in that container and to commands that
-already run. Run it again when the container is rebuilt; a second start in the same
-container does nothing:
-
-```bash
-[ -d ~/.cache/ai-hooks ] || git clone --quiet --depth 1 https://github.com/dzackgarza/ai ~/.cache/ai-hooks
-python3 ~/.cache/ai-hooks/hooks/command-limit.py
-```
-
 In a cloud container the limit also ends commands that `setsid` detached. On a
 personal machine it does not, because a desktop program that an agent opened looks
-the same. The limit does not apply to Codex commands. `just test-command-limit` runs
-the tests.
+the same. The limit does not apply to Codex commands, or to commands that a hook or an
+MCP server starts. `just test-command-limit` runs the tests.
 
 Edit the Stop hook clauses and prompts in [unfinished-work.json](hooks/unfinished-work.json)
 and [process-narration.json](hooks/process-narration.json). Claude Code and Codex

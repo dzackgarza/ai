@@ -11,7 +11,7 @@ if uv is None:
     raise SystemExit("Install uv before registering the Just hook.")
 command = shlex.join([uv, "run", "--locked", "--script", str(script)])
 stop_command = shlex.join(["python3", str(script.with_name("unfinished-work.py"))])
-limit_command = shlex.join(["python3", str(script.with_name("command-limit.py"))])
+limit_command = f'cat {shlex.quote(str(script.with_name("command-limit.sh")))} > "$CLAUDE_ENV_FILE"'
 narration_command = shlex.join(["python3", str(script.with_name("process-narration.py"))])
 for relative, event, matcher, hook_command in (
     (".claude/settings.json", "PreToolUse", "Bash", command),
