@@ -157,6 +157,11 @@ def read (fleet : Json) : IO (List Lane) := do
     ⟨project, checkout, text (get lane "run_id"), text (get lane "workflow"),
       text (get lane "state"), text (get lane "work_unit"), text (get lane "step"), updated⟩
 
+/-- The projects whose runs both snapshots hold. A query that failed left no list, and that is no change. -/
+def readTwice (before after : Json) : List String :=
+  (entries before).filterMap fun (project, record) =>
+    if get record "lanes" != .null && get (get after project) "lanes" != .null then some project else none
+
 def row (property : String) (lane : Lane) : Json := (toJson lane).setObjVal! "property" (.str property)
 
 def cycleStall (cycle : String) (before after : List Lane) (account : Json) : List Json :=
