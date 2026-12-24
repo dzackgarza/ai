@@ -186,6 +186,14 @@ class OpenUnitsCutTest(unittest.TestCase):
                  for name, file in {"frame": "Frame", "two_mono": "TwoMono", "zero_again": "ZeroAgain"}.items()}
         self.assertEqual(named, {"frame": False, "two_mono": True, "zero_again": False})
 
+        record.write_text(record.read_text().replace(LATER, LATER.replace("the file of T001", "the definitions")))
+        text = (self.root / "fields.toml").read_text()
+        (self.root / "fields.toml").write_text(
+            'imports = ["LeanCategories.Doubling.Basic", "LeanCategories.Doubling.DoubleMono"]\n' + text)
+        again = json.loads(self.run_in(
+            sys.executable, str(PROGRAM), "specs/001-doubling/records/v1.md", "T005", "--fields", "fields.toml"))
+        self.assertEqual(again["files"], files)
+
     def test_a_section_of_the_interface_with_a_namespace_and_a_name_that_main_has(self) -> None:
         record = self.feature / "records/v1.md"
         said = record.read_text().replace("Doubling.lean, L", "Start.lean, L").replace(

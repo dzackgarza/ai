@@ -441,8 +441,10 @@ def cut(record: Path, owner: str, fields: dict, limit: int, write: bool) -> dict
             d.text = re.sub(rf" := by\n  {GAP}$", "", d.text) + (" " if body.startswith(("where", "|")) else " := ") + body
             d.open = GAP in body
     before = [p for t in re.findall(r"the file of (T\d+)", plain(section)) for p in known_of(record, t, known)]
-    ctx["parts"] = [p.removesuffix(".lean").replace("/", ".") for p in before if not p.endswith("/Basic.lean")]
-    ctx["fixed"] = [*dict.fromkeys([*ctx["imports"], *(p.removesuffix(".lean").replace("/", ".") for p in before if p.endswith("/Basic.lean"))])]
+    units = {p.removesuffix(".lean").replace("/", ".") for p in known}
+    ctx["parts"] = [*dict.fromkeys([p.removesuffix(".lean").replace("/", ".") for p in before if not p.endswith("/Basic.lean")]
+        + [m for m in ctx["imports"] if m in units])]
+    ctx["fixed"] = [*dict.fromkeys([*(m for m in ctx["imports"] if m not in units), *(p.removesuffix(".lean").replace("/", ".") for p in before if p.endswith("/Basic.lean"))])]
     ctx["imports"] = ctx["fixed"] + ctx["parts"]
     try:
         for path, text in made.items():
@@ -547,7 +549,7 @@ Budget: {fields.get("budget", "1h")}
     for path in files:
         status, output = lean(["lake", "build", "-q", path.removesuffix(".lean").replace("/", ".")])
         if status or re.search(rf"^warning: {re.escape(path)}:(?!.*(declaration uses|sorry))", output, re.MULTILINE):
-            refused[path] = output[-1500:]
+            refused[path] = output[max(output.find("error: "), 0) :][:1500]
     left = {d.key: d.reason for d in every if d.reason}
     if write and not refused:
         target = next(p for p in re.findall(r"[\w/]+\.lean", re.search(r"(?m)^Paths: (.*)$", section)[1]) if not p.endswith("All.lean"))
