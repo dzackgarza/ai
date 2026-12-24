@@ -1,0 +1,80 @@
+"""A register, a clerk and a reviewer for one test, with a key of its own.
+
+The program under test is `flow-fixture`: the same modules as `flow`, with the register and the key
+of the directory in CLERK_FIXTURE. The published program has no such choice.
+"""
+
+import json
+import os
+import subprocess
+from pathlib import Path
+
+FORMAL = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal"
+BINARY = FORMAL / ".lake/build/bin/flow-fixture"
+
+REVIEWER = """#!/usr/bin/env python3
+import json, pathlib, subprocess, sys
+place = pathlib.Path(__file__).parent
+number = int(sys.argv[1])
+entry = json.loads((place / f"register/entries/{number:06}.json").read_text())
+wanted = json.loads((place / "answer.json").read_text())
+form = {"request": number}
+if wanted.get("unfinished"):
+    form["unfinished"] = wanted["unfinished"]
+else:
+    form["reviewer"] = {"model": "fixture", "started": "2026-01-01T00:00:00Z", "ended": "2026-01-01T00:01:00Z",
+        "transcript": "0" * 64, "prompt": "0" * 64}
+    form["answer"] = wanted.get("answer") or {"policies": [
+        {"policy": name, "result": "fail", "evidence": ["Local fixture source"], "finding": "Fixture correction"}
+        if name == wanted.get("failed") else
+        {"policy": name, "result": "pass", "evidence": ["Local fixture source"]}
+        for name in entry["subject"]["policies"]]}
+    if wanted.get("publication"):
+        form["answer"]["publication"] = wanted["publication"]
+done = subprocess.run([BINARY, "fixture", "reviewer", "review"], input=json.dumps(form), text=True)
+sys.exit(done.returncode)
+"""
+
+
+def build():
+    subprocess.run(["lake", "build", "flow-fixture"], cwd=FORMAL, check=True, capture_output=True)
+
+
+def establish(place):
+    """Make the register under `place` and return the environment that selects it."""
+    place = Path(place)
+    for name in ("register/entries", "register/files", "home/.gnupg", "github/dzackgarza"):
+        (place / name).mkdir(parents=True)
+    keyring = place / "home/.gnupg"
+    keyring.chmod(0o700)
+    gpg = ["gpg", "--homedir", str(keyring), "--batch", "--quiet"]
+    subprocess.run(
+        [*gpg, "--passphrase", "", "--quick-gen-key", "Fixture clerk", "ed25519", "sign", "never"],
+        check=True,
+        capture_output=True,
+    )
+    exported = subprocess.run([*gpg, "--armor", "--export"], check=True, capture_output=True, text=True)
+    (place / "key.asc").write_text(exported.stdout)
+    reviewer = place / "reviewer"
+    reviewer.write_text(REVIEWER.replace("BINARY", repr(str(BINARY))))
+    reviewer.chmod(0o755)
+    return {"CLERK_FIXTURE": str(place)}
+
+
+def answer(place, **wanted):
+    (Path(place) / "answer.json").write_text(json.dumps(wanted))
+
+
+def file(place, role, form, body, env=None):
+    return subprocess.run(
+        [str(BINARY), "fixture", role, form],
+        input=body if isinstance(body, str) else json.dumps(body),
+        env={**os.environ, **(env or {}), "CLERK_FIXTURE": str(place)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+def entries(place):
+    return [json.loads(path.read_text()) for path in sorted((Path(place) / "register/entries").glob("*.json"))]

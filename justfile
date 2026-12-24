@@ -813,7 +813,7 @@ _install-specify-cli:
 install-speckit-flow:
     #!/usr/bin/env bash
     set -euo pipefail
-    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow)
+    (cd "{{ justfile_directory() }}/spec-kit/workflows/formal" && lake build flow flow-fixture)
     "{{ justfile_directory() }}/spec-kit/workflows/formal/.lake/build/bin/flow" workflows verify "{{ justfile_directory() }}"
     mkdir -p "{{ home }}/.local/bin"
     ln -snf "{{ repo }}/scripts/speckit-flow" "{{ home }}/.local/bin/speckit-flow"

@@ -2219,6 +2219,9 @@ def execute (operation : String) : IO Unit := do
     if implementation.contains claim.workflow then
       discard <| requireCommission false claim s!"native Git checkpoint {step} for {run}"
   let trailers := s!"\n\nSpec-Kit-Run: {run}\nSpec-Kit-Step: {step}\n"
+  if operation == "commit" && ["audit-contribution", "independent-review"].contains (suffix step) then
+    IO.println (dumps (Json.mkObj [("commit", .null)]))
+    return
   if operation == "commit" then
     let file := runs / run / "commit-message.txt"
     if (step.splitOn ":").contains "git-commit-execute" && hasTaskList state then

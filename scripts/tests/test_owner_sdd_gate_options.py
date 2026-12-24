@@ -9,6 +9,8 @@ import time
 from intake_fixture import observations, observe_route
 from pathlib import Path
 
+import clerk_fixture
+
 from test_task_bound_commits import fixture_commission, task_document, with_milestone
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -38,7 +40,7 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         self.workspace = workspace
 
-    def test_convergence_reaches_audit_gate_without_codex_cli(self):
+    def reach_audit_gate(self):
         tools = self.workspace / "native-tools"
         tools.mkdir()
         for name in ("speckit-flow", "specify", "uv", "python3", "git", "sh", "bash", "sha256sum", "date"):
@@ -104,8 +106,120 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("audit-contribution", state["gate"]["step_id"].split(":"), state)
         self.assertEqual(
             set(state["gate"]["options"]),
-            {"aligned", "findings_applied", "tasks_appended", "reject"},
+            {"aligned", "tasks_appended", "reject"},
         )
+        return env, state
+
+    def test_convergence_reaches_audit_gate_without_codex_cli(self):
+        self.reach_audit_gate()
+
+    def test_the_contribution_gate_reads_only_the_register(self):
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        env = {**os.environ, **clerk_fixture.establish(place / "c"), "SPECIFY_INIT_DIR": str(self.workspace)}
+        bare = place / "c/github/dzackgarza/fixture"
+
+        def git(*arguments):
+            identity = ["-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid"]
+            return subprocess.run(
+                ["git", *identity, *arguments], cwd=self.workspace, check=True, capture_output=True, text=True
+            ).stdout.strip()
+
+        def commit(content):
+            (self.workspace / "a.txt").write_text(content)
+            git("add", "a.txt")
+            git("commit", "-qm", content)
+
+        def flow(*arguments):
+            return subprocess.run(
+                [clerk_fixture.BINARY, "speckit", *arguments],
+                cwd=self.workspace, env=env, capture_output=True, text=True, timeout=60,
+            )
+
+        def answer(verdict, status):
+            clerk_fixture.answer(place / "c", answer={
+                "verdict": verdict, "findings": [], "requirements": [
+                    {"requirement": "a.txt is corrected", "source": "issue", "status": status, "path": "a.txt"}
+                ],
+            })
+
+        subprocess.run(["git", "init", "-q", "--bare", bare], check=True)
+        (self.workspace / ".git/info/exclude").write_text(".specify/\nnative-tools/\n")
+        git("config", "core.hooksPath", ".git/hooks")
+        subprocess.run(
+            ["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+             "commit", "-q", "--allow-empty", "-m", "Before"],
+            cwd=self.workspace, check=True,
+            env={**os.environ, "GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"},
+        )
+        _, state = self.reach_audit_gate()
+        git("remote", "add", "origin", "https://github.com/dzackgarza/fixture")
+        run, occurrence = state["run_id"], state["occurrence_id"]
+        commit("first")
+
+        typed = flow("advance", run, occurrence, "aligned")
+        self.assertNotEqual(typed.returncode, 0)
+        self.assertIn(f"speckit-flow review {run}", typed.stderr)
+        self.assertNotEqual(flow("advance", run, occurrence, "findings_applied").returncode, 0)
+
+        answer("aligned", "met")
+        local = flow("review", run)
+        self.assertNotEqual(local.returncode, 0)
+        self.assertIn("Push the branch", local.stderr)
+
+        answer("aligned", "unmet")
+        git("push", "-q", str(bare), "HEAD:refs/heads/work")
+        adverse = flow("review", run)
+        self.assertEqual(adverse.returncode, 0, adverse.stderr)
+        self.assertEqual(json.loads(adverse.stdout)["outcome"], "adverse")
+        refused = flow("advance", run, occurrence, "aligned")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("was adverse", refused.stderr)
+
+        answer("aligned", "met")
+        self.assertEqual(json.loads(flow("review", run).stdout)["outcome"], "adverse")
+
+        commit("second")
+        git("push", "-q", str(bare), "HEAD:refs/heads/work")
+        accepted = flow("review", run)
+        self.assertEqual(json.loads(accepted.stdout)["outcome"], "aligned", accepted.stderr)
+        self.assertEqual(clerk_fixture.entries(place / "c")[2]["earlier"], [1])
+
+        commit("third")
+        later = flow("advance", run, occurrence, "aligned")
+        self.assertNotEqual(later.returncode, 0)
+        self.assertIn("no review of the present contribution", later.stderr)
+        git("reset", "-q", "--hard", "HEAD^")
+
+        (self.workspace / "a.txt").write_text("staged")
+        git("add", "a.txt")
+        staged = flow("advance", run, occurrence, "aligned")
+        self.assertIn("did not read", staged.stderr)
+        git("reset", "-q", "--hard")
+
+        done = flow("advance", run, occurrence, "aligned")
+        reached = json.loads(done.stdout)["current_step_id"]
+        self.assertEqual(reached, "git-push-audit-contribution", done.stdout + done.stderr)
+
+        def publish():
+            step = {"SPECKIT_GIT_RUN": run, "SPECKIT_GIT_STEP": "git-push-audit-contribution"}
+            return subprocess.run(
+                [clerk_fixture.BINARY, "stage", "push"],
+                cwd=self.workspace, env={**env, **step}, capture_output=True, text=True, timeout=60,
+            )
+
+        self.assertEqual(publish().returncode, 0)
+        commit("fourth")
+        unread = publish()
+        self.assertNotEqual(unread.returncode, 0)
+        self.assertIn("no review of the present contribution", unread.stderr)
+        git("reset", "-q", "--hard", "HEAD^")
+
+        entry = place / "c/register/entries/000002.json"
+        entry.write_text(entry.read_text().replace('"adverse"', '"aligned"'))
+        for edited in (flow("review", run), publish()):
+            self.assertNotEqual(edited.returncode, 0)
+            self.assertIn("no gate reads this register", edited.stderr)
 
     def test_exhausted_writing_run_requires_linked_successor(self):
         for workflow, preamble in (

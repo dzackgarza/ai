@@ -119,7 +119,6 @@ steps:
           REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
           REVIEW_ROLE: task
           REVIEW_RUN_ID: '{{ context.run_id }}'
-          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
           REVIEW_TASKS: '{{ inputs.task_ids }}'
           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
         run: |-
@@ -139,7 +138,6 @@ steps:
           REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
           REVIEW_ROLE: task
           REVIEW_RUN_ID: '{{ context.run_id }}'
-          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
           REVIEW_TASKS: '{{ inputs.task_ids }}'
           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
         run: |-
@@ -243,7 +241,6 @@ steps:
                   REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
                   REVIEW_ROLE: task
                   REVIEW_RUN_ID: '{{ context.run_id }}'
-                  REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                   REVIEW_TASKS: '{{ inputs.task_ids }}'
                   REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                 run: |-
@@ -373,7 +370,6 @@ steps:
                       REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
                       REVIEW_ROLE: task
                       REVIEW_RUN_ID: '{{ context.run_id }}'
-                      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                       REVIEW_TASKS: '{{ inputs.task_ids }}'
                       REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision }}'
                       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
@@ -383,7 +379,7 @@ steps:
                   - id: await-mathematical-delivery-review
                     type: gate
                     verdict_input: await_mathematical_delivery_review_result
-                    message: 'The candidate is frozen at {{ steps.prepare-mathematical-delivery-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-mathematical-delivery-review.output.data.directory }} review:{{ steps.prepare-mathematical-delivery-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it.'
+                    message: 'The candidate is frozen at {{ steps.prepare-mathematical-delivery-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-mathematical-delivery-review.output.data.directory }} review:{{ steps.prepare-mathematical-delivery-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict.'
                     options:
                       - received
                       - reject
@@ -406,7 +402,6 @@ steps:
                       REVIEW_REQUEST_SHA: '{{ steps.prepare-mathematical-delivery-review.output.data.request_sha256 }}'
                       REVIEW_ROLE: task
                       REVIEW_RUN_ID: '{{ context.run_id }}'
-                      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                       REVIEW_TASKS: '{{ inputs.task_ids }}'
                       REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision }}'
                       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
@@ -458,7 +453,6 @@ steps:
               REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
               REVIEW_ROLE: task
               REVIEW_RUN_ID: '{{ context.run_id }}'
-              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
               REVIEW_TASKS: '{{ inputs.task_ids }}'
               REVIEW_WORKFLOW_REVISION: '{{ steps.capture-mathematical-task.output.data.workflow_revision }}'
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
@@ -496,7 +490,6 @@ steps:
           REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
           REVIEW_ROLE: task
           REVIEW_RUN_ID: '{{ context.run_id }}'
-          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
           REVIEW_TASKS: '{{ inputs.task_ids }}'
           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
         run: |-
@@ -516,7 +509,6 @@ steps:
           REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
           REVIEW_ROLE: task
           REVIEW_RUN_ID: '{{ context.run_id }}'
-          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
           REVIEW_TASKS: '{{ inputs.task_ids }}'
           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
         run: |-
@@ -537,7 +529,6 @@ steps:
               REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
               REVIEW_ROLE: task
               REVIEW_RUN_ID: '{{ context.run_id }}'
-              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
               REVIEW_TASKS: '{{ inputs.task_ids }}'
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
             run: |-
@@ -583,7 +574,6 @@ steps:
                       REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
                       REVIEW_ROLE: task
                       REVIEW_RUN_ID: '{{ context.run_id }}'
-                      REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                       REVIEW_TASKS: '{{ inputs.task_ids }}'
                       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                     run: |-
@@ -608,7 +598,6 @@ steps:
                           REVIEW_PREDECESSOR: '{{ inputs.supersedes }}'
                           REVIEW_ROLE: task
                           REVIEW_RUN_ID: '{{ context.run_id }}'
-                          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                           REVIEW_TASKS: '{{ inputs.task_ids }}'
                           REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
                           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
@@ -618,7 +607,7 @@ steps:
                       - id: await-result-review
                         type: gate
                         verdict_input: await_result_review_result
-                        message: 'The candidate is frozen at {{ steps.prepare-result-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-result-review.output.data.directory }} review:{{ steps.prepare-result-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it.'
+                        message: 'The candidate is frozen at {{ steps.prepare-result-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-result-review.output.data.directory }} review:{{ steps.prepare-result-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict.'
                         options:
                           - received
                           - reject
@@ -640,7 +629,6 @@ steps:
                           REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
                           REVIEW_ROLE: task
                           REVIEW_RUN_ID: '{{ context.run_id }}'
-                          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                           REVIEW_TASKS: '{{ inputs.task_ids }}'
                           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                         run: |-
@@ -680,7 +668,6 @@ steps:
                           REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
                           REVIEW_ROLE: task
                           REVIEW_RUN_ID: '{{ context.run_id }}'
-                          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                           REVIEW_TASKS: '{{ inputs.task_ids }}'
                           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                         run: |-
@@ -707,7 +694,6 @@ steps:
                               REVIEW_RESULT_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
                               REVIEW_ROLE: task
                               REVIEW_RUN_ID: '{{ context.run_id }}'
-                              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                               REVIEW_TASKS: '{{ inputs.task_ids }}'
                               REVIEW_WORKFLOW_REVISION: '{{ steps.capture-baseline.output.data.workflow_revision }}'
                               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
@@ -717,7 +703,7 @@ steps:
                           - id: await-delivery-review
                             type: gate
                             verdict_input: await_delivery_review_result
-                            message: 'The candidate is frozen at {{ steps.prepare-delivery-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: speckit-flow start --workflow review --request {{ steps.prepare-delivery-review.output.data.directory }} review:{{ steps.prepare-delivery-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it.'
+                            message: 'The candidate is frozen at {{ steps.prepare-delivery-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: speckit-flow start --workflow review --request {{ steps.prepare-delivery-review.output.data.directory }} review:{{ steps.prepare-delivery-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer''s form policy-review in the clerk''s register; you do not choose the verdict.'
                             options:
                               - received
                               - reject
@@ -739,7 +725,6 @@ steps:
                               REVIEW_REQUEST_SHA: '{{ steps.prepare-delivery-review.output.data.request_sha256 }}'
                               REVIEW_ROLE: task
                               REVIEW_RUN_ID: '{{ context.run_id }}'
-                              REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                               REVIEW_TASKS: '{{ inputs.task_ids }}'
                               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                             run: |-
@@ -781,7 +766,6 @@ steps:
                           REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
                           REVIEW_ROLE: task
                           REVIEW_RUN_ID: '{{ context.run_id }}'
-                          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                           REVIEW_TASKS: '{{ inputs.task_ids }}'
                           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                         run: |-
@@ -809,7 +793,6 @@ steps:
                           REVIEW_REQUEST_SHA: '{{ steps.prepare-result-review.output.data.request_sha256 }}'
                           REVIEW_ROLE: task
                           REVIEW_RUN_ID: '{{ context.run_id }}'
-                          REVIEW_SIGNERS: speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc
                           REVIEW_TASKS: '{{ inputs.task_ids }}'
                           REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                         run: |-

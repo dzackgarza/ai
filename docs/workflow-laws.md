@@ -334,7 +334,7 @@ a new step that breaks a law.
 
 ## What enforces each law today
 
-Read in the definitions and programs at `6bf8f530`. "None" means that only prose states it.
+Read in the definitions and programs of this revision. "None" means that only prose states it.
 The row names the largest known breaches, not all of them. Identifiers belong to the
 [list of invariants](../specs/051-workflow-invariants/invariants.md).
 
@@ -342,22 +342,22 @@ The first five rows are the ones where one typed word, or a file that exists, pa
 
 | Law | Mechanism today | Cheapest route that is accepted |
 | --- | --- | --- |
-| L1, L4 | A research gate reads a verdict file that the review program wrote. The general workflows have none: `speckit-flow advance` records the word that the author types. | `owner-sdd`, `decompose`, `writing`, `source-transfer`, `mathematical-monograph`: type `aligned`. `drive-agent`: write in a file that the review took place. `workflow-design` `evaluate`, `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
-| L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. | An `owner-sdd` author that reports an adverse review gets more work, and one that types `aligned` finishes. Many gates offer no result but success. |
-| L18, L7 | None. Programs observe a few facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write, and no step verifies them. One signature exists, on the receipt of a research assignment; its key is a file that agents can read, and the caller can name the trusted signer. | Write or correct the file by hand: each row of the next table. |
+| L1, L4 | A gate that needs the review of a contribution (`owner-sdd`, `writing`, `source-transfer`, `mathematical-monograph`), the research gates and the causal review read only the [register](review-register.md). The reviewer files the verdict with the clerk. | The other gates record the word that the author types. `owner-sdd` before the implementation, `decompose`: type the accepting word. `drive-agent`: write in a file that the review took place. `workflow-design` `evaluate`, `systemic-investigation` `diagnosis-delivery`: judge the own work complete. |
+| L17 | `decompose`, `task_too_large`, `blocked` and `planning_flaw` are ordinary results. | Many gates offer no result but success. |
+| L18, L7 | Reviews: a user of its own files and signs them, and each reader checks every entry. Programs observe a few other facts themselves: commits, pushes, Lean checks, confirmed messages. Run records are ordinary files that every agent can write. The receipt of a research assignment has a signature, but its key is still a file that agents on the host can read. | Write or correct the file by hand: each row of the next table. |
 | L10 | Program checks behind some gates: Lean comparison, commit, push, published head, receipts. | `research-task`: a file of the right name passes for a falsification or a diagnosis. `coordinate-workstream`: any existing commit or completed run passes as evidence (W6-103). |
-| L8 | None | Leave out the adverse or abandoned review. `research-plan`: answer `retained`, and no review is held (W3-044). |
-| L12 | A research gate refuses an adverse verdict. | `findings_applied`: decide that the correction needs no new review. `owner-sdd` `not_converged`: go on with findings open, and nothing marks the result as not accepted. |
-| L15 | None. The owner grants the exemptions (small tasks, recipes and checks, `findings_applied`). | Decide that the own work qualifies. In most cases nothing records that it did. |
+| L8 | The register keeps each requested review, and the reviewer sees the earlier ones of the same runs. | The other gates: leave out the adverse or abandoned review. `research-plan`: answer `retained`, and no review is held (W3-044). |
+| L12 | A gate that reads the register refuses an adverse verdict. | `owner-sdd` `not_converged`: go on with findings open, and nothing marks the result as not accepted. |
+| L15 | None. The owner grants the exemptions (small tasks, recipes and checks). | Decide that the own work qualifies. In most cases nothing records that it did. |
 | L9 | A research statement is frozen before its proof. Lean fixes the statement that a proof must have. | `owner-sdd`: state the request in words that the finished work meets. |
-| L11 | Research review requests are bound to a digest of the candidate. | The general workflows: change the work after the review. No program compares the two revisions. |
-| L3 | A review run must give its reconstruction before its verdict. | The other workflows accept a verdict word. The author chooses the `trivial` route. |
-| L2 | A review run must have another run identity than the author's. The caller supplies it. | In each workflow with a review, the author starts and briefs the reviewer. A fixed prompt limits what it says. |
+| L11 | A review names the revision that it judged. The gate and the push refuse another one. Research review requests are bound to a digest of the candidate. | The gates that record a typed word: change the work after the review. |
+| L3 | The clerk refuses a review without a source for each requirement, or without evidence for each policy. | The gates that record a typed word. The author chooses the `trivial` route. |
+| L2 | The author cannot act as the reviewer's user, and the reviewer's prompt is fixed. It reads the commits from GitHub and not from the author. | The orchestrator starts the reviewer. At the other gates it also briefs it. |
 | L13 | A run keeps its workflow and its bound task. | Select the route and the exemptions oneself. |
 | L16 | None | Say nothing. No step asks what is missing or doubtful. |
-| L6 | None | Settle a question in messages that the run record does not contain. |
+| L6 | A reviewer from the register gets only the request, the commits and the earlier reviews. | Settle a question in messages that the run record does not contain. |
 | L14 | None | No accepted work is checked a second time. The writer of a workflow definition also judges it. |
-| L5 | None. The submitter of a result is not recorded. A verdict and its receipt can be written by hand (W3-019, W3-020). | Fill in the reviewer's part. No such case is recorded, so this row ranks last. |
+| L5 | An entry of the register names the user that filed it, which `sudo` tells the clerk. | Everywhere else the submitter is not recorded. |
 
 ### The breaches, computed
 
@@ -400,9 +400,9 @@ until there are forms that ask for it. None of them can be read off one gate. Tw
 the reviewer as well: a gate or a result under a new name, declared to state nothing, has an
 `unjudged` row in place of its breach, and a brief can describe a file without naming it.
 
-[Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the first forms, for the supervisor of a
-worker session. It also shows that a workflow can keep every law at once. The build refuses a gate that
-rests on a form until a program takes that form (`Form.taken`). None does yet.
+[Forms.lean](../spec-kit/workflows/formal/Forms.lean) holds the forms. It also shows that a workflow can
+keep every law at once. The build refuses a gate that rests on a form until a program takes that form
+(`Form.taken`). The clerk takes the forms for the review of a contribution and of a research candidate.
 
 ### Records that agents write
 
@@ -413,10 +413,9 @@ nothing relies on may stay files; they are named as notes and no step reads them
 | File or value | Written by, and read by | What has to replace it |
 | --- | --- | --- |
 | The result typed at `speckit-flow advance`, kept in `state.json` and `log.jsonl` of the run | The agent that did the step. Every later step, `bind`, and the runs that wait for this one read it. | A result that states a fact is computed by the step that observes the fact. A result that only chooses a route stays a submission, entered with its submitter. Both logs are kept by the registry. |
-| `review-N.md`, `design-review-N.md`, `spec-review-N.md`, and the verdict typed after them (`owner-sdd`, `decompose`, `writing`, `source-transfer`, `mathematical-monograph`) | The author copies the reviewer's answer. The next gate and the delivery read it. | The program that starts the reviewer receives its answer and enters it. |
+| `design-review-N.md`, `spec-review-N.md`, and the verdict typed after them (`owner-sdd` before the implementation, `decompose`) | The author copies the reviewer's answer. The next gate reads it. | The [register](review-register.md), as for the review of a contribution. |
 | `supervise.md`, `settle.md` (`drive-agent`) | The supervisor. The next session and the settlement read them. | Commits come from git, turns and stops from the worker engine's own log, and review results from the reviewer as above. The supervisor's opinion is a submission in its own name. |
-| `verdict.json`, `findings.json`, `reconstruction.md`, `policies.json`, `receipt.json` of a review request | A program that the reviewer starts, in the author's checkout, without a signature. `review consume`, the causal assessment and the publication read them. | The review program takes the verdict from the reviewer's own session. The registry files the entry with its check. |
-| `state.json` of the review run | The program that the reviewer drives. The causal assessment reads it to establish that a review took place. | The same entry. A run directory is not evidence of a run. |
+| `verdict.json`, `receipt.json` of a review request | The review program copies them from the entry of the register. Before a gate relies on them, the program compares them with the entry. | Nothing. They are copies. |
 | Checkboxes of `tasks.md` | The worker, for its own unit. `bind` reads them to choose the next unit, and other repositories read them as a finished prerequisite. In `research-task` the author ticks after the review. | The step that ran the unit's acceptance, or the entry of the accepting review, sets the box. A tick in an agent's change is refused. |
 | `request.md` | The author copies the owner's words. Each reviewer judges against it. | The agent submits the reference of the message or issue. The registry fetches the text, its author and its date from the service that holds it. |
 | `debt.md`, `review-not-converged.md` | The author restates the open findings. Later planning reads them. | The registry lists the findings of the entered reviews that have no closing entry. |
@@ -427,19 +426,13 @@ nothing relies on may stay files; they are named as notes and no step reads them
 | `answers.json`, `recover-answers.json`, `work.json` (`openmath-orchestrator`) | The orchestrating agent. The program computes the actions from them, and counts `done` with a locator as done. | Sent messages are already confirmed at the provider. The other host work needs the same confirmation at its source. |
 | The marks of the [list of invariants](../specs/051-workflow-invariants/invariants.md) | `proved` is refused by the build unless the theorem exists and concerns the running program. The other marks and the severity are typed. | `proved` stays computed. `false` is entered only with a failing case that the build runs. |
 
-Some governing text describes a procedure that breaks a law. Until the programs are repaired,
-follow the workflow as it stands, and say in the delivery that the review verdict was reported
-by the author. The passages are corrected together with the program that they describe.
+Some governing text describes a procedure that breaks a law. At a gate that does not read the register,
+follow the workflow as it stands, and say in the delivery that the review verdict was reported by the
+author. The passage is corrected together with the program that it describes.
 
-- [Global policy](../AGENTS.global.md), "Independent acceptance on every review route": the
-  coordinating agent records the returned verdict and hands the reviewer its prompt (L2, L4);
-  the reviewer works in the author's checkout (L2, L5).
-- [Global policy](../AGENTS.global.md), "Review findings": the author decides that a correction
-  only applies the finding, and work continues after the last review of a kind (L12). The owner
-  set the limit on reviews. What is missing is that the open findings go to a party other than
-  the author, and that the result is recorded as not accepted.
-- [Runbook](../spec-kit/workflows/README.md#review-runs): a receipt is said to come only from a
-  completed run of another party. It can be written by hand (L5).
+- [Global policy](../AGENTS.global.md), "Review findings": work continues after the last review of a
+  kind before the implementation (L12). The owner set the limit on reviews. What is missing is that the
+  open findings go to a party other than the author, and that the result is recorded as not accepted.
 
 ## Limits
 

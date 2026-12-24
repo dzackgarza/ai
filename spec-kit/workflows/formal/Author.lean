@@ -1,5 +1,5 @@
 import Observed
-import Laws
+import Forms
 import Lean.Data.Json
 import Lean.Elab.Term
 

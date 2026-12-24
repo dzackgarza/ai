@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.MathematicalMonograph
 def workflow : Workflow := {
   id := "mathematical-monograph",
   name := "Develop a mathematical monograph",
-  version := "1.0.0",
+  version := "2.0.0",
   description := "Develop the assigned mathematical subject for its intended reader, check the complete manuscript and obtain independent mathematical reading before delivery.",
   prose := true,
   inputs := [
@@ -33,7 +33,7 @@ def workflow : Workflow := {
       conduct := { outcomes := [.claim "skills_read"] },
       brief := .text ("Work unit: {{ inputs.work_unit }}. Read the required skills in full with file tools, using `skill-cli get NAME` to locate them. Read the repository's contribution rules and local skills for this text. A skill complete in the current context needs no second reading. Apply `WRITE001` and `WRITE002` in `writing`; select its audience and purpose specialist. Read `writing`, `dzack-mathematical-writing` with its document-architecture reference, and `mathematical-writing-policy`, including the owners of `SEC-6`, `SEC-9`, `SEC-19`, `SEC-20` and `CITE-4`. Read `research-writing` for scholarly scope and attribution; load its other leaves only for their actual operation. Read `source-fidelity` when incorporating existing writing. Read the Literature Links procedure for source location and mathematical correspondences.")
     },
-    .loop "mathematical-monograph-loop" (condition! "{{ steps.check-monograph.output.choice != 'converged' or (steps.independent-review.output.choice != 'aligned' and steps.independent-review.output.choice != 'findings_applied') or steps.deliver.output.choice != 'delivered' }}") 10 [
+    .loop "mathematical-monograph-loop" (condition! "{{ steps.check-monograph.output.choice != 'converged' or steps.independent-review.output.choice != 'aligned' or steps.deliver.output.choice != 'delivered' }}") 10 [
       .shell "guard-commission-develop-subject" {
         json := true,
         timeout := some 120,
@@ -81,15 +81,19 @@ def workflow : Workflow := {
         .gate "independent-review" {
           verdict := "independent_review_result",
           first := "aligned",
-          alternatives := ["findings_applied", "tasks_appended"],
+          alternatives := ["tasks_appended"],
           guarded := true,
           conduct := {
-            outcomes := [.relayed "aligned", .overruled "findings_applied",
-              .setback "tasks_appended"],
-            review := some {} },
-          brief := .text ("Work unit: {{ inputs.work_unit }}. Follow Prose independent review, Reviewer invocation and Review findings in $HOME/ai/spec-kit/workflows/README.md. Use the fixed Reviewer prompt with this repository, run ID and workflow name, followed only by evidence paths. Record the actual completed conclusion without restating the acceptance standard. Apply `SOURCE014` of `source-fidelity` when reviewing a transfer, including on the findings-only route, before reusing evidence or selecting findings_applied. Missing, incomplete, invalidated or stale review cannot pass. Only a correction that exactly applies findings from a valid complete review and adds nothing takes findings_applied without another review.")
+            outcomes := [.judged "aligned" .approval Forms.contribution, .setback "tasks_appended"],
+            review := some {
+              briefs := .clerk,
+              examined := some "git-push-independent-review",
+              bound := some "git-push-independent-review",
+              attempts := .clerk,
+              recorded := true } },
+          brief := .text ("Work unit: {{ inputs.work_unit }}. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program computes the subject from this run and its commits, the clerk files the request and signs it, and a reviewer that you do not brief reads the commits from GitHub. The command waits and prints the filed answer; run it again when your shell stops first. Select aligned only when the reviewer's form contribution-review is filed as aligned: the program reads the register and refuses the word otherwise. Select tasks_appended for an adverse review or for any gap that you know yourself; it needs no review and is as acceptable as aligned. Then correct the holding findings, or answer a wrong finding with the text or the evidence that settles it. A change to the contribution takes a new review, which sees the earlier ones. A finding that does not hold the work stays in the filed review; a short edit closes it now. When no review can be had, record the reason with speckit-flow block.")
         },
-        .branch "git-after-independent-review" (condition! "{{ steps.independent-review.output.choice == 'aligned' or steps.independent-review.output.choice == 'findings_applied' }}") [
+        .branch "git-after-independent-review" (condition! "{{ steps.independent-review.output.choice == 'aligned' }}") [
           .shell "git-commit-independent-review" {
             json := true,
             env := [
@@ -109,18 +113,18 @@ def workflow : Workflow := {
           }
         ] []
       ] [],
-      .branch "deliver-if-aligned" (condition! "{{ steps.check-monograph.output.choice == 'converged' and (steps.independent-review.output.choice == 'aligned' or steps.independent-review.output.choice == 'findings_applied') }}") [
+      .branch "deliver-if-aligned" (condition! "{{ steps.check-monograph.output.choice == 'converged' and steps.independent-review.output.choice == 'aligned' }}") [
         .gate "deliver" {
           verdict := "deliver_result",
           first := "delivered",
           alternatives := ["tasks_appended"],
           guarded := true,
           conduct := { outcomes := [.claim "delivered", .setback "tasks_appended"] },
-          brief := .text ("Work unit: {{ inputs.work_unit }}. Apply `WRITE003` in `writing` and Prose delivery in $HOME/ai/spec-kit/workflows/README.md#prose-delivery. Deliver only the candidate covered by valid independent review. Return tasks_appended for a remaining textual obligation or a change outside findings_applied; repair unchanged publication failures at this stage. Return delivered only after verifying the requested artifact and its publication. Verify the manuscript source and requested compiled output using the established project conventions.")
+          brief := .text ("Work unit: {{ inputs.work_unit }}. Apply `WRITE003` in `writing` and Prose delivery in $HOME/ai/spec-kit/workflows/README.md#prose-delivery. Deliver only the candidate covered by valid independent review. Return tasks_appended for a remaining textual obligation; repair unchanged publication failures at this stage. Return delivered only after verifying the requested artifact and its publication. Verify the manuscript source and requested compiled output using the established project conventions.")
         }
       ] []
     ],
-    .branch "mathematical-monograph-not-complete" (condition! "{{ steps.check-monograph.output.choice != 'converged' or (steps.independent-review.output.choice != 'aligned' and steps.independent-review.output.choice != 'findings_applied') or steps.deliver.output.choice != 'delivered' }}") [
+    .branch "mathematical-monograph-not-complete" (condition! "{{ steps.check-monograph.output.choice != 'converged' or steps.independent-review.output.choice != 'aligned' or steps.deliver.output.choice != 'delivered' }}") [
       .halt "mathematical-monograph-not-complete-failure" "Writing, comparison, independent review and delivery did not converge; work is not complete" false true
     ] []
   ]

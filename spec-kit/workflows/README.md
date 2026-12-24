@@ -1270,8 +1270,8 @@ domains that it applies to, one question, the source that answers it, and
 records of its phase and domain. A finding names its record by ID; a defect
 that no record owns is not a finding. To change what reviews judge, edit the
 registry, store it with `git hash-object -w spec-kit/workflows/review-policies/registry.json`,
-put the printed ID in `REVIEW_POLICIES_BLOB` of
-[formal/Definitions/Review.lean](formal/Definitions/Review.lean) and run
+put the printed ID in `policiesBlob` of
+[formal/ResearchReview.lean](formal/ResearchReview.lean) and run
 `just generate-workflows`. Do not add review rules to a gate message or to this
 runbook.
 
@@ -1652,25 +1652,24 @@ task.
 
 A review is its own native run of [review.yml](review.yml) in the author's
 checkout. The author's `prepare-…-review` step freezes the request directory.
-A fresh independent reviewer that did not write the candidate starts the review with
+The author starts the review and waits for it:
 
 ```sh
 speckit-flow start --workflow review --request "$DIRECTORY" "review:$DIRECTORY"
 ```
 
-Invoke the reviewer as directed in [Reviewer invocation](#reviewer-invocation), with that command as the entire prompt and no account of the task. The review run
-writes into the request directory:
+The run hands the frozen request to the clerk, and the clerk's host starts the
+reviewer as another user. The author gives the reviewer nothing outside the
+frozen files. The review run writes these copies into the request directory:
 
 | File | Content |
 | --- | --- |
 | `policies.json` | The registry records that apply to the phase and domain |
-| `reconstruction.md` | The reviewer's own statement of the assignment, written before it reads the candidate |
 | `findings.json` | One result for each policy, with evidence locators |
-| `verdict.json`, `receipt.json` | The verdict that the run computes from the findings |
+| `verdict.json` | The verdict that the clerk filed |
 
-The author's next step accepts a receipt only from a completed review run of
-that directory that is not the author's run. No verdict passes through chat,
-and no coordinator copies or signs a review.
+The author's next step reads the verdict from the clerk's signed register, not
+from these files. See [the review register](../../docs/review-register.md).
 
 A mathematical statement is released only after its native statement check,
 premises check, source-fidelity review and publication. A mathematical proof task
@@ -2065,21 +2064,9 @@ the workflow commits and pushes at its declared checkpoints.
 ### Prose independent review
 
 This procedure applies to `writing`, `source-transfer` and
-`mathematical-monograph`. Follow [Independent execution](#independent-execution),
-[Reviewer invocation](#reviewer-invocation) and [Review findings](#review-findings).
-Use the fixed Reviewer prompt in [Independent execution](#independent-execution) with the repository, run ID
-and workflow name filled in, followed only by evidence paths. The author
-does not restate the task, scope, criteria or conclusions. If the intake
-request is missing, disclose its absence; the reviewer obtains the owner's
-words from the session record or owning issue. Do not create it retrospectively.
-Wait for the completed independent answer and record its conclusion unchanged.
-
-Apply `SOURCE014` before reusing evidence for a transfer or selecting
-`findings_applied`. A valid complete review followed only by its exact
-requested corrections, with nothing added, needs no new review. Otherwise
-obtain the affected independent review under the cited procedures, including
-their follow-up and review-count rules. Missing, incomplete, invalidated or
-stale review cannot pass.
+`mathematical-monograph`. Request the review as [Contribution review](#contribution-review)
+says. The program computes the subject, and the author gives the reviewer no
+account of the task, scope, criteria or conclusions.
 
 The reader applies the skills required by the graph and the repository's
 writing rules at the starting revision. The first review reads the whole candidate
@@ -2107,9 +2094,8 @@ to a prose contribution.
 Apply `WRITE003` to the reviewed artifact. A transfer also applies
 `SOURCE012`, `SOURCE013` and `SOURCE014`. Follow the established project build
 and shared template/macro conventions; review evidence must cover the
-delivered source and requested rendered output. A change outside
-`findings_applied` returns to the graph's repair loop. Reuse current valid
-build and review evidence.
+delivered source and requested rendered output. A change after the review
+returns to the graph's repair loop. Reuse current valid build and review evidence.
 
 For citations imported or corrected in Zotero, apply `ZOT001` in the
 [Zotero skill](../../opencode/skills/zotero/SKILL.md#citation-keys-and-generated-bibliographies)
@@ -2216,17 +2202,18 @@ another review (`redesign`, `repair`, `tasks_appended`, or work that remains
 for the writer). With no holding finding the verdict is the passing one. The
 author corrects a debt finding at once when a short edit closes it. Each
 other debt finding becomes one row of `debt.md` in the feature directory, or
-in the run directory when the run has no feature directory. A debt finding
+in the run directory when the run has no feature directory. A debt finding of
+a contribution review needs no row: it stays in the filed review. A debt finding
 never starts a review: a changed `debt.md` leaves the accepted plan of its
 feature valid ([Binding an assignment](#binding-an-assignment)).
 
-**Three reviews.** A run has at most three reviews of each kind. When the
-third report still has a holding finding, the author starts no fourth
-review. It gives each open finding its owner: a correction in place, an open
-task, a row of `debt.md`, or a decision that only the owner can make,
-recorded at the owning issue. It records the owners in
-`review-not-converged.md` in the run directory and continues the run
-(`not_converged` at the design and specification gates).
+**The end of the loop.** The design, specification and plan reviews of
+`owner-sdd` have at most three rounds. When the third report still has a
+holding finding, the author gives each open finding its owner, records the
+owners in `review-not-converged.md` in the run directory and selects
+`not_converged`. The review of a contribution has no such limit and no such
+exit: an adverse review ends in a correction that is reviewed again, or in
+`speckit-flow block` with the reason.
 
 ## Contribution alignment
 
@@ -2234,8 +2221,8 @@ recorded at the owning issue. It records the owners in
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
 **rack** (Core2), regardless of the author's harness or host. This includes
-product design, specification, plan review, artifact analysis, decomposition, writing,
-native research review runs, contribution alignment and delivery re-review.
+product design, specification, plan review, artifact analysis and decomposition. The
+review of a contribution goes through the [clerk](#contribution-review).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2269,13 +2256,45 @@ also governs frozen workflow definitions; preserve their identities, criteria,
 prompts and evidence. Native mathematical checking and automated CI checks
 remain unchanged.
 
+### Contribution review
+
+The gates `audit-contribution` (`owner-sdd`) and `independent-review` (`writing`,
+`source-transfer`, `mathematical-monograph`) and the `review` workflow of the
+research graphs take a verdict only from the clerk's register. The agent that
+did the work asks for a review and reads its answer. It does not start, brief,
+quote or summarize the reviewer.
+
+```text
+speckit-flow review RUN_ID
+```
+
+The command computes what is reviewed from the run and the history: the
+repository, the run with the runs that it continues, the revision, the owning
+issue and the task scope. The clerk reads the commits of these runs from
+GitHub, files the request and signs it. The reviewer runs as another user,
+reads the commits, the issue, the rules of the base revision and each earlier
+review of the runs, and gives its answer to the clerk. The command prints the
+filed answer. An answer without a line of the reviewed revision for each
+requirement is filed as adverse.
+
+- Push the commits first, to any branch. The clerk refuses a revision that
+  GitHub does not have.
+- `aligned` needs an aligned review of the present contribution. A later
+  commit of the run, or a staged change, needs a new review.
+- `tasks_appended` and `block` need no review and no proof. Use them as soon
+  as you know that the work has a gap or cannot go on.
+- A finding that is wrong is answered by the text or the evidence that settles
+  it, in the contribution or at the owning issue. The next review reads both.
+- A correction, also one that does exactly what a finding asks, takes a new
+  review. The reviewer reads the earlier ones.
+
+The register, its key and its users are described in
+[the review register](../../docs/review-register.md).
+
 ### Independent execution
 
-Every route requires an actual independent audit, including documentation,
-policy, diagnosis, research, bug repair, and feature work. At the native
-`audit-contribution` gate, obtain the fresh non-author review through
-[Reviewer invocation](#reviewer-invocation). The reviewer applies the complete
-procedure below in read-only mode.
+This procedure governs the reviews that an agent still starts itself: product
+design, specification, plan, artifact analysis and decomposition.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's
@@ -2380,25 +2399,6 @@ valid evidence while the reviewed contribution, governing requirements, supporti
 source evidence and affected dependencies remain valid; a new commit or chat turn alone
 does not invalidate it. Scope cannot discard an attributable change or
 required proof.
-
-### Corrections and the end of the review loop
-
-A review that returns findings does not start an unbounded series of reviews.
-Before applying either reuse rule below, establish the validity of the prior
-review under [Review findings](#review-findings), including `SOURCE014` for transfers.
-
-- **A correction that only applies valid findings takes no new review.** When
-  the author applies each finding of the valid, complete review as stated (a
-  deletion or the stated change) and adds nothing else, the author submits
-  `findings_applied` at the review gate. The run goes on to delivery.
-- **A correction that adds anything gets a follow-up review.** The author
-  lists the paths of the earlier reviews under the prompt. The reviewer marks
-  each earlier finding corrected, withdrawn or open under Review findings and
-  reviews the correction's diff plus
-  any scope whose earlier acceptance is invalid under the preceding rule.
-- **The third review is the last.** [Review findings](#review-findings)
-  gives the rule: after the third review of a kind, the author gives each
-  open finding its owner and continues the run with no fourth review.
 
 ### Focused feedback and evidence reuse
 

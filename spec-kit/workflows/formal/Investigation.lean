@@ -49,14 +49,6 @@ def causalRequest : Schema :=
 def reviewReceipt : Schema :=
   .record "ReviewReceipt" true [need "payload" string, need "review_run" runId]
 
-def reviewPayload : Schema :=
-  .record "ReviewPayload" true [need "verdict" (among ["accepted", "repair"]), need "request_sha256" sha,
-    preset "findings" (.list string) (.arr #[]), preset "evidence" (.list string) (.arr #[])]
-
-def reviewState : Schema :=
-  .record "ReviewRunState" false [need "workflow_id" string, need "status" string,
-    need "inputs" (.record "ReviewRunInputs" false [need "request" string])]
-
 def undecided (reason : String) : Json :=
   Json.mkObj [("kind", "predicate-unsettled"), ("reason", .str reason)]
 
@@ -89,12 +81,8 @@ theorem foreign_undecided {seen settings stated holder : Json}
     observe seen settings stated holder = undecided "different-claim-or-owner" := by
   simp [observe, other]
 
-def reviewed (investigation review workflow status bound expected verdict : String)
-    (request : Json) : Except String Json :=
+def reviewed (investigation review bound verdict : String) (request : Json) : Except String Json :=
   if review == investigation then .error "The causal assessor must be a distinct native review run"
-  else if workflow != "review" then .error "Causal assessment must come from the native review workflow"
-  else if status != "completed" then .error "Causal assessment requires a completed review run"
-  else if bound != expected then .error "The review receipt binds a different causal request"
   else if verdict == "repair" then
     .ok (Json.mkObj [("kind", "adverse-independent-assessment"), ("verdict", "repair"),
       ("request_sha256", .str bound)])
@@ -105,8 +93,8 @@ def reviewed (investigation review workflow status bound expected verdict : Stri
     ("request_sha256", .str bound), ("conclusion", get request "claim"), ("owner", get request "owner"),
     ("evidence", get request "evidence")])
 
-theorem own_review_refused {run workflow status bound expected verdict : String} {request : Json} :
-    reviewed run run workflow status bound expected verdict request
+theorem own_review_refused {run bound verdict : String} {request : Json} :
+    reviewed run run bound verdict request
       = .error "The causal assessor must be a distinct native review run" := by
   simp [reviewed]
 
@@ -179,26 +167,6 @@ def prepare (run request : System.FilePath) : IO Unit := do
   store (request / "request.json") bound
   IO.println (Json.mkObj [("directory", .str directory),
     ("request_sha256", .str (← fileDigest (request / "request.json")))]).compress
-
-def assess (run request : System.FilePath) : IO Unit := do
-  let bound ← read causalRequest (request / "request.json")
-  if get bound "run_id" != .str (name run) then
-    throw (IO.userError "The causal request belongs to a different investigation run")
-  for (file, digest) in entries (get bound "files") do
-    if .str (← fileDigest (request / file)) != digest then
-      throw (IO.userError s!"Causal request evidence changed: {file}")
-  let receipt ← read reviewReceipt (request / "receipt.json")
-  let review := text (get receipt "review_run")
-  let state ← read reviewState ((run.parent.getD ".") / review / "state.json")
-  let judgedAt ← try pure (some (← IO.FS.realPath (text (get (get state "inputs") "request")))) catch _ => pure none
-  if judgedAt != some (← IO.FS.realPath request) then
-    throw (IO.userError "The review run judged a different causal request")
-  let payload ← IO.ofExcept (Json.parse (text (get receipt "payload")) >>= check reviewPayload)
-  let judged ← IO.ofExcept (reviewed (name run) review (text (get state "workflow_id"))
-    (text (get state "status")) (text (get payload "request_sha256"))
-    (← fileDigest (request / "request.json")) (text (get payload "verdict")) bound)
-  store (run / "assessment.json") judged
-  IO.println judged.compress
 
 def close (run : System.FilePath) : IO Unit := do
   let order ← read commission (run / "commission-input.json")
@@ -307,7 +275,6 @@ def main : List String → IO UInt32
     IO.println (← read intakeRecord ((run : System.FilePath) / "intake.json")).compress
   | ["observe", run] => reported "observe" (observed run)
   | ["prepare-review", run, request] => reported "prepare-review" (prepare run request)
-  | ["assess", run, request] => reported "assess" (assess run request)
   | ["verify", run] => reported "verify" (verify run)
   | ["invalidate", run] => reported "invalidate" (invalidate run)
   | ["sealed", path] => reported "sealed" (discard <| intact path)

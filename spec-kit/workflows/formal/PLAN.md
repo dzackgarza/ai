@@ -218,8 +218,8 @@ stay for those blobs, which import them. Two alternatives keep more of the old p
 refuses a definition that records another source digest (each change of the helper then stops the open runs), or
 one binary is built for each recorded digest (a build cache and a build from a past revision on each host).
 
-The policy registry is still read from the Git blob that `REVIEW_POLICIES_BLOB` in
-[Definitions/Review.lean](Definitions/Review.lean) records.
+The policy registry is still read from the Git blob that `policiesBlob` in
+[ResearchReview.lean](ResearchReview.lean) records.
 
 ## Delivery of the executable
 

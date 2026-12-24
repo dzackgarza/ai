@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import clerk_fixture
+
 REPOSITORY = Path(__file__).resolve().parents[2]
 FLOW = REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow"
 SESSION = "ses_d87057280ffeX3NysMA50wKsMM"
@@ -121,20 +123,18 @@ def observe(evidence, settings, claim, owner):
         return json.loads(result.stdout)
 
 
-def sealing(order, decision, assessment=None):
+def sealing(order, decision):
     with tempfile.TemporaryDirectory() as directory:
         run = Path(directory)
         (run / "commission-input.json").write_text(json.dumps(order))
         (run / "observation.json").write_text(json.dumps(decision))
-        if assessment is not None:
-            (run / "assessment.json").write_text(json.dumps(assessment))
         result = investigation("seal", run)
         sealed = json.loads((run / "commission.json").read_text()) if result.returncode == 0 else None
         return result, sealed
 
 
-def seal(order, decision, assessment=None):
-    result, sealed = sealing(order, decision, assessment)
+def seal(order, decision):
+    result, sealed = sealing(order, decision)
     if sealed is None:
         raise AssertionError(result.stderr)
     return sealed
@@ -281,7 +281,7 @@ class SystemicInvestigationTest(unittest.TestCase):
         )
         self.assertEqual(edit_denied, CONFLICTING)
 
-    def test_false_decisive_label_requires_adverse_independent_assessment(self):
+    def test_a_false_decisive_label_stays_undecided_and_freezes_a_causal_request(self):
         claim = {
             "kind": "narrative",
             "premise": "Worker returns were absent, decisively",
@@ -327,51 +327,6 @@ class SystemicInvestigationTest(unittest.TestCase):
             sha = json.loads(prepared.stdout)["request_sha256"]
             request_bytes = (request_dir / "request.json").read_bytes()
             self.assertEqual(sha, hashlib.sha256(request_bytes).hexdigest())
-            review_run = "d4e5f6"
-            review_dir = root / "runs" / review_run
-            review_dir.mkdir(parents=True)
-
-            def assess(verdict, findings, status="completed", reviewer=review_run):
-                (review_dir / "state.json").write_text(json.dumps({
-                    "workflow_id": "review",
-                    "status": status,
-                    "inputs": {"request": str(request_dir.resolve())},
-                }))
-                (request_dir / "receipt.json").write_text(json.dumps({
-                    "payload": json.dumps({
-                        "verdict": verdict,
-                        "request_sha256": sha,
-                        "findings": findings,
-                        "evidence": ["outcome session_v2 completed children"],
-                    }),
-                    "review_run": reviewer,
-                }))
-                return investigation("assess", run_dir, request_dir, cwd=root)
-
-            adverse = assess("repair", ["Premise contradicted by six completed children"])
-            self.assertEqual(adverse.returncode, 0, adverse.stderr)
-            self.assertEqual(
-                json.loads(adverse.stdout),
-                {"kind": "adverse-independent-assessment", "verdict": "repair", "request_sha256": sha},
-            )
-            accepted = assess("accepted", [])
-            self.assertEqual(accepted.returncode, 0, accepted.stderr)
-            assessment = json.loads(accepted.stdout)
-            self.assertEqual(assessment["kind"], "accepted-independent-assessment")
-            self.assertEqual(assessment["conclusion"], claim)
-            self.assertEqual(assessment["owner"], owner)
-            self.assertEqual(assessment["review_run"], review_run)
-            paused = assess("accepted", [], status="paused")
-            self.assertNotEqual(paused.returncode, 0)
-            self.assertIn("requires a completed review run", paused.stderr)
-            (root / "runs" / run / "state.json").write_text(json.dumps({
-                "workflow_id": "review",
-                "status": "completed",
-                "inputs": {"request": str(request_dir.resolve())},
-            }))
-            own = assess("accepted", [], reviewer=run)
-            self.assertNotEqual(own.returncode, 0)
-            self.assertIn("distinct native review run", own.stderr)
 
     def test_commission_is_owner_bound_and_review_user_isolated(self):
         claim = permission("question")
@@ -404,7 +359,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "owner": harness_owner(),
                 "evidence": ["evidence locator"],
             }
-            own_review, _ = sealing(commission(same_run, checkout), UNSETTLED, same_run)
+            own_review, _ = sealing(commission(same_run, checkout), UNSETTLED)
             self.assertNotEqual(own_review.returncode, 0)
             self.assertIn("distinct native review run", own_review.stderr)
             (checkout / "counterevidence.json").write_text(
@@ -686,7 +641,7 @@ class SystemicInvestigationTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(shared)], check=True)
             binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
             binary.parent.mkdir(parents=True)
-            binary.symlink_to(REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow")
+            binary.symlink_to(clerk_fixture.BINARY)
             for source in (
                 "spec-kit/workflows/review-policies/registry.json",
             ):
@@ -705,6 +660,10 @@ class SystemicInvestigationTest(unittest.TestCase):
             subprocess.run(
                 ["git", "init", "-q", "-b", "main", str(workspace)], check=True
             )
+            subprocess.run(
+                ["git", "remote", "add", "origin", "https://github.com/dzackgarza/project"],
+                cwd=workspace, check=True,
+            )
             env = {
                 **os.environ,
                 "HOME": str(home),
@@ -718,6 +677,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                 ),
             }
             env.pop("GIT_INDEX_FILE", None)
+            env.update(clerk_fixture.establish(home / "c"))
             (workspace / ".specify").mkdir()
             (workspace / ".specify/integration.json").write_text(
                 json.dumps(
@@ -804,46 +764,75 @@ class SystemicInvestigationTest(unittest.TestCase):
                     f"review:{request_dir}",
                 )
 
-            first_digest = freeze("The work-unit identity alone selects the review run")
-            first = review()
-            self.assertEqual(first["current_step_id"], "reconstruct", first)
-            (request_dir / "reconstruction.md").write_text("Fixture reconstruction.\n")
-            judged = flow("advance", first["run_id"], first["occurrence_id"], "written")
-            (request_dir / "findings.json").write_text(
-                json.dumps(
-                    {
-                        "policies": [
-                            {
-                                "policy": policy["id"],
-                                "result": "fail",
-                                "evidence": ["causal-record.json"],
-                                "finding": "Fixture finding",
-                            }
-                            for policy in json.loads(
-                                (request_dir / "policies.json").read_text()
-                            )
-                        ]
-                    }
+            def program(*args):
+                return subprocess.run(
+                    [str(binary), "investigation", *args],
+                    cwd=workspace, env=env, capture_output=True, text=True, timeout=60,
                 )
+
+            policy = next(
+                policy["id"]
+                for policy in json.loads(
+                    (REPOSITORY / "spec-kit/workflows/review-policies/registry.json").read_text()
+                )["policies"]
+                if "causal" in policy["phases"] and "software" in policy["domains"]
             )
-            completed = flow(
-                "advance", judged["run_id"], judged["occurrence_id"], "judged"
-            )
-            self.assertEqual(completed["status"], "completed", completed)
-            receipt = json.loads((request_dir / "receipt.json").read_text())
-            self.assertEqual(json.loads(receipt["payload"])["verdict"], "repair")
+            first_digest = freeze("The work-unit identity alone selects the review run")
+            clerk_fixture.answer(home / "c", failed=policy)
+            first = review()
+            self.assertEqual(first["status"], "completed", first)
+            adverse = program("assess", str(run_dir), str(request_dir))
+            self.assertEqual(adverse.returncode, 0, adverse.stderr)
             self.assertEqual(
-                json.loads(receipt["payload"])["request_sha256"], first_digest
+                json.loads(adverse.stdout),
+                {
+                    "kind": "adverse-independent-assessment",
+                    "verdict": "repair",
+                    "request_sha256": first_digest,
+                },
             )
+
+            receipt = json.loads((request_dir / "receipt.json").read_text())
+            claimed = json.loads(receipt["payload"])
+            claimed.update(verdict="accepted", findings=[])
+            receipt["payload"] = json.dumps(claimed)
+            (request_dir / "receipt.json").write_text(json.dumps(receipt))
+            (request_dir / "verdict.json").write_text(json.dumps(claimed))
+            again = program("assess", str(run_dir), str(request_dir))
+            self.assertEqual(json.loads(again.stdout)["verdict"], "repair")
+
+            bound = json.loads((request_dir / "request.json").read_text())
+            typed = {
+                "kind": "accepted-independent-assessment",
+                "investigation_run": investigation,
+                "review_run": first["run_id"],
+                "review_workflow": "review",
+                "review_status": "completed",
+                "request_sha256": first_digest,
+                "conclusion": bound["claim"],
+                "owner": bound["owner"],
+                "evidence": bound["evidence"],
+            }
+            (run_dir / "assessment.json").write_text(json.dumps(typed))
+            sealed = program("seal", str(run_dir))
+            self.assertNotEqual(sealed.returncode, 0)
+            self.assertIn("differs from the review that the clerk filed", sealed.stderr)
 
             self.assertEqual(review()["run_id"], first["run_id"])
 
             second_digest = freeze("The review start ignores the frozen request digest")
             self.assertNotEqual(second_digest, first_digest)
+            clerk_fixture.answer(home / "c")
             second = review()
             self.assertNotEqual(second["run_id"], first["run_id"])
-            self.assertEqual(second["current_step_id"], "reconstruct", second)
+            self.assertEqual(second["status"], "completed", second)
             self.assertEqual(review()["run_id"], second["run_id"])
+            accepted = program("assess", str(run_dir), str(request_dir))
+            self.assertEqual(accepted.returncode, 0, accepted.stderr)
+            assessment = json.loads(accepted.stdout)
+            self.assertEqual(assessment["kind"], "accepted-independent-assessment")
+            self.assertEqual(assessment["review_run"], second["run_id"])
+            self.assertEqual(assessment["request_sha256"], second_digest)
 
     def test_investigation_starts_beside_an_implementation_run_on_a_non_issue_work_unit(
         self,
@@ -1057,136 +1046,6 @@ class SystemicInvestigationTest(unittest.TestCase):
             )
             self.assertEqual(repeated["run_id"], second["run_id"])
             self.assertEqual(len(list(runs.glob("*/state.json"))), completed + 1)
-
-    def test_causal_review_reconstruct_gate_names_a_file_of_the_request(self):
-        with tempfile.TemporaryDirectory(prefix="systemic-reconstruct-") as directory:
-            home = Path(directory)
-            shared = home / "ai"
-            workspace = home / "work"
-            subprocess.run(["git", "init", "-q", str(shared)], check=True)
-            binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
-            binary.parent.mkdir(parents=True)
-            binary.symlink_to(REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow")
-            for source in (
-                "spec-kit/workflows/review-policies/registry.json",
-            ):
-                subprocess.run(
-                    [
-                        "git",
-                        "-C",
-                        str(shared),
-                        "hash-object",
-                        "-w",
-                        str(REPOSITORY / source),
-                    ],
-                    check=True,
-                    capture_output=True,
-                )
-            subprocess.run(
-                ["git", "init", "-q", "-b", "main", str(workspace)], check=True
-            )
-            env = {
-                **os.environ,
-                "HOME": str(home),
-                "SPECIFY_INIT_DIR": str(workspace),
-                "PATH": f"{REPOSITORY / 'scripts'}:{os.environ['PATH']}",
-                "UV_CACHE_DIR": subprocess.check_output(
-                    ["uv", "cache", "dir"], text=True
-                ).strip(),
-                "UV_PYTHON_INSTALL_DIR": os.environ.get(
-                    "UV_PYTHON_INSTALL_DIR", str(Path.home() / ".local/share/uv/python")
-                ),
-            }
-            env.pop("GIT_INDEX_FILE", None)
-            (workspace / ".specify").mkdir()
-            (workspace / ".specify/integration.json").write_text(
-                json.dumps(
-                    {
-                        "version": "1.4.4",
-                        "integration_state_schema": 1,
-                        "installed_integrations": ["claude"],
-                        "integration_settings": {
-                            "claude": {"script": "sh", "invoke_separator": "-"}
-                        },
-                        "integration": "claude",
-                        "default_integration": "claude",
-                    }
-                )
-            )
-            (workspace / ".git/info/exclude").write_text(".specify/\n")
-
-            def flow(*args):
-                result = subprocess.run(
-                    ["speckit-flow", *args],
-                    cwd=workspace,
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    timeout=60,
-                )
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                return json.loads(result.stdout)
-
-            investigation = flow(
-                "start", "--workflow", "systemic-investigation", "dzackgarza/ai#174"
-            )["run_id"]
-            run_dir = workspace / ".specify/workflows/runs" / investigation
-            (run_dir / "request.md").write_text(
-                "The reconstruct gate names an input that the causal request lacks.\n"
-            )
-            (run_dir / "observation.json").write_text(
-                json.dumps(UNSETTLED)
-            )
-            (run_dir / "causal-record.json").write_text(
-                json.dumps(dict(
-                    premises=("The reconstruct gate names original-request.md",),
-                    live_explanations=("prepare-review writes no such file",),
-                    predictions=("The named file is absent from the request",),
-                    observations=("The reviewer reported the missing file",),
-                    eliminations=("A reviewer error is contradicted by the listing",),
-                    claim=dict(
-                        kind="narrative",
-                        premise="prepare-review writes request.json and causal-record.json",
-                        conclusion="The gate names an absent input",
-                    ),
-                    owner=dict(
-                        kind="workflow",
-                        locator="spec-kit/workflows/review.yml reconstruct",
-                    ),
-                    evidence=("dzackgarza/ai#174",),
-                ))
-            )
-            request_dir = (run_dir / "causal-request").resolve()
-            prepared = subprocess.run(
-                [
-                    str(FLOW),
-                        "investigation",
-                    "prepare-review",
-                    str(run_dir),
-                    str(request_dir),
-                ],
-                cwd=workspace,
-                capture_output=True,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(prepared.returncode, 0, prepared.stderr)
-
-            review = flow(
-                "start",
-                "--workflow",
-                "review",
-                "--request",
-                str(request_dir),
-                f"review:{request_dir}",
-            )
-            self.assertEqual(review["current_step_id"], "reconstruct", review)
-            named = re.search(r"Read (\S+) there", review["gate"]["message"])
-            self.assertIsNotNone(named, review["gate"]["message"])
-            self.assertTrue(
-                (request_dir / named[1]).is_file(),
-                f"{named[1]} is not in {sorted(path.name for path in request_dir.iterdir())}",
-            )
 
 
 if __name__ == "__main__":

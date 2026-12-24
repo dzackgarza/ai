@@ -48,7 +48,6 @@ def workflow : Workflow := {
           ("REVIEW_ROLE", "planner"),
           ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
           ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-          ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
           ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
           ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}"),
@@ -126,7 +125,6 @@ def workflow : Workflow := {
             ("REVIEW_ROLE", "planner"),
             ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
             ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-            ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
             ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
             ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
             ("REVIEW_ALLOCATION", "{{ inputs.allocation }}"),
@@ -155,7 +153,6 @@ def workflow : Workflow := {
             ("REVIEW_ROLE", "planner"),
             ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
             ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-            ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
             ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
             ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
             ("REVIEW_ALLOCATION", "{{ inputs.allocation }}"),
@@ -176,7 +173,6 @@ def workflow : Workflow := {
             ("REVIEW_ROLE", "planner"),
             ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
             ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-            ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
             ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
             ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
             ("REVIEW_ALLOCATION", "{{ inputs.allocation }}"),
@@ -192,16 +188,16 @@ def workflow : Workflow := {
           verdict := "await_statement_review_result",
           first := "reviewed",
           conduct := {
-            outcomes := [.returned "reviewed" "review-statement"],
-            uses := ["policies.json", "reconstruction.md", "findings.json", "verdict.json",
-              "receipt.json", "premises.json"],
+            outcomes := [.judged "reviewed" .route Forms.policies],
+            uses := ["premises.json"],
             review := some {
               briefs := .clerk,
               frozen := some "retain-statement-request",
-              examined := some "review/check-reconstruction",
+              examined := some "review-statement",
               bound := some "review-statement",
+              attempts := .clerk,
               recorded := true } },
-          brief := .start ("The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: ") "review" (" --request {{ steps.prepare-statement-review.output.data.directory }} review:{{ steps.prepare-statement-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it. The review compares P, its definitions and premises.json with the original assignment and its sources; it does no proof work.")
+          brief := .start ("The candidate is frozen at {{ steps.prepare-statement-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: ") "review" (" --request {{ steps.prepare-statement-review.output.data.directory }} review:{{ steps.prepare-statement-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do not choose the verdict. The review compares P, its definitions and premises.json with the original assignment and its sources; it does no proof work.")
         },
         .shell "review-statement" {
           json := true,
@@ -212,7 +208,6 @@ def workflow : Workflow := {
             ("REVIEW_ROLE", "planner"),
             ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
             ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-            ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
             ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
             ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
             ("REVIEW_ALLOCATION", "{{ inputs.allocation }}"),
@@ -264,7 +259,6 @@ def workflow : Workflow := {
           ("REVIEW_ROLE", "planner"),
           ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
           ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-          ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
           ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
           ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
@@ -289,7 +283,6 @@ def workflow : Workflow := {
           ("REVIEW_ROLE", "planner"),
           ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
           ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-          ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
           ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
           ("REVIEW_AUTHORITY", "{{ inputs.plan_authority }}"),
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
@@ -319,7 +312,6 @@ def workflow : Workflow := {
                 ("REVIEW_ROLE", "planner"),
                 ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                 ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                 ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                 ("REVIEW_ORIGINAL_SHA", "{{ steps.freeze-request.output.data.sha256 }}"),
                 ("REVIEW_WORKFLOW_REVISION", "{{ steps.capture-baseline.output.data.workflow_revision }}"),
@@ -333,16 +325,15 @@ def workflow : Workflow := {
               verdict := "await_design_review_result",
               first := "received",
               conduct := {
-                outcomes := [.returned "received" "review-design"],
-                uses := ["policies.json", "reconstruction.md", "findings.json", "verdict.json",
-                  "receipt.json"],
+                outcomes := [.judged "received" .route Forms.policies],
                 review := some {
                   briefs := .clerk,
                   frozen := some "freeze-request",
-                  examined := some "review/check-reconstruction",
+                  examined := some "review-design",
                   bound := some "review-design",
+                  attempts := .clerk,
                   recorded := true } },
-              brief := .start ("The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: ") "review" (" --request {{ steps.prepare-design-review.output.data.directory }} review:{{ steps.prepare-design-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it.")
+              brief := .start ("The candidate is frozen at {{ steps.prepare-design-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: ") "review" (" --request {{ steps.prepare-design-review.output.data.directory }} review:{{ steps.prepare-design-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do not choose the verdict.")
             },
             .shell "review-design" {
               json := true,
@@ -353,7 +344,6 @@ def workflow : Workflow := {
                 ("REVIEW_ROLE", "planner"),
                 ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                 ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                 ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                 ("REVIEW_DIRECTORY", "{{ steps.prepare-design-review.output.data.directory }}"),
                 ("REVIEW_REQUEST_SHA", "{{ steps.prepare-design-review.output.data.request_sha256 }}"),
@@ -388,7 +378,6 @@ def workflow : Workflow := {
                   ("REVIEW_ROLE", "planner"),
                   ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                   ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                  ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                   ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                   ("REVIEW_ORIGINAL_SHA", "{{ steps.freeze-request.output.data.sha256 }}"),
                   ("REVIEW_WORKFLOW_REVISION", "{{ steps.capture-baseline.output.data.workflow_revision }}"),
@@ -402,16 +391,15 @@ def workflow : Workflow := {
                 verdict := "await_spec_review_result",
                 first := "received",
                 conduct := {
-                  outcomes := [.returned "received" "review-spec"],
-                  uses := ["policies.json", "reconstruction.md", "findings.json", "verdict.json",
-                    "receipt.json"],
+                  outcomes := [.judged "received" .route Forms.policies],
                   review := some {
                     briefs := .clerk,
                     frozen := some "freeze-request",
-                    examined := some "review/check-reconstruction",
+                    examined := some "review-spec",
                     bound := some "review-spec",
+                    attempts := .clerk,
                     recorded := true } },
-                brief := .start ("The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: ") "review" (" --request {{ steps.prepare-spec-review.output.data.directory }} review:{{ steps.prepare-spec-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it.")
+                brief := .start ("The candidate is frozen at {{ steps.prepare-spec-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: ") "review" (" --request {{ steps.prepare-spec-review.output.data.directory }} review:{{ steps.prepare-spec-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do not choose the verdict.")
               },
               .shell "review-spec" {
                 json := true,
@@ -422,7 +410,6 @@ def workflow : Workflow := {
                   ("REVIEW_ROLE", "planner"),
                   ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                   ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                  ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                   ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                   ("REVIEW_DIRECTORY", "{{ steps.prepare-spec-review.output.data.directory }}"),
                   ("REVIEW_REQUEST_SHA", "{{ steps.prepare-spec-review.output.data.request_sha256 }}"),
@@ -453,7 +440,6 @@ def workflow : Workflow := {
                 ("REVIEW_ROLE", "planner"),
                 ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                 ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                 ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                 ("REVIEW_ORIGINAL_SHA", "{{ steps.freeze-request.output.data.sha256 }}"),
                 ("REVIEW_WORKFLOW_REVISION", "{{ steps.capture-baseline.output.data.workflow_revision }}"),
@@ -467,16 +453,15 @@ def workflow : Workflow := {
               verdict := "await_plan_review_result",
               first := "received",
               conduct := {
-                outcomes := [.returned "received" "review-plan"],
-                uses := ["policies.json", "reconstruction.md", "findings.json", "verdict.json",
-                  "receipt.json"],
+                outcomes := [.judged "received" .route Forms.policies],
                 review := some {
                   briefs := .clerk,
                   frozen := some "freeze-request",
-                  examined := some "review/check-reconstruction",
+                  examined := some "review-plan",
                   bound := some "review-plan",
+                  attempts := .clerk,
                   recorded := true } },
-              brief := .start ("The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}. A fresh independent reviewer dispatched under Reviewer invocation in the runbook runs the review in this checkout. Give it this command and nothing else: ") "review" (" --request {{ steps.prepare-plan-review.output.data.directory }} review:{{ steps.prepare-plan-review.output.data.directory }} . Do not state the task, your reasoning or your conclusions to it. Its run writes policies.json, reconstruction.md, findings.json, verdict.json and receipt.json into that directory. Advance received when receipt.json exists. The next step reads the verdict; you do not choose it.")
+              brief := .start ("The candidate is frozen at {{ steps.prepare-plan-review.output.data.directory }}. Run this command. The clerk files the request, a reviewer that you do not start or brief judges it, and the command ends when the verdict is filed: ") "review" (" --request {{ steps.prepare-plan-review.output.data.directory }} review:{{ steps.prepare-plan-review.output.data.directory }} . Advance received when it has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do not choose the verdict.")
             },
             .shell "review-plan" {
               json := true,
@@ -487,7 +472,6 @@ def workflow : Workflow := {
                 ("REVIEW_ROLE", "planner"),
                 ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                 ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                 ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                 ("REVIEW_DIRECTORY", "{{ steps.prepare-plan-review.output.data.directory }}"),
                 ("REVIEW_REQUEST_SHA", "{{ steps.prepare-plan-review.output.data.request_sha256 }}"),
@@ -519,7 +503,6 @@ def workflow : Workflow := {
                       ("REVIEW_ROLE", "planner"),
                       ("REVIEW_FEATURE", "{{ inputs.feature_directory }}"),
                       ("REVIEW_DOMAIN", "{{ inputs.domain }}"),
-                      ("REVIEW_SIGNERS", "speckit-research-review ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDnhnz2o6z2M1cQhxYVbXXrMLQjQT1rrsK6RVCWRfbFc"),
                       ("REVIEW_PREDECESSOR", "{{ inputs.supersedes }}"),
                       ("REVIEW_DIRECTORY", "{{ steps.prepare-plan-review.output.data.directory }}"),
                       ("REVIEW_REQUEST_SHA", "{{ steps.prepare-plan-review.output.data.request_sha256 }}"),

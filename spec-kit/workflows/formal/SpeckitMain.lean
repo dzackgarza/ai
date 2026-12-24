@@ -1,5 +1,6 @@
 import SpeckitStart
 import Intake
+import Contribution
 
 open Lean
 open OpenMath.Wire
@@ -215,6 +216,10 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
     let verdict := text (get found "verdict_input")
     let id := text (get found "id")
     if command == "advance" then
+      if Contribution.gates.contains id then
+        if result == "findings_applied" then
+          refused s!"A corrected contribution takes a new review: speckit-flow review {run}."
+        if result == "aligned" then Contribution.require run
       if id == "intake" && workflow == "owner-sdd" && result != "reject" then
         let path := directory / "intake.json"
         if !(← Stage.isFile path) then refused s!"Record the intake observations in {path}."
@@ -411,6 +416,9 @@ def dispatch (arguments : List String) : IO Unit := do
     if !shared workflow then usage s!"argument {dashes}workflow: invalid choice: '{workflow}'"
   if let some root := (← IO.getEnv "SPECIFY_INIT_DIR").bind Stage.filled then
     IO.Process.setCurrentDir (← IO.FS.realPath root)
+  if command == "review" then
+    IO.println (indented 0 (← Contribution.review (args.position 0)))
+    return
   let project : System.FilePath := ".specify"
   if !["lanes", "reclaim", "allocate"].contains command then
     if !(← project.isDir) then refused "Run from the root of an initialized Spec Kit project."

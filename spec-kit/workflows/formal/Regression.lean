@@ -9,7 +9,8 @@ import Obligations
 import Replay
 import Completion
 open OpenMath
-def ex := Definitions.Review.workflow
+def ex : Workflow := {Definitions.Review.workflow with
+  inputs := Definitions.Review.workflow.inputs ++ [.optional "judge_result"]}
 def bad (w : Workflow) : IO Unit := do
   if let .ok _ := w.validate then throw (IO.userError "bad source accepted")
 def expect (ok : Bool) (events : String) : IO Unit := do
@@ -28,7 +29,8 @@ def main : IO Unit := do
   bad {ex with inputs := []}
   let unfinishable := {ex with steps := [.halt "stop" "blocked"]}
   if (Completion.find? unfinishable).isSome then throw (IO.userError "abort certified as success")
-  let generic := {ex with id := "alternate", inputs := ex.inputs ++ [Input.choice "mode" ["x","y"]]}
+  let generic := {Definitions.Review.workflow with
+    id := "alternate", inputs := Definitions.Review.workflow.inputs ++ [Input.choice "mode" ["x","y"]]}
   IO.ofExcept generic.validate
   unless generic.parameters == ["request","mode"] do throw (IO.userError "incorrect public parameters")
   bad {ex with steps := ex.steps ++ ex.steps}
@@ -44,7 +46,13 @@ def main : IO Unit := do
   bad (declared { outcomes := [.claim "finished"], writes := ["notes.md"] })
   bad (declared { outcomes := [.shown "done" "no-such-step"], writes := ["notes.md"] })
   bad (declared { outcomes := [.claim "done"], writes := ["notes.md", "other.md"] })
-  bad (declared { outcomes := [⟨"done", .report, .filed Forms.visit, none, false⟩], writes := ["notes.md"] })
+  let resting (form : Laws.Form) (message : String) : Workflow :=
+    {ex with steps := [.gate "c" {
+      verdict := "judge_result", first := "done", brief := .text message
+      conduct := { outcomes := [.judged "done" .approval form] }}]}
+  IO.ofExcept (resting Forms.contribution "The reviewer files contribution-review.").validate
+  bad (resting Forms.contribution "Select done.")
+  bad (resting Forms.visit "Select done with supervision-visit.")
   let gate : Laws.Conduct := { outcomes := [.claim "done"], writes := ["notes.md"] }
   unless Laws.Law.all.filter (!gate.keeps ·) == [.namedAuthor, .claimantProves, .failureCheap, .onlyClerkWrites] do
     throw (IO.userError "a bare claim keeps a law that it breaks")
@@ -81,6 +89,12 @@ def main : IO Unit := do
       ("a new way to say not done", true, checking, asks {claimed with alternatives := ["stuck"], conduct := {
         outcomes := [.claim "done", .setback "stuck"] }} [step "check" "flow look"]),
       ("a file declared as used", false, declared gate, declared { gate with writes := [], uses := ["notes.md"] }),
+      ("a review that the clerk files", true, declared { gate with review := some {} },
+        asks { claimed with
+          brief := .text "The reviewer files contribution-review."
+          conduct := {
+            outcomes := [.judged "done" .approval Forms.contribution]
+            review := some { briefs := .clerk, attempts := .clerk, recorded := true, starts := .clerk } }} []),
       ("a review dropped", false, declared { gate with review := some {} }, declared gate)] do
     unless (← IO.ofExcept (kept before after)) == wanted do
       throw (IO.userError s!"the list of breaches decides wrongly on {label}")

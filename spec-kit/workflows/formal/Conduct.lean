@@ -57,6 +57,8 @@ structure Form where
   filer : Party
   fields : List Field
   looked : List (String × Fact) := []
+  /-- What the clerk enters where the filer leaves the field out. -/
+  absent : List (String × Lean.Json) := []
 
 def Form.keys (f : Form) : List String := f.fields.map Field.key ++ f.looked.map Prod.fst
 
@@ -71,11 +73,11 @@ def Form.asks (f : Form) (fact : Fact) : Bool := f.fields.any (·.fact == fact)
 
 /-- The answers have exactly these fields. The refusal names the field that failed. -/
 def Form.schema (f : Form) : Schema :=
-  .record f.id true (f.fields.map fun field => (field.key, field.schema, none))
+  .record f.id true (f.fields.map fun field => (field.key, field.schema, f.absent.lookup field.key))
 
 /-- The forms that a program takes and files today. Whoever makes the program take one enters it here,
 in the same change. A gate cannot rest on any other. -/
-def Form.taken : List String := []
+def Form.taken : List String := ["contribution-review", "policy-review"]
 
 /-- What a result of a gate does. -/
 inductive Act where
@@ -185,10 +187,9 @@ def either (choice step : String) (files : List String) : Outcome :=
 /-- What another party did or found, typed by the one that answers. -/
 def relayed (choice : String) (act : Act := .approval) (source : Party := .reviewer) : Outcome :=
   { choice, act, source := some source }
-/-- The reviewer's program left the verdict in files, and a program step reads them. The result
-itself states nothing: the verdict in the files decides. -/
-def returned (choice step : String) : Outcome :=
-  { choice, act := .route, basis := .reads step ["verdict.json", "receipt.json"], source := some .reviewer }
+/-- The reviewer filed the verdict with the clerk, and the program reads the entry. -/
+def judged (choice : String) (act : Act) (form : Form) : Outcome :=
+  { choice, act, basis := .filed form, source := some .reviewer }
 def approved (choice : String) : Outcome := { choice, act := .approval }
 def overruled (choice : String) : Outcome := { choice, act := .overrule }
 def exempted (choice : String) : Outcome := { choice, act := .exempt }

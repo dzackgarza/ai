@@ -176,14 +176,13 @@ steps:
             verdict_input: await_review_result
             message: |-
               The predicate did not settle this case, so a fresh independent assessment is mandatory before any commission.
-              A reviewer that did not write this investigation runs the existing native review workflow on the frozen request
-              at {{ steps.prepare-causal-review.output.data.directory }} with request digest
-              {{ steps.prepare-causal-review.output.data.request_sha256 }}. Give it this command and nothing else:
+              Run this command. The clerk files the request at {{ steps.prepare-causal-review.output.data.directory }}, a
+              reviewer that you do not start or brief judges it, and the command ends when the verdict is filed:
               speckit-flow start --workflow review --request {{ steps.prepare-causal-review.output.data.directory }}
-              "review:{{ steps.prepare-causal-review.output.data.directory }}". Do not state the task, your reasoning or
-              your conclusions to it. Its run writes its verdict and receipt into that directory. The assessor judges the
-              premises, discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose
-              reviewed only when receipt.json exists for that exact request digest.
+              "review:{{ steps.prepare-causal-review.output.data.directory }}". The assessor judges the premises,
+              discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose reviewed when
+              the command has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do
+              not choose the verdict.
             options:
               - reviewed
               - reject

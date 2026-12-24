@@ -203,7 +203,7 @@ def registered (repo : System.FilePath) : IO Unit := do
   let roots ← IO.ofExcept (Json.parse (← call (formal repo) "yq"
     ["-p=toml", "-o=json", "-I=0", ".lean_lib[0].roots", "lakefile.toml"]))
   let declared := ((rows roots).map text).filter fun root => !["Definitions", "Extensions"].contains root
-  unless sorted (declared ++ ["Regression", "Flow"]).eraseDups == (← stems (formal repo)) do
+  unless sorted (declared ++ ["Regression", "Flow", "ClerkMain", "FlowFixture"]).eraseDups == (← stems (formal repo)) do
     throw (IO.userError "Unregistered Lean proof module in formal/")
 
 def certify (repo out : System.FilePath) : IO Unit := do

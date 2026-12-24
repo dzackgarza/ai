@@ -431,7 +431,7 @@ def delivered (author target : String) : IO UInt32 := do
     installPreparation primary
     return 3
   let state ← nativeState author
-  require (["aligned", "findings_applied"].contains (text (get (← receipt state "audit-contribution" "gate") "choice")))
+  require (get (← receipt state "audit-contribution" "gate") "choice" == .str "aligned")
     "Native contribution was not accepted"
   let push ← receipt state "git-push-audit-contribution" "shell"
   let published ← revision (get (get push "data") "published")

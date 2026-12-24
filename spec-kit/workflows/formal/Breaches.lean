@@ -148,7 +148,8 @@ declaration alone:
 - a step that is new, that changed, or that did not run after the result before, now stands behind it;
 - the clerk now takes a form there;
 - for a missing "not done": the gate offers a result for it that it did not offer before;
-- for a review or a whole workflow: the steps changed, and what is said of them now is listed itself. -/
+- for a review or a whole workflow: the steps changed or the clerk now takes the reviewer's form, and
+  what is said of it now is listed itself. -/
 def repaired (before after : Reading) (w : Workflow) (now : List Row) (gone : Row) : Bool :=
   let same := now.filter fun r => r.gate == gone.gate && r.detail == gone.detail
   let options := fun (r : Reading) => (r.options.lookup gone.gate).getD []
@@ -163,8 +164,12 @@ def repaired (before after : Reading) (w : Workflow) (now : List Row) (gone : Ro
       o.choice == choice && o.basis matches .filed _
     if reviewLaws.contains gone.law then
       -- The law is now broken in the list, or the author names what keeps it.
+      let brief := fun (r : Reading) => (r.briefs.lookup gone.gate).getD ""
+      let entered := conduct.outcomes.any fun o => match o.basis with
+        | .filed form => (brief after).contains form.id && !(brief before).contains form.id
+        | _ => false
       same.any fun r => r.law == gone.law
-        && (r.broken || if r.step.isEmpty then moved else renewed before after gone.gate r.step)
+        && (r.broken || entered || if r.step.isEmpty then moved else renewed before after gone.gate r.step)
     else if (options before).contains gone.detail then
       !(options after).contains gone.detail
         || (!gone.broken && same.any (·.broken))

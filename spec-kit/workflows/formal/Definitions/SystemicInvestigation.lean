@@ -142,22 +142,21 @@ def workflow : Workflow := {
           verdict := "await_review_result",
           first := "reviewed",
           conduct := {
-            outcomes := [.returned "reviewed" "assess-causal"],
-            uses := ["receipt.json"],
+            outcomes := [.judged "reviewed" .route Forms.policies],
             review := some {
               briefs := .clerk,
               frozen := some "bind-intake",
-              examined := some "review/check-reconstruction",
+              examined := some "assess-causal",
               bound := some "assess-causal",
+              attempts := .clerk,
               recorded := true } },
           brief := .start ("The predicate did not settle this case, so a fresh independent assessment is mandatory before any commission.\n" ++
-              "A reviewer that did not write this investigation runs the existing native review workflow on the frozen request\n" ++
-              "at {{ steps.prepare-causal-review.output.data.directory }} with request digest\n" ++
-              "{{ steps.prepare-causal-review.output.data.request_sha256 }}. Give it this command and nothing else:\n") "review" (" --request {{ steps.prepare-causal-review.output.data.directory }}\n" ++
-              "\"review:{{ steps.prepare-causal-review.output.data.directory }}\". Do not state the task, your reasoning or\n" ++
-              "your conclusions to it. Its run writes its verdict and receipt into that directory. The assessor judges the\n" ++
-              "premises, discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose\n" ++
-              "reviewed only when receipt.json exists for that exact request digest.")
+              "Run this command. The clerk files the request at {{ steps.prepare-causal-review.output.data.directory }}, a\n" ++
+              "reviewer that you do not start or brief judges it, and the command ends when the verdict is filed:\n") "review" (" --request {{ steps.prepare-causal-review.output.data.directory }}\n" ++
+              "\"review:{{ steps.prepare-causal-review.output.data.directory }}\". The assessor judges the premises,\n" ++
+              "discriminating evidence, eliminations, conclusion and owner in the frozen causal record. Choose reviewed when\n" ++
+              "the command has ended. The next step reads the reviewer's form policy-review in the clerk's register; you do\n" ++
+              "not choose the verdict.")
         },
         .shell "assess-causal" {
           json := true,

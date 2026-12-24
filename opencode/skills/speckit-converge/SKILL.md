@@ -85,13 +85,10 @@ Assess present behavior against the original requirements and the complete
 attributable contribution from its starting revision. Use the shared
 [contribution alignment procedure](../../../spec-kit/workflows/README.md#contribution-alignment)
 from the workflow guide. The author's convergence assessment cannot establish
-independent acceptance. At `audit-contribution`, the coordinating agent must
-use its own host-native subagent tool to spawn a fresh reviewer who did not
-author the contribution. Wait for its actual completed response, then record
-the returned verdict through `speckit-flow advance`. Roleplaying a reviewer
-or approving your own work does not satisfy this requirement. If native
-subagents are unavailable, obtain genuine external independent review;
-without its actual result, delivery remains blocked.
+independent acceptance. At `audit-contribution`, run
+`speckit-flow review RUN_ID`. The clerk files the request, a reviewer that you do
+not start or brief reads the contribution, and the gate reads the filed verdict
+([contribution review](../../../spec-kit/workflows/README.md#contribution-review)).
 
 Every authorized work assignment enters the shared native workflow. This
 skill is an author stage, not an alternative entry point. Correct review

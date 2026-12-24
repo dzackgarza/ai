@@ -10,6 +10,8 @@ import unittest
 
 import yaml
 
+import clerk_fixture
+
 
 def fixture_commission(
     *,
@@ -190,6 +192,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 0, detail)
                 return result
 
+            env.update(clerk_fixture.establish(home / "c"))
             key = home / ".local/state/speckit-review/authority"
             key.parent.mkdir(parents=True)
             command("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key)
@@ -219,16 +222,9 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
             binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
             binary.parent.mkdir(parents=True)
-            binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
+            binary.symlink_to(clerk_fixture.BINARY)
             shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
-            (workflows / "research-review.allowed-signers").write_text(
-                signer + "\n"
-            )
-            old_signer = (
-                (source / "spec-kit/workflows/research-review.allowed-signers")
-                .read_text()
-                .strip()
-            )
+            (home / "c/signers").write_text(signer + "\n")
             helper_blobs = set()
             shutil.copytree(
                 source / "spec-kit/workflows/review-policies",
@@ -244,7 +240,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 helper_blobs.update(
                     re.findall(r"cat-file blob ([0-9a-f]{40})", workflow)
                 )
-                (workflows / name).write_text(workflow.replace(old_signer, signer))
+                (workflows / name).write_text(workflow)
                 admit(workflows / name)
             if publication_kind == "legacy-result":
                 legacy = command(
@@ -316,15 +312,15 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             command("git", "commit", "-qm", "Approved fixture")
             plan = command("git", "rev-parse", "HEAD").stdout.strip()
             command(
-                "git", "remote", "add", "origin", "https://github.com/fixture/project"
+                "git", "remote", "add", "origin", "https://github.com/dzackgarza/project"
             )
-            bare = home / "remote.git"
+            bare = home / "c/github/dzackgarza/project"
             command("git", "init", "-q", "--bare", bare)
             command(
                 "git",
                 "config",
                 f"url.{bare}.insteadOf",
-                "https://github.com/fixture/project",
+                "https://github.com/dzackgarza/project",
             )
             command("git", "push", "-q", "origin", "main")
             authority = "Local structural test fixture; not a real task approval or reviewer verdict."
@@ -340,7 +336,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     binary,
                     "review",
                     "authorize",
-                    "fixture/project",
+                    "dzackgarza/project",
                     "task",
                     identity,
                     feature,
@@ -359,14 +355,14 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                         "start",
                         "--workflow",
                         "systemic-investigation",
-                        "fixture/project#1",
+                        "dzackgarza/project#1",
                         cwd=cwd,
                         extra_env=extra_env,
                     ).stdout
                 )
                 sealed = fixture_commission(
                     investigation_run=investigation["run_id"],
-                    issue="fixture/project#1",
+                    issue="dzackgarza/project#1",
                     workflow="research-task",
                     checkout=Path(cwd).resolve(),
                     route={
@@ -449,6 +445,23 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
                 refused_early = author_lane()["status"] == "failed"
                 self.assertEqual(author_lane()["state"], "review_pending")
+                policies = json.loads(
+                    (source / "spec-kit/workflows/review-policies/registry.json").read_text()
+                )["policies"]
+                record = json.loads((workspace / request / "request.json").read_text())
+                failed = (
+                    None
+                    if disposition == "accepted"
+                    else next(
+                        policy["id"]
+                        for policy in policies
+                        if policy["on_fail"] == disposition
+                        and record["phase"] in policy["phases"]
+                        and record["binding"]["domain"] in policy["domains"]
+                    )
+                )
+                command("git", "push", "-qf", bare, "HEAD:refs/heads/review")
+                clerk_fixture.answer(home / "c", failed=failed, publication=publication)
                 review = json.loads(
                     command(
                         runner,
@@ -462,54 +475,6 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                         f"review:{request}",
                     ).stdout
                 )
-                self.assertEqual(review["current_step_id"], "reconstruct", review)
-                self.assertEqual(author_lane()["state"], "review_running")
-                self.assertEqual(
-                    [
-                        (entry["holder"], entry["request"])
-                        for entry in lanes()
-                        if entry["run_id"] == review["run_id"]
-                    ],
-                    [("chat-reviewer", str(request))],
-                )
-                policies = json.loads(
-                    (workspace / request / "policies.json").read_text()
-                )
-                (workspace / request / "reconstruction.md").write_text(
-                    "Fixture reconstruction; not a real reading.\n"
-                )
-                review = advance(review, "written")
-                self.assertEqual(review["current_step_id"], "judge", review)
-                failed = (
-                    None
-                    if disposition == "accepted"
-                    else next(
-                        policy["id"]
-                        for policy in policies
-                        if policy["on_fail"] == disposition
-                    )
-                )
-                judged = {
-                    "policies": [
-                        {
-                            "policy": policy["id"],
-                            "result": "fail",
-                            "evidence": ["Local fixture source"],
-                            "finding": "Fixture correction",
-                        }
-                        if policy["id"] == failed
-                        else {
-                            "policy": policy["id"],
-                            "result": "pass",
-                            "evidence": ["Local fixture source"],
-                        }
-                        for policy in policies
-                    ]
-                }
-                if publication:
-                    judged["publication"] = publication
-                (workspace / request / "findings.json").write_text(json.dumps(judged))
-                review = advance(review, "judged")
                 self.assertEqual(review["status"], "completed", review)
                 self.assertEqual(
                     author_lane()["state"],
@@ -630,7 +595,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 current_definition = definition.read_bytes()
                 installed = '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review '
                 definition.write_text(
-                    legacy.replace(old_signer, signer).replace('python3 -c "$helper" ', installed)
+                    legacy.replace('python3 -c "$helper" ', installed)
                 )
                 admit(definition)
                 command("git", "switch", "-qc", "wt248-t364")
@@ -703,7 +668,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                     binary,
                     "review",
                     "authorize",
-                    "fixture/project",
+                    "dzackgarza/project",
                     "planner",
                     identity,
                     feature,
@@ -893,7 +858,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 binary,
                 "review",
                 "authorize",
-                "fixture/project",
+                "dzackgarza/project",
                 "task",
                 parallel_identity,
                 feature,
