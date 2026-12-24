@@ -149,7 +149,7 @@ def requireRunOrder (initial : Json) (replanning : Bool := false) : IO Unit := d
       let path := (← runDirectory run) / "binding.json"
       if ← Stage.isFile path then
         let bound ← IO.ofExcept (Json.parse (← IO.FS.readFile path))
-        let delivered := (← destinationRemote).isNone && parts.any Stage.deliveringSteps.contains
+        let delivered := parts.any Stage.deliveringSteps.contains
         inputs := inputs.mergeObj (Json.mkObj [("feature_directory", ← needed bound "feature"),
           ("task_ids", .str (",".intercalate (Reap.names (← needed bound "tasks")))),
           ("returned", .str (text (get bound "returned"))), ("delivered", .bool delivered)])

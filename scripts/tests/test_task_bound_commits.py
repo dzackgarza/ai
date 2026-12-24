@@ -3159,6 +3159,55 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "other.txt")
         self.assertFalse((run / "binding.json").exists())
 
+    def commit_step_that_stopped(self):
+        feature = "specs/025-stopped-commit"
+        tasks = self.plan_unscoped_feature(
+            feature, [("T001", " ", "first/**", [], "Write first/a.txt", "Read first/a.txt")]
+        )
+        run = self.native_run(
+            feature, work_unit=f"{feature}:T001", feature_directory=feature, task_ids="T001"
+        )
+        result, _ = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        binding = json.loads((run / "binding.json").read_text())
+        (self.workspace / "first").mkdir()
+        (self.workspace / "first/a.txt").write_text("T001\n")
+        self.git("add", "first/a.txt")
+        tasks.write_text(tasks.read_text().replace("- [ ] T001", "- [x] T001"))
+        self.git("add", str(tasks))
+        (run / "commit-message.txt").write_text("T001 Write first/a.txt\n")
+        (run / "commit-paths.txt").write_text("first/a.txt\n")
+        (run / "units.jsonl").mkdir()
+        _, state = self.flow("next", run.name)
+        result, stopped = self.flow("advance", run.name, state["occurrence_id"], "executed")
+        self.assertEqual(result.returncode, 1, stopped)
+        self.assertIn("git-commit-execute", stopped["current_step_id"].split(":"))
+        (run / "units.jsonl").rmdir()
+        self.assertTrue((run / "binding.json").exists())
+        landed = self.git("rev-parse", "HEAD")
+        self.assertNotEqual(landed, binding["base_sha"])
+        return run, binding, landed
+
+    def assert_commit_step_finished(self, run, landed):
+        result, state = self.flow("resume", run.name)
+        self.assertEqual(result.returncode, 0, (result.stderr, self.step_error(run)))
+        self.assertEqual(self.git("rev-parse", "HEAD"), landed)
+        rows = map(json.loads, (run / "units.jsonl").read_text().splitlines())
+        self.assertEqual([row["sha"] for row in rows], [landed])
+        for name in ("binding.json", "commit-paths.txt", "commit-message.txt"):
+            self.assertFalse((run / name).exists(), name)
+
+    def test_a_commit_step_that_stopped_before_its_record_finishes_on_resume(self):
+        run, _, landed = self.commit_step_that_stopped()
+        self.assert_commit_step_finished(run, landed)
+
+    def test_a_commit_step_that_stopped_after_its_unbinding_finishes_on_resume(self):
+        run, binding, landed = self.commit_step_that_stopped()
+        row = {"unit": binding["unit"], "tasks": binding["tasks"], "sha": landed}
+        (run / "units.jsonl").write_text(json.dumps({**row, "completed_commits": 0}) + "\n")
+        (run / "binding.json").unlink()
+        self.assert_commit_step_finished(run, landed)
+
     def test_two_units_land_as_two_bound_commits(self):
         state = self.to_execute("specs/001-fixture", TO_EXECUTE)
         run_id = state["run_id"]
@@ -3302,9 +3351,9 @@ class TaskBoundCommitTest(unittest.TestCase):
 
     def test_existing_delivery_records_each_unit_that_the_worker_committed(self):
         self.git("config", "speckit.nativeGit", "false")
-        state = self.to_execute("specs/001-fixture", TO_EXECUTE)
-        run_id = state["run_id"]
-        run = self.workspace / ".specify/workflows/runs" / run_id
+        run = self.native_run("specs/001-fixture")
+        run_id = run.name
+        _, state = self.flow("next", run_id)
         tasks = self.workspace / "specs/001-fixture/tasks.md"
 
         def land(task, message, *paths):
@@ -3332,7 +3381,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD"), first)
         self.assertEqual(
             json.loads((run / "units.jsonl").read_text()),
-            {"unit": "1", "tasks": ["T001"], "sha": first},
+            {"unit": "1", "tasks": ["T001"], "sha": first, "completed_commits": 0},
         )
         self.assertFalse((run / "binding.json").exists())
 
@@ -3353,8 +3402,8 @@ class TaskBoundCommitTest(unittest.TestCase):
                 for line in (run / "units.jsonl").read_text().splitlines()
             ],
             [
-                {"unit": "1", "tasks": ["T001"], "sha": first},
-                {"unit": "2", "tasks": ["T002"], "sha": second},
+                {"unit": "1", "tasks": ["T001"], "sha": first, "completed_commits": 0},
+                {"unit": "2", "tasks": ["T002"], "sha": second, "completed_commits": 1},
             ],
         )
         self.assertFalse((run / "binding.json").exists())
