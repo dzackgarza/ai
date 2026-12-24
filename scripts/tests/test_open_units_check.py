@@ -8,6 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+os.environ["GIT_CONFIG_GLOBAL"] = os.devnull  # the commit hooks of this machine are not under test
 PROGRAM = Path(__file__).resolve().parents[1] / "open_units_check.py"
 
 TASK = """### Unit {n}: {task}
