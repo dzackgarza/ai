@@ -60,10 +60,7 @@ def workflow : Workflow := {
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
         ],
         run := "set -eu\n" ++
-          "\n" ++
-          "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-          "\n" ++
-          "printf '%s\\n' \"$helper\" | PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project - capture \"$REVIEW_RUN_ID\""
+          "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review capture \"$REVIEW_RUN_ID\""
       },
       .shell "read-mathematical-task" {
         json := true,
@@ -82,10 +79,7 @@ def workflow : Workflow := {
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
         ],
         run := "set -eu\n" ++
-          "\n" ++
-          "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-          "\n" ++
-          "printf '%s\\n' \"$helper\" | PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project - check-plan"
+          "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review check-plan"
       },
       .shell "bind-lean-proof" {
         requiresRun := ["research-plan"],
@@ -178,10 +172,7 @@ def workflow : Workflow := {
               ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
             ],
             run := "set -eu\n" ++
-              "\n" ++
-              "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-              "\n" ++
-              "printf '%s\\n' \"$helper\" | PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project - check-plan"
+              "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review check-plan"
           },
           .shell "prepare-lean-comparator" {
             json := true,
@@ -285,10 +276,7 @@ def workflow : Workflow := {
                 ("REVIEW_WORKFLOW_REVISION", "{{ steps.capture-mathematical-task.output.data.workflow_revision }}")
               ],
               run := "set -eu\n" ++
-                "\n" ++
-                "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                "\n" ++
-                "printf '%s\\n' \"$helper\" | PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project - prepare \"$REVIEW_RUN_ID\" delivery"
+                "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review prepare \"$REVIEW_RUN_ID\" delivery"
             },
             .gate "await-mathematical-delivery-review" {
               verdict := "await_mathematical_delivery_review_result",
@@ -318,10 +306,7 @@ def workflow : Workflow := {
                 ("REVIEW_PHASE", "delivery")
               ],
               run := "set -eu\n" ++
-                "\n" ++
-                "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                "\n" ++
-                "printf '%s\\n' \"$helper\" | PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project - consume \"$REVIEW_DIRECTORY\""
+                "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review consume \"$REVIEW_DIRECTORY\""
             }
           ],
           .branch "require-mathematical-delivery" (condition! "{{ steps.review-mathematical-delivery.output.data.verdict != 'accepted' }}") [
@@ -362,10 +347,7 @@ def workflow : Workflow := {
             ("REVIEW_WORKFLOW_REVISION", "{{ steps.capture-mathematical-task.output.data.workflow_revision }}")
           ],
           run := "set -eu\n" ++
-            "\n" ++
-            "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-            "\n" ++
-            "printf '%s\\n' \"$helper\" | PYTHONPATH=\"$HOME/ai/scripts\" uv run --no-project - complete-mathematical \"$REVIEW_RUN_ID\""
+            "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review complete-mathematical \"$REVIEW_RUN_ID\""
         }
       ] [
         .gate "preserve-unsettled-research" {
@@ -393,8 +375,7 @@ def workflow : Workflow := {
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
         ],
         run := "set -eu\n" ++
-          "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-          "python3 -c \"$helper\" capture \"$REVIEW_RUN_ID\""
+          "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review capture \"$REVIEW_RUN_ID\""
       },
       .shell "freeze-request" {
         json := true,
@@ -413,8 +394,7 @@ def workflow : Workflow := {
           ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
         ],
         run := "set -eu\n" ++
-          "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-          "python3 -c \"$helper\" freeze \"$REVIEW_RUN_ID\""
+          "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review freeze \"$REVIEW_RUN_ID\""
       },
       .loop "execution-loop" (condition! "{{ not ((steps.read-task.output.data.ready == true and steps.execute-task.output.choice == 'submitted' and steps.check-task-authority.output.data.ready == true and steps.review-result.output.data.verdict == 'accepted') and (steps.deliver-task.output.choice == 'submitted' and steps.verify-publication.output.data.verified == true and ((not (steps.review-result.output.data.publication.kind == 'independent')) or (steps.review-result.output.data.publication.kind == 'independent' and steps.review-delivery.output.data.verdict == 'accepted'))) and ((not (steps.review-result.output.data.publication.kind == 'independent') and steps.verify-git-task-completion.output.data.verified == true) or (steps.review-result.output.data.publication.kind == 'independent' and steps.verify-external-task-completion.output.data.verified == true))) }}") 5 [
         .shell "read-task" {
@@ -434,8 +414,7 @@ def workflow : Workflow := {
             ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
           ],
           run := "set -eu\n" ++
-            "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-            "python3 -c \"$helper\" check-plan"
+            "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review check-plan"
         },
         .branch "execute-bound-task" (condition! "{{ steps.read-task.output.data.ready == true }}") [
           .shell "guard-commission-execute-task" {
@@ -473,8 +452,7 @@ def workflow : Workflow := {
                 ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
               ],
               run := "set -eu\n" ++
-                "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                "python3 -c \"$helper\" check-plan"
+                "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review check-plan"
             },
             .branch "review-fixed-task" (condition! "{{ steps.check-task-authority.output.data.ready == true }}") [
               .shell "prepare-result-review" {
@@ -496,8 +474,7 @@ def workflow : Workflow := {
                   ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                 ],
                 run := "set -eu\n" ++
-                  "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                  "python3 -c \"$helper\" prepare \"$REVIEW_RUN_ID\" result"
+                  "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review prepare \"$REVIEW_RUN_ID\" result"
               },
               .gate "await-result-review" {
                 verdict := "await_result_review_result",
@@ -525,8 +502,7 @@ def workflow : Workflow := {
                   ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                 ],
                 run := "set -eu\n" ++
-                  "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                  "python3 -c \"$helper\" consume \"$REVIEW_DIRECTORY\""
+                  "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review consume \"$REVIEW_DIRECTORY\""
               }
             ] []
           ] []
@@ -560,8 +536,7 @@ def workflow : Workflow := {
                   ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                 ],
                 run := "set -eu\n" ++
-                  "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                  "python3 -c \"$helper\" published \"$REVIEW_DIRECTORY\""
+                  "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review published \"$REVIEW_DIRECTORY\""
               },
               .branch "independent-external-delivery" (condition! "{{ (steps.verify-publication.output.data.verified == true and steps.review-result.output.data.publication.kind == 'independent') }}") [
                 .shell "prepare-delivery-review" {
@@ -585,8 +560,7 @@ def workflow : Workflow := {
                     ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                   ],
                   run := "set -eu\n" ++
-                    "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                    "python3 -c \"$helper\" prepare \"$REVIEW_RUN_ID\" delivery"
+                    "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review prepare \"$REVIEW_RUN_ID\" delivery"
                 },
                 .gate "await-delivery-review" {
                   verdict := "await_delivery_review_result",
@@ -614,8 +588,7 @@ def workflow : Workflow := {
                     ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                   ],
                   run := "set -eu\n" ++
-                    "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                    "python3 -c \"$helper\" consume \"$REVIEW_DIRECTORY\""
+                    "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review consume \"$REVIEW_DIRECTORY\""
                 }
               ] []
             ] []
@@ -647,8 +620,7 @@ def workflow : Workflow := {
                   ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                 ],
                 run := "set -eu\n" ++
-                  "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                  "python3 -c \"$helper\" complete \"$REVIEW_DIRECTORY\""
+                  "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review complete \"$REVIEW_DIRECTORY\""
               }
             ] [],
             .branch "verify-external-completion" (condition! "{{ steps.review-result.output.data.publication.kind == 'independent' }}") [
@@ -673,8 +645,7 @@ def workflow : Workflow := {
                   ("REVIEW_ALLOCATION", "{{ inputs.allocation }}")
                 ],
                 run := "set -eu\n" ++
-                  "helper=\"$(git -C \"$HOME/ai\" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)\"\n" ++
-                  "python3 -c \"$helper\" complete \"$REVIEW_DIRECTORY\""
+                  "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review complete \"$REVIEW_DIRECTORY\""
               }
             ] []
           ] []

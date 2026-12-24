@@ -49,7 +49,7 @@ def installable : List String :=
    "spec-kit/workflows/openmath-cycle/OldDecision.cfg", "spec-kit/workflows/openmath-cycle/Orchestrator.cfg",
    "spec-kit/workflows/openmath-cycle/Orchestrator.tla", "spec-kit/workflows/openmath-cycle/Prerequisite.cfg",
    "spec-kit/workflows/openmath-orchestrator.yml", "spec-kit/workflows/owner-sdd.yml",
-   "spec-kit/workflows/research-review.py", "spec-kit/workflows/research-task.yml",
+   "spec-kit/workflows/research-task.yml",
    "spec-kit/workflows/review-policies/registry.json", "spec-kit/workflows/review.yml",
    "spec-kit/workflows/source-transfer.yml", "spec-kit/workflows/systemic-investigation.yml",
    "spec-kit/workflows/workflow-design.yml", "spec-kit/workflows/writing.yml",

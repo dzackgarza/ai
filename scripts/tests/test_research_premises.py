@@ -1,12 +1,11 @@
 import hashlib
 import json
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-HELPER = Path(__file__).resolve().parents[2] / "spec-kit/workflows/research-review.py"
+FLOW = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 RUN = "abc123"
 STATEMENT = "Every even unimodular lattice of signature (0, 8) is isometric to E8."
 
@@ -24,7 +23,7 @@ class PremiseCheckTest(unittest.TestCase):
             record = json.dumps({"premises": [{"hypothesis": "h_unique", **premise}]}).encode()
             (run / "premises.json").write_bytes(record)
             result = subprocess.run(
-                [sys.executable, str(HELPER), "premises", RUN],
+                [str(FLOW), "review", "premises", RUN],
                 cwd=repository, capture_output=True, text=True, timeout=30,
             )
             return result, hashlib.sha256(record).hexdigest()

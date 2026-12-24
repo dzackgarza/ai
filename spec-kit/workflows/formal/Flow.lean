@@ -149,6 +149,7 @@ def main : List String → IO UInt32
   | "design" :: arguments => OpenMath.Design.main arguments
   | "coordinate" :: arguments => OpenMath.Coordinate.main arguments
   | "install" :: arguments => OpenMath.Install.main arguments
+  | "review" :: arguments => OpenMath.Review.main arguments
   | "hourly" :: arguments => OpenMath.Hourly.main arguments
   | "lanes" :: arguments => OpenMath.Lanes.main arguments
   | "tasks" :: arguments => OpenMath.Tasks.main arguments

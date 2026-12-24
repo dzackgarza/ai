@@ -209,7 +209,7 @@ class OpenMathOrchestratorTest(unittest.TestCase):
             'os.execv(Path(__file__).with_name("native-driver"), sys.argv)\n'
         )
         self.runner.chmod(0o755)
-        for name in ("openmath-orchestrator.yml", "openmath-cycle.py", "flow.py"):
+        for name in ("openmath-orchestrator.yml", "openmath-cycle.py"):
             shutil.copy2(
                 source / "spec-kit/workflows" / name, shared / "spec-kit/workflows"
             )

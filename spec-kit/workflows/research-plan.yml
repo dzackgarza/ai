@@ -115,10 +115,7 @@ steps:
       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
     run: |-
       set -eu
-
-      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-
-      printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - capture "$REVIEW_RUN_ID"
+      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review capture "$REVIEW_RUN_ID"
   - id: bind-lean-statement
     type: shell
     strict: true
@@ -198,10 +195,7 @@ steps:
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
       run: |-
         set -eu
-
-        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - freeze "$REVIEW_RUN_ID"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review freeze "$REVIEW_RUN_ID"
     - id: check-lean-statement
       type: shell
       strict: true
@@ -234,10 +228,7 @@ steps:
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
       run: |-
         set -eu
-
-        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - premises "$REVIEW_RUN_ID"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review premises "$REVIEW_RUN_ID"
     - id: prepare-statement-review
       type: shell
       strict: true
@@ -259,10 +250,7 @@ steps:
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
       run: |-
         set -eu
-
-        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - prepare "$REVIEW_RUN_ID" statement
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" statement
     - id: await-statement-review
       type: gate
       verdict_input: await_statement_review_result
@@ -300,10 +288,7 @@ steps:
         REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
       run: |-
         set -eu
-
-        helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-
-        printf '%s\n' "$helper" | PYTHONPATH="$HOME/ai/scripts" uv run --no-project - consume "$REVIEW_DIRECTORY"
+        "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
     id: statement-fidelity
     type: do-while
     condition: '{{ steps.review-statement.output.data.verdict != ''accepted'' }}'
@@ -375,8 +360,7 @@ steps:
       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
     run: |-
       set -eu
-      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-      python3 -c "$helper" capture "$REVIEW_RUN_ID"
+      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review capture "$REVIEW_RUN_ID"
   - id: intake
     type: gate
     verdict_input: intake_result
@@ -408,8 +392,7 @@ steps:
       REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
     run: |-
       set -eu
-      helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-      python3 -c "$helper" freeze "$REVIEW_RUN_ID"
+      "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review freeze "$REVIEW_RUN_ID"
   - steps:
     - steps:
       - id: design
@@ -456,8 +439,7 @@ steps:
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
           run: |-
             set -eu
-            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" prepare "$REVIEW_RUN_ID" design
+            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" design
         - id: await-design-review
           type: gate
           verdict_input: await_design_review_result
@@ -492,8 +474,7 @@ steps:
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
           run: |-
             set -eu
-            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" consume "$REVIEW_DIRECTORY"
+            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
       id: design-loop
       type: do-while
       condition: '{{ not ((steps.review-new-design.output.condition_result == false and steps.design.output.choice
@@ -552,8 +533,7 @@ steps:
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
             run: |-
               set -eu
-              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-              python3 -c "$helper" prepare "$REVIEW_RUN_ID" spec
+              "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" spec
           - id: await-spec-review
             type: gate
             verdict_input: await_spec_review_result
@@ -588,8 +568,7 @@ steps:
               REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
             run: |-
               set -eu
-              helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-              python3 -c "$helper" consume "$REVIEW_DIRECTORY"
+              "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
         id: spec-loop
         type: do-while
         condition: '{{ not ((steps.review-new-spec.output.condition_result == false and steps.specify.output.choice
@@ -643,8 +622,7 @@ steps:
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
           run: |-
             set -eu
-            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" prepare "$REVIEW_RUN_ID" plan
+            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review prepare "$REVIEW_RUN_ID" plan
         - id: await-plan-review
           type: gate
           verdict_input: await_plan_review_result
@@ -679,8 +657,7 @@ steps:
             REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
           run: |-
             set -eu
-            helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-            python3 -c "$helper" consume "$REVIEW_DIRECTORY"
+            "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review consume "$REVIEW_DIRECTORY"
         - id: plan-is-accepted
           type: if
           condition: '{{ steps.review-plan.output.data.verdict == ''accepted'' }}'
@@ -721,8 +698,7 @@ steps:
                   REVIEW_WORK_UNIT: '{{ inputs.work_unit }}'
                 run: |-
                   set -eu
-                  helper="$(git -C "$HOME/ai" cat-file blob 6c0191e78d0ed68e2b3031c6794590d5e016a4e2)"
-                  python3 -c "$helper" published "$REVIEW_DIRECTORY"
+                  "$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review published "$REVIEW_DIRECTORY"
             id: publish-plan-loop
             type: do-while
             condition: '{{ not (steps.publish-plan.output.choice == ''submitted'' and steps.verify-plan-publication.output.data.verified

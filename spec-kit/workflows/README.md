@@ -1205,9 +1205,11 @@ domains that it applies to, one question, the source that answers it, and
 `on_fail`, the verdict that its failure gives. A review judges exactly the
 records of its phase and domain. A finding names its record by ID; a defect
 that no record owns is not a finding. To change what reviews judge, edit the
-registry and run `just pin-research-blobs`, which pins the workflows to the new
-registry and to the current helper. Do not add review rules to a gate message
-or to this runbook.
+registry, store it with `git hash-object -w spec-kit/workflows/review-policies/registry.json`,
+put the printed ID in `REVIEW_POLICIES_BLOB` of
+[formal/Definitions/Review.lean](formal/Definitions/Review.lean) and run
+`just generate-workflows`. Do not add review rules to a gate message or to this
+runbook.
 
 ### Binding an assignment
 
@@ -1229,11 +1231,11 @@ with the reason for any other entry. Each field has one source:
 | Workflow | The single prose workflow (`writing`, `source-transfer` or `mathematical-monograph`) explicitly named as `` `NAME` workflow `` in the feature's `plan.md`; otherwise `research-task` |
 | Artifact (prose) | The task's range ``all N public source artifacts under `ROOT` from `A` through `B` inclusive at BASE``, with the line ``BASE: `SHA` `` of `tasks.md`: the paths of `git ls-tree -r --name-only SHA -- ROOT` that end with one of the plan's `public source extensions`, from A through B, exactly N; the first path with no completed prose run `FEATURE:TASK:PATH` in `bindings.json`. Start `speckit-flow start --workflow WORKFLOW [--supersede RUN] --holder CHAT FEATURE:TASK:PATH`. Fresh artifacts use the plan's named workflow; a successor retains the exhausted predecessor's workflow and checkout. Completed evidence and existing frozen runs retain their original identity. |
 | Authority | The newest issue comment with the heading `### Independent planning review — ACCEPT` |
-| Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `research-review.py` `plan_check` against the head |
+| Plan revision | Its line ``Reviewed revision: `SHA` ``, checked by `planCheck` in `formal/SpeckitOrder.lean` against the head |
 | Domain | The one `domain` of the feature's runs in `bindings.json`; for a feature with no run, the line ``Domain: `D` `` of the planning acceptance comment |
 | Supersede and checkout | The `retired_workflow` or `exhausted` run of the task with the latest update, and its checkout; otherwise `.` |
 | Refusal | A refusal record of the work unit with the same binding (workflow, plan revision, domain, authority, supersede) and not older than the newest planning acceptance comment stops the start |
-| Allocation | `research-review.py authorize` of the fields above |
+| Allocation | `flow review authorize` of the fields above |
 
 The allocator refuses a field that has no source: the domain of a feature that
 has no run and no `Domain:` line in its planning acceptance; the Lean project, statement module, proposition, solution module
@@ -1256,7 +1258,7 @@ stand for the actual selected values, not new work decisions:
 
 ```sh
 WORK_UNIT="$FEATURE:$TASKS"
-ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
+ALLOCATION="$(~/ai/spec-kit/workflows/formal/.lake/build/bin/flow review authorize \
   "$REPOSITORY" task "$WORK_UNIT" "$FEATURE" "$DOMAIN" "$AUTHORITY" \
   "$TASKS" "$PLAN_REVISION")"
 speckit-flow start --workflow research-task --feature "$FEATURE" \
@@ -1269,7 +1271,7 @@ mathematical domains, the separate statement assignment includes the exact tasks
 and approved revision:
 
 ```sh
-STATEMENT_ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
+STATEMENT_ALLOCATION="$(~/ai/spec-kit/workflows/formal/.lake/build/bin/flow review authorize \
   "$REPOSITORY" planner "$STATEMENT_WORK_UNIT" "$FEATURE" "$DOMAIN" \
   "$STATEMENT_AUTHORITY" "$TASKS" "$PLAN_REVISION")"
 speckit-flow start --workflow research-plan --feature "$FEATURE" \
@@ -1346,7 +1348,7 @@ accepted and delivered. Allocate any remaining implementation only from the
 reviewed corrected plan.
 
 ```sh
-ALLOCATION="$(python3 ~/ai/spec-kit/workflows/research-review.py authorize \
+ALLOCATION="$(~/ai/spec-kit/workflows/formal/.lake/build/bin/flow review authorize \
   "$REPOSITORY" planner "$WORK_UNIT" "$FEATURE" "$DOMAIN" "$AUTHORITY")"
 speckit-flow start --workflow research-plan --feature "$FEATURE" \
   --domain "$DOMAIN" --authority "$AUTHORITY" --allocation "$ALLOCATION" \

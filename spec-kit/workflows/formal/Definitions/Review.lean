@@ -23,10 +23,7 @@ def workflow : Workflow := {
         ("REVIEW_RUN_ID", "{{ context.run_id }}")
       ],
       run := "set -eu\n" ++
-        "\n" ++
-        "helper=\"$(git -C \"$HOME/ai\" cat-file blob 5583378cc07ee93132ff041960f3c918f255bcc3)\"\n" ++
-        "\n" ++
-        "python3 -c \"$helper\" review-bind \"$REVIEW_REQUEST\""
+        "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review review-bind \"$REVIEW_REQUEST\""
     },
     .gate "reconstruct" {
       verdict := "reconstruct_result",
@@ -42,10 +39,7 @@ def workflow : Workflow := {
         ("REVIEW_RUN_ID", "{{ context.run_id }}")
       ],
       run := "set -eu\n" ++
-        "\n" ++
-        "helper=\"$(git -C \"$HOME/ai\" cat-file blob 5583378cc07ee93132ff041960f3c918f255bcc3)\"\n" ++
-        "\n" ++
-        "python3 -c \"$helper\" review-reconstruction \"$REVIEW_REQUEST\""
+        "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review review-reconstruction \"$REVIEW_REQUEST\""
     },
     .gate "judge" {
       verdict := "judge_result",
@@ -61,10 +55,7 @@ def workflow : Workflow := {
         ("REVIEW_RUN_ID", "{{ context.run_id }}")
       ],
       run := "set -eu\n" ++
-        "\n" ++
-        "helper=\"$(git -C \"$HOME/ai\" cat-file blob 5583378cc07ee93132ff041960f3c918f255bcc3)\"\n" ++
-        "\n" ++
-        "python3 -c \"$helper\" review-issue \"$REVIEW_REQUEST\" \"$REVIEW_RUN_ID\""
+        "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" review review-issue \"$REVIEW_REQUEST\" \"$REVIEW_RUN_ID\""
     }
   ]
 }

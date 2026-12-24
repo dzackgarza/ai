@@ -200,14 +200,19 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 source / "spec-kit/workflows/git-stage.py",
                 shared / "spec-kit/workflows/git-stage.py",
             )
-            helper = shared / "spec-kit/workflows/research-review.py"
-            shutil.copy2(source / "spec-kit/workflows/research-review.py", helper)
-            shutil.copy2(source / "spec-kit/workflows/flow.py", helper.parent)
+            workflows = shared / "spec-kit/workflows"
+
+            def admit(definition):
+                manifest = workflows / "formal/manifest.json"
+                record = json.loads(manifest.read_text())
+                record["native"][definition.name] = hashlib.sha256(definition.read_bytes()).hexdigest()
+                manifest.write_text(json.dumps(record))
+
             binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
             binary.parent.mkdir(parents=True)
             binary.symlink_to(source / "spec-kit/workflows/formal/.lake/build/bin/flow")
             shutil.copy2(source / "spec-kit/workflows/formal/manifest.json", shared / "spec-kit/workflows/formal")
-            (helper.parent / "research-review.allowed-signers").write_text(
+            (workflows / "research-review.allowed-signers").write_text(
                 signer + "\n"
             )
             old_signer = (
@@ -218,7 +223,7 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             helper_blobs = set()
             shutil.copytree(
                 source / "spec-kit/workflows/review-policies",
-                helper.parent / "review-policies",
+                workflows / "review-policies",
             )
             for name in (
                 "research-task.yml",
@@ -230,7 +235,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 helper_blobs.update(
                     re.findall(r"cat-file blob ([0-9a-f]{40})", workflow)
                 )
-                (helper.parent / name).write_text(workflow.replace(old_signer, signer))
+                (workflows / name).write_text(workflow.replace(old_signer, signer))
+                admit(workflows / name)
             if publication_kind == "legacy-result":
                 legacy = command(
                     "git",
@@ -314,8 +320,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
 
             def allocation(revision=plan):
                 return command(
-                    "python3",
-                    helper,
+                    binary,
+                    "review",
                     "authorize",
                     "fixture/project",
                     "task",
@@ -535,19 +541,17 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
                 return
 
             if publication_kind == "legacy-result":
-                definition = helper.parent / "research-task.yml"
+                definition = workflows / "research-task.yml"
                 current_definition = definition.read_bytes()
-                current_pin = re.search(
-                    r"cat-file blob ([0-9a-f]{40})", current_definition.decode()
-                ).group(1)
+                installed = '"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow" review '
                 definition.write_text(
-                    legacy.replace(old_signer, signer).replace(
-                        "a72e8330177b1dbce3a0c61d97c5f3b9b0785e85", current_pin
-                    )
+                    legacy.replace(old_signer, signer).replace('python3 -c "$helper" ', installed)
                 )
+                admit(definition)
                 command("git", "switch", "-qc", "wt248-t364")
                 author = start()
                 definition.write_bytes(current_definition)
+                admit(definition)
                 self.assertEqual(author["current_step_id"], "execute-task", author)
                 run = spec / "workflows/runs" / author["run_id"]
                 commits = []
@@ -611,8 +615,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             if publication_kind in {"planning", "planning-repair"}:
                 identity = feature + ":planning"
                 signed = command(
-                    "python3",
-                    helper,
+                    binary,
+                    "review",
                     "authorize",
                     "fixture/project",
                     "planner",
@@ -801,8 +805,8 @@ class ResearchTaskWorkflowTest(unittest.TestCase):
             self.assertIn("overlapping assigned task", duplicate.stderr.lower())
             parallel_identity = feature + ":T003"
             parallel_allocation = command(
-                "python3",
-                helper,
+                binary,
+                "review",
                 "authorize",
                 "fixture/project",
                 "task",

@@ -626,8 +626,10 @@ class SystemicInvestigationTest(unittest.TestCase):
             shared = home / "ai"
             workspace = home / "work"
             subprocess.run(["git", "init", "-q", str(shared)], check=True)
+            binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
+            binary.parent.mkdir(parents=True)
+            binary.symlink_to(REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow")
             for source in (
-                "spec-kit/workflows/research-review.py",
                 "spec-kit/workflows/review-policies/registry.json",
             ):
                 subprocess.run(
@@ -1004,8 +1006,10 @@ class SystemicInvestigationTest(unittest.TestCase):
             shared = home / "ai"
             workspace = home / "work"
             subprocess.run(["git", "init", "-q", str(shared)], check=True)
+            binary = shared / "spec-kit/workflows/formal/.lake/build/bin/flow"
+            binary.parent.mkdir(parents=True)
+            binary.symlink_to(REPOSITORY / "spec-kit/workflows/formal/.lake/build/bin/flow")
             for source in (
-                "spec-kit/workflows/research-review.py",
                 "spec-kit/workflows/review-policies/registry.json",
             ):
                 subprocess.run(

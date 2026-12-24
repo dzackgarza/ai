@@ -52,9 +52,7 @@ class AllocateTest(unittest.TestCase):
         for name in ("speckit-flow", "lean_statement.py", "lean_actions.py"):
             shutil.copy2(source / "scripts" / name, shared / "scripts" / name)
         for name in (
-            "research-review.py",
             "git-stage.py",
-            "flow.py",
             "pyproject.toml",
             "uv.lock",
             "research-task.yml",

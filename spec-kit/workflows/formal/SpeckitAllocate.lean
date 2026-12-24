@@ -1,4 +1,4 @@
-import SpeckitOrder
+import ResearchReview
 
 open Lean
 open OpenMath.Wire
@@ -342,9 +342,8 @@ def allocateStart (snapshot repository holder : String) : IO Unit := do
           ["--statement-run", text (get action "statement_run"), "--solution-module", text (get action "solution_module"),
            "--budget", Driver.said (get action "budget")]
         else []
-      let review := ((← definitions) / "research-review.py").toString
-      let allocation := Orchestrator.strip (← Proof.capture "." "python3" [review, "authorize", repository, role, unit,
-        feature, domain, text (get action "authority"), task, text (get action "plan_revision")])
+      let allocation ← Review.authorize repository role unit feature domain (text (get action "authority")) task
+        (text (get action "plan_revision"))
       pure (["speckit-flow", "start", "--workflow", workflow, "--feature", feature, "--tasks", task,
         "--plan-revision", text (get action "plan_revision"), "--domain", domain, "--authority", text (get action "authority"),
         "--allocation", allocation] ++ inputs ++ superseding ++ ["--holder", holder, unit])

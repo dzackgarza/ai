@@ -156,7 +156,7 @@ The facts that a readiness decision reads (the `itree next` issue, the issue hea
 
 Differences from the Python program: JSON output has sorted keys; an uncaught failure prints one line and no traceback; `allocations.json` has sorted keys.
 
-`flow stage read` keeps one reading, `task-documents`, which the allocator calls in the repository it reads. `scripts/lean_actions.py` keeps the models that `research-review.py` imports; `scripts/lean_statement.py` stays for `research-review.py`. `scripts/prepare-lean-statement` is `speckit-flow prepare-statement RUN` (`preparedStatement` in `Proof.lean`), which reads the project, module and proposition from the run's `bind-lean-statement` result. `allocate` starts `research-review.py authorize` for the signed allocation.
+`flow stage read` keeps one reading, `task-documents`, which the allocator calls in the repository it reads. `scripts/lean_actions.py` and `scripts/lean_statement.py` stay for the review helper blobs of frozen runs. `scripts/prepare-lean-statement` is `speckit-flow prepare-statement RUN` (`preparedStatement` in `Proof.lean`), which reads the project, module and proposition from the run's `bind-lean-statement` result. `allocate` calls `Review.authorize` for the signed allocation.
 
 ## Embedded programs
 
@@ -171,32 +171,33 @@ A run executes the copy of its workflow definition that it froze at its start. A
 ## Contracts
 
 `Contract.lean` holds each strict record as a `Schema` value. `check` refuses an unknown field, fills the stated defaults and returns the record in one normal form; `canonical` gives the bytes that the commission digest covers. A derived `FromJson` codec accepts unknown fields and cannot fill a literal default, so the records are schema values and not derived codecs.
-## Open decision: the pinned review helper
+## The review helper
 
-The research workflows (`research-plan`, `research-task`, `review`) do not call
-`research-review.py` by path. Each step reads the helper from a Git blob that
-`scripts/pin-research-blobs` writes into the definition, so a frozen run always executes the
-helper of its own definition. A compiled `flow review` cannot be read from a blob. The port of
-`research-review.py` therefore changes how a run is bound to its helper, and that choice is
-the owner's. The frozen runs that exist keep their blob and are not affected by any choice.
+`research-review.py` is `flow review` ([ResearchReview.lean](ResearchReview.lean)). The research definitions
+(`research-plan`, `research-task`, `review`) call the installed binary, as every other workflow calls `flow`.
+The allocator calls `Review.authorize` directly. Proved there: a delivery review in a mathematical domain can
+return only `accepted` or `repair` (`mathematical_delivery`), a judgement with no finding is `accepted`
+(`routed_accepted`), and a judgement with a finding is `accepted` only if a policy names that route
+(`routed_finding`).
 
-| Choice | A frozen run after a later change of the helper | Cost |
-| --- | --- | --- |
-| A. Definitions call the installed `flow review`, as every other workflow calls `flow` | Executes the new helper | None; the binding of run to helper is removed |
-| B. `flow review` takes the source digest that the definition records and refuses another | Stops with a digest refusal until it is restarted | One constant in the build and one check |
-| C. One binary for each source digest, built from the recorded revision when it is absent | Executes the helper of its own definition | A build cache keyed by digest and a build from a past revision on each host |
+Before this port each step read the helper from a Git blob that the definition recorded, so a frozen run always
+executed the helper of its own definition. A compiled program cannot be read from a blob. A run of a current
+definition now executes the installed helper, also after a later change of it. A frozen run of an older
+definition keeps its recorded blob and is not affected; `scripts/lean_actions.py` and `scripts/lean_statement.py`
+stay for those blobs, which import them. Two alternatives keep more of the old property at a cost: `flow review`
+refuses a definition that records another source digest (each change of the helper then stops the open runs), or
+one binary is built for each recorded digest (a build cache and a build from a past revision on each host).
 
-Recommendation: C keeps the present property; A is the simplest and gives it up. Until the
-choice is made, `research-review.py` and the code of `speckit-flow` that imports it stay in
-Python, and the other programs continue.
+The policy registry is still read from the Git blob that `REVIEW_POLICIES_BLOB` in
+[Definitions/Review.lean](Definitions/Review.lean) records.
 
 ## Delivery of the executable
 
 `flow` is the `lean_exe` target of [lakefile.toml](lakefile.toml). Each host builds it with
 `lake build flow`: `just install-speckit-flow` on a development host, `scripts/production-sync`
 on rack when the binary is absent or `formal/` changed, and [check.sh](check.sh) in CI before
-its Python tests. `flow.py` reads the binary at `formal/.lake/build/bin/flow`. A fixture that
-copies a partial tree links that binary.
+its Python tests. A fixture that copies a partial tree links the binary at
+`formal/.lake/build/bin/flow`.
 
 One call of `flow decide` takes about 0.2 s, most of it start-up. A decision that a Python
 loop calls once per lane stays slow until phase 5 moves the loop into Lean.

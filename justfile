@@ -878,10 +878,6 @@ searxng-measure *engines:
 test-searxng-measure case="":
     python3 "{{ repo }}/scripts/tests/test_searxng_measure.py" {{ case }}
 
-[doc("Pin the research workflows to the current review helper and policy registry.")]
-pin-research-blobs:
-    "{{ repo }}/scripts/pin-research-blobs"
-
 [doc("Validate shared Spec Kit workflow definitions with the native parser.")]
 [private]
 test-speckit-flow:
