@@ -864,11 +864,10 @@ speckit-upgrade-repos +targets:
 setup-openmath-os:
     @bash "{{ repo }}/scripts/setup-openmath-os"
 
-[doc("Check that this host can run the OpenMath cycle named by kind; change nothing.")]
+[doc("Check that this host can run the OpenMath cycle named by kind (units: one program pass; session: one OpenCode session); change nothing.")]
 openmath-cycle-check kind="units":
     #!/usr/bin/env bash
     set -euo pipefail
-    # units: one program pass, no session. session: one OpenCode session per cycle.
     case "{{ kind }}" in
         units) unit=openmath-units ;;
         session) unit=openmath-cycle; command -v opencode >/dev/null || test -x "{{ home }}/.opencode/bin/opencode" ;;
@@ -879,17 +878,15 @@ openmath-cycle-check kind="units":
     openmath-status status --json >/dev/null && echo "OpenMath answers"
     echo "$unit.timer is $(systemctl --user is-enabled "$unit.timer" 2>/dev/null || true)"
 
-[doc("Start the OpenMath cycle on this host every 15 minutes, after its check passes.")]
+[doc("Start the OpenMath cycle on this host every 15 minutes, after its check passes. Only one kind runs at a time, because each gives the open units of the plan to agents.")]
 openmath-cycle-on kind="units": (openmath-cycle-check kind)
     #!/usr/bin/env bash
     set -euo pipefail
     unit=openmath-units; [ "{{ kind }}" = units ] || unit=openmath-cycle
-    # Both kinds give the open units of the plan to agents, so together they would send a unit twice.
     for other in openmath-units openmath-cycle; do
         [ "$other" = "$unit" ] || ! systemctl --user is-enabled --quiet "$other.timer" 2>/dev/null \
             || { echo "$other.timer is on; turn it off first" >&2; exit 1; }
     done
-    # A service that the timer starts must be known to the manager; enabling the timer by its path links it.
     systemctl --user link "{{ tmux_systemd_dir }}/$unit.service"
     systemctl --user enable --now "{{ tmux_systemd_dir }}/$unit.timer"
     systemctl --user list-timers "$unit.timer" --no-pager
@@ -1071,9 +1068,13 @@ check-orchestrator-model:
     done
     exit $status
 
-[doc("Run one Python test file, or one case of it, within 60 seconds.")]
+[doc("Run one Python test file, or one case of it, within the seconds that AI_REVIEW_CI_LOCAL_BUDGET gives the tests of a push (60 without it).")]
 test-file file case="":
-    @timeout --signal=TERM --kill-after=5s 60s uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ replace(case, "::", ".") }}
+    @timeout --signal=TERM --kill-after=5s "${AI_REVIEW_CI_LOCAL_BUDGET:-60}s" uv run --with pyyaml --with graphql-core==3.2.6 --with "pydantic>=2" python "{{ file }}" {{ replace(case, "::", ".") }}
+
+[doc("Run on rack the tests that need its rootless Docker service or its OpenCode, which the hosted runner lacks.")]
+test-rack:
+    cd "{{ justfile_directory() }}/scripts/tests" && uv run --with pyyaml --with graphql-core==3.2.6 python -m unittest -v rack_home_clean test_orchestrator_permissions test_systemic_operational
 
 [doc("Check the disk measurement and the walk of a disk-repair run.")]
 test-disk-repair case="":
