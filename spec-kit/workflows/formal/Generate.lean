@@ -316,8 +316,9 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
     ("sections", Json.mkObj [(table, Json.str (← Orchestrator.sha256 (tableText found))),
       (model, Json.str (← Orchestrator.sha256 gates))])]
   IO.FS.writeFile (staged / "manifest.raw") manifest.compress
-  IO.FS.writeFile (staged / "manifest.json")
-    (← call repo "jq" ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString])
+  -- A line for the name and one for its digest: git then merges changes of two files that stand next to each other.
+  IO.FS.writeFile (staged / "manifest.json") ((← call repo "jq"
+    ["-S", "--indent", "2", ".", (staged / "manifest.raw").toString]).replace "\": \"" "\":\n      \"")
   let unregistered := (← names (shared repo) ["yml", "yaml"]).filter fun name => !(native.map (·.1)).contains name
   unless unregistered.isEmpty do
     throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")
