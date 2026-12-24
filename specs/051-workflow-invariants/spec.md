@@ -2,9 +2,11 @@
 
 **Feature Directory**: `specs/051-workflow-invariants`
 
-**Status**: In preparation. The failure classes are complete for the sources that
-[failure-classes.md](failure-classes.md) names. The invariants of each program,
-their proof status and the proof tasks are added to this directory.
+**Status**: The list of invariants is complete as a first derivation and **has had no
+independent review**. The failure classes are in [failure-classes.md](failure-classes.md);
+the invariants with their marks are in [invariants.md](invariants.md) and
+[invariants.tsv](invariants.tsv). The independent review, the proof tasks and the
+correction of the register are not started.
 
 **Owner**: [#158](https://github.com/dzackgarza/ai/issues/158), requirements R1 to R6.
 
@@ -25,15 +27,16 @@ check, `planCheck`, the push check, `reclaim`) are IO functions without a theore
 
 ## Proof status
 
-Each invariant has exactly one status.
+Each invariant is marked **proved** or **open**. An open entry has one reason.
 
-| Status | Meaning |
-| --- | --- |
-| proved | A theorem states it about the function that the live program calls, and the program tests each hypothesis before the decision. |
-| model only | A theorem states it about a definition that no running workflow evaluates. |
-| false | A reachable state of the present program is a counterexample, which the entry gives. |
-| open | No theorem states it, and no counterexample is known. |
-| assumption | It is a fact about the world outside the program. The entry names the mechanism that observes or enforces it, or states that there is none. |
+| Mark | Reason | Meaning |
+| --- | --- | --- |
+| proved | | A theorem states the whole entry about a function that the live program calls, and the program tests each hypothesis before the decision. |
+| open | part proved | A theorem about a live function states only a part of the entry. |
+| open | model only | A theorem states it about a definition that no running workflow evaluates, or with a hypothesis that the program does not test. |
+| open | false | A reachable state of the present program is a counterexample, which the entry gives. |
+| open | not-stated | No theorem states it, and no counterexample is known. |
+| open | assumption | It is a fact about the world outside the program. The entry names the mechanism that observes or enforces it, or states that there is none. |
 
-A status is evidence only with its method: "run" (the program was executed on the
+A mark is evidence only with its method: "run" (the program was executed on the
 state), "read" (the source was read) or "computed" (the call closure).
