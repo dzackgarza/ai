@@ -13,7 +13,7 @@ the invariants with their marks are in [invariants.md](invariants.md) and
 ## The laws
 
 The invariants serve the [laws of the agent workflows](../../docs/workflow-laws.md), which
-state the threat and the seventeen plain rules that answer it. The list below was derived from
+state the threat and the plain rules that answer it. The list below was derived from
 the programs, before the laws were written, so it does not yet say which law each entry serves.
 An entry that serves no law either shows a missing law or is ordinary correctness of a program.
 
