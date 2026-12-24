@@ -66,6 +66,26 @@ theorem gap_zero : gap 0 = 0
 `just test-file LeanCategories/Doubling/Later.lean` exits 0.
 """
 
+INTERFACE = """# Interface
+
+## Doubles (T001)
+
+`start` changes its text here. The proof of `Pair.sum_start` starts from `Pair.sum_mk`.
+
+```lean
+def start (n : Nat) : Nat := n + 0
+structure Pair where
+  left : Nat
+  right : Nat
+namespace Pair
+def sum (p : Pair) : Nat := p.left + p.right
+theorem sum_mk (a b : Nat) : sum ⟨a, b⟩ = a + b
+theorem sum_start (a : Nat) : sum ⟨a, 0⟩ = a
+theorem started (a : Nat) : start a = a
+end Pair
+```
+"""
+
 TASKS = """https://github.com/o/r/issues/1
 
 ### Unit 1: T001
@@ -101,7 +121,7 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.run_in("git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "plan")
 
     def run_in(self, *command: str) -> str:
-        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}  # the commit hooks of this machine are not under test
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull}
         got = subprocess.run(command, cwd=self.root, env=env, check=False, capture_output=True, text=True)
         self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
         return got.stdout
@@ -120,7 +140,6 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.assertIn("more than one", why["pick"])
         self.assertIn("uses `pick`", why["pick_small"])
 
-        # The agents' files are not there, and the definitions are.
         self.assertEqual(self.run_in("git", "status", "--short", "-uall").split("\n")[:-1], [
             " M specs/001-doubling/records/v1.md", " M specs/001-doubling/tasks.md", "?? LeanCategories/Doubling/Basic.lean",
             *(f"?? specs/001-doubling/records/units/T00{n}.md" for n in (2, 3, 4))])
@@ -161,12 +180,34 @@ class OpenUnitsCutTest(unittest.TestCase):
             sys.executable, str(PROGRAM), "specs/001-doubling/records/v1.md", "T005", "--fields", "fields.toml"))
         self.assertEqual(sorted(made["units"].values()), ["frame", "two_mono", "zero_again"])
         self.assertEqual(made["left out"]["gap_zero"], "It uses `gap`, which is left out.")
-        # `two_mono` names `double_mono`, a unit that is not on main: only its file imports that one.
         files = made["files"]
         self.assertNotIn("DoubleMono", files["LeanCategories/Doubling/Later/Basic.lean"])
         named = {name: "DoubleMono" in files[f"LeanCategories/Doubling/Later/{file}.lean"]
                  for name, file in {"frame": "Frame", "two_mono": "TwoMono", "zero_again": "ZeroAgain"}.items()}
         self.assertEqual(named, {"frame": False, "two_mono": True, "zero_again": False})
+
+    def test_a_section_of_the_interface_with_a_namespace_and_a_name_that_main_has(self) -> None:
+        record = self.feature / "records/v1.md"
+        said = record.read_text().replace("Doubling.lean, L", "Start.lean, L").replace(
+            "importing `LeanCategories.Start`.", 'The section "Doubles (T001)" of the interface.')
+        record.write_text(said[: said.index("```lean")] + "```lean\nexample : start 0 = 0\n```\n\n" + said[said.index("### Accept"):])
+        (self.feature / "interface.md").write_text(INTERFACE)
+        (self.root / "fields.toml").write_text(
+            'namespace = "LeanCategories"\nfolder = "LeanCategories/Pairs"\nimports = ["LeanCategories.Start"]\n')
+        start = self.root / "LeanCategories/Start.lean"
+        start.write_text(start.read_text().replace("def start", "namespace LeanCategories\n\ndef start") + "example (n : Nat) : 0 = 0 := rfl\n\nend LeanCategories\n")
+        self.run_in("git", "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qam", "change")
+        made = self.cut("--fields", "fields.toml", "--write")
+        self.assertEqual(made["units"], {"T002": "Pair.sum_mk", "T003": "Pair.sum_start"})
+        self.assertEqual(made["definitions"], ["Pair", "Pair.sum"])
+        self.assertIn("with another text", made["left out"]["start"])
+        self.assertEqual(made["left out"]["Pair.started"], "It uses `start`, which is left out.")
+        unit = (self.feature / "records/units/T003.md").read_text()
+        self.assertIn("theorem Pair.sum_start (a : Nat) : ", unit)
+        self.assertIn("public import LeanCategories.Pairs.PairSumMk\n", unit)
+        self.assertIn("Paths: LeanCategories/Start.lean, LeanCategories/All.lean, LeanCategories/Pairs.lean\n", record.read_text())
+        self.assertIn("goes into `LeanCategories/Pairs.lean`, which imports the files of the units", record.read_text())
+        self.assertIn("`LeanCategories/Pairs.lean`\n", (self.feature / "tasks.md").read_text().split("### Unit 3")[1])
 
 
 if __name__ == "__main__":
