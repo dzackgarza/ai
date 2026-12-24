@@ -956,6 +956,14 @@ check-workflow-definitions:
     set -euo pipefail
     bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh" definitions
 
+[doc("Check that every invariant marked proved, or the named ones, has a proof about the running program.")]
+check-invariants *ids:
+    @bash "{{ justfile_directory() }}/spec-kit/workflows/invariants/check.sh" {{ ids }}
+
+[doc("Record the accepted invariant proofs in the list of invariants and refresh its counts.")]
+record-invariants: check-invariants
+    @python3 "{{ justfile_directory() }}/spec-kit/workflows/invariants/record.py"
+
 [doc("Prove control progress in Lean, check the generated TLA+ rules and prove the allocator theorems. No dispatch.")]
 check-workflow-proofs: check-allocator-model check-orchestrator-model
     @bash "{{ justfile_directory() }}/spec-kit/workflows/formal/check.sh"

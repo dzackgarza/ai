@@ -20,6 +20,7 @@ else
     "$flow" workflows check "$repo"
 fi
 "$parser" "$repo/scripts/tests/test_native_parser.py"
+bash "$root/../invariants/check.sh"
 if [[ $action != check ]]; then
     exit 0
 fi

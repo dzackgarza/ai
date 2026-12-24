@@ -11,17 +11,19 @@ the method.
 
 ## Counts
 
+<!-- counts -->
 | Mark | Reason | Program entries | General entries |
 | --- | --- | --- | --- |
-| proved | A theorem states the whole entry about a function that the running program calls | 56 | 0 |
-| open | false: a counterexample is given | 206 | |
-| open | not-stated: no theorem and no known counterexample | 506 | 40 |
-| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | |
-| open | part proved: a theorem about a running function covers only a part of the entry | 23 | |
-| open | assumption: a fact about the world outside the program, for which no check is proved | 76 | |
-| **Total** | | **897** (56 proved, 841 open) | **40** (0 proved, 40 open) |
+| proved | A theorem states the whole entry about a function that the running program calls | 57 | 0 |
+| open | false: a counterexample is given | 206 | 0 |
+| open | not-stated: no theorem and no known counterexample | 505 | 40 |
+| open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 30 | 0 |
+| open | part proved: a theorem about a running function covers only a part of the entry | 23 | 0 |
+| open | assumption: a fact about the world outside the program, for which no check is proved | 76 | 0 |
+| **Total** | | **897** | **40** |
 
-Together: 937 entries, 56 proved, 881 open.
+Together: 937 entries, 57 proved, 880 open.
+<!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one
   named record. Of these, 88 are the cells of the table "phase of a unit × event"

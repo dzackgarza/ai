@@ -1,0 +1,17 @@
+name = "invariants"
+defaultTargets = ["Goals", "Coverage", "Invariants"]
+
+[[require]]
+name = "workflows"
+path = "../formal"
+
+[[lean_lib]]
+name = "Goals"
+
+[[lean_lib]]
+name = "Coverage"
+
+[[lean_lib]]
+name = "Invariants"
+globs = ["Invariants.+"]
+leanOptions = { warningAsError = true }

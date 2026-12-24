@@ -5,8 +5,8 @@
 **Status**: The list of invariants is complete as a first derivation and **has had no
 independent review**. The failure classes are in [failure-classes.md](failure-classes.md);
 the invariants with their marks are in [invariants.md](invariants.md) and
-[invariants.tsv](invariants.tsv). The independent review, the proof tasks and the
-correction of the register are not started.
+[invariants.tsv](invariants.tsv). The independent review and the proof tasks
+are not started. The register is checked: see "The check".
 
 **Owner**: [#158](https://github.com/dzackgarza/ai/issues/158), requirements R1 to R6.
 
@@ -40,3 +40,26 @@ Each invariant is marked **proved** or **open**. An open entry has one reason.
 
 A mark is evidence only with its method: "run" (the program was executed on the
 state), "read" (the source was read) or "computed" (the call closure).
+
+## The check
+
+`just check-invariants` refuses a mark that has no proof behind it. The check is part of
+`just check-workflow-definitions`, so CI runs it. Its rules are in
+`spec-kit/workflows/invariants/Coverage.lean`:
+
+- A constant is **live** if the executable `flow` reaches it, or if it belongs to the
+  generator that `flow workflows check` runs. Compiled definitions decide this, not names.
+- A theorem of the register's column "running program", and each theorem in the column
+  `proofs` of the list, must be about a live function, and may use only the axioms
+  `propext`, `Quot.sound` and `Classical.choice`. `sorry` is an axiom outside that set.
+- An entry is `proved` if and only if its column `proofs` names at least one theorem.
+- `spec-kit/workflows/invariants/Goals.lean` holds the statement that the planner fixed for
+  an entry, as `OpenMath.Goals.<ID>`. The proof is `OpenMath.Invariants.<ID>` in
+  `Invariants/<ID>.lean` and must have exactly this goal as its type, so a worker cannot
+  weaken a statement.
+
+The check cannot decide whether a statement says what its entry means. That is read by the
+planner who writes the goal and by the reviewer of the entry.
+
+`just check-invariants W5-031` checks one entry and builds only what it needs.
+`just record-invariants` enters accepted proofs in the list and refreshes the counts.
