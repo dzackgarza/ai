@@ -12,7 +12,7 @@ from pathlib import Path
 
 import clerk_fixture
 
-from test_task_bound_commits import fixture_commission, task_document, with_milestone
+from task_fixture import fixture_commission, task_document, with_milestone
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 
