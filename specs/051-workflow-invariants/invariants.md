@@ -14,15 +14,15 @@ the method.
 <!-- counts -->
 | Mark | Reason | Program entries | General entries | Law entries |
 | --- | --- | --- | --- | --- |
-| proved | A theorem states the whole entry about a function that the running program calls | 150 | 0 | 1 |
+| proved | A theorem states the whole entry about a function that the running program calls | 151 | 0 | 1 |
 | open | false: a counterexample is given | 124 | 0 | 15 |
-| open | not-stated: no theorem and no known counterexample | 514 | 40 | 8 |
+| open | not-stated: no theorem and no known counterexample | 556 | 40 | 8 |
 | open | model only: the theorem is about a definition that no running program evaluates, or it has a hypothesis that the program does not test | 31 | 0 | 9 |
-| open | part proved: a theorem about a running function covers only a part of the entry | 28 | 0 | 0 |
+| open | part proved: a theorem about a running function covers only a part of the entry | 27 | 0 | 0 |
 | open | assumption: a fact about the world outside the program, for which no check is proved | 75 | 0 | 4 |
-| **Total** | | **922** | **40** | **37** |
+| **Total** | | **964** | **40** | **37** |
 
-Together: 999 entries, 151 proved, 848 open.
+Together: 1041 entries, 152 proved, 889 open.
 
 Entries that serve each law. An entry can serve several.
 
@@ -31,22 +31,22 @@ Entries that serve each law. An entry can serve several.
 | L1 | 18 | 3 | 5 |
 | L2 | 21 | 3 | 6 |
 | L3 | 11 | 1 | 2 |
-| L4 | 17 | 2 | 3 |
+| L4 | 21 | 2 | 3 |
 | L5 | 30 | 4 | 7 |
 | L6 | 6 | 0 | 2 |
 | L7 | 10 | 0 | 0 |
 | L8 | 15 | 1 | 1 |
 | L9 | 13 | 0 | 2 |
-| L10 | 68 | 7 | 17 |
-| L11 | 30 | 1 | 8 |
+| L10 | 88 | 7 | 17 |
+| L11 | 45 | 1 | 8 |
 | L12 | 15 | 4 | 2 |
-| L13 | 27 | 4 | 3 |
+| L13 | 29 | 4 | 3 |
 | L14 | 11 | 1 | 2 |
 | L15 | 9 | 2 | 1 |
-| L16 | 9 | 1 | 1 |
+| L16 | 11 | 1 | 1 |
 | L17 | 14 | 0 | 3 |
 | L18 | 33 | 1 | 7 |
-| none: correctness of one program | 732 | 124 | 84 |
+| none: correctness of one program | 745 | 125 | 84 |
 <!-- end counts -->
 
 - A **program entry** (`W1-001` to `W7-092`) is a property of one named program or one

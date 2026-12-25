@@ -28,20 +28,18 @@ structure Facts where
   tasked : Bool
 
 inductive Route where
-  | diagnose | bug | research | designSource | source | feature | revise | plan | checklist | tasks | analyze
+  | diagnose | bug | research | designSource | source | feature | revise | analyze
   deriving DecidableEq
 
 def Route.name : Route → String
   | .diagnose => "diagnose" | .bug => "bug" | .research => "research" | .designSource => "design-source"
-  | .source => "source" | .feature => "feature" | .revise => "revise" | .plan => "plan"
-  | .checklist => "checklist" | .tasks => "tasks" | .analyze => "analyze"
+  | .source => "source" | .feature => "feature" | .revise => "revise" | .analyze => "analyze"
 
+/-- A stale plan, checklist or task list makes each document after it stale, so every stage from the
+specification on runs again. Each of them can retain what still holds. -/
 def earliest (f : Facts) : Route :=
   if f.unspecified then .feature
-  else if f.changed then .revise
-  else if !f.planned then .plan
-  else if !f.checked then .checklist
-  else if !f.tasked then .tasks
+  else if f.changed || !f.planned || !f.checked || !f.tasked then .revise
   else .analyze
 
 def route (f : Facts) : Route :=

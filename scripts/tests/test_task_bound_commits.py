@@ -1256,7 +1256,7 @@ class TaskBoundCommitTest(unittest.TestCase):
     def test_invalid_prerequisite_stops_task_publication(self):
         run = self.native_run(
             "specs/009-service",
-            intake_result="tasks",
+            intake_result="revise",
             plan_result="retained",
             speckit_review_plan_verdict="approve",
             checklist_result="checked",
@@ -2952,7 +2952,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         self.git("config", "speckit.nativeGit", "false")
         run = self.native_run(
             feature,
-            intake_result="tasks",
+            intake_result="revise",
             authorization_result="plan_only",
             plan_result="retained",
             speckit_review_plan_verdict="approve",

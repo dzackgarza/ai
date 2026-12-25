@@ -399,11 +399,13 @@ def run (arguments : List String) : IO Json := do
   | ["accepted"] => accepted name
   | ["planned"] => planned name
   | ["reproduced"] => reproduced name
+  | ["defect"] =>
+    if choiceOf (← stateOf name) "reproduce" == .str "already_fixed" then repaired name else reproduced name
   | ["finished"] => finished name
   | ["repaired"] => repaired name
   | ["decomposed"] => decomposed name
   | ["conclusion"] => concluded name
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe decomposed | flow observe conclusion")
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe defect | flow observe decomposed | flow observe conclusion")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with

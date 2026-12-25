@@ -5,9 +5,6 @@ CURRENT = {"specification": "current", "plan": "current", "checklist": "current"
 ROUTES = {
     "feature": {**CURRENT, "specification": "missing"},
     "revise": {**CURRENT, "specification": "changed"},
-    "plan": {**CURRENT, "plan": "stale"},
-    "checklist": {**CURRENT, "checklist": "stale"},
-    "tasks": {**CURRENT, "tasks": "stale"},
     "analyze": CURRENT,
     "bug": {**CURRENT, "defect": True},
     "research": {**CURRENT, "research": True},

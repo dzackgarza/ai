@@ -462,8 +462,9 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         self.assertIn("Record the intake observations", advance("source").stderr)
         record.write_text(json.dumps({**observations("source"), "defect": True}))
         self.assertIn("select bug, not source", advance("source").stderr)
-        record.write_text(json.dumps({**observations("plan"), "tasks": "stale"}))
-        self.assertIn("select plan, not tasks", advance("tasks").stderr)
+        for later in ("plan", "checklist", "tasks"):
+            record.write_text(json.dumps({**observations("analyze"), later: "stale"}))
+            self.assertIn("select revise, not analyze", advance("analyze").stderr)
         record.write_text(json.dumps({"defect": True}))
         self.assertIn("intake.json", advance("bug").stderr)
         record.write_text(json.dumps(observations("source")))
