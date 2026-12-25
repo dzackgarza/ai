@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: workflow-design
   name: Design and improve a recurring workflow
-  version: 1.6.0
+  version: 1.7.0
   description: Ground a workflow intervention in recorded cases and check delivery against its agreed scope.
 requires:
   speckit_version: '>=1.4.4'
@@ -351,3 +351,11 @@ steps:
       - id: incomplete-delivery-failure
         type: shell
         run: printf '%s\n' 'Three passes ended without a design that its own evaluation accepted. The run is not complete; a successor run takes the work up from research.md and plan.md' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["The last evaluation accepted the design, and it took place after the last diagnosis and the last change.",[["is","steps.evaluate.output.choice","complete"],["since","evaluate","diagnose"],["all"],["since","evaluate","implement"],["all"],["since","evaluate","bind"],["all"]]],["The loop design did not end by its last pass with its condition still true.",[["since","authority",""],["no"],["is","steps.plan.output.choice","change"],["is","steps.implement.output.choice","replan"],["all"],["is","steps.evaluate.output.choice","revise"],["any"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

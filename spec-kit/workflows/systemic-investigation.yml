@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: systemic-investigation
   name: Systemic investigation, causal admission and owner commission
-  version: 1.2.1
+  version: 1.3.0
   description: Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.
 requires:
   speckit_version: '>=1.4.4'
@@ -342,3 +342,11 @@ steps:
         type: shell
         strict: true
         run: printf '%s\n' 'The investigation ended without a delivered diagnosis or a verified repair; preserve its native run and evidence' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["Since the last pass began, either a diagnosis was delivered, or a repair was sealed, verified by its gate and checked by the program.",[["is","steps.isolate-root-cause.output.choice","diagnosis-only"],["since","diagnosis-delivery","authority"],["all"],["is","steps.verify-enforcement.output.choice","verified"],["since","seal-commission","authority"],["all"],["since","verify-enforcement","seal-commission"],["all"],["since","check-delivery","verify-enforcement"],["all"],["any"]]],["The loop intake-loop did not end by its last pass with its condition still true.",[["since","intake",""],["no"],["is","steps.intake.output.choice","prepare_focused"],["no"],["any"]]],["The loop investigation-loop did not end by its last pass with its condition still true.",[["since","authority",""],["no"],["is","steps.isolate-root-cause.output.choice","counterevidence"],["is","steps.isolate-root-cause.output.choice","mechanical"],["is","steps.evaluate-predicate.output.data.kind","predicate-unsettled"],["all"],["any"],["is","steps.isolate-root-cause.output.choice","predicate-unsettled"],["is","steps.evaluate-predicate.output.data.kind","predicate-unsettled"],["no"],["all"],["any"],["is","steps.isolate-root-cause.output.choice","predicate-unsettled"],["is","steps.assess-causal.output.data.kind","adverse-independent-assessment"],["all"],["any"],["is","steps.commission-repair.output.condition_result","true"],["is","steps.verify-enforcement.output.choice","counterevidence"],["all"],["any"],["no"],["any"]]],["The loop isolate-loop did not end by its last pass with its condition still true.",[["since","isolate-root-cause",""],["no"],["is","steps.isolate-root-cause.output.choice","prepare_focused"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.MathematicalMonograph
 def workflow : Workflow := {
   id := "mathematical-monograph",
   name := "Develop a mathematical monograph",
-  version := "2.0.0",
+  version := "2.1.0",
   description := "Develop the assigned mathematical subject for its intended reader, check the complete manuscript and obtain independent mathematical reading before delivery.",
   prose := true,
   promises := [

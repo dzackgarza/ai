@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.Decompose
 def workflow : Workflow := {
   id := "decompose",
   name := "Decomposition of a task that did not land",
-  version := "1.2.0",
+  version := "1.3.0",
   description := "A fresh planner diagnoses why one unit of an implementing run did not land and replaces it with independently committable subtasks whose acceptances together yield the original acceptance; the unit is a task unit of a task list, or the whole work of a run on a route without a task list, whose subtasks form a new task list",
   promises := [
     {

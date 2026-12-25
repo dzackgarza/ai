@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.HourlyGithubImplementation
 def workflow : Workflow := {
   id := "hourly-github-implementation",
   name := "Complete one GitHub issue",
-  version := "1.0.2",
+  version := "1.1.0",
   description := "Recover, select, execute, verify and settle one complete implementation delivery across repositories",
   promises := [
     {

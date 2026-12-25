@@ -3021,6 +3021,15 @@ branch that runs for this one result stands directly after the gate and runs the
 observer reads what a commit, a remote, a compiler or a test run holds. It never reads the agent's
 own account of the work, because then the agent is asked twice and nothing is looked at.
 
+The build adds the last step `conclusion` to each workflow with `promises`. The promises are proved for a
+model of the engine, and a run is executed by the engine itself. So the step reads the record of its own
+run, the last answer of each step and the order in which the steps were done, and fails when a promise
+does not hold there: the run then stays open. Such a failure means that the record was changed or that the
+engine does something else than its model, and no other answer at a gate repairs it. Report it in this
+repository with the run ID, and supersede the run. The step carries the promises that the run started
+with, so a later change of the workflow does not judge an earlier run. [Concluded.lean](formal/Concluded.lean) holds the
+comparison.
+
 From these declarations the build computes [breaches.tsv](breaches.tsv): which of the
 [laws](../../docs/workflow-laws.md) each gate breaks, and in the rows marked `unjudged` what only its
 author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches

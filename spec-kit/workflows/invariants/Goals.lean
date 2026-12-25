@@ -1,4 +1,5 @@
 import SpeckitMain
+import Concluded
 import RegisterDesk
 import Stage
 import Decide
@@ -245,6 +246,16 @@ def L8_02a : Prop :=
       finding ∈ rows (get (get entry "answer") "findings") → get finding "holding" = .bool true →
         (Clerk.natural (get entry "number"), text (get finding "id")) ∈ Clerk.held register asked) ∧
   ∀ answer : Clerk.Answer, Clerk.judge answer = .aligned → ∀ settled ∈ answer.earlier, settled = true
+
+/-- The last step of a workflow with promises passes only when the recorded answers and the recorded order of the
+steps show each promise that the step carries. -/
+def W7_085a : Prop :=
+  ∀ (promises : List Concluded.Said) (state : Json) (log : List Json),
+    Concluded.judged promises state log = .ok () →
+      ∀ p ∈ promises, p.claim.holds (Concluded.shows state log) = true
+
+/-- The last step reads back exactly the claim that the generator wrote into it. -/
+def W7_085b : Prop := ∀ claim : Paths.Claim, Concluded.read (Concluded.written claim) = some claim
 
 /-- A name is a scope exactly when it starts with a letter or digit, has at most 160 characters, and each is a letter,
 a digit, `_`, `.` or `-`. -/

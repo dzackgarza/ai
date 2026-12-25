@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: owner-sdd
   name: Autonomous Spec Kit work unit
-  version: 8.1.0
+  version: 8.2.0
   description: Product design, independent design and specification review, evidence-based execution and verified delivery
 requires:
   speckit_version: '>=1.4.4'
@@ -922,3 +922,11 @@ steps:
           - id: delivery-not-complete-failure
             type: shell
             run: printf '%s\n' 'Implementation, contribution alignment and delivery did not converge; work is not complete' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["Unless the owner authorized a plan only: after the last task the work converged, then the audit gate took `aligned`, then the delivery gate took `delivered`.",[["is","steps.authorization.output.choice","plan_only"],["is","steps.converge.output.choice","converged"],["is","steps.audit-contribution.output.choice","aligned"],["all"],["is","steps.deliver.output.choice","delivered"],["all"],["since","converge","execute"],["all"],["since","audit-contribution","converge"],["all"],["since","deliver","audit-contribution"],["all"],["since","observe-delivery","deliver"],["all"],["any"]]],["A plan that was written has the answer `approve` of its review gate after its last version.",[["is","steps.prepare-plan.output.condition_result","true"],["no"],["is","steps.review-plan.output.choice","approve"],["since","review-plan","plan"],["all"],["any"]]],["The review gate of a written specification took an answer after its last version, and the answer is not `repair`.",[["is","steps.product-development.output.condition_result","true"],["no"],["is","steps.review-specification.output.choice","repair"],["no"],["since","review-specification","specify"],["all"],["since","review-specification","revise-spec"],["all"],["since","review-specification","plan-repair"],["all"],["any"]]],["The loop reproduce-loop did not end by its last pass with its condition still true.",[["since","reproduce",""],["no"],["is","steps.reproduce.output.choice","prepare_focused"],["no"],["any"]]],["The loop design-specification-loop did not end by its last pass with its condition still true.",[["since","product-ideation",""],["no"],["is","steps.review-product-design.output.choice","accepted"],["no"],["is","steps.review-product-design.output.choice","not_converged"],["no"],["all"],["is","steps.review-specification.output.choice","aligned"],["no"],["is","steps.review-specification.output.choice","aligned_replan"],["no"],["all"],["is","steps.review-specification.output.choice","not_converged"],["no"],["all"],["any"],["no"],["any"]]],["The loop plan-review-loop did not end by its last pass with its condition still true.",[["since","plan",""],["no"],["is","steps.review-plan.output.choice","repair"],["no"],["any"]]],["The loop analysis-loop did not end by its last pass with its condition still true.",[["since","analyze",""],["no"],["is","steps.analyze.output.choice","repair"],["no"],["any"],["since","analysis-not-converged","analyze"],["any"]]],["The loop delivery-loop did not end by its last pass with its condition still true.",[["since","guard-commission-execute",""],["no"],["is","steps.converge.output.choice","converged"],["no"],["is","steps.audit-contribution.output.choice","aligned"],["no"],["any"],["is","steps.deliver.output.choice","delivered"],["no"],["any"],["no"],["any"]]],["The loop task-loop did not end by its last pass with its condition still true.",[["since","guard-commission-execute",""],["no"],["is","steps.execute.output.choice","prepare_focused"],["is","steps.execute.output.choice","task_done"],["any"],["is","steps.execute.output.choice","task_too_large"],["is","steps.await-decomposition.output.choice","decomposed"],["all"],["any"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

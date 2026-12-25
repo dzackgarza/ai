@@ -1,4 +1,5 @@
 import Stage
+import Concluded
 
 /-!
 Program steps that look at a fact which an agent has just claimed at a gate. The gate takes the word of
@@ -380,6 +381,13 @@ def decomposed (run : String) : IO Json := do
         ++ s!"Bring that commit into the branch and run speckit-flow resume {run}."))
   return Json.mkObj [("decomposed", .str child)]
 
+/-- The last step of a run: its record has to show each promise that the run started with. -/
+def concluded (run : String) : IO Json := do
+  let promises ← IO.ofExcept (Concluded.parsed (← IO.ofExcept (Json.parse (← setting "GUARANTEES"))))
+  if promises.isEmpty then throw (IO.userError "The conclusion of a run needs the guarantees of its workflow.")
+  IO.ofExcept (Concluded.judged promises (← stateOf run) (← jsonLines (runs / run / "log.jsonl")))
+  return Json.mkObj [("concluded", toJson promises.length)]
+
 def run (arguments : List String) : IO Json := do
   let name ← setting "SPECKIT_GIT_RUN"
   if !currentRun name then throw (IO.userError "An observer needs the current native run.")
@@ -394,7 +402,8 @@ def run (arguments : List String) : IO Json := do
   | ["finished"] => finished name
   | ["repaired"] => repaired name
   | ["decomposed"] => decomposed name
-  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe decomposed")
+  | ["conclusion"] => concluded name
+  | _ => throw (IO.userError "usage: flow observe retained spec|plan | flow observe published | flow observe accepted | flow observe planned | flow observe reproduced | flow observe finished | flow observe repaired | flow observe decomposed | flow observe conclusion")
 
 def main (arguments : List String) : IO UInt32 := do
   match ← (run arguments).toBaseIO with

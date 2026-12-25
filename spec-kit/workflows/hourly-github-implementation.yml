@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: hourly-github-implementation
   name: Complete one GitHub issue
-  version: 1.0.2
+  version: 1.1.0
   description: Recover, select, execute, verify and settle one complete implementation delivery across repositories
 requires:
   speckit_version: '>=1.4.4'
@@ -205,3 +205,11 @@ steps:
         type: shell
         strict: true
         run: printf '%s\n' 'No verified closure-ready delivery; preserve the unresolved native work and evidence' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["The issue selected last was bound, prepared, executed, verified by the program and cleaned up, in this order.",[["is","steps.verify-publication.output.data.verified","true"],["since","bind","select"],["all"],["since","prepare","bind"],["all"],["since","execute","prepare"],["all"],["since","verify-publication","execute"],["all"],["since","cleanup","verify-publication"],["all"]]],["The loop attempts did not end by its last pass with its condition still true.",[["since","select",""],["no"],["is","steps.select.output.choice","selected"],["is","steps.bind.output.data.ready","true"],["no"],["is","steps.bind.output.data.ready","true"],["is","steps.retain.output.choice","deferred"],["all"],["is","steps.prepare.output.choice","blocked"],["is","steps.prepare.output.choice","prepared"],["is","steps.execute.output.choice","blocked"],["all"],["any"],["all"],["any"],["all"],["no"],["any"]]],["The loop submission-loop did not end by its last pass with its condition still true.",[["since","execute",""],["no"],["is","steps.execute.output.choice","submitted"],["is","steps.verify-publication.output.data.verified","true"],["no"],["all"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

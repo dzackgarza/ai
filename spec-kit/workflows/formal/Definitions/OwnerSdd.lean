@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.OwnerSdd
 def workflow : Workflow := {
   id := "owner-sdd",
   name := "Autonomous Spec Kit work unit",
-  version := "8.1.0",
+  version := "8.2.0",
   description := "Product design, independent design and specification review, evidence-based execution and verified delivery",
   promises := [
     {
