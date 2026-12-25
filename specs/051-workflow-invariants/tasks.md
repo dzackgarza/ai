@@ -839,4 +839,30 @@ Budget: 5h
     goals = []
     description = "A program observes that a driven session started and ended. Role: repair. Agent: open-high. Proves: W6-033, W6-034, W6-037. Full text: [records/units/T064.md](records/units/T064.md)."
     acceptance = "```console\n$ just generate-workflows\n$ just check-invariants W6-037 W6-033 W6-034\n$ just test-file scripts/tests/test_session.py\n```"
+
+### Unit 65: T065
+Paths: scripts/tests/clerk_fixture.py, scripts/tests/task_fixture.py, scripts/tests/test_owner_sdd_gate_options.py, scripts/tests/test_reviewed_planning.py, scripts/tests/test_task_bound_commits.py, spec-kit/workflows/breaches.tsv, spec-kit/workflows/decompose.yml, spec-kit/workflows/formal/Contribution.lean, spec-kit/workflows/formal/Definitions/Decompose.lean, spec-kit/workflows/formal/Definitions/OwnerSdd.lean, spec-kit/workflows/formal/FlowFixture.lean, spec-kit/workflows/formal/Observe.lean, spec-kit/workflows/formal/Stage.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/owner-sdd.yml, specs/051-workflow-invariants/tasks.md
+Budget: 4h
+
+- [ ] T065 id = "T065"
+    order = 64
+    prerequisites = []
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "A run goes on only with the committed text that its review read. Role: repair. Agent: open-high. Proves: laws L3 and L11 at the document reviews of owner-sdd and decompose. Full text: [records/units/T065.md](records/units/T065.md)."
+    acceptance = "```console\n$ just test-file scripts/tests/test_reviewed_planning.py\n$ just test-file scripts/tests/test_owner_sdd_gate_options.py\n$ just test-file scripts/tests/test_task_bound_commits.py\n$ just test-file scripts/tests/test_returned_units.py\n$ just test-file scripts/tests/test_refused_pushes.py\n```"
+
+### Unit 66: T066
+Paths: AGENTS.global.md, docs/workflow-laws.md, scripts/tests/test_review_register.py, scripts/tests/test_reviewed_planning.py, spec-kit/workflows/README.md, spec-kit/workflows/breaches.tsv, spec-kit/workflows/clerk/contribution.md, spec-kit/workflows/clerk/document.md, spec-kit/workflows/formal/Contribution.lean, spec-kit/workflows/formal/Definitions/OwnerSdd.lean, spec-kit/workflows/formal/Register.lean, spec-kit/workflows/formal/Table.lean, spec-kit/workflows/formal/manifest.json, spec-kit/workflows/invariants/Goals.lean, spec-kit/workflows/invariants/Invariants/L12_02.lean, spec-kit/workflows/owner-sdd.yml, specs/051-workflow-invariants/invariants.md, specs/051-workflow-invariants/invariants.tsv, specs/051-workflow-invariants/tasks.md
+Budget: 4h
+
+- [ ] T066 id = "T066"
+    order = 65
+    prerequisites = ["T065"]
+    requirements = ["R1"]
+    evidence = {"pending": "Output of the acceptance commands at the commit of this task."}
+    goals = []
+    description = "An open finding in a document is judged by a later reviewer, not listed by its author. Role: repair. Agent: open-high. Proves: L12-02; laws L5, L10, L12 and L18 at the ends of the review loops of owner-sdd. Full text: [records/units/T066.md](records/units/T066.md)."
+    acceptance = "```console\n$ just record-invariants\n$ just check-invariants L12-02\n$ just test-file scripts/tests/test_review_register.py\n$ just test-file scripts/tests/test_reviewed_planning.py\n$ just test-file scripts/tests/test_owner_sdd_gate_options.py\n```"
 <!-- itree-task-document:v1:end -->
