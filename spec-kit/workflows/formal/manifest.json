@@ -185,7 +185,7 @@
   },
   "native": {
     "coordinate-workstream.yml":
-      "621ab69ba2be5100677e4e1bbe5a1a095340cfffeb930d6625dd590a6a8e53c7",
+      "02bfa7bd39e4e2eccd5c38173fad8b8297daf63b460620202bb42032d813ad8e",
     "decompose.yml":
       "02824a515025b35bcdda06f4856e54be4089e35f18ad02d046fb4f36e5939335",
     "disk-repair.yml":
@@ -193,7 +193,7 @@
     "drive-agent.yml":
       "507c1a1059ca9ea9721bfb56bf2dc66edeeb480a7355aa7eb5bc2175ae2e048e",
     "hourly-github-implementation.yml":
-      "e2d321ca6b34e4d521c35cd0831d83e735f6a2eb0268336ea10a85911efc2884",
+      "bdd2c6c1895e214944af11c70391fe535fddc918347d562fc3fa512a590b8215",
     "mathematical-monograph.yml":
       "ccbe2c89935dc38758fca3ee651c60e820533466cfb4f2885e76139c6bc82a38",
     "openmath-orchestrator.yml":
@@ -201,9 +201,9 @@
     "owner-sdd.yml":
       "9a5b9cda61f02d02ae16058bbf5bf1c639f61f3e9ab15d2f06f52cfb1ab118d0",
     "research-plan.yml":
-      "a00255a6af7790c658ca30f1da151480c85eb7bb3dd601dd2c8b6c69680a9b8c",
+      "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
     "research-task.yml":
-      "9a128e1447594fa45801d9a772d49e77a07edbe0d09448307a34418b646ff8f3",
+      "7f337c90639ad14813f5a34b267b9f680d4f39634f55600bc99ec713e5d00e82",
     "review.yml":
       "b254f728e3ad1dbfa5b21b228fba57b4532740677b29c4465398becc703b0d48",
     "source-transfer.yml":
@@ -211,7 +211,7 @@
     "statement-construction.yml":
       "7ae60481642ebf866d70384fbf4e9a524f48ab6bd8be5503b410541e66135536",
     "systemic-investigation.yml":
-      "76dc5d8ab2c8e840bea21b59656c2d6019f10e561b3b7c2877c6de875243ca53",
+      "976506a0c6d904682e4c386addce64a143042b272550bda089e81ce823895076",
     "workflow-design.yml":
       "39b2fd14d214bba5d2f130a405baedc06b80d54f691c564d133fc090b23d7b54",
     "writing.yml":
@@ -255,7 +255,7 @@
     "Decide.lean":
       "a2500fc0222824fd2d3fea7b6d6bea1423af677b51291f84685b874369098b03",
     "Definitions/CoordinateWorkstream.lean":
-      "0fa74c642bf723d2a42d0990c79825918c399905f8b9a186b93d403fbe8e70d5",
+      "f4416961fc8eaacad70ec693b2618c43bddde90db8e687e1afc48a6a6dfb2dce",
     "Definitions/Decompose.lean":
       "8f47195db0afae30575cb00e09975b7b6806844f173cff5ebe0274faff02ffcf",
     "Definitions/DiskRepair.lean":
@@ -263,7 +263,7 @@
     "Definitions/DriveAgent.lean":
       "d80ed16f7c01ce2424472ac8d242a5228966786a21e326e913998c92b259cd19",
     "Definitions/HourlyGithubImplementation.lean":
-      "938de3d857ff15d84975d4cd25f839a7ddebaf35dcc9209f0a54a236a81ce819",
+      "02912c100b1952cd9f5271b8b45dd09457dbf9b6ecf506b41dadae48569cf9c8",
     "Definitions/MathematicalMonograph.lean":
       "eefeb5b4f4f12abce1e9043e0c066e70095131a94b55188b9b414b197135c9c8",
     "Definitions/OpenmathOrchestrator.lean":
@@ -271,9 +271,9 @@
     "Definitions/OwnerSdd.lean":
       "96bb9db8eaa8e985f8144adf1cf08618c6d5291612e947825813966533a48ef0",
     "Definitions/ResearchPlan.lean":
-      "b5f63244c292e020ddf0239c10d587136e93772c8273760028b4b76c44375c4c",
+      "90e99a933c605d48144758ea1297f1efe201748c59e573b80bba421e2e9705a8",
     "Definitions/ResearchTask.lean":
-      "0ead9c4988f1b4d7a1b2f9580d1e5880a143f498d56dc38c5387ee604fcbc744",
+      "03c9f9eb83dc90790c1f96c3b3483b2ad582be8b1289720483e585c9cd7c9e89",
     "Definitions/Review.lean":
       "92a871066cba580fa72bc2ae9bf48c0ca9eb2ce1f223b611556fbf8852c4a2cc",
     "Definitions/SourceTransfer.lean":
@@ -281,7 +281,7 @@
     "Definitions/StatementConstruction.lean":
       "807dbe43b0fc969bdce366806480c73bd5ef97f569969d8010016ad992e7a573",
     "Definitions/SystemicInvestigation.lean":
-      "cf432bff4529bc4cb0d115515f1b0c3a6b279e620eb2d50d3584c37c0923ba4c",
+      "d5bd2a3ff09f0fcce23f77d70d40a4c591b66da7be91f5e9b918933268845cdb",
     "Definitions/WorkflowDesign.lean":
       "ba2f4d4f3babbe5cb849e8875267d4bcdeb8cba4b5fce4059c84fcb4d0766438",
     "Definitions/Writing.lean":
