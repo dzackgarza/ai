@@ -84,8 +84,8 @@ Then repeat the first command. It reads the filed review.
 
 The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
-kind of the same runs. For a design, a specification, a plan or the
-analysis of a feature's documents it gets the text of the documents as they are
+kind of the same runs. For a design, a specification, a plan, a
+decomposition or the analysis of a feature's documents it gets the text of the documents as they are
 in the checkout, and the commits that the run has published so far. The author of these documents is not named in them, so the clerk cannot
 tell when a reviewer is the model that wrote them. The reviewer
 gets no message from the author. The clerk and the reviewer read GitHub without

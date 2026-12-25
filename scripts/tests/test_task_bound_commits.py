@@ -165,6 +165,7 @@ class TaskBoundCommitTest(unittest.TestCase):
         )
         transport.chmod(0o755)
         self.hosted = hosted
+        self.registers = {}
         self.env = {
             **os.environ,
             "GIT_SSH_COMMAND": str(transport),
@@ -333,10 +334,15 @@ class TaskBoundCommitTest(unittest.TestCase):
         observe_route(self.workspace, args)
         program = ["speckit-flow"]
         env = self.env
+        if args[0] == "advance" and args[1] in self.registers:
+            env = {**env, "CLERK_FIXTURE": str(self.registers[args[1]])}
+            program = [clerk_fixture.BINARY, "speckit"]
         if args[0] == "advance" and args[-1] in ("accepted", "aligned", "aligned_replan", "approve", "consistent"):
             register = Path(tempfile.mkdtemp(prefix="c-"))
             self.addCleanup(shutil.rmtree, register)
             env = {**env, **clerk_fixture.establish(register / "c")}
+            if (self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.md").is_file():
+                self.registers[args[1]] = register / "c"
             filed = clerk_fixture.design(
                 register / "c", self.workspace, args[1], self.env, **({} if args[-1] == "accepted" else {"text": None})
             )
@@ -3074,10 +3080,19 @@ class TaskBoundCommitTest(unittest.TestCase):
                 "1. T011 from T001: write first/a.txt.\n2. T012 from T001: read the first file.\n"
             )
             for verdict in ("decomposed", "accepted"):
+                if verdict == "accepted":
+                    unread = subprocess.run(
+                        ["speckit-flow", "advance", run, child_state["occurrence_id"], verdict],
+                        cwd=self.workspace, env=self.env, capture_output=True, text=True, timeout=120,
+                    )
+                    self.assertNotEqual(unread.returncode, 0, unread.stdout)
                 result, child_state = self.flow(
                     "advance", run, child_state["occurrence_id"], verdict
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
+            subject = clerk_fixture.entries(self.registers[run])[0]["subject"]
+            self.assertEqual(subject["phase"], "decomposition")
+            self.assertLessEqual({"decomposition.md", "too-large.md", "tasks.md"}, set(subject["files"]))
             self.assertIn(
                 "write-tasks", child_state["gate"]["step_id"].split(":"), child_state
             )
@@ -3120,6 +3135,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         (runs / run / "commit-message.txt").write_text(
             "Split T001 into T011 and T012\n"
         )
+        reviewed = (runs / run / "decomposition.md").read_text()
+        (runs / run / "decomposition.md").write_text(reviewed + "3. T013 from T001: more.\n")
+        changed, _ = self.flow("advance", run, child_state["occurrence_id"], "written")
+        self.assertIn("is not the text that the review accepted", changed.stderr)
+        (runs / run / "decomposition.md").write_text(reviewed)
         result, child_state = self.flow(
             "advance", run, child_state["occurrence_id"], "written"
         )
