@@ -16,8 +16,8 @@ All commands are run in this directory, in one shell.
 
    ```bash
    mkdir -p ~/.local/share/lean
-   curl -sSfL https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst |
-     tar --zstd -x -C ~/.local/share/lean
+   curl -sSfL -o /tmp/lean.zip https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.zip
+   unzip -q /tmp/lean.zip -d ~/.local/share/lean
    export PATH=~/.local/share/lean/lean-4.36.0-linux/bin:$PATH
    ```
 
@@ -101,7 +101,7 @@ lake exe workflow export /tmp/release_note.lean out
 | File | What it is |
 |---|---|
 | `workflow.yml` | the workflow for Spec Kit |
-| `spec-kit-report.md` | who performs each role, and what Spec Kit does not enforce or shows differently |
+| `spec-kit-report.md` | who performs each role, how a person answers on the command line, and what Spec Kit does not enforce or shows differently |
 | `report.txt` | the audit |
 | `runs.json` | runs of the workflow, for the comparison in the next step |
 | `tla/` | the workflow as a TLA+ module, with one configuration for each question |
@@ -123,14 +123,16 @@ specify workflow run "$export"
 ```
 
 At a terminal, each step of a person is a question with the declared results as its options. Without a terminal the run
-pauses there. Then the answer is given on the command line, with the id of the step as the name of the input:
+pauses there. Then the answer is given on the command line. `spec-kit-report.md` lists the inputs and their values. Spec
+Kit ignores an input that no step reads, and the run stays paused.
 
 ```bash
 echo "First release." > note.md
 run=$(ls -t .specify/workflows/runs | head -n 1)
 specify workflow resume "$run" --input s0_draft=done
-specify workflow resume "$run" --input s3_publish=now
+specify workflow resume "$run" --input s4_publish=now
 specify workflow resume "$run" --input s5_ship=done       # Status: completed
+cd "$OLDPWD"
 ```
 
 `specify workflow status "$run"` names the step that a paused run waits for. In a later round of a loop it shows the id

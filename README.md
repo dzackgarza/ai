@@ -14,6 +14,7 @@ The durable doctrine for agentic delivery lives in the [Agentic Delivery Doctrin
 - `opencode/configs/` owns the fragments compiled into `~/.config/opencode/opencode.json`.
 - OpenCode maintenance targets the current stable upstream release.
 - `justfile` owns `just install`, `just build`, and `just test`.
+- [`workflow-authoring/`](workflow-authoring/README.md) is the tool for writing agent workflows in Lean, auditing them against a library of properties and exporting them to Spec Kit and TLA+. It is a package of its own, and a push that changes only it does not start the tests of this repo. Its checks are `python3 tests/run.py` there.
 - A skill owned by another repo gets edited and committed *in that repo*.
 - Skill descriptions: one sentence, at most 160 characters, starting with "Use when", naming a concrete object or operation. The routing table is keyed on concrete objects and operations -- not on situations an agent has to classify first.
 - Use `just test-skill-cli [CASE]` to check the skill CLI. CI runs the Markdown and skill-vault checks.

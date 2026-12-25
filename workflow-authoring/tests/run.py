@@ -6,9 +6,10 @@ usage: run.py [TLA2TOOLS_JAR]      needs `lake` and `specify` on the PATH; witho
 Lean:      a wrong text gets its message (language.lean), and each report is the one worked out by hand (expected.txt).
 Spec Kit:  each export runs in the real engine as the workflow does, and a damaged export is caught. Texts reach a
            program and an agent unchanged, an undeclared answer ends the run, and a paused run can be resumed.
+README:    its example is audited, exported and run as it is written there.
 TLC:       each verdict is confirmed, and a damaged module is caught.
 """
-import hashlib, json, os, pathlib, shutil, subprocess, sys, tempfile
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 JAR = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
@@ -149,6 +150,21 @@ def engine(exports, folder):
            state("two")["status"] == "failed" and "none of the declared results" in json.dumps(state("two")), text)
 
 
+def readme(folder):
+    """The example, block by block, in a directory of its own instead of /tmp."""
+    folder.mkdir()
+    text = (ROOT / "README.md").read_text().split("## From a file to a finished run")[1].split("\n## ")[0]
+    text = text.replace("/tmp/", f"{folder}/").replace("$PWD/out/", f"{folder}/out/")
+    blocks = re.findall(r"^```(\w+)\n(.*?)^```", text, re.S | re.M)
+    source, says = (next(b for l, b in blocks if l == language) for language in ("lean", "text"))
+    (folder / "release_note.lean").write_text(source)
+    code, got = call("lake", "exe", "workflow", "export", folder / "release_note.lean", folder / "out")
+    result("README: the report of the example", code == 0 and says.strip() in got, got)
+    run = next(b for l, b in blocks if "workflow run" in b) + next(b for l, b in blocks if "workflow resume" in b)
+    code, got = call("bash", "-ec", run)
+    result("README: the example runs to its end", code == 0 and "Status: completed" in got, got)
+
+
 def tlc(exports, folder):
     code, text = call(sys.executable, "check/tla.py", JAR, *exports)
     result("TLC confirms every verdict", code == 0, text)
@@ -164,6 +180,7 @@ def main():
         exports = lean(folder / "exports")
         spec_kit(exports, folder / "damaged")
         engine(exports, folder / "engine")
+        readme(folder / "readme")
         if JAR:
             tlc(exports, folder / "modules")
     print(f"{len(failed)} failed" if failed else "all as expected")

@@ -172,6 +172,8 @@ def report (never : List String) : String :=
   s!"# Export of `{b.workflow.name}` to Spec Kit\n"
   ++ part "Who performs each role" (b.workflow.roleRefs.map fun r =>
       s!"`{b.workflow.decls.roles.get r}`: {performerText (((b.roles.find? (·.1 == r)).map (·.2)).getD .person)}")
+  ++ part "Answers on the command line" ((gates b).map fun s =>
+      s!"`--input {b.workflow.stepId s}=…` with {" or ".intercalate ((b.workflow.resultWords s).map (s!"`{·}`"))}")
   ++ part "What Spec Kit does not enforce" (apart ++
     ["Who answers a gate. Spec Kit records the answer and not the person.",
      "That one party stands behind a role for the whole run."] ++

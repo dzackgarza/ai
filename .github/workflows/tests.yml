@@ -3,6 +3,7 @@ run-name: Tests ${{ inputs.suite || github.event_name }} ${{ inputs.targets }}
 on:
   push:
     branches: [main]
+    paths-ignore: ["workflow-authoring/**"]  # a package of its own, with its own checks
   schedule:
     - cron: '23 19 * * *'
   workflow_dispatch:
