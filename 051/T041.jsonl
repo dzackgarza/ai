@@ -1,1 +1,4 @@
 {"unit": "051/T041", "at": "2026-12-25T05:19:40Z", "what": "writing", "slot": "lane-2", "writer": "moonshotai/kimi-k3.1-pro", "chat": "chat-d572441cbc"}
+{"unit": "051/T041", "at": "2026-12-25T05:34:10Z", "what": "answer of the writer", "model": "moonshotai/kimi-k3.1-pro", "writers": ["moonshotai/kimi-k3.1-pro"], "chat": "chat-d572441cbc", "text": "Created `specs/051-workflow-invariants/reviews/speckitstart.tsv` with 21 rows and 17 new properties.\n\nBoth checks passed:\n- `just check-review speckitstart unnamed`\n- `just test-commit` (TSV unsupported by the syntax checker, as expected)\n\n```json\n{\"051/T041\": {\"status\": \"complete\", \"report\": \"\"}}\n```\n"}
+{"unit": "051/T041", "at": "2026-12-25T05:34:10Z", "what": "candidate", "sha": "be8eda025748b074111b2d9d58929d4ea2b7d785"}
+{"unit": "051/T041", "at": "2026-12-25T05:34:10Z", "what": "checking", "sha": "be8eda025748b074111b2d9d58929d4ea2b7d785", "run": "check-1798176995228"}
