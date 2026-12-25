@@ -1,4 +1,5 @@
 import SpeckitMain
+import RegisterDesk
 import Stage
 import Decide
 import Tasks
@@ -209,5 +210,39 @@ def W6_074 : Prop :=
     (get seen "occurrence" = .null ∨
       get (get (get seen "occurrence") "operation") "kind" ≠ .str "initial-implementation") →
         get (Occurrence.initial seen) "kind" = .str "preserve-unknown-owner"
+
+/-- The entry of the register is a finished review of the request. -/
+def reviewed (asked entry : Json) : Prop :=
+  get entry "form" = .str "review" ∧ (get entry "request" == get asked "number") = true ∧ get entry "unfinished" = .null
+
+/-- A request has an answer only when two models have finished a review of it, and the answer accepts the work only
+when each finished review of the request in the register does. -/
+def W3_019 : Prop :=
+  ∀ (register : List Json) (asked found : Json), Clerk.reviewOf register asked = some found →
+    (∃ first ∈ register, ∃ second ∈ register, reviewed asked first ∧ reviewed asked second ∧
+      Clerk.modelOf first ≠ Clerk.modelOf second) ∧
+    (get found "outcome" = .str "aligned" →
+      ∀ entry ∈ register, reviewed asked entry → get entry "outcome" = .str "aligned")
+
+/-- The clerk takes a review from the reviewer's user alone, and it takes nothing else from that user. -/
+def W3_020 : Prop :=
+  ∀ (filer : String) (form : Clerk.Form), Clerk.files (Clerk.reviewDesk filer).role form = true →
+    (form = .review ↔ filer = "agent-reviewer")
+
+/-- A policy passes in the joint answer only when it passes in each review. -/
+def W3_021a : Prop :=
+  ∀ (answers : List Json) (index : Nat) (joint : Json),
+    (rows (get (Clerk.jointPolicies answers) "policies"))[index]? = some joint → get joint "result" = .str "pass" →
+      ∀ answer ∈ answers, ∀ own : Json, (rows (get answer "policies"))[index]? = some own →
+        get own "result" = .str "pass"
+
+/-- Each holding finding of an earlier review of the same work is put to the next review, which passes only when it
+settles each of them. -/
+def L8_02a : Prop :=
+  (∀ (register : List Json) (asked entry finding : Json), entry ∈ register → get entry "form" = .str "review" →
+    (rows (get asked "earlier")).contains (get entry "request") = true →
+      finding ∈ rows (get (get entry "answer") "findings") → get finding "holding" = .bool true →
+        (Clerk.natural (get entry "number"), text (get finding "id")) ∈ Clerk.held register asked) ∧
+  ∀ answer : Clerk.Answer, Clerk.judge answer = .aligned → ∀ settled ∈ answer.earlier, settled = true
 
 end OpenMath.Goals
