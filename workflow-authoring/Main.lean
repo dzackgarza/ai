@@ -7,9 +7,10 @@ audits or exports them.
 -/
 def usage : String :=
 "usage:
-  workflow audit FILE          report which properties of the library each workflow in FILE satisfies
-  workflow export FILE DIR     write each workflow to DIR/NAME for Spec Kit and TLA+, with the report
-A property that is not satisfied changes neither the export nor the exit code."
+  workflow audit FILE [--seconds N]        report which properties of the library each workflow in FILE satisfies
+  workflow export FILE DIR [--seconds N]   write each workflow to DIR/NAME for Spec Kit and TLA+, with the report
+A property that is not satisfied changes neither the export nor the exit code. A question that has no answer after N
+seconds is reported as \"not finished\"."
 
 unsafe def load (path : System.FilePath) : IO (Array Workflow × Array Binding) := do
   let text ← IO.FS.readFile path
@@ -41,18 +42,39 @@ def report (w : Workflow) (vs : List (Entry × Verdict w)) : String :=
 def tlaModules : List (String × String) :=
   [("Property.tla", include_str "tla/Property.tla"), ("WorkflowRun.tla", include_str "tla/WorkflowRun.tla")]
 
-def exportOne (b : Binding) (dir : System.FilePath) : IO Unit := do
+/-- Computes each value in a thread of its own, and gives up on those that are not there at the deadline. -/
+def within {α : Type} (seconds : Nat) (work : List (Unit → α)) : IO (List (Option α)) := do
+  let tasks ← work.mapM fun f => IO.asTask (prio := .dedicated) (IO.lazyPure f)
+  let start ← IO.monoMsNow
+  while (← IO.monoMsNow) - start < seconds * 1000 && !(← tasks.allM fun t => return (← IO.hasFinished t)) do
+    IO.sleep 5
+  tasks.mapM fun t => do
+    if ← IO.hasFinished t then return some (← IO.ofExcept t.get) else return none
+
+def verdicts (w : Workflow) (seconds : Nat) : IO (List (Entry × Verdict w)) := do
+  let vs ← within seconds (library.map fun e _ => e.verdict w)
+  return library.zip (vs.map (·.getD .notFinished))
+
+def exportOne (b : Binding) (dir : System.FilePath) (seconds : Nat) : IO Unit := do
   let w := b.workflow
-  let vs := library.map fun e => (e, e.verdict w)
+  let vs ← verdicts w seconds
+  let [never] ← within seconds [fun _ => w.never.map (shown w)] | unreachable!
+  let [runs] ← within seconds [fun _ => runsJson w vs] | unreachable!
   let out := dir / w.name
   IO.FS.createDirAll (out / "tla")
   IO.FS.writeFile (out / "report.txt") (report w vs ++ "\n" ++ assumptions ++ "\n")
   IO.FS.writeFile (out / "workflow.yml") (SpecKit.file b)
-  IO.FS.writeFile (out / "spec-kit-report.md") (SpecKit.report b (w.never.map (shown w)))
-  IO.FS.writeFile (out / "runs.json") ((runsJson w library).pretty ++ "\n")
+  IO.FS.writeFile (out / "spec-kit-report.md") (SpecKit.report b (never.getD ["not finished: the search for such results took too long"]))
+  match runs with
+  | some runs => IO.FS.writeFile (out / "runs.json") (runs.pretty ++ "\n")
+  | none =>
+    if ← (out / "runs.json").pathExists then IO.FS.removeFile (out / "runs.json")
+    IO.println s!"{w.name}: the runs for the comparison with Spec Kit were not finished after {seconds} seconds"
   match Tla.module w library with
   | .error e => throw <| IO.userError s!"{w.name}: {e}"
   | .ok m => IO.FS.writeFile (out / "tla" / s!"{w.name}.tla") m
+  -- a question of an earlier export may have no answer now
+  for f in ← (out / "tla").readDir do if f.path.extension == some "cfg" then IO.FS.removeFile f.path
   for (n, text) in tlaModules do IO.FS.writeFile (out / "tla" / n) text
   let qs := Tla.questions w vs
   for q in qs do IO.FS.writeFile (out / "tla" / s!"{q.name}.cfg") (Tla.config q.name)
@@ -63,16 +85,21 @@ def exportOne (b : Binding) (dir : System.FilePath) : IO Unit := do
 unsafe def run (args : List String) : IO UInt32 := do
   initSearchPath (← findSysroot) ((← searchPathRef.get) ++ (((← IO.getEnv "LEAN_PATH").map (System.SearchPath.parse)).getD []))
   enableInitializersExecution
+  let (args, seconds) := match args.reverse with
+    | n :: "--seconds" :: rest => match n.toNat? with | some n => (rest.reverse, n) | none => ([], 0)
+    | _ => (args, 60)
   match args with
   | ["audit", file] =>
       let (ws, _) ← load file
-      for w in ws do IO.println (report w (library.map fun e => (e, e.verdict w)))
+      for w in ws do IO.println (report w (← verdicts w seconds))
       IO.println assumptions
       return 0
   | ["export", file, dir] =>
       let (ws, bs) ← load file
-      for w in ws do exportOne ((bs.find? (·.workflow.name == w.name)).getD {«workflow» := w}) dir
+      for w in ws do exportOne ((bs.find? (·.workflow.name == w.name)).getD {«workflow» := w}) dir seconds
       return 0
   | _ => IO.eprintln usage; return 2
 unsafe def main (args : List String) : IO UInt32 := do
-  try run args catch e => IO.eprintln s!"{e}"; return 1
+  let code ← try run args catch e => IO.eprintln s!"{e}"; pure 1
+  -- a question that did not finish still runs in its thread
+  IO.Process.exit code.toUInt8

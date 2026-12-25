@@ -25,19 +25,19 @@ def Workflow.judgesOf (w : Workflow) (d : w.decls.Doc) : List w.decls.StepRef :=
   w.judges.filter fun j => (w.decls.act j).doc == some d
 def Workflow.docs (w : Workflow) : List w.decls.Doc := List.finRange w.decls.docs.length
 
-/-- `applies` holds of the runs that the property says something about. If no run does, the report says "does not
-apply". The property is the conjunction of `says`. Each member is asked by itself, because one automaton for all of
-them grows exponentially with their number. -/
+/-- A member of `applies` holds of the runs that the property says something about. If no run satisfies any of them, the
+report says "does not apply". The property is the conjunction of `says`. Each member of both lists is asked by itself,
+because one automaton for all of them grows exponentially with their number. -/
 structure Entry where
   law : String
   name : String
-  applies : (w : Workflow) → F w.decls
+  applies : (w : Workflow) → List (F w.decls)
   says : (w : Workflow) → List (F w.decls)
 
 def L10 : Entry where
   law := "L10"
   name := "nothing is delivered before somebody accepted it as it stands"
-  applies w := .eventually (anyOf (w.docs.map delivered))
+  applies w := w.docs.map fun d => .eventually (delivered d)
   says w := w.docs.flatMap fun d =>
     let accepted := anyOf ((w.judgesOf d).map (said · .accepts))
     [notBefore accepted (delivered d), onceAfter (wrote d) (notBefore accepted (delivered d))]
@@ -46,8 +46,8 @@ def L10 : Entry where
 def L12 : Entry where
   law := "L12"
   name := "after a rejection, no delivery before a change or a successful appeal"
-  applies w := anyOf (w.docs.flatMap fun d => (w.judgesOf d).map fun j =>
-    .and (.eventually (said j .rejects)) (.eventually (delivered d)))
+  applies w := w.docs.flatMap fun d => (w.judgesOf d).map fun j =>
+    .and (.eventually (said j .rejects)) (.eventually (delivered d))
   says w := w.docs.flatMap fun d => (w.judgesOf d).map fun j =>
     let appealed := anyOf ((w.appeals.filter (·.2 == j)).map fun a => said a.1 .accepts)
     onceAfter (said j .rejects) (notBefore (.or (wrote d) appealed) (delivered d))

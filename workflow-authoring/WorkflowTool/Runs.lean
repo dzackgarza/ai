@@ -95,8 +95,8 @@ def Workflow.never (w : Workflow) : List w.decls.Answer :=
 def ending {D : Decls} (l : List D.Answer) : String := match l.getLast?.map fun a => (D.act a.1).kind with
   | some .finish => "finished" | some .giveUp => "gave up" | _ => "neither"
 
-def Workflow.chosen (w : Workflow) (library : List Entry) : List (Replay w.decls) :=
-  let breaks := library.filterMap fun e => match e.verdict w with
+def Workflow.chosen (w : Workflow) (verdicts : List (Entry × Verdict w)) : List (Replay w.decls) :=
+  let breaks := verdicts.filterMap fun (e, v) => match v with
     | .broken run => let l := answers run; some ⟨s!"breaks {e.law}", l, ending l⟩
     | _ => none
   breaks ++ ((w.situations.cover.filter fun l => !breaks.any (·.events == l)).map fun l => ⟨"covers", l, ending l⟩)
@@ -108,19 +108,20 @@ def Prog.maxima {D : Decls} : Prog D → List (D.StepRef × Nat)
 
 /-- Loops are replayed with at most this many rounds. -/
 def replayedRounds : Nat := 3
-def runsJson (w : Workflow) (library : List Entry) : Json :=
+def runsJson (w : Workflow) (verdicts : List (Entry × Verdict w)) : Json :=
   let small := w.lowered replayedRounds
+  let smaller := verdicts.map fun (e, _) => (e, e.verdict small)
   let maxima (w' : Workflow) := Json.mkObj (w'.prog.maxima.map fun (l, n) => (s!"{w'.stepId l}__loop", Json.num n))
   let run (r : Replay small.decls) := Json.mkObj [
     ("why", r.why),
     ("events", Json.arr (r.events.map fun a => Json.arr #[small.stepId a.1, small.resultWord a]).toArray),
     ("end", r.last)]
-  let lost := library.filterMap fun e => match e.verdict w, e.verdict small with
+  let lost := (verdicts.zip smaller).filterMap fun ((e, v), _, v') => match v, v' with
     | .broken _, .broken _ => none
     | .broken _, _ => some (Json.str s!"the run that breaks {e.law}: it needs more than {replayedRounds} rounds of a loop")
     | _, _ => none
   let asked := w.steps.filter fun s => match (w.decls.act s).kind with
     | .finish | .giveUp | .limit => false | _ => true
   Json.mkObj [("workflow", w.name), ("asked", Json.arr (asked.map (Json.str ∘ w.stepId)).toArray), ("maxima", maxima w), ("replayed_maxima", maxima small),
-    ("not_replayed", Json.arr lost.toArray), ("runs", Json.arr ((small.chosen library).map run).toArray)]
+    ("not_replayed", Json.arr lost.toArray), ("runs", Json.arr ((small.chosen smaller).map run).toArray)]
 end WorkflowTool

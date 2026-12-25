@@ -68,6 +68,7 @@ structure Question where
 
 def questions (w : Workflow) (verdicts : List (Entry × Verdict w)) : List Question :=
   verdicts.flatMap fun (e, v) => match v with
+    | .notFinished => []
     | .doesNotApply => [⟨e.law ++ "_applies", false⟩]
     | .satisfied => [⟨e.law ++ "_applies", true⟩, ⟨e.law, false⟩]
     | .broken _ => [⟨e.law ++ "_applies", true⟩, ⟨e.law, true⟩]
@@ -81,8 +82,9 @@ def module (w : Workflow) (es : List Entry) : Except String String := do
     s!"  {w.stepId s} |-> [kind |-> {str a.kind.word}, role |-> {str ((a.role.map w.roleId).getD "none")}, doc |-> {str ((a.doc.map w.docId).getD "none")}, results |-> {tuple ((w.resultWords s).map str)}, accepts |-> {set yes}]"
   let asks ← es.mapM fun e => do
     let says ← (e.says w).mapM (formula w)
-    let applies ← formula w (e.applies w)
-    return s!"\\* {e.name}\n{e.law} == Ask({set (if says.isEmpty then ["True"] else says)})\n\\* \"No run is one that this property speaks about.\"\n{e.law}_applies == Ask(\{Not({applies})})\n"
+    let applies ← (e.applies w).mapM fun φ => return s!"Not({← formula w φ})"
+    let ask (l : List String) := s!"Ask({set (if l.isEmpty then ["True"] else l)})"
+    return s!"\\* {e.name}\n{e.law} == {ask says}\n\\* \"No run is one that this property speaks about.\"\n{e.law}_applies == {ask applies}\n"
   return s!"---- MODULE {w.name} ----
 \\* Written by the workflow tool. Change the source of the workflow, not this file.
 EXTENDS Naturals, Sequences, Property

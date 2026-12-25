@@ -26,6 +26,8 @@ inductive Verdict (w : Workflow)
   | satisfied
   | broken (run : List (State w.decls × Nat))
   | doesNotApply
+  /-- The time for the question was over. This says nothing about the workflow. -/
+  | notFinished
 
 /-- Asks first with all roles apart, so that a report names equal parties only where they matter. -/
 def breaking (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
@@ -36,9 +38,7 @@ def breaking (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Na
     | .empty _ => some run
 
 def Entry.verdict (e : Entry) (w : Workflow) : Verdict w :=
-  match someRun w (e.applies w) with
-  | none => .doesNotApply
-  | some _ => match (e.says w).findSome? (breaking w) with
+  if (e.applies w).all fun φ => (someRun w φ).isNone then .doesNotApply else match (e.says w).findSome? (breaking w) with
     | none => .satisfied
     | some run => .broken run
 
@@ -74,6 +74,7 @@ def sameParty (w : Workflow) (run : List (State w.decls × Nat)) : String := mat
 def Entry.line (e : Entry) (w : Workflow) : Verdict w → String
   | .satisfied => s!"  satisfied       {e.law} {e.name}"
   | .doesNotApply => s!"  does not apply  {e.law} {e.name}"
+  | .notFinished => s!"  not finished    {e.law} {e.name}"
   | .broken run => s!"  NOT satisfied   {e.law} {e.name}{sameParty w run}\n      {"; ".intercalate (folded ((answers run).map (shown w)))}"
 
 def assumptions : String :=
