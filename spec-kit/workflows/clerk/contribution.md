@@ -27,7 +27,11 @@ The current directory holds everything that you need:
   of an earlier review, and answer each one under `earlier` with the `number`
   of its review and its `id`. It is settled only when a file in `after/` shows
   the correction, and `path` names that file. A statement that somebody
-  accepted or settled it does not settle it.
+  accepted or settled it does not settle it. The folder also holds the reviews of
+  the design, the specification, the plan or the task list when the last one of
+  them was adverse. The author went on with those findings open, so you decide
+  them: one is settled when a file in `after/` does what the finding asks for, or
+  shows that the finding was wrong.
 
 Files that instruct agents have the suffix `.candidate` in `before/` and
 `after/`, such as `AGENTS.md.candidate`. Read those of `before/` as rules for

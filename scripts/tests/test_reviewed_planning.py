@@ -60,36 +60,51 @@ class ReviewedPlanningTest(TaskFixture):
 
         return advance, reviewed
 
-    def test_the_analysis_of_the_documents_ends_only_on_filed_reviews(self):
-        run = self.native_run("specs/001-fixture", analyze_result="")
+    def unsettled_analysis(self, authorization):
+        run = self.native_run("specs/001-fixture", analyze_result="", authorization_result=authorization)
         register, settings = self.unattended()
         advance, reviewed = self.filing(run, register, settings)
         self.assertIn("no review of the present documents", advance("analyze", "consistent").stderr)
         text = self.workspace / "specs/001-fixture/spec.md"
+
+        def correct(line):
+            text.write_text(text.read_text() + f"\n{line}\n")
+            self.git("add", str(text))
+            (run / "commit-message.txt").write_text("Correct the specification\n")
+
         for number in range(1, 4):
             if number < 3:
                 self.assertEqual(reviewed("tasks_appended"), "adverse")
                 self.assertIn("was adverse", advance("analyze", "consistent").stderr)
             returned = advance("analyze", "repair")
             self.assertEqual(returned.returncode, 0, returned.stdout + returned.stderr)
-            text.write_text(text.read_text() + f"\nCorrection {number}.\n")
-            self.git("add", str(text))
-            (run / "commit-message.txt").write_text("Correct the specification\n")
+            correct(f"Correction {number}.")
             repaired = advance("repair-artifacts", "repaired")
             self.assertEqual(repaired.returncode, 0, repaired.stdout + repaired.stderr)
+        return register, advance, reviewed, correct
+
+    def goes_on(self, closed):
+        self.assertEqual(closed.returncode, 0, closed.stdout + closed.stderr)
+        self.assertNotIn("analysis-not-converged", json.loads(closed.stdout)["current_step_id"])
+        self.assertIn("The last correction.", self.git("show", "HEAD:specs/001-fixture/spec.md"))
+
+    def test_the_analysis_of_the_documents_ends_only_on_filed_reviews(self):
+        register, advance, reviewed, correct = self.unsettled_analysis("implement")
         self.assertIn("2 finished reviews", advance("analysis-not-converged", "continue").stderr)
         self.assertEqual(reviewed("tasks_appended"), "adverse")
         subject = [entry["subject"] for entry in clerk_fixture.entries(register) if "subject" in entry][-1]
         self.assertEqual(subject["phase"], "analysis")
         self.assertIn("tasks.md", subject["files"])
-        (text.parent / "debt.md").write_text("| F9 | A term used two ways |\n")
-        text.write_text(text.read_text() + "\nThe last correction.\n")
-        self.git("add", str(text))
-        (run / "commit-message.txt").write_text("Correct the specification\n")
-        closed = advance("analysis-not-converged", "continue")
-        self.assertEqual(closed.returncode, 0, closed.stdout + closed.stderr)
-        self.assertNotIn("analysis-not-converged", json.loads(closed.stdout)["current_step_id"])
-        self.assertIn("The last correction.", self.git("show", "HEAD:specs/001-fixture/spec.md"))
+        correct("The last correction.")
+        self.goes_on(advance("analysis-not-converged", "continue"))
+
+    def test_a_plan_without_a_later_reviewer_ends_only_on_an_aligned_analysis(self):
+        _, advance, reviewed, correct = self.unsettled_analysis("plan_only")
+        self.assertEqual(reviewed("tasks_appended"), "adverse")
+        self.assertIn("no later review reads the open findings", advance("analysis-not-converged", "continue").stderr)
+        correct("The last correction.")
+        self.assertEqual(reviewed("aligned"), "aligned")
+        self.goes_on(advance("analysis-not-converged", "continue"))
 
     def test_a_specification_corrected_after_its_last_review_is_committed(self):
         run = self.native_run("specs/001-fixture", specification_review_result="")

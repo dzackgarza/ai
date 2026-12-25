@@ -1004,9 +1004,11 @@ A reviewer that the author does not brief judges them together with
 [document.md](clerk/document.md) and [analysis.md](clerk/analysis.md). What the
 [design review](#product-design-review) says about `request.md` holds here too.
 `repair` needs no review. `consistent` needs an aligned review of the present
-texts. After a third `repair` the gate `analysis-not-converged` assigns each open
-finding its owner and the run continues; `continue` needs an aligned review of
-the present texts or three finished analyses of this run in the register. The `delivery-loop`
+texts. After a third `repair` the run continues from the gate
+`analysis-not-converged`; `continue` needs an aligned review of
+the present texts or three finished analyses of this run in the register. In a
+`plan_only` run it always needs the aligned review, because no later review
+would read the findings that are still open. The `delivery-loop`
 runs execute, converge, audit-contribution and deliver; a finding at any of
 the last three returns to execution, and `delivery-not-complete` fails the run
 after 10 passes without verified delivery. The gate messages state the
@@ -1306,7 +1308,7 @@ feature directory, `.specify/memory/constitution.md` and `AGENTS.md` must be
 unchanged. Two kinds of files of the feature directory may differ: `debt.md`,
 and a file that the `Paths:` line of a unit of the reviewed `tasks.md` names.
 The accepted plan already says that a task writes the files of its `Paths:`
-line, and a debt finding becomes a row of `debt.md` and never starts a review
+line, and a debt finding never starts a review
 ([Review findings](#review-findings)). A check that counted either as a
 changed plan stopped every later task of the feature after its first landed
 task or debt row (dzackgarza/ai#209). `spec.md`, `plan.md`, the files below
@@ -2257,17 +2259,19 @@ reading.
 another review (`redesign`, `repair`, `tasks_appended`, or work that remains
 for the writer). With no holding finding the verdict is the passing one. The
 author corrects a debt finding at once when a short edit closes it. Each
-other debt finding becomes one row of `debt.md` in the feature directory, or
-in the run directory when the run has no feature directory. A debt finding of
-a contribution review needs no row: it stays in the filed review. A debt finding
-never starts a review: a changed `debt.md` leaves the accepted plan of its
-feature valid ([Binding an assignment](#binding-an-assignment)).
+other debt finding stays in the filed review, and the author writes no list of
+them, because an author who restates a finding can soften it. A debt finding
+never starts a review. The `debt.md` files that features already have stay as
+they are: a change of one leaves the accepted plan of its feature valid
+([Binding an assignment](#binding-an-assignment)).
 
 **The end of the loop.** The reviews of design, specification, plan and the
 documents together in `owner-sdd` have at most three rounds. When the third report still has a
-holding finding, the author gives each open finding its owner, records the
-owners in `review-not-converged.md` in the run directory and selects
-`not_converged`. The review of a contribution has no such limit and no such
+holding finding, the author selects `not_converged` and goes on. That does not
+decide the finding: the clerk lists it for the reviewer of the analysis and of
+the finished contribution, and the work is accepted only when a file shows the
+correction or shows that the finding was wrong (`precedingFor` in
+[Register.lean](formal/Register.lean), invariant L12-02). The review of a contribution has no such limit and no such
 exit: an adverse review ends in a correction that is reviewed again, or in
 `speckit-flow block` with the reason.
 

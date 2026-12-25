@@ -315,6 +315,11 @@ def requireClosed (run : String) (kind : Documents)
     (standing : Json → IO (Option (Json × Json)) := standingDocuments) : IO Unit := do
   let found ← standing (← documentsAsked run kind.phase).subject
   if (found.map fun (_, answer) => get answer "outcome") == some (.str "aligned") then return
+  let answers := get (← Stage.stateOf run) "step_results"
+  if get (get (get answers "authorization") "output") "choice" == .str "plan_only"
+      && !(Clerk.judgedAgain (.str "analysis")).contains kind.phase then
+    refused (s!"This run ends with its plan, so no later review reads the open findings. Correct them and request the "
+      ++ s!"review again with speckit-flow review {run}, or end the run as not complete with speckit-flow block.")
   let filed ← verdictsOn run kind.phase
   if filed < rounds then
     refused (s!"The register has {filed} finished reviews of this kind for the run and no aligned review of the present "

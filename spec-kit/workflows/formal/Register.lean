@@ -498,6 +498,38 @@ def append (desk : Desk) (register : List Json) (body : List (String × Json)) :
   IO.FS.rename (place.toString ++ ".new") place
   return number
 
+/-- Whether a request of the register names one of the runs of `subject`. -/
+def ofRuns (subject entry : Json) : Bool :=
+  (rows (get (get entry "subject") "runs")).any (rows (get subject "runs")).contains
+
+/-- The phases in which a review reads documents before anything is built from them. -/
+def documentPhases : List String := ["design", "spec", "plan", "analysis", "decomposition"]
+
+/-- The requests for the documents of these runs in one phase, when the newest finished review of the phase refused
+them. The run went on, so its findings are open. -/
+def openIn (register : List Json) (subject : Json) (phase : String) : List Json :=
+  let asked := register.filter fun entry => get entry "form" == .str "request"
+    && get (get entry "subject") "phase" == .str phase && ofRuns subject entry
+  match asked.reverse.findSome? (reviewOf register) with
+  | some newest => if get newest "outcome" == .str "adverse" then asked else []
+  | none => []
+
+/-- The phases whose open findings a review of the phase `phase` settles: the contribution comes after all documents,
+and the analysis reads the design, the specification and the plan together with the tasks. -/
+def judgedAgain (phase : Json) : List String :=
+  if phase == .str "contribution" then documentPhases
+  else if phase == .str "analysis" then ["design", "spec", "plan"] else []
+
+/-- The earlier requests whose holding findings the reviewer of `subject` answers: those for the same work, and those
+for its documents with open findings. So the author can go on with an open finding, and a reviewer settles it later. -/
+def precedingFor (register : List Json) (subject : Json) : List Json :=
+  let alike := fun entry => !(rows (get subject "policies")).isEmpty
+    || get (get entry "subject") "phase" == get subject "phase"
+  let same := register.filter fun entry => get entry "form" == .str "request" && alike entry
+    && (ofRuns subject entry
+      || ["repository", "unit", "phase"].all fun key => get (get entry "subject") key == get subject key)
+  (judgedAgain (get subject "phase")).flatMap (openIn register subject) ++ same
+
 def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   let found ← IO.ofExcept (check requestForm form)
   let subject := get found "subject"
@@ -517,11 +549,7 @@ def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
       IO.FS.writeFile place (text content)
       discard <| done "chmod" ["644", place.toString]
   let facts ← observed desk subject
-  let alike := fun entry => !(rows (get subject "policies")).isEmpty
-    || get (get entry "subject") "phase" == get subject "phase"
-  let earlier := register.filter fun entry => get entry "form" == .str "request" && alike entry
-    && ((rows (get (get entry "subject") "runs")).any runs.contains
-      || ["repository", "unit", "phase"].all fun key => get (get entry "subject") key == get subject key)
+  let earlier := precedingFor register subject
   append desk register [("form", .str "request"), ("subject", subject), ("facts", facts),
     ("earlier", .arr (earlier.map (get · "number")).toArray)]
 

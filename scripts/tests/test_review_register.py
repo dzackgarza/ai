@@ -76,6 +76,14 @@ class ReviewRegisterTests(unittest.TestCase):
     def request(self, **changes):
         return clerk_fixture.file(self.place, "worker", "request", {"subject": self.subject(**changes), "files": {}})
 
+    def document(self, phase, text, **changes):
+        files = {"a.txt": hashlib.sha256(text.encode()).hexdigest()}
+        subject = self.subject(phase=phase, revision=None, files=files, **changes)
+        return clerk_fixture.file(self.place, "worker", "request", {"subject": subject, "files": {"a.txt": text}})
+
+    def earlier(self, number):
+        return clerk_fixture.entries(self.place)[number - 1]["earlier"]
+
     def review(self, role="reviewer", request=1, answer=ALIGNED, model="fixture/one", **fields):
         hour = {"fixture/one": 1, "fixture/two": 3}.get(model, 5)
         reviewer = {"model": model, "started": str(hour), "ended": str(hour + 1), "transcript": "0" * 64, "prompt": "0" * 64}
@@ -219,6 +227,28 @@ class ReviewRegisterTests(unittest.TestCase):
                 self.filed(self.review(request=4 + 2 * number, answer={**ALIGNED, "earlier": earlier}), 5 + 2 * number)
                 self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "adverse")
         self.filed(self.review(request=3, answer={**ALIGNED, "earlier": settled}), 12)
+        self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "aligned")
+
+    def test_a_finding_left_open_in_a_document_comes_to_the_reviewer_of_the_finished_work(self):
+        def judged(asked, number, *answers):
+            self.filed(asked, number)
+            for added, answer in enumerate(answers, 1):
+                model = ("fixture/one", "fixture/two")[added - 1]
+                self.filed(self.review(request=number, answer=answer, model=model), number + added)
+
+        held = {**ALIGNED, "verdict": "tasks_appended", "findings": [
+            {"id": "F1", "holding": True, "source": "s", "finding": "f", "correction": "c"}]}
+        judged(self.document("design", "First.\n"), 1, held, held)
+        judged(self.document("spec", "First.\n"), 4, ALIGNED, ALIGNED)
+        judged(self.document("design", "Other.\n", runs=["run-7"], unit="dzackgarza/project#7"), 7, held, held)
+        judged(self.document("analysis", "First.\n"), 10)
+        judged(self.request(), 11, ALIGNED)
+        for number in (10, 11):
+            self.assertEqual(self.earlier(number), [1])
+        self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "adverse")
+        shown = ALIGNED["requirements"][0]["path"]
+        settled = [{"review": number, "id": "F1", "settled": True, "path": shown, "line": 1} for number in (2, 3)]
+        judged(self.request(request="1" * 64), 13, {**ALIGNED, "earlier": settled})
         self.assertEqual(clerk_fixture.entries(self.place)[-1]["outcome"], "aligned")
 
     def test_an_unfinished_review_is_short_and_leaves_the_request_open(self):
