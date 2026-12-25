@@ -23,8 +23,7 @@ form = {"request": number}
 if wanted.get("unfinished"):
     form["unfinished"] = wanted["unfinished"]
 else:
-    form["reviewer"] = {"model": "", "started": "2026-01-01T00:00:00Z", "ended": "2026-01-01T00:01:00Z",
-        "transcript": "0" * 64, "prompt": "0" * 64}
+    form["reviewer"] = {"transcript": "0" * 64, "prompt": "0" * 64}
     form["answer"] = wanted.get("answer") or {"policies": [
         {"policy": name, "result": "fail", "evidence": ["Local fixture source"], "finding": "Fixture correction"}
         if name == wanted.get("failed") else
@@ -34,7 +33,8 @@ else:
         form["answer"]["publication"] = wanted["publication"]
 for model in ["fixture/one", "fixture/two"]:
     if "reviewer" in form:
-        form["reviewer"]["model"] = model
+        hour = 1 if model == "fixture/one" else 2
+        form["reviewer"] |= {"model": model, "started": f"2026-01-01T0{hour}:00:00Z", "ended": f"2026-01-01T0{hour}:01:00Z"}
     done = subprocess.run([BINARY, "fixture", "reviewer", "review"], input=json.dumps(form), text=True)
     if done.returncode or "unfinished" in form:
         sys.exit(done.returncode)

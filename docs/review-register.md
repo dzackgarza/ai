@@ -43,6 +43,10 @@ environment variable or file selects another key or register.
 - A **review** names a request and holds the reviewer's answer. The clerk computes
   the outcome from the answer. A request takes two reviews by two models, because each
   finds what the other misses. A model that the commits credit as a writer is refused.
+  The two work one after the other, because all chats of the service share one machine: the
+  second starts after the first has ended, and its script removes the folder of the first. The
+  entry holds the hours of each, and the clerk refuses reviews whose hours overlap. Files that a
+  reviewer or another agent leaves elsewhere on that machine stay readable.
   One adverse review refuses the work. The review of a later request must show in the
   files that each holding finding of the earlier reviews of the unit is settled, so asking again
   without a correction does not help.

@@ -76,7 +76,9 @@ class ReviewRegisterTests(unittest.TestCase):
         return clerk_fixture.file(self.place, "worker", "request", {"subject": self.subject(**changes), "files": {}})
 
     def review(self, role="reviewer", request=1, answer=ALIGNED, model="fixture/one", **fields):
-        reviewer = {"model": model, "started": "1", "ended": "2", "transcript": "0" * 64, "prompt": "0" * 64}
+        hour = {"fixture/one": 1, "fixture/two": 3}.get(model, 5)
+        reviewer = {"model": model, "started": str(hour), "ended": str(hour + 1), "transcript": "0" * 64, "prompt": "0" * 64}
+        reviewer |= fields.pop("hours", {})
         form = {"request": request, "reviewer": reviewer, "answer": answer, **fields}
         return clerk_fixture.file(self.place, role, "review", form)
 
@@ -99,6 +101,7 @@ class ReviewRegisterTests(unittest.TestCase):
         self.assertEqual(facts["commits"], [self.revision])
         self.filed(self.review(), 2)
         self.refused(self.review(), "already reviewed request 1")
+        self.refused(self.review(model="fixture/two", hours={"started": "1", "ended": "3"}), "Reviews follow one another")
         self.filed(self.review(model="fixture/two"), 3)
         self.refused(self.review(model="fixture/three"), "already has its reviews")
         self.assertEqual(clerk_fixture.entries(self.place)[1]["outcome"], "aligned")
