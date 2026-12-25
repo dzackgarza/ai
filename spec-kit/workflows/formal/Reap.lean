@@ -350,6 +350,11 @@ def watch (messages : List Json) (order : Json) (holder state : String) :
 def gap (id reason : String) : Json :=
   Json.mkObj [("kind", "investigate"), ("session_id", .str id), ("ownership_gap", .str reason)]
 
+/-- The job that runs the attempt: the one whose id the attempt names. Another job of the session, such as a
+watcher, says nothing about the time that the attempt has used. -/
+def running (link : Option String) (jobs : List Json) : Option Json :=
+  link.bind fun shell => jobs.find? fun job => get job "id" == .str shell
+
 def judge (client : Client) (checkout : String) (active : Json) (jobs : List Json) (now : Int)
     (record : Json) (directories : List System.FilePath) : IO Json := do
   let id := text (get record "id")
@@ -367,8 +372,7 @@ def judge (client : Client) (checkout : String) (active : Json) (jobs : List Jso
     else if get (get record "time") "idle" != .null then "idle" else "ended"
   let (turn, attempted, link) ← IO.ofExcept (watch messages order id state)
   let candidates := jobs.filter fun job => get job "sessionID" == .str id || get job "childSessionID" == .str id
-  let chosen := (link.bind fun shell => candidates.find? fun job => get job "id" == .str shell).orElse
-    fun _ => candidates.head?
+  let chosen := running link candidates
   let elapsed : Json := match chosen.map fun job => get (get job "time") "started" with
     | some (.num started) => toJson ((now - started.mantissa).fdiv 1000)
     | _ => .null
