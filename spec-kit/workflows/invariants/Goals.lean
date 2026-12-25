@@ -323,4 +323,118 @@ def W5_086a : Prop :=
   ∀ (input : Json) (accepted : List Cycle.Decision × List Cycle.Return × Json), Cycle.collect input = .ok accepted →
     ((rows (get (get input "facts") "lanes")).map fun lane => text (get lane "key")).Nodup
 
+/-- A merge sets each listed field, the last value of a repeated field wins, and every other field stays. -/
+def R_001 : Prop :=
+  ∀ (fields new : List (String × Json)) (key : String),
+    get (merge (Json.mkObj fields) new) key =
+      ((new.reverse.lookup key).getD (get (Json.mkObj fields) key))
+
+/-- A character that the planner leaves unquoted is an ASCII letter, an ASCII digit or one of `_ @ % + = : , . / -`. So no
+character that the shell reads as a sign is left unquoted. -/
+def R_006 : Prop :=
+  ∀ c : Char, plain c = true ↔
+    ('a' ≤ c ∧ c ≤ 'z') ∨ ('A' ≤ c ∧ c ≤ 'Z') ∨ ('0' ≤ c ∧ c ≤ '9') ∨ c ∈ "_@%+=:,./-".toList
+
+/-- The list of the fields that name the subject of a need holds no field twice. -/
+def R_012 : Prop :=
+  identifiers.Nodup
+
+/-- The subject of a need holds exactly the identifying fields that the need has, in their fixed order, with their values. -/
+def R_013 : Prop :=
+  ∀ need : Json, (subject need).map Prod.fst = identifiers.filter (Collect.has need) ∧
+    ∀ pair ∈ subject need, get need pair.1 = pair.2
+
+/-- A wait keeps every identifying field of its need, states its kind and its evidence, and holds no command. -/
+def R_014 : Prop :=
+  ∀ (need : Json) (kind detail : String),
+    (∀ field ∈ identifiers, get (waiting need kind detail) field = get need field) ∧
+    get (waiting need kind detail) "kind" = .str "wait" ∧
+    get (get (waiting need kind detail) "wait") "kind" = .str kind ∧
+    get (get (waiting need kind detail) "wait") "evidence" = .str detail ∧
+    get (waiting need kind detail) "command" = .null
+
+/-- A reconciliation is a decision of kind `work` whose text holds the reason; every other field of the need stays. -/
+def R_015 : Prop :=
+  ∀ (fields : List (String × Json)) (reason : String),
+    let decision := reconciliation (Json.mkObj fields) reason
+    get decision "kind" = .str "work" ∧
+    (∃ before after, get decision "work" = .str (before ++ reason ++ after)) ∧
+    ∀ key, key ≠ "kind" → key ≠ "work" → get decision key = get (Json.mkObj fields) key
+
+/-- Whatever the answers say, the decision about a lane names the key and the repository of that lane. -/
+def R_016 : Prop :=
+  ∀ (lane answers repository : Json) (cycle : String) (free : Bool),
+    let decision := laneNeed lane answers repository cycle free
+    get decision "key" = .str (text (get lane "key")) ∧
+      get decision "repository" = get lane "repository"
+
+/-- A need of an unknown kind becomes a wait. -/
+def R_020 : Prop :=
+  ∀ (observed need : Json) (expected : List (String × String)) (used : List String),
+    (∀ kind ∈ ["wait", "work", "new", "send", "start", "recover"], get need "kind" ≠ .str kind) →
+    ∃ kind detail, (settle observed expected used need).1 = waiting need kind detail
+
+/-- A need for a new session becomes a wait or a reconciliation while the repository has no chat, or a chat that is not
+bound to an agent. -/
+def R_021 : Prop :=
+  ∀ (observed need : Json) (expected : List (String × String)) (used : List String),
+    get need "kind" = .str "new" →
+    (let chats := rows (get (get (get observed "repositories") (text (get need "repository"))) "chats")
+     chats = [] ∨ ∃ chat ∈ chats, bound chat = false) →
+    (∃ kind detail, (settle observed expected used need).1 = waiting need kind detail) ∨
+      ∃ reason, (settle observed expected used need).1 = reconciliation (Json.mkObj (subject need)) reason
+
+/-- The last need with a key decides what is done for that key. -/
+def R_022 : Prop :=
+  ∀ (before after : List Json) (need observed : Json) (expected : List (String × String)),
+    (∀ later ∈ after, text (get later "key") ≠ text (get need "key")) →
+    ∃ used, (assign (before ++ need :: after) observed expected).lookup (text (get need "key"))
+      = some (settle observed expected used need).1
+
+/-- The maintenance candidates that stay are those that replace no paused run, in their order. -/
+def R_023 : Prop :=
+  ∀ (observed answers : Json) (candidate : Json), (admissible observed answers).Sublist
+      (rows (get (get observed "maintenance") "candidates")) ∧
+    (candidate ∈ admissible observed answers ↔ candidate ∈ rows (get (get observed "maintenance") "candidates") ∧
+      ¬ ∃ lane ∈ rows (get observed "lanes"), truthy (get candidate "supersedes") = true ∧
+        (get lane "run_id" == get candidate "supersedes") = true ∧
+        truthy (get (get answers s!"{shown (get lane "key")}:pause") "value") = true)
+
+/-- The maintenance need goes to the chat that the resumed lane or an admissible candidate names, and only when exactly one
+observed repository has the project that this target names. -/
+def R_024 : Prop :=
+  ∀ observed answers need : Json, maintenanceNeed observed answers = some need →
+    ∃ target name : String,
+      ((∃ lane ∈ rows (get observed "lanes"),
+          target = s!"{project (shown (get lane "repository"))}/{shown (get lane "holder")}") ∨
+        ∃ candidate ∈ admissible observed answers, target = shown (get candidate "target")) ∧
+      ((entries (get observed "repositories")).map Prod.fst).filter
+        (fun name => project name == (target.splitOn "/").headD "") = [name] ∧
+      get need "repository" = .str name ∧ get need "kind" = .str "send" ∧
+      get need "chat" = .str ("/".intercalate ((target.splitOn "/").drop 1))
+
+/-- Placing a need replaces the one with the same key where it stands, or adds it at the end, and changes nothing else. -/
+def R_026 : Prop :=
+  ∀ (order : Decide.Ordering) (need : Json),
+    let key := text (get need "key")
+    let after := place order need
+    (∀ name, after.needs.lookup name = if name = key then some need else order.needs.lookup name) ∧
+      after.needs.map Prod.fst = (if key ∈ order.needs.map Prod.fst then order.needs.map Prod.fst
+        else order.needs.map Prod.fst ++ [key]) ∧
+      after.expected = order.expected ∧ after.dependencies = order.dependencies
+
+/-- A repository goes without a wait for an agent only when it has none and each of its lanes repairs the disk. -/
+def R_027 : Prop :=
+  ∀ (repository base : Json) (lanes : List Json),
+    (unassigned repository base lanes = none ↔ truthy (get repository "agent") = false ∧
+      ∀ lane ∈ lanes, get lane "workflow" = .str "disk-repair") ∧
+    ∀ decision, unassigned repository base lanes = some decision →
+      (∃ detail, decision = waiting base "agent" detail) ∨ ∃ reason, decision = reconciliation base reason
+
+/-- `absent` gives the stored value of a field that is there, and the empty text for a field that is not. -/
+def R_034 : Prop :=
+  ∀ (record : Json) (field : String),
+    (Collect.has record field = true → record.getObjVal? field = .ok (absent record field)) ∧
+    (Collect.has record field = false → absent record field = .str "")
+
 end OpenMath.Goals

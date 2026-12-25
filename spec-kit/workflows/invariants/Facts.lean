@@ -84,4 +84,112 @@ theorem key_upsert (items : List (String × Json)) (key : String) (value : Json)
     exact ⟨.inl, fun h => h.elim id fun e => e ▸ inside⟩
   · simp [present]
 
+/-- A merge of an object with further fields is an object; a field reads as the last value that the new fields give it,
+and as before where they give none. -/
+theorem merged (new : List (String × Json)) (held : Std.TreeMap.Raw String Json compare) (whole : held.WF) :
+    ∃ after : Std.TreeMap.Raw String Json compare, after.WF ∧ merge (.obj held) new = .obj after ∧
+      ∀ key, Wire.get (.obj after) key = (new.reverse.lookup key).getD (Wire.get (.obj held) key) := by
+  induction new generalizing held with
+  | nil => exact ⟨held, whole, rfl, fun _ => rfl⟩
+  | cons field rest step =>
+    obtain ⟨name, value⟩ := field
+    obtain ⟨after, kept, same, read⟩ := step _ (whole.insert (a := name) (b := value))
+    refine ⟨after, kept, same, fun key => (read key).trans ?_⟩
+    simp only [List.reverse_cons, List.lookup_append]
+    cases rest.reverse.lookup key with
+    | some value => rfl
+    | none =>
+      simp only [Option.getD_none, Option.none_or, List.lookup_cons, List.lookup_nil, Wire.get, Json.getObjVal?,
+        Std.TreeMap.Raw.get?_eq_getElem?, Std.TreeMap.Raw.getElem?_insert whole]
+      by_cases equal : name = key
+      · subst equal; simp only [beq_self_eq_true, Std.ReflCmp.compare_self]; rfl
+      · rw [ite_eq_right_of_eq_false _ _ (by simp [equal]), show (key == name) = false by simpa using fun h => equal h.symm]; rfl
+
+theorem get_merge : ∀ (fields new : List (String × Json)) (key : String),
+    Wire.get (merge (Json.mkObj fields) new) key =
+      ((new.reverse.lookup key).getD (Wire.get (Json.mkObj fields) key)) := by
+  intro fields new key
+  obtain ⟨after, _, same, read⟩ := merged new _ (Std.TreeMap.Raw.WF.ofList (l := fields) (cmp := compare))
+  exact (congrArg (Wire.get · key) same).trans (read key)
+
+/-- `upsert` keeps the order of the keys that are there and puts a new key at the end. -/
+theorem keys_upsert (items : List (String × Json)) (key : String) (value : Json) :
+    (upsert items key value).map Prod.fst =
+      if key ∈ items.map Prod.fst then items.map Prod.fst else items.map Prod.fst ++ [key] := by
+  unfold upsert
+  split
+  · rename_i present
+    rw [ite_eq_left_of_eq_true _ _ (by simpa using present), List.map_map]
+    apply List.map_congr_left
+    intro pair _
+    by_cases equal : pair.1 = key <;> simp [equal]
+  · rename_i present
+    rw [ite_eq_right_of_eq_false _ _ (by simpa using present)]
+    simp
+
+theorem upsert_nodup {items : List (String × Json)} {key : String} {value : Json}
+    (distinct : (items.map Prod.fst).Nodup) : ((upsert items key value).map Prod.fst).Nodup := by
+  rw [keys_upsert]
+  split
+  · exact distinct
+  · rename_i absent
+    rw [List.nodup_append]
+    refine ⟨distinct, by simp, ?_⟩
+    intro name member other last same
+    simp at last
+    subst last
+    subst same
+    exact absent member
+
+/-- After `upsert` the key has the new value and every other key has its old one. -/
+theorem lookup_upsert (items : List (String × Json)) (key : String) (value : Json) (name : String) :
+    (upsert items key value).lookup name = if name = key then some value else items.lookup name := by
+  unfold upsert
+  split
+  · rename_i present
+    have inside : ∃ pair ∈ items, pair.1 = key := by simpa using present
+    clear present
+    induction items with
+    | nil => simp at inside
+    | cons pair rest step =>
+      obtain ⟨first, held⟩ := pair
+      by_cases same : first = key
+      · subst same
+        by_cases this : name = first
+        · subst this; simp
+        · simp only [List.map_cons, ite_true, List.lookup_cons, beq_iff_eq, this, ite_false]
+          clear inside step
+          rw [show (name == first) = false by simpa using this]
+          simp only []
+          induction rest with
+          | nil => rfl
+          | cons pair rest step =>
+            obtain ⟨second, kept⟩ := pair
+            by_cases again : second = first
+            · subst again; simpa [List.lookup_cons, show (name == second) = false by simpa using this] using step
+            · simp only [List.map_cons, again, ite_false, List.lookup_cons, step]
+      · have later : ∃ pair ∈ rest, pair.1 = key := by
+          obtain ⟨pair, member, equal⟩ := inside
+          rcases List.mem_cons.1 member with rfl | member
+          · exact absurd equal same
+          · exact ⟨pair, member, equal⟩
+        simp only [List.map_cons, beq_iff_eq, same, ite_false, List.lookup_cons]
+        by_cases this : name = first
+        · subst this; simp [same]
+        · simpa [show (name == first) = false by simpa using this] using step later
+  · rename_i present
+    have absent : ∀ pair ∈ items, pair.1 ≠ key := fun pair member equal =>
+      present (List.any_eq_true.2 ⟨pair, member, by simpa using equal⟩)
+    clear present
+    induction items with
+    | nil => by_cases this : name = key <;> simp [List.lookup_cons, this]; simp [show (name == key) = false by simpa using this]
+    | cons pair rest step =>
+      obtain ⟨first, held⟩ := pair
+      have step := step fun pair member => absent pair (List.mem_cons_of_mem _ member)
+      have other : first ≠ key := absent _ List.mem_cons_self
+      simp only [List.cons_append, List.lookup_cons, step]
+      by_cases this : name = first
+      · subst this; simp [other]
+      · simp [show (name == first) = false by simpa using this]
+
 end OpenMath.Facts
