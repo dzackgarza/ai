@@ -106,7 +106,7 @@ class ReturnedUnitTest(TaskFixture):
         self.land(run, feature, "T000", "executed")
         self.reach_execute_after(run, ["converged", "tasks_appended"])
         next_unit = NEXT_UNIT_REFUSAL.format(issue=issue)
-        self.assertIn(next_unit, self.refused_bind(run))
+        self.assertRegex(self.refused_bind(run), next_unit)
         self.insert_unit(path, "T010", 3, "T009")
         result, unit = self.flow("bind", run.name)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -117,9 +117,9 @@ class ReturnedUnitTest(TaskFixture):
             "Spec-Kit-Tasks: T010", self.git("show", "-s", "--format=%B", "HEAD")
         )
         self.reach_execute_after(run, ["tasks_appended"])
-        self.assertIn(next_unit, self.refused_bind(run))
+        self.assertRegex(self.refused_bind(run), next_unit)
         self.insert_unit(path, "T011", 4, "T009")
-        self.assertIn(next_unit, self.refused_bind(run))
+        self.assertRegex(self.refused_bind(run), next_unit)
 
     def returned_exact_assignment(self, results):
         feature = "specs/024-exact-review-return"
@@ -190,7 +190,7 @@ class ReturnedUnitTest(TaskFixture):
         self.land(run, feature, "T000", "task_done")
         self.insert_unit(path, "T010", 4, "T001")
         refusal = NEXT_UNIT_REFUSAL.format(issue=issue)
-        self.assertIn(refusal, self.refused_bind(run))
+        self.assertRegex(self.refused_bind(run), refusal)
 
     def returned_beside_another_commission(self, feature, assigned, others):
         issue = "dzackgarza/fixture#202"
@@ -237,9 +237,9 @@ class ReturnedUnitTest(TaskFixture):
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
         self.insert_unit(path, "T010", 3, "T009")
-        self.assertIn(
-            NEXT_UNIT_REFUSAL.format(issue="dzackgarza/fixture#202"),
+        self.assertRegex(
             self.refused_bind(run),
+            NEXT_UNIT_REFUSAL.format(issue="dzackgarza/fixture#202"),
         )
 
     def test_return_of_another_run_admits_no_insertion(self):
@@ -259,7 +259,7 @@ class ReturnedUnitTest(TaskFixture):
         self.insert_unit(path, "T010", 3, "T009")
         second, bound, _ = self.issue_run(feature, issue, ("T000",))
         self.assertEqual(bound.returncode, 1, bound.stdout)
-        self.assertIn(NEXT_UNIT_REFUSAL.format(issue=issue), bound.stderr)
+        self.assertRegex(bound.stderr, NEXT_UNIT_REFUSAL.format(issue=issue))
         self.assertFalse((second / "binding.json").exists())
 
     def test_returned_unit_precedes_unfinished_units(self):

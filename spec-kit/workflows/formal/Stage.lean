@@ -381,8 +381,8 @@ def requireCommission (strict : Bool) (claim : Claim) (attempted : String) : IO 
   let found ← findMatching strict claim
   if let some closed := found.closed then return closed
   throw (IO.userError (" ".intercalate
-    (s!"Refused {attempted}: no matching valid commission admits {claim.workflow} for {claim.identity}. Continue with {commissionRoute found claim.identity}."
-      :: found.reasons)))
+    (s!"Refused {attempted}: no matching valid commission admits {claim.workflow} for {claim.identity}."
+      :: found.reasons ++ [s!"Continue with {commissionRoute found claim.identity}."])))
 
 def lines (text : String) : List String :=
   let parts := ((text.replace "\r\n" "\n").replace "\r" "\n").splitOn "\n"

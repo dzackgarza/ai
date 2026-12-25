@@ -14,8 +14,9 @@ from intake_fixture import observe_route
 REPOSITORY = Path(__file__).resolve().parents[2]
 HELPER = REPOSITORY / "spec-kit/workflows/git-stage.py"
 NEXT_UNIT_REFUSAL = (
-    "no matching valid commission admits owner-sdd for {issue}. "
-    "Continue with speckit-flow start --workflow systemic-investigation {issue}."
+    r"no matching valid commission admits owner-sdd for {issue}\. "
+    r"The commission of run [0-9a-f]+ does not admit it: it assigns another feature or other tasks\. .*"
+    r"Continue with speckit-flow start --workflow systemic-investigation {issue}\."
 )
 ROUTE_INPUTS = (
     "intake_result",
