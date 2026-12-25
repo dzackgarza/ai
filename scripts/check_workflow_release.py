@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Compare the staged Lean workflow sources with the staged release record."""
+"""Compare the staged Lean workflow sources, and the files generated from them, with the staged release record."""
 
 import hashlib
 import json
 import subprocess
 import sys
 
-FORMAL = "spec-kit/workflows/formal/"
+WORKFLOWS = "spec-kit/workflows/"
+FORMAL = WORKFLOWS + "formal/"
 MANIFEST = FORMAL + "manifest.json"
 ROUTE = "Run just generate-workflows, then stage its changes with the source."
 
@@ -30,15 +31,23 @@ def staged_blobs(paths: list[str]) -> dict[str, str]:
 
 
 def main() -> int:
-    if not git("diff", "--cached", "--name-only", "--", FORMAL).strip():
+    listed = set(git("ls-files", "--", FORMAL, WORKFLOWS + "*.yml", WORKFLOWS + "*.yaml").decode().splitlines())
+    manifest = json.loads(git("show", ":" + MANIFEST))
+    recorded = {
+        **{FORMAL + name: digest for name, digest in manifest["sources"].items()},
+        **{WORKFLOWS + name: digest for name, digest in manifest["native"].items()},
+        **manifest["installed"],
+        **manifest["generated"],
+    }
+    lean = {path for path in listed if path.startswith(FORMAL) and path.endswith(".lean")} - {FORMAL + "Table.lean"}
+    shared = {path for path in listed if "/" not in path.removeprefix(WORKFLOWS)}
+    names = lean | shared | recorded.keys()
+    changed = set(git("diff", "--cached", "--name-only", "--no-renames").decode().splitlines())
+    if not changed & (names | {MANIFEST}):
         return 0
-    listed = git("ls-files", "--", FORMAL).decode().splitlines()
-    recorded = json.loads(git("show", ":" + MANIFEST))["sources"]
-    lean = {path.removeprefix(FORMAL) for path in listed if path.endswith(".lean")} - {"Table.lean"}
-    names = sorted(lean | recorded.keys())
-    present = [name for name in names if FORMAL + name in listed]
-    staged = staged_blobs([FORMAL + name for name in present])
-    stale = [name for name in names if staged.get(FORMAL + name) != recorded.get(name)]
+    present = git("ls-files", "--", *sorted(names)).decode().splitlines()
+    staged = staged_blobs(present)
+    stale = sorted(name for name in names if staged.get(name) != recorded.get(name))
     if stale:
         print(f"{MANIFEST} records other content for {', '.join(stale)}. {ROUTE}", file=sys.stderr)
     return int(bool(stale))
