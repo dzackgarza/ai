@@ -315,6 +315,8 @@ def failure(unit: Unit, ref: str) -> str | None:
     if not commands and not exact:
         return "The record has no command under `## Check`, so nothing decides whether the unit is right."
     for command in commands + ["just test-commit"]:
+        if command == "just test-commit":
+            stage_generated(ref, own)
         status, output = run(command)
         if status or re.search(r"declaration uses .?sorry", output):
             return f"$ {shown(command)}\n{output[-OUTPUT_KEPT:]}\nexit status {status}"
@@ -322,13 +324,17 @@ def failure(unit: Unit, ref: str) -> str | None:
         found = path.endswith(".lean") and Path("lakefile.toml").is_file() and Path(path).is_file() and axiom_failure(path)
         if found:
             return found
-    written = [p for p in generated(ref) if p in own and Path(p).is_file()]
-    if written:
-        git("add", "--", *written)
     left = git("diff", "--name-only").stdout.split()
     if left:
         return "The checks changed tracked files: " + ", ".join(left)
     return None
+
+
+def stage_generated(ref: str, own: list[str]) -> None:
+    """Stage what the record's commands wrote into generated files, because the commit gate reads only what is staged."""
+    written = [p for p in generated(ref) if p in own and Path(p).is_file()]
+    if written:
+        git("add", "--", *written)
 
 
 def axiom_failure(path: str) -> str | None:

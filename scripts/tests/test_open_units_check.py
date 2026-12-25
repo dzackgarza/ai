@@ -214,8 +214,9 @@ class OpenUnitsCheckTest(unittest.TestCase):
         feature = self.root / "specs/005-facts"
         (self.root / ".gitattributes").write_text("/names linguist-generated merge=generated\n")
         (self.root / "names").write_text("")
-        with (self.root / "justfile").open("a") as recipes:
-            recipes.write("\ngenerate:\n    ls Fact*.lean > names\n")
+        (self.root / "justfile").write_text(
+            "test-commit:\n    git ls-files 'Fact*.lean' | diff - <(git show :names)\n\ntest:\n    true\n\n"
+            "generate:\n    ls Fact*.lean > names\n\nset shell := ['bash', '-c']\n")
         tasks = feature / "tasks.md"
         tasks.write_text(tasks.read_text().replace(".lean`", ".lean`, `names`"))
         for record in (feature / "records/units").iterdir():
