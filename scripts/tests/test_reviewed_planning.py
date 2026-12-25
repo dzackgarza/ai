@@ -546,6 +546,34 @@ class ReviewedPlanningTest(TaskFixture):
         self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
         self.assertEqual(state["status"], "completed", state)
 
+        def publish():
+            return clerk_fixture.flow(register, self.workspace, self.env, "publish-review", run)
+
+        definition.write_text(reviewed + "\n")
+        self.assertIn("The register has no accepted review of the present definition", publish().stderr)
+        definition.write_text(reviewed)
+        published = publish()
+        page = library / "spec-kit/workflows/definition-reviews/disk-repair.json"
+        self.assertEqual((published.returncode, published.stdout.strip()), (0, str(page)), published.stderr)
+        signed = page.read_text()
+
+        def listed():
+            return subprocess.run(
+                [str(clerk_fixture.BINARY), "judged", str(page.parent), definition.name, str(definition)],
+                env={**self.env, "CLERK_FIXTURE": str(register)}, capture_output=True, text=True, timeout=120,
+            )
+
+        number = clerk_fixture.entries(register)[0]["number"]
+        self.assertEqual(listed().stdout, f"workflow\treview\ndisk-repair\t{number}\n", listed().stderr)
+        definition.write_text(reviewed + "\n")
+        self.assertEqual(listed().stdout, "workflow\treview\n", listed().stderr)
+        definition.write_text(reviewed)
+        for changed in (signed.replace(subject["files"]["after.yml"], "0" * 64), "[]\n"):
+            page.with_name("another.json").write_text(changed)
+            for refused in (publish(), listed()):
+                self.assertIn("another.json", refused.stderr)
+                self.assertNotEqual(refused.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
