@@ -26,15 +26,18 @@ New file, namespace `LeanCategories.Doubling`, importing `LeanCategories.Start`.
 /-- Twice a number. -/
 def double (n : Nat) : Nat := start n + n
 theorem double_zero : double 0 = 0   -- by evaluation
-theorem double_mono {a b : Nat} (h : a ≤ b) : double a ≤ double b
+theorem double_mono {a b : Nat} (h : a ≤ b) :
+    let c : Nat := double b
+    double a ≤ c
 theorem double_pos {a : Nat}  (h : 0 < a) :  0 < double a
 theorem half_double (n : Nat) : half (double n) = n
 theorem start_again (n : Nat) : start n = n
 def pick (n : Nat) : Fin (n + 2)
 theorem pick_small (n : Nat) : (pick n).val < n + 2
+theorem value_one : D 1 = 2
 ```
 
-`double_pos` follows from `double_mono`.
+In `value_one` the letter `D` stands for `double`. `double_pos` follows from `double_mono`.
 
 ### Accept
 `just test-file LeanCategories/Doubling.lean` exits 0.
@@ -134,7 +137,7 @@ class OpenUnitsCutTest(unittest.TestCase):
         self.assertEqual(made["units"], {"T002": "double_zero", "T003": "double_mono", "T004": "double_pos"})
         self.assertEqual(made["definitions"], ["double"])
         why = made["left out"]
-        self.assertEqual(set(why), {"half_double", "start_again", "pick", "pick_small"})
+        self.assertEqual(set(why), {"half_double", "start_again", "pick", "pick_small", "value_one"})
         self.assertIn("Lean does not accept", why["half_double"])
         self.assertIn("on main already, as `start_eq`", why["start_again"])
         self.assertIn("more than one", why["pick"])
@@ -164,10 +167,11 @@ class OpenUnitsCutTest(unittest.TestCase):
             self.assertEqual((got.returncode == 0, "accepted" in got.stdout), (accepted, accepted), got.stdout + got.stderr)
 
     def test_a_value_given_in_the_fields_is_cut_and_nothing_is_written_without_write(self) -> None:
-        (self.root / "fields.toml").write_text('[body]\npick = "0"\n')
+        (self.root / "fields.toml").write_text('[reads]\nvalue = { D = "double" }\n[body]\npick = "0"\n')
         made = self.cut("--fields", "fields.toml")
         self.assertIn("pick", made["definitions"])
         self.assertIn("pick_small", made["units"].values())
+        self.assertIn("value_one", made["units"].values())
         self.assertEqual(self.run_in("git", "status", "--short", "-uall"), "?? fields.toml\n")
 
     def test_a_later_section_builds_on_the_units_of_an_earlier_one(self) -> None:

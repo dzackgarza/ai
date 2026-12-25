@@ -22,8 +22,9 @@ Without --write nothing changes, and the result is printed. A statement is left 
 - it uses a statement that is left out.
 
 The fields are TOML: `folder` (for a section whose file has the units of another one), `imports`, `open`, `universe`, `variable`, `namespace`, `agent`, `budget`, `about` (the text of
-the module), and the tables `says` (the sentence for a statement), `hints` and `body`, each by name. What the fields
-do not give is read from the text of the section.
+the module), and the tables `says` (the sentence for a statement), `hints` and `body`, each by name. The table `reads`
+has, for the names that start with a key, what the section's abbreviations stand for, such as
+`value = { E = "rankedIntegers" }` where the section says "write `E` for it". What the fields do not give is read from the text of the section.
 """
 
 import argparse
@@ -158,7 +159,8 @@ def declarations(section: str) -> list[Declaration]:
         opened = GAP in bare
         bare = "\n".join(l for l in re.sub(rf"[ \t]*(?<!/)--(?! to prove$)[^\n]*", "", bare, flags=re.MULTILINE).split("\n") if l.strip())
         bare = re.sub(r"(?<=\S)[ \t]{2,}(?=\S)", " ", bare)
-        body = re.search(r":=|\bwhere\b|^\s*\|", re.sub(r"\([^()]*\)|\{[^{}]*\}", "", bare), re.MULTILINE)
+        stated = re.sub(r"\b(?:let|have)I?\b[^\n:]*:[^\n]*?:=", "", bare)
+        body = re.search(r":=|\bwhere\b|^\s*\|", re.sub(r"\([^()]*\)|\{[^{}]*\}", "", stated), re.MULTILINE)
         if not body and head[1] not in ("structure", "class", "inductive"):
             bare, opened = bare + f" := by\n  {GAP}", True
         result.append(Declaration(bare, head[2] or "", head[1], opened, hint))
@@ -432,9 +434,11 @@ def cut(record: Path, owner: str, fields: dict, limit: int, write: bool) -> dict
     made = {Path(p): t.replace(GAP, "sorry") for p, (_, t) in known.items() if not Path(p).is_file()}
     every = declarations(source)
     for d in every:
+        for short, full in (x for k, words in fields.get("reads", {}).items() if d.key.startswith(k) for x in words.items()):
+            d.text = re.sub(rf"(?<![\w.]){re.escape(short)}(?!\w)", full, d.text)
         if d.key in fields.get("body", {}):
             body = fields["body"][d.key].strip()
-            d.text = re.sub(rf" := by\n  {GAP}$", "", d.text) + (" " if body.startswith(("where", "|")) else " := ") + body
+            d.text = re.sub(rf" := by\n  {GAP}$", "", d.text) + (" " if body.startswith(("where", "|")) else " :=\n  " if "\n" in body else " := ") + body
             d.open = GAP in body
     before = [p for t in re.findall(r"the file of (T\d+)", plain(section)) for p in known_of(record, t, known)]
     units = {p.removesuffix(".lean").replace("/", ".") for p in known}
