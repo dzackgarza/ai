@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.ResearchTask
 def workflow : Workflow := {
   id := "research-task",
   name := "Execute an assigned Spec Kit task round",
-  version := "3.0.3",
+  version := "3.1.0",
   description := "A mathematical task settles its fixed proposition within an attempt budget, or ends unsettled with a checked reduction or a diagnosis; other domains execute their assigned task.",
   required := [
     ("mathematical-task-route", ["read-mathematical-task", "bind-lean-proof", "guard-commission-scout", "check-scout", "check-falsification", "solve-mathematical-task", "verify-proof-publication", "complete-mathematical-task", "verify-mathematical-completion"])

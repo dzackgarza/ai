@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: writing
   name: New prose or findings-only review
-  version: 3.0.0
+  version: 3.1.0
   description: Author other new prose or inspect an existing text; source transformation and mathematical monograph development have separate workflows.
 requires:
   speckit_version: '>=1.4.4'
@@ -212,3 +212,11 @@ steps:
       - id: writing-not-complete-failure
         type: shell
         run: printf '%s\n' 'Writing, comparison, independent review and delivery did not converge; work is not complete' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["The last text converged against its sources, then the review gate took `aligned`, then the delivery gate took `delivered`.",[["is","steps.compare.output.choice","converged"],["is","steps.independent-review.output.choice","aligned"],["all"],["is","steps.deliver.output.choice","delivered"],["all"],["since","compare","write"],["all"],["since","independent-review","compare"],["all"],["since","deliver","independent-review"],["all"],["since","observe-delivery","deliver"],["all"]]],["The loop writing-loop did not end by its last pass with its condition still true.",[["since","guard-commission-write",""],["no"],["is","steps.compare.output.choice","converged"],["no"],["is","steps.independent-review.output.choice","aligned"],["no"],["any"],["is","steps.deliver.output.choice","delivered"],["no"],["any"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

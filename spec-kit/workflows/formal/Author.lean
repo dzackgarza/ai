@@ -1,5 +1,6 @@
 import Observed
 import Paths
+import Concluded
 import Forms
 import Lean.Data.Json
 import Lean.Elab.Term
@@ -145,7 +146,6 @@ mutual
     | h :: t => .seq h.code (block t)
 end
 
-def Workflow.code (w : Workflow) := Instruction.block w.steps
 
 def Guard.claim : Guard → Paths.Claim
   | .eq key value => .fact (.is key value)
@@ -195,6 +195,19 @@ end
 def Workflow.guarantees (w : Workflow) : List Paths.Promise :=
   w.promises ++ Instruction.settledOf w.decided w.steps
 
+/-- The last step of a workflow with promises: a program holds each guarantee against the record of the run. -/
+def Workflow.conclusion (w : Workflow) : List Instruction :=
+  if w.promises.isEmpty then []
+  else [.shell "conclusion" {
+    json := true
+    env := [("SPECKIT_GIT_RUN", "{{ context.run_id }}"), ("GUARANTEES", (Concluded.carried w.guarantees).compress)]
+    run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" observe conclusion" }]
+
+/-- The steps as they run. -/
+def Workflow.course (w : Workflow) : List Instruction := w.steps ++ w.conclusion
+
+def Workflow.code (w : Workflow) := Instruction.block w.course
+
 def Workflow.promised (w : Workflow) : Bool := w.guarantees.all (·.held w.code)
 
 private def record (id kind : String) (fields : List (String × Json)) : Json :=
@@ -233,7 +246,7 @@ def Workflow.document (w : Workflow) : Json :=
       ("name", toJson w.name), ("description", toJson w.description)]),
     ("requires", Json.mkObj [("speckit_version", toJson ">=1.4.4")]),
     ("inputs", Json.mkObj (w.inputs.map fun i => (i.key, i.value))),
-    ("steps", toJson (Instruction.documents w.steps))]
+    ("steps", toJson (Instruction.documents w.course))]
 
 mutual
   def Instruction.nodes (s : Instruction) : List Instruction :=
@@ -247,7 +260,7 @@ mutual
     | h :: t => h.nodes ++ forest t
 end
 
-def Workflow.nodes (w : Workflow) := Instruction.forest w.steps
+def Workflow.nodes (w : Workflow) := Instruction.forest w.course
 
 def Workflow.guarded (w : Workflow) : List String :=
   w.nodes.filterMap fun s => match s with
@@ -443,6 +456,6 @@ mutual
 end
 
 theorem Workflow.coverage (w : Workflow) : w.nodes.map Instruction.id = w.code.ids :=
-  Instruction.forest_ids w.steps
+  Instruction.forest_ids w.course
 
 end OpenMath

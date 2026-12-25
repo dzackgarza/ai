@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: coordinate-workstream
   name: Coordinate a durable workstream
-  version: 1.8.0
+  version: 1.9.0
   description: Recover authorized work, organize and direct it through its existing owners, and verify the requested result
 requires:
   speckit_version: '>=1.4.4'
@@ -234,3 +234,11 @@ steps:
         type: shell
         strict: true
         run: printf '%s\n' 'Original coordination obligation remains unresolved; preserve its native run and evidence' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["The outcome was verified, checked by the program and entered in the portfolio, each after the last look at the capacity.",[["is","steps.verify.output.choice","fulfilled"],["is","steps.check-fulfilled.output.data.established","true"],["all"],["since","verify","check-capacity"],["all"],["since","check-fulfilled","verify"],["all"],["since","portfolio-exit","check-fulfilled"],["all"]]],["The loop coordination did not end by its last pass with its condition still true.",[["since","check-capacity",""],["no"],["is","steps.check-capacity.output.data.pending","true"],["is","steps.verify.output.choice","fulfilled"],["no"],["any"],["is","steps.check-fulfilled.output.data.established","true"],["no"],["any"],["is","steps.portfolio-exit.output.data.pending","true"],["any"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.WorkflowDesign
 def workflow : Workflow := {
   id := "workflow-design",
   name := "Design and improve a recurring workflow",
-  version := "1.6.0",
+  version := "1.7.0",
   description := "Ground a workflow intervention in recorded cases and check delivery against its agreed scope.",
   promises := [
     {

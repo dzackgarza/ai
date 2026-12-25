@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.CoordinateWorkstream
 def workflow : Workflow := {
   id := "coordinate-workstream",
   name := "Coordinate a durable workstream",
-  version := "1.8.0",
+  version := "1.9.0",
   description := "Recover authorized work, organize and direct it through its existing owners, and verify the requested result",
   promises := [
     {

@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.SystemicInvestigation
 def workflow : Workflow := {
   id := "systemic-investigation",
   name := "Systemic investigation, causal admission and owner commission",
-  version := "1.2.0",
+  version := "1.3.0",
   description := "Bind one issue's primary evidence, isolate its root cause through the typed F1/F2 predicate or a fresh independent causal assessment, seal a commission for the exact repair owner, and verify enforcement only after delivery.",
   promises := [
     {

@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 FLOW = Path(__file__).resolve().parents[2] / "spec-kit/workflows/formal/.lake/build/bin/flow"
 RUN = "0a1b2c3d"
 FEATURE = "specs/001-fixture"
@@ -244,6 +246,36 @@ class ObservedClaimsTest(unittest.TestCase):
         self.assertEqual(finished(stated="T001").returncode, 0)
         self.assertEqual(finished(stated="T001,T003").returncode, 1)
 
+
+    def test_a_run_closes_only_when_its_record_shows_each_guarantee(self):
+        definition = yaml.safe_load((FLOW.parents[4] / "decompose.yml").read_text())
+        last = definition["steps"][-1]
+        self.assertEqual(last["id"], "conclusion")
+        self.env["GUARANTEES"] = last["env"]["GUARANTEES"]
+        steps = ["decomposition-loop:plan-decomposition:1", "decomposition-loop:review-decomposition:1"]
+        accepted = {"plan-decomposition": "decomposed", "review-decomposition": "accepted", "write-tasks": "written"}
+        self.recorded(accepted, [*steps, "write-tasks"])
+        seen = self.observe("conclusion")
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(json.loads(seen.stdout)["concluded"], 2)
+        for answers, order in (
+            ({**accepted, "review-decomposition": "revise"}, [*steps, "write-tasks"]),
+            (accepted, [*reversed(steps), "write-tasks"]),
+            (accepted, ["write-tasks", *steps]),
+            (accepted, steps),
+        ):
+            self.recorded(answers, order)
+            seen = self.observe("conclusion")
+            self.assertEqual(seen.returncode, 1)
+            self.assertIn("does not show what its workflow guarantees", seen.stderr)
+
+    def recorded(self, answers, order):
+        run = self.work / ".specify/workflows/runs" / RUN
+        results = {step: {"output": {"choice": answer}} for step, answer in answers.items()}
+        (run / "state.json").write_text(json.dumps({"workflow_id": "decompose", "step_results": results}))
+        events = [{"event": "step_completed", "step_id": step, "status": "completed"} for step in order]
+        events.append({"event": "step_completed", "step_id": "plan-decomposition", "status": "paused"})
+        (run / "log.jsonl").write_text("".join(json.dumps(event) + "\n" for event in events))
 
 if __name__ == "__main__":
     unittest.main()

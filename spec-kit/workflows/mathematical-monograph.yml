@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: mathematical-monograph
   name: Develop a mathematical monograph
-  version: 2.0.0
+  version: 2.1.0
   description: Develop the assigned mathematical subject for its intended reader, check the complete manuscript and obtain independent mathematical reading before delivery.
 requires:
   speckit_version: '>=1.4.4'
@@ -188,3 +188,11 @@ steps:
       - id: mathematical-monograph-not-complete-failure
         type: shell
         run: printf '%s\n' 'Writing, comparison, independent review and delivery did not converge; work is not complete' >&2; exit 1
+  - id: conclusion
+    type: shell
+    strict: true
+    output_format: json
+    env:
+      GUARANTEES: '[["The last text converged against its sources, then the review gate took `aligned`, then the delivery gate took `delivered`.",[["is","steps.check-monograph.output.choice","converged"],["is","steps.independent-review.output.choice","aligned"],["all"],["is","steps.deliver.output.choice","delivered"],["all"],["since","check-monograph","develop-subject"],["all"],["since","independent-review","check-monograph"],["all"],["since","deliver","independent-review"],["all"],["since","observe-delivery","deliver"],["all"]]],["The loop mathematical-monograph-loop did not end by its last pass with its condition still true.",[["since","guard-commission-develop-subject",""],["no"],["is","steps.check-monograph.output.choice","converged"],["no"],["is","steps.independent-review.output.choice","aligned"],["no"],["any"],["is","steps.deliver.output.choice","delivered"],["no"],["any"],["no"],["any"]]]]'
+      SPECKIT_GIT_RUN: '{{ context.run_id }}'
+    run: '"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow" observe conclusion'

@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.SourceTransfer
 def workflow : Workflow := {
   id := "source-transfer",
   name := "Transform or synthesize supplied writing",
-  version := "2.0.0",
+  version := "2.1.0",
   description := "Carry out the authorized transformation of supplied writing, then compare complete source and destination in both directions before independent review and delivery.",
   prose := true,
   promises := [

@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.Writing
 def workflow : Workflow := {
   id := "writing",
   name := "New prose or findings-only review",
-  version := "3.0.0",
+  version := "3.1.0",
   description := "Author other new prose or inspect an existing text; source transformation and mathematical monograph development have separate workflows.",
   prose := true,
   promises := [
