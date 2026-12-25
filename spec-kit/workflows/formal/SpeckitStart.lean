@@ -301,7 +301,7 @@ def shapes : List (String × Shape) :=
    ("next", { options := ["holder"], least := 1, most := 1 }),
    ("receive", { least := 1, most := 1 }),
    ("advance", { options := ["plan-revision", "authority", "allocation", "decomposition"] ++ checkpoint, least := 3, most := 3 }),
-   ("review", { least := 1, most := 1 }), ("file", { least := 1, most := 1 }), ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
+   ("review", { least := 1, most := 1 }), ("publish-review", { least := 1, most := 1 }), ("file", { least := 1, most := 1 }), ("block", { least := 3, most := 3 }), ("unblock", { least := 3, most := 3 }),
    ("bind", { options := ["feature", "tasks"], least := 1, most := 1 }),
    ("resume", { options := ["plan-revision", "authority", "allocation"] ++ checkpoint, least := 1, most := 1 }),
    ("check-proof", { options := ["report"], flags := ["attempt"], least := 1, most := 1 }),

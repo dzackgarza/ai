@@ -2,6 +2,7 @@ import Emit
 import Replay
 import Manifest
 import Breaches
+import Contribution
 import Definitions.CoordinateWorkstream
 import Definitions.Decompose
 import Definitions.DiskRepair
@@ -227,6 +228,8 @@ def breaches : List Laws.Row := catalog.flatMap (Laws.found ·.2)
 
 def ledger : String := "spec-kit/workflows/breaches.tsv"
 
+def judgedList : String := "spec-kit/workflows/judged.tsv"
+
 def nonempty (content : String) : List String := (content.splitOn "\n").filter (!·.isEmpty)
 
 /-- The commits that this work starts from: where it left the main branch, and the commit before the
@@ -284,6 +287,17 @@ def admitted (repo out : System.FilePath) (documents : List (String × System.Fi
 /-- A line for the name and one for its digest: git then merges changes of two files that stand next to each other. -/
 def mergeable (manifest : String) : String := manifest.replace "\": \"" "\":\n      \""
 
+/-- Each definition that a filed review accepted as it stands, with the number of the request in the register. -/
+def judgedText (pages : System.FilePath) (native : List (String × System.FilePath)) : IO String := do
+  let filed ← Contribution.judgements pages
+  let texts ← native.mapM fun (name, file) => do return ((name.dropEnd 4).toString, ← IO.FS.readFile file)
+  let read := texts.flatMap fun (name, content) => [content, Laws.rowsOf breaches name]
+  let known := read.zip (← read.mapM Orchestrator.sha256)
+  let digest := fun content => (known.lookup content).getD ""
+  let rows := texts.filterMap fun (name, _) =>
+    (Laws.judged digest (fun name => (texts.lookup name).getD "") breaches filed name).map fun number => s!"{name}\t{number}"
+  return "\n".intercalate ("workflow\treview" :: rows) ++ "\n"
+
 def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FilePath × System.FilePath)) := do
   let staged := out / "stage"
   IO.FS.createDirAll staged
@@ -313,6 +327,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
   let gates := gatesText found
   IO.FS.writeFile (staged / "Table.lean") (tableText found)
   IO.FS.writeFile (staged / "breaches.tsv") (Laws.listing breaches)
+  IO.FS.writeFile (staged / "judged.tsv") (← judgedText (repo / Contribution.judgedPages) native)
   IO.FS.writeFile (staged / "Orchestrator.tla") (current.replace (← IO.ofExcept (Manifest.gates current)) gates)
   let digested := fun (files : List (String × System.FilePath)) => do
     return Json.mkObj ((files.map (·.1)).zip ((← digests (files.map (·.2))).map Json.str))
@@ -327,7 +342,7 @@ def stage (repo out : System.FilePath) (sources : Json) : IO (List (System.FileP
   unless unregistered.isEmpty do
     throw (IO.userError s!"Unregistered native definitions: {", ".intercalate unregistered}")
   return (native.map fun (name, file) => (shared repo / name, file))
-    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (ledger, staged / "breaches.tsv"),
+    ++ (installed ++ outputs ++ [(table, staged / "Table.lean"), (ledger, staged / "breaches.tsv"), (judgedList, staged / "judged.tsv"),
       (model, staged / "Orchestrator.tla"),
       ("spec-kit/workflows/formal/manifest.json", staged / "manifest.json")]).map fun (target, file) =>
         (repo / target, file)

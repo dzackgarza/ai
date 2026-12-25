@@ -22,4 +22,7 @@ def main (arguments : List String) : IO UInt32 := do
     catch problem =>
       IO.eprintln problem
       return 1
+  | ["judged", pages, name, file] =>
+    IO.print (← OpenMath.Generate.judgedText pages [(name, file)])
+    return 0
   | _ => OpenMath.Flow.run arguments
