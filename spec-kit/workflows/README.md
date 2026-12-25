@@ -1038,8 +1038,8 @@ run's binding, or the run has no task list and `specs/NAME/tasks.md` does not
 exist at `HEAD` or in the working tree. The commit of the split refuses a new
 task list unless every task in it is unfinished and named in the reviewed
 `decomposition.md`. The coordinating agent holds the run and gives planning to a fresh non-author
-planner and review to a separate fresh independent reviewer, each with its fixed prompt
-below and nothing else. The acceptance of the original unit does not change in
+planner with its fixed prompt below and nothing else. The [clerk](#decomposition-review)
+gives the review to a reviewer that no agent briefs. The acceptance of the original unit does not change in
 this workflow.
 
 The implementing run continues only with the completed decomposition run:
@@ -1066,8 +1066,9 @@ reviews did not converge and continue it with
 
 The planner's whole prompt is this block, with `REPOSITORY`, `RUN_ID`,
 `PARENT_RUN`, `FEATURE` and `TASKS` filled in. For a run without a task list,
-`TASKS` is the word `unit`. On a pass after a review, the
-coordinator lists under it only the paths of the earlier review reports.
+`TASKS` is the word `unit`. On a pass after a review, the coordinator saves the
+answer that `speckit-flow review` printed, unchanged, and lists only its path
+under the prompt.
 
 ```text
 You are the planner of a decomposition in REPOSITORY, decomposition run
@@ -1096,7 +1097,10 @@ The report is the implementer's account. Read the logs themselves.
 Write REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md with the
 parts below. Edit no other file.
 
-Unit. The unit and its acceptance, word for word, with their locators.
+Unit. The unit and its acceptance, word for word, with their locators. The
+document goes to a reviewer on another host. When the acceptance stands only in
+request.md, state each clause in your own words instead: the program refuses a
+line of request.md, because that file can hold private words of the owner.
 
 Evidence. For each approach that the implementer tried: what it did, the
 first check or step that failed, and the locator of the log line. Then the
@@ -1165,57 +1169,22 @@ fails. When you find one, correct the subtasks and repeat.
 Return decomposed or planning_flaw, and the path of the document.
 ```
 
-### Decomposition reviewer prompt
+### Decomposition review
 
-The reviewer's whole prompt is this block, with the same five values filled
-in. The coordinator states no summary and no conclusion to the reviewer.
+The review goes through the [clerk](#contribution-review). At
+`review-decomposition` run:
 
-```text
-You are the independent reviewer of a decomposition in REPOSITORY,
-decomposition run RUN_ID. Unit TASKS of REPOSITORY/FEATURE/tasks.md did not
-land in implementing run PARENT_RUN. When TASKS is the word unit, the unit is
-the whole work of PARENT_RUN, which has no task list: its acceptance is the
-owner's request (and, for a bug, its recorded failing regression), and the
-subtasks become the new REPOSITORY/FEATURE/tasks.md. You did not attempt the
-unit and you did not plan its decomposition.
-
-Read in full first: the owner's request at
-REPOSITORY/.specify/workflows/runs/PARENT_RUN/request.md; the specification,
-plan and task list in REPOSITORY/FEATURE, where they exist; the unit and its acceptance; the
-report REPOSITORY/.specify/workflows/runs/PARENT_RUN/too-large-TASKS.md and
-every log that it names.
-
-Before you read the decomposition, write down the clauses of the original
-acceptance, your own diagnosis of the kind of difficulty from the logs, and
-the place where a cut must fall.
-
-Then read REPOSITORY/.specify/workflows/runs/RUN_ID/decomposition.md and
-judge it:
-1. Evidence. Each cited log says what the document says that it says.
-2. Diagnosis. It follows from the evidence. Where it differs from yours,
-   the evidence must settle the difference.
-3. For a planning flaw: try to meet the acceptance as written. When a
-   correct implementation or a correct proof could meet it, the flaw is not
-   shown.
-4. For subtasks, each one: it lands alone, with a commit that passes the
-   repository's checks; its acceptance is one check that can fail and names
-   its recipe; it is smaller than the unit in the respect that the diagnosis
-   names; the step at which the implementer stopped is isolated. It is not
-   the unit under a new name, a slice by file, or a new requirement.
-5. Composition. Check each step of the derivation. Then build the strongest
-   state that you can in which the acceptance of every subtask holds and
-   the original acceptance fails. For a proof, check that each lemma's
-   hypotheses are available where the lemma is used, and that no lemma
-   restates the original statement. Report the state or the step that
-   fails.
-6. The original acceptance is in the document word for word, and the
-   acceptance of the last subtask includes it. Nothing weakens it.
-
-A decomposition that you would have cut differently is not a finding when
-it passes these six checks. Each finding cites its evidence. Return
-accepted when no finding remains, otherwise repair with the findings. Read
-only: edit nothing and advance no run.
+```sh
+speckit-flow review RUN_ID
 ```
+
+The reviewer gets `decomposition.md`, the implementer's report from the
+directory of the implementing run, the documents of the feature, the published
+authority and the repository. Its questions are in
+[clerk/decomposition.md](clerk/decomposition.md). `accepted` needs an aligned
+review of the present documents, also for a planning flaw. `repair` and `block`
+need none. The program refuses to write the tasks from a `decomposition.md` that
+changed after its review.
 
 ## Research programme workflows
 
@@ -2283,12 +2252,13 @@ exit: an adverse review ends in a correction that is reviewed again, or in
 ### Reviewer invocation
 
 By default, each independent model review uses a fresh Chat On Steroids one-shot on
-**rack** (Core2), regardless of the author's harness or host. This includes
-the review of a decomposition. The review of a contribution goes through the
+**rack** (Core2), regardless of the author's harness or host. The review of a
+contribution goes through the
 [clerk](#contribution-review), and so do the reviews of a
 [product design](#product-design-review), a
-[specification](#specification-review), a [plan](#plan-review) and the
-[analysis of a feature's documents](#artifact-analysis-and-delivery).
+[specification](#specification-review), a [plan](#plan-review), the
+[analysis of a feature's documents](#artifact-analysis-and-delivery) and a
+[decomposition](#decomposition-review).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2370,7 +2340,7 @@ The register, its key and its users are described in
 ### Independent execution
 
 This procedure governs the reviews that an agent still starts itself, such as
-the review of a decomposition.
+the review of a commit in `drive-agent`.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's

@@ -27,7 +27,8 @@ def documents : List Documents := [
   ⟨"review-product-design", "design", ["accepted"], "redesign", none⟩,
   ⟨"review-specification", "spec", ["aligned", "aligned_replan"], "repair", none⟩,
   ⟨"review-plan", "plan", ["approve"], "repair", none⟩,
-  ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged"⟩]
+  ⟨"analyze", "analysis", ["consistent"], "repair", some "analysis-not-converged"⟩,
+  ⟨"review-decomposition", "decomposition", ["accepted"], "repair", none⟩]
 
 def kindAt (gate : String) : Option Documents :=
   documents.find? fun kind => kind.gate == gate || kind.closes == some gate
@@ -60,27 +61,46 @@ def locator (value : String) : String :=
   | some (slug, number) => s!"https://github.com/{slug}/issues/{number}"
   | none => value
 
-/-- The design is a private file of the run. It leaves this host for the reviewer, so it does not carry the
-words of the request. -/
-def ownWords (run design : String) : IO Unit := do
+/-- A document in the directory of a run is private. It leaves this host for the reviewer, so it does not carry
+the words of the request. -/
+def ownWords (run name content : String) : IO Unit := do
   let request := Stage.runs / run / "request.md"
   if !(← Stage.isFile request) then return
   for line in (← IO.FS.readFile request).splitOn "\n" do
     let words := line.trimAscii.toString
-    if words.length ≥ 60 && words.contains ' ' && (design.splitOn words).length > 1 then
-      refused (s!"product-design.md repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
+    if words.length ≥ 60 && words.contains ' ' && (content.splitOn words).length > 1 then
+      refused (s!"{name} repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
         ++ "this host, and request.md can hold private words of the owner. State the goal in your own words.")
 
-/-- The documents of a review: the design of the run and, after the design, each text of its feature. The list of
+/-- The run whose work a decomposition divides, which holds the request and the report of the implementer. -/
+def dividedBy (run : String) : IO String := do
+  return text (get (get (← Stage.stateOf run) "inputs") "parent_run")
+
+/-- The division of a unit and the report of the agent that did not land it. -/
+def division (run : String) : IO (List (String × String)) := do
+  let parent ← dividedBy run
+  let tasks := text (get (get (← Stage.stateOf run) "inputs") "task_ids")
+  let report := s!"too-large-{if tasks.isEmpty then "unit" else tasks}.md"
+  let mut found : List (String × String) := []
+  for (name, path) in [("decomposition.md", Stage.runs / run / "decomposition.md"),
+      ("too-large.md", Stage.runs / parent / report)] do
+    if !(← Stage.isFile path) then refused s!"{path} is missing. The review of a decomposition reads it."
+    let content ← IO.FS.readFile path
+    ownWords parent name content
+    found := found ++ [(name, content)]
+  return found
+
+/-- The documents of a review: the design of the run and, after the design, each text of its feature, and before these the division of
+a unit when that is reviewed. The list of
 findings that hold nothing, `debt.md`, is written after a review, so it is none of them. A name in the request
 has no directory, so `a/b.md` becomes `a__b.md`. -/
 def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
   let design := Stage.runs / run / "product-design.md"
-  let mut found : List (String × String) := []
+  let mut found ← if phase == "decomposition" then division run else pure []
   if ← Stage.isFile design then
     let content ← IO.FS.readFile design
-    ownWords run content
-    found := [("product-design.md", content)]
+    ownWords run "product-design.md" content
+    found := found ++ [("product-design.md", content)]
   if phase != "design" then
     if let some directory := feature then
       let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
@@ -107,9 +127,11 @@ def documentsAsked (run phase : String) : IO Asked := do
   let remote := (← Stage.destination).getD "origin"
   let repository := Stage.remoteSlug (← Stage.git ["remote", "get-url", "--push", remote])
   let files ← filesOf run phase claim.feature
-  let request := Stage.runs / run / "request.md"
+  let owner ← if phase == "decomposition" then dividedBy run else pure run
+  let request := Stage.runs / owner / "request.md"
+  let divided ← if owner == run then pure "" else (locator ·.identity) <$> (Stage.stateOf owner >>= Stage.runContext owner)
   let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
-  let stated := [locator claim.identity, claim.feature.getD "", locator (text (get (get state "inputs") "plan_authority"))]
+  let stated := [locator claim.identity, divided, claim.feature.getD "", locator (text (get (get state "inputs") "plan_authority"))]
   let subject := Json.mkObj [("phase", .str phase), ("repository", .str repository), ("runs", toJson (← runsOf run)),
     ("unit", .str claim.identity), ("revision", .null), ("commits", .null),
     ("authority", toJson ((stated.filter (!blank ·)).eraseDups)), ("policies", .arr #[]), ("request", digest),
@@ -204,6 +226,20 @@ def requireClosed (run : String) (kind : Documents) : IO Unit := do
     refused (s!"The register has {filed} finished reviews of this kind for the run and no aligned review of the present "
       ++ s!"documents. Request it with speckit-flow review {run}, correct its holding findings and request it again. "
       ++ s!"continue needs an aligned review or {rounds} finished ones.")
+
+/-- The tasks are written from the division that a review accepted. -/
+def requireDivision (run : String) : IO Unit := do
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let reviewed := register.reverse.find? fun entry => get entry "form" == .str "request"
+    && get (get entry "subject") "phase" == .str "decomposition"
+    && (rows (get (get entry "subject") "runs")).contains (.str run) && (Clerk.reviewOf register entry).isSome
+  let present ← Orchestrator.fileDigest (Stage.runs / run / "decomposition.md")
+  let holds := reviewed.any fun entry =>
+    ((Clerk.reviewOf register entry).map (get · "outcome")) == some (.str "aligned")
+      && get (get (get entry "subject") "files") "decomposition.md" == .str present
+  if !holds then
+    refused ("decomposition.md is not the text that the review accepted. Restore that text, or record with "
+      ++ "speckit-flow block why the division has to change.")
 
 def report (run : String) (entry answer : Json) : Json :=
   let aligned := get answer "outcome" == .str "aligned"

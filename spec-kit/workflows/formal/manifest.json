@@ -187,7 +187,7 @@
     "coordinate-workstream.yml":
       "6dd88a7c04e766bf2d47340dc01ef9c4d11dd0581cdcc2effc8524532dfa5aaa",
     "decompose.yml":
-      "55725e81f91cf119da7484eaf0dfc08ffed4403d779613630e64b14c300cb877",
+      "4d25c172699e049a240c98031a488916c4cf601900ddf8fd7b67e80b4c5e1fd5",
     "disk-repair.yml":
       "88d84746d5ee7a8c2314b49203d4244b19104ddbd8a40fb7edf9a8ccc905685e",
     "drive-agent.yml":
@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "76c6f2f1a9297ccb78bce55972c392c5527d6f7af34b5703c3434871f8d15afd",
+      "240d9ba8a40bfab542f7be445fd3f807da421cabc6ad0530d6686b7bbf92676d",
     "research-plan.yml":
       "87835b84b9a23f0e8216c149401de12993c625b676237f9b6ab1ca54f9601eea",
     "research-task.yml":
@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "d9c2519bd1f718e8fec13a4417435b7d4daad97157be553db8f7384f5a0dd2a6",
+      "287324648e58e563f9af7c9207d2204f495807e2e32dbb46c055527c95fbfd41",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -243,7 +243,7 @@
     "Contract.lean":
       "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Contribution.lean":
-      "490e3b06ae0d78431b7eb82e9ca979bdcadc820c0c7e73e9d89c49003c6afec7",
+      "e07f4f0ba58ea4dec457d8bc1712c010607192ffa0689c4e720ab941eca0dede",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -255,7 +255,7 @@
     "Definitions/CoordinateWorkstream.lean":
       "27d57ab741d3e47647476f0337c85b5ad60918a8bc66abfb4604caca99a7ccde",
     "Definitions/Decompose.lean":
-      "778cfc9d2df8e5cf2fccfdf31d9c1144bef82aa14b427fae84286a4bb9a548ee",
+      "c42e137b073f327cc36f224c0c6475f32e57ff9bb6c17b5f1d12c05792b0549c",
     "Definitions/DiskRepair.lean":
       "d2b360575b6aab812100db598ce6cd9988a47bbcc7614cc5efc8275a0b0364e8",
     "Definitions/DriveAgent.lean":
@@ -267,7 +267,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "8c2b6d9de945b5b2874adb2c14309bc5f46a6b2c175ffeb5bc69da5d00e41ac0",
+      "f9cf07fb3c23b593a33d115c2c67ea1c2b5a05c35057fbed71b3bfadaf7c9616",
     "Definitions/ResearchPlan.lean":
       "d3c434e44d2c1d6829b1b7452cd92ef4d82f6e2f2b424d3b348af9b1598afa2a",
     "Definitions/ResearchTask.lean":
@@ -469,7 +469,7 @@
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "5878ba27de4762451fe01db2acefc435f97f9703a750e13ae6a78a46a5ad3fbd",
+      "78e515001b5a67fa2b4d39b4d5e412018bb70b5ab514625c104eb5fce0c101fa",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
