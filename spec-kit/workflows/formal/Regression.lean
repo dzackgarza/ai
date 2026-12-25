@@ -61,6 +61,12 @@ def main : IO Unit := do
   unless Laws.fresh found [] (fun _ => true) == found && (Laws.fresh found [] (fun _ => false)).isEmpty
       && (Laws.fresh found (found.map (·.text) |>.filterMap Laws.Row.read) (fun _ => true)).isEmpty do
     throw (IO.userError "the list of breaches takes a new one, or refuses an old one")
+  let lone := Laws.alone "example"
+  let lacks : Laws.Row := ⟨"L2", "example", "c", "review", true, ""⟩
+  let new := fun now before => Laws.fresh now before (fun _ => true)
+  unless (new [lacks] [lone]).isEmpty && new [lacks, lone] [lone] == [lacks] && new [lacks] [] == [lacks]
+      && new [{lacks with law := "L18"}] [lone] == [{lacks with law := "L18"}] do
+    throw (IO.userError "a first review costs more than none, or what it lacks passes without the review")
   let asks (g : Gate) (rest : List Instruction) : Workflow := {ex with steps := .gate "c" g :: rest}
   let claimed : Gate := {
     verdict := "judge_result", first := "done", brief := .text "Do it."

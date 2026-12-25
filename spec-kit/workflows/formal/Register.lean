@@ -307,7 +307,7 @@ def fileName : String → Bool := fun value =>
   !value.isEmpty && !value.startsWith "." && value.all fun (c : Char) => c.isAlphanum || "._-".contains c
 
 def subjectForm : Schema := .record "subject" true [
-  need "phase" (among ["contribution", "design", "spec", "plan", "analysis", "decomposition", "statement", "result", "delivery", "causal"]),
+  need "phase" (among ["contribution", "design", "spec", "plan", "analysis", "decomposition", "definition", "statement", "result", "delivery", "causal"]),
   need "repository" ownRepository, need "runs" (.list runName), need "unit" stated, need "revision" (.optional revision),
   need "commits" (.optional (.list revision)), need "authority" (.list stated), need "policies" (.list stated),
   need "request" (.optional sha), need "files" (.map sha), need "withheld" (.list stated)]
