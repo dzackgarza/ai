@@ -114,8 +114,8 @@ not a shell command. On resume the step fetches the owned `main` and accepts
 only when it contains the commit.
 
 Do not invoke raw Git commit/push or create a branch or PR for these runs.
-A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`,
-`plan` and `evaluate` stages, so the next step reads the staged document from `HEAD`.
+A `workflow-design` run commits and publishes after each of its `observe`, `diagnose`
+and `plan` stages, so the next step reads the staged document from `HEAD`.
 Its `implement` stage edits workflow definitions, which keep their own commit rule.
 
 After the push of the independently accepted contribution, the `owner-sdd` graph runs
@@ -665,6 +665,22 @@ by which result the agent can say "not done"
 installed` compares both names with the delivered definition, because a check that
 only the plan mentions refuses nothing. A design receipt covers delivery of the change.
 Operational acceptance stays with the original assignment.
+
+The author of a definition is the one who gains when a step looks right, so the
+author does not judge it. `complete` at `evaluate` needs a review that the
+[clerk](../../docs/review-register.md) filed. Request it with
+`speckit-flow review RUN_ID`. The program gives the reviewer the definition as it is
+installed in `$HOME/ai`, the one that stood there when the run began, the rows of
+[breaches.tsv](breaches.tsv) for it, the four questions as the run read them before the plan, and the
+answers of the plan for the bound decision. The feature and the plan stay out, because
+their repository can be private; the reviewer reads the shared definitions, so
+their repository must be public. The gate refuses `complete` when the definition
+or its rows changed after the review. `revise` needs no review.
+
+The review comes after the delivery, so a poor definition can be in use until the
+next pass. A review before the installation needs the change on a branch, and the
+workflow has no step for that yet. Nor does an accepted review take an
+`unjudged` row off the list: the build has no access to the register.
 
 ## Coordination
 
@@ -2257,8 +2273,9 @@ contribution goes through the
 [clerk](#contribution-review), and so do the reviews of a
 [product design](#product-design-review), a
 [specification](#specification-review), a [plan](#plan-review), the
-[analysis of a feature's documents](#artifact-analysis-and-delivery) and a
-[decomposition](#decomposition-review).
+[analysis of a feature's documents](#artifact-analysis-and-delivery), a
+[decomposition](#decomposition-review) and a
+[workflow definition](#workflow-design).
 
 Use the existing rack connector's `agents` tool: `action=spawn`,
 `temporary=true`, one entry in `workers` with the fixed reviewer prompt as
@@ -2339,8 +2356,10 @@ The register, its key and its users are described in
 
 ### Independent execution
 
-This procedure governs the reviews that an agent still starts itself, such as
-the evaluation in `workflow-design`.
+This procedure governs a review outside the gates, which an agent starts itself
+because the owner asks for it. No gate takes its result: an agent that starts,
+briefs and reports its own review can choose what comes out, so each review that
+a gate needs goes through the clerk.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's
@@ -2409,12 +2428,9 @@ only when the output of a compiler, a type checker or a linter reports it.
 ```
 
 Wait for the reviewer's actual completed response, and keep it at the
-existing evidence owner. The conclusion is the reviewer's. Record it through
-`speckit-flow advance` for the current gate occurrence: `tasks_appended`
-when the reviewer concludes that work remains, `aligned` when it concludes
-that none remains. The coordinating agent does not soften the response,
-select from it or reinterpret it. It cannot manufacture the response, adopt
-a reviewer persona to approve its own work, or advance before review
+existing evidence owner. The conclusion is the reviewer's. The coordinating agent does not soften the
+response, select from it or reinterpret it. It cannot manufacture the response, adopt
+a reviewer persona to approve its own work, or report a result before the review
 finishes. Obtain the completed independent review; do not substitute another
 reviewer harness. Missing, incomplete,
 invalid, or stale review evidence blocks delivery. When the reviewer says
@@ -3007,7 +3023,7 @@ comparison.
 From these declarations the build computes [breaches.tsv](breaches.tsv): which of the
 [laws](../../docs/workflow-laws.md) each gate breaks, and in the rows marked `unjudged` what only its
 author says to be kept. A change that adds a breach is refused: a workflow that accepts a claim teaches
-the next agent that the claim is enough. A row that is gone is refused too, unless the workflow gives
+the next agent that the claim is enough. Only what the first review of a workflow still lacks is accepted. A row that is gone is refused too, unless the workflow gives
 the reason: a new or changed command observes the result, the result or the file is dropped, or the
 clerk takes a form there. To give the gate another label repairs nothing. To see whether a gate is
 repaired, run `just check-breaches WORKFLOW GATE LAW…`. If you find that a

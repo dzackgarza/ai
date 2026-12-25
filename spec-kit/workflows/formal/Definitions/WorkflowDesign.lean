@@ -234,46 +234,31 @@ def workflow : Workflow := {
           alternatives := ["revise"],
           guarded := true,
           conduct := {
-            outcomes := [.approved "complete", .setback "revise"],
-            uses := ["request.md", "commit-message.txt"] },
-          brief := .text ("Inspect the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
+            outcomes := [.judged "complete" .approval Forms.contribution, .setback "revise"],
+            review := some {
+              briefs := .clerk,
+              standard := .clerk,
+              frozen := some "authority",
+              examined := some "installed",
+              bound := some "installed",
+              attempts := .clerk,
+              recorded := true },
+            uses := ["request.md"] },
+          brief := .text ("Read the installed decision for {{ steps.proposal.output.data.findings }}. What will the next agent actually see or be required to do?\n" ++
               "\n" ++
-              "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }} Choose revise when the step still accepts the shortcut, when none stands where the plan could supply a check or a result, or when the design makes up what a known mechanism already does.\n" ++
+              "The plan expects this shortcut: {{ steps.proposal.output.data.shortcut }} Refused by: {{ steps.proposal.output.data.refused_by }}. Not done: {{ steps.proposal.output.data.not_done }}. Standard mechanism: {{ steps.proposal.output.data.standard }}\n" ++
               "\n" ++
               "{{ steps.installed.output.data.after }}\n" ++
               "\n" ++
-              "Compare the delivered change or justified reuse with the plan, recorded case and latest request.md. Check the consequences of corrections at the affected caller. Record the result in {{ steps.observations.output.data.path }} with its evidence, risks and next comparison; stage it and write commit-message.txt in this run's directory, and the workflow commits and pushes it. Choose revise for a concrete omission. Choose complete when the agreed delivery and required checks are satisfied. A delivered design can close while a broken build still needs recovery at its own owner.\n" ++
+              "Compare the delivery with the plan, the recorded case and the latest request.md. For a gap that you see yourself select revise. It needs no review, and the next pass takes the gap up.\n" ++
               "\n" ++
-              "Report the requested result and material limits only. Use delivery records for design status. Future comparisons belong to ordinary management. A regression can warrant a new intervention without reopening the historical delivery.\n" ++
+              "You wrote the definition, so you don't judge it. Request the review with speckit-flow review RUN_ID (RUN_ID is this run's run_id). The program gives the clerk the definition before and after the change, the rows that the build computes for it and the answers of your plan on the decision. A reviewer that you do not brief judges each new step by the four questions of docs/workflow-laws.md, and each row that only your declaration closes. The command waits and prints the filed answer; run it again when your shell stops first. Select complete only when the form contribution-review is filed as aligned for the definition as it is installed now: the program reads the register and refuses the word otherwise. After an adverse review select revise, and record its holding findings in {{ steps.observations.output.data.path }} at the next pass. When no review can be had, record the reason with speckit-flow block.\n" ++
+              "\n" ++
+              "A delivered design can close while a broken build still needs recovery at its own owner. Report the requested result and material limits only. Future comparisons belong to ordinary management.\n" ++
               "\n" ++
               "{{ steps.proposal.output.data.content }}\n" ++
               "\n" ++
               "{{ steps.objective.output.data.content }}")
-        },
-        .shell "git-commit-evaluate" {
-          json := true,
-          env := [
-            ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
-            ("SPECKIT_GIT_STEP", "git-commit-evaluate")
-          ],
-          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage commit"
-        },
-        .shell "git-push-evaluate" {
-          json := true,
-          timeout := some 3600,
-          env := [
-            ("SPECKIT_GIT_RUN", "{{ context.run_id }}"),
-            ("SPECKIT_GIT_STEP", "git-push-evaluate")
-          ],
-          run := "\"$SPECKIT_WORKFLOW_DIR/formal/.lake/build/bin/flow\" stage push"
-        },
-        .shell "comparison" {
-          json := true,
-          env := [
-            ("RUN", "{{ context.run_id }}"),
-            ("DOCUMENT", "research.md")
-          ],
-          run := "\"$HOME/ai/spec-kit/workflows/formal/.lake/build/bin/flow\" design document \"$RUN\" \"$DOCUMENT\""
         }
       ] []
     ],

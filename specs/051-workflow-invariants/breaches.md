@@ -2,52 +2,52 @@
 
 [breaches.tsv](../../spec-kit/workflows/breaches.tsv) lists each point at which a workflow breaks one of
 the [laws](../../docs/workflow-laws.md). The build computes it. This page puts each of its
-323 breaches into exactly one group by what closes it, so that a change is aimed at the cause and
-nobody writes two repairs for one cause. It was made from the list at `c3a97161`. A row that is no longer
-in `breaches.tsv` is closed.
+256 breaches into exactly one group by what closes it, so that a change is aimed at the cause and
+nobody writes two repairs for one cause. A row that is no longer in `breaches.tsv` is closed and leaves this page.
 
 A breach is closed when the workflow changed. A new name for a gate or a result, a claim declared as
 "states nothing", and a longer brief are no repairs: the agent can do the same as before. The build
 refuses a row that vanishes without one of the changes that
 [the laws page](../../docs/workflow-laws.md) lists.
 
-Order: group G can start now. Group F needs only a reader. The other groups wait for the clerk's
-forms, group A first, because D, E and most of I read what it files.
+Order: group G can start now. Group F needs only a reader. A definition in group B can get its review step
+now, with the documents as the subject, as `workflow-design` has it. Groups D, E and most of I read what the
+clerk files.
 
 | Group | Breaches | Waits for the clerk |
 | --- | --- | --- |
-| A. A review whose verdict the author reports | 93 | is the clerk |
-| B. Work that nobody else reviews | 11 | yes |
-| C. The author still starts the reviewer | 21 | is the clerk |
-| D. The end of another run, reported by the agent | 8 | yes |
+| A. A review of documents, and going on with open findings | 39 | is the clerk |
+| B. Work that nobody else reviews | 7 | no, but for a new kind of review |
+| C. The author still starts the reviewer | 22 | is the clerk |
+| D. The end of another run, reported by the agent | 5 | yes |
 | E. An exception or a permission that the one who gains from it takes | 28 | yes |
 | F. A program step already looks at it, and the declaration says that none does | 32 | no |
-| G. A claim that a program can compute | 27 | no |
-| H. A statement that no program observes | 46 | yes |
-| I. A file on the record that an agent writes | 57 | with its content |
+| G. A claim that a program can compute | 23 | no |
+| H. A statement that no program observes | 44 | yes |
+| I. A file on the record that an agent writes | 56 | with its content |
 
-## A. A review whose verdict the author reports
+## A. A review of documents, and going on with open findings
 
-Closes it: the gate is gone or reads the clerk's register, as `flow review` and the review of a contribution do
-now: the program freezes the request and the candidate, the reviewer files the review form from its
-own environment, and the gate reads that entry. All rows of the gate then leave together, with the
-files that repeat the review. An open finding is listed by the registry from the filed reviews, so
-`debt.md` and `review-not-converged.md` go too. For `not_converged` and `continue`, someone other
+These gates read the clerk's register already: `flow review RUN` gives the clerk the documents, the
+reviewer files the answer, and the gate refuses the accepting word without it. What remains at `review` is
+the author who starts the reviewer (L2) and hands over the request (L9), as in group C, and the declaration, which
+names no step that shows what the reviewer examined (L3) and which text the verdict covers (L11).
+
+Closes it: the declaration names the program step that freezes the documents, once the workflow has one.
+An open finding is listed by the registry from the filed reviews, so
+`debt.md` and `review-not-converged.md` go. For `not_converged` and `continue`, someone other
 than the author decides that the work goes on with open findings.
-`drive-agent` has no verdict of its own any more: its supervisor files statements, and the clerk adds the
-commits and what the register says of each.
 
 Who: The registry and its forms. The program around the clerk has one owner at a time. Do not start a second version of it.
 
 | Workflow | Gate | Result or file, with its laws |
 | --- | --- | --- |
-| decompose | review-decomposition | `accepted` (L1 L4 L5 L10); `review` (L2 L3 L6 L8 L9 L11); `review-N.md` (L18) |
-| drive-agent | review | `reviewed` (L1 L4 L5 L10); `review` (L2 L3 L6 L8 L9 L11); `supervise.md` (L18) |
-| drive-agent | settle | `review` (L2 L3 L6 L8 L9 L11); `settled` (L4 L5 L10); `settle.md` (L18) |
-| owner-sdd | review-product-design | `accepted` (L1 L4 L5 L10); `review` (L2 L3 L6 L8 L9 L11); `not_converged` (L5 L10 L12); `design-review-N.md` (L18); `debt.md` (L18); `review-not-converged.md` (L18) |
-| owner-sdd | review-specification | `aligned` (L1 L4 L5 L10); `aligned_replan` (L1 L4 L5 L10); `review` (L2 L3 L6 L8 L9 L11); `not_converged` (L5 L10 L12); `spec-review-N.md` (L18); `debt.md` (L18); `review-not-converged.md` (L18) |
-| owner-sdd | review-plan | `approve` (L1 L4 L5 L10); `review` (L2 L3 L6 L8 L9 L11) |
-| owner-sdd | analyze | `consistent` (L1 L4 L5 L10); `review` (L2 L3 L6 L8 L9 L11); `debt.md` (L18) |
+| decompose | review-decomposition | `review` (L2 L3 L9 L11) |
+| drive-agent | settle | `review` (L2 L3 L9 L11) |
+| owner-sdd | review-product-design | `review` (L2 L3 L9 L11); `not_converged` (L5 L10 L12); `debt.md` (L18); `review-not-converged.md` (L18) |
+| owner-sdd | review-specification | `review` (L2 L3 L9 L11); `not_converged` (L5 L10 L12); `debt.md` (L18); `review-not-converged.md` (L18) |
+| owner-sdd | review-plan | `review` (L2 L3 L9 L11) |
+| owner-sdd | analyze | `review` (L2 L3 L9 L11); `debt.md` (L18) |
 | owner-sdd | analysis-not-converged | `continue` (L5 L10 L12); `debt.md` (L18) |
 
 ## B. Work that nobody else reviews
@@ -64,8 +64,6 @@ Who: A change of the definition, after the clerk takes the form. One definition 
 | hourly-github-implementation | (whole workflow) | nobody else reviews the work (L1) |
 | openmath-orchestrator | (whole workflow) | nobody else reviews the work (L1) |
 | systemic-investigation | diagnosis-delivery | `delivered` (L1 L5 L10) |
-| workflow-design | (whole workflow) | nobody else reviews the work (L1) |
-| workflow-design | evaluate | `complete` (L1 L5 L10) |
 
 ## C. The author still starts the reviewer
 
@@ -88,6 +86,7 @@ Who: The registry and its forms. The program around the clerk has one owner at a
 | research-task | await-delivery-review | `review` (L2) |
 | source-transfer | independent-review | `review` (L2 L9) |
 | systemic-investigation | await-causal-review | `review` (L2 L9) |
+| workflow-design | evaluate | `review` (L2) |
 | writing | independent-review | `review` (L2 L9) |
 
 ## D. The end of another run, reported by the agent
@@ -95,12 +94,11 @@ Who: The registry and its forms. The program around the clerk has one owner at a
 Closes it: the program reads how the other run ended from that run's own record, by its run id. The agent
 only names the run.
 
-Who: A program step for each workflow. The record must be the registry's, so this comes after group A.
+Who: A program step for each workflow. The record must be the registry's, so it reads the register.
 
 | Workflow | Gate | Result or file, with its laws |
 | --- | --- | --- |
 | decompose | plan-decomposition | `decomposed` (L4 L5 L10) |
-| owner-sdd | await-decomposition | `decomposed` (L4 L5 L10) |
 | research-task | await-plan | `revised` (L5 L10) |
 
 ## E. An exception or a permission that the one who gains from it takes
@@ -111,7 +109,7 @@ for exactly the files on disk. For `retained`, the same: an unchanged file is no
 it says nothing about who accepted it. For `implement`, the program looks up the owner's
 authorization at the place that holds it.
 
-Who: Program steps that read the register, so after group A.
+Who: Program steps that read the register, so they need its entries.
 
 | Workflow | Gate | Result or file, with its laws |
 | --- | --- | --- |
@@ -159,8 +157,6 @@ Who: Repair units, one for each line of the table. They do not need the clerk's 
 | drive-agent | launch | `launched` (L5 L10) |
 | drive-agent | await | `session_ended` (L5 L10) |
 | hourly-github-implementation | execute | `delivery.json` (L18) |
-| owner-sdd | reproduce | `already_fixed` (L5 L10) |
-| owner-sdd | execute | `executed` (L5 L10) |
 | research-plan | design | `submitted` (L5 L10); `commits.txt` (L18) |
 | research-plan | specify | `submitted` (L5 L10); `commits.txt` (L18) |
 | research-plan | prepare-tasks | `submitted` (L5 L10); `commits.txt` (L18) |
@@ -190,7 +186,6 @@ Who: The forms, after group A. Do not write a check that only tests that a file 
 | --- | --- | --- |
 | coordinate-workstream | act | `acted` (L5 L10) |
 | disk-repair | attribute | `attributed` (L5 L10) |
-| drive-agent | ground | `grounded` (L5 L10) |
 | drive-agent | brief | `briefed` (L5 L10) |
 | hourly-github-implementation | recover | `ready` (L5 L10) |
 | hourly-github-implementation | prepare | `prepared` (L5 L10) |
@@ -234,7 +229,6 @@ Who: With the group that replaces the content: the forms, or a computation of gr
 | drive-agent | ground | `request.md` (L18); `drive.md` (L18) |
 | drive-agent | brief | `drive.md` (L18) |
 | drive-agent | launch | `drive.md` (L18) |
-| drive-agent | await | `supervise.md` (L18) |
 | hourly-github-implementation | recover | `request.md` (L18); `work.md` (L18) |
 | hourly-github-implementation | select | `assignment.json` (L18); `work.md` (L18) |
 | hourly-github-implementation | reselect | `work.md` (L18) |

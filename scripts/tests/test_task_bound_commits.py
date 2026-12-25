@@ -4008,7 +4008,7 @@ class TaskBoundCommitTest(unittest.TestCase):
             (attempt["command"], attempt["exit_code"]), (["just", "_prepare-test"], 0)
         )
 
-    def test_workflow_design_commits_the_research_that_its_next_step_reads(self):
+    def studied(self):
         identity = "design:specs/001-fixture:document-commit"
         self.commission(
             "dzackgarza/fixture#1",
@@ -4031,9 +4031,9 @@ class TaskBoundCommitTest(unittest.TestCase):
         run = self.workspace / ".specify/workflows/runs" / state["run_id"]
         (run / "request.md").write_text("Fixture request\n")
 
-        def advance(state, outcome):
+        def advance(state, outcome, notes=""):
             (run / "work.md").write_text(
-                f"Occurrence: {state['occurrence_id']}\nOutcome: {outcome}\n\nFixture evidence.\n"
+                f"Occurrence: {state['occurrence_id']}\nOutcome: {outcome}\n\n{notes}Fixture evidence.\n"
             )
             return self.flow(
                 "advance", state["run_id"], state["occurrence_id"], outcome
@@ -4049,6 +4049,11 @@ class TaskBoundCommitTest(unittest.TestCase):
         result, state = advance(state, "recorded")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(state["current_step_id"], "diagnose", state)
+        return state, advance
+
+    def test_workflow_design_commits_the_research_that_its_next_step_reads(self):
+        self.studied()
+        research = self.workspace / "specs/001-fixture/research.md"
         self.assertEqual(
             self.git("show", "HEAD:specs/001-fixture/research.md") + "\n",
             research.read_text(),
@@ -4057,6 +4062,80 @@ class TaskBoundCommitTest(unittest.TestCase):
             self.git("--git-dir", str(self.hosted), "rev-parse", "main"),
             self.git("rev-parse", "HEAD"),
         )
+
+    def library(self, home):
+        """A checkout of the shared workflows, whose programs are those under test."""
+        place = home / "ai"
+        for name in (
+            "docs/workflow-laws.md",
+            "opencode/skills/procedure-enforcement/SKILL.md",
+            "spec-kit/workflows/disk-repair.yml",
+            "spec-kit/workflows/breaches.tsv",
+        ):
+            (place / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPOSITORY / name, place / name)
+
+        def git(*arguments, **dates):
+            subprocess.run(["git", "-c", "core.hooksPath=/dev/null", *arguments], cwd=place, env={**self.env, **dates}, check=True)
+
+        git("init", "-q", "-b", "main")
+        git("remote", "add", "origin", "https://github.com/dzackgarza/shared-workflows.git")
+        git("add", ".")
+        git("commit", "-qm", "fixture", GIT_COMMITTER_DATE="2026-01-01T00:00:00Z")
+        (place / "spec-kit/workflows/formal").symlink_to(REPOSITORY / "spec-kit/workflows/formal")
+        return place
+
+    def test_a_workflow_definition_is_accepted_only_by_a_filed_review_of_its_installed_text(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="d-")))
+        self.env["HOME"] = str(home)
+        library = self.library(home)
+        register = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="c-"))) / "c"
+        self.env.update(clerk_fixture.establish(register))
+        state, advance = self.studied()
+        run = state["run_id"]
+        self.registers[run] = register
+
+        def reach(outcome, step):
+            nonlocal state
+            result, state = advance(state, outcome)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn(step, state["gate"]["step_id"].split(":"), state)
+
+        (self.workspace / "specs/001-fixture/spec.md").write_text("# Objective\n\nOne reader finds a finding.\n")
+        self.git("add", "specs/001-fixture/spec.md")
+        self.git("-c", "core.hooksPath=/dev/null", "commit", "-qm", "State the objective")
+        reach("compared", "plan")
+        (self.workspace / "specs/001-fixture/plan.md").write_text("The plan answers F1.\n")
+        self.git("add", "specs/001-fixture/plan.md")
+        (self.workspace / ".specify/workflows/runs" / run / "commit-message.txt").write_text("Record the fixture plan\n")
+        (self.workspace / ".specify/workflows/runs" / run / "work.md").write_text("")
+        result, state = advance(
+            state,
+            "reuse",
+            "Finding: F1\nWorkflow: disk-repair\nDecision: attribute\nShortcut: Name a process without looking.\n"
+            "Refused by: compiler-before\nNot done: none\nStandard: Process accounting of the operating system.\n",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        reach("bound", "evaluate")
+        refused, _ = advance(state, "complete")
+        self.assertIn("The register has no review of the present documents", refused.stderr)
+        clerk_fixture.published(register, library)
+        requirement = {"requirement": "The four questions", "source": "standard.md", "status": "met", "path": "after.yml"}
+        clerk_fixture.answer(register, answer={"verdict": "aligned", "findings": [], "requirements": [requirement]})
+        filed = clerk_fixture.flow(register, self.workspace, self.env, "review", run)
+        self.assertEqual(filed.returncode, 0, filed.stderr)
+        subject = clerk_fixture.entries(register)[0]["subject"]
+        self.assertEqual((subject["phase"], subject["repository"]), ("definition", "dzackgarza/shared-workflows"))
+        self.assertEqual(set(subject["files"]), {"before.yml", "after.yml", "standard.md", "breaches.tsv", "design.json"})
+        definition = library / "spec-kit/workflows/disk-repair.yml"
+        reviewed = definition.read_text()
+        definition.write_text(reviewed + "\n")
+        refused, _ = advance(state, "complete")
+        self.assertIn("The register has no review of the present documents", refused.stderr)
+        definition.write_text(reviewed)
+        accepted, state = advance(state, "complete")
+        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+        self.assertEqual(state["status"], "completed", state)
 
     def test_native_main_preflight_precedes_mutation(self):
         self.commission_for_feature("specs/002-suffixed")

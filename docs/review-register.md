@@ -92,7 +92,9 @@ The reviewer gets the request, the commits as GitHub has them, the published
 issue, the base revision with its rules, and each earlier review of the same
 kind of the same runs. For a design, a specification, a plan, a
 decomposition or the analysis of a feature's documents it gets the text of the documents as they are
-in the checkout, and the commits that the run has published so far. The author of these documents is not named in them, so the clerk cannot
+in the checkout, and the commits that the run has published so far. For a workflow definition it gets
+the text before and after the change, the rows that the build computes for it and the questions that a
+step has to answer. The author of these documents is not named in them, so the clerk cannot
 tell when a reviewer is the model that wrote them. The reviewer
 gets no message from the author. The clerk and the reviewer read GitHub without
 a credential, so the repository must be public and the commits pushed.
