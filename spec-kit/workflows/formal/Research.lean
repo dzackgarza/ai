@@ -200,6 +200,14 @@ def policyAt (root stage : String) : IO Json := do
   demand (has policies stage) s!"Unknown research stage: {stage}"
   record (get policies stage) stage
 
+/-- The allowance of a stage that has used some of its iterations, as the packet and the context record it. -/
+def granted (used limit : Nat) : Json :=
+  Json.mkObj [("iteration", (used + 1 : Nat)), ("iteration_limit", limit),
+    ("remaining", remaining used limit), ("available", available used limit)]
+
+/-- Whether an allowance lets the stage start one more iteration. -/
+def grants (budget : Json) : Bool := get budget "available" == .bool true
+
 def allowance (root campaign scope stage : String) (bounds : Json) : IO Json := do
   let directory : System.FilePath := campaign ++ "/packets/" ++ scope
   let mut used := 0
@@ -210,9 +218,7 @@ def allowance (root campaign scope stage : String) (bounds : Json) : IO Json := 
   let bound := get (← policyAt root stage) "bound"
   let stated ← if truthy bound then field bounds (text bound) else pure (1 : Json)
   let some limit := stated.getNat?.toOption | reject "The stage allowance must be an integer"
-  let iteration : Nat := used + 1
-  return Json.mkObj [("iteration", iteration), ("iteration_limit", limit),
-    ("remaining", remaining used limit), ("available", available used limit)]
+  return granted used limit
 
 def receiptPaths (value : Json) : IO (List String) := do
   (← array value "receipts").mapM fun item => do resolve (← string item "receipt path")
@@ -387,7 +393,7 @@ def packet (root : String) : IO Json := do
   let turn ← IO.FS.Handle.mk s!"{shelf}/{stage}.lock" .append
   turn.lock
   let budget ← allowance scope.root campaign scope.scope stage bounds
-  demand (get budget "available" == .bool true) s!"The {stage} iteration exceeds its authorized bound"
+  demand (grants budget) s!"The {stage} iteration exceeds its authorized bound"
   let role ← string (← field policy "role") "role"
   let returnsTo := (← IO.getEnv "MR_RETURNS_TO").getD ""
   let receiver := Receiving.step returnsTo
@@ -584,6 +590,8 @@ def outputRecord (root receiptPath : String) (receipt : Json) : IO Json := do
     ("continuation_json", .str (Contract.canonical continuation)),
     ("next_input_json", .str (Contract.canonical next))]
 
+/-- Checks a return and freezes it with a receipt. A receipt directory without its receipt is what an
+interrupted check left; no record refers to it, so it is made again. -/
 def check (root : String) (freeze : Bool := true) : IO Json := do
   let scope ← environment root
   let campaign := scope.campaign
@@ -668,7 +676,6 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
     demand (get receipt "return_digest" == .str returnDigest)
       "This packet already has a frozen return; produce a new packet for a new version"
     return ← outputRecord scope.root receiptPath receipt
-  -- Without its receipt the directory is what an interrupted check left. No record refers to it.
   if ← System.FilePath.pathExists receipts then IO.FS.removeDirAll receipts
   IO.FS.createDirAll (receipts ++ "/artifacts")
   let mut mapping : List (String × String) := []
@@ -703,11 +710,12 @@ def check (root : String) (freeze : Bool := true) : IO Json := do
   saveNew receiptPath (receipt.setObjVal! "digest" (.str (← valueDigest receipt)))
   outputRecord scope.root receiptPath receipt
 
+/-- Checks a return without freezing it. A changed contract or packet is told apart from a defect of the
+return, because another return cannot repair it. -/
 def inspect (root : String) : IO Json := do
   let scope ← environment root
   let directory ← resolve (← setting "MR_PACKET_PATH")
   demand (inside directory [scope.campaign ++ "/packets"]) "Packet is outside this campaign"
-  -- A changed contract or packet is not a defect of the return, so another return cannot repair it.
   let bound ← (do
     discard <| contractAt scope.root scope.campaign
     discard <| packetManifest scope.campaign directory : IO Unit).toBaseIO

@@ -56,7 +56,9 @@ def owners : List (String × String) :=
 
 theorem owners_routes : owners.map Prod.fst = routes := rfl
 
-def project (repository : String) : String := "/".intercalate ((repository.splitOn "/").drop 1)
+/-- The name of a repository without its owner: what stands after the first slash. -/
+def project (repository : String) : String :=
+  String.ofList ((repository.toList.dropWhile (· != '/')).drop 1)
 
 def worker (checkout : String) (command : List String) : String :=
   s!"{pull} && cd ~/repo/{quote checkout} && {join command}"

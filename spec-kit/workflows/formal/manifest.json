@@ -253,7 +253,7 @@
     "Cycle.lean":
       "a9fd0b0c69ca5e8e13f9063f851628ca725e1164ad5812001a246e2d1768cc4f",
     "Decide.lean":
-      "225e13ed9970c9aadf6484fdb0a61390a3c81ada1b6ed6547c41b87f33b5e0de",
+      "86c247c52b27404635f21b1ca02c6fb5e5c54a066699db10481cc48196a19680",
     "Definitions/CoordinateWorkstream.lean":
       "f4416961fc8eaacad70ec693b2618c43bddde90db8e687e1afc48a6a6dfb2dce",
     "Definitions/Decompose.lean":
@@ -421,7 +421,7 @@
     "Occurrence.lean":
       "10e504f32abca43419e9aace710f48765bd288bec01c986f3f5d436984765a97",
     "Orchestrator.lean":
-      "0fa91f5772052fcb7fad7fd4c63ec26cb2cc13b278224894adf27d410f354488",
+      "45b4d3b855867608ea654bd5ffa3234d2ca6b8e7687546446e9142f495f201b4",
     "Ordered.lean":
       "2c4d6604443e62a46c5b9a8fd17830d48f329612942efca0bf59ebd69768af56",
     "Owners.lean":
@@ -459,7 +459,7 @@
     "Replay.lean":
       "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
     "Research.lean":
-      "261f0d980dbd0b98ac6b2c7f2f43e10b47e9f83f13b5fb79140c916da7731db0",
+      "bcbe1bece58342cf376157712481fedbd17ea5c33f107caf6e63b7db60bfb089",
     "ResearchReview.lean":
       "e0971ed890891a70d75a476e6561f4bb338156047a92ddab8c2118bcabb48386",
     "Returns.lean":

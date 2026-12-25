@@ -310,6 +310,14 @@ def stop : IO Unit := do
     discard <| provider #["stop", chat]
   IO.println (Json.mkObj [("stopped", Json.arr (chats.map Json.str).toArray)]).compress
 
+/-- The answers of several files in the order of the files. An ID that an earlier file answered already is refused. -/
+def gathered : List (String × Json) → List (String × List (String × Json)) → Except String (List (String × Json))
+  | given, [] => .ok given
+  | given, (name, batch) :: rest =>
+    let repeated := (batch.map Prod.fst).filter fun key => given.any (·.1 == key)
+    if repeated.isEmpty then gathered (given ++ batch) rest
+    else .error s!"{name} repeats answers for {quoted repeated}"
+
 def answers (run : System.FilePath) (stem : String) : IO Unit := do
   let questions ← load (run / s!"{stem}questions.json")
   let target := run / s!"{stem}answers.json"
@@ -319,14 +327,11 @@ def answers (run : System.FilePath) (stem : String) : IO Unit := do
       pure (((← parts.readDir).toList.map (·.path)).filter (·.extension == some "json")
         |>.mergeSort fun a b => !decide (b.toString < a.toString))
     else if ← target.pathExists then pure [target] else pure []
-  let mut given : List (String × Json) := []
-  for path in paths do
-    let name := (path.fileName.getD "")
+  let batches ← paths.mapM fun path => do
+    let name := path.fileName.getD ""
     let .obj batch ← load path | throw (IO.userError s!"{name} needs an object keyed by question ID")
-    let repeated := (batch.toList.map Prod.fst).filter fun key => given.any (·.1 == key)
-    unless repeated.isEmpty do
-      throw (IO.userError s!"{name} repeats answers for {quoted repeated}")
-    given := given ++ batch.toList
+    return (name, batch.toList)
+  let given ← IO.ofExcept (gathered [] batches)
   let errors := validate (rows questions) given
   unless errors.isEmpty do throw (IO.userError ("\n".intercalate errors))
   if split then IO.FS.writeFile target (Json.mkObj given).pretty

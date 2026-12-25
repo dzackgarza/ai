@@ -1,6 +1,7 @@
 import Decide
 import Shell
 import Author
+import Cycle
 
 /-!
 Proved facts that several proofs in `Invariants/` need. A record is a `Json` value made by
@@ -310,5 +311,83 @@ theorem concluded {guarantees : List Paths.Promise} {promises : List Concluded.S
   rw [all] at read
   cases read
   exact Concluded.kept accepted (List.mem_map_of_mem member)
+
+/-- A computation that succeeds went through each of its parts. -/
+theorem bound {α β : Type} {x : Except String α} {f : α → Except String β} {v : β} (h : x >>= f = .ok v) :
+    ∃ a, x = .ok a ∧ f a = .ok v := by
+  cases x with
+  | error e => cases h
+  | ok a => exact ⟨a, rfl, h⟩
+
+/-- A list that was read entry by entry holds exactly the results of its entries. -/
+theorem mapped {α β : Type} {f : α → Except String β} : ∀ {items : List α} {out : List β}, items.mapM f = .ok out →
+    out.length = items.length ∧ ∀ value, value ∈ out ↔ ∃ item ∈ items, f item = .ok value
+  | [], out, h => by simp [pure, Except.pure] at h; subst h; simp
+  | item :: rest, out, h => by
+    rw [List.mapM_cons] at h
+    obtain ⟨one, first, h⟩ := bound h
+    obtain ⟨others, more, h⟩ := bound h
+    cases h
+    obtain ⟨long, found⟩ := mapped more
+    refine ⟨by simp [long], fun value => ?_⟩
+    simp only [List.mem_cons, found, exists_eq_or_imp, first, Except.ok.injEq, eq_comm (a := value)]
+
+/-- When a whole list was read, each entry of it was. -/
+theorem evaluated {α β : Type} {f : α → Except String β} : ∀ {items : List α} {out : List β}, items.mapM f = .ok out →
+    ∀ {item}, item ∈ items → ∃ value, f item = .ok value
+  | first :: rest, out, h, item, member => by
+    rw [List.mapM_cons] at h
+    obtain ⟨one, done, h⟩ := bound h
+    obtain ⟨others, more, h⟩ := bound h
+    rcases List.mem_cons.1 member with rfl | later
+    · exact ⟨one, done⟩
+    · exact evaluated more later
+
+/-- What each round of a loop keeps holds after the loop. -/
+theorem looped {α σ : Type} (P : σ → Prop) {f : α → σ → Except String (ForInStep σ)}
+    (step : ∀ x s t, f x s = .ok t → P s → P t.value) : ∀ {items : List α} {s t : σ}, forIn items s f = .ok t → P s → P t
+  | [], s, t, h, held => by simp [pure, Except.pure] at h; exact h ▸ held
+  | x :: rest, s, t, h, held => by
+    rw [List.forIn_cons] at h
+    obtain ⟨one, first, h⟩ := bound h
+    have next := step x s one first held
+    cases one with
+    | done s' => cases h; exact next
+    | yield s' => exact looped P step h next
+
+/-- A field of a merged record comes from the record before or from the list that was merged into it. -/
+theorem present {fields : List (String × Json)} {key : String} {value : Json}
+    : ∀ {held : Std.TreeMap.Raw String Json compare}, held.WF →
+      (held.insertMany fields).get? key = some value → held.get? key = some value ∨ (key, value) ∈ fields := by
+  induction fields with
+  | nil => intro held whole found; left; simpa using found
+  | cons pair rest step =>
+    intro held whole found
+    rw [Std.TreeMap.Raw.insertMany_cons] at found
+    rcases step whole.insert found with before | later
+    · simp only [Std.TreeMap.Raw.get?_eq_getElem?, Std.TreeMap.Raw.getElem?_insert whole] at before
+      split at before
+      · next same =>
+        cases before
+        right; rw [← Std.LawfulEqCmp.eq_of_compare same]; exact List.mem_cons_self
+      · exact .inl before
+    · exact .inr (List.mem_cons_of_mem _ later)
+
+/-- A requirement of the account of a cycle that did not stop it holds. -/
+theorem required {p : Bool} {why : String} {a : Unit} (h : Cycle.require p why = .ok a) : p = true := by
+  unfold Cycle.require at h
+  split at h
+  · assumption
+  · cases h
+
+/-- An accepted account of a cycle is the record that `collect` made. -/
+theorem collected {input record : Json} (accepted : Cycle.account input = .ok record) :
+    ∃ subjects returns, Cycle.collect input = .ok (subjects, returns, record) := by
+  unfold Cycle.account at accepted
+  obtain ⟨⟨subjects, returns, all⟩, found, accepted⟩ := bound accepted
+  dsimp only at accepted
+  split at accepted
+  · cases accepted; exact ⟨_, _, found⟩
+  · cases accepted
 
 end OpenMath.Facts

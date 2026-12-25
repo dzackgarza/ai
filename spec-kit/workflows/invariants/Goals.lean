@@ -1,4 +1,6 @@
 import SpeckitMain
+import Cycle
+import Orchestrator
 import Concluded
 import RegisterDesk
 import Stage
@@ -640,5 +642,95 @@ def W4_087 : Prop :=
             answer state "deliver" = "delivered" ∧ later log row.2.2 row.2.1 ∧
               later log "independent-review" row.2.2 ∧ later log "deliver" "independent-review" ∧
                 later log "observe-delivery" "deliver"
+
+/-- A wake goes on only when the allocations name exactly the repositories of the fleet and there is at least one; otherwise
+it fails with this message. A repository whose lanes were not observed, or whose allocation is held, counts as open work. -/
+def W5_063 : Prop :=
+  ∀ snapshot allocations : Json,
+    ((entries snapshot = [] ∨ (entries snapshot).map Prod.fst ≠ (entries allocations).map Prod.fst) →
+      Driver.actionable snapshot allocations = .error "incomplete fleet snapshot or allocation coverage") ∧
+    ∀ verdict, Driver.actionable snapshot allocations = .ok verdict →
+      ∀ entry ∈ entries allocations,
+        (get (get snapshot entry.1) "lanes" = .null ∨ truthy (get entry.2 "held_by") = true) → verdict = true
+
+/-- The account of a cycle is accepted only when each command, each piece of host work and each recovery of the plan came back
+exactly once, and nothing else came back. -/
+def W5_015 : Prop :=
+  ∀ input record : Json, Cycle.account input = .ok record →
+    let decisions := entries (get (get input "plan") "decisions")
+    let of := fun kinds : List String => (decisions.filter fun decision => kinds.contains (text (get decision.2 "kind"))).map Prod.fst
+    let results := (rows (get (get input "checked") "executed") ++ rows (get (get input "checked") "failed")).map
+      fun row => text (get row "id")
+    let lanes := (rows (get (get input "facts") "lanes")).map fun lane => (text (get lane "key"), lane)
+    results.Nodup ∧ (∀ key, key ∈ results ↔ key ∈ of ["new", "send", "start"]) ∧
+      (∀ key, key ∈ (entries (get input "work")).map Prod.fst ↔ key ∈ of ["work"]) ∧
+      (entries (get input "returns")).length = (of ["recover"]).length ∧
+      ∀ run, run ∈ (entries (get input "returns")).map Prod.fst ↔
+        ∃ key ∈ of ["recover"], ∃ lane, lanes.lookup key = some lane ∧ run = text (get lane "run_id")
+
+/-- In the account deliveries carry the same message, and every delivery carries one that is not blank. -/
+def message (record : Json) : Option String :=
+  [text (get (get record "evidence") "message_id"), text (get (get record "evidence") "delivery")].find? (!·.isEmpty)
+
+/-- The monitor may always answer that something stands in its way: the reason alone is enough, whatever violations are
+open and whichever runs it names. -/
+def W5_022 : Prop :=
+  ∀ (facts work returns runs decision lane : Json) (lanes results : List (String × Json)),
+    lanes.lookup Cycle.supervision = some lane → text (get decision "kind") = "work" →
+      get decision "key" = .str Cycle.supervision → (get decision "repository" == get lane "repository") = true →
+      blank (text (get lane "work_unit")) = false →
+      get (get work Cycle.supervision) "outcome" = .str "obstacle" →
+      blank (text (get (get work Cycle.supervision) "evidence")) = false →
+      (get work Cycle.supervision).compress.trimAscii.isEmpty = false →
+      (([text (get decision "chat"), text (get lane "holder")].find? (!·.isEmpty)).getD Cycle.timer).trimAscii.isEmpty = false →
+        ∃ result record, Cycle.settle facts work returns runs lanes results Cycle.supervision decision = .ok (result, record) ∧
+          get record "outcome" = .str "obstacle"
+
+def W5_086 : Prop :=
+  ∀ input record : Json, Cycle.account input = .ok record →
+    ((rows (get (get input "facts") "lanes")).map fun lane => text (get lane "key")).Nodup ∧
+      (∀ key, get (get record key) "outcome" = .str "delivered" → ∃ sent, message (get record key) = some sent ∧ blank sent = false) ∧
+      ∀ one other, one ≠ other → get (get record one) "outcome" = .str "delivered" →
+        get (get record other) "outcome" = .str "delivered" → message (get record one) ≠ message (get record other)
+
+/-- What Python reads between two marks: `none` where a mark stands without a backslash or a backslash ends the text. -/
+def python (mark : Char) : List Char → Option (List Char)
+  | [] => some []
+  | '\\' :: c :: rest => (python mark rest).map
+      ((if c == 'n' then '\n' else if c == 'r' then '\r' else if c == 't' then '\t' else c) :: ·)
+  | c :: rest => if c == mark || c == '\\' then none else (python mark rest).map (c :: ·)
+
+/-- A text that the planner writes as a Python literal is read back as the same text: nothing in it ends the literal early or
+changes its meaning. -/
+def R_002 : Prop :=
+  ∀ value : String, ∃ mark ∈ ['\'', '"'], ∃ body, (Decide.literal value).toList = mark :: body ++ [mark] ∧
+    python mark body = some value.toList
+
+/-- Every scope that a workflow composes from permitted characters names a place, however long it is. -/
+def W4_029 : Prop :=
+  ∀ (name digest : String), (∀ c ∈ name.toList, (c.isAlphanum || c == '_' || c == '.' || c == '-') = true) →
+    (∃ first rest, name.toList = first :: rest ∧ first.isAlphanum = true) →
+      digest.length = 64 → (∀ c ∈ digest.toList, c.isAlphanum = true) →
+        Research.scopeId (Research.bounded name digest) = true
+
+/-- The recorded allowance of a stage lets one more iteration start exactly when fewer were used than the limit, and then
+the rest that it records is not zero. -/
+def W3_076 : Prop :=
+  ∀ used limit : Nat, (Research.grants (Research.granted used limit) = true ↔ used < limit) ∧
+    get (Research.granted used limit) "remaining" = toJson (limit - used) ∧
+      (limit - used = 0 ↔ Research.grants (Research.granted used limit) = false)
+
+/-- The name of a repository is what stands after the owner and the first slash; without a slash there is none. -/
+def R_010 : Prop :=
+  (∀ owner name : String, '/' ∉ owner.toList → Decide.project (owner ++ "/" ++ name) = name) ∧
+    ∀ repository : String, '/' ∉ repository.toList → Decide.project repository = ""
+
+/-- The answers of a run are those of its files, one after the other, and are accepted only when no two files answer the same
+question. -/
+def W5_092 : Prop :=
+  ∀ (batches : List (String × List (String × Json))) (given : List (String × Json)),
+    Orchestrator.gathered [] batches = .ok given ↔
+      given = batches.flatMap Prod.snd ∧
+        batches.Pairwise fun one other => ∀ key ∈ one.2.map Prod.fst, key ∉ other.2.map Prod.fst
 
 end OpenMath.Goals
