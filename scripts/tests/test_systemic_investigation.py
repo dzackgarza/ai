@@ -468,6 +468,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                 "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
             }
             env.pop("GIT_INDEX_FILE", None)
+            env.pop("GIT_CONFIG_COUNT", None)
             env.pop("SPECKIT_GIT_RUN", None)
             env.pop("SPECKIT_GIT_STEP", None)
             env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
