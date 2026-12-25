@@ -351,7 +351,7 @@ Compared with the workflow files in this repository: the largest `max_iterations
 `systemic-investigation`), the largest nesting is 1000 inside 10, and all other limits are between 3 and 100. The
 literal lists have 2 and 4 items. These sizes are answered. The other lists, in the research extension, get their items
 while the workflow runs, so the files don't say how long they become. An author has to declare a maximum. A maximum of
-tens of items with a long loop inside, or of 100 items with any loop, is outside what the tool audits in its time limit today.
+tens of items with a long loop inside, or of 100 items with a short one, is outside what the tool audits in its time limit today.
 A list is audited as separate copies although its items are alike, so a proof that a few copies stand for all of them would remove this
 limit. That is not part of the thin version.
 
