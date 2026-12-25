@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: research-task
   name: Execute an assigned Spec Kit task round
-  version: 3.0.3
+  version: 3.0.4
   description: A mathematical task settles its fixed proposition within an attempt budget, or ends unsettled with a checked reduction or a diagnosis; other domains execute their assigned task.
 requires:
   speckit_version: '>=1.4.4'

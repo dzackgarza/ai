@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.CoordinateWorkstream
 def workflow : Workflow := {
   id := "coordinate-workstream",
   name := "Coordinate a durable workstream",
-  version := "1.8.0",
+  version := "1.8.1",
   description := "Recover authorized work, organize and direct it through its existing owners, and verify the requested result",
   promises := [
     {
@@ -182,7 +182,7 @@ def workflow : Workflow := {
       ]
     ],
     .branch "not-fulfilled" (condition! "{{ steps.check-capacity.output.data.pending == true or steps.verify.output.choice != 'fulfilled' or steps.check-fulfilled.output.data.established != true or steps.portfolio-exit.output.data.pending == true }}") [
-      .halt "coordination-not-complete" "Original coordination obligation remains unresolved; preserve its native run and evidence" true false
+      .halt "coordination-not-complete" "Original coordination obligation remains unresolved; preserve its native run and evidence" true true
     ] []
   ]
 }

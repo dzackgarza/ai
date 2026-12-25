@@ -6,7 +6,7 @@ namespace OpenMath.Definitions.DriveAgent
 def workflow : Workflow := {
   id := "drive-agent",
   name := "Drive an autonomous worker session",
-  version := "1.2.5",
+  version := "1.2.6",
   description := "Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine session of a worker agent",
   inputs := [
     .required "work_unit" "Stable identity of this driven session",
@@ -82,7 +82,7 @@ def workflow : Workflow := {
       }
     ],
     .branch "session-still-running" (condition! "{{ steps.await.output.choice != 'session_ended' }}") [
-      .halt "session-still-running-failure" "The supervise loop reached its review limit while the engine session continues; the session is not settled" true false
+      .halt "session-still-running-failure" "The supervise loop reached its review limit while the engine session continues; the session is not settled" true true
     ] [],
     .gate "settle" {
       verdict := "settle_result",

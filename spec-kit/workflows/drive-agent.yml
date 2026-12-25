@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: drive-agent
   name: Drive an autonomous worker session
-  version: 1.2.5
+  version: 1.2.6
   description: Ground the workspace, brief, launch, supervise with source-grounded reviews, and settle one engine session of a worker agent
 requires:
   speckit_version: '>=1.4.4'

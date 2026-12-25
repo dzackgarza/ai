@@ -5,7 +5,7 @@ namespace OpenMath.Definitions.HourlyGithubImplementation
 def workflow : Workflow := {
   id := "hourly-github-implementation",
   name := "Complete one GitHub issue",
-  version := "1.0.1",
+  version := "1.0.2",
   description := "Recover, select, execute, verify and settle one complete implementation delivery across repositories",
   promises := [
     {
@@ -144,7 +144,7 @@ def workflow : Workflow := {
       ] []
     ],
     .branch "incomplete" (condition! "{{ not (steps.select.output.choice == 'selected' and steps.bind.output.data.ready == true and steps.prepare.output.choice == 'prepared' and steps.execute.output.choice == 'submitted' and steps.verify-publication.output.data.verified == true and steps.cleanup.output.choice == 'cleaned') }}") [
-      .halt "hourly-delivery-not-complete" "No verified closure-ready delivery; preserve the unresolved native work and evidence" true false
+      .halt "hourly-delivery-not-complete" "No verified closure-ready delivery; preserve the unresolved native work and evidence" true true
     ] []
   ]
 }

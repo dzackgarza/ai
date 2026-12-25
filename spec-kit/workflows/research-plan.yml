@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: research-plan
   name: Plan an authorized research feature
-  version: 3.1.1
+  version: 3.1.2
   description: Mathematical statement and definition work releases an independently reviewed, native-checked and published proposition to a separate proof workflow; other domains retain existing planning.
 requires:
   speckit_version: '>=1.4.4'
