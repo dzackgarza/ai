@@ -2340,7 +2340,7 @@ The register, its key and its users are described in
 ### Independent execution
 
 This procedure governs the reviews that an agent still starts itself, such as
-the review of a commit in `drive-agent`.
+the evaluation in `workflow-design`.
 
 The acceptance standard is fixed before the work starts. The author does
 not state it at review time. At intake the author records the owner's

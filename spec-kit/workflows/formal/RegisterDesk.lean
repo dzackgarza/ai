@@ -33,13 +33,17 @@ def reviewDesk (filer : String) : Desk := {
   filer := filer,
   role := if filer == "agent-reviewer" then .reviewer else .worker }
 
+/-- Hands a form to the clerk and returns the place of the filed entry. -/
+def handed (command name : String) (form : Json) : IO System.FilePath := do
+  let trust ← trusted.get
+  let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ [command]) form.compress
+  demand (code == 0) s!"The clerk did not take the {name}. {Orchestrator.strip problem}"
+  let some number := (Orchestrator.strip output).toNat? | refused s!"The clerk answered {output}"
+  return trust.register / "entries" / entryName number
+
 /-- Hands an assignment to the clerk and returns the filed entry with its signature. -/
 def assign (form : Json) : IO Json := do
-  let trust ← trusted.get
-  let (code, output, problem) ← ran (trust.clerk.headD "") (trust.clerk.tail ++ ["assign"]) form.compress
-  demand (code == 0) s!"The clerk did not take the assignment. {Orchestrator.strip problem}"
-  let some number := (Orchestrator.strip output).toNat? | refused s!"The clerk answered {output}"
-  let path := trust.register / "entries" / entryName number
+  let path ← handed "assign" "assignment" form
   return carried (← IO.FS.readFile path) (← IO.FS.readFile (path.toString ++ ".asc"))
 
 /-- Hands the request to the clerk and starts the reviewer, which runs as its own user and goes on when

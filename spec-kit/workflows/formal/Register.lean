@@ -85,12 +85,14 @@ inductive Form where
   | request
   | review
   | assignment
+  | supervision
 deriving DecidableEq, Repr
 
-/-- The reviewer files reviews. Every other user files requests and assignments. -/
+/-- The reviewer files reviews. Every other user files the other forms. -/
 def files : Role → Form → Bool
   | .worker, .request => true
   | .worker, .assignment => true
+  | .worker, .supervision => true
   | .reviewer, .review => true
   | _, _ => false
 
@@ -366,7 +368,7 @@ structure Desk where
 
 def fetched (git : List String) (repository revision : String) : IO Unit := do
   let (code, _, problem) ← ran "git" (git ++ ["fetch", "-q", dashes ++ "filter=blob:none", "origin", revision])
-  demand (code == 0) (s!"GitHub does not have commit {revision} of {repository}. Push the branch that holds it, then "
+  demand (code == 0) (s!"GitHub does not have {revision} of {repository}. Push the branch that holds it, then "
     ++ s!"repeat the command. {strip problem}")
 
 def lines (value : String) : List String := (value.splitOn "\n").filter fun line => !blank line
@@ -602,6 +604,47 @@ def assignment (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
   append desk register [("form", .str "assignment"), ("binding", binding),
     ("accepted", author.mergeObj (Json.mkObj [("digest", .str (← sha256 body))]))]
 
+/-- What the register says of a commit: the outcome of the newest finished review that read it. -/
+def verdictOn (register : List Json) (repository commit : String) : Json :=
+  let found := register.reverse.findSome? fun entry =>
+    if get entry "form" == .str "request" && get (get entry "subject") "repository" == .str repository
+        && (rows (get (get entry "facts") "commits")).contains (.str commit)
+      then (reviewOf register entry).map fun answer => (get entry "number", get answer "outcome") else none
+  Json.mkObj ([("commit", .str commit)] ++ match found with
+    | some (number, outcome) => [("request", number), ("outcome", outcome)]
+    | none => [("outcome", .str "not reviewed")])
+
+/-- What a supervisor states of the session of a worker. The clerk reads the branch of the worker from GitHub and
+enters the commits since the entry before, and in the last entry every commit of the session with its verdict. -/
+def supervision (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
+  demand ((entries form).all fun field => ["run", "place", "kind", "answer"].contains field.1)
+    "A supervision form holds run, place, kind and answer."
+  let run ← IO.ofExcept (check runName (get form "run"))
+  let place ← IO.ofExcept (check stated (get form "place"))
+  let some kind := Forms.supervision.find? fun kind => get form "kind" == .str kind.id
+    | refused s!"A supervision form is one of {", ".intercalate (Forms.supervision.map (·.id))}."
+  let answer ← IO.ofExcept (check kind.schema (get form "answer"))
+  let earlier := register.filter fun entry => get entry "form" == .str "supervision" && get entry "run" == run
+  let opened := earlier.find? fun entry => get entry "kind" == .str Forms.opening.id
+  demand (opened.isNone == (kind.id == Forms.opening.id))
+    (if opened.isSome then s!"The supervision of {text run} is open already." else s!"File {Forms.opening.id} of {text run} first.")
+  let terms := (opened.map (get · "answer")).getD answer
+  demand (opened.all fun entry => get entry "filer" == .str desk.filer) s!"Another user supervises {text run}."
+  let repository := text (← IO.ofExcept (check ownRepository (get terms "repository")))
+  let branch := text (← IO.ofExcept (check treePath (get terms "branch")))
+  let git ← mirror desk.home desk.source repository
+  fetched git repository s!"refs/heads/{branch}"
+  let revision := strip (← done "git" (git ++ ["rev-parse", "FETCH_HEAD"]))
+  let whole := kind.id == Forms.settlement.id
+  let start := text (get (((if whole then opened else earlier.getLast?)).getD .null) "revision")
+  let commits ← if start.isEmpty then pure [] else
+    lines <$> done "git" (git ++ ["rev-list", dashes ++ "reverse", s!"{start}..{revision}"])
+  let kept ← if start.isEmpty then pure true else
+    (·.1 == 0) <$> ran "git" (git ++ ["merge-base", dashes ++ "is-ancestor", start, revision])
+  append desk register [("form", .str "supervision"), ("kind", .str kind.id), ("run", run), ("place", place), ("answer", answer),
+    ("revision", .str revision), ("rewritten", .bool !kept),
+    ("commits", if whole then .arr (commits.map (verdictOn register repository)).toArray else toJson commits)]
+
 def startReviewer : String :=
   "The orchestrator starts the reviewer with: sudo -n -u agent-reviewer /usr/local/bin/review-request NUMBER"
 
@@ -612,7 +655,8 @@ def serve (desk : Desk) (arguments : List String) : IO Unit := do
     | ["request"] => pure Form.request
     | ["review"] => pure Form.review
     | ["assign"] => pure Form.assignment
-    | _ => refused "Use clerk request, clerk review or clerk assign, with the form as JSON on its input."
+    | ["supervise"] => pure Form.supervision
+    | _ => refused ("Use clerk request, clerk review, clerk assign or clerk supervise, with the form as JSON on its input.")
   demand (files desk.role kind) s!"{desk.filer} does not file this form."
   let form ← IO.ofExcept (Json.parse (← (← IO.getStdin).readToEnd))
   IO.Process.setCurrentDir desk.home
@@ -623,6 +667,7 @@ def serve (desk : Desk) (arguments : List String) : IO Unit := do
     | .request => request desk register form
     | .review => review desk register form
     | .assignment => assignment desk register form
+    | .supervision => supervision desk register form
   lock.unlock
   IO.println number
 
