@@ -400,7 +400,9 @@ def Workflow.validate (w : Workflow) : Except String Unit := do
           !["supersedes", "block_reason", "block_resolution", "resume_context"].contains g.verdict do
         throw s!"{location}: verdict must be a dedicated empty input"
       consumed := g.verdict :: consumed
-      unless unique (g.first :: g.alternatives ++ ["reject"]) && declaredBrief g.brief do
+      unless unique ("reject" :: (g.first :: g.alternatives).map (·.toLower)) && declaredBrief g.brief &&
+          (g.first :: g.alternatives).all (fun option =>
+            option.toLower != "abort" || g.conduct.outcomes.any (· matches .setback "abort")) do
         throw s!"{location}: invalid options or undeclared child launch"
       if g.commission && (w.implementation || !s.targets.isEmpty) then
         throw s!"{location}: a commission cannot await itself or another binding"
