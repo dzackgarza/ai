@@ -249,11 +249,7 @@ def under (path stem : String) : Bool :=
   let base := String.ofList (stem.toList.reverse.dropWhile (· == '/')).reverse
   path == base || path.startsWith (base ++ "/")
 
-def assignedTo (path : String) (assigned : List String) : Bool :=
-  assigned.any fun candidate =>
-    let whole := if candidate.endsWith "/**" then String.ofList (candidate.toList.take (candidate.length - 3))
-      else String.ofList (((candidate.splitOn "*").headD "").toList.reverse.dropWhile (· == '/')).reverse
-    !whole.isEmpty && under path whole
+def assignedTo (path : String) (assigned : List String) : Bool := assigned.any (Contract.assigns · path)
 
 partial def split (chars : List Char) (mode : Char) (word : Option String) (out : List String) :
     Option (List String) :=
