@@ -1,5 +1,5 @@
 name = "invariants"
-defaultTargets = ["Goals", "Facts", "Coverage", "Invariants", "Cases"]
+defaultTargets = ["Goals", "Shell", "Facts", "Coverage", "Invariants", "Cases"]
 
 [[require]]
 name = "workflows"
@@ -7,6 +7,10 @@ path = "../formal"
 
 [[lean_lib]]
 name = "Goals"
+
+[[lean_lib]]
+name = "Shell"
+leanOptions = { warningAsError = true }
 
 [[lean_lib]]
 name = "Coverage"

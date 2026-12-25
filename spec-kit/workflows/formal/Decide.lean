@@ -39,7 +39,8 @@ def word (value : Json) : String := if truthy value then shown value else ""
 def plain (c : Char) : Bool := c.isAlphanum || "_@%+=:,./-".contains c
 
 def quote (value : String) : String :=
-  if !value.isEmpty && value.all plain then value else "'" ++ value.replace "'" "'\"'\"'" ++ "'"
+  if !value.isEmpty && value.all plain then value else "'" ++ String.join (value.toList.map fun c =>
+    if c == '\'' then "'\"'\"'" else String.singleton c) ++ "'"
 
 def join (words : List String) : String := " ".intercalate (words.map quote)
 
@@ -230,8 +231,8 @@ def repositoryNeed (name : String) (repository answers : Json) (run : System.Fil
       ("line", .str s!"{pull} && cd ~/repo && speckit-flow lanes"), ("exclude", Json.arr #[])])
   else if allocation == .str "ready" && !truthy (get repository "started") then
     some (merge need [("kind", "start"), ("pick", "idle"), ("capacity", true),
-      ("command", .str (s!"line=\"$(speckit-flow allocate --lanes {quote (run / "openmath-lanes.json").toString} {name} --holder @CHAT@)\""
-        ++ s!" && openmath-status say --if-idle --json {project name}/@CHAT@ \"$line\"")),
+      ("command", .str (s!"line=\"$(speckit-flow allocate --lanes {quote (run / "openmath-lanes.json").toString} {quote name} --holder @CHAT@)\""
+        ++ s!" && openmath-status say --if-idle --json {quote (project name)}/@CHAT@ \"$line\"")),
       ("exclude", Json.arr #[])])
   else if !has answers s!"{name}:remediation" then none
   else

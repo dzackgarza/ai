@@ -9,6 +9,7 @@ import Receiving
 import Research
 import Occurrence
 import Coordinate
+import Shell
 
 /-!
 The statements that remain to be proved about the running program.
@@ -508,5 +509,49 @@ def R_028 : Prop :=
     ∃ placed : List Json, (∀ need ∈ placed, get need "repository" = .str name) ∧
       (Decide.orderRepository observed answers attempts run maintained chosen order name repository).needs =
         (placed.foldl Decide.place order).needs
+
+/-- A value that a command carries is one argument of `sh`, character for character. -/
+def R_007 : Prop := ∀ value : String, Shell.reads (Decide.quote value) value
+
+/-- A joined command gives `sh` exactly its words: none is split, joined, dropped or changed. -/
+def R_008 : Prop := ∀ command : List String, Shell.words (Decide.join command) = some command
+
+/-- The line for a worker holds the update of the workflows, one `cd` into the checkout and the command, in this order, and
+`sh` reads the checkout and each word of the command as they are. The checkout may begin with `..`, as that of a sibling
+worktree does. -/
+def R_011 : Prop :=
+  ∀ (checkout : String) (command : List String), ∃ place line : String,
+    Decide.worker checkout command =
+      "git -C ~/ai pull -q --ff-only && ~/ai/scripts/install-managed-trash && cd ~/repo/" ++ place ++ " && " ++ line ∧
+    Shell.reads place checkout ∧ Shell.words line = some command
+
+/-- The command that allocates work to a repository holds the path of the lanes, the name of the repository and its project each
+as one argument, whatever signs they contain. -/
+def R_017 : Prop :=
+  ∀ (name : String) (repository answers : Json) (run : System.FilePath) (order : Nat) (need : Json),
+    Decide.repositoryNeed name repository answers run order = some need → get need "kind" = .str "start" →
+    ∃ lanes repo project : String,
+      get need "command" = .str ("line=\"$(speckit-flow allocate --lanes " ++ lanes ++ " " ++ repo ++
+        " --holder @CHAT@)\" && openmath-status say --if-idle --json " ++ project ++ "/@CHAT@ \"$line\"") ∧
+      Shell.reads lanes (run / "openmath-lanes.json").toString ∧ Shell.reads repo name ∧
+      Shell.reads project (Decide.project name)
+
+/-- A text is shown as it is, without quotes, so `shown` protects nothing from the shell; any other value is shown as `repr`
+writes it. -/
+def R_004 : Prop :=
+  (∀ value : String, Decide.shown (.str value) = value) ∧
+    ∀ value : Json, (∀ held, value ≠ .str held) → Decide.shown value = Decide.repr value
+
+/-- Every monitor decision goes to the repository that holds the workflows. -/
+def R_029 : Prop :=
+  Decide.graphOwner = "dzackgarza/ai" ∧
+    ∀ stopped : List Json, get (Decide.monitorNeed stopped) "repository" = .str Decide.graphOwner
+
+/-- Every call that is not one of the four commands of the planner goes to the collector with its arguments unchanged. -/
+def R_043 : Prop :=
+  ∀ arguments : List String,
+    (∀ run, arguments ≠ ["decide", run]) → (∀ run, arguments ≠ ["attempts", run]) →
+      (∀ run key, arguments ≠ ["confirm-effect", run, key]) → (∀ run key, arguments ≠ ["check-effect", run, key]) →
+        Decide.main arguments = Collect.main arguments
 
 end OpenMath.Goals

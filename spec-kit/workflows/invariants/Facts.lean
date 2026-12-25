@@ -1,4 +1,5 @@
 import Decide
+import Shell
 
 /-!
 Proved facts that several proofs in `Invariants/` need. A record is a `Json` value made by
@@ -191,5 +192,90 @@ theorem lookup_upsert (items : List (String × Json)) (key : String) (value : Js
       by_cases this : name = first
       · subst this; simp [other]
       · simp [show (name == first) = false by simpa using this]
+
+section
+open Shell
+
+private theorem closes (word : List Char) (begun : Bool) (inside rest : List Char) :
+    split .single word begun ((inside.flatMap fun c => if c == '\'' then "'\"'\"'".toList else [c]) ++ '\'' :: rest) =
+      split .bare (word ++ inside) true rest := by
+  induction inside generalizing word begun with
+  | nil => simp [split]
+  | cons c inside step =>
+    by_cases mark : c = '\''
+    · subst mark
+      have := step (word ++ ['\'']) true
+      simp only [List.append_assoc, List.singleton_append] at this
+      rw [← this]
+      simp [split]
+    · have := step (word ++ [c]) true
+      simp only [List.append_assoc, List.singleton_append] at this
+      rw [← this]
+      simp [split, mark]
+
+private theorem keeps (word : List Char) (begun : Bool) (inside rest : List Char) (safe : ∀ c ∈ inside, Decide.plain c = true)
+    (some : inside ≠ []) : split .bare word begun (inside ++ rest) = split .bare (word ++ inside) true rest := by
+  induction inside generalizing word begun with
+  | nil => exact absurd rfl some
+  | cons c inside step =>
+    have one := safe c List.mem_cons_self
+    have space : c ≠ ' ' := by rintro rfl; simp [Decide.plain, Char.isAlphanum, Char.isAlpha, Char.isUpper, Char.isLower, Char.isDigit] at one
+    have mark : c ≠ '\'' := by rintro rfl; simp [Decide.plain, Char.isAlphanum, Char.isAlpha, Char.isUpper, Char.isLower, Char.isDigit] at one
+    have double : c ≠ '"' := by rintro rfl; simp [Decide.plain, Char.isAlphanum, Char.isAlpha, Char.isUpper, Char.isLower, Char.isDigit] at one
+    have one : ordinary c = true := one
+    have now : split .bare word begun (c :: inside ++ rest) = split .bare (word ++ [c]) true (inside ++ rest) := by
+      rw [List.cons_append, split, ite_eq_right space, ite_eq_right mark, ite_eq_right double, ite_eq_left one]
+    rw [now]
+    cases inside with
+    | nil => simp
+    | cons d inside => rw [step _ _ (fun e h => safe e (List.mem_cons_of_mem _ h)) (by simp)]; simp
+
+/-- `quote` makes one argument of any text. -/
+theorem argument (value : String) : reads (Decide.quote value) value := by
+  intro word begun rest
+  unfold Decide.quote
+  split
+  · rename_i safe
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at safe
+    exact keeps _ _ _ _ (by simpa using safe.2) (by simpa using safe.1)
+  · have same : (String.join (value.toList.map fun c => if c == '\'' then "'\"'\"'" else String.singleton c)).toList =
+        value.toList.flatMap fun c => if c == '\'' then "'\"'\"'".toList else [c] := by
+      rw [String.toList_join, List.flatMap_map]
+      congr 1
+      funext c
+      split <;> simp
+    simp only [String.toList_append, same, List.append_assoc]
+    have : split .bare word begun ("'".toList ++ ((value.toList.flatMap fun c => if c == '\'' then "'\"'\"'".toList else [c]) ++ ("'".toList ++ rest))) =
+        split .single word true ((value.toList.flatMap fun c => if c == '\'' then "'\"'\"'".toList else [c]) ++ '\'' :: rest) := by
+      simp [split]
+    rw [this, closes]
+
+private theorem joined (values : List String) (one : values ≠ []) :
+    split .bare [] false ((" ".intercalate (values.map Decide.quote)).toList) = some (values.map String.toList) := by
+  induction values with
+  | nil => exact absurd rfl one
+  | cons value values step =>
+    cases values with
+    | nil =>
+      have := argument value [] false []
+      simpa [split] using this
+    | cons next values =>
+      rw [List.map_cons, List.map_cons, String.intercalate_cons_cons, ← List.map_cons]
+      rw [String.toList_append, String.toList_append, List.append_assoc, argument]
+      have := step (by simp)
+      simp only [List.nil_append]
+      have space : " ".toList = [' '] := by simp
+      rw [space, List.singleton_append]
+      rw [split, ite_eq_left rfl, this]
+      simp
+
+/-- `join` makes a line that `sh` divides into exactly the given words. -/
+theorem arguments (values : List String) : Shell.words (Decide.join values) = some values := by
+  unfold Shell.words Decide.join
+  by_cases none : values = []
+  · subst none; rfl
+  · rw [joined values none]; simp [Function.comp_def]
+
+end
 
 end OpenMath.Facts
