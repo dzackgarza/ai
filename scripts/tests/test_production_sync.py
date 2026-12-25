@@ -75,5 +75,21 @@ class ProductionSyncTest(unittest.TestCase):
         self.assertEqual(self.builds(), 4)
 
 
+    def test_an_engine_that_is_not_the_pinned_one_is_reported(self):
+        receipt = self.home / "tools/specify-cli/uv-receipt.toml"
+        self.env["UV_TOOL_DIR"] = str(self.home / "tools")
+        (self.origin / "justfile").write_text('specify_cli_release := "second"\n')
+        self.publish("first")
+        missing = self.sync()
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn("run just install", missing.stderr)
+        receipt.parent.mkdir(parents=True)
+        receipt.write_text('requirements = [{ git = "https://example.org/spec-kit.git?rev=first" }]\n')
+        self.assertEqual(self.sync().returncode, 1)
+        receipt.write_text('requirements = [{ git = "https://example.org/spec-kit.git?rev=second" }]\n')
+        current = self.sync()
+        self.assertEqual(current.returncode, 0, current.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -27,5 +27,10 @@ for repo in "$HOME/Dropbox/repos/ai" "$HOME/Dropbox/repos/openmath-status"; do
             fi
         fi
     fi
+    pin=$(sed -n 's/^specify_cli_release := "\(.*\)"$/\1/p' "$repo/justfile" 2>/dev/null)
+    if [ -n "$pin" ] && ! grep -qF "rev=$pin\"" "$(uv tool dir)/specify-cli/uv-receipt.toml"; then
+        echo "production-sync: the installed specify-cli is not the pinned $pin; run just install in $repo" >&2
+        status=1
+    fi
 done
 exit "$status"
