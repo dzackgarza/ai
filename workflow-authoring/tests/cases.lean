@@ -178,6 +178,25 @@ workflow fragile where
       ship: author delivers change
     finish
 
+-- two goals: the loop gives up on the design without a word, and the acceptance of the manual finishes the run
+workflow half_done where
+  roles author, reviewer
+  apart author from reviewer
+  documents design, manual
+  goal design
+  goal manual
+  steps
+    at_most 2 times
+      draft: author writes design
+      review: reviewer judges design accepts approve rejects reject
+    until review is approve
+    explain: author writes manual
+    check: reviewer judges manual accepts clear rejects unclear
+    if check is unclear then
+      give_up
+    ship: author delivers manual
+    finish
+
 -- agents, programs and persons in one workflow, with texts that mean something to YAML, the shell and Spec Kit
 workflow «mixed_team» where
   roles writer, tester, reader, owner

@@ -25,9 +25,10 @@ def main():
     for export in map(pathlib.Path, sys.argv[2:]):
         tla = export.resolve() / "tla"
         for question, expected in sorted(json.loads((tla / "expected.json").read_text()).items()):
-            with tempfile.TemporaryDirectory() as work:  # TLC writes beside its input
+            with tempfile.TemporaryDirectory() as work:  # TLC writes beside its input and into java.io.tmpdir
                 work = shutil.copytree(tla, pathlib.Path(work) / "tla")
-                p = subprocess.run(["java", "-cp", jar, "tlc2.TLC", "-config", f"{question}.cfg", export.resolve().name],
+                p = subprocess.run(["java", f"-Djava.io.tmpdir={work}", "-cp", jar, "tlc2.TLC", "-config",
+                                    f"{question}.cfg", export.resolve().name],
                                    cwd=work, capture_output=True, text=True)
             got = MEANS.get(p.returncode)
             if got is None:

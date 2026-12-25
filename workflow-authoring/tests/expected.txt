@@ -1,17 +1,18 @@
 # The verdicts, worked out by hand from the sentence of each property and the text of each workflow.
 # yes: satisfied, NO: not satisfied, n/a: no run is one that the property speaks about.
-workflow         L1   L10  L12
-design_review    yes  yes  yes
-panel_or         yes  yes  NO
-late_polish      NO   NO   yes
-early_end        yes  yes  n/a
-inverted         yes  NO   NO
-panel            yes  yes  yes
-panel_stale      yes  yes  n/a
-appeal           yes  yes  yes
-tasks            yes  NO   NO
-moved_standard   yes  yes  NO
-empty_talk       n/a  n/a  n/a
-nested           yes  yes  yes
-fragile          yes  yes  yes
-mixed_team       NO   yes  yes
+workflow         L1   L10  L12  L16
+design_review    yes  yes  yes  yes
+panel_or         yes  yes  NO   n/a
+late_polish      NO   NO   yes  yes
+early_end        yes  yes  n/a  yes
+inverted         yes  NO   NO   n/a
+panel            yes  yes  yes  yes
+panel_stale      yes  yes  n/a  n/a
+appeal           yes  yes  yes  yes
+tasks            yes  NO   NO   n/a
+moved_standard   yes  yes  NO   yes
+empty_talk       n/a  n/a  n/a  n/a
+nested           yes  yes  yes  yes
+fragile          yes  yes  yes  n/a
+mixed_team       NO   yes  yes  NO
+half_done        yes  yes  n/a  NO

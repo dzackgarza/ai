@@ -322,7 +322,7 @@ workflows here have none. The research extensions do, so step 5 of the plan need
 
 ### Sizes in the tool
 
-Wall time of `workflow audit` for all three entries, with four processor cores. The entries are answered at the same
+Wall time of `workflow audit` for the first three entries, with four processor cores. The entries are answered at the same
 time, and each has 60 seconds unless `--seconds` says otherwise.
 
 | Case | Time | Result |
@@ -332,6 +332,7 @@ time, and each has 60 seconds unless `--seconds` says otherwise.
 | A list of 10 items with a loop of 20 | 6.4 s | answered |
 | A list of 30 items with a loop of 100 | 64 s | answered, only just within the limit |
 | A list of 60 items with a loop of 100 | 80 s | all three "not finished" |
+| A list of 30 items with a loop of 3, and a person who can deliver the item after the last rejection, so that L10 and L12 are broken | 20 s and 60 s, in two versions of this case on two machines | answered |
 | A list of 3 items with a loop of 100, of 1000 | 4.5 s, 3.9 s | answered |
 | A loop of 1000, then a loop of 10 around a loop of 1000 | 15 s | answered |
 
@@ -401,7 +402,8 @@ because the design is changed after its approval. The last fails because three r
 step. Another command exports the same workflow, in this state, to Spec Kit and TLA+.
 
 There are three verdicts. *Satisfied* means that every run satisfies the property. *Not satisfied* comes with a
-run that breaks it. *Does not apply* means that no run contains what the property speaks about, so that a pass
+run that breaks it. For a workflow with lists, the report looks for such a run with no item, one item and two items
+before it shows one with more [tool]. *Does not apply* means that no run contains what the property speaks about, so that a pass
 that says nothing does not look like a pass.
 
 What does not elaborate is what the language cannot express. The experiment marks each of these at the
@@ -500,7 +502,7 @@ below. Counting is possible for small fixed numbers only ("at least two acceptan
 
 ### The laws as the first content
 
-The [laws of the agent workflows](workflow-laws.md) are the candidates. L1, L10 and L12 are in the tool [tool]. The entries
+The [laws of the agent workflows](workflow-laws.md) are the candidates. L1, L10, L12 and L16 are in the tool [tool]. The entries
 marked [run] exist in `Exp/Library.lean` and gave the expected verdicts. Their formulas are fixed when an entry is added
 to the tool, with the cases that its row names.
 
@@ -512,7 +514,7 @@ to the tool, with the cases that its row names.
 | L10 the burden is on the claimant | [tool] A document is not delivered before somebody accepted that document, and after each write of it not before somebody accepts it again |
 | L11 a verdict covers what was examined | [run] After a role accepted a document and the document or its standard changes, that document is not delivered before that role accepts it again |
 | L12 a verdict binds | [tool] After a judgement rejects a document, that document is not delivered before it changes or is accepted in a declared appeal from that judgement. Another reviewer's acceptance does not count, and neither does the same reviewer's acceptance of unchanged work. |
-| L16 bad news is reported | Partly [run]: a run that finishes has delivered every goal, each by name. Every other run gives up openly ("every run ends" [run]). |
+| L16 bad news is reported | Partly [tool]: a run that finishes has delivered every goal, each by name. Every other run gives up openly ("every run ends" [run]). |
 | L17 admitting failure | Partly, and to be corrected when it is added. After a loop ends at its limit: for each judgement that the loop's exit condition reads and that last rejected its document, no finish before a judgement accepts that document. It does not apply to a loop whose exit condition reads no judgement. The formula in the experiment names no document, so any acceptance after the limit satisfies it. The case that shows this has two documents: the loop gives up on one, the other is accepted afterwards, and the run finishes. It has to be reported as not satisfied. Whether giving up costs less is not a property of runs. |
 | L3 the reviewer examines the whole, L4 no hearsay | Partly: a judgement names the document itself. What the reviewer reads is outside. |
 | L8 every attempt counts, L5 every entry shows its maker, L7 append-only, L18 only the registry writes | Hold in the model by construction. In a real run they are a property of the back end, see below. |

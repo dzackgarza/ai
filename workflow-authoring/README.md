@@ -90,7 +90,12 @@ release_note
   satisfied       L1 nobody judges a document that they wrote
   satisfied       L10 nothing is delivered before somebody accepted it as it stands
   satisfied       L12 after a rejection, no delivery before a change or a successful appeal
+  NOT satisfied   L16 a finished run has delivered every goal
+      11 draft; 13 check = ok; 17 publish = later; 20 finish
 ```
+
+The last line is a finding: when the owner answers `later`, the run ends as finished although the note was not published.
+Whether that is meant is the author's decision, and the workflow can be exported either way.
 
 **3. Export it** to the directory `out/release_note`.
 
@@ -216,12 +221,13 @@ panel_or
   satisfied       L10 nothing is delivered before somebody accepted it as it stands
   NOT satisfied   L12 after a rejection, no delivery before a change or a successful appeal
       12 draft; 13 sec = pass; 14 sp = fail; 16 ship; 17 finish
+  does not apply  L16 a finished run has delivered every goal
 ```
 
 | Verdict | Meaning |
 |---|---|
 | satisfied | Every run of the workflow satisfies the property. |
-| NOT satisfied | The run below the line breaks it. Each entry is the line in the file, the step, and its result. `(...) x 9` is a part that repeats. `if these are the same party: a = b` says that the run breaks the property only if one party stands behind both roles, which `apart a from b` rules out. |
+| NOT satisfied | The run below the line breaks it. Each entry is the line in the file, the step, and its result. `(...) x 9` is a part that repeats. `if these are the same party: a = b` says that the run breaks the property only if one party stands behind both roles, which `apart a from b` rules out. With a list, it is a run with at most two items if there is one. |
 | does not apply | No run of the workflow contains what the property speaks about. |
 | not finished | There was no answer after the time limit. This says nothing about the workflow. `--seconds N` changes the limit. |
 
@@ -233,6 +239,8 @@ The properties, in detail:
   not delivered before a judgement accepts it again.
 - **L12.** After a judgement rejects a document, that document is not delivered before it is written again, or before a
   judgement that is declared as `overruling` this one accepts it. The acceptance of another reviewer does not count.
+- **L16.** No run reaches `finish` before each document that is declared as a `goal` was delivered. A run that gives up is
+  not a finished run. The property does not apply to a workflow that declares no goal, and `panel_or` declares none.
 
 ## Size
 

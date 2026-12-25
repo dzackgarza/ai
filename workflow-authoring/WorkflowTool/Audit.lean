@@ -32,6 +32,19 @@ inductive Verdict (w : Workflow)
   /-- The time for the question was over. This says nothing about the workflow. -/
   | notFinished
 
+/-- The answers "there is another item", in the order of the text. -/
+def Workflow.moreItems (w : Workflow) : List w.decls.Answer := w.steps.flatMap fun s => match w.decls.act s with
+  | .another _ => (List.finRange (w.decls.count s)).filterMap fun r => if r.val == 0 then some ⟨s, r⟩ else none
+  | _ => []
+/-- A run that breaks `φ` and has at most two items in its lists, if there is one. A run that satisfies "`φ`, or there
+is another item" says nothing about `φ`, but one that breaks it breaks `φ` without that item. -/
+def shortest (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
+  let more := w.moreItems
+  ([0, 1, 2].filter (· < more.length)).findSome? fun n => match ask w (.or φ (.eventually (anyOf ((more.drop n).map
+      fun a => ev {kind := .answer, answer := some a})))) with
+    | .nonEmpty run _ => some run
+    | .empty _ => none
+
 /-- Asks with all roles apart, then with each pair in turn as the same party, so that a report names equal parties only
 where they matter. -/
 def breaking (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Nat)) :=
@@ -39,10 +52,11 @@ def breaking (w : Workflow) (φ : F w.decls) : Option (List (State w.decls × Na
   | .empty _ => none
   | .nonEmpty run _ =>
     let pairs := w.pairs.filter fun (a, b) => !w.apart.contains (a, b) && !w.apart.contains (b, a)
-    let tries : List (Unit → Option (List (State w.decls × Nat))) :=
-      (fun _ => match ask w.allApart φ with | .nonEmpty run _ => some run | .empty _ => none)
-      :: pairs.map fun p _ => match ask (w.allApart (some p)) φ with | .nonEmpty run _ => some run | .empty _ => none
-    some ((tries.findSome? (· ())).getD run)
+    let try_ (but : Option (w.decls.Role × w.decls.Role)) (_ : Unit) : Option (List (State w.decls × Nat)) :=
+      match ask (w.allApart but) φ with
+      | .nonEmpty run _ => some ((shortest (w.allApart but) φ).getD run)
+      | .empty _ => none
+    some (((try_ none :: pairs.map fun p => try_ (some p)).findSome? (· ())).getD ((shortest w φ).getD run))
 
 def Entry.verdict (e : Entry) (w : Workflow) : Verdict w :=
   if (e.applies w).all fun φ => (someRun w φ).isNone then .doesNotApply else match (e.says w).findSome? (breaking w) with

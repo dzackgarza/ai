@@ -62,5 +62,12 @@ def L1 : Entry where
     onceAfter (ev {kind := .write, person := some r, doc := some d})
       (.always (.not (ev {kind := .judge, person := some r, doc := some d})))
 
-def library : List Entry := [L1, L10, L12]
+/-- For each goal by name. A run that gives up or stops elsewhere has no `finish`, and this entry says nothing about it. -/
+def L16 : Entry where
+  law := "L16"
+  name := "a finished run has delivered every goal"
+  applies w := if w.goals.isEmpty then [] else [.eventually (ev {kind := .finish})]
+  says w := w.goals.map fun d => notBefore (delivered d) (ev {kind := .finish})
+
+def library : List Entry := [L1, L10, L12, L16]
 end WorkflowTool
