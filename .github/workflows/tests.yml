@@ -132,7 +132,7 @@ jobs:
       - uses: ./.github/actions/test-environment
       - name: Run the smallest cases that can refute the claim
         working-directory: scripts/tests
-        run: python3 -m unittest -v ${{ matrix.targets }}
+        run: python3 run_cases.py ${{ matrix.targets }}
   shared-host-repair:
     name: cleanup and installation act through their recipes
     if: github.event_name != 'workflow_dispatch' || inputs.suite != 'targets'
@@ -161,7 +161,7 @@ jobs:
         working-directory: scripts/tests
         env:
           TARGETS: ${{ inputs.targets }}
-        run: python3 -m unittest -v $TARGETS
+        run: python3 run_cases.py $TARGETS
   all:
     name: all tests ${{ matrix.part }}
     if: github.event_name == 'schedule' || inputs.suite == 'all'
@@ -180,7 +180,7 @@ jobs:
         run: |
           modules=$(just _hosted-test-modules | awk 'NR % 6 == ${{ matrix.part }}')
           cd scripts/tests
-          python3 -m unittest -v $modules
+          python3 run_cases.py $modules
   report:
     name: keep the issue of the daily run
     needs: [all, shared-host-repair]
