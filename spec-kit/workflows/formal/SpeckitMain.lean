@@ -461,6 +461,7 @@ def dispatch (arguments : List String) : IO Unit := do
     let feature := args.option "feature"
     let tasks := args.option "tasks"
     if implementation.contains (text (get state "workflow_id")) then
+      Contribution.requirePassed run (get (← definition run) "steps")
       let claim ← runCommissionContext run state
       let stated := Stage.listed (text (get (← runInputs run) "task_ids"))
       let named := (feature.bind Stage.filled).orElse fun _ => claim.feature

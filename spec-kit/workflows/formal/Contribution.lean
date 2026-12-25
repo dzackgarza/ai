@@ -305,6 +305,33 @@ def requireClosed (run : String) (kind : Documents) : IO Unit := do
       ++ s!"documents. Request it with speckit-flow review {run}, correct its holding findings and request it again. "
       ++ s!"continue needs an aligned review or {rounds} finished ones.")
 
+/-- The gates of a definition whose brief asks the register for a review. -/
+partial def asking : Json → List String
+  | .obj fields =>
+    let value := Json.obj fields
+    (if get value "type" == .str "gate" && ((text (get value "message")).splitOn "speckit-flow review").length > 1
+      then [text (get value "id")] else []) ++ fields.toList.flatMap fun pair => asking pair.2
+  | .arr items => items.toList.flatMap asking
+  | _ => []
+
+/-- An accepting choice can also reach the state of a run as an input of the engine. The run binds its commission
+only when the register holds an accepted review for each such choice. -/
+def requirePassed (run : String) (steps : Json) : IO Unit := do
+  let results := get (← Stage.stateOf run) "step_results"
+  let asked := asking steps
+  let passed := documents.filter fun kind => kind.phase != "definition" && asked.contains kind.gate
+    && kind.accepts.contains (text (get (get (get results kind.gate) "output") "choice"))
+  if passed.isEmpty then return
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  for kind in passed do
+    let accepted := register.any fun entry => get entry "form" == .str "request"
+      && get (get entry "subject") "phase" == .str kind.phase
+      && (rows (get (get entry "subject") "runs")).contains (.str run)
+      && (Clerk.reviewOf register entry).any fun answer => get answer "outcome" == .str "aligned"
+    if !accepted then
+      refused (s!"The run {run} passed {kind.gate} without an accepted review of this kind in the register. "
+        ++ s!"Record this with speckit-flow block {run}, start the successor of the run and request the review at its gate.")
+
 /-- The tasks are written from the division that a review accepted. -/
 def requireDivision (run : String) : IO Unit := do
   let register ← Clerk.entriesOf (← Clerk.trusted.get)
