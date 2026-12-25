@@ -2928,7 +2928,9 @@ historical requirements to its checked theorems and assumptions. Its
 source is [Assurance.lean](formal/Assurance.lean). A requirement counts as
 proved only through theorems about functions that a command of `flow` runs,
 because a theorem about a model stays true while the program breaks the
-requirement. [Coverage.lean](invariants/Coverage.lean) decides which
+requirement. It stays open while an entry of the invariant list that it needs
+is open (`needs` in `Assurance.lean`), because the cited theorems then leave
+out a state that breaks its words. [Coverage.lean](invariants/Coverage.lean) decides which
 theorems qualify, and the definition check fails on a wrong citation. The
 [invariant list](../../specs/051-workflow-invariants/spec.md) holds what
 remains to be proved. Use the following locations when changing behavior.

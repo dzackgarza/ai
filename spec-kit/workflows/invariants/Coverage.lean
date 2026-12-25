@@ -109,6 +109,8 @@ def rowDefects (env : Environment) (running : NameSet) (row : Assurance.Finding)
 
 structure Entry where
   id : String
+  /-- The program, or the row of the register, that the entry is about. -/
+  program : String
   /-- The laws that the entry serves, or `program` where it is ordinary correctness of one program. -/
   laws : List String
   mark : String
@@ -121,11 +123,23 @@ def entries (text : String) : Except String (List Entry) := do
     | some index => .ok index
     | none => .error s!"The list of invariants has no column {column}"
   let (id, law, mark, proofs) := (← at' "id", ← at' "law", ← at' "mark", ← at' "proofs")
+  let program ← at' "program"
   return rows.map fun row =>
     let cells := row.splitOn "\t"
-    { id := cells.getD id "", mark := cells.getD mark "",
+    { id := cells.getD id "", mark := cells.getD mark "", program := cells.getD program "",
       laws := ((cells.getD law "").splitOn " ").filter (!·.isEmpty),
       proofs := ((cells.getD proofs "").splitOn " ").filter (!·.isEmpty) |>.map String.toName }
+
+/-- The register calls no requirement proved while the list holds an open entry about that row. -/
+def registerDefects (listed : List Entry) (rows : List Assurance.Finding) : List String :=
+  rows.flatMap fun row =>
+    let unknown := row.needs.filter fun id => !listed.any (·.id == id)
+    let about := listed.filter fun entry => entry.mark != "proved" && !row.needs.contains entry.id
+      && [s!"Assurance row {row.id} ", s!"register row {row.id} "].any fun (row : String) =>
+        (entry.program ++ " ").startsWith row
+    unknown.map (fun id => s!"Register row {row.id}: the list of invariants has no entry {id}.")
+      ++ about.map fun entry =>
+        s!"Register row {row.id}: the open invariant {entry.id} is about it. Name it in `Assurance.needs`."
 
 /-- The declaration of the proof of an entry, and its goal: `W1-022` is `W1_022`. -/
 def declaration (space : Name) (id : String) : Name := space ++ .mkSimple (id.replace "-" "_")

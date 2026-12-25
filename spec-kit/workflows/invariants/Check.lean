@@ -40,7 +40,7 @@ def main : List String → IO UInt32
       if (env.find? (`OpenMath.Invariants ++ .mkSimple file)).any (· matches .thmInfo _) then none
       else some s!"Invariants/{file}.lean has no theorem OpenMath.Invariants.{file}"
     let found := absent ++ missing ++ register.flatMap (rowDefects env running) ++ chosen.flatMap (entryDefects env running)
-      ++ (if ids.isEmpty then lawDefects listed else [])
+      ++ (if ids.isEmpty then lawDefects listed ++ registerDefects listed register else [])
       ++ goals.flatMap (goalDefects env running) ++ stray.map (s!"{·} belongs to no entry of the list")
       ++ axioms.map fun name => s!"A cited theorem depends on {name}. `sorry` and new axioms prove nothing."
     for line in found do IO.eprintln line

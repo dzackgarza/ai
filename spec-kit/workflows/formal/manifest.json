@@ -1,7 +1,7 @@
 {
   "generated": {
     "spec-kit/workflows/formal/Assurance.md":
-      "b202f3bcf2705b2990c9875fc5638e39f887abeff3601947dd6b1b5d21258f33",
+      "c47d857b0458f84d63b958ce22e2101a2067331838dd638b4bae325db18c9ba1",
     "spec-kit/workflows/openmath-cycle/OrderedSystem.tla":
       "2146fc30c9c949baa5782b7fac75ee34e8a9faeb415cfb209065805d80a3bdd1"
   },
@@ -225,7 +225,7 @@
   },
   "sources": {
     "Assurance.lean":
-      "f4bca51d665d4b8cc01c14278d8e8f5533c0b9c10926ffa23f24945c35c1b984",
+      "f91a72cb24b73cd2a3695c6bffc0ed867c4424567d0c7bcbd0bfb13c846edb45",
     "Author.lean":
       "7c544ff1d2bbb283537156b5585a9138cb926b05ff529c04c6c6e763a492433c",
     "Breaches.lean":

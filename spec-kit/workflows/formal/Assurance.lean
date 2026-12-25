@@ -582,9 +582,28 @@ run_cmd do
       unless (env.find? decl).any (fun info => info matches .thmInfo _) do
         throwError "Entry {row.id} does not cite a theorem at {decl}"
 
-/-- A requirement is proved in its scope only by theorems about the running program. -/
+/-- The entries of the list of invariants that a requirement also needs and that are not proved.
+Each had a counterexample when it was named here, so the theorems of the requirement leave out a
+case that its own words cover. Remove an entry here once the list marks it proved. -/
+def needs : List (Nat × List String) := [
+  (2, ["W1-022"]),
+  (25, ["W6-056"]),
+  (96, ["W5-013"]),
+  (101, ["W5-007a", "W5-017"]),
+  (102, ["W2-139", "W4-042", "W6-002"]),
+  (104, ["W2-140"]),
+  (106, ["W6-063"]),
+  (109, ["W6-103"]),
+  (114, ["W4-003", "W4-012", "W4-097"])]
+
+def Finding.needs (f : Finding) : List String := (Assurance.needs.lookup f.id).getD []
+
+/-- A requirement is proved in its scope only by theorems about the running program, and only
+where no invariant that it needs is open. -/
 def Finding.mark (f : Finding) : String :=
-  if !f.theorems.isEmpty then "Proved in this scope" else if !f.model.isEmpty then "Open; model only" else "Open"
+  if !f.needs.isEmpty then "Open; needs " ++ String.intercalate ", " f.needs
+  else if !f.theorems.isEmpty then "Proved in this scope"
+  else if !f.model.isEmpty then "Open; model only" else "Open"
 
 private def names (list : List Lean.Name) : String :=
   String.intercalate "<br>" (list.map fun n => "`" ++ n.toString ++ "`")
@@ -598,7 +617,7 @@ def markdown : String := String.intercalate "\n" ([
   "",
   "Each requirement retains its historical audit number. The fourth column gives the scope of the Lean results and any additional conditions on the environment.",
   "",
-  "A command of `flow` evaluates the functions in the theorems of the fifth column, so these theorems hold for the running program, in the stated scope and for the inputs that the functions receive. The theorems of the last column hold for a model that no command evaluates. A requirement with model theorems only is open: a workflow can break it while the theorem stays true.",
+  "A command of `flow` evaluates the functions in the theorems of the fifth column, so these theorems hold for the running program, in the stated scope and for the inputs that the functions receive. The theorems of the last column hold for a model that no command evaluates. A requirement with model theorems only is open: a workflow can break it while the theorem stays true. A requirement that needs an invariant is open too: the [list of invariants](../../../specs/051-workflow-invariants/invariants.tsv) gives a state of the running program that breaks its words, which the cited theorems do not cover.",
   "",
   "The model relies on authoritative plan extraction, complete repository and process inventories, authenticated identities and observations, accurate resource meters, durable atomic updates and enforcement of the current epoch at each external effect. Progress also requires scheduled rounds and the responses stated in the cited theorem. No assumption of eventual mathematical success follows from a scheduling decision.",
   "",
