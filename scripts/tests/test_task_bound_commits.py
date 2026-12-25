@@ -1610,6 +1610,17 @@ class TaskBoundCommitTest(TaskFixture):
         self.git("push", "-q", "origin", "main")
         self.env.pop("SPECKIT_TRIVIAL")
         self.specify(feature)
+        start = ["speckit-flow", "start", "--feature", feature, "--tasks", "T001", issue]
+        _, planned = self.flow("assign", repository)
+        self.assertEqual(shlex.split(planned["command"]), start, planned)
+        order = investigation_dir / "commission.json"
+        content = order.read_text()
+        order.unlink()
+        _, planned = self.flow("assign", repository)
+        self.assertEqual(
+            planned["command"], f"speckit-flow next {investigation_id}", planned
+        )
+        order.write_text(content)
         result, state = self.flow(*shlex.split(selection["command"])[1:])
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         run_id = state["run_id"]
