@@ -4,15 +4,29 @@ import SpeckitBase
 open Lean
 open OpenMath.Wire
 
-/-! The gate that accepts a contribution. The program computes what is reviewed from the run and the
-history. It reads the answer only from the clerk's register, so the agent that did the work supplies
-neither the subject nor the verdict. -/
+/-! The gates that accept a contribution or the documents that authorize it. The program computes what is
+reviewed from the run, its files and the history. It reads the answer only from the clerk's register, so
+the agent that did the work supplies neither the subject nor the verdict. -/
 
 namespace OpenMath.Contribution
 
 open OpenMath.Proof (refused)
 
 def gates : List String := ["audit-contribution", "independent-review"]
+
+/-- A gate that accepts documents, with the results that need an aligned review and the result that
+returns the documents to their author. -/
+structure Documents where
+  gate : String
+  phase : String
+  accepts : List String
+  returns : String
+
+def documents : List Documents := [
+  ⟨"review-product-design", "design", ["accepted"], "redesign"⟩]
+
+/-- The reviews after which the author can close a loop of documents that no review accepted. -/
+def rounds : Nat := 3
 
 /-- The run and the runs that it continues. -/
 partial def runsOf (run : String) (seen : List String := []) : IO (List String) := do
@@ -38,6 +52,62 @@ def locator (value : String) : String :=
   match Speckit.issueOf value with
   | some (slug, number) => s!"https://github.com/{slug}/issues/{number}"
   | none => value
+
+/-- The design is a private file of the run. It leaves this host for the reviewer, so it does not carry the
+words of the request. -/
+def ownWords (run design : String) : IO Unit := do
+  let request := Stage.runs / run / "request.md"
+  if !(← Stage.isFile request) then return
+  for line in (← IO.FS.readFile request).splitOn "\n" do
+    let words := line.trimAscii.toString
+    if words.length ≥ 60 && words.contains ' ' && (design.splitOn words).length > 1 then
+      refused (s!"product-design.md repeats a line of request.md: \"{(words.take 40).toString}\". The reviewed text leaves "
+        ++ "this host, and request.md can hold private words of the owner. State the goal in your own words.")
+
+/-- The documents of a review: the design of the run and, after the design, each text of its feature. A
+name in the request has no directory, so `a/b.md` becomes `a__b.md`. -/
+def filesOf (run phase : String) (feature : Option String) : IO (List (String × String)) := do
+  let design := Stage.runs / run / "product-design.md"
+  let mut found : List (String × String) := []
+  if ← Stage.isFile design then
+    let content ← IO.FS.readFile design
+    ownWords run content
+    found := [("product-design.md", content)]
+  if phase != "design" then
+    if let some directory := feature then
+      let names := Stage.outputLines (← Stage.git ["ls-files", "--cached", "--others", "--exclude-standard", "--",
+        directory ++ "/*.md"])
+      for name in names.eraseDups do
+        let some path := Stage.after (directory ++ "/") name | continue
+        if ← Stage.isFile name then found := found ++ [(path.replace "/" "__", ← IO.FS.readFile name)]
+  if found.isEmpty then
+    refused s!"Run {run} has no product-design.md and no document of a feature. Write the document first."
+  return found
+
+/-- The review that the pending gate of the run asks for. -/
+def phaseOf (run : String) : IO String := do
+  let gate := text (get (← Stage.stateOf run) "current_step_id")
+  return ((documents.find? fun kind => (gate.splitOn ":").contains kind.gate).map (·.phase)).getD "contribution"
+
+structure Asked where
+  subject : Json
+  files : List (String × String) := []
+
+def documentsAsked (run phase : String) : IO Asked := do
+  let state ← Stage.stateOf run
+  let claim ← Stage.runContext run state
+  let remote := (← Stage.destination).getD "origin"
+  let repository := Stage.remoteSlug (← Stage.git ["remote", "get-url", "--push", remote])
+  let files ← filesOf run phase claim.feature
+  let request := Stage.runs / run / "request.md"
+  let digest ← if ← Stage.isFile request then pure (Json.str (← Orchestrator.fileDigest request)) else pure .null
+  let stated := [locator claim.identity, claim.feature.getD "", locator (text (get (get state "inputs") "plan_authority"))]
+  let subject := Json.mkObj [("phase", .str phase), ("repository", .str repository), ("runs", toJson (← runsOf run)),
+    ("unit", .str claim.identity), ("revision", .null), ("commits", .null),
+    ("authority", toJson ((stated.filter (!blank ·)).eraseDups)), ("policies", .arr #[]), ("request", digest),
+    ("files", Json.mkObj (← files.mapM fun (name, content) => do return (name, Json.str (← Orchestrator.sha256 content)))),
+    ("withheld", toJson (if digest == .null then [] else ["request.md"]))]
+  return { subject, files }
 
 def subject (run : String) : IO Json := do
   let state ← Stage.stateOf run
@@ -76,6 +146,47 @@ def standing (asked : Json) : IO (Option (Json × Json)) := do
     | _, _ => continue
   return none
 
+def standingDocuments (asked : Json) : IO (Option (Json × Json)) := do
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  let some entry := Clerk.requestOf register asked | return none
+  return (Clerk.reviewOf register entry).map ((entry, ·))
+
+def reportDocuments (run : String) (kind : Documents) (entry answer : Json) : Json :=
+  let words := if get answer "outcome" == .str "aligned" then " or ".intercalate kind.accepts else kind.returns
+  Json.mkObj [("request", get entry "number"), ("reviews", get answer "reviews"), ("outcome", get answer "outcome"),
+    ("answer", get answer "answer"), ("unverified", get answer "unverified"), ("next", .str s!"speckit-flow advance {run} OCCURRENCE {words}")]
+
+def reviewDocuments (run : String) (kind : Documents) : IO Json := do
+  let asked ← documentsAsked run kind.phase
+  if let some (entry, answer) ← standingDocuments asked.subject then return reportDocuments run kind entry answer
+  Clerk.obtain (Json.mkObj [("subject", asked.subject),
+    ("files", Json.mkObj (asked.files.map fun (name, content) => (name, Json.str content)))])
+  match ← standingDocuments asked.subject with
+  | some (entry, answer) => return reportDocuments run kind entry answer
+  | none => refused "The register holds no review of these documents. Run the command again."
+
+/-- The verdicts on documents of this phase in the present run. -/
+def verdictsOn (run phase : String) : IO Nat := do
+  let register ← Clerk.entriesOf (← Clerk.trusted.get)
+  return (register.filter fun entry => get entry "form" == .str "request"
+    && get (get entry "subject") "phase" == .str phase && (rows (get (get entry "subject") "runs")).contains (.str run)
+    && (Clerk.reviewOf register entry).isSome).length
+
+/-- What a result of a gate for documents needs. The result that returns them needs nothing. -/
+def requireDocuments (run : String) (kind : Documents) (result : String) : IO Unit := do
+  if kind.accepts.contains result then
+    let some (entry, answer) ← standingDocuments (← documentsAsked run kind.phase).subject
+      | refused (s!"The register has no review of the present documents. Request it with speckit-flow review {run}. "
+          ++ s!"{kind.returns} and block need no review.")
+    if get answer "outcome" != .str "aligned" then
+      refused (s!"The review of request {(get entry "number").compress} was adverse. Select {kind.returns} and correct "
+        ++ "its holding findings.")
+  if result == "not_converged" then
+    let filed ← verdictsOn run kind.phase
+    if filed < rounds then
+      refused (s!"The register has {filed} finished reviews of this kind for the run. not_converged needs {rounds}. "
+        ++ s!"Select {kind.returns}, or request a review with speckit-flow review {run}.")
+
 def report (run : String) (entry answer : Json) : Json :=
   let aligned := get answer "outcome" == .str "aligned"
   Json.mkObj [("request", get entry "number"), ("reviews", get answer "reviews"), ("outcome", get answer "outcome"),
@@ -85,6 +196,8 @@ def report (run : String) (entry answer : Json) : Json :=
 
 /-- The command that requests the review of a run and shows the filed answer. -/
 def review (run : String) : IO Json := do
+  let phase ← phaseOf run
+  if let some kind := documents.find? (·.phase == phase) then return ← reviewDocuments run kind
   let asked ← subject run
   if let some (entry, answer) ← standing asked then return report run entry answer
   Clerk.obtain (Json.mkObj [("subject", asked), ("files", Json.mkObj [])])

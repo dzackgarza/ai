@@ -291,7 +291,7 @@ def reviewOf (register : List Json) (request : Json) : Option Json :=
     let answers := filed.map (get · "answer")
     Json.mkObj [("reviews", .arr (filed.map (get · "number")).toArray),
       ("outcome", .str (if outcome == .aligned then "aligned" else "adverse")),
-      ("answer", if get (get request "subject") "phase" == .str "contribution" then .arr answers.toArray
+      ("answer", if (rows (get (get request "subject") "policies")).isEmpty then .arr answers.toArray
         else jointPolicies answers),
       ("unverified", .arr (filed.flatMap fun review => rows (get review "unverified")).toArray)]
 
@@ -413,6 +413,8 @@ def observed (desk : Desk) (subject : Json) : IO Json := do
     ("writers", toJson ((if commits.isEmpty then [] else lines credits).map writer).eraseDups)]
 
 def present (desk : Desk) (subject : Json) (path : String) : IO Bool := do
+  if !(entries (get subject "files")).isEmpty then
+    return (entries (get subject "files")).any (·.1 == path)
   let some revision := (get subject "revision").getStr?.toOption | return path.isEmpty
   if path.isEmpty || path.startsWith "-" then return false
   let git ← mirror desk.home desk.source (text (get subject "repository"))
@@ -434,7 +436,7 @@ def unseen (reason : String) : Option Unseen :=
 /-- The answer, its outcome, and what somebody else still has to look at. -/
 def answered (desk : Desk) (register : List Json) (asked answer : Json) : IO (Json × Outcome × List Json) := do
   let subject := get asked "subject"
-  if get subject "phase" != .str "contribution" then
+  if !(rows (get subject "policies")).isEmpty then
     let found ← IO.ofExcept (check Forms.policies.schema answer)
     let judged := rows (get found "policies")
     demand (judged.map (get · "policy") == rows (get subject "policies"))
@@ -505,7 +507,9 @@ def request (desk : Desk) (register : List Json) (form : Json) : IO Nat := do
       IO.FS.writeFile place (text content)
       discard <| done "chmod" ["644", place.toString]
   let facts ← observed desk subject
-  let earlier := register.filter fun entry => get entry "form" == .str "request"
+  let alike := fun entry => !(rows (get subject "policies")).isEmpty
+    || get (get entry "subject") "phase" == get subject "phase"
+  let earlier := register.filter fun entry => get entry "form" == .str "request" && alike entry
     && ((rows (get (get entry "subject") "runs")).any runs.contains
       || ["repository", "unit", "phase"].all fun key => get (get entry "subject") key == get subject key)
   append desk register [("form", .str "request"), ("subject", subject), ("facts", facts),

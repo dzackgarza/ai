@@ -114,6 +114,65 @@ class OwnerWorkflowGateTest(unittest.TestCase):
     def test_convergence_reaches_audit_gate_without_codex_cli(self):
         self.reach_audit_gate()
 
+    def test_the_design_gate_reads_only_the_register(self):
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        register = place / "c"
+        env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+
+        def flow(*arguments):
+            return clerk_fixture.flow(register, self.workspace, env, *arguments)
+
+        def advance(result):
+            state = json.loads(flow("next", run).stdout)
+            arguments = ("advance", run, state["occurrence_id"], result)
+            observe_route(self.workspace, arguments)
+            return flow(*arguments)
+
+        self.commission("fixture reviewed design", "owner-sdd", env=env)
+        for arguments in (
+            ("config", "user.name", "Fixture"),
+            ("config", "user.email", "fixture@example.invalid"),
+            ("remote", "add", "origin", "https://github.com/dzackgarza/fixture"),
+            ("commit", "-q", "--allow-empty", "--no-verify", "-m", "Before"),
+        ):
+            subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+        run = json.loads(flow("start", "fixture reviewed design").stdout)["run_id"]
+        for result in ("analyze", "implement", "framed", "proposed"):
+            advanced = advance(result)
+            self.assertEqual(advanced.returncode, 0, advanced.stdout + advanced.stderr)
+        self.assertEqual(json.loads(advanced.stdout)["current_step_id"].split(":")[-1], "review-product-design")
+
+        directory = self.workspace / ".specify/workflows/runs" / run
+        design = directory / "product-design.md"
+        design.write_text("# Design\n\nFirst.\n")
+        self.assertIn(f"speckit-flow review {run}", advance("accepted").stderr)
+        self.assertIn("0 finished reviews", advance("not_converged").stderr)
+
+        private = "The owner wants this for a talk that nobody outside the group knows about yet."
+        (directory / "request.md").write_text(private + "\n")
+        quoted = clerk_fixture.design(register, self.workspace, run, env, text=f"# Design\n\n{private}\n")
+        self.assertIn("repeats a line of request.md", quoted.stderr, quoted.stdout)
+        self.assertEqual(clerk_fixture.entries(register), [])
+
+        for number in range(1, 4):
+            filed = clerk_fixture.design(register, self.workspace, run, env, "aligned" if number == 3 else
+                "tasks_appended", f"# Design\n\nVersion {number}.\n")
+            self.assertEqual(json.loads(filed.stdout)["outcome"], "aligned" if number == 3 else "adverse", filed.stderr)
+            if number == 1:
+                self.assertIn("was adverse", advance("accepted").stderr)
+        subject = clerk_fixture.entries(register)[0]["subject"]
+        self.assertEqual((subject["phase"], list(subject["files"])), ("design", ["product-design.md"]))
+        self.assertEqual(subject["withheld"], ["request.md"])
+
+        reviewed = design.read_text()
+        design.write_text(reviewed + "Later.\n")
+        self.assertIn("no review of the present documents", advance("accepted").stderr)
+        design.write_text(reviewed)
+        accepted = advance("accepted")
+        self.assertEqual(accepted.returncode, 0, accepted.stdout + accepted.stderr)
+        self.assertNotIn("review-product-design", json.loads(accepted.stdout)["current_step_id"])
+
     def test_the_contribution_gate_reads_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
         self.addCleanup(shutil.rmtree, place)
