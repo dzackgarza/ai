@@ -153,7 +153,8 @@ class OpenMathRecoveryTest(OrchestratorCase):
     def test_a_readback_that_differs_from_the_approved_attachment_sends_nothing(self):
         state, held = self.held_recovery("cycle:readback")
         (self.fake / "corrupt").write_text("stale header\n")
-        state = self.recover(state, held)
+        state = self.recover(state, held, ok=False)
+        self.assertEqual((state["status"], state["current_step_id"]), ("failed", "cycle-action-evidence"), state)
         steps = self.read(state, "state.json")["step_results"]
         self.assertEqual(steps["dispatch"]["output"]["data"]["decision"], "waiting")
         self.assertEqual(
@@ -162,14 +163,14 @@ class OpenMathRecoveryTest(OrchestratorCase):
         )
         self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
 
-    def test_an_upload_the_service_does_not_confirm_sends_nothing_and_the_cycle_ends(
+    def test_an_upload_the_service_does_not_confirm_sends_nothing_and_is_no_progress(
         self,
     ):
         state, held = self.held_recovery("cycle:upload-refused")
         refusal = "The service did not confirm 1233 bytes at recovery.md."
         (self.fake / "refuse-put").write_text(refusal)
-        state = self.recover(state, held)
-        self.assertEqual(state["status"], "completed", state)
+        state = self.recover(state, held, ok=False)
+        self.assertEqual((state["status"], state["current_step_id"]), ("failed", "cycle-action-evidence"), state)
         steps = self.read(state, "state.json")["step_results"]
         self.assertEqual(steps["dispatch"]["output"]["data"]["decision"], "waiting")
         wait = steps["check-returns"]["output"]["data"][held["run_id"]]["wait"]
@@ -177,13 +178,13 @@ class OpenMathRecoveryTest(OrchestratorCase):
         self.assertIn(refusal, wait["evidence"])
         self.assertEqual([call for call in self.calls() if call["op"] == "say"], [])
 
-    def test_a_dispatch_failure_that_repeats_ends_the_cycle_routed_to_one_filed_issue(
+    def test_a_dispatch_failure_that_repeats_is_filed_as_one_issue(
         self,
     ):
         refusal = "The service did not confirm 1233 bytes at recovery.md."
         (self.fake / "refuse-put").write_text(refusal)
         state, held = self.held_recovery("cycle:refused-1")
-        state = self.recover(state, held)
+        state = self.recover(state, held, ok=False)
         first = self.read(state, "state.json")["step_results"]["check-returns"][
             "output"
         ]["data"][held["run_id"]]["wait"]
