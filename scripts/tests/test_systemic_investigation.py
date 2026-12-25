@@ -471,6 +471,15 @@ class SystemicInvestigationTest(unittest.TestCase):
             env.pop("SPECKIT_GIT_RUN", None)
             env.pop("SPECKIT_GIT_STEP", None)
             env.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
+            hosted, transport = Path(directory) / "hosted.git", Path(directory) / "transport"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(hosted)], check=True)
+            transport.write_text(
+                "#!/bin/sh\ncase \"$*\" in\n"
+                f"*git-receive-pack*) exec git-receive-pack '{hosted}';;\n"
+                f"*) exec git-upload-pack '{hosted}';;\nesac\n"
+            )
+            transport.chmod(0o755)
+            env["GIT_SSH_COMMAND"] = str(transport)
             (workspace / ".specify").mkdir()
             (workspace / ".specify/integration.json").write_text(
                 json.dumps(
@@ -516,7 +525,7 @@ class SystemicInvestigationTest(unittest.TestCase):
                     "remote",
                     "add",
                     "origin",
-                    "https://github.com/dzackgarza/ai.git",
+                    "git@github.com:dzackgarza/ai.git",
                 ],
                 check=True,
             )
