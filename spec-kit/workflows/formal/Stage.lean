@@ -1115,6 +1115,18 @@ def reviewReturned (run : String) (state : Json) : IO Bool := do
     if get event "step_id" == .str "git-commit-execute" then commit := some index
   return audit.any fun reviewed => commit.all (· < reviewed)
 
+/-- The tasks of the commission that admitted the last landed unit of a run. The guard of that landing recorded its
+digest; another open commission for the same work says nothing about this run. `none` before the first landing. -/
+def landedScope (state : Json) : IO (Option (List String)) := do
+  let guarded := get (get state "step_results") "guard-commission-execute"
+  let digest := text (get (get (get guarded "output") "data") "commission_sha256")
+  if get guarded "status" != .str "completed" || digest.isEmpty then return none
+  for directory in ← runs.readDir do
+    if let some whole ← sealedCommission false directory.path then
+      if get whole "sha256" == .str digest then
+        return some (Reap.names (get (get (get whole "commission") "assignment") "tasks"))
+  return some []
+
 def replacedByDecomposition (state binding : Json) (feature : String) (plan : List Json) : IO Bool := do
   let inputs := get state "inputs"
   let consumed := text (get inputs "decompositions")
@@ -1879,7 +1891,8 @@ def bind (run : String) (supplied suppliedTasks : Option String) : IO Unit := do
     else unready .waiting waiting
   let stated := if recover then suppliedTasks.getD "" else assigned
   let scope := if stated.isEmpty then (exactScope claim.identity).getD "" else stated
-  let derived := if scope.isEmpty then commissioned else []
+  let landed ← if returned.isEmpty then pure none else landedScope state
+  let derived := if scope.isEmpty then landed.getD commissioned else []
   let offered := rows (get graph "ready")
   let first := offered.take 1
   let reviewed ← if derived.isEmpty || returned.isEmpty then pure false else reviewReturned run state

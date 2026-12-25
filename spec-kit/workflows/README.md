@@ -274,8 +274,10 @@ one unchecked unit immediately before the first unfinished unit, or before
 the end marker when every unit is finished. Bind it before editing. Once the
 run's assigned tasks are checked, the commission that admitted them admits
 this returned unit. A run that states no tasks takes its assigned tasks from
-that commission, and admits only a unit that its own latest contribution
-review returned, before any unit lands after that review.
+that commission: the one whose digest the guard of its last landing recorded,
+not another open commission for the same work. It admits only a unit that its
+own latest contribution review returned, before any unit lands after that
+review.
 
 A run can come back to `execute` when all its assigned tasks are checked. A
 correction then goes into a returned unit, as above. If there is nothing to
