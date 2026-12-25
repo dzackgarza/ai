@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "379d87817c84464f895958993f123760e02f522b57f044359350b972a81bfe44",
+      "a92cbcd8ee599d03c313b09d66f2e0e7762e4169354ed9547514e86a0151381d",
     "research-plan.yml":
       "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
     "research-task.yml":
@@ -245,7 +245,7 @@
     "Contract.lean":
       "e5f7c468e83e022c6a034dd9625111daff7a1471a310abe8e3e4ebfecee1647f",
     "Contribution.lean":
-      "aa0eee77290a1517bb5e3dc2d30790c4072a40f937c8a8b00928ed5bc895c3a6",
+      "83673ad68416408359f29c3409ceddfa41f214077712ffef69ba8b3abb0d48d6",
     "Control.lean":
       "defa5b52ae28a4503f17d4b89a2bca4153219467885fdbd1a5f58df00cf8a170",
     "Coordinate.lean":
@@ -269,7 +269,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "e73a55e48d39b3f40d3fb0226b2b0ba96b69fce868109f690b39a88040b545b7",
+      "059d7d8450e3d0323c538f67b8de88c8f28b822dddd10e066813214a6f9d5492",
     "Definitions/ResearchPlan.lean":
       "90e99a933c605d48144758ea1297f1efe201748c59e573b80bba421e2e9705a8",
     "Definitions/ResearchTask.lean":

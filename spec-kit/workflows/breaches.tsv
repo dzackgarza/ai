@@ -108,7 +108,6 @@ L3	owner-sdd	review-specification	review	unjudged	confirm-specification-review
 L3	owner-sdd	review-plan	review	unjudged	confirm-plan-review
 L3	owner-sdd	analyze	review	unjudged	confirm-analysis-review
 L3	owner-sdd	audit-contribution	review	unjudged	git-push-audit-contribution
-L5	owner-sdd	intake	analyze	breach	
 L5	owner-sdd	intake	research	breach	
 L5	owner-sdd	intake	design-source	breach	
 L5	owner-sdd	intake	source	breach	
@@ -166,7 +165,6 @@ L11	owner-sdd	review-plan	review	unjudged	confirm-plan-review
 L11	owner-sdd	analyze	review	unjudged	confirm-analysis-review
 L11	owner-sdd	audit-contribution	review	unjudged	git-push-audit-contribution
 L13	owner-sdd	authorization	implement	breach	
-L15	owner-sdd	intake	analyze	breach	
 L15	owner-sdd	intake	research	breach	
 L15	owner-sdd	intake	design-source	breach	
 L15	owner-sdd	intake	source	breach	
