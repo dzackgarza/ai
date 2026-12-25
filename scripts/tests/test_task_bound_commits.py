@@ -691,7 +691,7 @@ class TaskBoundCommitTest(TaskFixture):
     def test_invalid_prerequisite_stops_task_publication(self):
         run = self.native_run(
             "specs/009-service",
-            intake_result="tasks",
+            intake_result="revise",
             plan_result="retained",
             speckit_review_plan_verdict="approve",
             checklist_result="checked",

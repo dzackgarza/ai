@@ -108,11 +108,7 @@ L3	owner-sdd	review-specification	review	breach
 L3	owner-sdd	review-plan	review	breach	
 L3	owner-sdd	analyze	review	breach	
 L3	owner-sdd	audit-contribution	review	unjudged	git-push-audit-contribution
-L5	owner-sdd	intake	plan	breach	
-L5	owner-sdd	intake	checklist	breach	
-L5	owner-sdd	intake	tasks	breach	
 L5	owner-sdd	intake	analyze	breach	
-L5	owner-sdd	intake	bug	breach	
 L5	owner-sdd	intake	research	breach	
 L5	owner-sdd	intake	design-source	breach	
 L5	owner-sdd	intake	source	breach	
@@ -142,10 +138,11 @@ L9	owner-sdd	analyze	review	breach
 L9	owner-sdd	audit-contribution	review	breach	
 L10	owner-sdd	intake	feature	unjudged	
 L10	owner-sdd	intake	revise	unjudged	
+L10	owner-sdd	intake	bug	unjudged	witness-defect
 L10	owner-sdd	authorization	plan_only	unjudged	
-L10	owner-sdd	reproduce	red_verified	unjudged	witness-regression
-L10	owner-sdd	reproduce	red_committed	unjudged	witness-regression
-L10	owner-sdd	reproduce	already_fixed	unjudged	witness-repaired
+L10	owner-sdd	reproduce	red_verified	unjudged	witness-defect
+L10	owner-sdd	reproduce	red_committed	unjudged	witness-defect
+L10	owner-sdd	reproduce	already_fixed	unjudged	witness-defect
 L10	owner-sdd	reproduce	prepare_focused	unjudged	
 L10	owner-sdd	product-ideation	framed	breach	
 L10	owner-sdd	interaction-design	proposed	breach	
@@ -178,11 +175,7 @@ L12	owner-sdd	review-product-design	not_converged	breach
 L12	owner-sdd	review-specification	not_converged	breach	
 L12	owner-sdd	analysis-not-converged	continue	breach	
 L13	owner-sdd	authorization	implement	breach	
-L15	owner-sdd	intake	plan	breach	
-L15	owner-sdd	intake	checklist	breach	
-L15	owner-sdd	intake	tasks	breach	
 L15	owner-sdd	intake	analyze	breach	
-L15	owner-sdd	intake	bug	breach	
 L15	owner-sdd	intake	research	breach	
 L15	owner-sdd	intake	design-source	breach	
 L15	owner-sdd	intake	source	breach	

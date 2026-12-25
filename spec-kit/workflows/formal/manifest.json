@@ -199,7 +199,7 @@
     "openmath-orchestrator.yml":
       "b04dfd24ee67649f2c9e8b7cd6a37f6e17959df255974303b3032f0cfae58a03",
     "owner-sdd.yml":
-      "9ebb9b77422788b2bbba889191f995fc93e010c06830e2f854746d0a4923fa5e",
+      "58035d75d79a7bc15d8315e9130a7a9f3e8a85aca93e3f63a289c809c4128502",
     "research-plan.yml":
       "22bf2fc6ffc02481807a90adc332745fdbb317aa2d76ab4ad945905113e92c3c",
     "research-task.yml":
@@ -269,7 +269,7 @@
     "Definitions/OpenmathOrchestrator.lean":
       "94d08f02948e4dea92f7a9cd44ff9947c931c98efb5f529f98f1a1c5a8db76b5",
     "Definitions/OwnerSdd.lean":
-      "15d1574777f0f8d25f87771aa404554d6f4a3f8a33bfbc16b8d89bfb5b4a79fe",
+      "8f66b6e1a6d83bd850a8dccf4350e37bd494fd50bd5fd2071e1c924ff391237a",
     "Definitions/ResearchPlan.lean":
       "90e99a933c605d48144758ea1297f1efe201748c59e573b80bba421e2e9705a8",
     "Definitions/ResearchTask.lean":
@@ -391,7 +391,7 @@
     "Install.lean":
       "c88186969a6c25722df36e5360b1b733217a33dc3bb2f160fa48f577559d578a",
     "Intake.lean":
-      "b8f22d93557af39a9d8970882919aee5286d03314b1d0a8b7f36769c9b0dc170",
+      "b358e309dc06441542722d17380bb068bc9412b09f9512135a72c3ef1324ea10",
     "Investigation.lean":
       "93e6898688ea8545fe81d62cd9fc19229601ea7900e8bbdd167034787af261a7",
     "Joins.lean":
@@ -417,7 +417,7 @@
     "Obligations.lean":
       "4db527f05aed19a015576eaeec71c11ebc4fe4bd431bb8e3de4deca14b4f7e8c",
     "Observe.lean":
-      "4efac47032f43876631176b8b622da4cd5e05aca25aedc5f67d9b0139421084a",
+      "acd1c79e99989a424075e555793134565fe178c91eb6db02d3f930c16bfaec64",
     "Observed.lean":
       "672082ab769c5d085064df46c7bf86c80d925d79725e01b2b8b999f0000b53d8",
     "Occurrence.lean":
