@@ -92,10 +92,11 @@ def design(place, workspace, run, env, verdict="aligned", text="# Design\n\nThe 
     the design first."""
     published(place, workspace)
     path = Path(workspace) / ".specify/workflows/runs" / run / "product-design.md"
-    if text is not None:
+    divided = path.with_name("decomposition.md").is_file()
+    if text is not None and not divided:
         path.write_text(text)
     status = "met" if verdict == "aligned" else "unmet"
-    read = "product-design.md" if path.is_file() else "spec.md"
+    read = "decomposition.md" if divided else "product-design.md" if path.is_file() else "spec.md"
     requirement = {"requirement": "One reader", "source": "issue", "status": status, "path": read}
     answer(place, answer={"verdict": verdict, "findings": [], "requirements": [requirement]})
     return flow(place, workspace, env, "review", run)

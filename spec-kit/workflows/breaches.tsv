@@ -18,22 +18,17 @@ L18	coordinate-workstream	recover-capacity	work.md	breach
 L18	coordinate-workstream	recover-capacity	state.json	unjudged	
 L18	coordinate-workstream	verify	work.md	breach	
 L18	coordinate-workstream	verify	state.json	unjudged	
-L1	decompose	review-decomposition	accepted	breach	
 L2	decompose	review-decomposition	review	breach	
 L3	decompose	review-decomposition	review	breach	
 L4	decompose	plan-decomposition	decomposed	breach	
-L4	decompose	review-decomposition	accepted	breach	
 L5	decompose	plan-decomposition	decomposed	breach	
-L5	decompose	review-decomposition	accepted	breach	
-L6	decompose	review-decomposition	review	breach	
-L8	decompose	review-decomposition	review	breach	
+L6	decompose	review-decomposition	review	unjudged	
+L8	decompose	review-decomposition	review	unjudged	
 L9	decompose	review-decomposition	review	breach	
 L10	decompose	plan-decomposition	decomposed	breach	
-L10	decompose	review-decomposition	accepted	breach	
 L10	decompose	write-tasks	written	unjudged	git-commit-write-tasks
 L11	decompose	review-decomposition	review	breach	
 L18	decompose	plan-decomposition	decomposition.md	breach	
-L18	decompose	review-decomposition	review-N.md	breach	
 L18	decompose	write-tasks	commit-message.txt	unjudged	
 L1	disk-repair		nobody else reviews the work	breach	
 L5	disk-repair	attribute	attributed	breach	
