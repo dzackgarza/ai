@@ -257,9 +257,12 @@ class GitHub:
     def change(self, sha: str) -> str:
         return reviewed_change(sha, self.git)
 
+    def landed(self, unit: Unit) -> str:
+        return self.git("log", "-1", "--format=%H", f"--grep=^{unit.task.split('/')[1]} of specs/{unit.feature}\\.", "origin/main")
+
     def landing(self, unit: Unit, reviewed: str) -> str | None:
         """Why the unit is not on main as it was reviewed. Main is read, and not the answer of the landing run."""
-        landed = self.git("log", "-1", "--format=%H", f"--grep=^{unit.task.split('/')[1]} of specs/{unit.feature}\\.", "origin/main")
+        landed = self.landed(unit)
         return landing_failure(unit, reviewed, landed, self.git) if landed else "No landing commit on main names the unit."
 
     def records_tip(self) -> str:
@@ -382,6 +385,14 @@ class GitHub:
         made = run("gh", "api", "-X", "POST", f"{self.api}/issues", "--input", "-",
                    stdin=json.dumps({"title": title, "body": body}))
         return json.loads(made)["html_url"]
+
+    def meet(self, issue: str, commit: str) -> None:
+        """Close an issue whose one acceptance requirement `commit` meets, with the box ticked and the commit named."""
+        at = f"{self.api}/issues/{issue.rsplit('/', 1)[1]}"
+        body = json.loads(run("gh", "api", at))["body"].replace("- [ ] ", "- [x] ", 1)
+        body += f"\nDone by https://github.com/{self.api.removeprefix('repos/')}/commit/{commit}\n"
+        run("gh", "api", "-X", "PATCH", at, "--input", "-",
+            stdin=json.dumps({"body": body, "state": "closed", "state_reason": "completed"}))
 
 
 OPENINGS = tuple(text.split("{")[0] for text in (WRITE, REVIEW))
@@ -596,6 +607,8 @@ class Lane:
             why = "This program did not land it."
         if entry.get("sha") and task in self.github.branches():
             self.github.drop(task)
+        for issue in entry.get("issues", []) if why is None else []:
+            self.github.meet(issue, self.github.landed(unit))
         self.on_main(task, why, f"The unit was in the state `{entry['state']}` with the commit `{entry.get('sha')}`.")
         del self.held[task]
         self.save()
@@ -921,8 +934,11 @@ class Lane:
             f"The record `{unit.record}` needs a repair: a statement that compiles and is true, a stronger hint, or a split "
             f"into smaller units. When the repair is on main, the next step gives it to the agents again.\n\n"
             f"The last output:\n\n~~~text\n{entry.get('output', '')[-4000:]}\n~~~\n\n{reports}\n\n"
-            "Written by `scripts/openmath_units.py` of dzackgarza/ai.\n")
-        self.move(task, "parked", record=digest(self.github.show(f"origin/main:{unit.record}") or ""), issue=self.github.issue(f"The record of the unit {task} needs a repair: {unit.title}", body))
+            f"## Acceptance\n\n- [ ] The unit {task} is done on main, by its landing commit.\n\n"
+            "Written by `scripts/openmath_units.py` of dzackgarza/ai, which closes this issue when the unit has landed.\n")
+        issue = self.github.issue(f"The record of the unit {task} needs a repair: {unit.title}", body)
+        self.move(task, "parked", record=digest(self.github.show(f"origin/main:{unit.record}") or ""), issue=issue,
+                  issues=[*entry.get("issues", []), issue])
 
 
 def follow(lane: Callable[[], Lane], tasks: list[str], pause: float = 60) -> None:

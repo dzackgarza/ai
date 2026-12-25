@@ -25,7 +25,7 @@ class Repository(program.GitHub):
 
     def __init__(self, folder: Path):
         super().__init__("o/r", folder / "clone")
-        self.url, self.runs, self.issues = str(folder / "origin.git"), {}, []
+        self.url, self.runs, self.issues, self.met = str(folder / "origin.git"), {}, [], []
         self.runner, self.broken = folder / "runner", False
 
     def start(self, action: str, tasks: list[str]) -> str:
@@ -61,6 +61,9 @@ class Repository(program.GitHub):
     def issue(self, title: str, body: str) -> str:
         self.issues.append((title, body))
         return f"https://github.com/o/r/issues/{len(self.issues)}"
+
+    def meet(self, issue: str, commit: str) -> None:
+        self.met.append((issue, commit))
 
 
 class Agents:
@@ -285,8 +288,13 @@ class OpenMathUnitsTest(unittest.TestCase):
         record.write_text(record.read_text() + "\nRepaired.\n")
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qam", "repair"], cwd=clone, check=True)
         subprocess.run(["git", "push", "-q", "origin", "HEAD:main"], cwd=clone, check=True)
+        self.assertIn("## Acceptance\n\n- [ ] The unit 005/T1 is done on main", self.github.issues[0][1])
+        self.assertEqual(self.github.met, [])
         self.steps(agents, 16)
         self.assertEqual(self.checked(), ["T1", "T2", "T3"])
+        (issue, commit), = self.github.met
+        self.assertEqual(issue, "https://github.com/o/r/issues/1")
+        self.assertIn("T1 of specs/005-facts.", self.main("log", "-1", "--format=%B", commit))
 
     def test_saved_files_and_existing_branches_need_no_writer(self) -> None:
         def git(*args: str) -> None:
