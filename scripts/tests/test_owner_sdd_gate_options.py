@@ -205,6 +205,77 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         approved = advance("approve")
         self.assertEqual(json.loads(approved.stdout)["current_step_id"], "git-push-plan", approved.stderr)
 
+    def test_a_supervisor_passes_its_gates_with_statements_that_the_clerk_filed(self):
+        place = Path(tempfile.mkdtemp(prefix="c-"))
+        self.addCleanup(shutil.rmtree, place)
+        register = place / "c"
+        env = {**os.environ, **clerk_fixture.establish(register), "SPECIFY_INIT_DIR": str(self.workspace)}
+
+        def flow(*arguments, **stated):
+            return subprocess.run([clerk_fixture.BINARY, "speckit", *arguments], cwd=self.workspace, env=env,
+                input=json.dumps(stated), capture_output=True, text=True, timeout=60)
+
+        def advance(result):
+            state = json.loads(flow("next", run).stdout)
+            return flow("advance", run, state["occurrence_id"], result)
+
+        def reached(done):
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            return json.loads(done.stdout)["gate"]["step_id"].split(":")
+
+        for arguments in (("config", "user.name", "Fixture"), ("config", "user.email", "fixture@example.invalid"),
+                ("remote", "add", "origin", "https://github.com/dzackgarza/fixture"),
+                ("commit", "-q", "--allow-empty", "--no-verify", "-m", "Before")):
+            subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+        clerk_fixture.published(register, self.workspace)
+
+        def work(name):
+            (self.workspace / name).write_text("Done.\n")
+            for arguments in (("add", name), ("commit", "-qm", f"Add {name}\n\nSpec-Kit-Run: worker", "--no-verify")):
+                subprocess.run(["git", *arguments], cwd=self.workspace, check=True)
+            clerk_fixture.published(register, self.workspace)
+            return subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.workspace, check=True, capture_output=True,
+                text=True).stdout.strip()
+        run = json.loads(flow("start", "--workflow", "drive-agent", "fixture session").stdout)["run_id"]
+        visit = {"reason": "tick", "read": ["the diff"], "findings": [], "actions": [], "unread": []}
+        opening = {"repository": "dzackgarza/fixture", "branch": "main", "writers": []}
+
+        self.assertIn(f"speckit-flow file {run}", advance("grounded").stderr)
+        self.assertNotEqual(flow("file", run, **visit).returncode, 0)
+        filed = json.loads(flow("file", run, **opening).stdout)
+        self.assertEqual((filed["kind"], filed["run"]), ("supervision-opening", run))
+        self.assertIn("brief", reached(advance("grounded")))
+        self.assertIn("takes no statement", flow("file", run, **visit).stderr)
+        for result, gate in (("briefed", "launch"), ("launched", "await"), ("woken", "look")):
+            self.assertIn(gate, reached(advance(result)))
+        for ending, gate in (("session_ended", "await"), (None, "settle")):
+            self.assertIn("no supervision-visit", advance("looked").stderr)
+            self.assertEqual(flow("file", run, **visit).returncode, 0)
+            self.assertIn(gate, reached(advance("looked")))
+            if ending:
+                self.assertIn("look", reached(advance(ending)))
+        self.assertIn("no supervision-settlement", advance("settled").stderr)
+
+        def settle():
+            return json.loads(flow("file", run, open=["T002 is unfinished"], next="Continue T002.").stdout)
+
+        self.assertEqual(settle()["commits"], [])
+        self.assertIn("left no commit", advance("settled").stderr)
+        revision = work("one.txt")
+        self.assertEqual(settle()["commits"], [{"commit": revision, "outcome": "not reviewed"}])
+        self.assertIn(f"Without an accepted review: {revision}", advance("settled").stderr)
+        subject = {"phase": "contribution", "repository": "dzackgarza/fixture", "runs": ["worker"], "unit": "T001",
+            "revision": revision, "commits": None, "authority": ["https://github.com/dzackgarza/fixture/issues/1"],
+            "policies": [], "request": None, "files": {}, "withheld": []}
+        filed = clerk_fixture.file(register, "worker", "request", {"subject": subject, "files": {}})
+        self.assertEqual(filed.returncode, 0, filed.stderr)
+        requirement = {"requirement": "One file", "source": "issue", "status": "met", "path": "one.txt"}
+        clerk_fixture.answer(register, answer={"verdict": "aligned", "findings": [], "requirements": [requirement]})
+        subprocess.run([register / "reviewer", filed.stdout.strip()], check=True, env=env, capture_output=True)
+        self.assertIn("Without an accepted review", advance("settled").stderr)
+        self.assertEqual(settle()["commits"][0]["outcome"], "aligned")
+        self.assertEqual(json.loads(advance("settled").stdout)["status"], "completed")
+
     def test_the_contribution_gate_reads_only_the_register(self):
         place = Path(tempfile.mkdtemp(prefix="c-"))
         self.addCleanup(shutil.rmtree, place)

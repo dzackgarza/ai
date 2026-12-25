@@ -1,6 +1,7 @@
 import SpeckitStart
 import Intake
 import Contribution
+import Supervised
 import Observe
 
 open Lean
@@ -230,6 +231,7 @@ def step (args : Args) (successors : List (String × String)) : IO Unit := do
         if result == "aligned" then Contribution.require run
       if let some kind := Contribution.kindAt id then
         if kind.gate == id then Contribution.requireDocuments run kind result else Contribution.requireClosed run kind
+      Supervised.require run result state gate
       if id == "write-tasks" && result == "written" then Contribution.requireDivision run
       if id == "intake" && workflow == "owner-sdd" && result != "reject" then
         let path := directory / "intake.json"
@@ -448,6 +450,9 @@ def dispatch (arguments : List String) : IO Unit := do
     handle.unlock
     return
   if command == "assign" then halt (← stage ("assign" :: run :: args.every "busy"))
+  if command == "file" then
+    IO.println (indented 0 (← Supervised.file run))
+    return
   if command == "bind" then
     let state ← loadJson ((← runDirectory run) / "state.json")
     let feature := args.option "feature"

@@ -191,7 +191,7 @@
     "disk-repair.yml":
       "88d84746d5ee7a8c2314b49203d4244b19104ddbd8a40fb7edf9a8ccc905685e",
     "drive-agent.yml":
-      "55b30f13d3067cb204a232895dbcc638ccc2e785472bd9829bb22944307fa5f8",
+      "f5418930f496460c845138cc82e4d36792c2df252246f062ef13dbb6e94a18cf",
     "hourly-github-implementation.yml":
       "de1cbaa2bfbba5b0472d3be315bf1302a3bf1994af205e750e15961613c0671e",
     "mathematical-monograph.yml":
@@ -219,7 +219,7 @@
   },
   "sections": {
     "spec-kit/workflows/formal/Table.lean":
-      "287324648e58e563f9af7c9207d2204f495807e2e32dbb46c055527c95fbfd41",
+      "f38b30a3b6d7b6a1f294b284fe891242d001a5438fc4546e2a95d907263f4f46",
     "spec-kit/workflows/openmath-cycle/Orchestrator.tla":
       "8345febd6c09b9b1273385920039182bde2d271c19ff5e3c778cc9c7b1059f3f"
   },
@@ -239,7 +239,7 @@
     "Completion.lean":
       "988ccf35ef259fd3ce92a5cfa81994784e5a6d9fb7c77ebee632d2a65f9ed44f",
     "Conduct.lean":
-      "39048d823035800f03784ca11bc8c0d60d866e521810b874717a53781c30da39",
+      "25e9df3716a3df7f1f1778fc1003baa1e2dcea6247365c6b0ed8e6b08e5970d8",
     "Contract.lean":
       "b5693e4dde45de9ce87774bc294273bcc211b579d47dd17dc7f3cd47ff8e2f77",
     "Contribution.lean":
@@ -259,7 +259,7 @@
     "Definitions/DiskRepair.lean":
       "d2b360575b6aab812100db598ce6cd9988a47bbcc7614cc5efc8275a0b0364e8",
     "Definitions/DriveAgent.lean":
-      "b9262aadeb9b0d67bd643714fd0385405506ae6c7f1b85b7796214bccb5bfaf9",
+      "d116613238359fc70a263a907eed66b7fe1c769e358e8e169d547a03234ac047",
     "Definitions/HourlyGithubImplementation.lean":
       "5fb65770c7d9c8b45f2ba2276639ae430337bcf487e9cbc4389e095aaeb8a5e0",
     "Definitions/MathematicalMonograph.lean":
@@ -375,7 +375,7 @@
     "FlowProof.lean":
       "44b18667e175f69ab6d8e3483ab23dc33fba8b0cc5fb17101016672421f5e29d",
     "Forms.lean":
-      "7d5c5ae7505766f87cb2cb459de4b867de6584c4e6bd9a0d64f6c5b9af5524f0",
+      "469f29a4a793947049d880d3bd6c2dbe37c7332b4d5275f8c5e627c289f8633d",
     "Generate.lean":
       "d633d9c291ecaafe10086ee6011ae632a782014dcacdf0533011ad1edc4c11a7",
     "Guards.lean":
@@ -449,11 +449,11 @@
     "Refinement.lean":
       "110084a4f6364ff12ebedb515076f66960693d2799468044e50f639614982c89",
     "Register.lean":
-      "095de9cdfe2d7fae509159bc6141013dd8728e20f2f999c2042e90eea1e7d478",
+      "a005a112bd1a9aced8fd50ce638544b412b3036786a9f3f2fa13da3be1533407",
     "RegisterDesk.lean":
-      "246b5e207a924ecd8dac2fb628df1ffc946adf0b82bd2b4cb2314e66b501b241",
+      "22526b4918e03ac597f7c32f2a762efd87fc33183936ad57b77548e3897e103d",
     "Regression.lean":
-      "1a89e7269fcc94c9b6ee39db54872685e8009e3b8ca13b8d70434380e8a6ddd0",
+      "f4763e552006e4d9e44d4da75e3a71d3bea174386197cb01008ebad7c495aea5",
     "Replay.lean":
       "aabdbf26080e3b5d38213bdb24651f9c516cb0326b30aba11a80ad8a4f3d212c",
     "Research.lean":
@@ -469,15 +469,17 @@
     "SpeckitLanes.lean":
       "a55879ee3b8b1caa32a56d7081283728571bb7ae2279fe473b34e4d2faff14c2",
     "SpeckitMain.lean":
-      "78e515001b5a67fa2b4d39b4d5e412018bb70b5ab514625c104eb5fce0c101fa",
+      "e3a858933195a01d9c833e58f29db3dc29fe5874f95af5c8f600504fec4b7de9",
     "SpeckitOrder.lean":
       "f785c7defeb4e66df6f11b3ac7b5c112a5b47880ed299c2f99254118cc0faf65",
     "SpeckitStart.lean":
-      "6da91baac0adb3b12592c6ea44526d95866faa5388435efc8b4c62d4740b2432",
+      "e43bb028f09c70b95915375aeab91f212c5ea9464f3249039d787328fa35b211",
     "Stage.lean":
       "f1afb42903a33083820983e6030483dd7e2b13229d00a1f79a367ea20cb69191",
     "Successor.lean":
       "3548fc7a088f64346039ca8df11a3d49031947eb3182cfb21ce8c5fbce6c004d",
+    "Supervised.lean":
+      "feaad42bc3a4374cd40f5a6be4d17628ca341575e62872aa6c34a9053e45a8ad",
     "Supervision.lean":
       "04d7203a77e1003e86b142806cb9434b657b12fdda91f7567487f11655dad23d",
     "System.lean":
@@ -501,7 +503,7 @@
     "check.sh":
       "07e419499ef41733855e9d74be29a5447e72ca2c193bf6306c2939414295bd34",
     "lakefile.toml":
-      "21d841f69eebe60ce73394ac7ecb77d23d818d100991acf96b73ffc2453b0ef1",
+      "6a23fa2f9353ea583d37e5af5dfe35886f124bd902e9b729423a6bcbb0329c68",
     "lean-toolchain":
       "a0c8c36b4fcee866fe5172fad3849687a771131d84950173a8d268e6e067b0b6",
     "ordered-model.sh":
