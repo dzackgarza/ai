@@ -4,6 +4,7 @@ import Stage
 import Decide
 import Tasks
 import Receiving
+import Research
 import Occurrence
 import Coordinate
 
@@ -244,5 +245,33 @@ def L8_02a : Prop :=
       finding ∈ rows (get (get entry "answer") "findings") → get finding "holding" = .bool true →
         (Clerk.natural (get entry "number"), text (get finding "id")) ∈ Clerk.held register asked) ∧
   ∀ answer : Clerk.Answer, Clerk.judge answer = .aligned → ∀ settled ∈ answer.earlier, settled = true
+
+/-- A name is a scope exactly when it starts with a letter or digit, has at most 160 characters, and each is a letter,
+a digit, `_`, `.` or `-`. -/
+def W4_110 : Prop :=
+  ∀ name : String, Research.scopeId name = true ↔
+    0 < name.toList.length ∧ name.toList.length ≤ 160 ∧ (∀ c ∈ name.toList.head?, c.isAlphanum = true) ∧
+      ∀ c ∈ name.toList, c.isAlphanum = true ∨ c = '_' ∨ c = '.' ∨ c = '-'
+
+/-- A cycle gets the finding that it stalled exactly when both snapshots hold the same lanes and no row of its account
+moves anything. The finding names this cycle. -/
+def W5_020 : Prop :=
+  ∀ (cycle : String) (before after : List Monitor.Lane) (account : Json),
+    (Monitor.cycleStall cycle before after account ≠ [] ↔
+      (∀ lane, lane ∈ before ↔ lane ∈ after) ∧ ∀ row ∈ entries account, Cycle.moves row.2 = false) ∧
+    ∀ found ∈ Monitor.cycleStall cycle before after account,
+      get found "property" = .str "stalled_cycle" ∧ get found "run" = .str cycle
+
+/-- The amount spent reaches the limit exactly when its value, a decimal fraction, is not smaller. -/
+def W6_085 : Prop :=
+  (∀ spent limit : JsonNumber, Occurrence.atLeast (.num spent) (.num limit) = true ↔
+    limit.mantissa * (10 ^ spent.exponent : Nat) ≤ spent.mantissa * (10 ^ limit.exponent : Nat)) ∧
+  ∀ value limit : Json, Occurrence.atLeast value limit = true → ∃ spent allowed, value = .num spent ∧ limit = .num allowed
+
+/-- A commit without a run passes exactly when its author declared it trivial, or when it has paths and each lies
+below the definitions. -/
+def W7_063 : Prop :=
+  ∀ (trivial : Bool) (paths : List String), Stage.ownPaths trivial paths = true ↔
+    trivial = true ∨ paths ≠ [] ∧ ∀ path ∈ paths, path.startsWith "spec-kit/workflows/" = true
 
 end OpenMath.Goals

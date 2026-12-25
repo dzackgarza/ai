@@ -1,13 +1,16 @@
 """Record the proofs of `Invariants/` and the cases of `Cases/` in the list of invariants.
 
 A case is a computed example that a repair must satisfy. An entry with a counterexample whose
-cases now hold is no longer false: it stays open until its statement is proved.
+cases now hold is no longer false: it stays open until its statement is proved. The same holds
+after its repair unit has landed: the unit names only entries whose counterexample it removes, and
+its own test shows it.
 
 Run it after `just check-invariants` accepts the proofs. A proof unit does not run it, so that
 units which land at the same time do not edit one table.
 """
 
 import csv
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -29,6 +32,10 @@ def record() -> None:
         reader = csv.DictReader(source, delimiter="\t", quoting=csv.QUOTE_NONE)
         fields = list(reader.fieldnames or [])
         rows = list(reader)
+    done = re.findall(r"^- \[x\] (T\d+)", (LIST / "tasks.md").read_text(), re.M)
+    repaired = {
+        f"051/{task}" for task in done if "\nKind: repair." in (LIST / f"records/units/{task}.md").read_text()
+    }
     for row in rows:
         name = row["id"].replace("-", "_")
         if (HERE / "Invariants" / f"{name}.lean").is_file():
@@ -36,7 +43,9 @@ def record() -> None:
             theorem = f"OpenMath.Invariants.{name}"
             if theorem not in row["proofs"].split():
                 row["proofs"] = f"{row['proofs']} {theorem}".strip()
-        elif row["reason"] == "false" and (HERE / "Cases" / f"{name}.lean").is_file():
+        elif row["reason"] == "false" and (
+            row["unit"] in repaired or (HERE / "Cases" / f"{name}.lean").is_file()
+        ):
             row["reason"] = "not-stated"
     table.write_text(
         "".join("\t".join(line) + "\n" for line in [fields, *([row[f] for f in fields] for row in rows)])
@@ -58,11 +67,11 @@ def record() -> None:
         for reason, text in REASONS.items()
     ]
     total = Counter(kind(row) for row in rows)
-    done = sum(row["mark"] == "proved" for row in rows)
+    proved = sum(row["mark"] == "proved" for row in rows)
     lines += [
         f"| **Total** | | **{total['program']}** | **{total['general']}** | **{total['law']}** |",
         "",
-        f"Together: {len(rows)} entries, {done} proved, {len(rows) - done} open.",
+        f"Together: {len(rows)} entries, {proved} proved, {len(rows) - proved} open.",
         "",
         "Entries that serve each law. An entry can serve several.",
         "",
@@ -81,7 +90,7 @@ def record() -> None:
     before, rest = page.read_text().split("<!-- counts -->\n", 1)
     _, after = rest.split("<!-- end counts -->\n", 1)
     page.write_text(f"{before}<!-- counts -->\n" + "\n".join(lines) + f"\n<!-- end counts -->\n{after}")
-    print(f"{len(rows)} entries, {done} proved")
+    print(f"{len(rows)} entries, {proved} proved")
 
 
 if __name__ == "__main__":
