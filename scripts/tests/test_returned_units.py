@@ -192,6 +192,56 @@ class ReturnedUnitTest(TaskFixture):
         refusal = NEXT_UNIT_REFUSAL.format(issue=issue)
         self.assertIn(refusal, self.refused_bind(run))
 
+    def returned_beside_another_commission(self, feature, assigned, others):
+        issue = "dzackgarza/fixture#202"
+        other = "dzackgarza/fixture#203"
+        path = self.plan_unscoped_feature(
+            feature,
+            [
+                ("T000", " ", "ahead/**", [], "Write ahead.txt", "Read ahead.txt"),
+                ("T009", " ", "later/**", [], "Write later.txt", "Read later.txt"),
+            ],
+        )
+        self.investigations_in_order(later=issue, earlier=other)
+        run, bound, unit = self.issue_run(feature, issue, assigned)
+        self.assertEqual(bound.returncode, 0, bound.stderr)
+        self.assertEqual(unit["tasks"], ["T000"])
+        for task in assigned[1:]:
+            self.land(run, feature, "T000", "task_done")
+            bound, _ = self.flow("bind", run.name)
+            self.assertEqual(bound.returncode, 0, bound.stderr)
+        self.land(run, feature, assigned[-1], "executed")
+        self.reach_execute_after(run, ["converged", "tasks_appended"])
+        self.commission(
+            issue, feature=feature, tasks=others, investigation_identity=other
+        )
+        return run, path
+
+    def test_another_commission_does_not_block_a_returned_unit(self):
+        run, path = self.returned_beside_another_commission(
+            "specs/015-second-commission-blocks", ("T000",), ("T000", "T009")
+        )
+        self.insert_unit(path, "T010", 3, "T009")
+        result, unit = self.flow("bind", run.name)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(unit["tasks"], ["T010"])
+        self.assertEqual(unit["derived_scope"], ["T000"])
+
+    def test_another_commission_does_not_admit_a_returned_unit(self):
+        run, path = self.returned_beside_another_commission(
+            "specs/016-second-commission-admits", ("T000", "T009"), ("T000",)
+        )
+        path.write_text(path.read_text().replace("- [x] T009", "- [ ] T009"))
+        self.env["SPECKIT_TRIVIAL"] = "1"
+        self.git("commit", "-qm", "Open T009 again", "--", str(path))
+        self.git("push", "-q", "origin", "main")
+        self.env.pop("SPECKIT_TRIVIAL")
+        self.insert_unit(path, "T010", 3, "T009")
+        self.assertIn(
+            NEXT_UNIT_REFUSAL.format(issue="dzackgarza/fixture#202"),
+            self.refused_bind(run),
+        )
+
     def test_return_of_another_run_admits_no_insertion(self):
         feature = "specs/014-return-of-another-run"
         issue = "dzackgarza/fixture#202"

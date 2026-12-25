@@ -573,6 +573,16 @@ class TaskFixture(unittest.TestCase):
                 return members
         return []
 
+    def investigations_in_order(self, later, earlier):
+        started = []
+        for identity in (later, earlier):
+            result, investigation = self.flow(
+                "start", "--workflow", "systemic-investigation", identity
+            )
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            started.append(investigation["run_id"])
+        self._investigation_ids = {later: max(started), earlier: min(started)}
+
     def commission_for_feature(self, feature, workflow="owner-sdd", tasks=None):
         issue = self.issue_for_feature(feature)
         if tasks is None:
