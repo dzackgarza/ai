@@ -647,8 +647,19 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         merged.pop("SPECKIT_GIT_STEP", None)
         merged.pop("SPECKIT_COMMIT_MESSAGE_FILE", None)
         observe_route(self.workspace, args)
+        program = ["speckit-flow"]
+        divided = self.workspace / ".specify/workflows/runs" / args[1] / "decomposition.md" if len(args) > 1 else None
+        if args[0] == "advance" and args[-1] in ("accepted", "written") and divided.is_file():
+            if args[-1] == "accepted":
+                self.register = Path(tempfile.mkdtemp(prefix="c-"))
+                self.addCleanup(shutil.rmtree, self.register)
+                clerk_fixture.establish(self.register / "c")
+                filed = clerk_fixture.design(self.register / "c", self.workspace, args[1], merged)
+                self.assertEqual(filed.returncode, 0, filed.stderr)
+            merged["CLERK_FIXTURE"] = str(self.register / "c")
+            program = [clerk_fixture.BINARY, "speckit"]
         result = subprocess.run(
-            ["speckit-flow", *args],
+            [*program, *args],
             cwd=self.workspace,
             env=merged,
             capture_output=True,
@@ -915,6 +926,10 @@ class OwnerWorkflowGateTest(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
 
+        directory = self.workspace / ".specify/workflows/runs" / decomposition
+        (directory / "decomposition.md").write_text(
+            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
+        )
         for verdict in ("decomposed", "accepted"):
             result, planning = self.flow(
                 "advance", decomposition, planning["occurrence_id"], verdict, env=env
@@ -939,12 +954,8 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             ))
         )
         self.git("add", "specs")
-        directory = self.workspace / ".specify/workflows/runs" / decomposition
         (directory / "commit-message.txt").write_text(
             "Divide the source correction into T001 and T002\n"
-        )
-        (directory / "decomposition.md").write_text(
-            "Divide the correction into T001 (first.txt) and T002 (second.txt).\n"
         )
         result, planning = self.flow(
             "advance", decomposition, planning["occurrence_id"], "written", env=env
@@ -1008,6 +1019,12 @@ class OwnerWorkflowGateTest(unittest.TestCase):
             "decompose",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.git("remote", "add", "origin", "https://github.com/dzackgarza/fixture")
+        self.git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+            "commit", "-q", "--allow-empty", "--no-verify", "-m", "Before")
+        (self.workspace / ".specify/workflows/runs" / planning["run_id"] / "decomposition.md").write_text(
+            "Planning flaw. The acceptance asks for a file and forbids it.\n"
+        )
         for verdict in ("planning_flaw", "accepted"):
             result, planning = self.flow(
                 "advance", planning["run_id"], planning["occurrence_id"], verdict
