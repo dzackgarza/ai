@@ -1,5 +1,8 @@
 set -euo pipefail
-cd "$(mktemp -d)"
+place=/tmp/review-REQUEST
+rm -rf /tmp/review-REQUEST
+mkdir -m 0700 "$place"
+cd "$place"
 mkdir authority evidence earlier before after files
 PLACES
 field() { jq -r "$1" request-entry.json; }

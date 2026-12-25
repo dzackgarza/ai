@@ -94,7 +94,7 @@ def message(number):
         if (found["form"] == "request" and found["number"] in earlier) or found.get("request") in earlier:
             parts.append(placed(f"earlier/{path.name}", text))
     prompt = "contribution.md" if subject["phase"] == "contribution" else "policies.md"
-    script = written(LIBRARY / "material.sh", "root").replace("PLACES\n", "".join(parts), 1)
+    script = written(LIBRARY / "material.sh", "root").replace("REQUEST", str(number)).replace("PLACES\n", "".join(parts), 1)
     return entry, f"{written(LIBRARY / prompt, 'root').rstrip()}\n\n{FOLDER}\n\n~~~~sh\n{script.rstrip()}\n~~~~\n"
 
 
@@ -141,6 +141,24 @@ def states():
     return {row["ref"]["session"]: row["state"] for row in rows if row["project_name"] == PROJECT}
 
 
+def attend(chat, kept, phase):
+    """Wait for the end of one chat. The chats share one machine, so the next begins only after this one ended,
+    and its script first removes the folder that this one worked in."""
+    while "answer" not in chat:
+        late = time.time() > chat["since"] + PATIENCE
+        if late or states().get(chat["chat"]) == "Idle":
+            try:
+                if got := answer(chat, kept["text"], phase, late):
+                    chat.update(got, ended=now())
+                    return
+            except ValueError as problem:
+                if late:
+                    service("stop", f"{PROJECT}/{chat['chat']}")
+                kept["failed"].append({**kept["chats"].pop(chat["model"]), "ended": now(), "reason": str(problem)})
+                return
+        time.sleep(PAUSE)
+
+
 def main():
     if len(sys.argv) != 2 or not re.fullmatch(r"[1-9][0-9]{0,5}", sys.argv[1]):
         stop("Use review-chat NUMBER, the number of a request in the register.")
@@ -163,24 +181,17 @@ def main():
 
         failed = len(kept["failed"])
         for model in reviewers(entry):
-            if model not in kept["chats"]:
+            chat = kept["chats"].get(model)
+            if chat and "answer" in chat:
+                continue
+            if not chat:
                 chat = {"model": model, "started": now(), "since": time.time()}
                 got = service("new", PROJECT, "--stdin", "--model", model, "--effort", "high", "--json", text=kept["text"])
-                kept["chats"][model] = {**chat, "chat": json.loads(got)["chat"]["session"]}
+                chat["chat"] = json.loads(got)["chat"]["session"]
+                kept["chats"][model] = chat
                 keep()
-        while waiting := [chat for chat in kept["chats"].values() if "answer" not in chat]:
-            found = states()
-            for chat in waiting:
-                late = time.time() > chat["since"] + PATIENCE
-                if late or found.get(chat["chat"]) == "Idle":
-                    try:
-                        if got := answer(chat, kept["text"], entry["subject"]["phase"], late):
-                            chat.update(got, ended=now())
-                    except ValueError as problem:
-                        kept["failed"].append({**kept["chats"].pop(chat["model"]), "ended": now(), "reason": str(problem)})
-                    keep()
-            if any("answer" not in chat for chat in kept["chats"].values()):
-                time.sleep(PAUSE)
+            attend(chat, kept, entry["subject"]["phase"])
+            keep()
     prompt = hashlib.sha256(kept["text"].encode()).hexdigest()
     print(json.dumps({"request": number, "reviews": [{**chat, "prompt": prompt} for chat in kept["chats"].values()]}))
     if problems := kept["failed"][failed:]:
